@@ -36,7 +36,7 @@ describe('resolveLaunchCredential: what authenticates the launch, from the setti
   );
 
   test.each(['claude', 'codex'] as const)(
-    '%s: a Connect through route replaces the CLI login, and the launch really uses the proxy key',
+    '%s: a Runs through route replaces the CLI login, and the launch really uses the proxy key',
     (engine) => {
       const config = { proxyConnectionId: 'proxy' };
       expect(resolveLaunchCredential(engine, config)).toEqual({

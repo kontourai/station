@@ -626,6 +626,9 @@ function launchDesktopServer(
     devicePresentation: {
       deviceClass: 'paired',
       hostName: hostname().split('.')[0],
+      // The fixture's home saves no Station name, so the one every device
+      // shows is the computer's own (`resolveDevicePresentation`).
+      stationName: hostname().split('.')[0],
     },
   };
   const child = spawn(process.execPath, ['dist-server/command-station.js'], {

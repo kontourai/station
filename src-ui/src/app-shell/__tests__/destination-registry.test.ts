@@ -44,7 +44,7 @@ describe('DestinationRegistry', () => {
       // ⌘K could not reach at all — "notif" and "prof" each returned zero
       // results in a palette carrying 72 entries.
       'notifications',
-      'computers',
+      'station',
       'plugins',
       'schedule',
       'feature-previews',
@@ -69,7 +69,7 @@ describe('DestinationRegistry', () => {
       'tools',
       'knowledge',
       'notifications',
-      'computers',
+      'station',
       'plugins',
       'schedule',
       'feature-previews',
@@ -128,8 +128,8 @@ describe('DestinationRegistry', () => {
       '/developer',
       '/appearance',
       '/settings',
-      // Computers left Connections without becoming a Customize item.
-      '/connections/computers',
+      // Computers became the Station page, which is not a Customize item.
+      '/station',
     ]) {
       expect(paletteRoutes, `${route} has no palette entry`).toContain(route);
     }

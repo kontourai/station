@@ -38,6 +38,7 @@ import {
 } from '../contexts/banner-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { useToast } from '../contexts/ToastContext';
+import { useConnectionLabel } from '../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../hooks/useManagedRemoteClientsRefusal';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { useSystemStatus } from '../hooks/useSystemStatus';
@@ -181,6 +182,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // #4519: the connected Station's policy allows no remote clients, so its
   // pairing panel explains that instead of offering a code.
   const remoteClientsLimit = useManagedRemoteClientsLimit();
+  const connectionLabel = useConnectionLabel();
   const [connectionModalMode, setConnectionModalMode] =
     useState<ConnectionModalMode>('list');
   const [pairingPayload, setPairingPayload] = useState<string | undefined>();
@@ -803,6 +805,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         />
       ) : null}
       <ConnectionManagerModal
+        connectionLabel={connectionLabel}
         isOpen={showModal}
         onClose={closeConnectionModal}
         checkHealth={checkServerHealthDetailed}

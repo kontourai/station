@@ -1,4 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
+import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
+import { firstRunEngines } from './helpers/first-run-engines-fixture';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const SEED_STORAGE = `
@@ -41,7 +43,15 @@ async function gotoWithStatusRead(page: Page): Promise<void> {
   await status;
 }
 
-async function mockUnconfiguredStation(page: Page): Promise<void> {
+/**
+ * `engines` are the connections Station found. With none, first-run Home is
+ * the engine choice (`first-run-05`) and offers no "Add a project"; with one,
+ * Home lists it and the plain ways on come back.
+ */
+async function mockUnconfiguredStation(
+  page: Page,
+  engines: readonly unknown[] = [],
+): Promise<void> {
   await page.route('**/api/**', async (route) => {
     if (await fulfillStationShellRead(route)) return;
     await route.fallback();
@@ -64,7 +74,7 @@ async function mockUnconfiguredStation(page: Page): Promise<void> {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: [] }),
+      body: JSON.stringify({ success: true, data: engines }),
     }),
   );
 }
@@ -117,9 +127,8 @@ test.describe('Home on a Station that needs setup', () => {
 
     await gotoWithStatusRead(page);
 
-    await expect(
-      page.getByRole('heading', { name: 'Start your first conversation' }),
-    ).toBeVisible({ timeout: 10000 });
+    // No engine found: Home is the engine choice, not a launcher or a dialog.
+    await assertFirstRunEngineChoice(page, { timeout: 10000 });
     await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(
@@ -130,7 +139,8 @@ test.describe('Home on a Station that needs setup', () => {
   test('opens New Project only on an explicit request', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(SEED_STORAGE);
-    await mockUnconfiguredStation(page);
+    // An engine is found, so Home offers "Add a project" beside it.
+    await mockUnconfiguredStation(page, firstRunEngines);
 
     await gotoWithStatusRead(page);
 

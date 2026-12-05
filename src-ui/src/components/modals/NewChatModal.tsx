@@ -1677,7 +1677,7 @@ export function NewChatModal({
           {readError || (selectFeedback && !enableInFlight) ? (
             <ErrorState
               variant="compact"
-              title="Could not prepare your chat"
+              title="Station couldn't start this chat"
               description={
                 selectFeedback?.text ?? describeReadFailure(readError)
               }

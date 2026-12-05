@@ -165,14 +165,20 @@ const pending: PeerEnrollment = {
   status: 'pending',
   expiresAt: Date.now() + 60_000,
 };
-function mount(peerOnly = true, store?: ConnectionStore) {
+function mount(
+  peerOnly = true,
+  store?: ConnectionStore,
+  intent: Record<string, unknown> = {},
+  seed?: (client: QueryClient) => void,
+) {
   if (store) wire.useConnections.mockImplementation(wire.actualUseConnections!);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  seed?.(client);
   const props = {
     isOpen: true,
-    intent: { peerOnly },
+    intent: { peerOnly, ...intent },
     onClose: vi.fn(),
     onReopen: vi.fn(),
     onApprovalPending: vi.fn(),
@@ -413,6 +419,104 @@ describe('Connect Station grant composition', () => {
     await screen.findByText(/Peer access approved/);
     expect(wire.start).toHaveBeenCalledOnce();
     expect(wire.select).not.toHaveBeenCalled();
+  });
+
+  test('opened with an address from the Station page, identifies it at once and stops at the consent step with both choices as ticked', async () => {
+    mount(false, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      deviceSelected: false,
+      peerSelected: true,
+    });
+    await screen.findByText('remote-station');
+    // It was not asked for again.
+    expect(screen.queryByLabelText('Station address')).toBeNull();
+    expect(wire.compatibility).toHaveBeenCalledOnce();
+    expect(wire.compatibility).toHaveBeenCalledWith(
+      'https://destination.test',
+      expect.any(AbortSignal),
+    );
+    const device = screen.getByLabelText(
+      'Use https://destination.test from this device',
+    ) as HTMLInputElement;
+    const peer = screen.getByLabelText(
+      'Let Kontour send work to https://destination.test',
+    ) as HTMLInputElement;
+    expect(device.checked).toBe(false);
+    expect(peer.checked).toBe(true);
+    // Nothing was requested on the person's behalf: the dialog's own step, and
+    // its own gate, come next.
+    expect(wire.start).not.toHaveBeenCalled();
+    expect(wire.commit).not.toHaveBeenCalled();
+  });
+
+  test('handed the name typed with the address, labels the Station by it with the address kept under it, and saves its device access under that name', async () => {
+    mount(false, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      name: 'Notes box',
+      deviceSelected: true,
+      peerSelected: true,
+    });
+    const card = (await screen.findByText('Notes box')).closest(
+      '.connect-station-destination',
+    ) as HTMLElement;
+    // The name leads, and the address stays visible under it.
+    expect(within(card).getByText('Notes box').tagName).toBe('STRONG');
+    expect(within(card).getByText('https://destination.test')).toBeTruthy();
+    expect(within(card).getByText('remote-station')).toBeTruthy();
+    // Both choices read with the name, not the address.
+    expect(
+      screen.getByLabelText('Use Notes box from this device'),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('Let Kontour send work to Notes box'),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Approve device transport' }),
+    );
+    await screen.findByText(/Device access saved/);
+    expect(wire.add).toHaveBeenCalledWith(
+      'Notes box',
+      'https://destination.test',
+    );
+  });
+
+  test('handed an address, names the Station that sends by the name it reports for itself, never the seeded "Default" label, and the page sentence names the same sender and receiver', async () => {
+    // The controlling Station is the seeded entry: its saved label is "Default".
+    const seeded = wire.useConnections();
+    wire.useConnections.mockImplementation(() => ({
+      ...seeded,
+      activeConnection: { ...seeded.activeConnection, name: 'Default' },
+    }));
+    mount(
+      false,
+      undefined,
+      {
+        mode: 'connect-station',
+        address: 'https://destination.test',
+        deviceSelected: false,
+        peerSelected: true,
+      },
+      (client) =>
+        client.setQueryData(['system-status', 'https://controller.test'], {
+          devicePresentation: { stationName: 'Studio Mac', hostName: 'mac-1' },
+        }),
+    );
+    await screen.findByText('remote-station');
+    // The sender is the Station the page says will send, the receiver the
+    // Station being opened: the order the page's own sentence uses.
+    const peer = screen.getByLabelText(
+      'Let Studio Mac send work to https://destination.test',
+    ) as HTMLInputElement;
+    expect(peer.checked).toBe(true);
+    expect(screen.queryByText(/Default/)).toBeNull();
+    expect(wire.start).not.toHaveBeenCalled();
   });
 
   test('without randomUUID, a lost start response retains one request reference across reopening and never issues another start automatically', async () => {

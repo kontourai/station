@@ -471,7 +471,11 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     customizeNav: { group: 'run-on', order: 20 },
     managementGroup: 'customize',
     palette: { order: 52 },
-    managementViewTypes: ['connections-models', 'connections-model-edit'],
+    managementViewTypes: [
+      'connections-models',
+      'connections-model-edit',
+      'connections-subscription',
+    ],
   },
   {
     id: 'tools',
@@ -494,15 +498,33 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     managementViewTypes: ['connections-knowledge'],
   },
   {
-    // Not a Customize item: devices move to the Station page. Until then the
-    // palette and the Customize landing are its doors.
+    // Hidden for the first release (SSH computers and broker routes): no
+    // palette entry and no list row. The address keeps working for the relay
+    // invites that name it.
     id: 'computers',
     route: '/connections/computers',
     label: () => 'Computers',
-    keywords: ['devices', 'ssh'],
+    hiddenFromNav: true,
+    managementViewTypes: ['connections-computers'],
+  },
+  {
+    // Opened from the header's Station chip, from Settings and from the
+    // palette; not a Customize item.
+    id: 'station',
+    route: '/station',
+    label: () => 'Station',
+    keywords: [
+      'devices',
+      'connect a device',
+      'people',
+      'computers',
+      'other stations',
+      'rename',
+    ],
     hiddenFromNav: true,
     palette: { order: 56 },
-    managementViewTypes: ['connections-computers'],
+    managementViewTypes: ['station'],
+    view: { type: 'station', section: 'overview' },
   },
   {
     id: 'plugins',

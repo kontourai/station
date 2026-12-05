@@ -587,8 +587,8 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       const result = await service.testConnection('anthropic-1');
 
       expect(result.healthy).toBe(false);
-      expect(result.reason).toContain('no such model on this endpoint');
-      expect(result.reason).toContain('HTTP 404');
+      expect(result.reason).toContain('has no model by that name');
+      expect(result.reason).not.toContain('HTTP');
       expect(result.reason).not.toContain('refused a minimal chat request');
     });
 
@@ -1108,7 +1108,7 @@ describe('ConnectionService', () => {
     ).resolves.toEqual({
       kind: 'unavailable',
       reason: 'not-reported',
-      detail: 'This engine is turned off, so Station did not ask it.',
+      detail: 'Station reads this once the engine is turned on.',
     });
     expect(readQuotaSnapshot).not.toHaveBeenCalled();
 
@@ -3395,6 +3395,115 @@ describe('ConnectionService', () => {
     expect(unregister).toHaveBeenCalledWith('claude');
   });
 
+  // #5486: a turned-off engine never starts. The settings are written before
+  // the engine is registered, so a failed settings write registers nothing:
+  // the engine is never left registered on default (on) settings.
+  describe('a native engine saved as turned off', () => {
+    const buildService = (updateAppConfig: any) => {
+      const providerService = {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn().mockResolvedValue(true),
+      };
+      const appConfig: any = { defaultModel: 'claude-sonnet' };
+      const registry: AgentRegistry = {
+        version: 2 as const,
+        revision: 0,
+        engineConnections: [],
+        defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+      };
+      const register = vi.fn();
+      const getPrerequisites = vi.fn().mockResolvedValue([]);
+      const service = createConnectionServiceForTest(
+        providerService as any,
+        () =>
+          [
+            {
+              provider: 'claude' as const,
+              metadata: {
+                displayName: 'Claude Runtime',
+                description: 'Claude runtime.',
+                capabilities: ['agent-runtime'] as const,
+                connectionId: 'claude',
+                engineId: 'claude',
+                builtin: true,
+              },
+              getPrerequisites,
+            },
+          ] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => appConfig,
+        updateAppConfig,
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register, unregister: vi.fn() },
+      );
+      return { service, register, registry, getPrerequisites };
+    };
+    const turnedOff = {
+      id: 'claude',
+      kind: 'agent' as const,
+      type: 'claude',
+      name: 'Claude Code Runtime',
+      enabled: false,
+      description: 'Claude runtime.',
+      capabilities: ['agent-runtime'],
+      config: { defaultModel: 'claude-3-7-sonnet' },
+      status: 'ready' as const,
+      prerequisites: [],
+      lastCheckedAt: null,
+    };
+
+    test('is never registered, and never started, when the settings write fails', async () => {
+      const updateAppConfig = vi.fn(async () => {
+        throw new Error('disk full');
+      });
+      const { service, register, registry, getPrerequisites } =
+        buildService(updateAppConfig);
+
+      await expect(service.saveConnection(turnedOff as any)).rejects.toThrow(
+        /disk full/,
+      );
+
+      expect(updateAppConfig).toHaveBeenCalledTimes(1);
+      expect(register).not.toHaveBeenCalled();
+      expect(registry.engineConnections).toEqual([]);
+      expect(registry.defaultAgents).toEqual([
+        { id: agentId('station'), kind: 'station' },
+      ]);
+      // Nothing probed the engine's program either: a turned-off engine is
+      // not started to be saved.
+      expect(getPrerequisites).not.toHaveBeenCalled();
+    });
+
+    test('has its settings put back when its registration is then refused', async () => {
+      const writes: any[] = [];
+      const updateAppConfig = vi.fn(async (updates: any) => {
+        writes.push(updates);
+        return { defaultModel: 'claude-sonnet', ...updates };
+      });
+      const { service, register } = buildService(updateAppConfig);
+      register.mockRejectedValue(
+        new Error('The registry changed while this was being saved.'),
+      );
+
+      await expect(service.saveConnection(turnedOff as any)).rejects.toThrow(
+        /registry changed/,
+      );
+
+      expect(register).toHaveBeenCalledTimes(1);
+      expect(writes).toHaveLength(2);
+      expect(writes[0].agentConnections.claude).toMatchObject({
+        enabled: false,
+      });
+      // The first save had no settings map at all: the rollback leaves none.
+      expect(writes[1]).toEqual({ agentConnections: undefined });
+    });
+  });
   // #4515 fix round 1: listing the engines (what Connections shows) must not
   // start a program the managed policy does not allow: the prerequisite
   // probe and the model listing can both run the engine's binary.
@@ -5744,6 +5853,22 @@ describe('ConnectionService — per-row inventory isolation (station#3748)', () 
     expect(inventory.failures.map((failure) => failure.connectionId)).toEqual([
       'broken-1',
     ]);
+  });
+
+  test('reading one connection by id tells an unreadable saved row from an absent id', async () => {
+    const service = serviceWith([malformed, healthy]);
+
+    expect(await service.readConnection('anthropic-1')).toMatchObject({
+      status: 'found',
+      connection: { id: 'anthropic-1' },
+    });
+    expect(await service.readConnection('broken-1')).toMatchObject({
+      status: 'unreadable',
+      failure: { connectionId: 'broken-1', name: 'Broken Connection' },
+    });
+    expect(await service.readConnection('never-saved')).toEqual({
+      status: 'absent',
+    });
   });
 
   test('an inventory with no readable rows still reports the failure rather than an empty list', async () => {

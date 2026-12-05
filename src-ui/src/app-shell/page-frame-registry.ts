@@ -48,12 +48,14 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     title: 'Customize',
     subtitle: 'The agents you run, what they run on, and what they can reach.',
   },
-  // The Providers list is a page of its own; opening one moves to its editor,
-  // which keeps the split pane until the provider pages replace it.
+  // The Providers list and each provider's page are pages of their own.
   'connections-models': { width: 'full', body: 'flow' },
-  'connections-model-edit': SPLIT_PANE,
-  'connections-engines': SPLIT_PANE,
-  'connections-engine-edit': SPLIT_PANE,
+  'connections-model-edit': { width: 'full', body: 'flow' },
+  'connections-subscription': { width: 'full', body: 'flow' },
+  // Engines is a page of its own, grouped by what can run now; an engine's
+  // page sits under it with a way back. Neither keeps a list beside it.
+  'connections-engines': { width: 'full', body: 'flow' },
+  'connections-engine-edit': { width: 'full', body: 'flow' },
   'connections-engine-new': {
     width: 'narrow',
     body: 'flow',
@@ -66,12 +68,18 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     subtitle: 'What agents can look up',
     width: 'narrow',
   },
-  // Not a Customize item: devices and other Stations move to the Station
-  // page. Until then this keeps today's Computers screen at its address.
+  // Hidden for the first release: no door leads here, and the address keeps
+  // working for relay invites. Devices and Stations are on the Station page.
   'connections-computers': {
     width: 'full',
     body: 'flow',
     flush: true,
+  },
+  // The Station page: its own left list beside the section, so the frame
+  // takes the page's full width and each section lays itself out.
+  station: {
+    width: 'full',
+    body: 'flow',
   },
 
   apps: SPLIT_PANE,

@@ -126,6 +126,8 @@ export interface AppConfig {
   providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
+  /** What this Station is called on every device; absent reads as the computer's name. */
+  stationName?: string;
   trustedConsentOrigin?: string;
   /** Operator classification of public catalog source keys; absent means none. */
   publicTelemetryRegistries?: string[];

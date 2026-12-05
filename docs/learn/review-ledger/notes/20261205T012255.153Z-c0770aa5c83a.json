@@ -1,0 +1,13 @@
+{
+  "revision": "25a3189f26af6abe966e96b57b811349263439bc",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited the phone-menu sentence: Connect a device is offered once the Station accepts this browser (the operator, or the browser signed in on the Station's own computer), never while the answer is pending or if the read fails, and the same browser sees the same menu at any width. Checked against useThisDeviceAccess (operator grant, or a device grant the pairing route accepts) and the StationSwitcherMenu tests for the launcher session, a refused remote device, a pending read and a failed read.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Changed source is the connections guide, whose only edit is the phone menu's Connect a device condition. This page carries no chip or menu wording, so nothing needs editing.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The reflow test changed to match the approved chip: a phone's chip lays out neither the name nor the state word and is named by both, and on a desktop toolbar the controls after the chip hold still while the chip grows into the slack on its left. The phone toolbar section already says the chip is a dot and a chevron with the name and state in its accessible name, so it stays accurate.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"connect-reconnect-banner changed its journeys (the identity notice from the chip and the Station page, a Retry recovery attributed to the click). The Connections row names the spec and its subject (connection repair, phone-sized dialogs) without naming those journeys, so it stays accurate.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

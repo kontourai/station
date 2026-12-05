@@ -128,7 +128,7 @@ const LEGACY_PATH_CASES = [
   ['/connections/models', '/customize/providers'],
   ['/connections/models/example', '/customize/providers/example'],
   ['/connections/engines', '/customize/engines'],
-  ['/connections/engines/claude/usage', '/customize/engines/claude/usage'],
+  ['/connections/engines/claude', '/customize/engines/claude'],
   ['/connections/engines/new/opencode', '/customize/engines/new/opencode'],
   ['/connections/tools', '/customize/tools'],
   ['/connections/tools/example', '/customize/tools/example'],
@@ -145,16 +145,23 @@ const CANONICAL_VIEWS = [
   { type: 'customize' },
   { type: 'connections-models' },
   { type: 'connections-model-edit', id: 'provider' },
+  // An engine's id holding `/` is encoded, so it round-trips.
+  { type: 'connections-subscription', id: 'claude' },
+  { type: 'connections-subscription', id: 'team/engine' },
   { type: 'connections-engine-new', providerId: 'custom' },
   { type: 'connections-engines' },
   { type: 'connections-engine-edit', id: 'engine' },
-  { type: 'connections-engine-edit', id: 'engine', tab: 'usage' },
   // An id holding `/` is encoded, so it round-trips.
-  { type: 'connections-engine-edit', id: 'team/engine', tab: 'settings' },
+  { type: 'connections-engine-edit', id: 'team/engine' },
   { type: 'connections-tools' },
   { type: 'connections-tool-edit', id: 'tool' },
   { type: 'connections-knowledge' },
   { type: 'connections-computers' },
+  { type: 'station', section: 'overview' },
+  { type: 'station', section: 'devices' },
+  { type: 'station', section: 'people' },
+  { type: 'station', section: 'stations' },
+  { type: 'station', section: 'saved' },
   { type: 'apps', tab: 'discover' },
   { type: 'apps', tab: 'library' },
   { type: 'registry', tab: 'skills' },
@@ -866,26 +873,17 @@ describe('app-shell routing', () => {
     ).toBe('/customize/engines/demo');
   });
 
-  test('an engine detail takes an allow-listed tab segment; any other is not found', () => {
-    expect(resolveViewFromPath('/customize/engines/claude/accounts')).toEqual({
-      type: 'connections-engine-edit',
-      id: 'claude',
-      tab: 'accounts',
-    });
-    expect(
-      getPathForView({
-        type: 'connections-engine-edit',
-        id: 'claude',
-        tab: 'accounts',
-      }),
-    ).toBe('/customize/engines/claude/accounts');
-    // The 4th segment used to be dropped silently.
+  test('an engine page is one segment after the list: a tab address is not found', () => {
+    // The engine page has no tabs. These addresses used to open the engine
+    // and drop the tab, which showed an empty "Select an engine" pane.
     for (const path of [
-      '/customize/engines/claude/bogus',
+      '/customize/engines/codex/models',
+      '/customize/engines/claude/accounts',
+      '/customize/engines/claude/usage/',
       '/customize/engines/claude/usage/extra',
     ])
       expect(resolveViewFromPath(path)).toEqual({ type: 'not-found', path });
-    // No tab, or a trailing slash, is the detail itself.
+    // No further segment, or a trailing slash, is the engine's page.
     for (const path of [
       '/customize/engines/claude',
       '/customize/engines/claude/',
@@ -894,12 +892,6 @@ describe('app-shell routing', () => {
         type: 'connections-engine-edit',
         id: 'claude',
       });
-    // A trailing slash is the same route, with a tab too.
-    expect(resolveViewFromPath('/customize/engines/claude/usage/')).toEqual({
-      type: 'connections-engine-edit',
-      id: 'claude',
-      tab: 'usage',
-    });
     expect(
       getPathForView({ type: 'connections-engine-edit', id: 'team/engine' }),
     ).toBe('/customize/engines/team%2Fengine');

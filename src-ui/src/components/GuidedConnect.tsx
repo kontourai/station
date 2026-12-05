@@ -155,7 +155,7 @@ export function GuidedConnect({
           {!phone && <h2>On another computer</h2>}
           <p>
             {phone
-              ? 'On your computer, open Station → Pair phone. Keep it running.'
+              ? 'On your computer, open Station → Connect a device. Keep it running.'
               : 'Use a pairing code from the Station running on that computer.'}
           </p>
           <Button

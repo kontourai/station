@@ -1085,6 +1085,7 @@ export async function getAllPrerequisites(options?: {
   const collect = async (entry: {
     provider?: {
       getPrerequisites?: (options?: {
+        signal?: AbortSignal;
         detectOnly?: boolean;
         mayStartConnection?: (connectionId: string) => boolean;
       }) => Promise<import('@kontourai/station-contracts/tool').Prerequisite[]>;
@@ -1095,8 +1096,13 @@ export async function getAllPrerequisites(options?: {
     try {
       const items = await raceWithSignal(
         entry.provider.getPrerequisites(
-          options?.detectOnly?.(entry.provider) || options?.connectionMayStart
+          // The signal goes to the provider itself, so the budget stops its
+          // work; racing it alone only stopped this wait while a probe ran on.
+          options?.detectOnly?.(entry.provider) ||
+            options?.connectionMayStart ||
+            options?.signal
             ? {
+                ...(options.signal ? { signal: options.signal } : {}),
                 ...(options.detectOnly?.(entry.provider)
                   ? { detectOnly: true }
                   : {}),

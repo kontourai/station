@@ -1,3 +1,4 @@
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 /**
  * The registry-driven rows of the Station document, rendered under whichever
@@ -236,12 +237,16 @@ export function StationConfigSection({
   onTelemetryDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
 }) {
   const developerFeatures = useDeveloperFeatures();
+  const { developerToolsEnabled: developerTools } = useDeviceSettings();
   const rows = (
     STATION_SETTING_KEYS_BY_SECTION[section] as readonly (keyof AppConfig)[]
   ).map((key) => {
     if (key === 'surfaceTrustFromVeritasEvidence' && !developerFeatures.trust)
       return null;
     if (key === 'telemetryTier') return null;
+    // Hidden for the first release: the phone-under-test helper is shown only
+    // with Developer tools on.
+    if (key === 'mobileDeviceHubUrl' && !developerTools) return null;
     const definition = REGISTRY_BY_KEY.get(key);
     if (!definition) return null;
     // A project may override only the keys the contract lists, and only

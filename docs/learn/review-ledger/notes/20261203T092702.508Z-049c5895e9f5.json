@@ -1,0 +1,9 @@
+{
+  "revision": "6a59ef13326ff8bb9e9c21ec2a1fd68551a7f9ef",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the dependent pages against the SDK reference's one new sentence (the check and save model-connection mutations are evicted from the mutation cache once settled). Neither page describes those hooks or mutation retention, so nothing there changes.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the dependent pages against the SDK reference's one new sentence (the check and save model-connection mutations are evicted from the mutation cache once settled). Neither page describes those hooks or mutation retention, so nothing there changes.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

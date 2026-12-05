@@ -73,6 +73,7 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 }));
 vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] } }),
+  useEngineRecheck: () => async () => ({ observed: false }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({
@@ -482,15 +483,23 @@ const { HomeStartComposer, resetHeldHomeDraftsForTests } = await import(
 const { FoundEngines, useFoundEngines } = await import('../FoundEngines');
 const { FirstRunStartProvider } = await import('../first-run-start');
 
+/** Home with nothing installed asks for an engine before anything is typed. */
+const nothingInstalled = { on: false };
+
 function FirstRunHome() {
   const found = useFoundEngines();
   return (
     <FirstRunStartProvider found={found} enabled>
-      <HomeStartComposer firstSession lede={found.lede} />
+      <HomeStartComposer
+        firstSession
+        chooseEngineFirst={nothingInstalled.on}
+        lede={found.lede}
+      />
       <FoundEngines
         found={found}
         onAddProject={vi.fn()}
         onConnectElse={vi.fn()}
+        onSetUpEngine={vi.fn()}
       />
     </FirstRunStartProvider>
   );
@@ -605,6 +614,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   resetEngineState();
+  nothingInstalled.on = false;
   intents.length = 0;
   dockDecides.result = 'verified';
   dockDecides.recordedAtDecision = [];
@@ -622,6 +632,41 @@ afterEach(async () => {
   window.removeEventListener('station:open-new-chat', dock);
   cleanup();
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+});
+
+describe('Nothing installed', () => {
+  test('the composer waits for a choice: Start is disabled with its reason beside it, nothing is sent, and the message is kept', async () => {
+    nothingInstalled.on = true;
+    const { container } = renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+
+    const start = (await screen.findByRole('button', {
+      name: 'Start',
+    })) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    const reason = screen.getByText('Choose an engine above to start');
+    expect(start.getAttribute('aria-describedby')).toBe(reason.id);
+    // Typed words stay, the heading is the cards', and no engine can be picked here.
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Chat setup' })).toBeNull();
+    // Even an Enter in the field starts nothing.
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+    expect(intents).toHaveLength(0);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+  });
+
+  test('without that, the same page starts as it always did', async () => {
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    expect(screen.queryByText('Choose an engine above to start')).toBeNull();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Start your first conversation',
+      }),
+    ).toBeTruthy();
+  });
 });
 
 describe('Sign in and start', () => {
@@ -997,14 +1042,14 @@ describe('the sheet says why Station cannot sign this connection in', () => {
       'connect-through',
       [
         'This connection takes Claude Code through a saved proxy, so its chats use the proxy’s key, not a Claude Code sign-in.',
-        'To use your Claude Code account instead, choose Your account under Connect through in Customize › Engines.',
+        'To use your Claude Code account instead, choose Claude subscription under Runs through in Customize › Engines.',
       ],
     ],
     [
       'connection-key',
       [
         'This connection’s custom settings give Claude Code a key of its own, so its chats don’t use a Claude Code sign-in.',
-        'To use your Claude Code account instead, choose Your account under Connect through in Customize › Engines.',
+        'To use your Claude Code account instead, choose Claude subscription under Runs through in Customize › Engines.',
       ],
     ],
   ] as const)(

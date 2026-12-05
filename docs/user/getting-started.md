@@ -157,11 +157,11 @@ replies, continue chats, and review work. Start on your computer:
 
 1. Install and launch Station there using the options below.
 2. Open the Station name at the top of the computer’s window and choose
-   **Pair phone**. Station opens straight to a pairing code on a reachable
+   **Connect a device**. Station opens straight to a pairing code on a reachable
    HTTPS address, and lists any other HTTPS addresses to switch to.
-   **Settings → Pairing → Pair device** opens the same screen. Any of your own
-   paired devices with full access can do this, not only the computer. On a
-   phone the same choice reads **Connect another device**. If your
+   **Connect a device** on the Station page (open it from **Settings →
+   Devices**) opens the same screen. Any of your own
+   paired devices with full access can do this, not only the computer. If your
    organization's policy allows only this computer to connect, these are
    turned off and say so.
 3. On a new phone, open Station and choose **Scan pairing QR code**. Scan the
@@ -479,10 +479,16 @@ runs its own agent loop.
 3. Follow its setup action until it reports **Ready**.
 
 For OpenAI's model service, supply its API key. A custom server may use another
-supported authentication method or need no key. **Create** saves a Model
-connection and checks it immediately; if its model list is unavailable, the
-check may send a small, potentially billable test prompt using the default
-model. Correct a refused check before expecting the connection to run work.
+supported authentication method or need no key. **Add provider** opens a
+catalogue grouped by service: pick the way in, add the key (or the address, or
+the region for Amazon Bedrock), and choose **Check and add**. Nothing is saved
+until the check passes, so a key the provider refuses leaves no half-made
+provider behind. If the provider lists no models, the check may send one small,
+potentially billable test message using the default model. When the check
+passes, the page says what was proved and which engines can use the provider.
+Only the Station operator can run the check. A saved provider that stops working
+shows what is wrong on its own page, with a place to paste a new key that is
+checked the same way before it replaces the old one.
 
 Read the accompanying evidence too. A saved connection or a live model catalog
 does not prove that a chat turn completed. An explicit one-turn smoke supplies
@@ -816,10 +822,48 @@ engine says you are signed in. The sheet also gives the engine's own command
 (`claude auth login`, `codex login`) to run in a terminal on that computer;
 Station checks again on its own. For another engine Station can sign in itself,
 the button opens that engine's sign-in sheet. **Add** appears for one Station
-found but has not connected. Claude Code and Codex also show the share of the
-week's allowance left, when your provider reports it. An engine whose sign-in
+found but has not connected (for Claude Code or Codex it opens the Add page for
+that engine, which goes on to its sign-in). Claude Code and Codex also show the
+share of the week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
-in. Nothing found is changed until you choose its step.
+in. When every engine found is turned off and there is nothing to add, Home says to
+turn one on. Nothing found is changed until you choose its step.
+
+With nothing installed, Home asks for the one choice first, under **Pick what
+will do the work**: three cards, **Claude Code**, **Codex** and **Station's own
+engine**, with none picked for you. **Start** waits, and says so beside it:
+"Choose an engine above to start". The message you type stays in the field.
+**Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
+from the bottom edge on a phone) that shows the exact command Station will run
+on the computer it runs on. **Install** starts it. **Close** hides the dialog
+and leaves the install running; the card then reads **Installing Claude Code…**
+and opens it again. **Stop installation** ends it. If the installer fails, the
+dialog says why and offers the next steps (for example **Get Node.js**, **Try
+again** or **Choose another engine**), with what the installer printed under
+them; **Try again** returns to the command and **Install**. When the installer
+finishes, Home looks for the engine again, whether the dialog is open or not,
+and shows it as a found engine; it is not connected yet, so its step is **Add**,
+which goes on to its **Sign in**. This also happens when you open Home after an
+install that finished while Home was closed. If the installer
+finishes but Station doesn’t find the engine yet, the dialog and the card say
+so, with **Check again**; if it still isn’t found, restart Station. Station says
+that only when its look found the program missing. If the look could not be made,
+or Station can’t reach the host to ask whether you may install, the card says
+**Station couldn’t check this install on** the computer’s name, with **Try
+again**, and never that the engine isn’t found. If Station can’t read its own
+engine settings (two earlier reads of them are stuck), the card says **Station
+couldn’t read its engine settings. Restart Station if this keeps happening.**
+and still offers **Try again**. Leaving Home and coming back
+during the look shows its result when it arrives. Only the
+Station operator, from the Station computer or one of their own paired devices,
+can start, watch or stop an install. On any other device the card shows
+the command to run on that computer, with **Copy command**, and no install
+button. **Station's own engine** needs nothing installed: **Connect a provider**
+opens the page for adding a provider, where a key goes in a secure field. Under
+the composer, **Already installed one? Check again** looks for the engines
+again (if Station could not make that look, it says so beside the links), and **See every engine Station supports** opens Customize → Engines.
+Where a Station's own engine already runs chats, Home keeps its usual
+arrangement instead.
 
 With engines installed but none signed in, **Start** reads **Sign in and start**.
 It opens that engine's sign-in, keeps your message in the field while you sign
@@ -845,8 +889,8 @@ folder of its own (including a separate credential store) is not signed in from 
 sign in the way that connection was set up, instead of offering a command that
 would sign in another account. One that goes through a saved proxy, or whose custom
 settings give the engine a key of its own, is not signed in from here either, because its
-chats do not use the engine's own sign-in; the sheet says which and points to **Your
-account** under **Connect through**. A device that may not sign engines in is told so
+chats do not use the engine's own sign-in; the sheet says which and points to the engine's own
+account under **Runs through**. A device that may not sign engines in is told so
 in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.

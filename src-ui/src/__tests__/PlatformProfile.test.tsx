@@ -388,7 +388,7 @@ describe('PlatformProfile derivation', () => {
         expect(screen.queryByRole('alert')).toBeNull();
         const recovery = mod.nativeProfileBootstrapRecoveryError();
         expect(recovery).toContain(
-          'Open the Station menu to pair this device again.',
+          'Open the Station menu to connect this device again.',
         );
         expect(recovery).not.toContain('Connections');
         expect(recovery).not.toContain('not configured');

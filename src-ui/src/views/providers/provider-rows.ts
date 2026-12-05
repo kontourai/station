@@ -15,6 +15,10 @@ import type {
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { engineSignInVerified } from '../../components/home/found-engines';
 import type { ConnectionHealth } from '../connections-hub/connection-health';
+import {
+  modelCatalogInput,
+  resolveProviderPresentation,
+} from '../provider-settings/providerCatalog';
 import type { ProviderConnection } from '../provider-settings/types';
 import { savedKeyIsUsed } from '../provider-settings/utils';
 
@@ -82,19 +86,47 @@ function holdsKey(provider: ProviderConnection): boolean {
   return savedKeyIsUsed(provider);
 }
 
+/** The resolver's tone for a provider's pill: red has stopped working. */
+export function providerPillTone(
+  provider: ProviderConnection,
+): 'positive' | 'caution' | 'negative' | 'neutral' {
+  switch (resolveProviderPresentation(modelCatalogInput(provider)).tone) {
+    case 'ready':
+      return 'positive';
+    case 'warn':
+      return 'caution';
+    case 'error':
+      return 'negative';
+    default:
+      return 'neutral';
+  }
+}
+
+/**
+ * The brand mark a provider's service has, for the services Station ships a
+ * mark for. Every other service keeps the neutral initials tile: a colour
+ * made up for it would carry no meaning.
+ */
+export function providerBrand(type: string): 'claude' | 'gemini' | undefined {
+  if (type === 'anthropic') return 'claude';
+  if (type === 'google') return 'gemini';
+  return undefined;
+}
+
 type ProviderTag = 'Proxy' | 'Local';
 
 /**
  * Ollama runs on a computer you control, so it is Local. A provider is a
- * Proxy when an engine is set to connect through it: that choice is the only
- * place Station records one.
+ * Proxy when it was added as one (Add provider stores the marker) or when an
+ * engine is set to connect through it.
  */
 export function providerTag(
   provider: ProviderConnection,
   routedEngineNames: readonly string[],
 ): ProviderTag | null {
   if (provider.type === 'ollama') return 'Local';
-  if (routedEngineNames.length > 0) return 'Proxy';
+  if (provider.config.isProxy === true || routedEngineNames.length > 0)
+    return 'Proxy';
   return null;
 }
 
@@ -162,6 +194,13 @@ const SUBSCRIPTION_NAMES: Record<EngineAccountEngine, string> = {
   codex: 'ChatGPT subscription',
   muse: 'Muse subscription',
 };
+
+/** "Claude subscription": the provider an engine's own sign-in is. */
+export function subscriptionName(engine: string): string {
+  return (
+    SUBSCRIPTION_NAMES[engine as EngineAccountEngine] ?? 'Your own sign-in'
+  );
+}
 
 function accountEngine(type: string): EngineAccountEngine | undefined {
   return type === 'claude' || type === 'codex' || type === 'muse'
@@ -241,6 +280,19 @@ export function subscriptionProviders(
       },
     ];
   });
+}
+
+/**
+ * Why a subscription's accounts could not be read, in words. The row on the
+ * Providers list and the subscription's own page say the same thing, quietly:
+ * a read this person may not make is not an outage.
+ */
+export function accountsReadWords(error: unknown): string {
+  const status =
+    error instanceof Error ? (error as { status?: number }).status : undefined;
+  return status === 401 || status === 403
+    ? "You can't see these accounts. That needs permission to manage sign-ins."
+    : 'Accounts could not be loaded.';
 }
 
 /** The engines set to connect through this provider, by name. */

@@ -90,7 +90,6 @@ import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow'
 import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
 import { PairingSection } from './settings/PairingSection';
-import { PeopleReadRefusal, PeopleSection } from './settings/PeopleSection';
 import { PluginVisibilitySection } from './settings/PluginVisibilitySection';
 import {
   buildProjectOverrideUpdate,
@@ -111,6 +110,7 @@ import {
   localizedSettingsTargetLabel,
   matchingSettingsRows,
   OPERATOR_ONLY_SECTION_IDS,
+  OPERATOR_PROOF_SECTION_IDS,
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
   type SettingsNavGroup,
@@ -379,8 +379,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // collaborator a jump to a section the server will refuse to populate.
   // `isOperator` false until the directory resolves is the fail-closed
   // direction, and matches the section, which renders nothing until then.
+  // Only a SUCCESSFUL read is proof: after a refresh fails (a refusal or a
+  // server error) the query keeps the data of the last success, so `data`
+  // alone would go on showing what the server has just stopped vouching for.
   const pluginVisibilityDirectory = usePluginVisibilityQuery();
-  const isOperator = pluginVisibilityDirectory.data !== undefined;
+  const isOperator = pluginVisibilityDirectory.isSuccess;
   // What the PAGE may select is not the same question as `isOperator`: it
   // mirrors what `PluginVisibilitySection` itself renders. The section draws
   // nothing while pending and nothing on the server's refusal, but on any
@@ -397,8 +400,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Keyed on the CONDITIONAL, not on one section id: a second
   // operator-conditional section would otherwise leak the day somebody adds
   // it.
+  // A section that does not own the operator read needs that read to have
+  // answered: a refusal and a failed read both leave it hidden, and the Retry
+  // stays on the section that owns the failing request.
   const operatorMayView = (section: string) =>
-    operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
+    OPERATOR_PROOF_SECTION_IDS.has(section)
+      ? isOperator
+      : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const visibleSections = new Set(
     searchQuery.trim()
       ? matchingSettingsRows(searchQuery, {
@@ -413,11 +421,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   );
   const sectionVisible = (section: string) =>
     visibleSections.has(section as never);
-  const peopleSelected = activeSection === 'people' && !searchQuery.trim();
-  const peopleDeniedByEntryGate =
-    peopleSelected &&
-    !sectionVisible('people') &&
-    isPluginVisibilityForbidden(pluginVisibilityDirectory.error);
   /** Whether the current view selects any section in this scope group. */
   const groupVisible = (group: SettingsNavGroup) =>
     SETTINGS_SECTIONS.some(
@@ -1203,7 +1206,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             )}
 
             {/* ── Station scope ── */}
-            {(groupVisible('this-station') || peopleDeniedByEntryGate) && (
+            {groupVisible('this-station') && (
               <section
                 aria-label="This Station settings"
                 className="settings__scope-group"
@@ -1255,10 +1258,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {sectionVisible('browser-devices') && <BrowserDevicesSection />}
                 {/* #1973: SSH device hosts. Operator-only (the same gate as
               plugin visibility); the panel itself is lazy-loaded. */}
-                {sectionVisible('device-hosts') && <DeviceHostsSection />}
-                {peopleDeniedByEntryGate && <PeopleReadRefusal />}
-                {sectionVisible('people') && (
-                  <PeopleSection showReadRefusal={peopleSelected} />
+                {sectionVisible('device-hosts') && developerToolsEnabled && (
+                  <DeviceHostsSection />
                 )}
                 {sectionVisible('host-runtime') && (
                   <EnvironmentStatus apiBase={currentApiBase}>

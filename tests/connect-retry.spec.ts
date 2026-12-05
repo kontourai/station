@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { STATION_CHIP_NAME } from './helpers/station-chrome';
 
 async function seedUnreachable(page: Page) {
   let handshakeRequests = 0;
@@ -116,10 +117,9 @@ async function seedUnreachableLoopback(page: Page) {
  * the indicator is where the real retry moved to.
  */
 /**
- * archive#3311 made the connection control self-describing: its accessible
- * name now carries the state and the connection identity ("Manage Stations —
- * Connected · <name>"), so the locators below match by prefix. The bare
- * "Manage Stations" string is still the control's `title` (archive#3297).
+ * The connection control's accessible name is the Station's name, then the
+ * state word while it is not connected, then "Station menu"; the locators
+ * below match by that suffix.
  */
 test('an unreachable connection is carried by the indicator, not a banner', async ({
   page,
@@ -128,7 +128,7 @@ test('an unreachable connection is carried by the indicator, not a banner', asyn
   await page.goto('/');
 
   const indicator = page.getByRole('button', {
-    name: /^Manage Stations/,
+    name: STATION_CHIP_NAME,
   });
   await expect(indicator.getByLabel('error')).toBeVisible();
   // The whole point of the change: no paragraph of prose with an address in it.
@@ -137,46 +137,58 @@ test('an unreachable connection is carried by the indicator, not a banner', asyn
   ).toHaveCount(0);
 });
 
-test('the indicator still offers a real retry, not only navigation', async ({
+test('the Station menu still offers a real Retry, not only navigation', async ({
   page,
 }) => {
-  // The banner's "Try now" went with the banner. Tapping a failing indicator
-  // has to mean "check again now", or transient reachability would have no
-  // user-driven retry at all between backoff intervals.
+  // The banner's "Try now" went with the banner. A failing Station's menu
+  // leads with Retry, or transient reachability would have no user-driven
+  // retry at all between backoff intervals.
   const fixture = await seedUnreachable(page);
   await page.clock.install();
   await page.goto('/');
 
-  const indicator = page.getByRole('button', { name: /^Manage Stations/ });
+  const indicator = page.getByRole('button', { name: STATION_CHIP_NAME });
   await expect(indicator.getByLabel('error')).toBeVisible();
 
-  // Freeze page timers once the failure shows, so the automatic retry ladder
+  // The chip opens the Station menu, not a dialog. The menu is a lazy chunk,
+  // so open it and wait for its Retry before the clock pauses: a paused clock
+  // must not be what decides whether the menu mounts. The locator is the
+  // menu's own, because the page has other Retry buttons (the Apps pane's
+  // "Unable to load apps" among them).
+  await indicator.click();
+  const menu = page.locator('.app-toolbar__station-switcher');
+  const retry = menu.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Freeze page timers once the menu shows, so the automatic retry ladder
   // (setTimeout backoff) can no longer probe on its own; let whatever the
-  // jump fired finish. A probe of the saved Station after the click can then
-  // only be the click's recheck. Opening the Station manager on the same
-  // click is intended, and it does not probe a saved Station on open.
+  // jump fired finish. Opening the menu on a failed Station also checks it
+  // again, so that probe finishes before Retry is judged: a probe after the
+  // next click can then only be Retry's.
   await page.clock.pauseAt(Date.now() + 60_000);
-  let lastCount = -1;
-  await expect
-    .poll(
-      () => {
-        const count = fixture.handshakeRequests();
-        const settled = count === lastCount;
-        lastCount = count;
-        return settled;
-      },
-      { intervals: [500] },
-    )
-    .toBe(true);
+  const settle = async () => {
+    let lastCount = -1;
+    await expect
+      .poll(
+        () => {
+          const count = fixture.handshakeRequests();
+          const settled = count === lastCount;
+          lastCount = count;
+          return settled;
+        },
+        { intervals: [500] },
+      )
+      .toBe(true);
+  };
+  await settle();
+  await expect(retry).toBeVisible();
 
   const requestsBeforeRetry = fixture.handshakeRequests();
-  await indicator.click();
+  await retry.click();
   await expect
     .poll(() => fixture.handshakeRequests())
     .toBeGreaterThan(requestsBeforeRetry);
-  // The same click still opens the Station manager once time runs again.
-  await page.clock.resume();
-  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 /**

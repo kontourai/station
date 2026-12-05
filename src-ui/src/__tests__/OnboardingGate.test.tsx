@@ -805,7 +805,7 @@ describe('OnboardingGate', () => {
       target: 'ios',
     };
     bootstrapRecoveryError =
-      'Station couldn’t reconnect to your saved Station. Open the Station menu to pair this device again.';
+      'Station couldn’t reconnect to your saved Station. Open the Station menu to connect this device again.';
     render(
       <OnboardingGate>
         <div>App</div>

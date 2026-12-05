@@ -380,13 +380,17 @@ describe('Providers: subscriptions', () => {
     expect(subscriptions.getByText('None while Codex is off')).toBeTruthy();
   });
 
-  test('a subscription opens its engine page', async () => {
+  test('a subscription opens its own page', async () => {
     signedInClaude();
     await renderPage();
     const link = screen.getByRole('link', { name: 'Claude subscription' });
-    expect(link.getAttribute('href')).toBe('/customize/engines/claude');
+    expect(link.getAttribute('href')).toBe(
+      '/customize/providers/signed-in/claude',
+    );
     fireEvent.click(link);
-    expect(navigate).toHaveBeenCalledWith('/customize/engines/claude');
+    expect(navigate).toHaveBeenCalledWith(
+      '/customize/providers/signed-in/claude',
+    );
   });
 });
 
@@ -470,6 +474,23 @@ describe('Providers: keys and local models', () => {
     expect(keys.getByText('1 model')).toBeTruthy();
     // No account is invented under a key.
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
+  });
+
+  test('a provider added as a proxy is tagged Proxy before anything uses it', async () => {
+    state.models = [
+      keyProvider({
+        id: 'new-proxy',
+        name: 'LiteLLM',
+        config: { baseUrl: 'http://localhost:4000/v1', isProxy: true },
+      }),
+      keyProvider({ id: 'plain', name: 'Plain key' }),
+    ];
+    await renderPage();
+
+    const rowOf = (name: string) =>
+      screen.getByRole('link', { name }).closest('.page-row') as HTMLElement;
+    expect(within(rowOf('LiteLLM')).getByText('Proxy')).toBeTruthy();
+    expect(within(rowOf('Plain key')).queryByText('Proxy')).toBeNull();
   });
 
   test('tags Ollama as Local and a provider an engine connects through as Proxy', async () => {
@@ -703,6 +724,15 @@ describe('Providers: a proxy key is not a sign-in (review finding 1)', () => {
     expect(
       screen.getByText('Station could not ask Codex who is signed in.'),
     ).toBeTruthy();
+    // The outage notice is the shared error state, an alert a person cannot
+    // miss, with its Retry; it is not a quiet paragraph.
+    const notice = screen
+      .getByText('Accounts could not be loaded.')
+      .closest('[role="alert"]');
+    expect(notice).toBeTruthy();
+    expect(
+      within(notice as HTMLElement).getByRole('button', { name: 'Retry' }),
+    ).toBeTruthy();
     expect(screen.queryByText('Nothing signed in yet')).toBeNull();
     // The engine stays out until its accounts are known.
     expect(screen.queryByText('ChatGPT subscription')).toBeNull();
@@ -852,6 +882,12 @@ describe('Providers: a failed refresh shows the words, not the old data (review 
     await refreshReads();
     await waitFor(() => expect(screen.queryAllByRole('meter')).toHaveLength(0));
     expect(screen.getByText('Accounts could not be loaded.')).toBeTruthy();
+    // The line inside a row is muted: it is not the full-ink facts line.
+    expect(
+      screen
+        .getByText('Accounts could not be loaded.')
+        .closest('.page-row__facts'),
+    ).toBeNull();
   });
 });
 

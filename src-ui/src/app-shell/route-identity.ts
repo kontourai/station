@@ -21,9 +21,7 @@ import type { NavigationView } from '../types';
  *
  * - EXCLUDED — everything incidental: `agent-edit.initialTab` (the seed for a
  *   tab the editor owns from then on; re-keying on it would remount an editor
- *   mid-edit), `connections-engine-edit.tab` (a route tab inside one engine's
- *   detail; the record and its unsaved settings stay mounted across it),
- *   `guidance.selectedId` (choosing a row in a split pane's list,
+ *   mid-edit), `guidance.selectedId` (choosing a row in a split pane's list,
  *   not leaving the surface), `guidance.redirectFromAlias` (provenance of how
  *   the URL was reached). A same-route rerender must never replay the
  *   entrance, so anything that changes without the user having navigated
@@ -55,6 +53,8 @@ export function routeIdentity(view: NavigationView): string {
         : `board:session:${view.reference.id}`;
     case 'connections-model-edit':
       return `connections-model-edit:${view.id}`;
+    case 'connections-subscription':
+      return `connections-subscription:${view.id}`;
     case 'connections-engine-edit':
       return `connections-engine-edit:${view.id}`;
     case 'connections-tool-edit':
@@ -94,6 +94,7 @@ export function routeSurfaceIdentity(view: NavigationView): string {
   switch (view.type) {
     case 'connections-models':
     case 'connections-model-edit':
+    case 'connections-subscription':
       return 'connections-models';
     case 'connections-engines':
     case 'connections-engine-edit':
@@ -102,6 +103,9 @@ export function routeSurfaceIdentity(view: NavigationView): string {
     case 'connections-tools':
     case 'connections-tool-edit':
       return 'connections-tools';
+    // The Station page keeps its left list and frame across its sections.
+    case 'station':
+      return 'station';
     case 'agents':
     case 'agent-new':
     case 'agent-edit':

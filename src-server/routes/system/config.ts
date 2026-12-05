@@ -1262,6 +1262,15 @@ export function createConfigRoutes(
             authorizeContributionMutation?.(c.req.raw) !== true
           )
             throw new Error('LAN_DISCOVERY_OPERATOR_REQUIRED');
+          // The name every device shows for this Station is the bound
+          // operator's to change; a paired device, even one allowed to
+          // manage access, cannot rename the Station it only visits.
+          if (
+            Object.hasOwn(accepted, 'stationName') &&
+            accepted.stationName !== current.stationName &&
+            authorizeContributionMutation?.(c.req.raw) !== true
+          )
+            throw new Error('STATION_NAME_OPERATOR_REQUIRED');
           if (
             Object.hasOwn(accepted, 'trustedConsentOrigin') &&
             accepted.trustedConsentOrigin !== current.trustedConsentOrigin
@@ -1589,6 +1598,18 @@ export function createConfigRoutes(
             success: false,
             error:
               'Only this Station’s local operator can change nearby discovery or the approval origin.',
+          },
+          403,
+        );
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'STATION_NAME_OPERATOR_REQUIRED'
+      ) {
+        return c.json(
+          {
+            success: false,
+            error: 'Only this Station’s local operator can rename the Station.',
           },
           403,
         );

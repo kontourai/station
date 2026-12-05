@@ -942,6 +942,12 @@ export interface DevicePairingAccessRequestResponse {
   proof: string;
   requestId: string;
   expiresAt: number;
+  /**
+   * The name the Station accepted the request under, which differs from the
+   * requested one when that was taken (`Browser (2)`). Absent from a Station
+   * that predates it; a client then shows the name it asked for.
+   */
+  deviceName?: string;
   accountCandidate?: DeviceAccountBindingCandidate;
   requireAccountBinding?: true;
   /**
@@ -1103,6 +1109,14 @@ export interface PairedDevice {
    * It is not persisted with a paired device and never includes session ids.
    */
   connectedClients?: ConnectedClientProjection | null;
+  /**
+   * Device lists only: whether THE CALLER OF THIS READ could rename this
+   * device, derived with the rename route's own rules (the operator, its
+   * passkey or a device allowed to manage device access; never a delegated
+   * caller's own record or one the operator's credentials are stamped on).
+   * Optional because an older Station does not send it: read it as `false`.
+   */
+  viewerCanRename?: boolean;
   /**
    * #4519: device lists only. Present while a managed policy that allows no
    * remote clients keeps this unrevoked device from authenticating. It is

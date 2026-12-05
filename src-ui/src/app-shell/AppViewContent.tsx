@@ -34,6 +34,11 @@ const AgentConnectionView = lazy(() =>
     default: module.AgentConnectionView,
   })),
 );
+const EnginesPage = lazy(() =>
+  import('../views/engines/EnginesPage').then((module) => ({
+    default: module.EnginesPage,
+  })),
+);
 const AgentsView = lazy(() =>
   import('../views/AgentsView').then((module) => ({
     default: module.AgentsView,
@@ -52,6 +57,16 @@ const CustomizeSectionFrame = lazy(() =>
 const ComputersPage = lazy(() =>
   import('../views/connections-hub/ComputersPage').then((module) => ({
     default: module.ComputersPage,
+  })),
+);
+const SubscriptionPage = lazy(() =>
+  import('../views/providers/SubscriptionPage').then((module) => ({
+    default: module.SubscriptionPage,
+  })),
+);
+const StationPage = lazy(() =>
+  import('../views/station/StationPage').then((module) => ({
+    default: module.StationPage,
   })),
 );
 const HomeView = lazy(() =>
@@ -274,7 +289,13 @@ export function AppViewContent(props: AppViewContentProps) {
   // that boundary, React would unmount the departing page instead of holding
   // it under Suspense while the arriving page's chunk loads.
   return (
-    <CustomizeShell activeId={customizeItem} fill={frameSpec?.body === 'fill'}>
+    <CustomizeShell
+      activeId={customizeItem}
+      stationSection={
+        props.currentView.type === 'station' ? props.currentView.section : null
+      }
+      fill={frameSpec?.body === 'fill'}
+    >
       {page}
     </CustomizeShell>
   );
@@ -352,11 +373,19 @@ function AppViewContentBody({
       </CustomizeSectionFrame>
     );
   }
+  if (currentView.type === 'connections-subscription') {
+    return (
+      <CustomizeSectionFrame sectionId="providers">
+        <SubscriptionPage engineId={currentView.id} />
+      </CustomizeSectionFrame>
+    );
+  }
   if (currentView.type === 'connections-engine-edit') {
     return (
       <CustomizeSectionFrame
         sectionId="engines"
         creating={currentView.id === 'new'}
+        detail={currentView.id !== 'new'}
       >
         <AgentConnectionView
           selectedRuntimeId={currentView.id}
@@ -368,8 +397,8 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-engines') {
     return (
-      <CustomizeSectionFrame sectionId="engines">
-        <AgentConnectionView agents={agents} onNavigate={onNavigate} />
+      <CustomizeSectionFrame sectionId="engines" phoneAdd="inline">
+        <EnginesPage />
       </CustomizeSectionFrame>
     );
   }
@@ -407,6 +436,9 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-computers') {
     return <ComputersPage />;
+  }
+  if (currentView.type === 'station') {
+    return <StationPage section={currentView.section} />;
   }
   if (currentView.type === 'project-new') {
     // On a cold load the root path resolves to 'project-new' (the no-lastProject

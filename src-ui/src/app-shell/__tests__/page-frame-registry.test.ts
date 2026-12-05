@@ -142,8 +142,6 @@ describe('page-frame registry', () => {
   it('gives every split-pane route the same frame shape', () => {
     for (const type of [
       'agents',
-      'connections-model-edit',
-      'connections-engines',
       'connections-tools',
       'apps',
       'guidance',
@@ -157,14 +155,20 @@ describe('page-frame registry', () => {
     }
   });
 
-  it('gives the Providers overview a flow page, with no rail beside it', () => {
-    expect(resolvePageFrame({ type: 'connections-models' })).toMatchObject({
-      width: 'full',
-      body: 'flow',
-    });
-    expect(resolvePageFrame({ type: 'connections-models' })?.flush).not.toBe(
-      true,
-    );
+  it('gives the Providers and Engines pages, a provider and a subscription a flow page, with no rail beside them', () => {
+    for (const view of [
+      { type: 'connections-models' },
+      { type: 'connections-model-edit', id: 'p' },
+      { type: 'connections-subscription', id: 'claude' },
+      { type: 'connections-engines' },
+      { type: 'connections-engine-edit', id: 'codex' },
+    ] as NavigationView[]) {
+      expect(resolvePageFrame(view), view.type).toMatchObject({
+        width: 'full',
+        body: 'flow',
+      });
+      expect(resolvePageFrame(view)?.flush, view.type).not.toBe(true);
+    }
   });
 
   it('gives Add engine a focused flow rather than an unrelated configured-engine rail', () => {

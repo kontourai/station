@@ -22,7 +22,7 @@ import {
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PersonList } from '../../components/people/PersonList';
@@ -36,8 +36,6 @@ import {
   SecretOnce,
   sameScope,
 } from './PersonalTokens';
-import { SettingsSection } from './SettingsSection';
-import { settingsRow } from './settings-catalog';
 import './PeopleSection.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -94,14 +92,26 @@ function matchesFilter(person: StationPerson, needle: string): boolean {
   );
 }
 
-export function PeopleReadRefusal() {
+/**
+ * People's frame: the Station page's own column under the page's heading.
+ * (People left Settings: it is a Station page section.)
+ */
+function PeopleFrame({ children }: { children: ReactNode }) {
   return (
-    <SettingsSection icon="◐" title="People" id="section-people">
+    <div id="section-people" tabIndex={-1} className="station-people">
+      {children}
+    </div>
+  );
+}
+
+function PeopleReadRefusal() {
+  return (
+    <PeopleFrame>
       <Empty
         variant="compact"
         label="Ask the Station operator to review who can connect."
       />
-    </SettingsSection>
+    </PeopleFrame>
   );
 }
 
@@ -188,13 +198,9 @@ export function PeopleSection({
   }
 
   return (
-    <SettingsSection icon="◐" title="People" id="section-people">
-      <div {...settingsRow('people')} tabIndex={-1} className="people">
+    <PeopleFrame>
+      <div tabIndex={-1} className="people">
         <div className="people__intro">
-          <p>
-            A person’s group caps what every device tied to them may do, and
-            their access tokens never exceed it. The operator is never capped.
-          </p>
           <details className="people__groups-help">
             <summary>What each group allows</summary>
             <dl>
@@ -294,7 +300,7 @@ export function PeopleSection({
           </>
         )}
       </div>
-    </SettingsSection>
+    </PeopleFrame>
   );
 }
 

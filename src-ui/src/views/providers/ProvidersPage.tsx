@@ -19,7 +19,7 @@ import { BrandIcon } from '../../components/icons/BrandIcon';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import {
   Empty,
   ErrorState,
@@ -35,16 +35,15 @@ import {
   modelHealthInput,
 } from '../connections-hub/connection-health';
 import { connectionProblem } from '../connections-hub/connection-problems';
-import {
-  modelCatalogInput,
-  resolveProviderPresentation,
-} from '../provider-settings/providerCatalog';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
   accountAllowance,
+  accountsReadWords,
   enginesRoutedThrough,
   keyFacts,
   modelsText,
+  providerBrand,
+  providerPillTone,
   providerTag,
   resetWords,
   type SubscriptionProvider,
@@ -120,13 +119,6 @@ function AccountAllowance({
   );
 }
 
-/** The account read was refused: this person may not manage sign-ins. */
-function accountsRefused(error: unknown): boolean {
-  const status =
-    error instanceof Error ? (error as { status?: number }).status : undefined;
-  return status === 401 || status === 403;
-}
-
 function SubscriptionRow({
   provider,
   scope,
@@ -144,7 +136,7 @@ function SubscriptionRow({
   const known = accounts.data?.accounts ?? [];
   return (
     <PageRow
-      to={`/customize/engines/${encodeURIComponent(provider.id)}`}
+      to={`/customize/providers/signed-in/${encodeURIComponent(provider.id)}`}
       icon={
         <AgentIcon
           agent={{ name: provider.through, slug: provider.engine }}
@@ -153,15 +145,13 @@ function SubscriptionRow({
       }
       title={provider.name}
       description={`Signed in through ${provider.through}${switching ? ' · Station switches accounts when one runs out' : ''}`}
-      status={<StatusPill tone="positive">Signed in</StatusPill>}
+      status={<StatusChip tone="positive">Signed in</StatusChip>}
     >
       {accounts.isLoading ? (
         <SkeletonList count={1} withIcon={false} label="Reading accounts" />
       ) : accounts.isError ? (
-        <p className="page-row__facts">
-          {accountsRefused(accounts.error)
-            ? "You can't see these accounts. That needs permission to manage sign-ins."
-            : 'Accounts could not be loaded.'}
+        <p className="providers-page__note">
+          {accountsReadWords(accounts.error)}
         </p>
       ) : (
         <ul className="provider-accounts">
@@ -183,22 +173,6 @@ function SubscriptionRow({
       </p>
     </PageRow>
   );
-}
-
-/** The resolver's tone for the row's pill: red has stopped working. */
-function pillTone(
-  provider: ProviderConnection,
-): 'positive' | 'caution' | 'negative' | 'neutral' {
-  switch (resolveProviderPresentation(modelCatalogInput(provider)).tone) {
-    case 'ready':
-      return 'positive';
-    case 'warn':
-      return 'caution';
-    case 'error':
-      return 'negative';
-    default:
-      return 'neutral';
-  }
 }
 
 function KeyProviderRow({
@@ -233,14 +207,22 @@ function KeyProviderRow({
         <BrandIcon
           name={provider.name}
           id={provider.type}
-          identiconSeed={`provider:${provider.id}`}
+          icon={
+            providerBrand(provider.type)
+              ? `brand:${providerBrand(provider.type)}`
+              : undefined
+          }
           size={24}
         />
       }
       title={provider.name}
       tag={tag && <Tag>{tag}</Tag>}
       description={keyFacts(provider)}
-      status={<StatusPill tone={pillTone(provider)}>{health.label}</StatusPill>}
+      status={
+        <StatusChip tone={providerPillTone(provider)}>
+          {health.label}
+        </StatusChip>
+      }
       control={
         fix ? (
           <Button

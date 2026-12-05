@@ -66,12 +66,14 @@ export class OpenAICompatLLMProvider extends AiSdkLLMProvider {
     baseUrl,
     apiKey,
     modelRequestOptions,
+    fetch: injectedFetch,
   }: {
     baseUrl: string;
     apiKey?: string;
     modelRequestOptions?: Record<string, unknown>;
+    fetch?: typeof fetch;
   }) {
-    super({ apiKey, baseUrl, modelRequestOptions });
+    super({ apiKey, baseUrl, modelRequestOptions, fetch: injectedFetch });
     this.emptyCatalogMeaning = openAICompatCatalogSemantics(baseUrl);
   }
 
@@ -84,6 +86,7 @@ export class OpenAICompatLLMProvider extends AiSdkLLMProvider {
       ...(this.modelRequestOptions
         ? { requestBodyDefaults: this.modelRequestOptions }
         : {}),
+      ...(this.injectedFetch ? { fetch: this.injectedFetch } : {}),
     });
   }
 
@@ -96,7 +99,7 @@ export class OpenAICompatLLMProvider extends AiSdkLLMProvider {
 
   async listModels(options?: ModelCatalogRequest): Promise<LLMModel[]> {
     if (!this.baseUrl) throw new Error(OPENAI_COMPAT_NO_ADDRESS_REASON);
-    const res = await fetch(`${this.baseUrl}/models`, {
+    const res = await this.httpFetch(`${this.baseUrl}/models`, {
       headers: this.listHeaders(),
       signal: options?.signal,
     });

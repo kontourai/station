@@ -82,7 +82,7 @@ describe('the full-access refusal and Station groups', () => {
     const body = refuse(device.id);
     expect(body.details.grant).toMatchObject({
       uiSteps: [
-        'As the operator, open Settings, then Devices, then People.',
+        'As the operator, open the Station page, then People.',
         'Find the person this device is tied to and set their group to Admin.',
       ],
     });
@@ -100,7 +100,7 @@ describe('the full-access refusal and Station groups', () => {
     // The People steps, then the command as the step AFTER them: a client
     // that predates groupLimited still reads one sequence.
     expect(body.details.grant?.uiSteps).toEqual([
-      'As the operator, open Settings, then Devices, then People.',
+      'As the operator, open the Station page, then People.',
       'Find the person this device is tied to and set their group to Admin.',
       `Then, on the Station's host, run: ${command}`,
     ]);

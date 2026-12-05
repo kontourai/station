@@ -22,8 +22,6 @@ export type SettingsSectionId =
   | 'browser-devices'
   // #1973: machines this Station runs simulators and emulators on over SSH.
   | 'device-hosts'
-  // #3557: people with devices tied to them, their Station group and tokens.
-  | 'people'
   | 'host-runtime'
   | 'sources'
   | 'telemetry'
@@ -88,6 +86,12 @@ export interface SettingsCatalogEntry {
     | 'developer'
     | 'experimental-trust'
     | 'experimental-station-routes';
+  /**
+   * Also shown only with Developer tools on, whatever `conditional` says. For
+   * a target that needs two facts at once (the operator, and the developer
+   * switch), which one `conditional` cannot say.
+   */
+  requiresDeveloperTools?: true;
 }
 
 /**
@@ -131,9 +135,6 @@ export const SETTINGS_SECTIONS = [
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
   { id: 'device-hosts', title: 'Device hosts', group: 'this-station' },
-  // #3557: operator-only, like device hosts: the groups and every person's
-  // tokens live on this Station, and only its operator changes them.
-  { id: 'people', title: 'People', group: 'this-station' },
   { id: 'host-runtime', title: 'Host options', group: 'this-station' },
   // #2182: where this Station gets agents, skills, plugins and layouts from.
   { id: 'sources', title: 'Sources', group: 'this-station' },
@@ -255,6 +256,13 @@ const SETTINGS_CATALOG_SOURCE = [
       'desktop app updater signed release channel automatic download restart',
     ],
     conditional: 'desktop',
+  },
+  {
+    id: 'station-name',
+    title: 'Station name',
+    section: 'system',
+    keywords: ['rename', 'name', 'computer name', 'station page'],
+    configKeys: ['stationName'],
   },
   {
     id: 'show-release-notes',
@@ -409,21 +417,20 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'device-setup',
     title: 'Device setup',
     section: 'browser-devices',
+    // Hidden for the first release: shown only with Developer tools on.
+    conditional: 'developer',
     keywords: ['simulator emulator hub agent device access share project'],
   },
   {
     id: 'device-hosts',
     title: 'Device hosts',
     section: 'device-hosts',
+    // The operator's own tool, and hidden for the first release: shown only to
+    // the operator and only with Developer tools on. The routes behind it
+    // still refuse anyone else.
+    conditional: 'operator',
+    requiresDeveloperTools: true,
     keywords: ['ssh remote simulator emulator'],
-    conditional: 'operator',
-  },
-  {
-    id: 'people',
-    title: 'People',
-    section: 'people',
-    keywords: ['groups admin member tokens access people personal'],
-    conditional: 'operator',
   },
   {
     id: 'host-runtime',
@@ -504,6 +511,8 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'device-helper-url',
     title: 'Device helper URL',
     section: 'host-runtime',
+    // Hidden for the first release: shown only with Developer tools on.
+    conditional: 'developer',
     keywords: ['device helper simulator emulator mobile capture'],
     configKeys: ['mobileDeviceHubUrl'],
   },
@@ -972,9 +981,19 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['featureSettings'],
   },
   {
-    id: 'mobile-pairing',
-    title: 'Device pairing',
+    // Devices with access, people and other Stations moved to the Station page;
+    // this row is the way there, and what a search for any of them finds.
+    id: 'station-page',
+    title: 'Station',
     section: 'pairing',
+    keywords: [
+      'people',
+      'pairing',
+      'pair device',
+      'devices',
+      'connect a device',
+      'other stations',
+    ],
     // #3557: a person's own access tokens render in this section.
     searchKeywords: ['access tokens', 'personal access tokens'],
     configKeys: [],
@@ -1102,10 +1121,11 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',
   'message-context': 'temporary',
-  'mobile-pairing': 'informational',
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
   // sits on the account preferences page until Settings › Account exists.
   'about-you': 'station',
+  // A way to the Station page; it writes nothing.
+  'station-page': 'informational',
 };
 
 /**
@@ -1279,6 +1299,17 @@ export const OPERATOR_ONLY_SECTION_IDS: ReadonlySet<string> = new Set(
   ),
 );
 
+/**
+ * Operator-only sections that need positive evidence of the operator before
+ * they are offered or mounted: every one but the section that owns the
+ * operator read, which draws its own error and Retry when that read fails. A
+ * refusal (403) and any other failure (500) prove nothing about the caller, so
+ * the rest stay hidden on both.
+ */
+export const OPERATOR_PROOF_SECTION_IDS: ReadonlySet<string> = new Set(
+  [...OPERATOR_ONLY_SECTION_IDS].filter((id) => id !== 'plugin-visibility'),
+);
+
 export function matchingSettingsRows(
   query: string,
   /**
@@ -1298,7 +1329,7 @@ export function matchingSettingsRows(
   if (!needle) return [];
   return SETTINGS_CATALOG.filter((entry) => {
     if (
-      entry.conditional === 'developer' &&
+      (entry.conditional === 'developer' || entry.requiresDeveloperTools) &&
       options.developerToolsEnabled !== true
     )
       return false;
@@ -1347,25 +1378,34 @@ export function matchingSettingsRows(
 export function settingsPaletteCommands(options: {
   isMobile: boolean;
   isDesktop: boolean;
+  /**
+   * Whether the operator read answered, so this caller is known to be the
+   * operator. Absent reads as not known: a section that needs that proof
+   * (`OPERATOR_PROOF_SECTION_IDS`) is then not offered.
+   */
+  isOperator?: boolean;
   developerToolsEnabled?: boolean;
   experimentalTrustEnabled?: boolean;
   experimentalStationRoutesEnabled?: boolean;
 }): readonly SettingsPaletteCommand[] {
-  // #2067: deliberately NOT filtered by `conditional: 'operator'` here.
+  // #2067: plugin visibility is deliberately NOT filtered by
+  // `conditional: 'operator'` here. Filtering on an operator fact the palette
+  // does not hold removed the entry for EVERYONE including the operator, which
+  // is a capability removal dressed as a fix. So the palette offers it,
+  // exactly as it offers `answer-shares`, which is credential-gated in the
+  // same way. DISCLOSED RESIDUAL: a collaborator who reaches it through the
+  // PALETTE (not the Settings search, which IS filtered —
+  // `matchingSettingsRows`) lands on Settings with a highlight that finds
+  // nothing. A cosmetic no-op carrying no plugin data.
   //
-  // The palette holds no operator fact — it lazily imports this module when
-  // somebody types — and acquiring one would fire a server request per
-  // search. Filtering on an absent fact removed the entry for EVERYONE
-  // including the operator, which is a capability removal dressed as a fix.
-  //
-  // So the palette offers it, exactly as it offers `answer-shares`, which is
-  // credential-gated in the same way. DISCLOSED RESIDUAL: a collaborator who
-  // reaches it through the PALETTE (not the Settings search, which IS
-  // filtered — `matchingSettingsRows`) lands on Settings with a highlight
-  // that finds nothing. A cosmetic no-op carrying no plugin data.
+  // A section behind Developer tools is offered only where those are on, and
+  // the palette then asks for the operator read, so it is offered on proof:
+  // `isOperator` (`OPERATOR_PROOF_SECTION_IDS`).
   return SETTINGS_CATALOG.filter(
     (entry) =>
-      (entry.conditional !== 'developer' ||
+      (!OPERATOR_PROOF_SECTION_IDS.has(entry.section) ||
+        options.isOperator === true) &&
+      (!(entry.conditional === 'developer' || entry.requiresDeveloperTools) ||
         options.developerToolsEnabled === true) &&
       (entry.conditional !== 'experimental-trust' ||
         options.experimentalTrustEnabled === true) &&

@@ -77,7 +77,8 @@ connection; this older capture does not show that guidance. The recorded
 capture revision and sample-data limits remain explicit. Both captures here
 also predate the Customize page: they show the retired Connections section
 tabs, where Models is now **Customize → Providers** and Engines is
-**Customize → Engines**.
+**Customize → Engines**. They also predate the Providers pages: a saved provider now has its own page,
+and Add provider is a catalogue that checks a key before it saves anything.
 
 ![The Models page with an example local connection selected.](media/connections-models.png)
 

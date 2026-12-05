@@ -349,6 +349,17 @@ export class AttentionProjectionService {
        */
       mayDecidePairingRequests?: boolean;
       /**
+       * Which of Approve and Deny the caller could do for ONE pending request,
+       * with the approve and deny routes' own caller and kind rules (a
+       * delegation is not a host-issued browser's to decide). Absent reads as
+       * the coarse answer above for both.
+       */
+      pairingDecisionFor?: (request: {
+        kind: 'device' | 'delegation';
+        scope: string;
+        requireAccountBinding?: boolean;
+      }) => { approve: boolean; deny: boolean };
+      /**
        * #2323 S5 review M6: whether the caller is the Station operator.
        * Plugin lifecycle proposals are addressed to the operator alone;
        * absent means unknown, which projects none.
@@ -466,6 +477,7 @@ export class AttentionProjectionService {
       readAuthority,
       activeNotifications,
       viewer?.mayDecidePairingRequests ?? false,
+      viewer?.pairingDecisionFor,
     );
 
     const setupItems = await this.projectSetupRequirement(readAuthority);
@@ -1407,6 +1419,11 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
     activeNotifications: Notification[],
     viewerCanDecide: boolean,
+    decisionFor?: (request: {
+      kind: 'device' | 'delegation';
+      scope: string;
+      requireAccountBinding?: boolean;
+    }) => { approve: boolean; deny: boolean },
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -1428,6 +1445,26 @@ export class AttentionProjectionService {
               notification.source === DEVICE_PAIRING_NOTIFICATION_SOURCE &&
               notification.metadata?.requestId === request.requestId,
           )?.id;
+          // What a device calls itself, and what it asks for, is for the
+          // people who can decide it. Every other reader of this inbox still
+          // learns that a request is waiting (and gets the remedy), but not
+          // whose or what: the audience is decided here, not by hiding it in
+          // the page.
+          // Per request and per action, never one answer for the whole list:
+          // the same viewer may decide an ordinary request and neither
+          // direction of a delegation.
+          const decision = viewerCanDecide
+            ? (decisionFor?.({
+                kind: request.kind ?? 'device',
+                scope: request.scope,
+                ...(request.requireAccountBinding
+                  ? { requireAccountBinding: true }
+                  : {}),
+              }) ?? { approve: true, deny: true })
+            : { approve: false, deny: false };
+          // Decidable when either action is open: a viewer who can do neither
+          // is told one is waiting, not whose or what.
+          const decidable = decision.approve || decision.deny;
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
@@ -1436,23 +1473,38 @@ export class AttentionProjectionService {
               : 'A device is asking to pair',
             body: request.requireAccountBinding
               ? 'A browser is waiting for approval on this Station.'
-              : `${request.deviceName} is waiting for approval on this Station.`,
+              : decidable
+                ? `${request.deviceName} is waiting for approval on this Station.`
+                : 'A device is waiting for approval on this Station.',
             createdAt: timestamp,
             updatedAt: timestamp,
-            deviceName: request.deviceName,
+            deviceName: decidable ? request.deviceName : 'A device',
             ...(request.requireAccountBinding
               ? { requiresAccountBinding: true as const }
               : {}),
-            // Only a request the approver may trim: an ordinary device
-            // request. A delegation or account-bound grant is approved as asked.
-            ...(request.kind !== 'delegation' && !request.requireAccountBinding
-              ? { requestedScope: request.scope }
+            // What it asks for, to a viewer who can decide it. Only an
+            // ordinary device request may be trimmed, so only it carries
+            // `requestedScope` (a client that reads that field offers the
+            // approver boxes to untick, and the route refuses a scope override
+            // for a delegation). A delegation is approved as asked: it is
+            // marked as one and its scope goes in a field no older client
+            // edits. An account-bound grant is reviewed in the connect dialog.
+            ...(decidable && !request.requireAccountBinding
+              ? {
+                  ...(request.kind === 'delegation'
+                    ? { delegationScope: request.scope }
+                    : { requestedScope: request.scope }),
+                  requestKind: request.kind ?? 'device',
+                }
               : {}),
-            // Derived at the HTTP seam from the boundary's own predicate —
-            // see `list()`'s `viewer` option. The card renders Approve/Deny
-            // only when true; a session tier that cannot pass the pairing
-            // family's authorization gets the remedy instead of dead buttons.
-            viewerCanDecide,
+            // Derived at the HTTP seam from the boundary's own predicate and
+            // the approve and deny routes' kind rules — see `list()`'s
+            // `viewer` option. The card renders each action only when its own
+            // flag is true; a viewer who can do neither gets the remedy
+            // instead of dead buttons.
+            viewerCanDecide: decidable,
+            viewerCanApprove: decision.approve,
+            viewerCanDeny: decision.deny,
             openHref: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
             source: {
               requestId: request.requestId,

@@ -1,5 +1,6 @@
 /*
- * How the first-run Home's blocks stack on a phone: what Station found (a
+ * How the first-run Home's blocks stack on a phone: the engine cards when
+ * nothing is installed, what Station found (a
  * row's step wraps under its text, the link separators go) and the one card
  * under the composer (its action moves under the text, and its footer stacks
  * with Save choice as wide as the card). One at-rule for both, so they change
@@ -25,6 +26,19 @@
   }
   .home-found .home-found__links {
     gap: var(--k-space-1) var(--k-space-4);
+  }
+
+  /* First run with nothing installed: the engine cards stack, and each card's
+     button is as wide as the card (the shared touch floor sets its height). */
+  .engine-choice .engine-choice__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .engine-choice .engine-choice__action {
+    align-items: stretch;
+  }
+  .engine-choice .engine-choice__action > button {
+    width: 100%;
+    min-height: var(--touch-target-min, 0px);
   }
 
   /* The action moves under the text, as wide as the card allows. */

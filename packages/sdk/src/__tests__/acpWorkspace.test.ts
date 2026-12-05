@@ -196,6 +196,41 @@ describe('recheckACPConnectionRegistry', () => {
       entries: [{ id: 'kiro', name: 'Kiro CLI', command: 'kiro-cli' }],
     });
   });
+
+  test('the host’s look comes back with the answer, observed or not; an older host’s answer carries none', async () => {
+    const observed = {
+      status: 'observed',
+      observedAt: '2026-12-03T10:00:00.000Z',
+      engines: [{ engineId: 'codex', name: 'Codex', detected: true }],
+    };
+    authenticatedFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ success: true, data: [], detection: observed }),
+      ),
+    );
+    await expect(recheckACPConnectionRegistry()).resolves.toEqual({
+      status: 'rechecked',
+      entries: [],
+      detection: observed,
+    });
+    const unobserved = { status: 'unobserved', reason: 'timed_out' };
+    authenticatedFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ success: true, data: [], detection: unobserved }),
+      ),
+    );
+    await expect(recheckACPConnectionRegistry()).resolves.toEqual({
+      status: 'rechecked',
+      entries: [],
+      detection: unobserved,
+    });
+    authenticatedFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, data: [] })),
+    );
+    const older = await recheckACPConnectionRegistry();
+    expect(older).toEqual({ status: 'rechecked', entries: [] });
+    expect('detection' in older).toBe(false);
+  });
 });
 
 describe('custom engine connections', () => {

@@ -47,7 +47,6 @@ import type { PeerChatBinding } from './lib/peer-chat';
 import type { EffectiveModelSource } from './utils/execution';
 import type { TransformationReceipt } from './utils/heif-normalizer';
 import type { PlanArtifact } from './utils/planArtifacts';
-import type { EngineDetailTab } from './views/connections-hub/connection-sections';
 
 export type {
   LayoutAction,
@@ -615,6 +614,14 @@ export type AppConfig = Partial<
   import('@kontourai/station-contracts/config').AppConfig
 >;
 
+/** The Station page's sections; their paths and words live in `views/station/station-sections.ts`. */
+export type StationSection =
+  | 'overview'
+  | 'devices'
+  | 'people'
+  | 'stations'
+  | 'saved';
+
 export type NavigationView =
   | { type: 'home' }
   | { type: 'agents' }
@@ -636,18 +643,17 @@ export type NavigationView =
   | { type: 'customize' }
   | { type: 'connections-models' }
   | { type: 'connections-model-edit'; id: string }
+  /** A subscription provider: an engine's sign-in, by the engine's connection id. */
+  | { type: 'connections-subscription'; id: string }
   | { type: 'connections-engines' }
-  | {
-      type: 'connections-engine-edit';
-      id: string;
-      /** Route tab; absent opens the detail's default view. */
-      tab?: EngineDetailTab;
-    }
+  | { type: 'connections-engine-edit'; id: string }
   | { type: 'connections-engine-new'; providerId: string }
   | { type: 'connections-tools' }
   | { type: 'connections-tool-edit'; id: string }
   | { type: 'connections-knowledge' }
   | { type: 'connections-computers' }
+  /** The Station page: devices, people and other Stations, `/station[/<section>]`. */
+  | { type: 'station'; section: StationSection }
   | { type: 'apps'; tab: 'discover' | 'library' }
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }

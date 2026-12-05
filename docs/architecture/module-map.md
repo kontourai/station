@@ -293,7 +293,7 @@ requires its distinct `local-grant` mint proof.
 
 Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
-on existing-device list/scope/revoke/remove leaves. `DevicePairingService` checks
+on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
 the current device credential and group ceiling before mutations; only the
 operator may grant or remove `access:devices`. CLI and Paired devices UI use the
 same authenticated principal. See the [CLI reference](../reference/cli.md#environment)
@@ -3082,7 +3082,34 @@ sign-in-panel reads and the quota read refuse to start a turned-off or
 unregistered engine and answer from its credential files, the Station vault or
 what was last recorded (a turned-off Codex reads `auth.json`). The connection
 save path reads the connection without inspection, so turning one off starts
-nothing before or after the save. Boot warms Claude Code's probe only when it
+nothing before or after the save. It reads the registry binding and every other
+refusal before it writes anything, asks the registry whether the identity can
+ever be registered (a retired id, an Agent that owns it) before saving the
+settings, and puts the settings back if a native engine's registration still
+refuses at write time, so the two stores move together. The settings are written
+first on purpose: an engine the person turned off is never registered on its
+default (on) settings, so a settings write that fails registers nothing. It
+never registers an already-registered identity again. A command-backed connection the person added
+is not saved by this path at all: the save refuses it before reading anything for
+writing (`EngineRouteRequiredError`, 400 `use_engine_route`), because its name,
+switch and default model are the ACP route's (`PUT /acp/connections/:id`), which
+also owns its process and registration. That route merges only the connection's
+own `config` keys into the stored settings under the settings file's mutation
+authority, registers nothing when only settings change, and keeps them under
+`acpConnectionSettingsId` (the connection's id, or `acp-connection:acp` for a
+connection called `acp`) so they never land in the global ACP adapter's entry.
+The settings are written before the connection's record; if the record write
+fails, the route takes its own settings keys back, so a failed save leaves no
+model committed. A model-only save never touches `acp.json`, and a record save
+normalizes only the fields it sent. A model an earlier version saved for a
+connection called `acp` under the global entry is read as that connection's
+model until it has its own key, and moves to it on the first save that changes
+anything (a rename included): that locked write also removes it from the global
+entry, which keeps its switch and other fields, and leaves no empty placeholder
+key, so nothing can bring a cleared model back. Every later changing save removes
+a model left on the global entry the same way and keeps the own value. A failed record write restores
+both model fields and keeps a peer's commit to other keys.
+The inspector projects the default model back on the connection. Boot warms Claude Code's probe only when it
 is added and turned on. Background ACP probing (boot, a registry
 reload, the periodic sweep) admits only a registered connection that is turned
 on under a turned-on ACP switch, and `ACPManager.addConnection` retires the

@@ -904,6 +904,93 @@ describe('device pairing panels', () => {
     );
   });
 
+  test('the waiting instruction names the device under the name the Station accepted it as', async () => {
+    // The Station already holds `Station local UI`, so it accepts this request
+    // as `Station local UI (2)`: the name its approver is shown.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        response(
+          {
+            environmentId: 'environment-taken',
+            offerId: 'offer-taken',
+            proof: 'proof-taken',
+            requestId: 'request-taken',
+            deviceName: 'Station local UI (2)',
+            expiresAt: Date.now() + 60_000,
+          },
+          202,
+        ),
+      )
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(await screen.findByLabelText('Device name'), {
+      target: { value: 'Station local UI' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+
+    await screen.findByText('Waiting for approval on this Station…');
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toMatchObject(
+      { deviceName: 'Station local UI' },
+    );
+    const instruction = document.querySelector(
+      '.pairing-wait__instruction',
+    )?.textContent;
+    expect(instruction).toContain('“Station local UI (2)”');
+    expect(instruction).not.toContain('“Station local UI”');
+  });
+
+  test('a code request waits under the name the Station accepted it as', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        response(
+          {
+            requestId: 'request-code-taken',
+            offerId: 'offer-code-taken',
+            deviceName: 'Phone (2)',
+            scope: 'station:interactive',
+            createdAt: Date.now(),
+            expiresAt: Date.now() + 60_000,
+            source: 'pairing-code',
+            status: 'pending',
+          },
+          202,
+        ),
+      )
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(await screen.findByLabelText('Device name'), {
+      target: { value: 'Phone' },
+    });
+    fireEvent.change(screen.getByLabelText('Station server address'), {
+      target: { value: 'https://remote.example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    await waitFor(() =>
+      expect(
+        document.querySelector('.pairing-wait__instruction')?.textContent,
+      ).toContain('“Phone (2)”'),
+    );
+  });
+
   /**
    * station#1711 — the approve command gets a real Copy affordance instead
    * of relying on the user selecting wrapped monospace text on a phone.

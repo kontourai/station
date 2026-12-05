@@ -1,0 +1,7 @@
+{
+  "revision": "46ee3281d5b245ea38ae1f8b9b035bc72f99f9a3",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Re-read the Connect a device paragraph after the connections guide's Station menu wording changed. It states the relationship (a device reaches this Station with a scoped credential), not which browser the header menu offers the action to, so it stays accurate and needs no prose change.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

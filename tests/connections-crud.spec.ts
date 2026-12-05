@@ -726,6 +726,9 @@ async function seedConnectionsRoutes(page: Page) {
         route.request().method() === 'POST'
       ) {
         state.acpInstalled = true;
+        // What the route answers once the engine connected: the connection,
+        // and the receipt of the Agent it materialized. The SDK waits for the
+        // receipt before it reports success, so the page opens only then.
         await route.fulfill(
           json({
             success: true,
@@ -735,6 +738,11 @@ async function seedConnectionsRoutes(page: Page) {
               command: 'kiro',
               args: ['--acp'],
               enabled: true,
+              status: 'available',
+            },
+            agent: {
+              data: { slug: 'kiro', name: 'Kiro CLI' },
+              created: true,
             },
           }),
         );
@@ -844,16 +852,17 @@ test.describe('Connections CRUD', () => {
     // Keyboard activation: also pins that the entry is a real button.
     await detected.focus();
     await detected.press('Enter');
-    await expect(page).toHaveURL(/\/customize\/providers\/new$/);
-    // A detected provider is already known, so this entry skips the generic
-    // picker and opens the provider-specific draft with its local endpoint.
-    await expect(
-      page.getByRole('heading', { name: 'Connect Local Ollama' }),
-    ).toBeVisible();
-    await expect(page.getByLabel('Name')).toHaveValue('Local Ollama');
-    await expect(page.getByLabel('Base URL')).toHaveValue(
+    await expect(page).toHaveURL(
+      /\/customize\/providers\/new(?:\?service=ollama)?$/,
+    );
+    // A detected provider is already known, so this entry skips the catalogue
+    // and opens at its check with its local endpoint filled in.
+    await expect(page.getByLabel('Address')).toHaveValue(
       'http://localhost:11434',
     );
+    await expect(
+      page.getByRole('button', { name: 'Check and add' }),
+    ).toBeVisible();
   });
 
   test.describe('Pixel 7 provider overview', () => {
@@ -896,181 +905,68 @@ test.describe('Connections CRUD', () => {
     });
   });
 
-  test('keeps the add-model catalog tappable above an open mobile chat dock', async ({
+  test('keeps the add-provider catalogue tappable above an open mobile chat dock', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installVisualViewportFixture(page);
-    await page.addInitScript(() => {
-      const applyLongEntrance = () => {
-        for (const transition of document.querySelectorAll<HTMLElement>(
-          '.route-transition',
-        )) {
-          transition.style.setProperty(
-            'animation-duration',
-            '30s',
-            'important',
-          );
-        }
-      };
-      const observer = new MutationObserver(applyLongEntrance);
-      observer.observe(document, { childList: true, subtree: true });
-      document.addEventListener('DOMContentLoaded', () => {
-        const style = document.createElement('style');
-        style.textContent =
-          '.route-transition { animation-duration: 30s !important; }';
-        document.head.append(style);
-        applyLongEntrance();
-      });
-    });
     await page.goto('/customize/providers/new?dock=open');
 
     const dock = page.locator('#chat-dock');
     await expect(dock).toBeVisible();
-    const back = page.locator('.split-pane__back');
-    await expect(back).toBeFocused();
+    // The fixture already holds an Ollama connection, and the catalogue sends
+    // an added service to its own page. A proxy is never "added" (each address
+    // is its own), so its row always opens the new-provider form.
+    const proxy = page
+      .getByRole('region', { name: 'Run your own' })
+      .getByRole('button', { name: 'Proxy or gateway', exact: true });
+    await expect(proxy).toBeVisible();
+    await proxy.scrollIntoViewIfNeeded();
 
-    const ollama = page.getByRole('button', { name: /^Ollama/ });
-    await expect(ollama).toBeVisible();
-    await ollama.evaluate((tile) => {
-      tile.scrollIntoView({ block: 'center', inline: 'nearest' });
-      const scrollOwner = tile.closest('.split-pane__right');
-      const back = scrollOwner?.querySelector('.split-pane__back');
-      if (!scrollOwner || !back) return;
-      const tileBox = tile.getBoundingClientRect();
-      const scrollBox = scrollOwner.getBoundingClientRect();
-      const backBox = back.getBoundingClientRect();
-      const usableCenter = (backBox.bottom + scrollBox.bottom) / 2;
-      scrollOwner.scrollTop += tileBox.top + tileBox.height / 2 - usableCenter;
-    });
-
-    const geometry = await ollama.evaluate((tile) => {
-      const tileBox = tile.getBoundingClientRect();
-      const scrollOwner = tile.closest('.split-pane__right');
-      const back = scrollOwner?.querySelector('.split-pane__back');
-      const detail = scrollOwner?.querySelector('.detail-header');
-      const dock = document.querySelector('#chat-dock');
-      const toolbar = document.querySelector('.app-toolbar');
-      const appMain = document.querySelector('.app__main');
-      const routeTransition = document.querySelector('.route-transition');
-      const pageFrame = document.querySelector('.page-frame');
-      const box = (element: Element | null | undefined) => {
-        const rect = element?.getBoundingClientRect();
-        return rect
-          ? {
-              top: rect.top,
-              bottom: rect.bottom,
-              height: rect.height,
-              left: rect.left,
-              right: rect.right,
-            }
-          : null;
-      };
-      const centerX = tileBox.left + tileBox.width / 2;
-      const centerY = tileBox.top + tileBox.height / 2;
-      const hit = document.elementFromPoint(centerX, centerY);
+    // The row's centre must hit the row, not the dock that sits over the page.
+    const geometry = await proxy.evaluate((button) => {
+      const row = button.closest('.page-row') ?? button;
+      const box = row.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      const dockBox = document
+        .querySelector('#chat-dock')
+        ?.getBoundingClientRect();
       return {
-        tile: {
-          ...box(tile),
-          centerX,
-          centerY,
-        },
-        scrollOwner: scrollOwner
-          ? {
-              ...box(scrollOwner),
-              scrollTop: scrollOwner.scrollTop,
-              scrollHeight: scrollOwner.scrollHeight,
-              clientHeight: scrollOwner.clientHeight,
-              scrollPaddingTop: parseFloat(
-                getComputedStyle(scrollOwner).scrollPaddingTop,
-              ),
-            }
-          : null,
-        back: box(back),
-        detail: detail
-          ? {
-              ...box(detail),
-              position: getComputedStyle(detail).position,
-            }
-          : null,
-        toolbar: box(toolbar),
-        routeTransition: routeTransition
-          ? {
-              ...box(routeTransition),
-              transform: getComputedStyle(routeTransition).transform,
-            }
-          : null,
-        sheetOutsideRouteTransition: Boolean(
-          scrollOwner && !routeTransition?.contains(scrollOwner),
-        ),
-        pageFrameInert: pageFrame?.hasAttribute('inert') ?? false,
-        appMain: box(appMain),
-        dock: box(dock),
-        hit: {
-          isTile: hit === tile || tile.contains(hit),
-          isDock: Boolean(hit?.closest('#chat-dock')),
-          tag: hit?.tagName ?? null,
-          id: hit?.id ?? null,
-          className: hit instanceof HTMLElement ? hit.className : null,
-          text: hit?.textContent?.trim().slice(0, 80) ?? null,
-        },
+        height: box.height,
+        bottom: box.bottom,
+        dockTop: dockBox?.top ?? Infinity,
+        hitIsRow: Boolean(hit && row.contains(hit)),
+        hitIsDock: Boolean(hit?.closest('#chat-dock')),
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
       };
     });
     const diagnostics = JSON.stringify(geometry, null, 2);
-
-    expect(geometry, diagnostics).toMatchObject({
-      scrollOwner: expect.anything(),
-      back: expect.anything(),
-      detail: { position: 'static' },
-      toolbar: expect.anything(),
-      routeTransition: expect.anything(),
-      appMain: expect.anything(),
-      dock: expect.anything(),
-      sheetOutsideRouteTransition: true,
-      pageFrameInert: true,
-      hit: { isDock: false, isTile: true },
-    });
-    expect(geometry.routeTransition?.transform, diagnostics).not.toBe('none');
-    expect(geometry.dock?.height ?? 0, diagnostics).toBeGreaterThan(100);
-    expect(
-      geometry.scrollOwner?.scrollPaddingTop ?? 0,
-      diagnostics,
-    ).toBeGreaterThanOrEqual(geometry.back?.height ?? Infinity);
-    expect(
-      geometry.scrollOwner?.top ?? -Infinity,
-      diagnostics,
-    ).toBeGreaterThanOrEqual((geometry.toolbar?.bottom ?? -Infinity) - 1);
-    expect(geometry.scrollOwner?.bottom ?? 0, diagnostics).toBeCloseTo(
-      geometry.dock?.top ?? 0,
-      0,
+    expect(geometry.hitIsDock, diagnostics).toBe(false);
+    expect(geometry.hitIsRow, diagnostics).toBe(true);
+    expect(geometry.height, diagnostics).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
     );
-    expect(
-      geometry.scrollOwner?.clientHeight ?? 0,
-      diagnostics,
-    ).toBeGreaterThan(100);
-    expect(geometry.scrollOwner?.top ?? 0, diagnostics).toBeLessThanOrEqual(
-      geometry.back?.top ?? -Infinity,
+    expect(geometry.bottom, diagnostics).toBeLessThanOrEqual(
+      geometry.dockTop + 1,
     );
-    expect(geometry.back?.bottom ?? Infinity, diagnostics).toBeLessThanOrEqual(
-      geometry.scrollOwner?.bottom ?? -Infinity,
-    );
-    expect(geometry.tile.centerY, diagnostics).toBeGreaterThan(
-      geometry.back?.bottom ?? Infinity,
-    );
-    expect(geometry.tile.centerY, diagnostics).toBeLessThan(
-      Math.min(
-        geometry.scrollOwner?.bottom ?? Infinity,
-        geometry.dock?.top ?? Infinity,
-      ),
+    expect(geometry.scrollWidth, diagnostics).toBeLessThanOrEqual(
+      geometry.innerWidth,
     );
 
-    await ollama.click();
-    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(
-      'Ollama',
-    );
+    await proxy.click();
+    // The new-provider form: an empty address to fill, and the check beside it.
+    await expect(page.getByLabel('Address')).toHaveValue('');
+    await expect(
+      page.getByRole('button', { name: 'Check and add' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/customize\/providers\/new/);
   });
 
-  test('returns mobile Connections focus across browser and routed closes without carrying it into a direct detail', async ({
+  test('returns mobile Connections focus across browser closes without carrying it into a direct detail', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1078,12 +974,11 @@ test.describe('Connections CRUD', () => {
     await page.goto('/customize/providers');
 
     // The overview lists a provider as a link row (2.11); opening it moves to
-    // the editor, which is still a split pane with its own Back.
+    // the provider's own page.
     const row = page.getByRole('link', { name: /Local Ollama/ });
     await row.focus();
     await row.press('Enter');
-    const back = page.getByRole('button', { name: '← Back to list' });
-    await expect(back).toBeFocused();
+    await expect(page).toHaveURL(/\/customize\/providers\/ollama-local$/);
     await page.goBack();
     // The row's own focus return is the `test.fixme` below; this journey keeps
     // the way back and the Add chain, which do run.
@@ -1097,25 +992,25 @@ test.describe('Connections CRUD', () => {
     await add.focus();
     await add.press('Enter');
     await expect(page).toHaveURL(/\/customize\/providers\/new$/);
-    await expect(back).toBeFocused();
-    // The picker owns a real route close, not the split pane's Back button.
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Add a provider' }),
+    ).toBeVisible();
+    // The add page has no Cancel or Back of its own at the catalogue: the
+    // browser's Back is the way out, and it returns to the list.
+    await page.goBack();
     await expect(page).toHaveURL(/\/customize\/providers$/);
-    await expect(add).toBeFocused();
+    await expect(add).toBeVisible();
 
     // Drive the route authority directly, without activating a row. This is a
     // real SPA history route (as from a deep link/history navigation), so the
-    // detail has no semantic opener. Back must fall back to its own list,
-    // never resurrect the Add chain the picker close already consumed.
+    // detail has no semantic opener. Back must fall back to the list, never
+    // resurrect the Add chain the close already consumed.
     await page.evaluate(() => {
       window.history.pushState({}, '', '/customize/providers/ollama-local');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     await expect(page).toHaveURL(/\/customize\/providers\/ollama-local$/);
-    await expect(back).toBeFocused();
-    await back.click();
-    // Back falls to the overview, never into the Add chain. The overview is a
-    // page of rows now, not a split-pane list, so the destination is asserted.
+    await page.goBack();
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(
       page.getByRole('link', { name: /Local Ollama/ }),
@@ -1166,30 +1061,29 @@ test.describe('Connections CRUD', () => {
     await add.click();
     await expect(page).toHaveURL(/\/customize\/engines\/new$/);
 
-    const kiroRow = page
-      .locator('.engine-catalog__row')
-      .filter({ hasText: 'Kiro CLI' });
-    await expect(kiroRow).toContainText(
-      'Found on the computer Station runs on — not yet connected.',
-    );
-    const kiro = kiroRow.getByRole('button', { name: 'Connect Kiro CLI' });
+    // What Station found on this computer comes first, one click from Add.
+    const found = page
+      .getByRole('heading', { name: /^Found on this computer/ })
+      .locator('xpath=ancestor::section[1]');
+    await expect(found.getByText('Kiro CLI')).toBeVisible();
+    const kiro = found.getByRole('button', { name: 'Add Kiro CLI' });
 
-    // Enter proves the catalog choice is a keyboard-reachable action.
+    // Enter proves the found engine's Add is a keyboard-reachable action.
+    const connects: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        request.url().includes('/acp/registry/')
+      )
+        connects.push(new URL(request.url()).pathname.replace(/^\/api/, ''));
+    });
     await kiro.focus();
     await kiro.press('Enter');
 
-    // CI-R8: the choice confirms before writing anything, in place.
-    await expect(page).toHaveURL(/\/customize\/engines\/new$/);
-    const setup = page.getByRole('region', { name: 'Engine setup' });
-    await expect(
-      setup.getByRole('heading', { name: 'Connect Kiro CLI' }),
-    ).toBeVisible();
-    await setup.getByRole('button', { name: 'Connect Kiro CLI' }).click();
-
-    await expect(setup.getByRole('status')).toContainText('Ready');
-    await setup.getByRole('button', { name: 'Done' }).click();
+    // One click adds it, and the engine's own page opens. Exactly one request
+    // went out, and it named Kiro.
     await expect(page).toHaveURL(/\/customize\/engines\/kiro$/);
-    await expect(setup).toBeHidden();
+    expect(connects).toEqual(['/acp/registry/kiro/install']);
   });
 
   test('custom setup checks in the same pane and failures stay repairable', async ({
@@ -1297,15 +1191,10 @@ test.describe('Connections CRUD', () => {
       await add.click();
       await expect(page).toHaveURL(/\/customize\/engines\/new$/);
 
-      const kiroRow = page
-        .locator('.engine-catalog__row')
-        .filter({ hasText: 'Kiro CLI' });
-      const kiro = kiroRow.getByRole('button', { name: 'Connect Kiro CLI' });
-      const customRow = page
-        .locator('.engine-catalog__row')
-        .filter({ hasText: 'Custom engine' });
-      const custom = customRow.getByRole('button', {
-        name: 'Set up custom engine',
+      const kiro = page.getByRole('button', { name: 'Add Kiro CLI' });
+      const custom = page.getByRole('button', {
+        name: 'Custom engine',
+        exact: true,
       });
       for (const control of [kiro, custom]) {
         expect(
@@ -1339,10 +1228,10 @@ test.describe('Connections CRUD', () => {
           .toBeGreaterThanOrEqual(4.5);
       }
 
-      await kiro.click();
+      await custom.click();
       await expect(page).toHaveURL(/\/customize\/engines\/new$/);
       const setup = page.getByRole('region', { name: 'Engine setup' });
-      const connect = setup.getByRole('button', { name: 'Connect Kiro CLI' });
+      const connect = setup.getByRole('button', { name: 'Check engine' });
       await expect(connect).toBeVisible();
       expect((await connect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
         MIN_TOUCH_TARGET_PX,
@@ -1409,19 +1298,17 @@ test.describe('Connections CRUD', () => {
       .getByRole('button', { name: 'Add engine', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/engines\/new$/);
-    const claudeRow = page.locator('.engine-catalog__row').filter({
-      has: page.locator('.engine-catalog__name', {
-        hasText: 'Claude Code',
-      }),
-    });
-    await expect(claudeRow).toBeVisible();
-    // #592 slice 2: the bespoke Detected/Available chip retired in favor of
-    // the same ProviderReadiness vocabulary the rest of Connections uses —
-    // `setup.state: 'available', detected: false` reads "Setup required"
-    // everywhere else on Connections, not a bespoke "Available".
-    await expect(claudeRow.locator('.plugins__cap')).toHaveText(
-      'Setup required',
-    );
+    // An engine that is not on this computer is one to install, not a
+    // one-click add: it sits under "Install one" and opens its own setup.
+    const install = page
+      .getByRole('heading', { name: /^Install one/ })
+      .locator('xpath=ancestor::section[1]');
+    await expect(
+      install.getByRole('button', { name: 'Claude Code', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Add Claude Code' }),
+    ).toHaveCount(0);
   });
 
   test('model-only first run does not invent an engine connection', async ({
@@ -1516,14 +1403,13 @@ test.describe('Connections CRUD', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installVisualViewportFixture(page);
     await page.goto('/customize/providers/ollama-local');
-    await expect(
-      page.getByText('Choose Test connection to check the saved settings.'),
-    ).toBeVisible();
-    const testConnection = page.getByRole('button', {
-      name: 'Test connection',
+    // The saved provider's page runs its own check; the settings form's Test
+    // connection sits under Advanced.
+    const retryCheck = page.getByRole('button', {
+      name: 'Retry check',
       exact: true,
     });
-    await testConnection.scrollIntoViewIfNeeded();
+    await retryCheck.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: testInfo.outputPath('model-check-before-390.png'),
       animations: 'disabled',
@@ -1535,13 +1421,10 @@ test.describe('Connections CRUD', () => {
         response.request().method() === 'POST'
       );
     });
-    await testConnection.click();
+    await retryCheck.click();
     expect((await modelCheck).status()).toBe(200);
-    await expect(page.getByText('Connection healthy')).toBeVisible();
     await expect(
-      page
-        .locator('.provider-detail__summary')
-        .getByText('Ready', { exact: true }),
+      page.getByText('Ready', { exact: true }).first(),
     ).toBeVisible();
 
     await page.screenshot({
@@ -1552,8 +1435,7 @@ test.describe('Connections CRUD', () => {
 
     // `/connections/providers` redirects to Customize › Providers. The add
     // flow is a ROUTE, not a dialog: the frame's action navigates to
-    // `/customize/providers/new`, where
-    // the split pane's detail is the provider type picker.
+    // `/customize/providers/new`, which is the catalogue.
     await page.goto('/customize/providers');
     // The Customize item is Providers; it still lists model connections.
     await expect(
@@ -1566,24 +1448,49 @@ test.describe('Connections CRUD', () => {
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/new$/);
     await expect(
-      page.getByRole('heading', { name: 'Add provider' }),
+      page.getByRole('heading', { name: 'Add a provider' }),
     ).toBeVisible();
 
-    // Plain clicks, not `forceClickRole`/`fillStable`: those existed to beat
-    // the old hub's hover-lift transform, and a synthetic `dispatchEvent`
-    // click lands even on a `pointer-events: none` control — which would hide
-    // exactly the regression this test is for.
-    await page.getByRole('button', { name: /^Ollama/ }).click();
-
+    // The check is answered by the fixture, not a provider; the save that
+    // follows its pass is the Station's own and is asserted below.
+    await page.route('**/api/connections/check', async (route) => {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            status: 'passed',
+            checkedAt: new Date().toISOString(),
+            models: [{ id: 'llama3.2', name: 'llama3.2' }],
+            modelCount: 1,
+            testMessage: 'not-sent',
+          },
+        }),
+      );
+    });
+    // Not Ollama: the fixture already holds one, and its row opens that
+    // provider's page. A proxy is never "added", so its row opens the form.
+    await page
+      .getByRole('region', { name: 'Run your own' })
+      .getByRole('button', { name: 'Proxy or gateway', exact: true })
+      .click();
+    await page.getByLabel('Address').fill('http://localhost:8317/v1');
+    await page.getByLabel('API key').fill('placeholder-key-not-real');
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     const nameField = page.getByRole('textbox', { name: 'Name' });
-    await expect(nameField).toHaveValue('Ollama');
-    await nameField.fill('Team Ollama');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(nameField).toHaveValue('Proxy');
+    await nameField.fill('Team Proxy');
+    await page
+      .getByRole('button', { name: 'Check and add', exact: true })
+      .click();
+    await expect(page.getByText(/Connected\. Team Proxy/)).toBeVisible();
+    await page.getByRole('button', { name: 'Open provider page' }).click();
 
-    // The create settles: the route moves to the persisted id and the primary
-    // action becomes Save.
+    // The save settles: the route moves to the persisted id and the page names it.
     await expect(page).toHaveURL(/\/customize\/providers\/[0-9a-f-]{36}$/);
-    await expect(nameField).toHaveValue('Team Ollama');
+    await expect(
+      page.getByRole('heading', { name: /Team Proxy/ }).first(),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Save', exact: true }),
     ).toBeVisible();
@@ -1606,9 +1513,14 @@ test.describe('Connections CRUD', () => {
     await page
       .getByRole('button', { name: 'Check connection', exact: true })
       .click();
+    // The check sends one short message, so it asks first.
+    await page
+      .getByRole('dialog', { name: /^Check .*connection$/ })
+      .getByRole('button', { name: 'Check', exact: true })
+      .click();
     expect((await smoke).postDataJSON()).toEqual({ confirmed: true });
     await expect(
-      page.getByText('Connected — your engine answered successfully.'),
+      page.getByText('Connected. Codex Runtime Updated answered.'),
     ).toBeVisible();
   });
 
@@ -1622,18 +1534,20 @@ test.describe('Connections CRUD', () => {
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/new$/);
     await expect(
-      page.getByRole('heading', { name: 'Add provider' }),
+      page.getByRole('heading', { name: 'Add a provider' }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: /^OpenRouter/ }).click();
+    await page.getByRole('button', { name: 'OpenRouter', exact: true }).click();
 
-    // Server URL renders only for `openai-compat`, so its presence with the
-    // preset's own value IS the "resolved to openai-compat" claim: this fails
-    // if the preset ever stops mapping to that type.
+    // The address is the preset's own and sits under Advanced; its presence
+    // with the preset's value, beside the preset's name, is the "resolved to
+    // openai-compat with its config" claim: it fails if the preset stops
+    // carrying its address.
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(
       'OpenRouter',
     );
-    await expect(page.getByRole('textbox', { name: 'Server URL' })).toHaveValue(
+    await expect(page.getByRole('textbox', { name: 'Address' })).toHaveValue(
       'https://openrouter.ai/api/v1',
     );
   });

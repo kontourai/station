@@ -147,7 +147,9 @@ export function isDeviceAccessManagementLeaf(request: {
   return (
     (method === 'GET' && path === '/api/pairing/devices') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/scope$/u.test(path)) ||
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
+        path,
+      )) ||
     (method === 'DELETE' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}(?:\/record)?$/u.test(
         path,
@@ -571,6 +573,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     method: 'POST',
     prefix: '/api/telemetry/panes',
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  // Check a provider before it is kept. It sends the key it is given to an
+  // address the caller chose, so the table keeps the `orchestration:operate`
+  // floor of the connections writes and the handler adds the rest: the Station
+  // operator in person (the same authority as the engine installer routes),
+  // never an agent, an automation, Station's internal caller, or a device that
+  // holds `orchestration:operate` without being the operator's own. The scope
+  // row is explicit so that floor is a decision on record here rather than an
+  // inherited tier, and so a later change of the family cannot quietly move it.
+  // The handler also refuses link-local and cloud metadata addresses and never
+  // follows a redirect.
+  {
+    id: '/api/connections/check:operator-probe',
+    method: 'POST',
+    prefix: '/api/connections/check',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
   },
   {

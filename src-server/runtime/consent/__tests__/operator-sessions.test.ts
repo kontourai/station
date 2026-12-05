@@ -1666,6 +1666,42 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     ).toBe('confirmed');
   });
 
+  test('an operator session can deny a pending request without a passkey, and the denied request is gone', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const offer = h.pairing.createOffer({
+      endpoint: APP,
+      scope: 'orchestration:read',
+    });
+    const pending = h.pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'New browser',
+      source: 'pairing-code',
+      requesterPosition: 'unproven',
+    });
+    const response = await h.api.request(
+      `/api/pairing/requests/${pending.requestId}`,
+      {
+        method: 'DELETE',
+        headers: { cookie: signed.cookie, origin: APP },
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      requestId: pending.requestId,
+      status: 'denied',
+    });
+    expect(
+      h.pairing
+        .listRequests()
+        .some(
+          (item) =>
+            item.requestId === pending.requestId && item.status === 'pending',
+        ),
+    ).toBe(false);
+  });
+
   test('a passkey review cannot approve a request denied after review began', async () => {
     const h = await build();
     const signed = await h.signIn();
@@ -2081,6 +2117,65 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       ).toBeUndefined();
     },
   );
+
+  test('renaming a device from an operator session waits for the passkey: 202 changes nothing, the assertion commits the name once and replay refuses', async () => {
+    const h = await build(),
+      signed = await h.signIn();
+    const namePath = `/api/pairing/devices/${h.second.device.id}/name`;
+    const nameOf = () =>
+      h.pairing.listDevices().find((d) => d.id === h.second.device.id)?.name;
+    const original = nameOf();
+    expect(original).not.toBe('Work laptop');
+
+    // The operator session alone cannot rename: the Station asks for a
+    // passkey and the name stays as it was.
+    const transaction = await requestChange(h, signed, 'POST', namePath, {
+      name: 'Work laptop',
+    });
+    expect(nameOf()).toBe(original);
+    expect(transaction.reviewUrl).toContain(ORIGIN);
+
+    // Approving it commits exactly the requested name.
+    const review = await reviewChange(h, signed, transaction.id);
+    expect((await commitChange(h, signed, transaction.id, review)).status).toBe(
+      200,
+    );
+    expect(nameOf()).toBe('Work laptop');
+    const status = await readJson<{ status: string }>(
+      await h.read(
+        signed.cookie,
+        `/api/pairing/device-access-transactions/${transaction.id}`,
+      ),
+    );
+    expect(status.status).toBe('approved');
+
+    // One assertion, one change: replaying the same approval is refused and a
+    // second rename needs its own passkey check.
+    expect((await commitChange(h, signed, transaction.id, review)).status).toBe(
+      409,
+    );
+    const next = await requestChange(h, signed, 'POST', namePath, {
+      name: 'Another name',
+    });
+    expect(nameOf()).toBe('Work laptop');
+    expect(next.id).not.toBe(transaction.id);
+  });
+
+  test('a rename approved after the device was removed applies nothing', async () => {
+    const h = await build(),
+      signed = await h.signIn();
+    const namePath = `/api/pairing/devices/${h.second.device.id}/name`;
+    const transaction = await requestChange(h, signed, 'POST', namePath, {
+      name: 'Work laptop',
+    });
+    const review = await reviewChange(h, signed, transaction.id);
+    h.pairing.revokeDevice(h.second.device.id, 'operator-credential');
+    const result = await commitChange(h, signed, transaction.id, review);
+    expect(result.status).not.toBe(200);
+    expect(
+      h.pairing.listDevices().find((d) => d.id === h.second.device.id)?.name,
+    ).not.toBe('Work laptop');
+  });
 
   test('one assertion commits one device change, response effect matches the direct body and replay refuses', async () => {
     const h = await build(),

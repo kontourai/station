@@ -654,7 +654,11 @@ describe('a request that asks for an elevated grant', () => {
       '203.0.113.53',
     );
     const byName = new Map(items.map((item) => [item.deviceName, item]));
-    expect(byName.get('Peer Station')).not.toHaveProperty('requestedScope');
+    // A delegation is shown with what it asks for and marked as one, so the
+    // approver sees what it grants and is given nothing to trim.
+    expect(byName.get('Peer Station')).toMatchObject({
+      requestKind: 'delegation',
+    });
     expect(byName.get('Phone')?.requestedScope).toBe(WITH_FULL_ACCESS);
   });
 

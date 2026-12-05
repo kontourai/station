@@ -8,6 +8,7 @@ import { ActionRow } from '../ActionRow';
 import { type AgentFixRoute, AgentReadinessCell } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import { InlineCodeText } from '../connections/InlineCodeText';
 import { SkeletonBlock } from '../state';
 
 const EnginePicker = lazy(() =>
@@ -106,7 +107,9 @@ export function ChatSetupHelper({
                         <>
                           <ol>
                             {item.installGuide.steps.map((step) => (
-                              <li key={step}>{step}</li>
+                              <li key={step}>
+                                <InlineCodeText text={step} />
+                              </li>
                             ))}
                           </ol>
                           {item.installGuide.commands?.map((command) => (

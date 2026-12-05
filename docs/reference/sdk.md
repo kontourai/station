@@ -1581,20 +1581,29 @@ invalidate the query.
 
 #### `useAgentConnectionQuery(id: EngineConnectionId)`
 
-Returns a single connection from `GET /api/connections/:id`.
+Returns a single connection from `GET /api/connections/:id`. A read that fails
+throws a `StationHttpError` that keeps the status it came back with, so a caller
+treats an engine as absent only on a 404 and shows any other failure (a timeout,
+a server error, a page that is not JSON) as a read that failed.
 
 Agent detail views use the branded engine namespace. Model detail views can use
-`useConnectionQuery(id)` for a generic connection read.
+`useConnectionQuery(id)` for a generic connection read. A parsed refusal envelope rejects with a `StationHttpError` that keeps the observed `status`, so a caller reading one provider to settle a delete can tell a 404 (the Station holds no such id) from any other failure, which says nothing about the row. Its message is the one this hook always threw (the envelope's own sentence); only the class is new. A fetch failure or an invalid JSON body can still surface the underlying error instead, and `refetch()` resolves with the result's `error` rather than throwing. Pass `{ enabled: false, retry: false }` and call `refetch()` for a single read on demand.
 
 #### Agent connection mutations
 
-`useSaveAgentConnectionMutation()` (always a PUT of the existing registration: an engine connection is adapter-owned and `POST /api/connections` is create-only, so its input no longer offers `isNew: true`), `useDeleteAgentConnectionMutation()`, `useTestAgentConnectionMutation()`, and `useSmokeAgentConnectionMutation()` accept `AgentConnectionView` or `EngineConnectionId`, never an unbranded string.
+`useSaveAgentConnectionMutation()` (always a PUT of the existing registration: an engine connection is adapter-owned and `POST /api/connections` is create-only, so its input no longer offers `isNew: true`), `useDeleteAgentConnectionMutation()`, `useTestAgentConnectionMutation()`, and `useSmokeAgentConnectionMutation()` accept `AgentConnectionView` or `EngineConnectionId`, never an unbranded string. A refused save throws `StationHttpError` with its status and machine `code`, so a caller can branch on `use_engine_route` (a command-backed connection saved through the wrong route) instead of reading its sentence.
 
 The writable payload stays on the existing editable fields (`name`, `enabled`, `config`). The read-only `runtimeCatalog` projection should not be treated as user-editable input.
 
 #### Provider mutations
 
 `useSaveModelConnectionMutation()`, `useDeleteModelConnectionMutation()`, `useTestModelConnectionMutation()`, and `useSmokeModelConnectionMutation()` own the provider surface. Keeping these operations separate prevents an engine identity from being accidentally routed through a Model edit path.
+
+`useCheckModelConnectionMutation()` checks a provider before it is kept (`POST /api/connections/check`). Call `mutateAsync({ connection, signal })`: nothing is saved or recorded, and only the key in `connection` is used. A saved provider's stored key is never read, so re-check a saved provider with `useTestModelConnectionMutation()`. The answer is a `ConnectionPreSaveCheck` (`status`, a `reason` that is one of Station's fixed sentences for the kind of failure and never the failure's own text, a bounded `models` list with `modelCount`, and `testMessage`). Pass an `AbortSignal` to abandon a check, for example when the person leaves the page; the request is aborted and the host stops the check with it. The route is the Station operator's alone, so another caller's refusal arrives as an `Error` carrying the host's words. A host that does not have the route answers 404 or a page that is not JSON, and the hook rejects with `ConnectionCheckUnsupportedError`, so a client can say the Station needs updating rather than save the provider unchecked. The check and save mutations carry the key in their variables, so both are evicted from the mutation cache as soon as they settle and lose their observer; call `reset()` once the answer is read. `ModelConnectionCheckInput` is the type of that `{ connection, signal }` argument.
+
+A refused save rejects with a `StationHttpError` that keeps the observed `status` and the envelope's `code`, and it is still an `Error` with the same message. Only the error's `persisted` field tells a caller that nothing was written: it is `false` when the route said, in its own answer, that it refused the save before storing anything, and absent otherwise. A status does not say so: a 4xx without the marker, a 5xx (the Station's `connection_save_outcome_unknown` after a write that began), a gateway timeout, a reply that is not JSON and a failed request all leave the outcome unknown, so read the saved list again before saying anything about it. Never decide from the words of the message. A check that would have passed on a catalogue Station hid because it repeated the key answers `catalog-unavailable` with `modelListHidden: true`.
+
+A failed `useDeleteModelConnectionMutation()` rejects the same way, with a `StationHttpError` that keeps the status, `code` and `persisted` marker. `persisted: false` says the Station deleted nothing, and the provider lists stay as they are. Any other failure, including a 500 `connection_delete_outcome_unknown`, may have followed the delete, so the mutation refreshes the provider lists and the caller reads the provider by its id (`useConnectionQuery`) before it says anything: a 404 means it was deleted, a 200 means it is still there, and anything else is unknown. Absence from the model list proves nothing, as a partial read leaves out the rows it could not read.
 
 ---
 
@@ -5547,6 +5556,7 @@ class StationHttpError extends Error {
   readonly code?: string;         // the envelope's machine code
   readonly details?: unknown;     // the envelope's `details`, as sent
   readonly retryAfterMs?: number; // `Retry-After`, delta-seconds only
+  readonly persisted?: false;     // a write route's own "stored nothing"
 }
 ```
 
@@ -6459,6 +6469,24 @@ its status preserved. Both functions are re-exported from
 the root `@kontourai/station-sdk` entry. `src/queries.ts` is an internal barrel;
 `@kontourai/station-sdk/queries` is not an exported package subpath.
 
+`recheckACPConnectionRegistry()` resolves `{ status: 'rechecked', entries,
+detection? }`. `detection` is what the host's one look for engines saw during
+the re-check: `{ status: 'observed', observedAt, engines }` lists only the
+engines whose lookup completed in a look that began after the re-check, and
+`{ status: 'unobserved', reason, cause? }` (`timed_out`, `failed` or `earlier_scan`;
+`cause: 'settings_unreadable'` accompanies a `failed` the host's own settings read
+produced while earlier reads stay stuck, and a reader that ignores it sees a plain
+`failed`)
+says no look could be made (`failed` includes a `PATH` that could not be read again, or on Windows read in only one of its two parts; `timed_out` includes waiting behind another check too long, and then `entries` is empty). A host that does not report a look sends no
+`detection`; treat that as unobserved. `useApplyEngineObservation(apiBase)`
+returns a function that puts observed engines in the cache
+`useSystemStatusForApiBaseQuery` reads, replacing each engine's row and leaving
+every other row and field alone. A status reply from a request that began before
+that observation does not take the row back; a request that began after it
+answers for itself. Read "this engine is not installed" only from an
+observed row; never from `unobserved`, an absent `detection`, or the status the
+host kept.
+
 A prebuilt release archive (#2675) reports `installKind: 'archive'`, or
 `'archive-service'` when the Station service's fixed launcher runs it and can
 update it. Its status carries `currentVersion`, `latestVersion` (the newest
@@ -6848,7 +6876,9 @@ for scope and limits.
 The additive `@kontourai/station-sdk/engine-sign-in` entry reads and drives
 sign-in for an engine run as a command (`/acp/connections/:id/sign-in*`):
 `useEngineSignInQuery`, `useEngineSignInCheckMutation`,
-`useEngineSignInAttemptQuery` (polls every 2 seconds while a sign-in runs),
+`useEngineSignInAttemptQuery` (polls every 2 seconds while a sign-in runs; its optional
+fourth argument, `poll`, turns the polling off and keeps the one read, as the engine page
+does for an engine that is turned off),
 `useEngineSignInMutation` (start by method id, or cancel) and
 `useEngineCredentialMutation` (set a key value or clear it; the value is never
 read back). For an engine Station signs in itself, the view carries

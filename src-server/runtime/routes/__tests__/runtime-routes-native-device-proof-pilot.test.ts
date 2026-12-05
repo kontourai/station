@@ -110,7 +110,22 @@ vi.mock('../runtime-route-support.js', () => {
       webPushService: runtimeSupportStub,
       webPushEnabled: false,
     }),
-    createRuntimeSystemRouteDeps: () => runtimeSupportStub,
+    // The system routes read the Station's saved config through `getAppConfig`
+    // (the identity route names the Station from it); a spread of the bare
+    // proxy copies no keys, so it is an own property here. Everything else
+    // stays the inert stub.
+    createRuntimeSystemRouteDeps: () =>
+      new Proxy(
+        { getAppConfig: () => ({}) } as Record<string | symbol, unknown>,
+        {
+          get: (target, property) =>
+            property in target
+              ? target[property]
+              : (runtimeSupportStub as Record<string | symbol, unknown>)[
+                  property
+                ],
+        },
+      ),
   };
 });
 

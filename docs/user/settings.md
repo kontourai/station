@@ -527,8 +527,10 @@ Browser's **⋯ › Browser settings…** opens it on that Browser's Project.
   some, and nothing is shared until you choose it. Shared servers appear as
   buttons on an empty Browser.
 - **Open device setup** opens the device setup wizard: the device helper,
-  sharing devices with Projects, and agent device access. On your Station,
-  `/settings?view=advanced&highlight=device-setup` scrolls to this row.
+  sharing devices with Projects, and agent device access. It is hidden for the
+  first release and shows only with **Developer tools** turned on (Advanced).
+  With it on, `/settings?view=advanced&highlight=device-setup` scrolls to
+  this row.
 
 With **Device access requests in chat** enabled in Feature previews, an agent
 can call `request_device_agent_access` to ask for access. In chat, the Station
@@ -539,10 +541,12 @@ The agent can check the outcome using the proposal ID.
 
 ## Device hosts
 
-A device host is another Mac or Linux computer that runs iOS simulators or
+Device hosts are hidden for the first release: the section shows only with
+**Developer tools** turned on (Advanced). A device host is another Mac or Linux computer that runs iOS simulators or
 Android emulators for Station over SSH. Station uses your SSH agent and
 configuration and never stores a key. Only the Station operator sees this
-section, and only on a personal Station.
+section, and only on a personal Station: it appears once Station has confirmed
+who you are, so a Station that could not be asked shows nothing here.
 
 1. Confirm the host key once in a terminal: `ssh user@host`.
 2. Choose **Add device host** and enter a **Name** and an **SSH target**, such
@@ -614,8 +618,9 @@ servers have no license list.
 
 ## People and setup access
 
-Open **Settings → People** to see who can connect. If your Device has limited
-access, the section directs you to the Station operator. Importing Codex
+Open **People** on the Station page (**Settings → Devices → Open the Station
+page**) to see who can connect. If your Device has limited access, the page
+directs you to the Station operator. Importing Codex
 prompts from **Skills** also requires permission. Ask the Station operator for
 setup import access.
 
