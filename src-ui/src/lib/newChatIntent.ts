@@ -183,6 +183,12 @@ export interface NewChatIntent {
    */
   fillOnlyIfEmpty?: boolean;
   /**
+   * Called by the pane that kept its own draft instead of taking this one
+   * (`fillOnlyIfEmpty` over a draft that holds something), so the sender can
+   * say the text it offered was not used.
+   */
+  onDraftKept?: () => void;
+  /**
    * Files attached with the prompt. The chat that starts stages them under its
    * own engine before its first send (a start composer cannot know what that
    * engine accepts).
@@ -260,6 +266,34 @@ export function dispatchNewChatIntent(detail: NewChatIntent): boolean {
       cancelable: true,
     }),
   );
+}
+
+/** Frames to wait for a dock that was just shown to start listening. */
+const DOCK_LISTEN_FRAMES = 90;
+
+/**
+ * Hand a draft to a dock, showing one first when none is listening: `showChat`
+ * reveals the Chat page or dock, and the intent is offered again on each frame
+ * until a dock takes it. Resolves `true` once a dock took it and `false` when
+ * none did within `frames` (frames only pass while the page is visible, so a
+ * tab opened in the background waits for the person to look at it).
+ */
+export function openNewChatDraft(
+  intent: NewChatIntent,
+  showChat: () => void,
+  frames = DOCK_LISTEN_FRAMES,
+): Promise<boolean> {
+  if (dispatchNewChatIntent(intent)) return Promise.resolve(true);
+  showChat();
+  return new Promise((resolve) => {
+    let waited = 0;
+    const retry = () => {
+      if (dispatchNewChatIntent(intent)) resolve(true);
+      else if (++waited >= frames) resolve(false);
+      else requestAnimationFrame(retry);
+    };
+    requestAnimationFrame(retry);
+  });
 }
 
 /**
@@ -390,6 +424,7 @@ export function readNewChatIntent(event: Event): NewChatIntent {
       ? detail.initialFiles.filter((file): file is File => file instanceof File)
       : [];
   const callback = 'onClosed' in detail ? detail.onClosed : undefined;
+  const kept = 'onDraftKept' in detail ? detail.onDraftKept : undefined;
   const selection =
     'selection' in detail ? readSelection(detail.selection) : undefined;
   // A selection that was sent but does not parse is not "no selection": the
@@ -426,6 +461,7 @@ export function readNewChatIntent(event: Event): NewChatIntent {
     ...('fillOnlyIfEmpty' in detail && detail.fillOnlyIfEmpty === true
       ? { fillOnlyIfEmpty: true }
       : {}),
+    ...(typeof kept === 'function' ? { onDraftKept: () => kept() } : {}),
     ...(files.length ? { initialFiles: files } : {}),
     ...(selection ? { selection } : {}),
     ...(selectionInvalid ? { selectionInvalid: true } : {}),

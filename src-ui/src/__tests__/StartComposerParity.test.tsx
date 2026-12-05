@@ -1713,6 +1713,128 @@ describe('Home and the dock start the same way', () => {
     ui.cleanupListener();
   }, 30_000);
 
+  describe('Copy link to this draft (Prompt links preview)', () => {
+    const copied: string[] = [];
+    beforeEach(() => {
+      copied.length = 0;
+      state.featurePreviews = [{ id: 'prompt-links', enabled: true }];
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: {
+          writeText: async (text: string) => {
+            copied.push(text);
+          },
+        },
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function copyLinkFrom(form: HTMLElement) {
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'More start options' }),
+      );
+      const row = await screen.findByRole('menuitem', {
+        name: 'Copy link to this draft',
+      });
+      fireEvent.click(row);
+      return row;
+    }
+
+    test('Home and New Chat both offer it, and each link reads back as its own draft', async () => {
+      const ui = renderBoth();
+      const surfaces = [
+        ['Home request', formOf(screen.getByTestId('home'))],
+        ['Dock request', formOf(ui.dock())],
+      ] as const;
+      for (const [text, form] of surfaces) {
+        fireEvent.change(
+          within(form).getByRole('textbox', {
+            name: 'What would you like done?',
+          }),
+          { target: { value: text } },
+        );
+        await copyLinkFrom(form);
+        await waitFor(() => expect(copied).toHaveLength(1));
+        const url = new URL(copied.pop()!);
+        expect(url.origin).toBe(window.location.origin);
+        expect(url.search).toBe('');
+        expect(new URLSearchParams(url.hash.slice(1)).get('prompt')).toBe(text);
+        // Nothing was started by copying.
+        expect(ui.starts).toHaveLength(0);
+        expect(ui.dockSelect).not.toHaveBeenCalled();
+      }
+      ui.cleanupListener();
+    }, 30_000);
+
+    test('a draft opened the way a link opens it starts nothing and remembers nothing', async () => {
+      const onSelect = vi.fn();
+      const stored = () =>
+        JSON.stringify([
+          Object.entries(localStorage).sort(),
+          Object.entries(sessionStorage).sort(),
+          deviceSettingsStore.get('chatDockProjectSlug'),
+        ]);
+      const before = stored();
+      render(
+        <AuthorityPersistenceContext.Provider
+          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        >
+          <NewChatModal
+            startSurface
+            agents={state.agents as AgentData[]}
+            projects={state.projects as ProjectMetadata[]}
+            activeProjectSlug={null}
+            projectBindable
+            projectAccentBySlug={projectAccents([STATION.slug])}
+            projectIconBySlug={new Map()}
+            initialPrompt="From a link"
+            startSelection={{ context: STATION.slug }}
+            onSelect={onSelect}
+            onClose={vi.fn()}
+          />
+        </AuthorityPersistenceContext.Provider>,
+      );
+      const form = formOf(screen.getByRole('region', { name: 'New chat' }));
+      const field = within(form).getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      await waitFor(() => expect(field.value).toBe('From a link'));
+      // The link's Project is the draft's Project.
+      await waitFor(() =>
+        expect(
+          projectChip(screen.getByRole('region', { name: 'New chat' }))
+            .textContent,
+        ).toContain(STATION.name),
+      );
+      await act(async () => {});
+      expect(onSelect).not.toHaveBeenCalled();
+      // Nothing the person would find changed next time: no remembered Agent,
+      // Project or dock binding was written by opening the draft.
+      expect(stored()).toBe(before);
+    }, 30_000);
+
+    test('an empty draft cannot be copied, and the row says why', async () => {
+      const ui = renderBoth();
+      const row = await copyLinkFrom(formOf(screen.getByTestId('home')));
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+      expect(
+        document.getElementById(row.getAttribute('aria-describedby')!)
+          ?.textContent,
+      ).toBe('Write the request first');
+      expect(copied).toEqual([]);
+      ui.cleanupListener();
+    });
+
+    test('with the preview off, neither composer has the row', () => {
+      state.featurePreviews = [];
+      const ui = renderBoth();
+      expect(
+        screen.queryByRole('button', { name: 'More start options' }),
+      ).toBeNull();
+      ui.cleanupListener();
+    });
+  });
+
   describe("Home's draft survives every way a start or hand-off can end", () => {
     function renderHome() {
       return render(

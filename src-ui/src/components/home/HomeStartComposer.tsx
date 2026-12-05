@@ -20,6 +20,7 @@ import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCata
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
+import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
   useHomeStartProject,
   useStartSelection,
@@ -406,6 +407,7 @@ export function HomeStartComposer({
       ? signInCandidate
       : undefined;
   const agent = signInTarget?.agent ?? start.agent;
+  const promptLinkActions = usePromptLinkActions({ prompt, context });
   const enabler = useAgentEnable({
     scopedAgents: viewModel.scopedAgents ?? [],
     selectedProjectSlug: viewModel.selectedProject?.slug,
@@ -868,18 +870,19 @@ export function HomeStartComposer({
         project={projectChip}
         onClearProject={() => chooseProject(GLOBAL_CONTEXT)}
         onOpenProject={(trigger) => setMenu({ kind: 'project', trigger })}
-        overflowActions={
-          visualSkillsEnabled
+        overflowActions={[
+          ...(visualSkillsEnabled
             ? [
                 {
                   key: 'skills',
                   label: 'Use a visual skill',
-                  haspopup: 'dialog',
+                  haspopup: 'dialog' as const,
                   onSelect: () => handOff({ kind: 'skills' }),
                 },
               ]
-            : []
-        }
+            : []),
+          ...promptLinkActions,
+        ]}
         canStart={canStart}
         pending={pending || Boolean(pendingStart)}
         files={{

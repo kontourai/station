@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
+import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
 import { MainRegionSurface, RegionShells } from './app-shell/RegionShells';
 import { resolveHomeSurface } from './app-shell/resolve-home-surface';
@@ -712,6 +713,7 @@ function App({
     <PushNotificationsProvider value={pushNotifications}>
       <ProjectsProvider>
         <TaskShapingHost />
+        <PromptLinkHost />
         {/* The route's Chat placement, for readers outside the layout: the
           region shells suspend the dock's Chat and the Chat chord goes to the
           Coding centre while it owns Chat (`resolveLayoutChatPlacement`). */}

@@ -5,6 +5,7 @@ import {
   dispatchNewChatIntent,
   dockAcceptsNewChatIntent,
   OPEN_NEW_CHAT_EVENT,
+  openNewChatDraft,
   readNewChatIntent,
   startBindingRefusal,
   stationIdentityKey,
@@ -43,6 +44,47 @@ describe('a dock says whether it took the intent', () => {
 
 // Review FI-1: Home's starts, selections and hand-offs are the ambient
 // dock's; a project-scoped dock must leave every one of them alone.
+describe('opening a draft when a dock may not be listening yet', () => {
+  const take = (event: Event) => event.preventDefault();
+
+  test('a listening dock takes it at once, and Chat is not shown again', async () => {
+    listen(take);
+    const showChat = vi.fn();
+    await expect(openNewChatDraft({}, showChat)).resolves.toBe(true);
+    expect(showChat).not.toHaveBeenCalled();
+  });
+
+  test('shows Chat once, then offers the draft until a dock takes it', async () => {
+    const offered = vi.fn();
+    listen(offered);
+    const showChat = vi.fn(() => {
+      // The dock that was shown starts listening a few frames later.
+      setTimeout(() => listen(take), 40);
+    });
+    await expect(openNewChatDraft({}, showChat)).resolves.toBe(true);
+    expect(showChat).toHaveBeenCalledTimes(1);
+    expect(offered.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  test('says nobody took it once the frames to wait run out', async () => {
+    const offered = vi.fn();
+    listen(offered);
+    await expect(openNewChatDraft({}, vi.fn(), 3)).resolves.toBe(false);
+    // Once before Chat was shown, then once per frame waited.
+    expect(offered).toHaveBeenCalledTimes(4);
+  });
+
+  test('a kept draft is reported to the sender through the intent', () => {
+    const onDraftKept = vi.fn();
+    listen((incoming) => {
+      incoming.preventDefault();
+      readNewChatIntent(incoming).onDraftKept?.();
+    });
+    dispatchNewChatIntent({ fillOnlyIfEmpty: true, onDraftKept });
+    expect(onDraftKept).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('which dock takes which intent', () => {
   const selection = { context: '__global__', agentSlug: 'a' };
   test.each([

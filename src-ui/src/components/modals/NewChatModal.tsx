@@ -41,6 +41,7 @@ import {
 } from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
+import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
   trackContextAgent,
   trackRecentAgent,
@@ -533,6 +534,10 @@ export function NewChatModal({
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
+  const promptLinkActions = usePromptLinkActions({
+    prompt,
+    context: selectedContext,
+  });
   const startEnvironmentId = draftAgent
     ? start.modelChoiceFor(draftAgent)?.environmentId
     : undefined;
@@ -2221,8 +2226,8 @@ export function NewChatModal({
             onOpenProject={(trigger) =>
               setChipMenu({ kind: 'project', trigger })
             }
-            overflowActions={
-              visualSkillsEnabled
+            overflowActions={[
+              ...(visualSkillsEnabled
                 ? [
                     {
                       key: 'skills',
@@ -2231,8 +2236,9 @@ export function NewChatModal({
                       onSelect: () => setSkillsOpen((open) => !open),
                     },
                   ]
-                : []
-            }
+                : []),
+              ...promptLinkActions,
+            ]}
             skill={
               experience
                 ? {

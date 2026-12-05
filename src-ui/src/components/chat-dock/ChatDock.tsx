@@ -1683,6 +1683,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             ?.querySelector<HTMLTextAreaElement>('.new-chat-modal textarea')
             ?.focus(),
         );
+        intent?.onDraftKept?.();
         return;
       }
       setShowNewChatModal(true, intent);

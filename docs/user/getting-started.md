@@ -571,7 +571,9 @@ show what **Start** will use:
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
 - **⋯** holds **Use a visual skill** while the **Visual skills** Feature
-  Preview is on; with it off there is no **⋯**.
+  Preview is on, and **Copy link to this draft** while
+  [**Prompt links**](settings.md#feature-previews) is on; with both off there
+  is no **⋯**.
 
 The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
