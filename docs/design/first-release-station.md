@@ -102,7 +102,7 @@ On a phone: A sticky "Request access" button.
 
 On a phone: This screen is phone only.
 
-1. **On a phone that is itself a device, the menu says "This phone has Standard access", lists Stations on this phone and Manage Station.** There is no "Connect a device" entry. Today it appears only when the Station is local to the profile. _(layout; slice 2.3)_
+1. **On a phone that is itself a device, the menu's state line reads "This phone’s access: {level}", as Devices with access names the level (for example "This phone’s access: Standard"). When the Station can't be reached, the state leads: "Can't connect · This phone’s access: Standard". The menu lists the Stations on this device and Manage Station.** There is no "Connect a device" entry. The menu offers it only once the Station answers that this browser holds the operator credential. _(layout; slice 2.3)_
 
 ## Feature calls
 
