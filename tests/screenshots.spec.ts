@@ -275,6 +275,7 @@ function galleryFreshEngineRows(): ExternalEngineReadinessProjection[] {
  */
 function fulfillGalleryRemoteSessions(route: Route): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
+  noteGalleryFixtureRead(route);
   return route.fulfill({
     json: {
       success: true,
@@ -440,6 +441,55 @@ async function assertNoStrayProjectModal(page: Page, timeoutMs = 10_000) {
 }
 
 /**
+ * The reads the Gallery's own fixtures have answered, and when. A page's
+ * resource timing is a poor witness for this: the browser keeps only 250
+ * entries by default and the app shell's chunk graph can fill them before a
+ * late read is recorded (the first-run suite raises that buffer for the same
+ * reason). The fixture that fulfils a read records it here instead.
+ */
+const galleryFixtureReads: { pathname: string; answeredAt: number }[] = [];
+
+function noteGalleryFixtureRead(route: Route): void {
+  galleryFixtureReads.push({
+    pathname: new URL(route.request().url()).pathname,
+    answeredAt: Date.now(),
+  });
+}
+
+/**
+ * Waits until a fixture has answered `pathname` for the page's current
+ * document: an answer from an earlier screen, or from before this navigation
+ * began, cannot satisfy it (`performance.timeOrigin` is the document's own
+ * start, on the same clock as the fixture's record). A timeout names what was
+ * answered, so a read the app never made reads differently from one it made
+ * for another document.
+ */
+async function waitForFixtureRead(
+  page: Page,
+  pathname: string,
+  what: string,
+): Promise<void> {
+  const answeredForThisDocument = async () => {
+    const origin = await page.evaluate(() => performance.timeOrigin);
+    return galleryFixtureReads.some(
+      (read) => read.pathname === pathname && read.answeredAt >= origin,
+    );
+  };
+  try {
+    await expect.poll(answeredForThisDocument, { timeout: 15_000 }).toBe(true);
+  } catch (error) {
+    const origin = await page.evaluate(() => performance.timeOrigin);
+    const answered = galleryFixtureReads
+      .filter((read) => read.pathname === pathname)
+      .map((read) => `${Math.round(read.answeredAt - origin)}ms`);
+    throw new Error(
+      `${what} was not answered for this document within 15s. Answers to ${pathname}, relative to the document's start: [${answered.join(', ')}].`,
+      { cause: error },
+    );
+  }
+}
+
+/**
  * First-run Home for the gallery's Station (`first-run-05`): the shared
  * engine-choice contract (`assertFirstRunEngineChoice`), plus what a fresh
  * gallery home adds. It has no other Station to run on, and first-run Home
@@ -462,19 +512,11 @@ async function assertGalleryEngineChoice(page: Page): Promise<void> {
       },
     );
   await expect(choice.getByText(/can.t offer this install/)).toHaveCount(0);
-  // Home's remote-work read has finished (a finished fetch is a resource
-  // timing entry) and was not refused.
-  await page.waitForFunction(
-    () =>
-      performance
-        .getEntriesByType('resource')
-        .some((entry) =>
-          new URL(entry.name).pathname.endsWith(
-            '/api/environments/ssh/sessions',
-          ),
-        ),
-    undefined,
-    { timeout: 15_000 },
+  // Home's remote-work read has finished and was not refused.
+  await waitForFixtureRead(
+    page,
+    '/api/environments/ssh/sessions',
+    "Home's remote-work read",
   );
   await expect(
     page.getByText('Ask the Station operator for access to remote work.'),
@@ -2128,12 +2170,14 @@ async function assertSharingCardChoices(
 /**
  * Frames Home's inline sharing card on purpose. Its controls were scrolled
  * into view one by one, which leaves the page wherever the last one fitted:
- * the card hard against the route's bottom edge and the recent-work section
- * below it at the fold, under the collapsed dock. On the desktop layout the
- * card is the subject of the photograph, so it is centred in the route
- * scroller (or aligned to its top when it is taller than half of it). The
- * phone layout keeps the framing its controls left. Recent work's Refresh is
- * not part of this frame; `refreshClearsTheDock` tests it separately.
+ * the card hard against the route's bottom edge, under the collapsed dock. On
+ * the desktop layout the card is the subject of the photograph, so it is
+ * centred in the route scroller (or aligned to its top when it is taller than
+ * half of it). The phone layout keeps the framing its controls left.
+ *
+ * A healthy fresh Station has no Recent work section on first-run Home (it
+ * shows one only for a remote-work notice), so there is no Refresh below the
+ * card to frame or to test against the dock in these scenes.
  */
 async function frameSharingCard(card: Locator, desktop: boolean) {
   if (!desktop) return;
@@ -2144,39 +2188,6 @@ async function frameSharingCard(card: Locator, desktop: boolean) {
     element.scrollIntoView({ block: tall ? 'start' : 'center' });
   });
   await expect(card).toBeInViewport();
-}
-
-/**
- * Home's Refresh recent work, scrolled the way a person would reach it, ends
- * clear of the collapsed dock: scrolled into view (the route scroller reserves
- * the dock's band as scroll padding) and again at the very end of the scroll.
- * Scrolling past the sharing card must never leave the control under the dock,
- * where the dock takes its taps.
- */
-async function refreshClearsTheDock(page: Page) {
-  const dock = page.locator('.chat-dock.is-collapsed');
-  const refresh = page.getByRole('button', { name: 'Refresh recent work' });
-  await expect(dock).toBeVisible();
-  const clear = async (when: string) => {
-    const [refreshBox, dockBox] = await Promise.all([
-      refresh.boundingBox(),
-      dock.boundingBox(),
-    ]);
-    if (!refreshBox || !dockBox)
-      throw new Error(`Refresh recent work or the dock has no box ${when}.`);
-    expect(
-      refreshBox.y + refreshBox.height,
-      `Refresh recent work ends above the dock ${when}`,
-    ).toBeLessThanOrEqual(dockBox.y + 0.5);
-    await refresh.click({ trial: true });
-  };
-  await refresh.scrollIntoViewIfNeeded();
-  await clear('after scrolling it into view');
-  await page
-    .locator('.content-view')
-    .evaluate((scroller) => scroller.scrollTo({ top: scroller.scrollHeight }));
-  await expect(refresh).toBeVisible();
-  await clear('at the end of the scroll');
 }
 
 function telemetryConsentScreens(): Screen[] {
@@ -2227,9 +2238,6 @@ function telemetryConsentScreens(): Screen[] {
         title: `Usage sharing — ${mode} (${device})`,
         path: dialogVisible ? '/' : '/settings?view=telemetry',
         viewport,
-        ...(dialogVisible && viewport === DESKTOP
-          ? { afterAudit: refreshClearsTheDock }
-          : {}),
         beforeGoto: async (page) => {
           ownPage = page;
           const apiBase = resolveE2EApiBase();
@@ -6099,12 +6107,14 @@ function childChatScreens(): Screen[] {
             await withRoute(
               page,
               `**/api/orchestration/sessions/${parent}/child-work/${child}/instructions**`,
-              (route) =>
-                route.request().method() === 'GET'
-                  ? route.fulfill({
-                      json: { success: true, data: { entries: [] } },
-                    })
-                  : rejectUnexpectedFixtureRequest(route),
+              (route) => {
+                if (route.request().method() !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                noteGalleryFixtureRead(route);
+                return route.fulfill({
+                  json: { success: true, data: { entries: [] } },
+                });
+              },
             ),
             await withRoute(page, '**/api/me/preferences', (route) => {
               if (route.request().method() !== 'GET')
@@ -6264,16 +6274,12 @@ function childChatScreens(): Screen[] {
           ).toContainText(
             'Plan the change across the workspace and review every navigation boundary',
           );
-          // The child's instruction history was read on this final open (the
-          // document is new, so its resource entries are this open's) and its
-          // empty page was not an error.
-          await page.waitForFunction(
-            (path) =>
-              performance
-                .getEntriesByType('resource')
-                .some((entry) => new URL(entry.name).pathname === path),
+          // The child's instruction history was read for this final document
+          // and its empty page was not an error.
+          await waitForFixtureRead(
+            page,
             `/api/orchestration/sessions/${parent}/child-work/${child}/instructions`,
-            { timeout: 15_000 },
+            "The child's instruction history read",
           );
           await expect(
             dock.getByText('Could not load instructions'),
