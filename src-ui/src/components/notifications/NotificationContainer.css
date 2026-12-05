@@ -250,7 +250,7 @@
   background: none;
   color: var(--st-text-muted);
   cursor: pointer;
-  font-size: var(--st-heading);
+  font-size: var(--st-icon-lg);
   line-height: 1;
 }
 
@@ -313,20 +313,19 @@
 
 .notification-container__dismiss-all {
   align-self: flex-end;
-  /* archive#3513: a direct child of `.notification-container`, not of any
-     `__actions`/`__footer`/`__toolbar` wrapper, so `index.css`'s global
-     mobile touch-target net (a descendant selector) never reaches it. Below
-     the 44px WCAG 2.5.5 floor at every viewport, not just mobile ones, so
-     this is unconditional rather than gated behind a breakpoint. */
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid var(--border-primary);
-  border-radius: 7px;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
+  /* archive#3513: a direct child of `.notification-container`, so the global
+     mobile touch-target net never reaches it. The control height on a desktop
+     and the 44px floor on a touch screen. */
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-3);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-control);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
+  color: var(--st-text-muted);
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: var(--st-meta);
+  font-weight: var(--st-w-medium);
   pointer-events: auto;
 }
 
@@ -365,14 +364,15 @@
 
 .notification-container__overflow {
   pointer-events: auto;
-  min-height: 44px;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-  color: var(--k-text);
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-3);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-control);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
+  color: var(--st-text);
   cursor: pointer;
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
 }
 
 .notification-container__overflow:focus-visible,

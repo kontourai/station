@@ -1,7 +1,8 @@
 /* The one segmented control: a sunken track and a surface thumb. The selected
    option is never accent-filled (the accent has four jobs and this is not
    one). Callers add `segmented` to the group and `segmented__option` to each
-   option, and mark the selected one with `is-selected` or `aria-pressed`. */
+   option, and mark the selected one with `is-selected`, `aria-pressed` or
+   `aria-checked`. */
 .segmented {
   --segmented-thumb: var(--st-surface);
   display: inline-flex;
@@ -60,7 +61,8 @@
 }
 
 .segmented__option.is-selected,
-.segmented__option[aria-pressed="true"] {
+.segmented__option[aria-pressed="true"],
+.segmented__option[aria-checked="true"] {
   background: var(--segmented-thumb);
   color: var(--st-text);
   box-shadow: var(--st-elev-1);

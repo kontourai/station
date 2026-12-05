@@ -412,15 +412,12 @@ export function AppearancePage() {
           title="Answer width"
           description="Space available to assistant answers."
         >
-          <div
-            className="appearance-choice__row"
-            role="radiogroup"
-            aria-label="Answer width"
-          >
+          <div className="segmented" role="radiogroup" aria-label="Answer width">
             {(['comfortable', 'wide', 'full'] as const).map((width) => (
-              <Button
+              <button
                 key={width}
-                variant="ghost"
+                type="button"
+                className="segmented__option"
                 role="radio"
                 aria-checked={settings.chatAnswerWidth === width}
                 onClick={() => setDeviceSetting('chatAnswerWidth', width)}
@@ -430,7 +427,7 @@ export function AppearancePage() {
                   : width === 'wide'
                     ? 'Wide'
                     : 'Full width'}
-              </Button>
+              </button>
             ))}
           </div>
         </PageRow>
