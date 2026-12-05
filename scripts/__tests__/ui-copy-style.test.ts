@@ -211,7 +211,7 @@ describe('UI copy style policy', () => {
     expect(kinds('<p>{"Error: the engine stopped"}</p>')).toContain(
       'status-prefix',
     );
-    expect(kinds("const note = showToast('Warning: low disk');")).toEqual([]);
+    expect(kinds("showToast('Warning: low disk');")).toContain('status-prefix');
     expect(kinds('<p>Error: {code}</p>')).toContain('status-prefix');
     expect(
       kinds('<p>Station answered HTTP 503 for this request.</p>'),

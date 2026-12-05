@@ -73,6 +73,7 @@ export function AttentionSection({
   });
   return (
     <PageSection
+      region
       title={`Needs attention${countLabel ? ` (${countLabel})` : ''}`}
     >
       {unavailableSources.length > 0 ? (

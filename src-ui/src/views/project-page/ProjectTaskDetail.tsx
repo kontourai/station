@@ -1,3 +1,4 @@
+import type { resolveWorkflowTaskMatch } from '@kontourai/station-contracts/workflow';
 import type {
   ProviderWorkItem,
   RelationGraphLink,
@@ -152,17 +153,7 @@ export function LocalTaskDetail({
   projectId?: string;
   claim: (TaskDispatchClaim & { actor?: ClaimActor | null }) | undefined;
   claimActor: ClaimActor | undefined;
-  workflowMatch:
-    | {
-        kind: string;
-        match: {
-          taskSlug: string;
-          status: string;
-          phase?: string;
-          flowRun?: { current_step?: string; open_gate_ids?: string[] };
-        };
-      }
-    | undefined;
+  workflowMatch: ReturnType<typeof resolveWorkflowTaskMatch>;
   links: RelationGraphLink[];
   dispatchPending: boolean;
   onDispatch: () => void;

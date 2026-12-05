@@ -28,7 +28,7 @@ export function NotificationSection({
   // Rows arrive newest first (`sortNotifications`), so day groups are runs.
   const days = groupByDay(notifications, (row) => row.updatedAt);
   return (
-    <PageSection title="Activity" actions={summary}>
+    <PageSection region title="Activity" actions={summary}>
       {notifications.length === 0 ? (
         /* empty-state action: filter reset is adjacent */
         <Empty

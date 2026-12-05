@@ -46,7 +46,7 @@ test('a stale scheduler heartbeat reads as automations not running, with an Open
   expect(source).toBe('scheduler');
   expect(notice.category).toBe('scheduler-unhealthy');
   expect(notice.title).toBe("Automations aren't running");
-  expect(notice.body).toMatch(/last checked for due runs 15\d s ago\./);
+  expect(notice.body).toMatch(/last checked for due runs 15\ds ago\./);
   expect(notice.actions).toEqual([
     { id: 'view-scheduler', label: 'Open Automations' },
   ]);

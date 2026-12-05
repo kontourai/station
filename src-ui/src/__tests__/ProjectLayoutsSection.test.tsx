@@ -13,6 +13,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -481,9 +482,18 @@ describe('ProjectAddLayoutModal', () => {
     expect(review.className).toContain(
       'project-layout-catalog__item--selected',
     );
-    expect(review.textContent).toContain('Plugin: acme-layouts');
-    expect(review.textContent).toContain('review');
+    // A kind, a tab count and the name: never the plugin's or the type's id.
+    expect(review.textContent).toContain('Plugin');
+    expect(review.textContent).not.toContain('acme-layouts');
+    expect(within(review).queryByText('review')).toBeNull();
     expect(review.textContent).toContain('3 tabs');
+    // The built-in row reads "Built in", not "Built in coding" (N4), and its
+    // mark is a drawn icon, not the emoji its definition carries.
+    const coding = screen.getByRole('button', { name: /Coding/ });
+    expect(coding.textContent).not.toMatch(/built in coding/i);
+    expect(
+      coding.querySelector('.project-layout-catalog__icon svg'),
+    ).not.toBeNull();
     expect(
       screen
         .getByRole('button', { name: /Coding/ })
@@ -555,7 +565,8 @@ describe('ProjectAddLayoutModal', () => {
     const starter = screen.getByRole('button', {
       name: /Coding Starter/,
     });
-    expect(starter.textContent).toContain('Plugin: coding-starter');
+    expect(starter.textContent).toContain('Plugin');
+    expect(starter.textContent).not.toContain('coding-starter');
     expect(starter.textContent).toContain('2 tabs');
     expect(starter.textContent).toContain('Added');
   });

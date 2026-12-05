@@ -632,7 +632,10 @@ function SnoozedSection({
   unsnoozingItemId?: string;
 }) {
   return (
-    <PageSection title={`Snoozed (${items.length + notifications.length})`}>
+    <PageSection
+      region
+      title={`Snoozed (${items.length + notifications.length})`}
+    >
       <ul className="notifications-page__snoozed">
         {items.map((item) => (
           <li key={item.id} className="notifications-page__snoozed-row">

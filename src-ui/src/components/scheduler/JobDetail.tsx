@@ -225,6 +225,7 @@ export function JobDetail({
 
   const monitorDetail = monitor ? (
     <PageSection
+      region
       className="schedule__detail-monitor"
       title="Monitor"
       headingAs="h3"

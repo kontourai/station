@@ -457,7 +457,9 @@ describe('a reason is readable in full on every surface', () => {
     // The whole reason, the model and the folder.
     expect(sheet.textContent).toContain(FAILED.terminalAttribution.detail);
     expect(sheet.textContent).toContain(row.item.modelLabel);
-    expect(sheet.textContent).toContain('…/kontourai/station');
+    // The folder by its own name, not a shortened path.
+    expect(sheet.textContent).toContain('station');
+    expect(sheet.textContent).not.toContain('…/');
     expect(sheet.textContent).toContain('Failed');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(screen.queryByTestId('inbox-row-details')).toBeNull();

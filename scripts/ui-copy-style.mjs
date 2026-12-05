@@ -117,7 +117,7 @@ const ASCII_ELLIPSIS = /\.\.\./;
 // are Extended_Pictographic but not emoji.
 const EMOJI = /(?![©®™←-⇿■-◿])\p{Extended_Pictographic}/u;
 const EM_DASH = / — /;
-const STATUS_PREFIX = /^(?:Error|Warning):\s/;
+const STATUS_PREFIX = /^(?:Error|Warning):(?:\s|$)/;
 const HTTP_STATUS = /\bHTTP \d{3}\b/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){2,}$/;
 const VISIBLE_NAME_KEY =
