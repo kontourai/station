@@ -138,19 +138,9 @@
 }
 
 /*
- * The engine's setup is a panel like the page's others: PageSection's border,
- * radius and inset, with the focus ring only for keyboard focus. Its confirm
- * block sits inside it without a second box.
+ * The engine's setup sits on the page, not in a card: the focus ring shows only
+ * for keyboard focus, and its confirm block carries no box of its own.
  */
-.engine-setup {
-  padding: var(--k-space-5);
-  border: 1px solid var(--k-line);
-  border-radius: 12px;
-  background: var(--k-panel);
-}
-.engine-setup:focus {
-  outline: none;
-}
 .engine-setup:focus-visible {
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
