@@ -3625,14 +3625,21 @@ An ACP row exposes its current `config.acpProbeStatus` when observed and
 Rows can include `runtimeCatalog` model observations and readiness evidence.
 Claude/Codex engine `config.proxyConnectionId` refers to an enabled saved
 OpenAI-compatible provider; its current address/key are resolved at
-launch. A save that newly routes Claude Code (which needs the Anthropic Messages
+launch. A write that newly routes Claude Code (which needs the Anthropic Messages
 format) or Codex (which needs OpenAI Responses) to a provider first asks that
-provider with `POST /api/connections/:id/formats`'s own check, and is refused with
+provider the same question as `POST /api/connections/:id/formats`, and is refused with
 400, `persisted: false` and `code: "engine_proxy_format_unanswered"` (the
 provider's address does not answer the format) or
 `"engine_proxy_format_unconfirmed"` (it could not be asked: the key was refused,
 it was limiting requests, or it did not answer), each with one fixed sentence.
-An engine saved again on the provider it already uses is not asked. `config.modelRoute` is a secret-free discovery projection, not an
+The question is asked where the app configuration is written, so `PUT
+/api/connections/:id`, `PUT /config/app` (the `agentConnections` composite),
+`station config set` and Station Control's `update_config` all meet it. An engine
+saved again on the provider it already uses is not asked. Editing the address or
+key of a provider an engine routes through asks the new configuration before the
+edit is written, and refuses it, with the same two codes and a sentence that
+says to change the engine's provider first, when the provider would no longer
+answer that engine's format. `config.modelRoute` is a secret-free discovery projection, not an
 editable credential. Selecting a missing/disabled proxy refuses launch.
 
 A cached catalog, built-in selector, prerequisite check, and successful smoke
@@ -3805,18 +3812,25 @@ POST /api/connections/:id/formats
 ```
 
 Asks a saved OpenAI-compatible provider which request formats its own address
-answers, with the key it was saved with, and remembers the answer for that
-exact configuration. `data` is `{ formats, checkedAt }`, where `formats` has an
-answer for each of `openai-chat`, `openai-responses` and `anthropic-messages`:
-`answers`, `does-not-answer` or `unknown`. The provider's check evidence
-(`readinessEvidence.check`) then carries `formats` and `formatsCheckedAt`, and an
-edit to the provider's address, key or settings retires them. The request
+answers, with the key it was saved with, and keeps the answer with the provider
+for that exact configuration. `data` is `{ formats, checkedAt }`, where `formats`
+has an answer for each of `openai-chat`, `openai-responses` and
+`anthropic-messages`: `answers`, `does-not-answer` or `unknown`. The provider's
+check evidence (`readinessEvidence.check`) then carries `formats` and
+`formatsCheckedAt` after a restart too, and an edit to the provider's address, the
+named format or its key retires them. The stored record is Station's own: it is
+never returned by the provider routes and never taken from a request. The request
 format check is the one described under [Check a Provider Before
-Saving](#check-a-provider-before-saving): one empty-bodied request per format
-route, only the HTTP status read, the same destination policy, no redirect
-followed. A provider that is not saved is 404, one with no address is 400, and a
-refused destination is 400 with its fixed sentence. The pairing-scope floor is
-the one `POST /api/connections/:id/test` has.
+Saving](#check-a-provider-before-saving). Only a provider added by its address (a
+proxy or a custom endpoint) is asked; a service preset answers 400, because its
+key is not sent to routes it does not use. The route holds the draft check's
+authority, with its own explicit pairing-scope row: the Station operator in
+person, and a device that holds `orchestration:operate` without being the operator
+answers 403 `operator_only`. A provider that is not saved is 404 with `code:
+"connection_not_found"`, so a host that has no such route (a plain 404) can be
+told apart from it, one with no address is 400, and a refused destination is 400
+with its fixed sentence. The save that routes an engine asks internally and does not
+come through this route.
 
 ### Check a Provider Before Saving
 
@@ -3852,14 +3866,26 @@ moving.
 A body whose `config.apiFormat` is `"detect"` (and whose provider passed) also
 answers `formats`: for each of `openai-chat`, `openai-responses` and
 `anthropic-messages`, `answers`, `does-not-answer` or `unknown`. The check sends
-each format's route one empty-bodied request, so no model is ever run, and reads
-only the HTTP status: a refusal of the empty body (400, 415 or 422) is
-`answers`, a missing route (404, 405 or 501) is `does-not-answer`, and anything
-else (the key refused, requests limited, a failing server, a redirect) is
-`unknown`. Nothing the server sent is passed on, and each request goes through
-the same destination policy and never follows a redirect. A body that names its
-format (`"openai"` or `"anthropic"`) or sets none is not probed. Any other value
-of `apiFormat` on an OpenAI-compatible save or check is refused with 400.
+each format's route one empty-bodied request, so no model is ever run. The route
+is the one the engine will use: Claude Code adds `/v1/messages` to the address
+without `/v1`, and Codex adds `/v1` when it is missing and then `/responses`,
+built by the functions engine launch uses. A status alone is not evidence, so each
+format is also asked of a path that cannot exist. `answers` needs the protocol's
+own validation error (OpenAI-style `{ "error": {…} }`, or Anthropic's `{ "type":
+"error", "error": { "type": … } }`, at most a few kilobytes read, through the
+guarded bounded reader) on a refusal of the empty body (400, 415 or 422) that the
+nonexistent path did not also get. `does-not-answer` needs a missing route (404,
+405 or 501) that the nonexistent path shares, from an address that answered
+another format's route as a real server would. Anything else (a generic 400 for
+every path, a 404 behind a policy that hides routes, the key refused, requests
+limited, a failing server, a redirect) is `unknown`. Nothing the server sent is
+passed on, and each request goes through the same destination policy and never
+follows a redirect. A body that names `"openai"` or sets none is not probed. A body
+that names `"anthropic"` is checked as Anthropic's own endpoint (its model list and
+its Messages route), so an endpoint that serves only Messages can be added, and
+fails when the address does not answer Anthropic's format. A check followed by the
+save of the same address, format and key keeps what it saw with the provider. Any
+other value of `apiFormat` on an OpenAI-compatible save or check is refused with 400.
 
 The `reason` is always one of a fixed set of sentences, chosen by the kind of the
 failure and never text taken from it: an HTTP status class (the key refused,

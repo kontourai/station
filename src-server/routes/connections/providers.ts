@@ -217,10 +217,12 @@ export function createProviderRoutes(
         }
         // An engine routed through this provider keeps being answered in its
         // format, or the edit is refused before anything is written.
-        await options.connectionService?.assertRoutedProviderEditAnswers(
-          existing,
-          connection,
-        );
+        if (options.connectionService?.assertRoutedProviderEditAnswers) {
+          await options.connectionService.assertRoutedProviderEditAnswers(
+            existing,
+            connection,
+          );
+        }
         beginMutation();
         writeBegan = true;
         await providerService.saveProviderConnection(connection);

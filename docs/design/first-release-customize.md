@@ -74,6 +74,8 @@ On a phone: The engine and format table becomes stacked rows. Aside cards move b
 5. **"Sent, last 7 days: 1.8M tokens" and "Cost: Not priced".** Tokens per model connection are already counted with no UI. Prices exist only for Bedrock. _(new screen state; slice 2.12)_
 6. **Models show canonical names and raw ids. An Unrecognised group lists names as the proxy gives them.** Needs the new model catalogue. Unknown ids are never guessed. _(server work; not in the first release)_
 
+Amended while building: the engines are rows in the shared page list on every width, not a table. Each row names the format the engine needs, and its pill says whether the address answers it. A custom endpoint added by address gets the same rows, on its page and on its verified step. Routing from this page asks first, with the every-chat warning from `customize-12` item 2.
+
 ### `customize-05` Local provider (Ollama)
 
 On a phone: Rows are labelled (Used by · Size).
@@ -126,6 +128,8 @@ On a phone: The primary action is sticky above the chat dock.
 3. **"Engines can only be routed through a proxy that has a key."** Station refuses keyless proxies. Say it before, not after. _(copy; slice 2.15)_
 4. **Placeholders start with "e.g."** Today placeholders look like real values. _(copy; slice 2.15)_
 
+Amended while building: a proxy or custom endpoint asks for its name first. Presets keep Name behind Advanced, because the service names them. The key is optional, and the key field's hint says "Engines can only be routed through a proxy that has a key." The button reads "Check and add", as everywhere in Add provider. There is no "After the check" aside: the flow is one column, and the line above the button says what the check does. The three format choices are tiles.
+
 ### `customize-11` Engines list
 
 On a phone: the status pill sits on its own line after the row's facts, as on Providers, and actions get their own line.
@@ -153,6 +157,8 @@ On a phone: Selects stack and the feature list is one column.
 ### `customize-12b` Engine route picker
 
 1. **The picker groups subscription accounts and proxies, plus a disabled "Can't be used by Claude Code" group with reasons.** A picker that knows each engine's API format is new. _(server work, new screen state; slice 2.10)_
+
+Amended while building: slice 2.9 split Runs through into a Provider select and an Account select (`customize-12` item 1), so subscription accounts stay in the Account select. This list groups the providers: the engine's own sign-in, "Through a proxy", and a disabled "Can't be used by Claude Code" group with a reason for each. That group lists saved OpenAI-compatible addresses and Ollama. Providers of other kinds are not listed; their own pages say which engines can use them. The list is the native select, so each reason follows the name on one line.
 
 ### `customize-13` Add engine
 

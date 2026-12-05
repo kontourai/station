@@ -180,7 +180,9 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
     );
 
     expect(response.status).toBe(400);
-    expect((await response.json()).code).toBe('engine_proxy_format_unanswered');
+    expect(((await response.json()) as { code: string }).code).toBe(
+      'engine_proxy_format_unanswered',
+    );
     expect(s.stored().claude?.config?.proxyConnectionId).toBeUndefined();
   });
 

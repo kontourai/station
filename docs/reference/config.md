@@ -38,8 +38,11 @@ native chats use a per-turn Agent tool view. See [Project Knowledge and tools](.
 Claude Code and Codex engine connections can set
 `agentConnections.<engine>.config.proxyConnectionId` to a saved OpenAI-compatible
 provider that answers the engine's own request format (Claude Code: Anthropic
-Messages; Codex: OpenAI Responses), which a save that newly sets it asks the
-provider for first. The UI exposes this as **Runs through**. The engine uses the
+Messages; Codex: OpenAI Responses). Any write that newly sets it (the connection
+route, `PUT /config/app`, `station config set`, Station Control's `update_config`)
+asks the provider for that format first, in the config writer, and is refused
+before anything is stored when it does not answer. `station config set --offline`
+writes the file with no Station running and asks nothing. The UI exposes this as **Runs through**. The engine uses the
 current saved address/key at launch, without copying credentials or changing the
 global CLI configuration. See [proxy setup](../guides/connections.md#route-an-engine-through-a-model-proxy).
 A [managed policy](../guides/managed-policy.md#pinned-launch-fields) that locks
