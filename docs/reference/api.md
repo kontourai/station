@@ -3822,6 +3822,18 @@ because a local or LAN Ollama and a self-hosted gateway are real providers. A
 redirect is never followed; the check reports it as the provider's address
 moving.
 
+A body whose `config.apiFormat` is `"detect"` (and whose provider passed) also
+answers `formats`: for each of `openai-chat`, `openai-responses` and
+`anthropic-messages`, `answers`, `does-not-answer` or `unknown`. The check sends
+each format's route one empty-bodied request, so no model is ever run, and reads
+only the HTTP status: a refusal of the empty body (400, 415 or 422) is
+`answers`, a missing route (404, 405 or 501) is `does-not-answer`, and anything
+else (the key refused, requests limited, a failing server, a redirect) is
+`unknown`. Nothing the server sent is passed on, and each request goes through
+the same destination policy and never follows a redirect. A body that names its
+format (`"openai"` or `"anthropic"`) or sets none is not probed. Any other value
+of `apiFormat` on an OpenAI-compatible save or check is refused with 400.
+
 The `reason` is always one of a fixed set of sentences, chosen by the kind of the
 failure and never text taken from it: an HTTP status class (the key refused,
 requests limited, a problem on the provider's side, no model list route, a named

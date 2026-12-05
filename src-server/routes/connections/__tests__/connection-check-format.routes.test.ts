@@ -76,14 +76,16 @@ function modelsReply(response: import('node:http').ServerResponse) {
 }
 
 function buildApp() {
-  const stored: Array<{ id: string }> = [];
+  const stored: Array<{ id: string; config?: Record<string, unknown> }> = [];
   const providerService = {
     listProviderConnections: vi.fn(() => stored),
-    saveProviderConnection: vi.fn((connection: { id: string }) => {
-      const index = stored.findIndex((entry) => entry.id === connection.id);
-      if (index >= 0) stored[index] = connection;
-      else stored.push(connection);
-    }),
+    saveProviderConnection: vi.fn(
+      (connection: { id: string; config?: Record<string, unknown> }) => {
+        const index = stored.findIndex((entry) => entry.id === connection.id);
+        if (index >= 0) stored[index] = connection;
+        else stored.push(connection);
+      },
+    ),
     findDuplicateConnection: vi.fn(() => undefined),
     deleteProviderConnection: vi.fn(),
     checkHealth: vi.fn().mockResolvedValue(true),
@@ -179,7 +181,7 @@ describe('POST /check: a custom endpoint says which formats it answers', () => {
   });
 
   test('the messages route follows an address written without /v1 the way an engine would use it', async () => {
-    server = await startServer((_request, response, path) => {
+    server = await startServer((request, response, path) => {
       if (request.headers.authorization !== `Bearer ${KEY}`) {
         reply(response, 401);
         return;
@@ -422,7 +424,7 @@ describe('POST /: the format a person names is stored with the provider', () => 
 
       expect(response.status).toBeLessThan(300);
       const kept = providerService.saveProviderConnection.mock.calls[0]?.[0];
-      expect(kept?.config.apiFormat).toBe(apiFormat);
+      expect(kept?.config?.apiFormat).toBe(apiFormat);
     },
   );
 
