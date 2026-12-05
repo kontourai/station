@@ -45,7 +45,7 @@ plumbing-debt slice (#6).
 
 **Some fields have since moved.** `knowledgeStores` was
 `userFacing: false` with no Settings row for a time; it is user-facing again
-as **Past conversations in Knowledge** in the My knowledge store card
+as **Past conversations in Knowledge** in the Your knowledge card
 (catalog id `knowledge-conversation-history`). Personal startup reads it to
 register the read-only `root:conversations` Knowledge root. Ordinary
 Knowledge routes do not depend on it, and disabling it does not remove an
