@@ -726,6 +726,9 @@ async function seedConnectionsRoutes(page: Page) {
         route.request().method() === 'POST'
       ) {
         state.acpInstalled = true;
+        // What the route answers once the engine connected: the connection,
+        // and the receipt of the Agent it materialized. The SDK waits for the
+        // receipt before it reports success, so the page opens only then.
         await route.fulfill(
           json({
             success: true,
@@ -735,6 +738,11 @@ async function seedConnectionsRoutes(page: Page) {
               command: 'kiro',
               args: ['--acp'],
               enabled: true,
+              status: 'available',
+            },
+            agent: {
+              data: { slug: 'kiro', name: 'Kiro CLI' },
+              created: true,
             },
           }),
         );
@@ -1061,11 +1069,21 @@ test.describe('Connections CRUD', () => {
     const kiro = found.getByRole('button', { name: 'Add Kiro CLI' });
 
     // Enter proves the found engine's Add is a keyboard-reachable action.
+    const connects: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        request.url().includes('/acp/registry/')
+      )
+        connects.push(new URL(request.url()).pathname.replace(/^\/api/, ''));
+    });
     await kiro.focus();
     await kiro.press('Enter');
 
-    // One click adds it, and the engine's own page opens.
+    // One click adds it, and the engine's own page opens. Exactly one request
+    // went out, and it named Kiro.
     await expect(page).toHaveURL(/\/customize\/engines\/kiro$/);
+    expect(connects).toEqual(['/acp/registry/kiro/install']);
   });
 
   test('custom setup checks in the same pane and failures stay repairable', async ({

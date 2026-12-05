@@ -280,12 +280,14 @@ for (const viewport of [
     // view's Advanced disclosure. Credential profiles remain available there;
     // open the intentional disclosure rather than treating the new default
     // presentation as a missing recovery surface.
-    const advanced = page.locator('details.provider-detail__advanced');
-    await expect(advanced).toBeVisible();
-    // Its own summary, not a nested one: each credential entry's enrolment
-    // block renders a `Show sign-in command` <details> inside this one
-    // (`views/CredentialProfileEnrolment.tsx:68-69`).
-    await advanced.locator('> summary').click();
+    // The shared disclosure toggle, closed until it is pressed.
+    const advanced = page.getByRole('button', {
+      name: 'Advanced',
+      exact: true,
+    });
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await advanced.click();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'true');
 
     await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
     await expect(
@@ -306,11 +308,9 @@ for (const viewport of [
     // while a candidate is pending.
     delete fixture.recovery.application.pendingProfileRef;
     await page.reload();
-    await expect(advanced).toBeVisible();
-    // Its own summary, not a nested one: each credential entry's enrolment
-    // block renders a `Show sign-in command` <details> inside this one
-    // (`views/CredentialProfileEnrolment.tsx:68-69`).
-    await advanced.locator('> summary').click();
+    // Closed again after a reload: it opens when it is pressed.
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await advanced.click();
     await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
 
     await page
@@ -386,11 +386,7 @@ test('unsupported credential profile capability fails closed', async ({
   await seedCredentialRecoveryRoutes(page, { capability: 'unsupported' });
   await page.goto('/customize/engines/claude');
 
-  const advanced = page.locator('details.provider-detail__advanced');
-  await expect(advanced).toBeVisible();
-  // Its own summary, not a nested one: each credential entry's enrolment
-  // block renders a `Show sign-in command` <details> inside this one.
-  await advanced.locator('> summary').click();
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   const recovery = page.locator('.credential-recovery');
 
   await expect(
