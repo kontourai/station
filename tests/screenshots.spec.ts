@@ -2125,6 +2125,60 @@ async function assertSharingCardChoices(
     await expect(label.locator('small')).toBeVisible();
 }
 
+/**
+ * Frames Home's inline sharing card on purpose. Its controls were scrolled
+ * into view one by one, which leaves the page wherever the last one fitted:
+ * the card hard against the route's bottom edge and the recent-work section
+ * below it at the fold, under the collapsed dock. On the desktop layout the
+ * card is the subject of the photograph, so it is centred in the route
+ * scroller (or aligned to its top when it is taller than half of it). The
+ * phone layout keeps the framing its controls left. Recent work's Refresh is
+ * not part of this frame; `refreshClearsTheDock` tests it separately.
+ */
+async function frameSharingCard(card: Locator, desktop: boolean) {
+  if (!desktop) return;
+  await card.evaluate((element) => {
+    const scroller = element.closest('.content-view') ?? document.body;
+    const tall =
+      element.getBoundingClientRect().height > scroller.clientHeight / 2;
+    element.scrollIntoView({ block: tall ? 'start' : 'center' });
+  });
+  await expect(card).toBeInViewport();
+}
+
+/**
+ * Home's Refresh recent work, scrolled the way a person would reach it, ends
+ * clear of the collapsed dock: scrolled into view (the route scroller reserves
+ * the dock's band as scroll padding) and again at the very end of the scroll.
+ * Scrolling past the sharing card must never leave the control under the dock,
+ * where the dock takes its taps.
+ */
+async function refreshClearsTheDock(page: Page) {
+  const dock = page.locator('.chat-dock.is-collapsed');
+  const refresh = page.getByRole('button', { name: 'Refresh recent work' });
+  await expect(dock).toBeVisible();
+  const clear = async (when: string) => {
+    const [refreshBox, dockBox] = await Promise.all([
+      refresh.boundingBox(),
+      dock.boundingBox(),
+    ]);
+    if (!refreshBox || !dockBox)
+      throw new Error(`Refresh recent work or the dock has no box ${when}.`);
+    expect(
+      refreshBox.y + refreshBox.height,
+      `Refresh recent work ends above the dock ${when}`,
+    ).toBeLessThanOrEqual(dockBox.y + 0.5);
+    await refresh.click({ trial: true });
+  };
+  await refresh.scrollIntoViewIfNeeded();
+  await clear('after scrolling it into view');
+  await page
+    .locator('.content-view')
+    .evaluate((scroller) => scroller.scrollTo({ top: scroller.scrollHeight }));
+  await expect(refresh).toBeVisible();
+  await clear('at the end of the scroll');
+}
+
 function telemetryConsentScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (
@@ -2173,6 +2227,9 @@ function telemetryConsentScreens(): Screen[] {
         title: `Usage sharing — ${mode} (${device})`,
         path: dialogVisible ? '/' : '/settings?view=telemetry',
         viewport,
+        ...(dialogVisible && viewport === DESKTOP
+          ? { afterAudit: refreshClearsTheDock }
+          : {}),
         beforeGoto: async (page) => {
           ownPage = page;
           const apiBase = resolveE2EApiBase();
@@ -2417,6 +2474,7 @@ function telemetryConsentScreens(): Screen[] {
               });
               await dismiss.scrollIntoViewIfNeeded();
               await expect(dismiss).toBeInViewport();
+              await frameSharingCard(card, viewport === DESKTOP);
               return;
             }
             for (const name of ['Dismiss usage sharing', 'Save choice']) {
@@ -2427,6 +2485,7 @@ function telemetryConsentScreens(): Screen[] {
               await expect(button).toBeInViewport();
               await button.click({ trial: true });
             }
+            await frameSharingCard(card, viewport === DESKTOP);
             return;
           }
           const choice = page
@@ -7123,7 +7182,14 @@ const SCREENS: Screen[] = [
             name: 'Request access',
             exact: true,
           });
-          await requestAccess.scrollIntoViewIfNeeded();
+          // The consent and its disabled button end the dialog body, so the
+          // end of the body is a position that does not move with the text
+          // above it. At 320px the body is taller than the dialog, and this
+          // frames its last screen: the unchecked consent, then the button.
+          // (`scrollIntoViewIfNeeded` stops wherever the button first fits.)
+          await dialog
+            .locator('.station-dialog__body')
+            .evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
           await expect(consent).not.toBeChecked();
           await expect(consent).toBeInViewport({ ratio: 1 });
           await expect(requestAccess).toBeDisabled();
