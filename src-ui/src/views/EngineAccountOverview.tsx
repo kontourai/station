@@ -298,7 +298,7 @@ function AccountCard({
             Not in use yet. Sign in, then choose it under Runs through.{' '}
             <Button
               size="sm"
-              variant="link"
+              variant="ghost" tone="link"
               onClick={() => {
                 setJustAdded(undefined);
                 setNotice('');

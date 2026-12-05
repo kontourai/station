@@ -439,7 +439,7 @@ function EngineAddCatalog({
           </PageGroupList>
           {foldedCount > 0 && !open && (
             <p className="engine-catalog__more">
-              <Button size="sm" variant="link" onClick={() => setMore(true)}>
+              <Button size="sm" variant="ghost" tone="link" onClick={() => setMore(true)}>
                 {`Show ${foldedCount} more`}
               </Button>
               {cannotRun > 0 && (

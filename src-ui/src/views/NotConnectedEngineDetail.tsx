@@ -18,7 +18,7 @@ import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
-import { StatusPill } from '../components/StatusPill';
+import { StatusChip } from '../components/StatusChip';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
 import {
   describeEngineProbeFailure,
@@ -59,9 +59,9 @@ function NotConnectedHeader({
           }
           name={name}
           status={
-            <StatusPill tone={slow ? 'caution' : 'negative'}>
+            <StatusChip tone={slow ? 'caution' : 'negative'}>
               {slow ? ACP_SLOW_LABEL : 'Not connected'}
-            </StatusPill>
+            </StatusChip>
           }
         />
       ),

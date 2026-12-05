@@ -21,7 +21,7 @@ import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { hostActionCopy, hostLabel } from '../host-action/host-action-copy';
 import { PageSection } from '../PageSection';
-import { StatusPill } from '../StatusPill';
+import { StatusChip } from '../StatusChip';
 import { SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
 import './EngineSignInPanel.css';
@@ -422,9 +422,9 @@ function ScopedEngineSignInPanel({
   );
   const sectionActions = (
     <>
-      <StatusPill tone={STATE_TONE[data.status.state]}>
+      <StatusChip tone={STATE_TONE[data.status.state]}>
         {STATE_LABEL[data.status.state]}
-      </StatusPill>
+      </StatusChip>
       {checkAgain}
     </>
   );
