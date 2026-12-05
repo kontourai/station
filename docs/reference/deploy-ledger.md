@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-05T03:31:44Z | nightly-desktop | 0.2.0-nightly.20261205 | `097691d` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47468889093) |
+| 2026-12-05T03:31:44Z | nightly-android | 0.2.0-nightly.20261205 | `097691d` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47468889093) |
+| 2026-12-05T02:47:12Z | nightly-npm | 0.12.0-nightly.20261205.47468889093 | `097691d` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47468889093) |
 | 2026-12-04T20:06:42Z | nightly-npm | 0.12.0-nightly.20261204.47413043058 | `6570827` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47413043058) |
 | 2026-12-04T12:23:08Z | nightly-desktop | 0.2.0-nightly.20261204 | `9e722b2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47323782060) |
 | 2026-12-04T12:23:08Z | nightly-android | 0.2.0-nightly.20261204 | `9e722b2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47323782060) |
@@ -606,6 +609,90 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-05T03:31:44Z · nightly-desktop · 0.2.0-nightly.20261205
+
+- Ship SHA: `097691dd5f2616d9c1510729678ea60d724cae6e`
+- Artifact built at: `2026-12-05T02:46:15.497Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 47468889093)
+
+### Changelog
+
+Commits since `9e722b2` ([full sha](https://github.com/kontourai/station/commit/9e722b22eca1e9bb716410947b3ed952ab2b9a26)):
+
+**Features**
+
+- [#5726](https://github.com/kontourai/station/pull/5726) feat: finish Phase 1 of the first-release UI (one sidebar, Customize landing, Home, sign in and start, installs)
+
+**Fixes**
+
+- [#5853](https://github.com/kontourai/station/pull/5853) fix(ci): attribute fallow 3.48 duplication by clone region
+- [#5854](https://github.com/kontourai/station/pull/5854) fix(ui): preserve newer intent during delayed Home continuation
+
+**CI / workflow**
+
+- [#5835](https://github.com/kontourai/station/pull/5835) ci(fast-checks): give very large plans enough shards to finish inside the shard budget
+- [#5844](https://github.com/kontourai/station/pull/5844) ci(gallery): run the Gallery on the Playwright 1.65.1 image
+
+**Other**
+
+- [#5861](https://github.com/kontourai/station/pull/5861) perf(ui): avoid full-subtree invalidation on Inbox refresh
+- [#5860](https://github.com/kontourai/station/pull/5860) test: qualify the visible reply composer seam
+- [#5852](https://github.com/kontourai/station/pull/5852) test(ui): include initial Home responses in load profiling
+- [#5841](https://github.com/kontourai/station/pull/5841) test(ui): make Home profiling cohorts deterministic and inspectable
+
+## 2026-12-05T03:31:44Z · nightly-android · 0.2.0-nightly.20261205
+
+- Ship SHA: `097691dd5f2616d9c1510729678ea60d724cae6e`
+- Artifact built at: `2026-12-05T02:45:43.413Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 47468889093)
+
+### Changelog
+
+Commits since `9e722b2` ([full sha](https://github.com/kontourai/station/commit/9e722b22eca1e9bb716410947b3ed952ab2b9a26)):
+
+**Features**
+
+- [#5726](https://github.com/kontourai/station/pull/5726) feat: finish Phase 1 of the first-release UI (one sidebar, Customize landing, Home, sign in and start, installs)
+
+**Fixes**
+
+- [#5853](https://github.com/kontourai/station/pull/5853) fix(ci): attribute fallow 3.48 duplication by clone region
+- [#5854](https://github.com/kontourai/station/pull/5854) fix(ui): preserve newer intent during delayed Home continuation
+
+**CI / workflow**
+
+- [#5835](https://github.com/kontourai/station/pull/5835) ci(fast-checks): give very large plans enough shards to finish inside the shard budget
+- [#5844](https://github.com/kontourai/station/pull/5844) ci(gallery): run the Gallery on the Playwright 1.65.1 image
+
+**Other**
+
+- [#5861](https://github.com/kontourai/station/pull/5861) perf(ui): avoid full-subtree invalidation on Inbox refresh
+- [#5860](https://github.com/kontourai/station/pull/5860) test: qualify the visible reply composer seam
+- [#5852](https://github.com/kontourai/station/pull/5852) test(ui): include initial Home responses in load profiling
+- [#5841](https://github.com/kontourai/station/pull/5841) test(ui): make Home profiling cohorts deterministic and inspectable
+
+## 2026-12-05T02:47:12Z · nightly-npm · 0.12.0-nightly.20261205.47468889093
+
+- Ship SHA: `097691dd5f2616d9c1510729678ea60d724cae6e`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.12.0-nightly.20261205.47468889093 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `6570827` ([full sha](https://github.com/kontourai/station/commit/65708271e495bc9f68093cc5b8eeba013942b97e)):
+
+**Features**
+
+- [#5726](https://github.com/kontourai/station/pull/5726) feat: finish Phase 1 of the first-release UI (one sidebar, Customize landing, Home, sign in and start, installs)
+
+**Other**
+
+- [#5861](https://github.com/kontourai/station/pull/5861) perf(ui): avoid full-subtree invalidation on Inbox refresh
+- [#5860](https://github.com/kontourai/station/pull/5860) test: qualify the visible reply composer seam
 
 ## 2026-12-04T20:06:42Z · nightly-npm · 0.12.0-nightly.20261204.47413043058
 
