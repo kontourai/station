@@ -467,6 +467,12 @@ export interface AddJobOpts {
   projectId?: string;
   /** Server-only: the route records the admitted creator. */
   createdBy?: SchedulerAutomationCreator;
+  /**
+   * One key per submission. A create that repeats a key this creator already
+   * used is answered with that first job and stores no second, so a create
+   * that timed out can be retried without a duplicate.
+   */
+  requestKey?: string;
   notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
@@ -558,6 +564,8 @@ export type SchedulerMutationResponse = Readonly<{ output: string }>;
 export type SchedulerCreateResponse = Readonly<{
   output: string;
   name?: string;
+  /** The create repeated a request key and was answered with its first job. */
+  replayed?: true;
 }>;
 
 /**

@@ -278,9 +278,11 @@ export class SchedulerService {
    * scheduler may pick one from the display name. Another provider stores
    * the slug it was given.
    */
-  async createJob(
-    opts: AddJobOpts,
-  ): Promise<{ readonly output: string; readonly name: string }> {
+  async createJob(opts: AddJobOpts): Promise<{
+    readonly output: string;
+    readonly name: string;
+    readonly replayed?: true;
+  }> {
     const providerId = opts.provider || this.builtin.id;
     if (providerId === this.builtin.id) return this.builtin.createJob(opts);
     if (!opts.name) throw new Error('Job name is required');

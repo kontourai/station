@@ -1965,11 +1965,34 @@ export class BuiltinScheduler implements ISchedulerProvider {
     return this.storeNewJob(opts).output;
   }
 
-  /** `addJob`, also answering the slug the job was stored under. */
-  async createJob(
-    opts: AddJobOpts,
-  ): Promise<{ readonly output: string; readonly name: string }> {
+  /**
+   * `addJob`, also answering the slug the job was stored under. `replayed` is
+   * set when the request key had already created a job, which is answered
+   * as it was and never stored again.
+   */
+  async createJob(opts: AddJobOpts): Promise<{
+    readonly output: string;
+    readonly name: string;
+    readonly replayed?: true;
+  }> {
     return this.storeNewJob(opts);
+  }
+
+  /**
+   * The job an earlier create with this key stored for the same creator. A
+   * key never matches across creators, so one person cannot learn or replay
+   * another's.
+   */
+  private jobForRequestKey(opts: AddJobOpts): string | undefined {
+    const key = opts.requestKey;
+    if (typeof key !== 'string' || key.length === 0) return undefined;
+    const stored = this.ledger.list();
+    if (stored.kind === 'unavailable') throw storageError(stored);
+    return stored.value.find(
+      (job) =>
+        job.requestKey === key &&
+        job.createdBy?.userId === opts.createdBy?.userId,
+    )?.name;
   }
 
   /**
@@ -1981,7 +2004,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
   private storeNewJob(opts: AddJobOpts): {
     readonly output: string;
     readonly name: string;
+    readonly replayed?: true;
   } {
+    const earlier = this.jobForRequestKey(opts);
+    if (earlier !== undefined)
+      return {
+        output: `Job '${earlier}' created`,
+        name: earlier,
+        replayed: true,
+      };
     const displayName = opts.displayName?.trim() || undefined;
     if (!opts.name?.trim() && !displayName)
       throw new Error('Job name is required');
@@ -2019,6 +2050,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
       ...(target ? { target } : {}),
       // #2377 slice D: every job records who its runs act as.
       ...(opts.createdBy ? { createdBy: opts.createdBy } : {}),
+      ...(typeof opts.requestKey === 'string' && opts.requestKey
+        ? { requestKey: opts.requestKey }
+        : {}),
       ...(projectId ? { projectId } : {}),
       monitor: opts.monitor
         ? {

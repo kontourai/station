@@ -706,7 +706,11 @@ export function createSchedulerRoutes(
       // have picked from the display name.
       return c.json({
         success: true,
-        data: { output: created.output, name: created.name },
+        data: {
+          output: created.output,
+          name: created.name,
+          ...(created.replayed ? { replayed: true } : {}),
+        },
       });
     } catch (error: unknown) {
       logger.error('Failed to add job', { error });

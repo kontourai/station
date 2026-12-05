@@ -102,6 +102,11 @@ export interface StoredSchedulerJob {
    */
   createdBy?: SchedulerAutomationCreator;
   /**
+   * The request key the create arrived with. A create that repeats it, for
+   * the same creator, is answered with this job instead of storing a second.
+   */
+  requestKey?: string;
+  /**
    * Set when a person turns a disabled job back on: runs that ended at or
    * before it no longer count toward fatigue.
    */

@@ -191,6 +191,83 @@ describe('BuiltinScheduler', () => {
     ).rejects.toBeInstanceOf(SchedulerJobConflictError);
   });
 
+  test('a create that repeats its request key answers the first job and stores no second', async () => {
+    const requestKey = 'create-key-0001';
+    const first = await scheduler.createJob({
+      displayName: 'Audit recurring',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-1' },
+    });
+    // The first answer was lost to a timeout: the same submission goes again,
+    // and the name would otherwise have been taken by a second slug.
+    const again = await scheduler.createJob({
+      displayName: 'Audit recurring',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-1' },
+    });
+
+    expect(first.replayed).toBeUndefined();
+    expect(again).toEqual({
+      output: first.output,
+      name: first.name,
+      replayed: true,
+    });
+    expect(await scheduler.listJobs()).toHaveLength(1);
+  });
+
+  test('a request key is never replayed across creators or without a key', async () => {
+    const requestKey = 'create-key-0002';
+    const mine = await scheduler.createJob({
+      displayName: 'Same name',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-1' },
+    });
+    const theirs = await scheduler.createJob({
+      displayName: 'Same name',
+      prompt: 'a',
+      requestKey,
+      createdBy: { userId: 'person-2' },
+    });
+    const unkeyed = await scheduler.createJob({
+      displayName: 'Same name',
+      prompt: 'a',
+      createdBy: { userId: 'person-1' },
+    });
+
+    expect(new Set([mine.name, theirs.name, unkeyed.name]).size).toBe(3);
+    expect(theirs.replayed).toBeUndefined();
+    expect(unkeyed.replayed).toBeUndefined();
+    expect(await scheduler.listJobs()).toHaveLength(3);
+  });
+
+  test('a manual run whose turn ran and failed answers failed with its run', async () => {
+    const failing = new BuiltinScheduler({
+      ledger: createSchedulerLedger({
+        directory: join(tempDir, 'manual-turn-failed'),
+      }),
+      turnAdapter: {
+        invoke: vi
+          .fn()
+          .mockResolvedValue({ kind: 'failed', error: 'stream ended early' }),
+      },
+    });
+    try {
+      await failing.addJob({ name: 'ran-and-failed', prompt: 'run' });
+      const receipt = await failing.runJob('ran-and-failed');
+      expect(receipt).toMatchObject({
+        outcome: 'failed',
+        runId: expect.stringContaining('ran-and-failed'),
+      });
+      const logs = await failing.getJobLogs('ran-and-failed');
+      expect(logs[0]).toMatchObject({ success: false, state: 'failed' });
+    } finally {
+      await failing.stop();
+    }
+  });
+
   test('replays a Starter manual operation without invoking the job twice', async () => {
     mockChatFn.mockClear();
     const first = scheduler.prepareStarterManualIntent('starter-operation-1');
