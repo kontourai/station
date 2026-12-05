@@ -36,7 +36,7 @@ function isLegacyLayoutDefinition(value: unknown): value is LayoutDefinition {
 }
 
 const BUILTIN_VECTOR_DB_ID = 'lancedb-builtin';
-const BUILTIN_VECTOR_DB_NAME = 'Station Built-In';
+const BUILTIN_VECTOR_DB_NAME = 'Station built-in';
 
 export async function runStartupMigrations(
   projectHomeDir: string,

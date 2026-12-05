@@ -25,9 +25,9 @@ describe('ProjectKnowledgeScanModal', () => {
     renderModal(true);
 
     const warning = document.querySelector('.project-page__scan-warning');
-    expect(warning?.textContent).toContain('hidden folders');
-    expect(warning?.textContent).toContain('.gitignore');
-    expect(warning?.textContent).toContain('changed since it was indexed');
+    expect(warning?.textContent).toContain(
+      "It leaves out hidden files and folders, build folders and what your .gitignore names, and reads a file again only when it has changed since it was indexed. Folders whose .gitignore Station can't use are left out.",
+    );
   });
 
   test('promises search only when a search model is on', () => {
@@ -53,7 +53,9 @@ describe('ProjectKnowledgeScanModal', () => {
       'Leave empty to add no more',
     );
     expect(
-      screen.getByText(/Hidden folders and\s+\.gitignore are already left out/),
+      screen.getByText(
+        /comma-separated globs, e\.g\. \*\*\/\*\.test\.ts\. Hidden files, build\s+folders and what \.gitignore names are already left out\./,
+      ),
     ).toBeTruthy();
   });
 });

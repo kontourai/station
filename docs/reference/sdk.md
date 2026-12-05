@@ -2688,8 +2688,10 @@ and invalidates document, status and namespace queries. The result counts
 changed, read again), `alreadyIndexed` (paths already there and unchanged, left
 as they were), `skipped` (empty, oversized or failed files), `ignored` (files
 and folders left out by a leading dot, a build folder or a `.gitignore`),
-`unreadableFolders` (folders left out because their `.gitignore` could not be
-trusted) and `limited` (the walk stopped at a file or entry cap). A completed file-store scan is not
+`unreadableFolders` (folders left out because Station could not use their
+`.gitignore`: unreadable, a link, too large or written in syntax it does not
+interpret), `tooDeepFolders` (folders left unread below the depth cap) and
+`limited` (the walk stopped at a file, entry or depth cap). A completed file-store scan is not
 proof that every root is indexed for semantic search; indexing has separate
 owners described in the [Knowledge guide](../guides/knowledge.md).
 

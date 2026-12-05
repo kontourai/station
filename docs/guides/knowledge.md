@@ -112,32 +112,44 @@ RAG namespaces for the user's message and adds the best-matching chunks
 (at most four, above a minimum score) to the turn's context. Unscoped and
 cross-Project knowledge search include them too. Retrieval needs an embedding
 connection; without one, chats and search get nothing from them. A later scan
-adds files new to the namespace and reads again a file whose content changed
-since it was indexed (its stored hash is compared with the file's, so an
-unchanged file costs a read and no embedding). The result counts files added,
-refreshed, unchanged and skipped, and what the walk left out, in exact numbers.
-A file removed from the folder stays in the namespace until it is removed there.
+adds files new to the namespace and reads again a file that changed since a
+scan indexed it. The stored hash of the file's raw bytes is compared with the
+file's, so an edit to its front matter alone counts as a change and an
+unchanged file costs a read and no embedding; when only the front matter
+changed, the vectors already stored are kept. A rescan refreshes only documents
+a scan wrote: a document uploaded at the same path is never overwritten, and
+the scan counts it as already there. The result counts files added, refreshed,
+unchanged and skipped, and what the walk left out, in exact numbers. A file
+removed from the folder stays in the namespace until it is removed there.
 
 Because indexed files reach that Project's chat turns, check what a scan
 picks up. "Index directory" follows the `.gitignore` files at and below the
 scanned folder, in git's order (the last matching rule wins, a deeper file
 overrides a shallower one, `!` brings a path back unless a folder above it is
 left out). It supports blank lines, `#` comments, `!`, a trailing `/` for
-folders only, a leading or inner `/` to anchor, and `*`, `?` and `**`;
-character classes (`[abc]`) are not interpreted, so such a rule matches only
-itself and leaves out less than git would. It does not read a parent
-repository's `.gitignore`, `.git/info/exclude` or a global ignore file. A
-`.gitignore` that is a symbolic link, over 256 KB or with over 2,000 rules is
-not trusted, and its folder is left out and counted. The scan also skips every
-folder whose name starts with a dot and the directories `node_modules`, `dist`,
+folders only, a leading or inner `/` to anchor, `*`, `?` and `**`, and the
+escapes `\#`, `\!` and `\ `. A rule it does not interpret, a character class
+(`[abc]`) or any other backslash escape, means Station cannot tell what git
+would leave out, so the folder holding that `.gitignore` is left out and
+counted. The same holds for a `.gitignore` that cannot be read, is a symbolic
+link, is over 256 KB or has over 2,000 rules. The scan does not read a parent
+repository's `.gitignore`, `.git/info/exclude` or a global ignore file. It also
+skips every file and folder whose name starts with a dot, so `.env`, `.npmrc`
+and `.secrets.yaml` are never read, and the directories `node_modules`, `dist`,
 `build`, `.cache`, `__pycache__` and `target`, and picks files by extension,
 including configuration types such as `.json`, `.yaml`, `.yml` and `.toml`,
 which can hold secrets that no `.gitignore` names. A scan takes at most 200
-files, looks at most 20,000 directory entries and goes at most eight
-directories deep, visiting entries in name order; when it stops at a limit the
-result says so, and files after the limit are not indexed until the include
-patterns choose them. It skips empty files, files over 500,000 characters, and
-symbolic links, which it never follows. To narrow it, use the exclude patterns
+files, reads at most 20,000 directory entries (each folder's entries are read
+as a stream and charged as they come, so one huge folder costs no more than
+that) and goes at most eight directories deep, visiting entries in name order;
+when it stops at a limit the result says so, and when folders were too deep it
+says that too. Files after a limit are not indexed until the include patterns
+choose them. It skips empty files, files over 500,000 characters, and symbolic
+links and Windows junctions, which it never follows. It holds on to the folder
+you chose while it reads: each file is opened once and checked against what
+the walk saw, and its real location must still lie inside the chosen folder, so
+a path swapped for a link after the walk is not read; a file that grows past
+the size bound while it is read is cut off and skipped. To narrow it, use the exclude patterns
 in the scan dialog under the Project's Files & connections; the button in
 Project settings › Project knowledge scans with no patterns. The scan API and
 `useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.

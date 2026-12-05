@@ -156,8 +156,10 @@ export interface KnowledgeScanResult {
   skipped: number;
   /** Files and folders left out by .gitignore, a leading dot or a build folder. */
   ignored?: number;
-  /** Folders left out because their .gitignore could not be read. */
+  /** Folders left out because Station could not use their .gitignore. */
   unreadableFolders?: number;
+  /** Folders left unread because they sit too deep in the tree. */
+  tooDeepFolders?: number;
   /** The scan stopped before it had looked at everything. */
   limited?: boolean;
 }
@@ -165,8 +167,9 @@ export interface KnowledgeScanResult {
 /**
  * What a scan did, in Station's words and exact counts, e.g. "Added 3 files,
  * refreshed 2 that changed, 14 unchanged, skipped 1 (empty, too large or
- * unreadable). Left out 6 files and folders (.gitignore, hidden and build
- * folders)." It names no path, so nothing a scan met can leak through it.
+ * unreadable). Left out 6 files and folders that are hidden, build folders or
+ * named in .gitignore." It names no path, so nothing a scan met can leak
+ * through it.
  */
 export function knowledgeScanResultText(result: KnowledgeScanResult): string {
   const files = (count: number) => plural(count, 'file');
@@ -178,11 +181,19 @@ export function knowledgeScanResultText(result: KnowledgeScanResult): string {
   const sentences = [`${parts.join(', ')}.`];
   if (result.ignored)
     sentences.push(
-      `Left out ${result.ignored} ${result.ignored === 1 ? 'file or folder' : 'files and folders'} (.gitignore, hidden and build folders).`,
+      result.ignored === 1
+        ? 'Left out 1 file or folder that is hidden, a build folder or named in .gitignore.'
+        : `Left out ${result.ignored} files and folders that are hidden, build folders or named in .gitignore.`,
     );
   if (result.unreadableFolders)
     sentences.push(
-      `${plural(result.unreadableFolders, 'folder')} left out because its .gitignore could not be read.`,
+      result.unreadableFolders === 1
+        ? 'Left out 1 folder because Station could not use its .gitignore.'
+        : `Left out ${result.unreadableFolders} folders because Station could not use their .gitignore files.`,
+    );
+  if (result.tooDeepFolders)
+    sentences.push(
+      `Left out ${plural(result.tooDeepFolders, 'folder')} nested too deeply to read.`,
     );
   if (result.limited)
     sentences.push(

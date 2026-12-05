@@ -11,10 +11,10 @@ import { Button } from '../components/Button';
 import { DisclosureToggle } from '../components/DisclosureToggle';
 import { InlineLink } from '../components/InlineLink';
 import {
+  BrainGlyph,
   CheckGlyph,
   CloseGlyph,
   FolderGlyph,
-  PeopleGlyph,
 } from '../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../components/PageGroup';
 import { PageRow } from '../components/PageRow';
@@ -39,7 +39,7 @@ import './editor-layout.css';
 const YOUR_KNOWLEDGE_PATH =
   '/settings?view=knowledge&highlight=personal-knowledge-store';
 
-/** Project links shown; the rest are counted, and the sidebar lists them all. */
+/** Project links shown until the person asks for all of them. */
 const MAX_PROJECT_LINKS = 12;
 
 /** The addresses of one project's knowledge, where its files are chosen. */
@@ -70,7 +70,10 @@ export function KnowledgeConnectionView() {
       typeof (project as { slug?: unknown })?.slug === 'string' &&
       typeof (project as { name?: unknown })?.name === 'string',
   );
-  const projects = namedProjects.slice(0, MAX_PROJECT_LINKS);
+  const [allProjectsShown, setAllProjectsShown] = useState(false);
+  const projects = allProjectsShown
+    ? namedProjects
+    : namedProjects.slice(0, MAX_PROJECT_LINKS);
   const hiddenProjectCount = namedProjects.length - projects.length;
 
   const { vectorDb: fallbackVectorDb, embeddingProvider: fallbackEmbedding } =
@@ -182,7 +185,7 @@ export function KnowledgeConnectionView() {
                 </Button>
               }
             >
-              <dl className="page-facts knowledge-status__facts">
+              <dl className="page-facts">
                 <dt>Search model</dt>
                 <dd>
                   {searchModel ? (
@@ -201,18 +204,25 @@ export function KnowledgeConnectionView() {
                 </dd>
                 <dt>Indexed</dt>
                 <dd>
-                  {`${(stats?.totalChunks ?? 0).toLocaleString()} ${stats?.totalChunks === 1 ? 'piece' : 'pieces'}`}
-                  {stats?.indexedProjectCount !== undefined && (
-                    <span className="knowledge-status__quiet">
-                      {' · from '}
-                      {plural(stats.indexedProjectCount, 'project')}
-                    </span>
+                  {stats?.totalChunks ? (
+                    <>
+                      {`${stats.totalChunks.toLocaleString()} ${stats.totalChunks === 1 ? 'piece' : 'pieces'}`}
+                      {stats.indexedProjectCount !== undefined &&
+                        stats.indexedProjectCount > 0 && (
+                          <span className="knowledge-status__quiet">
+                            {' · from '}
+                            {plural(stats.indexedProjectCount, 'project')}
+                          </span>
+                        )}
+                    </>
+                  ) : (
+                    'Nothing yet'
                   )}
                 </dd>
-                <dt>Last updated</dt>
-                <dd>
-                  {stats?.lastIndexedAt ? (
-                    <>
+                {stats?.lastIndexedAt && (
+                  <>
+                    <dt>Last updated</dt>
+                    <dd>
                       {relativeTimeAgoFromIso(stats.lastIndexedAt)}
                       {stats.lastIndexedProjectName && (
                         <span className="knowledge-status__quiet">
@@ -220,11 +230,9 @@ export function KnowledgeConnectionView() {
                           {stats.lastIndexedProjectName}
                         </span>
                       )}
-                    </>
-                  ) : (
-                    'Nothing indexed yet'
-                  )}
-                </dd>
+                    </dd>
+                  </>
+                )}
               </dl>
             </PageSection>
           )}
@@ -249,15 +257,21 @@ export function KnowledgeConnectionView() {
                       </li>
                     ))}
                     {hiddenProjectCount > 0 && (
-                      <li className="knowledge-status__quiet">
-                        {`${hiddenProjectCount} more`}
+                      <li>
+                        <Button
+                          variant="link"
+                          className="knowledge-status__link"
+                          onClick={() => setAllProjectsShown(true)}
+                        >
+                          {`Show all ${namedProjects.length}`}
+                        </Button>
                       </li>
                     )}
                   </ul>
                 ) : null}
               </PageRow>
               <PageRow
-                icon={<PeopleGlyph />}
+                icon={<BrainGlyph />}
                 title="Your knowledge"
                 description="Notes and memories that follow you across projects"
                 control={

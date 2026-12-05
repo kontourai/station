@@ -9,15 +9,11 @@
   gap: var(--k-space-2);
 }
 
-.knowledge-status__facts {
-  margin-block-start: var(--k-space-3);
-}
-
-/* A link in a row reads at the row's own size, and is a 44px target. */
+/* A link in a row reads at the row's own size. A 44px target on touch screens. */
 .knowledge-status__link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-sm);
 }
 
@@ -27,6 +23,7 @@
 
 .knowledge-status__quiet-block {
   margin: 0;
+  font-size: var(--k-text-sm);
   color: var(--k-text-muted);
   line-height: 1.5;
 }

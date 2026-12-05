@@ -189,13 +189,63 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       'Added 2 files, refreshed 1 that changed, 14 unchanged.',
     );
     expect(line.textContent).toContain(
-      'Left out 6 files and folders (.gitignore, hidden and build folders).',
+      'Left out 6 files and folders that are hidden, build folders or named in .gitignore.',
     );
     expect(line.textContent).toContain(
-      '1 folder left out because its .gitignore could not be read.',
+      'Left out 1 folder because Station could not use its .gitignore.',
     );
     expect(line.textContent).toContain("Stopped at Station's limit");
     expect(line.textContent).not.toContain('/tmp/demo');
+  });
+
+  it.each([
+    [
+      1,
+      1,
+      'Left out 1 file or folder that is hidden, a build folder or named in .gitignore.',
+      'Left out 1 folder because Station could not use its .gitignore.',
+    ],
+    [
+      4,
+      3,
+      'Left out 4 files and folders that are hidden, build folders or named in .gitignore.',
+      'Left out 3 folders because Station could not use their .gitignore files.',
+    ],
+  ])(
+    'says %i left out and %i unusable .gitignore folders with the right number agreement',
+    async (ignored, unreadableFolders, leftOut, unusable) => {
+      knowledgeMocks.workingDirectory = '/tmp/demo';
+      knowledgeMocks.scan.mockResolvedValueOnce({
+        indexed: 1,
+        skipped: 0,
+        ignored,
+        unreadableFolders,
+      });
+      render(<KnowledgeSection slug="demo-project" />);
+      fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
+      const line = await screen.findByText(/^Added 1 file/);
+      expect(line.textContent).toContain(leftOut);
+      expect(line.textContent).toContain(unusable);
+      // "its" belongs to one folder; a plural never takes it.
+      if (unreadableFolders > 1)
+        expect(line.textContent).not.toMatch(/folders[^.]*\bits\b/);
+    },
+  );
+
+  it('says how many folders were too deep to read', async () => {
+    knowledgeMocks.workingDirectory = '/tmp/demo';
+    knowledgeMocks.scan.mockResolvedValueOnce({
+      indexed: 1,
+      skipped: 0,
+      tooDeepFolders: 2,
+      limited: true,
+    });
+    render(<KnowledgeSection slug="demo-project" />);
+    fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
+    const line = await screen.findByText(/^Added 1 file/);
+    expect(line.textContent).toContain(
+      'Left out 2 folders nested too deeply to read.',
+    );
   });
 
   it('reports a failed upload with its filename while continuing the remaining files', async () => {

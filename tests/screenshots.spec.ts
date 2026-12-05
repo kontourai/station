@@ -377,7 +377,7 @@ function fulfillGalleryConnectionsFixture(route: Route): Promise<void> {
           id: 'lancedb-builtin',
           kind: 'model',
           type: 'lancedb',
-          name: 'Station Built-In',
+          name: 'Station built-in',
           enabled: true,
           capabilities: ['vectordb'],
           // Existing Knowledge fixtures use this obviously fictional path;

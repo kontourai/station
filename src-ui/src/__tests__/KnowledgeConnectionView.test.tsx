@@ -5,6 +5,9 @@
 // search model, what is indexed and when, where each kind of knowledge is set
 // up, and the index's store behind Advanced. It adds nothing.
 
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigationStore } from '../contexts/navigation-store';
@@ -77,7 +80,7 @@ function searchOnStatus(stats: Record<string, unknown> = {}) {
     data: {
       vectorDb: {
         id: 'lancedb-builtin',
-        name: 'Station Built-In',
+        name: 'Station built-in',
         type: 'lancedb',
         enabled: true,
       },
@@ -180,7 +183,9 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     expect(screen.queryByText(/9 projects/)).toBeNull();
   });
 
-  it('says nothing was indexed rather than inventing a time', () => {
+  // Nothing indexed is said once: "Nothing yet", with no row for a time that
+  // does not exist and no "from 0 projects".
+  it('says nothing was indexed once, with no time and no zeros', () => {
     connectionsQueryData = [ollamaEmbedding];
     knowledgeStatusQueryState = searchOnStatus({
       totalChunks: 0,
@@ -191,8 +196,35 @@ describe('KnowledgeConnectionView (customize-14)', () => {
 
     render(<KnowledgeConnectionView />);
 
-    expect(screen.getByText(/0 pieces/)).toBeTruthy();
-    expect(screen.getByText('Nothing indexed yet')).toBeTruthy();
+    expect(screen.getByText('Nothing yet')).toBeTruthy();
+    expect(screen.queryByText('Last updated')).toBeNull();
+    expect(screen.queryByText(/Nothing indexed yet/)).toBeNull();
+    expect(screen.queryByText(/from 0/)).toBeNull();
+    expect(screen.queryByText(/0 pieces/)).toBeNull();
+  });
+
+  it('says nothing was indexed when the status carries no counts at all', () => {
+    knowledgeStatusQueryState = {
+      data: { vectorDb: null, embedding: null, stats: undefined },
+    };
+
+    render(<KnowledgeConnectionView />);
+
+    expect(screen.getByText('Nothing yet')).toBeTruthy();
+    expect(screen.queryByText('Last updated')).toBeNull();
+  });
+
+  it('shows pieces without "from 0 projects" when only personal notes are indexed', () => {
+    connectionsQueryData = [ollamaEmbedding];
+    knowledgeStatusQueryState = searchOnStatus({
+      totalChunks: 12,
+      indexedProjectCount: 0,
+    });
+
+    render(<KnowledgeConnectionView />);
+
+    expect(screen.getByText(/12 pieces/)).toBeTruthy();
+    expect(screen.queryByText(/from/)).toBeNull();
   });
 
   it('does not claim search is off while the status is loading or failed', () => {
@@ -241,6 +273,77 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     expect(screen.queryByText(/Knowledge infrastructure/)).toBeNull();
   });
 
+  // The thirteenth project and every one after it has a link too: the rest are
+  // behind "Show all N", expanded in place, not an inert "N more".
+  it('reaches every project: twelve links, then Show all N, which lists the rest in place', () => {
+    connectionsQueryData = [ollamaEmbedding];
+    knowledgeStatusQueryState = searchOnStatus();
+    projectsData = Array.from({ length: 15 }, (_, index) => ({
+      slug: `project-${index + 1}`,
+      name: `Project ${index + 1}`,
+    }));
+
+    render(<KnowledgeConnectionView />);
+
+    const group = screen.getByRole('region', { name: 'What gets searched' });
+    expect(
+      within(group).getByRole('link', { name: 'Project 12' }),
+    ).toBeTruthy();
+    expect(
+      within(group).queryByRole('link', { name: 'Project 13' }),
+    ).toBeNull();
+    expect(within(group).queryByText('3 more')).toBeNull();
+
+    fireEvent.click(within(group).getByRole('button', { name: 'Show all 15' }));
+
+    expect(
+      within(group)
+        .getByRole('link', { name: 'Project 15' })
+        .getAttribute('href'),
+    ).toBe('/projects/project-15/edit?section=knowledge');
+    expect(
+      within(group).queryByRole('button', { name: /Show all/ }),
+    ).toBeNull();
+  });
+
+  it('offers no Show all while every project already has its link', () => {
+    connectionsQueryData = [ollamaEmbedding];
+    knowledgeStatusQueryState = searchOnStatus();
+    projectsData = Array.from({ length: 12 }, (_, index) => ({
+      slug: `project-${index + 1}`,
+      name: `Project ${index + 1}`,
+    }));
+
+    render(<KnowledgeConnectionView />);
+
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+  });
+
+  // jsdom draws no CSS, so the two one-off rules the design pinned are read
+  // from the stylesheet itself: the aside's notes sit at the page's small size,
+  // and a link is a touch target on touch screens, not a fixed 44px everywhere.
+  it('sets its notes at the same size and gives links a touch target, not a fixed height', () => {
+    const css = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../views/KnowledgeConnectionView.css',
+      ),
+      'utf8',
+    );
+    const rule = (selector: string) =>
+      css.match(
+        new RegExp(`${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`),
+      )?.[1] ?? '';
+
+    expect(rule('.knowledge-status__quiet-block')).toContain(
+      'font-size: var(--k-text-sm)',
+    );
+    expect(rule('.knowledge-status__link')).toContain(
+      'min-block-size: var(--touch-target-min, 0px)',
+    );
+    expect(rule('.knowledge-status__link')).not.toMatch(/min-height:\s*44px/);
+  });
+
   // Change 4: the vector database sits behind Advanced.
   it('keeps the vector database behind Advanced, closed by default', () => {
     connectionsQueryData = [ollamaEmbedding, builtInStore];
@@ -265,7 +368,7 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     render(<KnowledgeConnectionView />);
     fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
 
-    expect(screen.getByText('Station Built-In')).toBeTruthy();
+    expect(screen.getByText('Station built-in')).toBeTruthy();
     expect(screen.getByText(/Station manages it/)).toBeTruthy();
     expect(screen.queryByLabelText('Data directory')).toBeNull();
   });

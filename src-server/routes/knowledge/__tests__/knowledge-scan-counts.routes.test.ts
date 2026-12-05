@@ -245,7 +245,7 @@ test('rescanning re-reads a file that changed and leaves the others as they were
   expect((await s.scan()).body.data).toEqual(counts({ alreadyIndexed: 3 }));
 });
 
-test('a scan follows .gitignore, skips dot-directories and says how many it left out', async () => {
+test('a scan follows .gitignore, skips hidden files and folders and says how many it left out', async () => {
   const workingDirectory = workspace();
   // A folder and a file the project's own .gitignore names, a hidden folder
   // that holds configuration, and a nested .gitignore with its own rule that
@@ -255,6 +255,9 @@ test('a scan follows .gitignore, skips dot-directories and says how many it left
   writeFileSync(join(workingDirectory, 'scratch.md'), '# scratch\n');
   mkdirSync(join(workingDirectory, '.secrets'), { recursive: true });
   writeFileSync(join(workingDirectory, '.secrets', 'keys.md'), '# keys\n');
+  // A hidden file of a kind the scan reads (`.json`), and one it never reads.
+  writeFileSync(join(workingDirectory, '.env.json'), '{"token":"x"}\n');
+  writeFileSync(join(workingDirectory, '.DS_Store'), 'binary');
   mkdirSync(join(workingDirectory, 'docs'), { recursive: true });
   writeFileSync(join(workingDirectory, 'docs', 'guide.md'), '# guide\n');
   writeFileSync(join(workingDirectory, 'docs', 'draft.md'), '# draft\n');
@@ -280,8 +283,9 @@ test('a scan follows .gitignore, skips dot-directories and says how many it left
       join('src', 'index.ts'),
     ].sort(),
   );
-  // generated/, scratch.md, .secrets/ and docs/draft.md.
-  expect(scanned.body.data).toEqual(counts({ indexed: 5, ignored: 4 }));
+  // generated/, scratch.md, .secrets/, .env.json and docs/draft.md. The
+  // `.DS_Store` is not a file the scan would have read, so it is not counted.
+  expect(scanned.body.data).toEqual(counts({ indexed: 5, ignored: 5 }));
 });
 
 test('a scan does not climb out of the folder to read a parent .gitignore', async () => {
