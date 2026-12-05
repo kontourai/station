@@ -1,15 +1,11 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
-import {
-  EXTERNAL_SESSION_HISTORY_PREVIEW,
-  SIDE_CHATS_PREVIEW,
-} from '@kontourai/station-contracts/orchestration';
+import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useSessionManagementMenu } from '../../hooks/useSessionManagementMenu';
 import { useSessionManagementViewModel } from '../../hooks/useSessionManagementViewModel';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { withoutListedSideChats } from '../../utils/side-chats';
 import { Button } from '../Button';
 import { workGroupLabelText } from '../inbox-row/work-group-label';
@@ -43,6 +39,11 @@ interface ConversationHistoryProps {
   projects: Array<{ slug: string; name: string }>;
   /** Explicit dock scope. Null keeps History global. */
   projectScope?: { slug: string; name: string } | null;
+  /**
+   * The Side chats preview is on, as the dock read it: a side chat is listed
+   * on its parent's row instead of as a row of its own.
+   */
+  sideChats?: boolean;
   onTitleUpdate: (sessionId: string, newTitle: string) => void;
   onDelete: (sessionId: string) => void;
   onSelect: (sessionId: string) => void;
@@ -63,6 +64,7 @@ export function ConversationHistory({
   agents,
   projects,
   projectScope,
+  sideChats: sideChatsEnabled = false,
   onTitleUpdate,
   onDelete,
   onSelect,
@@ -129,7 +131,6 @@ export function ConversationHistory({
       )
     : conversations;
   // A side chat is listed on its parent's row, not as a row of its own.
-  const sideChatsEnabled = useSurfaceVisibilityFlags().has(SIDE_CHATS_PREVIEW);
   const visibleConversations = sideChatsEnabled
     ? withoutListedSideChats(scopedConversations)
     : scopedConversations;

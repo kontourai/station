@@ -5899,6 +5899,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     composerAgentTriggerRef
                                   }
                                   isHistoryOpen={isHistoryOpen}
+                                  sideChatsEnabled={sideChatsEnabled}
                                   onCloseHistory={closeHistory}
                                   onToggleStatsPanel={setShowStatsPanel}
                                   onTitleUpdate={handleTitleUpdate}

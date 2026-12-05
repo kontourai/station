@@ -5,19 +5,18 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 /**
  * Side chats in History (the `side-chats` Feature Preview), with the real
- * History list and the real conversation row. Only the data reads are stood
- * in for: the preview catalog and the inventory the list is built from.
+ * History list and the real conversation row. Only the inventory the list is
+ * built from is stood in for; the dock passes History the preview's choice.
  */
-const preview = vi.hoisted(() => ({ enabled: false }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'side-chats', label: 'Side chats', enabled: preview.enabled }],
-  }),
+  // History reads the preview list only for third-party history, which needs
+  // a host scope this test does not give it.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useDeleteConversationMutation: () => ({ mutateAsync: vi.fn() }),
   useRegenerateConversationTitleMutation: () => ({ mutateAsync: vi.fn() }),
   useRenameConversationMutation: () => ({ mutateAsync: vi.fn() }),
@@ -84,12 +83,9 @@ const { ConversationHistory } = await import(
   '../components/chat/ConversationHistory'
 );
 
-afterEach(() => {
-  cleanup();
-  preview.enabled = false;
-});
+afterEach(cleanup);
 
-function renderHistory() {
+function renderHistory(sideChats: boolean) {
   const onOpenConversation = vi.fn();
   render(
     <ConversationHistory
@@ -97,6 +93,7 @@ function renderHistory() {
       activeSessionId={null}
       agents={[{ slug: 'claude', name: 'Claude' }]}
       projects={[]}
+      sideChats={sideChats}
       onTitleUpdate={vi.fn()}
       onDelete={vi.fn()}
       onSelect={vi.fn()}
@@ -113,8 +110,7 @@ const rowTitles = () =>
 
 describe('History with the Side chats preview on', () => {
   test('a side chat is not a row of its own; its parent lists it, and the link opens it', () => {
-    preview.enabled = true;
-    const { onOpenConversation } = renderHistory();
+    const { onOpenConversation } = renderHistory(true);
     expect(rowTitles()).toEqual([
       'Open conversation Parent chat',
       'Open conversation Fork of Parent chat',
@@ -144,7 +140,7 @@ describe('History with the Side chats preview on', () => {
 
 describe('History with the Side chats preview off', () => {
   test('a marked fork is a row like any fork, and the parent lists it with its forks', () => {
-    renderHistory();
+    renderHistory(false);
     expect(rowTitles()).toEqual([
       'Open conversation Parent chat',
       'Open conversation Side chat: Parent chat',
