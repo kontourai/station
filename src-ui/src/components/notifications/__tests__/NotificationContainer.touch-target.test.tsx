@@ -253,11 +253,11 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
             ),
           ).toEqual([
             'Dismiss notifications (3)',
+            '1 more notification · View all',
             'Dismiss notification',
             'Retry',
             'Dismiss notification',
             'Open chat',
-            'Dismiss notification',
           ]);
 
           const failures: string[] = [];
@@ -369,7 +369,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
     }
 
     for (const theme of ['dark', 'light'] as const) {
-      test(`a warning toast is toned, labelled and tight at 390px (${theme})`, async () => {
+      test(`a warning toast carries its tone on the icon alone and is tight at 390px (${theme})`, async () => {
         const page = await browser.newPage({
           viewport: { width: 390, height: 844 },
           hasTouch: true,
@@ -386,33 +386,42 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               const style = getComputedStyle(element);
               return {
                 background: style.backgroundImage + style.backgroundColor,
-                tone: style.borderInlineStartColor,
+                border: `${style.borderTopWidth} ${style.borderTopColor}`,
+                borderStart: style.borderInlineStartWidth,
                 paddingBottom: Number.parseFloat(style.paddingBottom),
                 belowMessage:
                   element.getBoundingClientRect().bottom - message.bottom,
               };
             };
-            const label = document.querySelector(
-              '.toast-card--warning .toast-card__severity',
+            const icon = document.querySelector<HTMLElement>(
+              '.toast-card--warning .toast-card__icon',
             );
             return {
-              page: getComputedStyle(document.body).backgroundColor,
               info: card('.toast-card:not(.toast-card--warning)'),
               warning: card('.toast-card--warning'),
-              label: label?.textContent,
-              labelColor: label ? getComputedStyle(label).color : undefined,
-              labelHasMark: Boolean(label?.querySelector('svg')),
+              message: document.querySelector(
+                '.toast-card--warning .toast-card__message',
+              )?.textContent,
+              iconName: icon?.getAttribute('aria-label'),
+              iconColor: icon ? getComputedStyle(icon).color : undefined,
+              iconHasMark: Boolean(icon?.querySelector('svg')),
+              bodyColor: getComputedStyle(
+                document.querySelector('.toast-card--warning')!,
+              ).color,
             };
           });
-          // Toned: not the page's background, and not a plain toast's.
-          expect(measured.warning.background).not.toContain(measured.page);
-          expect(measured.warning.background).not.toBe(
-            measured.info.background,
+          // Tone is the icon only: the card is the overlay surface, the same
+          // fill and border as a plain toast's, with no tone stripe.
+          expect(measured.warning.background).toBe(measured.info.background);
+          expect(measured.warning.border).toBe(measured.info.border);
+          expect(measured.warning.borderStart).toBe(
+            measured.info.borderStart,
           );
-          // Labelled in the tone, with its mark: color reinforces the text.
-          expect(measured.label).toBe('Warning:');
-          expect(measured.labelHasMark).toBe(true);
-          expect(measured.labelColor).toBe(measured.warning.tone);
+          // No word before the message; the icon is named and carries the tone.
+          expect(measured.message).toBe('Project config was not loaded.');
+          expect(measured.iconName).toBe('Warning');
+          expect(measured.iconHasMark).toBe(true);
+          expect(measured.iconColor).not.toBe(measured.bodyColor);
           // Tight: no more below a one-line message than the card's padding.
           for (const card of [measured.info, measured.warning]) {
             expect(card.belowMessage).toBeLessThanOrEqual(

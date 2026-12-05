@@ -136,6 +136,21 @@ function rules(
       TEXT,
     );
     rate(`--st-${tone}`, colours.tone, pagePanel, NON_TEXT);
+    // A callout is the tone's soft fill with the page's own text on it, and
+    // the filled warning box is the pair that failed in a low-contrast theme,
+    // so every tone is rated.
+    rate(
+      '--st-on-soft (callout body)',
+      colours.onSoft,
+      {
+        [`--st-${tone}-soft on --k-bg`]: colours.softOn(r['--k-bg']),
+        [`--st-${tone}-soft on --k-panel`]: colours.softOn(r['--k-panel']),
+        [`--st-${tone}-soft on --k-panel-raised`]: colours.softOn(
+          r['--k-panel-raised'],
+        ),
+      },
+      TEXT,
+    );
   }
   // Status text on its own tint and on a 15% self-tint over the page (index.css).
   for (const name of ['error', 'success', 'warning'] as const) {

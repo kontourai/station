@@ -233,8 +233,11 @@ describe('NotificationContainer', () => {
       const capture = captureTroubleshootSeeds();
       try {
         render(<NotificationContainer />);
+        // The toast's one link action is Retry; Troubleshoot waits in its menu.
         expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Troubleshoot' }));
+        expect(screen.queryByRole('button', { name: 'Troubleshoot' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Troubleshoot' }));
         expect(capture.seeds).toEqual([
           {
             route: '/agents/dev',
@@ -849,6 +852,35 @@ describe('NotificationContainer', () => {
     expect(dismissAllToasts).not.toHaveBeenCalled();
   });
 
+  test('a repeated failure is one toast, "{name} failed ×3", with its one link action', () => {
+    notifications = [
+      {
+        id: 'sync-failed',
+        type: 'error',
+        message: 'Nightly sync failed',
+        occurrences: 3,
+        timestamp: Date.now(),
+        dismissed: false,
+        actions: [
+          { label: 'Runs', onClick: vi.fn() },
+          { label: 'Mute', onClick: vi.fn() },
+        ],
+      },
+    ];
+    render(<NotificationContainer />);
+    const card = screen.getByTestId('toast-card');
+    // The count sits after the message; no "Repeated 3 times" line, no
+    // "Error:" before it. The icon carries the severity.
+    expect(
+      card.querySelector('.toast-card__message')?.textContent?.trim(),
+    ).toBe('Nightly sync failed ×3');
+    expect(card.textContent).not.toMatch(/Repeated|Error:|Warning:/);
+    expect(screen.getByRole('img', { name: 'Error' })).toBeTruthy();
+    // One link action; the second action waits in the menu.
+    expect(screen.getByRole('button', { name: 'Runs' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mute' })).toBeNull();
+  });
+
   test('shows a small readable set and links an explicit overflow count', () => {
     notifications = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
       id,
@@ -861,11 +893,11 @@ describe('NotificationContainer', () => {
     render(<NotificationContainer />);
 
     const stack = screen.getByTestId('toast-stack');
-    expect(stack.getAttribute('data-count')).toBe('3');
-    expect(screen.getAllByTestId('toast-card')).toHaveLength(3);
-    expect(screen.queryByText('msg-d')).toBeNull();
+    expect(stack.getAttribute('data-count')).toBe('2');
+    expect(screen.getAllByTestId('toast-card')).toHaveLength(2);
+    expect(screen.queryByText('msg-c')).toBeNull();
     fireEvent.click(
-      screen.getByRole('button', { name: '2 more notifications · View all' }),
+      screen.getByRole('button', { name: '3 more notifications · View all' }),
     );
     expect(navigate).toHaveBeenCalledWith('/notifications');
   });
@@ -888,10 +920,10 @@ describe('NotificationContainer', () => {
     expect(dismissToast).toHaveBeenCalledWith('nav-2');
   });
 
-  test('a touch click reaches each visible notification immediately', () => {
+  test('a phone shows one notification and a touch click reaches it immediately', () => {
     vi.stubGlobal('matchMedia', matchMediaFor({ coarse: true }));
     const onNavigate = vi.fn();
-    notifications = ['a', 'b', 'c'].map((id) => ({
+    notifications = ['a', 'b'].map((id) => ({
       id,
       message: `msg-${id}`,
       type: 'info',
@@ -900,9 +932,15 @@ describe('NotificationContainer', () => {
       onNavigate,
     }));
     render(<NotificationContainer />);
-    fireEvent.click(screen.getByText('msg-b'));
+    // One card on a phone: the second waits behind the overflow link.
+    expect(screen.getAllByTestId('toast-card')).toHaveLength(1);
+    expect(screen.queryByText('msg-b')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: '1 more notification · View all' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByText('msg-a'));
     expect(onNavigate).toHaveBeenCalledOnce();
-    expect(dismissToast).toHaveBeenCalledWith('b');
+    expect(dismissToast).toHaveBeenCalledWith('a');
     vi.unstubAllGlobals();
   });
 

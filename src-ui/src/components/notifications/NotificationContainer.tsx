@@ -19,16 +19,18 @@ import {
   useToast,
 } from '../../contexts/ToastContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   PRESENCE_FALLBACK_MS,
   usePresenceList,
 } from '../../hooks/usePresenceList';
 import { useSwipeToDismiss } from '../../hooks/useSwipeToDismiss';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
-import { WarningGlyph } from '../icons/Glyph';
+import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
@@ -159,10 +161,22 @@ function ToastCard({
   // than at each of the call sites that raise one. Not when the toast already
   // has two actions (#3045), and not on the flow's own failure toasts, or
   // troubleshooting would offer itself.
-  const troubleshootable =
+  // A transient toast offers one link action; an approval or pairing card in
+  // the queue keeps its decision buttons.
+  const linkOnly = !isApproval && !isPairing;
+  const ownActions = notification.actions ?? [];
+  const linkIndex = linkOnly
+    ? ownActions.findIndex((action) => !action.inMenu)
+    : -1;
+  const canTroubleshoot =
     notification.type === 'error' &&
-    (notification.actions?.length ?? 0) < 2 &&
     !notification.dedupeKey?.startsWith('troubleshoot-');
+  // When the toast has its own link action, Troubleshoot moves to the menu
+  // rather than being a second link.
+  const troubleshootInMenu =
+    canTroubleshoot && linkOnly && linkIndex >= 0 && ownActions.length < 2;
+  const troubleshootable =
+    canTroubleshoot && !troubleshootInMenu && ownActions.length < 1;
   // One handler for a labelled button and a menu item, so the two cannot
   // answer differently.
   const runToastAction = (index: number) => {
@@ -174,9 +188,9 @@ function ToastCard({
       dismissToast(notification.id);
     } else toastStore.runAction(notification.id, index);
   };
-  const menuActions: OverflowAction[] = (notification.actions ?? []).flatMap(
+  const menuActions: OverflowAction[] = ownActions.flatMap(
     (action, index) =>
-      action.inMenu
+      action.inMenu || (linkOnly && index !== linkIndex)
         ? [
             {
               key: `${action.label}-${index}`,
@@ -187,6 +201,35 @@ function ToastCard({
           ]
         : [],
   );
+  // Severity is the icon, in the tone's colour; there is no word before the
+  // message. The icon is named for assistive technology.
+  const toneIcon =
+    notification.type === 'success' ? (
+      <span
+        className="toast-card__icon"
+        role="img"
+        aria-label="Success"
+      >
+        <CheckGlyph />
+      </span>
+    ) : notification.type === 'warning' || notification.type === 'error' ? (
+      <span
+        className="toast-card__icon"
+        role="img"
+        aria-label={notification.type === 'error' ? 'Error' : 'Warning'}
+      >
+        <WarningGlyph />
+      </span>
+    ) : null;
+  if (troubleshootInMenu)
+    menuActions.push({
+      key: 'troubleshoot',
+      label: 'Troubleshoot',
+      onSelect: () => {
+        requestTroubleshoot({ message: notification.message });
+        dismissToast(notification.id);
+      },
+    });
   const message = notification.message.trim();
   const firstLine = message.split(/\r?\n/, 1)[0] ?? message;
   const headline =
@@ -276,23 +319,19 @@ function ToastCard({
             </div>
           )}
           <div className="toast-card__message">
-            {(notification.type === 'warning' ||
-              notification.type === 'error') && (
-              <strong className="toast-card__severity">
-                <WarningGlyph />
-                {notification.type === 'error' ? 'Error:' : 'Warning:'}
-              </strong>
-            )}
-            {(notification.type === 'warning' ||
-              notification.type === 'error') &&
-              ' '}
+            {toneIcon}
             {headline}
+            {(notification.occurrences ?? 1) > 1 && (
+              <span
+                className="toast-card__repeat"
+                role="img"
+                aria-label={`repeated ${notification.occurrences} times`}
+              >
+                {' '}
+                ×{notification.occurrences}
+              </span>
+            )}
           </div>
-          {(notification.occurrences ?? 1) > 1 && (
-            <span className="toast-card__repeat">
-              Repeated {notification.occurrences} times
-            </span>
-          )}
           {/*
             #1545: which command, or which file, the call will touch — so the
             operator is deciding about that rather than about the word "Bash".
@@ -354,15 +393,17 @@ function ToastCard({
       </div>
 
       {((notification.actions && notification.actions.length > 0) ||
-        troubleshootable) && (
+        troubleshootable ||
+        troubleshootInMenu) && (
         <div className="toast-card__actions">
-          {(notification.actions ?? []).map((action, index) =>
-            action.inMenu ? null : (
+          {ownActions.map((action, index) =>
+            action.inMenu || (linkOnly && index !== linkIndex) ? null : (
               <Button
                 key={`${action.label}-${index}`}
-                variant={action.variant || 'secondary'}
+                variant={linkOnly ? 'ghost' : action.variant || 'secondary'}
+                tone={linkOnly ? 'link' : undefined}
                 size="sm"
-                className={`toast-card__action toast-card__action--${action.variant || 'secondary'}`}
+                className={`toast-card__action toast-card__action--${linkOnly ? 'link' : action.variant || 'secondary'}`}
                 disabled={notification.pendingAction !== undefined}
                 aria-busy={notification.pendingAction === index || undefined}
                 onClick={(event) => {
@@ -386,8 +427,9 @@ function ToastCard({
           )}
           {troubleshootable && (
             <TroubleshootAction
+              variant="ghost"
               size="sm"
-              className="toast-card__action toast-card__action--secondary"
+              className="toast-card__action toast-card__action--link"
               request={{ message: notification.message }}
               onRequested={() => dismissToast(notification.id)}
             />
@@ -450,7 +492,9 @@ function ToastCard({
         </div>
       )}
 
-      {notification.metadata?.navigateTo != null && !isPairing && (
+      {notification.metadata?.navigateTo != null &&
+        !isPairing &&
+        !(linkOnly && linkIndex >= 0) && (
         <div className="toast-card__actions">
           <button
             type="button"
@@ -476,6 +520,7 @@ export function NotificationContainer() {
   // A finger has no keyboard chord to press: the card's ⌘1/Ctrl+1 hint is
   // withheld on a coarse primary pointer rather than shown as dead text.
   const coarsePointer = useCoarsePointer();
+  const phone = useIsMobile();
   const { navigate } = useNavigationActions();
   const measureStack = useCallback((container: HTMLDivElement | null) => {
     if (!container) return;
@@ -571,7 +616,7 @@ export function NotificationContainer() {
   const transientNotifications = activeNotifications.filter(
     (item) => !belongsToApprovalQueue(item),
   );
-  const stackedTransients = selectToastStackItems(transientNotifications);
+  const stackedTransients = selectToastStackItems(transientNotifications, phone);
   const toastPresence = usePresenceList(
     stackedTransients,
     notificationKey,
@@ -798,8 +843,11 @@ export function NotificationContainer() {
           className="notification-container__overflow"
           onClick={() => navigate('/notifications')}
         >
-          {transientNotifications.length - stackedTransients.length} more
-          notifications · View all
+          {transientNotifications.length - stackedTransients.length} more{' '}
+          {transientNotifications.length - stackedTransients.length === 1
+            ? 'notification'
+            : 'notifications'}{' '}
+          · View all
         </button>
       )}
 
