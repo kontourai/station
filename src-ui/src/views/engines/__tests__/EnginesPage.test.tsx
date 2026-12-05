@@ -40,6 +40,12 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     isCurrent: () => true,
   }),
 }));
+vi.mock('../../../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({
+    deviceClass: 'host',
+    hostName: 'Studio Mac',
+  }),
+}));
 vi.mock('../../../hooks/useNewChatDefaultEngineId', () => ({
   useNewChatDefaultEngineId: () => state.defaultId,
 }));
