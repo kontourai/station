@@ -74,13 +74,17 @@ type Step =
 /** The three steps, in plain words. The middle one names what is being added. */
 function stepsFor(way?: CatalogueWay): readonly string[] {
   const needs = way?.setup.kind === 'connection' ? way.setup.needs : 'key';
+  // A proxy or custom endpoint is its address first, then a key it may not need.
+  const both = way?.setup.kind === 'connection' && way.setup.keyOptional;
   return [
     'Choose',
-    needs === 'address'
-      ? 'Add address'
-      : needs === 'region'
-        ? 'Add region'
-        : 'Add key',
+    both
+      ? 'Address and key'
+      : needs === 'address'
+        ? 'Add address'
+        : needs === 'region'
+          ? 'Add region'
+          : 'Add key',
     'Check and use',
   ];
 }

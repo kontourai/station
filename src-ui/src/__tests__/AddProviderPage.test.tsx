@@ -1420,6 +1420,11 @@ describe('Add provider: custom endpoint (customize-10)', () => {
     ).toBe('e.g. glm-5.3');
   });
 
+  test('the second step is named for both fields it asks', () => {
+    open();
+    expect(screen.getByLabelText('2. Address and key')).toBeTruthy();
+  });
+
   test('the name is asked first, and an empty one falls back to what the way is called', async () => {
     open('Custom endpoint');
     const fields = screen
