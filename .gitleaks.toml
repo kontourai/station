@@ -253,12 +253,13 @@ paths = [
 # Device-registry test fixtures written by the real prior writers into a
 # throwaway temp home (lane plan round5-make-fixtures.mjs), which is deleted
 # after the copy. Each credentialHash is the SHA-256 of a random credential
-# that was never stored or used anywhere. AND binds the exact key and its
-# 43-character base64url hash shape to these fixture files only.
+# that was never stored or used anywhere. AND binds the 43-character
+# base64url hash shape (matched as the secret, as the other entries here do)
+# to these generic-api-key findings in these fixture files only.
 [[allowlists]]
 description = "Synthetic credentialHash values in device-registry test fixtures"
 targetRules = ["generic-api-key"]
 condition = "AND"
-regexTarget = "match"
-regexes = ['''"credentialHash":\s*"[A-Za-z0-9_-]{43}"''']
+regexTarget = "secret"
+regexes = ['''^[A-Za-z0-9_-]{43}$''']
 paths = ['''(^|/)src-server/services/ssh/__tests__/fixtures/registry-[0-9a-f]{10}-[a-z0-9-]+\.json$''']
