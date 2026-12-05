@@ -342,8 +342,9 @@ jobs:
           STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true'
           STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS: 'true'
           STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-          # Parity with the lane step's env (review F1).
-          STATION_TYPECHECK_SLOTS: '4'
+          # Parity with the lane step's env (review F1). #5884: 2, as in
+          # fast-checks-statics (see the comment on its "Run fast CI lane" step).
+          STATION_TYPECHECK_SLOTS: '2'
         run: npm run fast-checks:shard -- plan --out="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json"
 
       # Verdict-bearing: the shards and the aggregator read this plan, so a
@@ -614,7 +615,14 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ needs.fast-checks-plan.outputs.shard-count || '4' }}
           STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-          STATION_TYPECHECK_SLOTS: '4'
+          # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
+          # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
+          # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
+          # overlapping `veritas:readiness` appear to starve the runner on
+          # large diffs: the hosted runner is lost mid-job. Those losses are
+          # tracked in #5884; raise this again only with evidence they are gone.
+          # Kept equal to fast-checks-statics (ci-workflow-contract).
+          STATION_TYPECHECK_SLOTS: '2'
         run: npm run fast-checks:shard -- run --plan="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json" --shard="$SHARD/$SHARD_COUNT" --receipt=".kontourai/fast-checks/fast-checks-shard-receipt.json"
 
       # Verdict-bearing: the aggregator fails on a missing receipt, so this
