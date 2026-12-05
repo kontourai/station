@@ -1,9 +1,6 @@
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
-import {
-  ResponsiveDialogCloseButton,
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../../components/ResponsiveDialogSurface';
+import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { ProjectLayoutCatalog } from '../../components/registry/ProjectLayoutCatalog';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import type { AvailableLayout } from './types';
@@ -119,25 +116,13 @@ export function ProjectAddLayoutModal({
   }
 
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
+    <Dialog
+      title="Add layout"
+      subtitle="Choose an installed, enabled workspace view from this distribution."
+      closeLabel="Close layout picker"
       onClose={onClose}
-      ariaLabelledBy="project-add-layout-title"
-      overlayClassName="project-page__modal-overlay"
-      panelClassName="project-page__modal"
+      footer={<Button onClick={onClose}>Cancel</Button>}
     >
-      <div className="project-page__modal-header">
-        <h3 id="project-add-layout-title" className="project-page__modal-title">
-          Add Layout
-        </h3>
-        <ResponsiveDialogCloseButton
-          label="Close layout picker"
-          onClick={onClose}
-        />
-      </div>
-      <p className="project-page__modal-description">
-        Choose an installed, enabled workspace view from this distribution.
-      </p>
       <ProjectLayoutCatalog
         projectSlug={slug}
         available={available}
@@ -149,15 +134,6 @@ export function ProjectAddLayoutModal({
         onRetry={onRetry}
         onSelect={onAddLayout}
       />
-      <ResponsiveSurfaceActions className="project-page__modal-cancel">
-        <button
-          type="button"
-          className="project-page__add-btn"
-          onClick={onClose}
-        >
-          Cancel
-        </button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

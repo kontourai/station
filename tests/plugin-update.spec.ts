@@ -486,7 +486,7 @@ test.describe('Plugin Update Flow', () => {
         name: 'Source verification for registry-dependency',
       }),
     ).toContainText('dependency-signing-key');
-    await page.getByRole('button', { name: 'Confirm Install' }).click();
+    await page.getByRole('button', { name: 'Install', exact: true }).click();
 
     await expect(
       page.getByRole('heading', { name: 'Permission Request' }),
@@ -600,7 +600,7 @@ test.describe('Plugin Update Flow', () => {
       .fill('/tmp/responsive-plugin');
     await page.locator('.plugins__install-btn').click();
 
-    const preview = page.getByRole('dialog', { name: 'Install Preview' });
+    const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(preview).toBeVisible();
     await setVisualViewport(page, 480, 12);
 

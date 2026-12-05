@@ -394,7 +394,7 @@ test.describe('Schedule Page', () => {
     await expect(dialog.getByLabel('Run in')).toHaveValue('dedicated');
     await expect(
       dialog.getByText(
-        'Scheduled jobs need an agent that is set up and ready.',
+        'Automations need an agent that is set up and ready.',
       ),
     ).toBeVisible();
     await expect(

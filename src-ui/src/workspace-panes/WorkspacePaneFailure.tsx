@@ -3,6 +3,7 @@ import {
   redactStackLocations,
 } from '@kontourai/station-shared/redaction';
 import { useState } from 'react';
+import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { WarningGlyph } from '../components/icons/Glyph';
 import { copyToClipboard } from '../lib/clipboard';
@@ -151,14 +152,23 @@ export function WorkspacePaneFailure({
             ? `Try again, or ${context.back.label.toLowerCase()} and open something else.`
             : 'Try again to reload just this pane.'}
         </p>
-        <div className="workspace-pane-failure__actions">
-          <Button variant="primary" onClick={onRetry}>
-            Retry
-          </Button>
-          {context?.back ? (
-            <Button onClick={context.back.onBack}>{context.back.label}</Button>
-          ) : null}
-        </div>
+        <ActionRow
+          className="workspace-pane-failure__actions"
+          overflowLabel={`More ${paneName} actions`}
+          primaryFirst
+          primary={
+            <Button variant="primary" onClick={onRetry}>
+              Retry
+            </Button>
+          }
+          secondary={
+            context?.back ? (
+              <Button onClick={context.back.onBack}>
+                {context.back.label}
+              </Button>
+            ) : undefined
+          }
+        />
         {/* Inside the card, under its actions: the raw error belongs to
             this failure, not to the page around it. */}
         <details className="workspace-pane-failure__details">

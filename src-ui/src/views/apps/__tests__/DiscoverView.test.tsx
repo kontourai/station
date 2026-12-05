@@ -388,7 +388,7 @@ describe('Apps › Discover', () => {
     expect(state.previewCalls).toEqual(['knowledge-docs-starter']);
     expect(state.pluginCalls).toEqual([]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     expect(state.pluginCalls).toEqual([
       expect.objectContaining({
         id: 'knowledge-docs-starter',

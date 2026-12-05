@@ -8,7 +8,6 @@ import { resolveWorkflowTaskMatch } from '@kontourai/station-contracts/workflow'
 import {
   type GitStatusResult,
   type ProviderWorkItem,
-  type RelationGraphLink,
   type TaskListRecord,
   type TaskRecord,
   taskQueries,
@@ -26,9 +25,8 @@ import {
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
 import type { FormEvent } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { WorkflowStatusLine } from '../../components/flow/WorkflowStatusLine';
 import { PageSection } from '../../components/PageSection';
 import { ProjectTaskBoard } from '../../components/ProjectTaskBoard';
 import {
@@ -59,11 +57,16 @@ import { requestTaskShaping } from '../../lib/task-shaping';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
-import { ProjectTaskSharingControl } from './ProjectTaskSharingControl';
+import {
+  LocalTaskDetail,
+  ProviderItemDetail,
+  TaskDetailPane,
+} from './ProjectTaskDetail';
 import {
   ProjectPullRequestRollup,
   TaskPullRequestRollup,
 } from './TaskPullRequestRollup';
+import { selectTaskDispatch } from './taskDispatch';
 import {
   TASK_TONE,
   type TaskStatusPresentation,
@@ -73,40 +76,9 @@ import '../ProjectPage.css';
 import './ProjectTasksSection.css';
 import { StatusChip } from '../../components/StatusChip';
 
-/** Human-readable label for a claim actor (roadmap archive#584, part of epic
- * archive#580, S4) — used by both the local-task guard and the provider-item badge. */
-function actorLabel(actor: {
-  runtime: string;
-  sessionId: string;
-  human?: string | null;
-}): string {
-  if (actor.human) return actor.human;
-  return `${actor.runtime}:${actor.sessionId}`;
-}
-
-function relationLabel(link: RelationGraphLink): string {
-  const target =
-    link.targetType === 'session'
-      ? link.targetId.replace(/^task-/, '')
-      : link.targetId;
-  return `${link.relationType.replaceAll('_', ' ')} · ${link.targetType}:${target}`;
-}
-
 function sortTasks(tasks: TaskListRecord[]): TaskListRecord[] {
   return [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
-
-const KEPT_REASON_TEXT: Record<
-  NonNullable<NonNullable<TaskRecord['taskWorktree']>['kept']>['reason'],
-  string
-> = {
-  policy: 'the Project keeps Task worktrees',
-  uncommitted: 'it has uncommitted changes',
-  unpushed: 'it has unpushed commits',
-  'session-running': 'a run in it was still working',
-  'unsafe-config': 'its repository config names a program git would run',
-  failed: 'cleaning it up failed',
-};
 
 const starterWorkOperations = browserStarterWorkOperationStore();
 
@@ -184,7 +156,6 @@ export function ProjectTasksSection({
   const showSurface = useShowSurface();
   const openPullRequest = useOpenPullRequestInRegion();
   const agentSummaries = useAgents();
-  const dispatchReasonId = useId();
   const starterId =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('starter')
@@ -487,7 +458,15 @@ export function ProjectTasksSection({
   }
 
   async function dispatchSelectedTask() {
-    if (!selectedTask?.agentId?.trim()) return;
+    if (
+      !selectedTask?.agentId?.trim() ||
+      selectTaskDispatch({
+        task: selectedTask,
+        claim: taskClaim,
+        pending: dispatchTaskMutation.isPending,
+      }) !== null
+    )
+      return;
     const result = await dispatchTaskMutation.mutateAsync(
       dispatchInput({ ...selectedTask, agentId: selectedTask.agentId }),
     );
@@ -619,7 +598,6 @@ export function ProjectTasksSection({
   }
 
   const links = taskGraph?.links ?? [];
-  const binding = selectedTask?.workspaceBinding;
 
   return (
     <PageSection
@@ -1047,253 +1025,42 @@ export function ProjectTasksSection({
                 Close details
               </Button>
             )}
-          {selectedProviderItem ? (
-            <>
-              <div className="project-page__task-detail-header">
-                <div>
-                  <div className="project-page__task-detail-title">
-                    {selectedProviderItem.title}
-                  </div>
-                  <div className="project-page__task-detail-meta">
-                    <span
-                      className="project-page__task-row-chip"
-                      data-testid="source-chip-detail"
-                    >
-                      {selectedProviderItem.provider.label}
-                    </span>{' '}
-                    {selectedProviderItem.status} · read-only
-                  </div>
-                  {selectedProviderItem.url && (
-                    <div className="project-page__task-detail-meta">
-                      <a
-                        href={selectedProviderItem.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {selectedProviderItem.url}
-                      </a>
-                    </div>
-                  )}
-                  {providerItemClaim?.state === 'claimed' &&
-                    providerItemClaim.actor && (
-                      <div
-                        className="project-page__task-detail-meta"
-                        data-testid="provider-claim-badge"
-                      >
-                        Claimed by {actorLabel(providerItemClaim.actor)}
-                      </div>
-                    )}
-                </div>
-                {selectedProviderItem.workItemRef ? (
-                  <div className="project-page__task-detail-actions project-page__task-detail-actions--start">
-                    <Button
-                      className="project-page__start-task"
-                      variant="primary"
-                      pending={startFromWorkItemMutation.isPending}
-                      pendingLabel="Starting…"
-                      onClick={() =>
-                        void startTaskFromProviderItem(selectedProviderItem)
-                      }
-                    >
-                      Start Task
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-              {startFromWorkItemError ? (
-                <p className="project-page__task-detail-meta" role="alert">
-                  Couldn’t start a Task from this item. {startFromWorkItemError}
-                </p>
-              ) : (
-                <div className="project-page__task-empty">
-                  {selectedProviderItem.workItemRef
-                    ? 'Start Task copies this item’s description and latest comments into a new Task, or opens the item’s open Task.'
-                    : 'This item has no tracker reference, so a Task can’t be started from it.'}
-                </div>
-              )}
-            </>
-          ) : selectedTask ? (
-            <>
-              <div className="project-page__task-detail-header">
-                <div>
-                  <div className="project-page__task-detail-title">
-                    {selectedTask.title}
-                  </div>
-                  <div className="project-page__task-detail-meta">
-                    {selectedTask.sessionId ? 'Run linked' : 'No session yet'}
-                  </div>
-                  {taskClaim?.state === 'claimed-by-me' && (
-                    <div
-                      className="project-page__task-detail-meta"
-                      data-testid="task-claim-badge"
-                    >
-                      Claimed by you
-                    </div>
-                  )}
-                  {taskClaim?.state === 'claimed-by-other' &&
-                    taskClaim.actor && (
-                      <div
-                        className="project-page__task-detail-meta"
-                        data-testid="task-claim-badge"
-                      >
-                        Claimed by {actorLabel(taskClaim.actor)}
-                      </div>
-                    )}
-                  {!selectedTask.agentId?.trim() && (
-                    <div
-                      className="project-page__task-detail-meta"
-                      role="status"
-                      id={dispatchReasonId}
-                    >
-                      Dispatch needs an agent, and this Task has none. See{' '}
-                      <a
-                        href={`/projects/${encodeURIComponent(slug)}/edit?section=agents`}
-                        onClick={(event) => {
-                          if (!isPlainLeftClick(event)) return;
-                          event.preventDefault();
-                          navigate(
-                            `/projects/${encodeURIComponent(slug)}/edit`,
-                            {
-                              section: 'agents',
-                            },
-                          );
-                        }}
-                      >
-                        Project settings › Agents
-                      </a>
-                      .
-                    </div>
-                  )}
-                  {workflowMatch && (
-                    <WorkflowStatusLine
-                      entry={{
-                        taskSlug: workflowMatch.match.taskSlug,
-                        status: workflowMatch.match.status,
-                        phase: workflowMatch.match.phase,
-                        currentStep: workflowMatch.match.flowRun?.current_step,
-                        openGateIds: workflowMatch.match.flowRun?.open_gate_ids,
-                        matchKind: workflowMatch.kind,
-                      }}
-                    />
-                  )}
-                </div>
-                <div className="project-page__task-detail-actions">
-                  <button
-                    className="project-page__add-btn"
-                    type="button"
-                    onClick={() =>
-                      navigate(`/tasks/${encodeURIComponent(selectedTask.id)}`)
-                    }
-                  >
-                    Open Task
-                  </button>
-                  <button
-                    className="project-page__add-btn"
-                    type="button"
-                    aria-describedby={
-                      !selectedTask.agentId?.trim()
-                        ? dispatchReasonId
-                        : undefined
-                    }
-                    disabled={
-                      !selectedTask.agentId?.trim() ||
-                      dispatchTaskMutation.isPending ||
-                      selectedTask.status === 'done' ||
-                      selectedTask.status === 'canceled' ||
-                      taskClaim?.state === 'claimed-by-other'
-                    }
-                    onClick={dispatchSelectedTask}
-                  >
-                    {taskClaim?.state === 'claimed-by-other'
-                      ? 'Claimed by another actor'
-                      : 'Dispatch'}
-                  </button>
-                </div>
-              </div>
-              <details className="project-page__task-record-details">
-                <summary>Details</summary>
-                <dl className="project-page__task-binding">
-                  {selectedTask.sessionId && (
-                    <div>
-                      <dt>Session</dt>
-                      <dd>{selectedTask.sessionId}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Working directory</dt>
-                    <dd>{binding?.workingDirectory ?? 'Unavailable'}</dd>
-                  </div>
-                  <div>
-                    <dt>Git top-level</dt>
-                    <dd>{binding?.repoRoot ?? 'Unavailable'}</dd>
-                  </div>
-                  <div>
-                    <dt>Worktree</dt>
-                    <dd>
-                      {selectedTask.taskWorktreeUnknown
-                        ? 'Unknown (worktree record unreadable)'
-                        : (selectedTask.taskWorktree?.path ??
-                          binding?.worktreePath ??
-                          'Unavailable')}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Branch</dt>
-                    <dd>
-                      {selectedTask.taskWorktreeUnknown
-                        ? 'Unknown (worktree record unreadable)'
-                        : (selectedTask.taskWorktree?.branch ??
-                          binding?.branch ??
-                          'Unavailable')}
-                    </dd>
-                  </div>
-                  {selectedTask.taskWorktree?.kept ? (
-                    <div>
-                      <dt>Kept</dt>
-                      <dd>
-                        {selectedTask.taskWorktree.kept.detail ??
-                          KEPT_REASON_TEXT[
-                            selectedTask.taskWorktree.kept.reason
-                          ]}
-                      </dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt>Agent</dt>
-                    <dd>{selectedTask.agentId ?? 'Unavailable'}</dd>
-                  </div>
-                </dl>
-              </details>
-              <ProjectTaskSharingControl
+          <TaskDetailPane>
+            {selectedProviderItem ? (
+              <ProviderItemDetail
+                item={selectedProviderItem}
+                claimActor={
+                  providerItemClaim?.state === 'claimed'
+                    ? (providerItemClaim.actor ?? undefined)
+                    : undefined
+                }
+                startPending={startFromWorkItemMutation.isPending}
+                startError={startFromWorkItemError}
+                onStart={() =>
+                  void startTaskFromProviderItem(selectedProviderItem)
+                }
+              />
+            ) : selectedTask ? (
+              <LocalTaskDetail
+                task={selectedTask}
                 slug={slug}
                 projectId={projectId}
-                task={{
-                  id: selectedTask.id,
-                  createdAt: selectedTask.createdAt,
-                }}
+                claim={taskClaim}
+                claimActor={
+                  taskClaim?.state === 'claimed-by-other'
+                    ? (taskClaim.actor ?? undefined)
+                    : undefined
+                }
+                workflowMatch={workflowMatch}
+                links={links}
+                dispatchPending={dispatchTaskMutation.isPending}
+                onDispatch={dispatchSelectedTask}
               />
-              <details className="project-page__task-record-details">
-                <summary>References</summary>
-                <div className="project-page__relation-timeline">
-                  {links.length === 0 ? (
-                    <div className="project-page__task-empty">
-                      No relations recorded.
-                    </div>
-                  ) : (
-                    links.map((link) => (
-                      <div className="project-page__relation-row" key={link.id}>
-                        <span className="project-page__relation-dot" />
-                        <span>{relationLabel(link)}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </details>
-            </>
-          ) : (
-            /* empty-state action: task selection list is adjacent */
-            <Empty variant="compact" label="Nothing selected" />
-          )}
+            ) : (
+              /* empty-state action: task selection list is adjacent */
+              <Empty variant="compact" label="Nothing selected" />
+            )}
+          </TaskDetailPane>
         </div>
       </div>
     </PageSection>

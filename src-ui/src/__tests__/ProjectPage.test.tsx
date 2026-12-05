@@ -792,7 +792,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(within(picker).getByRole('alert').textContent).toContain(
       'Could not load layouts.',
     );
-    expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
     expect(navigationMocks.navigate).not.toHaveBeenCalled();
   });
 

@@ -755,8 +755,8 @@ export function JobFormModal({
               <span className="schedule__field-error">
                 {needsAgentSetup
                   ? anyEngine
-                    ? 'Scheduled jobs need an agent that is set up and ready.'
-                    : "Scheduled jobs need an agent that runs on Station's engine."
+                    ? 'Automations need an agent that is set up and ready.'
+                    : "Automations need an agent that runs on Station's engine."
                   : jobAgentRunnability.reason}
               </span>
             )}

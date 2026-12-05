@@ -18,6 +18,7 @@ import {
   TimeGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { PageSection } from '../PageSection';
 import {
   describeReadFailure,
   Empty,
@@ -223,8 +224,11 @@ export function JobDetail({
   };
 
   const monitorDetail = monitor ? (
-    <section className="schedule__detail-monitor" aria-label="Monitor">
-      <h3>Monitor</h3>
+    <PageSection
+      className="schedule__detail-monitor"
+      title="Monitor"
+      headingAs="h3"
+    >
       <p>
         {monitor.kind} · {monitor.objective}
       </p>
@@ -300,7 +304,7 @@ export function JobDetail({
           Restart monitor
         </Button>
       ) : null}
-    </section>
+    </PageSection>
   ) : null;
 
   const historyFailure =

@@ -1,0 +1,66 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * SH-11: closing New project returns to the page it was opened from, and falls
+ * back to the outlet only when there is no earlier page.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { Suspense } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { ProjectAdminRoute } from '../app-shell/ProjectAdminRoute';
+import { navigationStore } from '../contexts/navigation-store';
+
+vi.mock('../components/modals/NewProjectModal', () => ({
+  NewProjectModal: ({ onClose }: { onClose: () => void }) => (
+    <button type="button" onClick={onClose}>
+      Close new project
+    </button>
+  ),
+}));
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/');
+});
+afterEach(cleanup);
+
+async function closeNewProject(onReturnToOutlet = vi.fn()) {
+  render(
+    <Suspense fallback={null}>
+      <ProjectAdminRoute
+        route={{ type: 'project-new' }}
+        onReturnToOutlet={onReturnToOutlet}
+      />
+    </Suspense>,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Close new project' }),
+  );
+  return onReturnToOutlet;
+}
+
+describe('closing New project', () => {
+  test('returns to the page it was opened from, with its query', async () => {
+    navigationStore.navigate('/schedule?view=runs');
+    navigationStore.navigate('/projects/new');
+    expect(window.location.pathname).toBe('/projects/new');
+
+    const onReturnToOutlet = await closeNewProject();
+
+    expect(window.location.pathname).toBe('/schedule');
+    expect(window.location.search).toBe('?view=runs');
+    expect(onReturnToOutlet).not.toHaveBeenCalled();
+  });
+
+  test('opened directly, with no earlier page, it returns to the outlet', async () => {
+    window.history.replaceState(null, '', '/projects/new');
+    // A store that has seen only this entry has no page to go back to.
+    const adjacent = vi
+      .spyOn(navigationStore, 'adjacentLocation')
+      .mockReturnValue(null);
+
+    const onReturnToOutlet = await closeNewProject();
+
+    expect(onReturnToOutlet).toHaveBeenCalledTimes(1);
+    adjacent.mockRestore();
+  });
+});

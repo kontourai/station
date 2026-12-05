@@ -6,6 +6,12 @@ import { type RefObject, useEffect, useRef } from 'react';
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 
 /**
+ * The menus that are open and can be dismissed, oldest first. Escape closes
+ * only the newest, so a row menu inside the bell closes before the bell does.
+ */
+const dismissibleMenus: Array<{ close: () => void }> = [];
+
+/**
  * Keeps a portalled menu reachable from the keyboard.
  *
  * These menus render into `document.body` so they can escape the toolbar's
@@ -21,6 +27,10 @@ import { FOCUSABLE_SELECTOR } from '../utils/focusable';
  * Attach the returned ref to the menu container, or pass one the caller
  * already holds. The container needs `tabIndex={-1}` so it can receive focus
  * when the menu has no focusable content of its own.
+ *
+ * Escape closes the menu (the newest open menu, when one is nested in
+ * another) wherever focus sits, unless something nearer already handled the
+ * key: a dialog opened over the menu, or a menu that marked it handled.
  *
  * Focus entry, focusout dismissal and focus return apply to every consumer.
  * Arrow-key roving focus applies only to a container that declares
@@ -46,6 +56,29 @@ export function useMenuFocus<T extends HTMLElement>(
   // the end of the document — so without this, Tab walks out of an open menu
   // and into the app behind it, leaving a popover open over content the user
   // is now interacting with.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const dismissible = Boolean(onClose);
+  useEffect(() => {
+    if (!isOpen || !dismissible) return;
+    const entry = { close: () => onCloseRef.current?.() };
+    dismissibleMenus.push(entry);
+    // Bubble phase: a surface nearer the key (a dialog opened from the menu)
+    // or a menu that closes itself first has already marked the key handled.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (dismissibleMenus.at(-1) !== entry) return;
+      event.preventDefault();
+      entry.close();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      const index = dismissibleMenus.indexOf(entry);
+      if (index >= 0) dismissibleMenus.splice(index, 1);
+    };
+  }, [isOpen, dismissible]);
+
   useEffect(() => {
     if (!isOpen || !onClose) return;
     const container = containerRef.current;

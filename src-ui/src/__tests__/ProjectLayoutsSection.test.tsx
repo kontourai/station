@@ -287,7 +287,7 @@ describe('ProjectAddLayoutModal', () => {
       />,
     );
 
-    expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Coding/ })).toBeNull();
     expect(
       screen.getByRole('status', { name: 'Loading more layouts' }),
@@ -714,7 +714,7 @@ describe('catalog application', () => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
       // Nothing keeps a most-recent list of applied layouts any more.
       expect(localStorage.getItem('recentLayouts')).toBeNull();
-      expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
     });
   });
 
@@ -728,7 +728,7 @@ describe('catalog application', () => {
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
       expect(
         screen
           .getByRole('button', { name: /Coding/ })
@@ -754,7 +754,7 @@ describe('catalog application', () => {
       sdkMocks.boardAvailability = availability;
       render(<LayoutsSection slug="demo" />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
 
       expect(screen.getByRole('button', { name: /Coding/ })).toBeTruthy();
       expect(
@@ -768,7 +768,7 @@ describe('catalog application', () => {
     sdkMocks.boardAvailability = { hasBuilderRun: true };
     render(<LayoutsSection slug="demo" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
 
     expect(screen.getByRole('button', { name: /Session Board/ })).toBeTruthy();
   });
@@ -796,7 +796,7 @@ describe('catalog application', () => {
   test('applies the canonical catalog ID and closes the Settings picker', async () => {
     render(<LayoutsSection slug="demo" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
     expect(sdkMocks.queryConfig).toEqual({ enabled: true });
     fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
 
@@ -804,7 +804,7 @@ describe('catalog application', () => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
       // Nothing keeps a most-recent list of applied layouts any more.
       expect(localStorage.getItem('recentLayouts')).toBeNull();
-      expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
     });
   });
 
@@ -812,12 +812,12 @@ describe('catalog application', () => {
     sdkMocks.mutateAsync.mockRejectedValueOnce(new Error('apply failed'));
     render(<LayoutsSection slug="demo" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
     fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
       expect(
         screen
           .getByRole('button', { name: /Coding/ })
@@ -948,14 +948,14 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
     );
     render(<LayoutsSection slug="demo" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
     fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain("Couldn't add that layout");
     expect(alert.textContent).toContain('Try again in a moment.');
     expect(alert.textContent).not.toContain('Layout storage is unavailable');
-    expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
   });
 
   test('the Project Page picker states why an apply was refused', async () => {

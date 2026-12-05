@@ -396,7 +396,7 @@ export function IntegrationEditorPanel({
             </div>
             <div className="editor-field">
               <label className="editor-label" htmlFor="int-name">
-                Display Name
+                Display name
               </label>
               <input
                 id="int-name"

@@ -1821,7 +1821,7 @@ describe('InstallPreviewModal', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Confirm Install',
+          name: 'Install',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -1869,7 +1869,7 @@ describe('InstallPreviewModal', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Confirm Install',
+          name: 'Install',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);

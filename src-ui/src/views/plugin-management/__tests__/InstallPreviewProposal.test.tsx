@@ -78,7 +78,7 @@ test('warns “changed since proposed” when the preview digest differs', () =>
   expect(warning.getAttribute('role')).toBe('alert');
   expect(warning.textContent).toContain('Changed since proposed');
   // The decision stays the person's: the confirm button is still there.
-  expect(screen.getByRole('button', { name: 'Confirm Install' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy();
 });
 
 test('says it cannot tell when nothing was recorded at proposal time', () => {

@@ -1449,10 +1449,14 @@ describe('ProjectTasksSection', () => {
       expect(screen.getByTestId('task-claim-badge').textContent).toContain(
         'flow-agents-cli:cli-session-9',
       );
+      // Dispatch keeps its name; the claim beside it is the reason.
       const dispatchButton = screen.getByRole('button', {
-        name: 'Claimed by another actor',
+        name: 'Dispatch',
       }) as HTMLButtonElement;
       expect(dispatchButton.disabled).toBe(true);
+      expect(dispatchButton.getAttribute('aria-describedby')).toBe(
+        screen.getByTestId('task-claim-badge').id,
+      );
       fireEvent.click(dispatchButton);
       expect(dispatchTask).not.toHaveBeenCalled();
     });

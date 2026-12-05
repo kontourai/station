@@ -784,7 +784,7 @@ describe('JobFormModal schedule compatibility', () => {
     expect(addMutate).not.toHaveBeenCalled();
     expect(
       screen.getByText(
-        "Scheduled jobs need an agent that runs on Station's engine.",
+        "Automations need an agent that runs on Station's engine.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/No Agent named/)).toBeNull();
@@ -799,7 +799,7 @@ describe('JobFormModal schedule compatibility', () => {
       render(<JobFormModal onClose={vi.fn()} onSetupAgent={vi.fn()} />);
       expect(
         screen.getByText(
-          'Scheduled jobs need an agent that is set up and ready.',
+          'Automations need an agent that is set up and ready.',
         ),
       ).toBeTruthy();
       expect(screen.queryByText(/Station's engine/)).toBeNull();
