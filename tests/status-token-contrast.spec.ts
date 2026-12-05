@@ -185,8 +185,9 @@ test.describe('error/danger token family contrast', () => {
       className: 'button button--danger',
     },
     {
-      name: '.tool-call__status-badge--error',
-      className: 'tool-call__status-badge tool-call__status-badge--error',
+      // The tool row's failure flag is a state chip now (StatusChip).
+      name: '.status-pill--negative',
+      className: 'status-pill status-pill--negative',
     },
     {
       name: '.tool-call__code--error',
@@ -382,14 +383,16 @@ test.describe('success token family contrast', () => {
 
   for (const surface of [
     {
-      name: '.tool-call__status-badge--success',
-      className: 'tool-call__status-badge tool-call__status-badge--success',
+      // The tool row's flags are state chips now (StatusChip): the positive
+      // tone is the one success tone, and the neutral chip is the base.
+      name: '.status-pill--positive',
+      className: 'status-pill status-pill--positive',
       /** The modifier's whole job is to recolour the text green. */
       recolours: true,
     },
     {
-      name: '.tool-call__status-badge',
-      className: 'tool-call__status-badge',
+      name: '.status-pill',
+      className: 'status-pill',
       recolours: false,
     },
     // `.tool-call__server-badge` used to be measured here as a third member of

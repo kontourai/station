@@ -18,7 +18,7 @@ import {
   useConfigQuery,
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
-import { Badge, Field } from '@kontourai/ui/react';
+import { Field } from '@kontourai/ui/react';
 import { type FormEvent, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -26,6 +26,7 @@ import {
   useStationRoutesPreview,
   useStationRoutesQuery,
 } from '../../components/connections/useStationRoutes';
+import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
@@ -184,7 +185,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                   <span className="station-routes__name">
                     {label}
                     {result?.state === 'in-use' && (
-                      <Badge value="In use" tone="positive" />
+                      <StatusChip tone="positive">In use</StatusChip>
                     )}
                   </span>
                   <span className="station-routes__meta">
@@ -279,6 +280,16 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
   );
 }
 
+const PUBLICATION_TONE: Record<
+  StationRoutePublication['status'],
+  'positive' | 'caution' | 'neutral'
+> = {
+  ready: 'positive',
+  unavailable: 'caution',
+  ambiguous: 'caution',
+  disabled: 'neutral',
+};
+
 const PUBLICATION_STATUS: Record<StationRoutePublication['status'], string> = {
   ready: 'Approval HTTPS route ready',
   unavailable: 'Approval HTTPS route unavailable',
@@ -312,7 +323,9 @@ function RoutePublication({
         separate HTTPS origin.
       </p>
       <p role="status">
-        <Badge value={PUBLICATION_STATUS[publication.status]} />
+        <StatusChip tone={PUBLICATION_TONE[publication.status]}>
+          {PUBLICATION_STATUS[publication.status]}
+        </StatusChip>
       </p>
       <p className="station-routes__meta">
         Approval origin: {publication.consentOrigin ?? 'None available'}

@@ -160,10 +160,10 @@ describe('AgentReadinessCell — the compact header form (station#4521)', () => 
   ] as const)('%s', (_label, agent, compactLabel, fullLabel, tone) => {
     const compactChip = chip(agent, true);
     expect(compactChip.textContent).toBe(compactLabel);
-    expect(compactChip.classList.contains(`tone-${tone}`)).toBe(true);
+    expect(compactChip.classList.contains(`status-pill--${tone}`)).toBe(true);
 
     const fullChip = chip(agent, false);
     expect(fullChip.textContent).toBe(fullLabel);
-    expect(fullChip.classList.contains(`tone-${tone}`)).toBe(true);
+    expect(fullChip.classList.contains(`status-pill--${tone}`)).toBe(true);
   });
 });

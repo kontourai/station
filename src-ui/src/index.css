@@ -4428,20 +4428,18 @@ button.tool-call__line:hover {
   font-style: italic;
 }
 
-/* Outcome flags on the collapsed row. --bg-tertiary rather than a
-   --color-bg-tertiary alias: the alias was never defined and painted nothing
-   (station#1246). */
-.tool-call__status-badge {
-  /* A one- or two-word outcome ("Cancelled", "Output truncated") never
-     breaks mid-word in a narrow row; the label beside it ellipsizes instead. */
+/* Outcome flags on the collapsed row are state chips (StatusChip). One or two
+   words never break mid-word in a narrow row; the label beside them
+   ellipsizes instead. */
+.tool-call__flag {
   flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 0.7em;
-  padding: 2px 6px;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  border-radius: 3px;
-  margin-left: 0.25rem;
+  margin-left: var(--k-space-1);
+}
+
+/* The note inside a clipped response preview: a caution, not a state. */
+.tool-call__preview-note {
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
 }
 
 /* The kit's filled tone rules bind all four semantic fills to the unrelated
@@ -4476,26 +4474,6 @@ button.tool-call__line:hover {
   background: var(--k-panel-raised);
   color: var(--k-text);
   border-color: var(--k-active);
-}
-
-/* --error-secondary / --error-primary were never defined anywhere in the repo,
-   so this rule has never applied: the background fell back to transparent and
-   the text to `inherit`, and the badge that says a tool call was DENIED
-   rendered as ordinary body copy (station#1168). --error-bg / --error-text are
-   the tinted-error pair the rest of the app already uses for exactly this
-   shape, and they measure 4.66:1 light / 5.10:1 dark composited. */
-.tool-call__status-badge--error {
-  background: var(--error-bg);
-  color: var(--error-text);
-}
-
-/* archive#3091: a policy-denied call is Station's OWN gate firing, not a
-   user's decision (--error, above) — the warning palette keeps the two
-   visually distinct at a glance, matching --warning-bg / --warning-text's
-   existing use elsewhere in this file. */
-.tool-call__status-badge--warning {
-  background: var(--warning-bg);
-  color: var(--warning-text);
 }
 
 .tool-call__meta {

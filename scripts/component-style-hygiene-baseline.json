@@ -108,20 +108,16 @@
     },
     "src-ui/src/components/AgentReadinessCell.css": {
       "legacy-token:--space-3": 1,
-      "legacy-token:--space-2": 3,
+      "legacy-token:--space-2": 1,
       "legacy-token:--space-4": 1,
       "legacy-token:--border-primary": 1,
       "legacy-token:--radius-sm": 1,
       "legacy-token:--bg-secondary": 1,
       "legacy-token:--text-primary": 1,
       "legacy-token:--text-base": 1,
-      "legacy-token:--accent-primary": 2,
-      "legacy-token:--warning-bg": 1,
-      "legacy-token:--warning-border": 1,
-      "legacy-token:--warning-text": 1
+      "legacy-token:--accent-primary": 2
     },
     "src-ui/src/components/AgentReadinessCell.tsx": {
-      "state-badge:StatusBadge": 1,
       "bespoke-action:{className ?? 'agent-readiness__action'}": 2
     },
     "src-ui/src/components/Checkbox.css": {
@@ -243,9 +239,6 @@
     },
     "src-ui/src/components/LazyBoundary.tsx": {
       "alert-with-action:div": 1
-    },
-    "src-ui/src/components/ManagedEngineNotice.tsx": {
-      "state-badge:Badge": 3
     },
     "src-ui/src/components/PageCallout.css": {
       "legacy-token:--space-3": 1,
@@ -1679,9 +1672,9 @@
       "legacy-token:--font-sans": 4,
       "legacy-token:--text-on-accent": 3,
       "legacy-token:--bg-hover": 1,
-      "legacy-token:--success-bg": 2,
-      "legacy-token:--success-border": 2,
-      "legacy-token:--success-text": 3,
+      "legacy-token:--success-bg": 1,
+      "legacy-token:--success-border": 1,
+      "legacy-token:--success-text": 2,
       "legacy-token:--warning-text": 3,
       "legacy-token:--error-bg": 1,
       "legacy-token:--error-border": 1,
@@ -2111,8 +2104,7 @@
       "legacy-token:--text-primary": 1
     },
     "src-ui/src/views/settings/StationRoutesSection.tsx": {
-      "retired-button:variant=\"link\"": 5,
-      "state-badge:Badge": 2
+      "retired-button:variant=\"link\"": 5
     },
     "src-ui/src/views/settings/TelemetryDelivery.tsx": {
       "alert-with-action:p": 1

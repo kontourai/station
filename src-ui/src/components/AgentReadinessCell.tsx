@@ -1,8 +1,8 @@
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
-import { StatusBadge } from '@kontourai/ui/react';
 import type { AgentData } from '../contexts/AgentsContext';
 import { agentRunnability } from './agent-runnability';
 import { hostActionCopy } from './host-action/host-action-copy';
+import { StatusChip } from './StatusChip';
 import './AgentReadinessCell.css';
 
 /**
@@ -188,11 +188,9 @@ export function AgentReadinessCell({
   // to the name's full width (caught by eye in this lane's 1440 capture), so
   // the cell renders the compact variant — one rule, both hosts.
   const status = (
-    <StatusBadge
-      status={state.label}
-      tone={state.tone}
-      className="agent-readiness__status"
-    />
+    <StatusChip tone={state.tone} className="agent-readiness__status">
+      {state.label}
+    </StatusChip>
   );
   // The trailing clause is empty on the host and for every verb whose repair
   // is not the host's engine setup, so the accessible name is unchanged there.
