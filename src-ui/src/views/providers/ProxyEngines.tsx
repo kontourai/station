@@ -49,8 +49,6 @@ type Formats = Record<ProviderApiFormat, ProviderFormatAnswer>;
 function answerChip(
   answer: ProviderFormatAnswer | undefined,
   state: {
-    /** An ask is running for this provider. */
-    asking: boolean;
     /** The last ask did not give an answer. */
     couldNotAsk: boolean;
     /** The provider cannot be asked (a keyless address, or one that failed). */
@@ -63,7 +61,6 @@ function answerChip(
     return <StatusChip tone="neutral">Doesn't answer</StatusChip>;
   if (answer === 'unknown')
     return <StatusChip tone="caution">Couldn't confirm</StatusChip>;
-  if (state.asking) return <StatusChip tone="neutral">Checking…</StatusChip>;
   if (state.couldNotAsk)
     return <StatusChip tone="caution">Couldn't check</StatusChip>;
   return state.askable ? (
@@ -98,15 +95,12 @@ export function ProxyEngineRows({
   provider,
   engines,
   formats,
-  asking = false,
   couldNotAsk = false,
 }: {
   provider: ProviderConnection;
   engines: readonly AgentConnectionView[];
   /** The answers to show in place of the provider's stored ones. */
   formats?: Formats;
-  /** An ask for this provider is running. */
-  asking?: boolean;
   /** The last ask for this provider did not give an answer. */
   couldNotAsk?: boolean;
 }) {
@@ -178,7 +172,7 @@ export function ProxyEngineRows({
               inUse ? (
                 <StatusChip tone="neutral">In use</StatusChip>
               ) : (
-                answerChip(answer, { asking, couldNotAsk, askable })
+                answerChip(answer, { couldNotAsk, askable })
               )
             }
             control={
@@ -265,7 +259,6 @@ export function ProxyEngines({
           title="Station"
           description={needsWords('openai-chat', stationFormat, checkedAt)}
           status={answerChip(stationFormat, {
-            asking,
             couldNotAsk: failure !== undefined,
             askable: hasKey && !failing,
           })}
@@ -284,7 +277,6 @@ export function ProxyEngines({
         <ProxyEngineRows
           provider={provider}
           engines={engines}
-          asking={asking}
           couldNotAsk={failure !== undefined}
         />
       </PageGroupList>

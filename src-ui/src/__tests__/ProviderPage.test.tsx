@@ -922,7 +922,7 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     ).toBeTruthy();
   });
 
-  test('D2: pressing Check asks that proxy once, and the pill reads Checking… until it answers', async () => {
+  test('D2: pressing Check asks that proxy once, and the button, not a new sentence, shows the wait', async () => {
     state.engines = [claude()];
     let release: (value: unknown) => void = () => {};
     checkFormats.mockReturnValue(new Promise((resolve) => (release = resolve)));
@@ -934,10 +934,20 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
 
     expect(checkFormats).toHaveBeenCalledTimes(1);
     expect(checkFormats).toHaveBeenCalledWith('cliproxy');
-    expect(within(row('Claude Code')).getByText('Checking…')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(row('Station')).getByRole('button', { name: 'Check' }),
+      ).toHaveProperty('disabled', true),
+    );
+    // The pill keeps saying what is true until there is an answer.
+    expect(
+      within(row('Claude Code')).getByText('Not checked yet'),
+    ).toBeTruthy();
     release({ formats: {}, checkedAt: 'now' });
     await waitFor(() =>
-      expect(within(row('Claude Code')).queryByText('Checking…')).toBeNull(),
+      expect(
+        within(row('Station')).getByRole('button', { name: 'Check' }),
+      ).toHaveProperty('disabled', false),
     );
   });
 
