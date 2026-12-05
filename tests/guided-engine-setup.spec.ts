@@ -242,8 +242,13 @@ for (const width of [390, 1440]) {
       await expect(title).toHaveCount(1);
       await expect(title).toContainText('Google Antigravity');
       await expect(title.locator('.status-pill')).toBeVisible();
-      // The way back is the eyebrow, at both widths, and the engine is listed.
-      await page.getByRole('link', { name: 'Engines', exact: true }).click();
+      // The way back is the page's own eyebrow, at both widths, and the engine
+      // is listed. At 1440 the toolbar's breadcrumb carries an Engines link
+      // too, so the link is the one inside the page.
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: 'Engines', exact: true })
+        .click();
       await expect(page).toHaveURL(/\/customize\/engines$/);
       await expect(
         page.getByText('Google Antigravity', { exact: true }).first(),
