@@ -509,6 +509,19 @@ function classSelectorPattern(selector: string): string {
 }
 
 /**
+ * Quoted strings in stylesheet text: an attribute selector's value
+ * (`[data-x=".achievements-count"]`), a `content` string or a url. A class
+ * name inside one is not the class, so the guards match against the text with
+ * each string emptied. The source is handed to code that runs in the page.
+ */
+const QUOTED_STRINGS = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+
+/** Stylesheet text with every quoted string emptied. */
+function withoutQuotedStrings(css: string): string {
+  return css.replace(QUOTED_STRINGS, '""');
+}
+
+/**
  * Inject the built CSS chunk whose name starts with `baseName`, resolved from
  * the entry bundle's own preload table so the hash never has to be guessed.
  */
@@ -518,8 +531,9 @@ async function loadStyleChunk(
   probeClass: string,
 ) {
   const url = await page.evaluate(
-    async ({ name, selector, pattern }) => {
-      const hasSelector = (css: string) => new RegExp(pattern).test(css);
+    async ({ name, selector, pattern, quoted }) => {
+      const hasSelector = (css: string) =>
+        new RegExp(pattern).test(css.replace(new RegExp(quoted, 'g'), '""'));
       // The boot module (`index-*.js`) only imports the app; the preload table
       // that names every lazy stylesheet lives in the `main-*.js` chunk it
       // imports. Reading the boot module found one stylesheet and no chunk
@@ -613,6 +627,7 @@ async function loadStyleChunk(
       name: baseName,
       selector: probeClass,
       pattern: classSelectorPattern(probeClass),
+      quoted: QUOTED_STRINGS.source,
     },
   );
   await page.addStyleTag({ url });
@@ -632,13 +647,17 @@ async function waitForStyleRule(
   await expect
     .poll(
       () =>
-        page.evaluate((pattern) => {
+        page.evaluate(({ pattern, quoted }) => {
           const token = new RegExp(pattern);
+          const unquoted = (text: string) =>
+            text.replace(new RegExp(quoted, 'g'), '""');
           const has = (rules: CSSRuleList): boolean =>
             [...rules].some(
               (rule) =>
                 ('selectorText' in rule &&
-                  token.test(String((rule as CSSStyleRule).selectorText))) ||
+                  token.test(
+                    unquoted(String((rule as CSSStyleRule).selectorText)),
+                  )) ||
                 ('cssRules' in rule && has((rule as CSSGroupingRule).cssRules)),
             );
           return [...document.styleSheets].some((sheet) => {
@@ -648,7 +667,10 @@ async function waitForStyleRule(
               return false;
             }
           });
-        }, classTokenPattern(probeClass)),
+        }, {
+          pattern: classTokenPattern(probeClass),
+          quoted: QUOTED_STRINGS.source,
+        }),
       {
         message: `the shipped stylesheet with .${probeClass} never loaded — these probes would measure nothing`,
         timeout,
@@ -660,7 +682,9 @@ async function waitForStyleRule(
 test.describe('the shipped-stylesheet guards need the exact class', () => {
   test('the class pattern accepts the class as a selector token and nothing longer', () => {
     const matches = (css: string) =>
-      new RegExp(classSelectorPattern('achievements-count')).test(css);
+      new RegExp(classSelectorPattern('achievements-count')).test(
+        withoutQuotedStrings(css),
+      );
     expect(matches('.achievements-count{color:red}')).toBe(true);
     expect(matches('.profile .achievements-count:hover,.x{color:red}')).toBe(
       true,
@@ -670,6 +694,30 @@ test.describe('the shipped-stylesheet guards need the exact class', () => {
     expect(matches('.removed-achievements-count{color:red}')).toBe(false);
     expect(matches('.achievements-counter{color:red}')).toBe(false);
     expect(matches('.x{background:url(.achievements-count)}')).toBe(false);
+  });
+
+  test('a class name inside a quoted attribute value is not the class (the control)', () => {
+    const pattern = classSelectorPattern('achievements-count');
+    const matches = (css: string) =>
+      new RegExp(pattern).test(withoutQuotedStrings(css));
+    // The attribute value spells the class; the rule is for something else.
+    expect(matches('[data-x=".achievements-count"]{color:red}')).toBe(false);
+    expect(matches("[data-x='.achievements-count'] .other{color:red}")).toBe(
+      false,
+    );
+    expect(matches('.x::before{content:".achievements-count"}')).toBe(false);
+    // A real class beside a quoted one still counts, and an escaped quote does
+    // not end the string early.
+    expect(
+      matches('[data-x=".achievements-count"] .achievements-count{color:red}'),
+    ).toBe(true);
+    expect(matches('[data-x="a\\".achievements-count"]{color:red}')).toBe(
+      false,
+    );
+    // Without the stripping the same quoted value counts: the control.
+    expect(
+      new RegExp(pattern).test('[data-x=".achievements-count"]{color:red}'),
+    ).toBe(true);
   });
 
   test('the monitoring wait refuses a sheet that only has a longer class', async ({
