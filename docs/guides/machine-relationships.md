@@ -140,7 +140,7 @@ use `coding:exec`, `approval:full-access`, `access:approve`, `access:devices` an
 back to Admin restores it. Moving a person to Member re-authenticates their
 devices' live terminal and voice connections and takes back any full access
 they had given, as removing the scope does. The operator changes a group
-on the People page (Settings, then Devices) or with
+under **People** on the Station page (open it from **Settings → Devices**) or with
 `PUT /api/pairing/people/:principalId/group`; there is no CLI command for it
 yet. When a Member's device asks for full access, the refusal says the group
 is what stops it and points the operator at People, adding the device's own
