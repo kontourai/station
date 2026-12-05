@@ -1122,16 +1122,19 @@ catalogue sets them, and only engine-scoped names; they never carry
 credentials. A custom connection running the same program, even by full path,
 gets the same settings.
 
-Add engine opens a focused page with a searchable catalogue: saved engines that are **Not connected yet**, the native apps
-Station supports, the built-in command engines (**Found, not connected** or
-**Not installed**), and a custom command. Search by name or command (for example, **Antigravity** or `agy`).
-Setup stays on this page; **Done** returns to Engines with the new engine selected.
+Add an engine opens a focused page with one search field and these groups: saved engines that are **Not connected yet**;
+**Found on this computer**, the engines Station detected, each one click from **Add** (the engine's own page opens
+once it is added); **Install one**, six engines Station can install, with **Show N more** for the rest and, folded in
+with them, **From the public registry** (the count says how many of them cannot run here, and each says why);
+and **Your own**, a custom command. Search by name or command (for example, **Antigravity** or `agy`).
+A line at the foot names the engines already added. Setup stays on this page; **Done** returns to Engines with the new engine selected.
 A deep link to one entry (`/customize/engines/new/<id>`, or `custom`)
 opens on that entry's first step.
 
-1. Choose an engine. An engine that is **Not installed** offers only its
+1. Choose an engine to install. An engine that is **Not installed** offers only its
    install command and **Check again**; it can be connected once Station finds
-   it, or through the custom option.
+   it, or through the custom option. A public registry listing is reviewed
+   first: Station shows exactly what it would run.
 2. Confirm a new catalogue engine with **Connect** (or **Add** for a native
    app) after reviewing what connecting changes. Choosing a saved engine that
    is **Not connected yet** starts its retry directly. For custom setup, enter
@@ -1154,9 +1157,12 @@ opens on that entry's first step.
    New chat uses the dock's current Project, or no Project when none is open.
    Choose **Done** to finish without opening a chat.
 
-A configured command-backed engine that is not ready offers **Retry check** on its
-engine page, except one the managed policy refuses (**Not allowed**), which has
-no repair; a Ready engine offers **Check connection** instead.
+An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
+It has two columns: Runs through, the account in use with every limit it reports, the sign-in and install steps,
+**About**, **Activity** and **Advanced** on the left; **Details** and what happens when an account runs out on the right.
+A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
+policy refuses (**Not allowed**), which has no repair; a Ready engine offers **Check connection** there instead, which
+asks first because it sends one short message. Its answer is one line at the top of the page.
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
 yet**, and its page offers **Retry check**, **Remove**, and, for a custom

@@ -147,7 +147,7 @@ On a phone: Selects stack and the feature list is one column.
 2. **A warning that the change affects every Claude Code chat.** This is the existing behaviour of the apply action. _(copy; slice 2.9)_
 3. **The in-use account's limits.** The existing account overview, moved up. _(layout; slice 2.9)_
 4. **An "About Claude Code · 5 of 6 features · 2 safety notes" disclosure with a feature checklist and two plain safety sentences.** The content comes from Station's own capability summary. Recovery and durability stay one click deeper. _(layout; slice 2.9)_
-5. **A details aside: version, sign-in owner, models, last check, and where it is the default.** _(layout; slice 2.9)_
+5. **A details aside: version, sign-in owner, models, last check, and where it is the default.** _(layout; slice 2.9)_ Amended while building: Version shows where the engine reports one (an engine added from the public registry, while its saved connection still matches the listing). Claude Code and Codex do not report a version to Station yet. Default for shows New chats; project defaults come later.
 6. **No list of which agent new chats start on is shown on the engine page.** The owner decided against it. _(unclassified; slice 2.9)_
 
 ### `customize-12b` Engine route picker
@@ -156,10 +156,12 @@ On a phone: Selects stack and the feature list is one column.
 
 ### `customize-13` Add engine
 
-1. **"Found on this Mac" comes first, with one-click Add.** There is nothing to install. _(layout; slice 2.16)_
+1. **"Found on this computer" comes first, with one-click Add.** There is nothing to install. _(layout; slice 2.16)_ Amended while building: 'this computer', because the machine Station runs on may not be a Mac. A public registry listing is never a one-click add, because Station shows exactly what it runs and the person confirms first.
 2. **"Install one": Station runs the official install command after you confirm, and shows its output.** Where no host terminal is available, the copyable command is the fallback. Six engines are shown, with "Show 9 more · 4 can't run here, each with the reason". Today the catalogue is 6000px long. _(layout; slice 2.16)_
 3. **Custom engine is one card, not a section.** _(layout; slice 2.16)_
 4. **The flow stays inside the Customize page.** Today the add flow drops the tab rail. _(layout; slice 2.16)_
+
+Amended while building: the found, install and custom groups are lists in the same rows as Add provider, not a card grid, so the two add flows read as one. The title is 'Add an engine', like 'Add a provider'. The public registry's listings sit behind "Show N more", in their own sub-group, and never among the six.
 
 ### `customize-14` Knowledge
 
