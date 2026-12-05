@@ -164,7 +164,7 @@ list never loads, whatever is pasted.
   `PairedDevicesPanel.tsx:271-291`.
 - Mounted from `packages/connect/src/react/ConnectionManagerModalContent.tsx:1202-1217`.
   `allowManualCredentials` is false on desktop
-  (`src-ui/src/components/OnboardingGate.tsx:857`, `GuidedConnect.tsx:214`).
+  (`src-ui/src/components/OnboardingGate.tsx:857`, `GuidedConnect.tsx:242`).
 
 ### Existing building blocks
 
