@@ -807,6 +807,27 @@ const VERBS: Record<string, VerbSpec> = {
       'Needs the Session reads from the station CLI Feature Preview.',
     ],
   },
+  milestones: {
+    group: 'Core Workspace',
+    summary: 'Follow turns that ended and chats that need you, across chats',
+    targets: true,
+    usage: [
+      'station milestones [--follow] [--project=<slug>] [--after=<cursor>] [--limit=<n>] [--json]',
+    ],
+    detail: [
+      'One line per milestone in every chat you may read: a turn finished or',
+      'failed, a chat needs a person, pull request feedback is waiting, a',
+      'scheduled run settled. Ids and times only; station sessions digest',
+      'says what happened.',
+      '  --follow          stay connected and print each one as it happens',
+      '  --project=<slug>  only chats in one Project you may view',
+      '  --after=<cursor>  continue from the cursor an earlier run printed',
+      'The feed is short and kept in memory: "Missed milestones" means Station',
+      'restarted or the feed moved past your cursor.',
+      'Needs the Milestone feed Feature Preview (Settings → Advanced →',
+      'Feature previews). --follow ends with Ctrl-C (exit 130).',
+    ],
+  },
   board: {
     group: 'Core Workspace',
     summary: 'Read or arrange widgets on a Session or Task Board',

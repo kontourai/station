@@ -580,6 +580,9 @@
       "exempt": "local-host",
       "reason": "Downloads/inspects transcription binaries for this host."
     },
+    "milestones": {
+      "tools": ["list_milestones"]
+    },
     "monitoring events": {
       "tools": ["read_monitoring_events"]
     },
@@ -1522,6 +1525,10 @@
     },
     "list_active_work": {
       "cli": ["activity"]
+    },
+    "list_milestones": {
+      "cli": ["milestones"],
+      "note": "The same feed; the CLI can also stream it (--follow), the tool holds one call open (waitSeconds)."
     },
     "list_agents": {
       "cli": ["agents list"],
