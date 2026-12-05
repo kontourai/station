@@ -451,7 +451,7 @@ describe('GuidedConnect', () => {
         screen.queryByRole('button', { name: /No code\? Ask for access/ }),
       ).toBeNull();
       const link = screen.getByRole('link', {
-        name: /No code\? Ask from the Station’s own address/,
+        name: /Ask from the Station’s own address/,
       });
       expect(link.getAttribute('href')).toBe(
         'https://studio.example.test:8443',

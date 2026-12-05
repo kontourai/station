@@ -253,9 +253,8 @@ export function GuidedConnect({
             {askElsewhere && typedOrigin ? (
               <a className="guided-connect__row" href={typedOrigin}>
                 <span>
-                  <strong>No code? Ask from the Station’s own address</strong>
+                  <strong>Ask from the Station’s own address</strong>
                   <small>
-                    The Station takes access requests only from its own address.
                     Open {stationAddressForDisplay(typedOrigin)} and ask there,
                     or use a code.
                   </small>

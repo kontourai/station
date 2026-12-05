@@ -178,18 +178,18 @@
 }
 /* The quieter rows read below the card's own 15px heading. */
 .guided-connect__row strong {
-  font-size: 15px;
+  font-size: var(--st-heading);
   font-weight: 600;
 }
 .guided-connect__row small {
   color: var(--k-text-muted);
-  font-size: 13px;
+  font-size: var(--st-body);
   line-height: 1.4;
 }
 .guided-connect__row-mark {
+  /* The glyph is 1em: it takes the row's own 16px, the same for every mark. */
   flex: none;
   color: var(--k-text-muted);
-  font-size: 16px;
 }
 
 .guided-connect__tour {
