@@ -899,6 +899,23 @@ export function scanDashedEmptyFrames(files, readFile) {
   );
 }
 
+/**
+ * Splits dashed-frame findings into the ones not on the exception list (each
+ * is a failure) and the exceptions that no longer match anything (each is
+ * stale and must be removed). An exception names a file AND a selector, so a
+ * frame removed in one place and added in another does not pass at the same
+ * count.
+ */
+export function classifyDashedEmptyFrames(findings, exceptions) {
+  const key = (file, selector) => `${file}\u0000${selector}`;
+  const allowed = new Set(exceptions.map((e) => key(e.file, e.selector)));
+  const seen = new Set(findings.map((f) => key(f.file, f.snippet)));
+  return {
+    unlisted: findings.filter((f) => !allowed.has(key(f.file, f.snippet))),
+    stale: exceptions.filter((e) => !seen.has(key(e.file, e.selector))),
+  };
+}
+
 export function listTrackedCssFiles() {
   return SCAN_ROOTS.flatMap((root) => listTrackedFilesUnder(root, ['.css']));
 }
@@ -1192,12 +1209,23 @@ function main() {
   }
 
   // --- Check 8: dashed frames on empty states ---
-  if (dashedEmptyFindings.length > baseline.dashedEmptyFrameCeiling) {
+  const dashed = classifyDashedEmptyFrames(
+    dashedEmptyFindings,
+    baseline.dashedEmptyFrameExceptions,
+  );
+  if (dashed.stale.length > 0) {
     failed = true;
     console.error(
-      `\nFAIL: ${dashedEmptyFindings.length} dashed empty-state frame(s) exceed the recorded ceiling ${baseline.dashedEmptyFrameCeiling}:\n`,
+      `\nFAIL: ${dashed.stale.length} dashed-frame exception(s) no longer match a frame (stale); remove them from dashedEmptyFrameExceptions:\n`,
     );
-    for (const finding of dashedEmptyFindings) {
+    for (const e of dashed.stale) console.error(`  ${e.file} ${e.selector}`);
+  }
+  if (dashed.unlisted.length > 0) {
+    failed = true;
+    console.error(
+      `\nFAIL: ${dashed.unlisted.length} dashed empty-state frame(s) are not on the exception list (dashedEmptyFrameExceptions in scripts/state-primitives-baseline.json):\n`,
+    );
+    for (const finding of dashed.unlisted) {
       console.error(`  ${finding.file}:${finding.line}: ${finding.snippet}`);
     }
     console.error(
@@ -1207,7 +1235,7 @@ function main() {
     );
   } else {
     console.log(
-      `OK: dashed empty-state frame count ${dashedEmptyFindings.length} <= ceiling ${baseline.dashedEmptyFrameCeiling}.`,
+      `OK: ${dashedEmptyFindings.length} dashed empty-state frame(s), all on the exception list.`,
     );
   }
 

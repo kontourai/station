@@ -1,5 +1,6 @@
 import { Empty, Skeleton } from '@kontourai/ui/react';
 import React, { type ReactNode, useEffect, useState } from 'react';
+import { ActionControl } from './ActionControl';
 import './AutoSelectModal.css';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
 import { useResponsiveVisualViewport } from './useResponsiveVisualViewport';
@@ -155,11 +156,31 @@ export function AutoSelectModal<T = any>({
               ))}
             </div>
           ) : filteredItems.length === 0 ? (
-            // The caller's message, in the kit's own empty state: a search
-            // with no matches and a source with nothing in it read alike, so
-            // the one prop still names which.
+            // Two different facts. A source with nothing in it keeps the
+            // caller's own message; a search that matched nothing in a source
+            // that has items says so and offers the way back.
             <div role="status">
-              <Empty variant="compact" label={emptyMessage} />
+              {items.length > 0 && search.trim() ? (
+                <Empty
+                  variant="compact"
+                  label="Nothing matches this search"
+                  action={
+                    <ActionControl
+                      variant="ghost"
+                      tone="link"
+                      size="sm"
+                      onClick={() => {
+                        setSearch('');
+                        setSelectedIndex(0);
+                      }}
+                    >
+                      Clear search
+                    </ActionControl>
+                  }
+                />
+              ) : (
+                <Empty variant="compact" label={emptyMessage} />
+              )}
             </div>
           ) : (
             filteredItems.map((item, idx) => (

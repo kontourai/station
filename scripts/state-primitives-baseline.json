@@ -9,5 +9,10 @@
   "unguardedEmptyCeiling": 0,
   "bespokeButtonCeiling": 108,
   "modalFamilyCeiling": 14,
-  "dashedEmptyFrameCeiling": 1
+  "dashedEmptyFrameExceptions": [
+    {
+      "file": "src-ui/src/views/ProjectPage.css",
+      "selector": ".project-page__empty-card"
+    }
+  ]
 }

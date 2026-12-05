@@ -4,6 +4,7 @@ import {
   ALREADY_CANONICAL_EXCLUSIONS,
   applyPreShellLoadingExclusions,
   blankComments,
+  classifyDashedEmptyFrames,
   collectModalFamilies,
   fileHasLiveEmptyClass,
   fileRendersUnguardedEmpty,
@@ -676,6 +677,45 @@ describe('state-primitives-ratchet', () => {
       // hatch, so taking it has to cost a deliberate, reviewable test edit.
       expect(S4_DEFERRED_EXCLUSIONS).toEqual([]);
     });
+  });
+});
+
+describe('dashed empty-state frame exceptions', () => {
+  const exception = {
+    file: 'src-ui/src/views/ProjectPage.css',
+    selector: '.project-page__empty-card',
+  };
+  const frame = (file: string, snippet: string) => ({ file, line: 1, snippet });
+
+  it('passes when only the pinned frame exists', () => {
+    const r = classifyDashedEmptyFrames(
+      [frame(exception.file, exception.selector)],
+      [exception],
+    );
+    expect(r).toEqual({ unlisted: [], stale: [] });
+  });
+
+  it('a new dashed frame elsewhere fails even when the old one is gone', () => {
+    const r = classifyDashedEmptyFrames(
+      [frame('src-ui/src/views/Other.css', '.other__empty')],
+      [exception],
+    );
+    expect(r.unlisted.map((f) => f.snippet)).toEqual(['.other__empty']);
+    // The exception no longer matches anything, so it must be removed too.
+    expect(r.stale).toEqual([exception]);
+  });
+
+  it('a second frame in the pinned file but another selector is not covered', () => {
+    const r = classifyDashedEmptyFrames(
+      [
+        frame(exception.file, exception.selector),
+        frame(exception.file, '.project-page__another-empty'),
+      ],
+      [exception],
+    );
+    expect(r.unlisted.map((f) => f.snippet)).toEqual([
+      '.project-page__another-empty',
+    ]);
   });
 });
 

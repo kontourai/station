@@ -228,7 +228,7 @@ describe('ConversationHistory', () => {
     pagingState.loadMoreError = true;
     rerender(<ConversationHistory {...props} />);
     expect(screen.getByRole('alert').textContent).toBe(
-      "Couldn't load older messages. Try again.",
+      'Could not load older messages. Try again.',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(loadMore).toHaveBeenCalled();

@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 const subscribe = (listener: () => void) => onlineManager.subscribe(listener);
 
@@ -16,6 +16,21 @@ const online = () =>
  */
 export function useOnline(): boolean {
   return useSyncExternalStore(subscribe, online, () => true);
+}
+
+/**
+ * Runs `callback` when the connection comes back, if `active` was true while
+ * it was down: a list that showed only "Offline" asks again the moment it can,
+ * instead of waiting for the reader to notice.
+ */
+export function useOnReconnect(callback: () => void, active: boolean) {
+  const online = useOnline();
+  const previous = useRef({ online, active });
+  useEffect(() => {
+    if (online && !previous.current.online && previous.current.active)
+      callback();
+    previous.current = { online, active };
+  });
 }
 
 /** The same answer, read once outside a render. */

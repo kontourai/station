@@ -9,10 +9,14 @@
  * covered here against the real `ProjectSidebar` composition (mirrors
  * `ProjectSidebarReturnFocus.test.tsx`'s mock shape).
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,onlineManager, 
+  QueryClient,
+  QueryClientProvider
+} from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { openChatsStore } from '../contexts/open-chats-store';
 
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
@@ -88,6 +92,8 @@ const {
     errorUpdatedAt: 0,
     dataUpdatedAt: 0,
     held: false,
+    /** A confirmed answer that listed no projects. */
+    confirmedEmpty: false,
     refetch: vi.fn(async () => undefined),
   },
   chats: {} as Record<string, unknown>,
@@ -111,7 +117,11 @@ const {
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects, isLoading: false }),
   useProjectsRead: () => ({
-    data: projectsRead.held ? projects : undefined,
+    data: projectsRead.confirmedEmpty
+      ? []
+      : projectsRead.held
+        ? projects
+        : undefined,
     error: projectsRead.error,
     errorUpdatedAt: projectsRead.errorUpdatedAt,
     dataUpdatedAt: projectsRead.dataUpdatedAt,
@@ -315,6 +325,7 @@ function resetState() {
   projectsRead.errorUpdatedAt = 0;
   projectsRead.dataUpdatedAt = 0;
   projectsRead.held = false;
+  projectsRead.confirmedEmpty = false;
   projectsRead.refetch.mockClear();
   navigate.mockClear();
   setProject.mockClear();
@@ -491,6 +502,95 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     expect(note.textContent).toContain('From 4:52');
     fireEvent.click(within(note).getByRole('button', { name: 'Refresh' }));
     expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  // Retry is offered only when describeStationFailure says it can help: a
+  // refusal that needs a sign-in is shown, with no button, in every form.
+  const refusal = Object.assign(new Error('Forbidden'), {
+    status: 403,
+    stationEnvelope: true,
+  });
+
+  test('a refusal shows no Retry in the expanded sidebar', () => {
+    resetState();
+    projectsRead.error = refusal;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText("Couldn't load projects")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
+
+  test('a refusal shows no Retry in the collapsed rail either, only the mark', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    projectsRead.error = refusal;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+    expect(screen.getByRole('img', { name: "Couldn't load projects" })).toBeTruthy();
+  });
+
+  test('the rail keeps its Retry for a failure Retry can fix', () => {
+    resetState();
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+    expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('held rows under a refusal keep their age and offer no Refresh', () => {
+    resetState();
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    projectsRead.held = true;
+    projectsRead.error = refusal;
+    projectsRead.errorUpdatedAt = 2;
+    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText(/^From 4:52/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('a confirmed zero-Projects answer is one shared empty row', () => {
+    resetState();
+    projectsRead.confirmedEmpty = true;
+    renderSidebar(<ProjectSidebar />);
+    expect(document.querySelector('.sidebar__body .empty')?.textContent).toContain(
+      'Nothing here yet',
+    );
+  });
+
+  test('a read that has not answered is not an empty row', () => {
+    resetState();
+    renderSidebar(<ProjectSidebar />);
+    expect(document.querySelector('.sidebar__body .empty')).toBeNull();
+  });
+
+  describe('offline with nothing held', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    test('Projects shows one Offline note: no blank section, no skeleton, no action', () => {
+      resetState();
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+      renderSidebar(<ProjectSidebar />);
+      const note = screen.getByText('Offline').closest('[role="status"]');
+      expect(note).not.toBeNull();
+      expect(within(note as HTMLElement).queryByRole('button')).toBeNull();
+      expect(document.querySelector('.skeleton-list')).toBeNull();
+    });
+
+    test('and asks again when the connection returns', async () => {
+      resetState();
+      const online = vi.spyOn(window.navigator, 'onLine', 'get');
+      online.mockReturnValue(false);
+      renderSidebar(<ProjectSidebar />);
+      expect(projectsRead.refetch).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      act(() => onlineManager.setOnline(false));
+      act(() => onlineManager.setOnline(true));
+      expect(projectsRead.refetch).toHaveBeenCalled();
+    });
   });
 
   test('a list that loaded says nothing about a failure', () => {

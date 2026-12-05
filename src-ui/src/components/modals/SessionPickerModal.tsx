@@ -80,7 +80,7 @@ export function SessionPickerModal({
       // refetches on that remount, not a fabricated "try again."
       emptyMessage={
         inventoryQuery.isError
-          ? "Couldn't load conversations. Close and reopen to try again."
+          ? 'Could not load conversations. Close and reopen to try again.'
           : 'No conversations found'
       }
       onSelect={async (item) => {

@@ -216,7 +216,7 @@ import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneLayout';
-import { SkeletonBlock } from '../state';
+import { readFailureRetryable, SkeletonBlock } from '../state';
 import {
   ActiveWorkContextFrame,
   ActiveWorkModalBoundary,
@@ -921,8 +921,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inventory.dataUpdatedAt ?? 0,
     durableTasks.dataUpdatedAt ?? 0,
   );
+  // Retry is offered unless a read that failed names a refusal Retry cannot fix.
+  const inboxRetryable = [
+    inventory.error,
+    durableTasks.error,
+    remoteInboxSessions.error,
+  ].every((error) => error == null || readFailureRetryable(error));
   const inboxSync = useMemo(
     () => ({
+      retryable: inboxRetryable,
       failed: taskItemsFailed,
       pending: taskItemsPending,
       updating: inboxUpdating,
@@ -930,6 +937,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       heldSince: inboxHeldSince,
     }),
     [
+      inboxRetryable,
       inboxHeldSince,
       taskItemsFailed,
       taskItemsPending,
@@ -4957,6 +4965,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
                             heldSince: inboxHeldSince,
+                            retryable: inboxRetryable,
                             updating: inboxUpdating,
                             refresh: inboxSync.refresh,
                             agents,

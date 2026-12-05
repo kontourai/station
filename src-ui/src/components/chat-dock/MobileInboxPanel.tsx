@@ -22,7 +22,6 @@ import {
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
 import {
-  Empty,
   ErrorState,
   FilteredEmpty,
   HeldReadNote,
@@ -30,6 +29,7 @@ import {
 } from '../state';
 import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
+import { InboxEmpty } from './InboxEmpty';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { type InboxStatusFilter, MobileInboxTools } from './MobileInboxTools';
 
@@ -68,6 +68,7 @@ function MobileInboxPanelImpl({
   pending = false,
   loadError = false,
   heldSince,
+  retryable = true,
   updating,
   refresh,
 }: {
@@ -112,6 +113,8 @@ function MobileInboxPanelImpl({
   loadError?: boolean;
   /** When the held list last answered, for "From 4:52 PM". */
   heldSince?: number;
+  /** Whether Retry is an honest offer for the failure. */
+  retryable?: boolean;
   updating?: boolean;
   refresh?: ListRefresh;
 }) {
@@ -406,12 +409,13 @@ function MobileInboxPanelImpl({
       )}
       <div className="mobile-inbox__list" ref={listRef}>
         <ListRefreshPull surfaceRef={listRef} refresh={refresh} enabled={open}>
-          {showLoadError && !hasVisibleItems ? (
+          {online && showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
               title="Couldn't load chats"
-              onRetry={refresh && (() => void refresh.run(true))}
-              retryingLabel="Retrying…"
+              onRetry={
+                refresh && retryable ? () => void refresh.run(true) : undefined
+              }
               retrying={
                 refresh?.phase === 'refreshing' || Boolean(refresh?.recovering)
               }
@@ -432,23 +436,18 @@ function MobileInboxPanelImpl({
               onClear={() => setQuery('')}
             />
           ) : !hasVisibleItems ? (
-            <Empty
-              variant="compact"
-              label={
-                scope.effectiveValue === 'all' &&
-                statusFilter === 'All statuses'
-                  ? 'No chats yet.'
-                  : 'No work in this filter.'
+            <InboxEmpty
+              filtered={
+                scope.effectiveValue !== 'all' ||
+                statusFilter !== 'All statuses'
               }
-              description={
-                scope.effectiveValue === 'all' &&
-                statusFilter === 'All statuses'
-                  ? 'Start a chat with an agent.'
-                  : 'Choose All work to see other projects and Stations.'
-              }
+              onShowAll={() => {
+                scope.onChange('all');
+                setStatusFilter('All statuses');
+              }}
             />
           ) : null}
-          {(hasVisibleItems || !showLoadError) && (
+          {(hasVisibleItems || !showLoadError || !online) && (
             // The rows stay; this says how old they are, and "Offline" while
             // the connection is down. With no rows, a failure is the error
             // row above, so only the offline form shows here.
@@ -456,7 +455,9 @@ function MobileInboxPanelImpl({
               since={heldSince ?? 0}
               failed={hasVisibleItems && Boolean(showLoadError)}
               retrying={refresh?.phase === 'refreshing'}
-              onRefresh={refresh && (() => void refresh.run(true))}
+              onRefresh={
+                refresh && retryable ? () => void refresh.run(true) : undefined
+              }
             />
           )}
           <ReadStatusNote items={tasks} />

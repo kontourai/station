@@ -20,6 +20,7 @@ import {
   describeReadFailureDetail,
   Empty,
   ErrorState,
+  readFailureRetryable,
   SkeletonList,
 } from '../components/state';
 import { useApiBase } from '../contexts/ApiBaseContext';
@@ -363,7 +364,11 @@ export function NotificationsPage() {
         <ErrorState
           title="Couldn't load notifications"
           description={describeReadFailureDetail(loadError)}
-          onRetry={() => void inbox.retry()}
+          onRetry={
+            readFailureRetryable(loadError)
+              ? () => void inbox.retry()
+              : undefined
+          }
         />
         <RecentAppMessages />
       </div>

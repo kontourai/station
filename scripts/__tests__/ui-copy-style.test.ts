@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  baselineGrowth,
   FILLER,
   inspectUiCopyStyle,
   JARGON,
@@ -248,5 +249,28 @@ describe('one phrase per read state (CONSISTENCY K)', () => {
         `// Could not load the file\nconsole.error('Could not load the file');\nexport const A = () => null;`,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('rewriting the baseline', () => {
+  const previous = { 'a.tsx': { filler: 2 }, 'b.tsx': { 'em-dash': 1 } };
+
+  it('may tighten: fewer findings, or a file gone', () => {
+    expect(baselineGrowth({ 'a.tsx': { filler: 1 } }, previous)).toEqual([]);
+  });
+
+  it('refuses a count that grows', () => {
+    expect(baselineGrowth({ 'a.tsx': { filler: 3 } }, previous)).toEqual([
+      { file: 'a.tsx', key: 'filler', added: 1 },
+    ]);
+  });
+
+  it('refuses a new kind in a file, and a new file', () => {
+    expect(
+      baselineGrowth(
+        { 'a.tsx': { filler: 2, emoji: 1 }, 'c.tsx': { filler: 1 } },
+        previous,
+      ).map((g) => `${g.file}:${g.key}`),
+    ).toEqual(['a.tsx:emoji', 'c.tsx:filler']);
   });
 });

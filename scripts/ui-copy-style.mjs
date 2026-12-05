@@ -118,7 +118,7 @@ const EM_DASH = / — /;
 // The one phrase is "Couldn't load" (straight apostrophe); these are the
 // variants it replaces.
 const LOAD_VARIANT =
-  /\b(?:could not|unable to|failed to) load\b|\bcouldn\u2019t load\b/i;
+  /\b(?:could not|unable to|failed to) load\b|\bcouldn\u2019t load\b|\bcould not be loaded\b|\bcouldn(?:'|\u2019)t be loaded\b/i;
 const RETRY_FILLER = /\btry again in a moment\b/i;
 
 /** Style findings for one piece of copy, one per kind it matches. */
@@ -206,6 +206,15 @@ export function inspectUiCopyStyle(file, source) {
   return findings;
 }
 
+/**
+ * What a rewritten baseline would add over the one on disk: any per-file,
+ * per-kind count that grows, or a file that appears. `--update` may tighten a
+ * baseline; it may not quietly accept new findings.
+ */
+export function baselineGrowth(counts, previous) {
+  return compareUiCopy(counts, previous, 'UI copy style').added;
+}
+
 /** Per-file kind counts, plus the texts behind each count for messages. */
 export function uiCopyStyleInventory(root = process.cwd()) {
   const counts = {};
@@ -229,6 +238,17 @@ const truncate = (text, max = 120) =>
 function main() {
   const { counts, texts } = uiCopyStyleInventory();
   if (process.argv.includes('--update')) {
+    const previous = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')).files;
+    const growth = baselineGrowth(counts, previous);
+    if (growth.length > 0 && !process.argv.includes('--allow-growth')) {
+      for (const g of growth)
+        console.error(`${g.file}: ${g.key} (+${g.added})`);
+      console.error(
+        'Refusing to write a baseline that grows. Rewrite the copy, or pass --allow-growth for a deliberate, reviewed absorb.',
+      );
+      process.exitCode = 1;
+      return;
+    }
     const total = Object.values(counts)
       .flatMap((byKind) => Object.values(byKind))
       .reduce((sum, count) => sum + count, 0);

@@ -11,6 +11,19 @@ interface RetainableRead {
   fetchStatus: 'fetching' | 'paused' | 'idle';
 }
 
+/**
+ * Whether Retry is an honest offer for this failure: `describeStationFailure`
+ * decides, so every surface that offers Retry (a row, a rail button, a held
+ * list's Refresh, a page) asks here rather than offering it unconditionally.
+ */
+export function readFailureRetryable(
+  error: unknown,
+  connection?: StationConnection,
+): boolean {
+  const failure = describeStationFailure(error, connection);
+  return failure.recovery !== 'reconnect' && failure.retryable !== false;
+}
+
 export interface RetainedReadFailure {
   /** The failure to describe: the current one, or the last one while re-checking. */
   error: unknown;
@@ -77,8 +90,7 @@ export function useRetainedReadFailure(
       error,
       retrying,
       held,
-      retryable:
-        failure.recovery !== 'reconnect' && failure.retryable !== false,
+      retryable: readFailureRetryable(error, options.connection),
       detail: failure.unexplained ? undefined : failure.body,
     };
   };

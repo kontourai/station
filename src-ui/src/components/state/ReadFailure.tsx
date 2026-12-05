@@ -46,7 +46,8 @@ export function ReadFailure({
 /**
  * Rows that are held from an earlier answer, one line under their list:
  * "From 4:52 PM · Refresh", or "Offline · from 4:52 PM" while the connection
- * is down. The rows stay; this says how old they are and is the one place to
+ * is down ("Offline" alone when nothing was ever held, with no action: it asks
+ * again by itself when the connection returns). The rows stay; this says how old they are and is the one place to
  * ask again. `failed` is a refresh that was refused or errored, not one that is
  * merely pending.
  */
@@ -81,6 +82,7 @@ export function HeldReadNote({
       role="status"
     >
       <span className="held-read-note__time">{text}</span>
+      {online && onRefresh && <span aria-hidden="true">·</span>}
       {online && onRefresh && (
         <Button
           variant="ghost"

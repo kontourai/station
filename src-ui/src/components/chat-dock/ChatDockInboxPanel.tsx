@@ -14,7 +14,6 @@ import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import {
-  Empty,
   ErrorState,
   FilteredEmpty,
   HeldReadNote,
@@ -26,6 +25,7 @@ import {
   InboxGroupList,
   type InboxGroupListProps,
 } from './ChatDockInboxRows';
+import { InboxEmpty } from './InboxEmpty';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
   type InboxPanelControllerOptions,
@@ -62,6 +62,8 @@ export interface ChatDockInboxPanelProps {
     refresh?: ListRefresh;
     /** When the held list last answered (`dataUpdatedAt`), for "From 4:52 PM". */
     heldSince?: number;
+    /** Whether Retry is an honest offer for the failure (`readFailureRetryable`). */
+    retryable?: boolean;
   };
   /**
    * station#3309: mounted only to play its exit. The panel is still on screen,
@@ -207,14 +209,15 @@ function ChatDockInboxPanelImpl({
         )}
       </div>
       <div className="chat-dock-inbox__scroll">
-        {sync && (sync.failed || sync.refresh?.recovering) ? (
+        {sync && online && (sync.failed || sync.refresh?.recovering) ? (
           <ErrorState
             variant="compact"
             title="Couldn’t refresh the chats."
-            description={
-              hasAnyItems ? 'Showing the last known list.' : undefined
+            onRetry={
+              sync.refresh && sync.retryable !== false
+                ? () => sync.refresh?.run(true)
+                : undefined
             }
-            onRetry={sync.refresh && (() => sync.refresh?.run(true))}
             retryingLabel="Retrying…"
             retrying={
               sync.refresh?.phase === 'refreshing' ||
@@ -223,8 +226,9 @@ function ChatDockInboxPanelImpl({
           />
         ) : (
           sync && (
-            // Offline with nothing wrong yet: the list is the one this browser
-            // last saw, and the note says so ("Offline · from 4:52 PM").
+            // Offline takes precedence over an earlier failure: the list is the
+            // one this browser last saw, and the note says so ("Offline · from
+            // 4:52 PM"). Back online, a failure that is still there shows again.
             <HeldReadNote since={sync.heldSince ?? 0} />
           )
         )}
@@ -240,13 +244,9 @@ function ChatDockInboxPanelImpl({
           />
         ) : (
           !hasAnyItems && (
-            <Empty
-              variant="compact"
-              label={
-                scope.value === 'all'
-                  ? 'Nothing here yet.'
-                  : 'No work in this filter.'
-              }
+            <InboxEmpty
+              filtered={scope.effectiveValue !== 'all'}
+              onShowAll={() => scope.onChange('all')}
             />
           )
         )}

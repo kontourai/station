@@ -271,7 +271,7 @@ export function ConversationHistory({
         ) : loadMoreError ? (
           <>
             <p className="conversation-history__pagination-status" role="alert">
-              Couldn't load older messages. Try again.
+              Could not load older messages. Try again.
             </p>
             <Button
               className="conversation-history__load-more tap-target"

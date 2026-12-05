@@ -25,3 +25,10 @@
 .error-state .empty__action .button {
   white-space: nowrap;
 }
+
+/* Likewise the error state: no dashed kit frame in a host without Station's
+   state-family stylesheet. */
+.error-state .empty--compact,
+.error-state .empty--prominent {
+  border: 0;
+}

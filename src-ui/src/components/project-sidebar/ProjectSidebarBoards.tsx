@@ -12,6 +12,7 @@ import { nextBoardSlug } from '../../app-shell/board-slug';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { regionLabel } from '../../regions/region-model';
 import { Button } from '../Button';
@@ -201,6 +202,11 @@ export function ProjectSidebarBoards({
     { data: boards, error, errorUpdatedAt, fetchStatus },
     { held: true },
   );
+  // Offline with nothing held is neither empty nor loading: one "Offline" row
+  // that asks again when the connection returns.
+  const online = useOnline();
+  const offlineNothingHeld = !online && !Array.isArray(boards);
+  useOnReconnect(() => void refetch(), offlineNothingHeld);
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -568,10 +574,11 @@ export function ProjectSidebarBoards({
           Browse apps
         </Button>
       )}
-      {isPending && !failure && (
+      {offlineNothingHeld && !collapsed && <HeldReadNote since={0} />}
+      {online && isPending && !failure && (
         <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
       )}
-      {failure && visibleRows.length === 0 && (
+      {online && failure && visibleRows.length === 0 && (
         <ReadFailure
           thing="apps"
           failure={failure}
@@ -872,7 +879,7 @@ export function ProjectSidebarBoards({
           since={dataUpdatedAt}
           failed
           retrying={failure.retrying}
-          onRefresh={() => void refetch()}
+          onRefresh={failure.retryable ? () => void refetch() : undefined}
         />
       )}
       <button

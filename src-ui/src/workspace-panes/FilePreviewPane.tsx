@@ -1586,7 +1586,7 @@ export function FilePreviewPane({
         ) : (
           <div role="status">
             <Empty
-              variant="compact"
+              variant="prominent"
               label="Nothing to preview"
               description="Station has not produced a preview for this file."
             />

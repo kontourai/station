@@ -115,7 +115,7 @@ describe('SessionPickerModal', () => {
 
     expect(
       screen.getByText(
-        "Couldn't load conversations. Close and reopen to try again.",
+        'Could not load conversations. Close and reopen to try again.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText('No conversations found')).toBeNull();

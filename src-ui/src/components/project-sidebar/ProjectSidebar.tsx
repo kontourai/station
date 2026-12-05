@@ -33,6 +33,7 @@ import { useProjects, useProjectsRead } from '../../contexts/ProjectsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { useBranding } from '../../hooks/useBranding';
+import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
@@ -49,6 +50,7 @@ import { DisclosureToggle } from '../DisclosureToggle';
 import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import {
+  Empty,
   HeldReadNote,
   ReadFailure,
   SkeletonList,
@@ -112,6 +114,16 @@ function ProjectSidebarImpl() {
   // both, so the read's own outcome decides what the Projects section says.
   const projectsRead = useProjectsRead();
   const projectsFailure = useRetainedReadFailure(projectsRead, { held: true });
+  // Offline with nothing held is neither empty nor loading: one "Offline" row,
+  // which asks again as soon as the connection is back.
+  const online = useOnline();
+  const offlineNothingHeld = !online && projects.length === 0;
+  useOnReconnect(() => void projectsRead.refetch(), offlineNothingHeld);
+  const projectsConfirmedEmpty =
+    online &&
+    projects.length === 0 &&
+    projectsRead.data !== undefined &&
+    !projectsFailure;
   // The rows under this component are not memoized, so this subscription is
   // what decides whether they re-render: a whole-snapshot read re-rendered
   // every mounted row on every dock toggle, font-size write and
@@ -493,7 +505,13 @@ function ProjectSidebarImpl() {
                 </svg>
               </button>
             </div>
-            {isLoading && projects.length === 0 && !projectsFailure ? (
+            {offlineNothingHeld && !effectiveCollapsed ? (
+              <HeldReadNote since={0} />
+            ) : null}
+            {online &&
+            isLoading &&
+            projects.length === 0 &&
+            !projectsFailure ? (
               // Cold start: hold the list shape with pulsing rows instead of a
               // blank gap until projects resolve.
               <SkeletonList
@@ -502,21 +520,37 @@ function ProjectSidebarImpl() {
                 label="Loading projects"
               />
             ) : null}
-            {projectsFailure && projects.length === 0 ? (
+            {projectsConfirmedEmpty && !effectiveCollapsed ? (
+              <Empty variant="compact" label="Nothing here yet" />
+            ) : null}
+            {online && projectsFailure && projects.length === 0 ? (
               // One compact row, never a card: a 216px sidebar has no room
               // for one, and an empty-looking list would say there are none.
               effectiveCollapsed ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="sidebar__projects-failed-rail"
-                  aria-label="Couldn't load projects. Retry"
-                  title="Couldn't load projects · Retry"
-                  pending={projectsFailure.retrying}
-                  onClick={() => void projectsRead.refetch()}
-                >
-                  <WarningGlyph />
-                </Button>
+                // The rail takes its Retry from the same decision as the row:
+                // a refusal Retry cannot fix shows the mark and no button.
+                projectsFailure.retryable ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="sidebar__projects-failed-rail"
+                    aria-label="Couldn't load projects. Retry"
+                    title="Couldn't load projects · Retry"
+                    pending={projectsFailure.retrying}
+                    onClick={() => void projectsRead.refetch()}
+                  >
+                    <WarningGlyph />
+                  </Button>
+                ) : (
+                  <span
+                    role="img"
+                    className="sidebar__projects-failed-rail"
+                    aria-label="Couldn't load projects"
+                    title="Couldn't load projects"
+                  >
+                    <WarningGlyph />
+                  </span>
+                )
               ) : (
                 <ReadFailure
                   thing="projects"
@@ -565,7 +599,11 @@ function ProjectSidebarImpl() {
                   since={projectsRead.dataUpdatedAt}
                   failed
                   retrying={projectsFailure.retrying}
-                  onRefresh={() => void projectsRead.refetch()}
+                  onRefresh={
+                    projectsFailure.retryable
+                      ? () => void projectsRead.refetch()
+                      : undefined
+                  }
                 />
               )}
             {archivedCount > 0 && !effectiveCollapsed && (

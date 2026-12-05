@@ -9,6 +9,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -997,7 +998,7 @@ describe('App home route resolution', () => {
     await act(async () => undefined);
 
     expect(screen.getByRole('alert').textContent).toContain(
-      "Station could not load the first project's layouts.",
+      "Couldn't load your workspace",
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -1386,9 +1387,11 @@ describe('App home route resolution', () => {
     await act(async () => undefined);
 
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(
-      "Station could not load the first project's layouts.",
-    );
+    expect(alert.textContent).toContain("Couldn't load your workspace");
+    // One shared Retry, drawn by the family: not a hand-built button.
+    expect(
+      within(alert).getByRole('button', { name: 'Retry' }).className,
+    ).toContain('button');
     expect(alert.closest('main#station-main > .content-view')).toBe(outlet());
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['projects'] });
