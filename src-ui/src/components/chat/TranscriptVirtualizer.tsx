@@ -134,14 +134,22 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       ? { key: mountAnchor.id, offset: mountAnchor.offset }
       : undefined,
   );
+  const revealSupersedesHandoff =
+    handoff !== undefined &&
+    revealRowId !== undefined &&
+    revealRowId !== handoff.key &&
+    rows.some((row) => row.id === revealRowId);
   const mountAnchorVersionRef = useRef(anchorVersion);
+  const activeHandoff =
+    preserveAnchor &&
+    !restoreAnchor &&
+    !revealSupersedesHandoff &&
+    anchorVersion === mountAnchorVersionRef.current
+      ? handoff
+      : undefined;
   useLayoutEffect(() => {
-    if (
-      handoff &&
-      (!preserveAnchor || anchorVersion !== mountAnchorVersionRef.current)
-    )
-      setHandoff(undefined);
-  }, [anchorVersion, handoff, preserveAnchor]);
+    if (handoff && !activeHandoff) setHandoff(undefined);
+  }, [activeHandoff, handoff]);
   // Attaching the scroll element scrolls it to this offset (TanStack reads no
   // position before its first scroll event), so it must name where the
   // transcript already is: the handed-over row, the tail being followed, or
@@ -324,9 +332,9 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     revealedRowRef.current = revealRowId;
   }, [revealRowId, rows]);
 
-  const restoringHandoff = !restoreAnchor && handoff !== undefined;
-  const restoreAnchorKey = (restoreAnchor ?? handoff)?.key;
-  const restoreAnchorOffset = (restoreAnchor ?? handoff)?.offset;
+  const restoringHandoff = !restoreAnchor && activeHandoff !== undefined;
+  const restoreAnchorKey = (restoreAnchor ?? activeHandoff)?.key;
+  const restoreAnchorOffset = (restoreAnchor ?? activeHandoff)?.offset;
   const restoreAnchorIndex = restoreAnchorKey
     ? rows.findIndex((row) => row.id === restoreAnchorKey)
     : -1;

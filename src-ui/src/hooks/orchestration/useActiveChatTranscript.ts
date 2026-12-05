@@ -386,7 +386,11 @@ function mergeTranscriptMessages(...groups: ChatMessage[][]): ChatMessage[] {
  * unbounded conversation endpoint for a Station-owned thread. The app-wide
  * orchestration stream remains the only live authority.
  */
-export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
+export function useActiveChatTranscript(
+  apiBase: string,
+  session: ChatSession,
+  readerPositionProject?: string | null,
+) {
   const contextTarget = useOptionalConversationConnection();
   const { connection, unavailable, resolving } = useChatStationConnection(
     session,
@@ -426,6 +430,17 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     session.orchestrationHistoryRevision,
     session.currentSessionId ?? session.id,
     target,
+    session.conversationId &&
+      !session.replay &&
+      !replay &&
+      !unavailable &&
+      !resolving &&
+      readerPositionProject !== undefined
+      ? {
+          conversationId: session.conversationId,
+          project: readerPositionProject,
+        }
+      : undefined,
   );
   const retryHistory = useCallback(() => {
     invalidateSessionEventWindowCapabilityCache(apiBase);
@@ -444,6 +459,7 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
             reload: () => requestReplayHistory(session.id),
             // A replay's tape is read whole; there is no window to keep.
             setReaderPlace: serverWindow.setReaderPlace,
+            readerPositionKey: undefined,
             // A replay's tape is never painted from the reopen cache.
             revalidating: false,
           }

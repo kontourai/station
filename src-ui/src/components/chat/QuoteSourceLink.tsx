@@ -7,6 +7,7 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { useRegionModel } from '../../contexts/RegionModelContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { useDockFoldsToOneRegion } from '../../hooks/useIsMobile';
+import { revealChatMessage } from '../../lib/chat-message-link';
 import {
   panesHiddenByReveal,
   resolveRegionSurface,
@@ -123,9 +124,7 @@ function QuoteSourceInspection({
                     chat: quote.sessionId,
                   });
                 },
-                after: () => {
-                  window.location.hash = `station-message=${encodeURIComponent(source.messageId)}`;
-                },
+                after: () => revealChatMessage(source.messageId),
               });
             }}
           >
