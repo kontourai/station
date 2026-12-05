@@ -57,7 +57,7 @@ const MARKUP = `
           <section class="home-view">
             <section>
               <section class="engine-choice" data-testid="home-engine-choice">
-                <h1 class="engine-choice__heading" id="heading">Pick what will do the work</h1>
+                <p class="engine-choice__heading">Pick what will do the work</p>
                 <p class="engine-choice__lede">Station runs coding engines for you, and none are on this computer yet. Choose one to start, and add others whenever you like.</p>
                 <ul class="engine-choice__cards">${CARD('Claude Code')}${CARD('Codex')}${CARD("Station's own engine")}</ul>
               </section>
