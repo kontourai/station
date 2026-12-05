@@ -899,6 +899,39 @@ describe('the "This chat" card’s Automations section', () => {
     expect(screen.queryByRole('region', { name: 'Automations' })).toBeNull();
   });
 
+  test('with reduced motion, canceling the last check-back removes the entire section together', async () => {
+    schedule = { wakeUps: [wakeUp], jobProposals: [], jobs: [] };
+    const root = document.documentElement;
+    root.dataset.motion = 'reduce';
+    let retainedSection = false;
+    try {
+      mount(
+        <SessionScheduledSection conversationId={CONVERSATION} wrap={wrap} />,
+      );
+      const section = await screen.findByRole('region', {
+        name: 'Automations',
+      });
+      const cancel = screen.getByRole('button', { name: 'Cancel' });
+      const observer = new MutationObserver(() => {
+        if (section.isConnected && cancel.closest('[inert]'))
+          retainedSection = true;
+      });
+      observer.observe(section, { attributes: true, subtree: true });
+      try {
+        fireEvent.click(cancel);
+        await waitFor(() => expect(section.isConnected).toBe(false));
+        expect(posts()[0]?.url).toBe(
+          `${API}/api/orchestration/agent-schedule/${CONVERSATION}/wake-ups/w1/cancel`,
+        );
+        expect(retainedSection).toBe(false);
+      } finally {
+        observer.disconnect();
+      }
+    } finally {
+      delete root.dataset.motion;
+    }
+  });
+
   test('a check-back waiting for the person reads “Needs your approval”, with no Cancel', async () => {
     schedule = { wakeUps: [waiting], jobProposals: [], jobs: [] };
     mount(
