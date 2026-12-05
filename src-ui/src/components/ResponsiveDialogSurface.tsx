@@ -19,7 +19,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
-import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../utils/focusable';
+import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
@@ -451,9 +451,7 @@ export function ResponsiveDialogSurface({
     // Escape above still dismisses from a portaled child that leaves it
     // unhandled, as it did before Tab containment learned about portals.
     if (!panel?.contains(event.target as Node)) return;
-    const controls = Array.from(
-      panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((element) => !element.hasAttribute('disabled'));
+    const controls = tabStops(panel);
     if (!controls.length) {
       event.preventDefault();
       panel.focus();

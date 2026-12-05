@@ -154,3 +154,96 @@ export function restoreReturnFocus(
 ): number {
   return requestAnimationFrame(() => applyReturnFocus(chain, surface));
 }
+
+/**
+ * What a focus trap or a roving menu may reach: the one selector for the shell
+ * and the SDK, so a control added to a dialog cannot fall outside its trap
+ * because that dialog carried a shorter copy of this list. `:disabled` (not
+ * `[disabled]`) also excludes controls disabled by an enclosing
+ * `<fieldset disabled>`, which cannot take focus either.
+ */
+export const FOCUSABLE_SELECTOR =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+const HIDDEN_SELECTOR = '[inert], [hidden], [aria-hidden="true"]';
+
+/**
+ * The container's tab stops in DOM order: everything `FOCUSABLE_SELECTOR`
+ * reaches, minus what sits inside an inert, hidden or `aria-hidden` branch of
+ * the container. `requireLayout` also drops anything the browser does not
+ * lay out (an SDK dialog renders inline, so a collapsed ancestor is possible);
+ * leave it off under jsdom, which lays nothing out.
+ */
+export function tabStops(
+  container: ParentNode | null | undefined,
+  { requireLayout = false }: { requireLayout?: boolean } = {},
+): HTMLElement[] {
+  if (!container) return [];
+  const root = container instanceof Node ? container : null;
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+  ).filter((element) => {
+    const hidden = element.closest(HIDDEN_SELECTOR);
+    if (hidden && hidden !== root && root?.contains(hidden)) return false;
+    return !requireLayout || element.getClientRects().length > 0;
+  });
+}
+
+/**
+ * The wrap half of a Tab trap, for a `Tab` keydown: Shift+Tab on the first
+ * control goes to the last, Tab on the last goes to the first, and anything in
+ * between is left to the browser. Returns whether it moved focus.
+ */
+export function wrapTabFocus(
+  event: { shiftKey: boolean; preventDefault: () => void },
+  controls: readonly HTMLElement[],
+): boolean {
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (!first || !last) return false;
+  const active = document.activeElement;
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
+/**
+ * One keyboard contract for a modal surface: Escape dismisses, Tab wraps inside
+ * the container. Shell dialogs and the SDK's own dialogs call this with their
+ * container, so the two cannot drift. An event something already handled
+ * (`defaultPrevented`, such as a nested menu's Escape) is left alone. Returns
+ * whether the key was consumed.
+ */
+export function handleSurfaceKey(
+  event: {
+    key: string;
+    shiftKey: boolean;
+    defaultPrevented?: boolean;
+    preventDefault: () => void;
+  },
+  surface: {
+    container: HTMLElement | null | undefined;
+    onEscape?: () => void;
+    requireLayout?: boolean;
+  },
+): boolean {
+  if (event.defaultPrevented) return false;
+  if (event.key === 'Escape' && surface.onEscape) {
+    event.preventDefault();
+    surface.onEscape();
+    return true;
+  }
+  if (event.key !== 'Tab') return false;
+  return wrapTabFocus(
+    event,
+    tabStops(surface.container, { requireLayout: surface.requireLayout }),
+  );
+}
