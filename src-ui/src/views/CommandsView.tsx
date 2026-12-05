@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { newChatFallbackAgent } from '../components/modals/new-chat-modal-utils';
 import { useNewChatDefaultChoices } from '../components/NewChatDefaultChooser';
 import { PageRow } from '../components/PageRow';
+import { Tag } from '../components/Tag';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
 import { useAgents } from '../contexts/AgentsContext';
 import { useModels } from '../contexts/ModelsContext';
@@ -134,9 +135,7 @@ export function CommandsView() {
               description={command.description}
               status={
                 <div className="commands-view__status">
-                  <span className="commands-view__source">
-                    {SOURCE_LABEL[command.source ?? 'builtin']}
-                  </span>
+                  <Tag>{SOURCE_LABEL[command.source ?? 'builtin']}</Tag>
                   <span
                     className={
                       usable
