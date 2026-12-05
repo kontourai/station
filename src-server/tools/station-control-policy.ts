@@ -2258,6 +2258,8 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'get_walkthrough',
     'list_project_activity',
     'get_session_digest',
+    // #5868: ids and times of moments in chats the caller's scope admits.
+    'list_milestones',
     'claim_work',
     'renew_claim',
     'release_claim',
