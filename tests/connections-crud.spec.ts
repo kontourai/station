@@ -1497,7 +1497,7 @@ test.describe('Connections CRUD', () => {
       .click();
     // The check sends one short message, so it asks first.
     await page
-      .getByRole('alertdialog')
+      .getByRole('dialog', { name: /^Check .*connection$/ })
       .getByRole('button', { name: 'Check', exact: true })
       .click();
     expect((await smoke).postDataJSON()).toEqual({ confirmed: true });

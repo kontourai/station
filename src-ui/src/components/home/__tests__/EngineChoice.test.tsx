@@ -232,9 +232,7 @@ describe('the three engine cards', () => {
     expect(screen.getByText(CODEX.command)).toBeTruthy();
     // The shared host instruction, with the command and Copy, on each card.
     expect(
-      screen.getAllByText(
-        /Install it on Studio Mac\. Engines run there/,
-      ),
+      screen.getAllByText(/Install it on Studio Mac\. Engines run there/),
     ).toHaveLength(2);
     expect(
       screen.getAllByRole('button', { name: 'Copy command' }),
@@ -260,9 +258,7 @@ describe('the three engine cards', () => {
         /with one command|Needs Node\.js on/,
       );
       expect(
-        within(card).getByText(
-          /Install it on Studio Mac\. Engines run there/,
-        ),
+        within(card).getByText(/Install it on Studio Mac\. Engines run there/),
       ).toBeTruthy();
     }
     // With no command to show, the line that says what the install needs stays.

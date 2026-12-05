@@ -3231,9 +3231,7 @@ describe('AgentConnectionView', () => {
         <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
       );
       const footer = screen.getByText(/^Already added:/);
-      expect(footer.textContent).toContain(
-        "Codex and Station's own engine",
-      );
+      expect(footer.textContent).toContain("Codex and Station's own engine");
       fireEvent.click(screen.getByRole('button', { name: 'Back to Engines' }));
       expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-engines' });
     });
