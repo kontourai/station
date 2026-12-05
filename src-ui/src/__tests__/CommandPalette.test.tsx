@@ -2241,7 +2241,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
         screen.getByRole('option', { name: /^Connect a device/ }),
       );
       expect(listener).toHaveBeenCalledTimes(1);
-      expect((listener.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
+      expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({
         mode: 'pair-host',
       });
     } finally {

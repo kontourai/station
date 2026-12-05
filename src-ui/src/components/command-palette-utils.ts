@@ -239,7 +239,7 @@ export const ASK_COMMAND_ID = 'ask:station';
  * 4). Each is shown only when the live index holds it and it can run; every
  * other Action appears once something is typed.
  */
-export const EMPTY_QUERY_ACTION_IDS: readonly string[] = [
+const EMPTY_QUERY_ACTION_IDS: readonly string[] = [
   'command:dock.newChat',
   'command:app.newLayout',
   'action:connect-device',
@@ -247,7 +247,7 @@ export const EMPTY_QUERY_ACTION_IDS: readonly string[] = [
 ];
 
 /** Open chats listed when the query is empty; typing reaches the rest. */
-export const EMPTY_QUERY_CHAT_LIMIT = 6;
+const EMPTY_QUERY_CHAT_LIMIT = 6;
 
 /** The query's own text, and whether a leading `>` asked for actions only. */
 export function parsePaletteQuery(query: string): {
