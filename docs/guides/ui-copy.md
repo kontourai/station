@@ -49,6 +49,17 @@ of telling the user what happened.
 7. **Don't anthropomorphize system behavior.** A label for reported model
    reasoning ("Thinking…") is fine.
 
+### One phrase per read state
+
+A failed read says **Couldn't load {thing}**, with an apostrophe that is
+straight, and offers **Retry**: the shared `ReadFailure` (or `ErrorState` with
+`onRetry`) draws it, and `useRetainedReadFailure` decides whether Retry is
+offered at all. A refresh that fails over rows already held says **Couldn't
+refresh**, and the held rows say how old they are (**From 4:52 PM** · Refresh, or
+**Offline · from 4:52 PM**) in `HeldReadNote`. Do not write "Could not load",
+"Unable to load", "Failed to load" or a sentence telling the reader to try again
+in a moment: the Retry control already says it.
+
 ### Keep load-bearing copy
 
 Trim it; never delete its meaning. That covers billing warnings, privacy and
@@ -69,7 +80,8 @@ and the pre-push static gates.
 | Gate | Fails when a file gains |
 | --- | --- |
 | `npm run ui-copy-length:ratchet` ([script](../../scripts/ui-copy-length.mjs)) | copy over 140 characters or over two sentences |
-| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, or a `title` that repeats the element's own visible text (`title-dup`) |
+| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, a `title` that repeats the element's own visible text (`title-dup`), a failed read worded other than "Couldn't load" (`load-variant`), or "Try again in a moment" (`retry-filler`) |
+| `npm run state-primitives:ratchet` ([script](../../scripts/state-primitives-ratchet.mjs)) | a bespoke empty, loading or error treatment, and a CSS rule that frames an empty state with a dashed border (`dashedEmptyFrameCeiling`): an empty state is a row in a list and centred text in a pane |
 | `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a literal `font-size` (any unit, `1em` and `120%` included, or the size in a `font` shorthand), a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall) |
 | `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`) and a retired Button variant or size (`retired-button`), among its other kinds |
 | `npm run noun-consistency:gate` ([script](../../scripts/noun-consistency-gate.mjs)) | zero tolerance: a retired noun in UI copy |
