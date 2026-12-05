@@ -92,7 +92,9 @@ export function SessionScheduledSection({
       ]),
     ].map((name) => ({ kind: 'job' as const, key: `job:${name}`, name })),
   ];
-  const shown = usePresenceList(rows, rowKey, PRESENCE_FALLBACK_MS, loaded);
+  const shown = usePresenceList(rows, rowKey, PRESENCE_FALLBACK_MS, loaded, {
+    transitionExit: true,
+  });
   if (shown.list.length === 0 && !targetsSupported) return null;
   const now = Date.now();
   return (

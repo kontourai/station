@@ -66,18 +66,21 @@ export function AgentScheduleNotes({
     wakeUpKey,
     PRESENCE_FALLBACK_MS,
     loaded,
+    { transitionExit: true },
   );
   const proposals = usePresenceList(
     schedule.jobProposals,
     proposalKey,
     PRESENCE_FALLBACK_MS,
     loaded,
+    { transitionExit: true },
   );
   const automationProposals = usePresenceList(
     schedule.automationProposals ?? NO_AUTOMATION_PROPOSALS,
     automationProposalKey,
     PRESENCE_FALLBACK_MS,
     loaded,
+    { transitionExit: true },
   );
   const confirmationFailure = automationConfirmationError
     ? describeStationFailure(automationConfirmationError).body

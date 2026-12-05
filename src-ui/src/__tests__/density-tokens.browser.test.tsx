@@ -206,3 +206,45 @@ test('#4692: Comfortable is the 13px default; Compact is 12.5px body and keeps t
     await browser.close();
   }
 });
+
+test('both Reduced Motion settings apply style changes without starting a CSS transition', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture('');
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    const changeOpacity = (appearanceReduced: boolean) =>
+      page.evaluate((reduce) => {
+        const root = document.documentElement;
+        if (reduce) root.dataset.motion = 'reduce';
+        else delete root.dataset.motion;
+        const target = document.createElement('div');
+        target.style.cssText = 'opacity: 1; transition: opacity 200ms linear';
+        document.body.append(target);
+        const before = getComputedStyle(target).opacity;
+        target.style.opacity = '0.4';
+        const transitions = target
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSTransition).length;
+        const after = getComputedStyle(target).opacity;
+        target.remove();
+        return { before, after, transitions };
+      }, appearanceReduced);
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    expect(await changeOpacity(false)).toMatchObject({
+      before: '1',
+      transitions: 1,
+    });
+    const appearance = await changeOpacity(true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const device = await changeOpacity(false);
+    expect({ appearance, device }).toEqual({
+      appearance: { before: '1', after: '0.4', transitions: 0 },
+      device: { before: '1', after: '0.4', transitions: 0 },
+    });
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
