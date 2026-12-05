@@ -500,7 +500,7 @@ describe('ProjectSidebar panel order (#2059)', () => {
       // aria-hidden `⌂` and the nav rows with an aria-hidden icon.
     ).map((button) =>
       (
-        button.querySelector('.sidebar__project-name, .sidebar__nav-label') ??
+        button.querySelector('.sidebar__project-name, .nav-row__label') ??
         button
       ).textContent?.trim(),
     );

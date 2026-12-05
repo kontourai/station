@@ -406,7 +406,7 @@ describe('a fresh Station', () => {
       ),
     ).toBeTruthy();
     expect(markedCards()).toEqual([]);
-    expect(container.querySelector('.customize-item__dot')).toBeNull();
+    expect(container.querySelector('.nav-row__dot')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Start a chat' }));
     expect(newChatIntent).toHaveBeenCalled();
   });
@@ -636,7 +636,7 @@ describe('before every read has answered', () => {
       }),
     ).toBeTruthy();
     expect(markedCards()).toEqual([]);
-    expect(container.querySelector('.customize-item__dot')).toBeNull();
+    expect(container.querySelector('.nav-row__dot')).toBeNull();
     fireEvent.click(
       within(banner).getByRole('button', { name: 'Open Engines' }),
     );
@@ -823,7 +823,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
       .getAllByRole('link')
       .filter((link) => link.textContent?.includes('needs attention'))
       .map(
-        (link) => link.querySelector('.customize-item__label')!.textContent!,
+        (link) => link.querySelector('.nav-row__label')!.textContent!,
       );
   }
 

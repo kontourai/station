@@ -64,17 +64,13 @@
   background: var(--segmented-thumb);
   color: var(--st-text);
   box-shadow: var(--st-elev-1);
+  /* Invisible, except where forced colours repaint it: the selected option
+     still shows without a shadow or a fill. */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 .segmented__option:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-@media (forced-colors: active) {
-  .segmented__option.is-selected,
-  .segmented__option[aria-pressed="true"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
 }

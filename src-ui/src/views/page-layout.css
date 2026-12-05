@@ -922,34 +922,18 @@
     overflow-y: auto;
   }
 
-  /* A rail row is a line of a list, not a pill: no border of its own, the
-     full width of the rail, and text that wraps rather than a strip's
+  /* A rail row is a line of a list, not a pill: it takes the NavRow recipe
+     (components/NavRow.css) and wraps rather than a strip's
      `white-space: nowrap` (which would clip "Engines & Models" at 200px). */
-  .section-nav--rail > .page__tab {
-    display: block;
-    padding: 0.5rem 0.625rem;
-    border-color: transparent;
-    border-radius: 6px;
-    font-size: 0.8125rem;
-    white-space: normal;
-  }
-
-  .section-nav--rail > .page__tab:hover {
-    border-color: transparent;
-    background: var(--bg-hover);
-    color: var(--text-primary);
-  }
-
-  .section-nav--rail > .page__tab--active {
-    border-color: transparent;
-    background: var(--bg-selected);
-    color: var(--k-text);
-    font-weight: 600;
-  }
 
   .section-nav--rail > .section-nav__group-label {
     align-self: stretch;
-    margin: 1rem 0 0.25rem 0.625rem;
+    margin: var(--k-space-4) 0 var(--k-space-1) var(--k-space-2);
+    color: var(--st-text-faint);
+    font-size: var(--st-label);
+    font-weight: var(--st-w-strong);
+    letter-spacing: var(--st-label-tracking);
+    text-transform: uppercase;
   }
 
   .section-nav--rail > .section-nav__group-label:first-child {
