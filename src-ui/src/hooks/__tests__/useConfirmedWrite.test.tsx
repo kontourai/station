@@ -22,20 +22,20 @@ type Confirm = 'applied' | 'not-applied' | 'unknown';
 /** A control that saves a name and shows its outcome chip beside it. */
 function Harness({
   write,
-  confirm,
+  readBack,
   refusal,
   idempotent,
   onSaved,
 }: {
   write: (name: string) => Promise<string>;
-  confirm?: (name: string) => Promise<Confirm>;
+  readBack?: (name: string) => Promise<Confirm>;
   refusal?: Parameters<typeof useConfirmedWrite<string, string>>[0]['refusal'];
   idempotent?: boolean;
   onSaved?: (result: string | undefined, name: string) => void;
 }) {
   const save = useConfirmedWrite<string, string>({
     write,
-    confirm,
+    readBack,
     refusal,
     idempotent,
     onSaved,
@@ -76,7 +76,7 @@ describe('useConfirmedWrite', () => {
     const write = vi.fn().mockRejectedValue(timeout());
     const confirm = vi.fn().mockResolvedValue('applied');
     const onSaved = vi.fn();
-    render(<Harness write={write} confirm={confirm} onSaved={onSaved} />);
+    render(<Harness write={write} readBack={confirm} onSaved={onSaved} />);
     await press('Save');
     expect(await screen.findByText('Saved')).toBeTruthy();
     expect(write).toHaveBeenCalledTimes(1);
@@ -92,7 +92,7 @@ describe('useConfirmedWrite', () => {
       .mockResolvedValueOnce('not-applied')
       .mockResolvedValueOnce('unknown')
       .mockResolvedValueOnce('not-applied');
-    render(<Harness write={write} confirm={confirm} />);
+    render(<Harness write={write} readBack={confirm} />);
     await press('Save');
     expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
     expect(
@@ -113,7 +113,7 @@ describe('useConfirmedWrite', () => {
       .mockResolvedValueOnce('unknown')
       .mockResolvedValueOnce('unknown')
       .mockResolvedValueOnce('applied');
-    render(<Harness write={write} confirm={confirm} />);
+    render(<Harness write={write} readBack={confirm} />);
     await press('Save');
     expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
     await press('Check');
@@ -129,7 +129,7 @@ describe('useConfirmedWrite', () => {
       .mockResolvedValueOnce('unknown')
       .mockResolvedValueOnce('unknown')
       .mockResolvedValueOnce('not-applied');
-    render(<Harness write={write} confirm={confirm} />);
+    render(<Harness write={write} readBack={confirm} />);
     await press('Save');
     await screen.findByText("Couldn't confirm");
     await press('Check');
@@ -159,7 +159,7 @@ describe('useConfirmedWrite', () => {
       .fn()
       .mockRejectedValueOnce(refusedBeforeWrite())
       .mockResolvedValueOnce('ok');
-    render(<Harness write={write} confirm={confirm} />);
+    render(<Harness write={write} readBack={confirm} />);
     await press('Save');
     expect(screen.getByText('Not saved')).toBeTruthy();
     expect(screen.getByTitle(/^It said: /)).toBeTruthy();
@@ -174,7 +174,7 @@ describe('useConfirmedWrite', () => {
       .fn()
       .mockRejectedValue(new StationHttpError(400, 'Bad request'));
     const confirm = vi.fn().mockResolvedValue('unknown');
-    render(<Harness write={write} confirm={confirm} />);
+    render(<Harness write={write} readBack={confirm} />);
     await press('Save');
     expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
     expect(screen.queryByText('Not saved')).toBeNull();

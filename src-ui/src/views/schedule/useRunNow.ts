@@ -64,7 +64,7 @@ export function useRunNow(job: SchedulerJob) {
         }),
       );
     },
-    confirm: async () => {
+    readBack: async () => {
       const answer = await runs.refetch();
       if (answer.isError || !answer.data) return 'unknown';
       return automationRuns(answer.data, job).some(

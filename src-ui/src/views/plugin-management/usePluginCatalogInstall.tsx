@@ -90,7 +90,7 @@ export function usePluginCatalogInstall({
           onError: reject,
         }),
       ),
-    confirm: async ({ name }) => {
+    readBack: async ({ name }) => {
       if (!name) return 'unknown';
       const answer = await pluginsQuery.refetch();
       if (answer.isError || !answer.data) return 'unknown';

@@ -25,7 +25,7 @@ export function useDeleteAutomation(
           onError: (error: Error) => reject(error),
         }),
       ),
-    confirm: async () => {
+    readBack: async () => {
       const answer = await jobs.refetch();
       if (answer.isError || !answer.data) return 'unknown';
       return answer.data.some((current) => current.name === job.name)

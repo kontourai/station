@@ -46,7 +46,7 @@ function PreviewSwitch({
           { onSuccess: resolve, onError: reject },
         ),
       ),
-    confirm: async (enabled) => {
+    readBack: async (enabled) => {
       const answer = await readPreviews();
       const found = answer.data?.find((row) => row.id === preview.id);
       if (answer.isError || !found) return 'unknown';

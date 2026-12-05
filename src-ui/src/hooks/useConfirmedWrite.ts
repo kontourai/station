@@ -7,7 +7,7 @@
  * connection), which leaves the outcome unknown. The unknown case is the one
  * that duplicates records and double-spends runs when a screen invites a blind
  * retry, so it is checked first: the hook asks the Station whether the write
- * landed (`confirm`) a few times, and only a person's own Check settles what
+ * landed (`readBack`) a few times, and only a person's own Check settles what
  * that cannot.
  *
  * - Only the Station's own refusal (`persisted: false` on a 4xx) is evidence
@@ -58,10 +58,10 @@ interface Options<I, R> {
    * `applied` is believed: a write may still be finishing when a read finds
    * nothing.
    */
-  confirm?: (input: I) => Promise<Confirmation>;
+  readBack?: (input: I) => Promise<Confirmation>;
   /**
    * The write itself is safe to send again (a request key, or setting a value
-   * that is already set). Check then sends it again when there is no `confirm`
+   * that is already set). Check then sends it again when there is no `readBack`
    * or the read could not tell.
    */
   idempotent?: boolean;
@@ -122,8 +122,8 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
   /** Ask a few times, because the Station may still be finishing the write. */
   const reread = useCallback(
     async (input: I, generation: number): Promise<Confirmation> => {
-      const { confirm, rereadDelaysMs = REREAD_DELAYS_MS } = latest.current;
-      if (!confirm) return 'unknown';
+      const { readBack, rereadDelaysMs = REREAD_DELAYS_MS } = latest.current;
+      if (!readBack) return 'unknown';
       let found: Confirmation = 'unknown';
       for (let index = 0; index <= rereadDelaysMs.length; index += 1) {
         if (index > 0) {
@@ -133,7 +133,7 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
         }
         if (!current(generation)) return 'unknown';
         try {
-          found = await confirm(input);
+          found = await readBack(input);
         } catch {
           found = 'unknown';
         }
@@ -202,8 +202,8 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
   const check = useCallback(async (): Promise<void> => {
     const last = lastInput.current;
     if (!last) return;
-    const { confirm, idempotent } = latest.current;
-    if (!confirm) {
+    const { readBack, idempotent } = latest.current;
+    if (!readBack) {
       if (idempotent) await run(last.value);
       return;
     }
@@ -212,7 +212,7 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
     setState({ kind: 'saving' });
     let found: Confirmation;
     try {
-      found = await confirm(last.value);
+      found = await readBack(last.value);
     } catch {
       found = 'unknown';
     }

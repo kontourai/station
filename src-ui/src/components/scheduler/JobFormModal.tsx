@@ -11,6 +11,7 @@ import {
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
 } from '@kontourai/station-sdk';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAgentCatalogRead, useAgents } from '../../contexts/AgentsContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
@@ -20,7 +21,6 @@ import {
   useEditJob,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
-import { newRequestKey } from '../../lib/requestKey';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
@@ -151,7 +151,7 @@ export function JobFormModal({
         }),
       );
     },
-    confirm: async (body) => {
+    readBack: async (body) => {
       const answer = await existingJobs.refetch();
       if (answer.isError || !answer.data) return 'unknown';
       return answer.data.some(
@@ -579,7 +579,7 @@ export function JobFormModal({
       };
       const fingerprint = JSON.stringify(body);
       if (requestKey.current?.fingerprint !== fingerprint)
-        requestKey.current = { fingerprint, key: newRequestKey() };
+        requestKey.current = { fingerprint, key: randomCorrelationId() };
       void create.run({ ...body, requestKey: requestKey.current.key });
     }
   };
