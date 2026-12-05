@@ -111,7 +111,12 @@ In **Customize → Engines**, Claude Code and Codex offer **Runs through**. Choo
 the engine's own sign-in or an enabled OpenAI-compatible connection already saved under **Providers**.
 The saved model connection owns the address and key; the engine stores only its connection
 reference. Choosing a route explicitly replaces custom connection environment/config-home
-overrides. Station never edits the user's global CLI configuration. A managed policy that
+overrides. Station does no translation between request formats, so a proxy is offered
+only when it answers the engine's own (Claude Code: Anthropic Messages; Codex: OpenAI
+Responses): the server asks (`POST /api/connections/:id/formats`), the engine's
+**Provider** list shows the proxies that do apart from a disabled group with a reason for
+each that does not, and the save that routes an engine asks again and refuses before
+writing. Station never edits the user's global CLI configuration. A managed policy that
 locks the engine's environment (#4520) makes the route and those overrides inert.
 
 Save the connection to discover its models, choose a **Default model**, and use **Check
@@ -505,7 +510,11 @@ type with prefilled config.
   verified step), not a pane beside the list: pick a service's way in, add its
   key, address or region, and the key is checked before anything is saved
   (`POST /api/connections/check`, the operator's alone). The catalogue's presets keep
-  the same prefilled base URL and name.
+  the same prefilled base URL and name. A proxy or custom endpoint asks for its name
+  and address first, takes a key that may be left out, and keeps "What the server
+  speaks" (detect when checked, OpenAI format or Anthropic format, saved as
+  `apiFormat`) behind Advanced; detecting asks the server's three format routes one
+  empty request each.
 - Target shape: a descriptor-driven catalog — `{ id, name, resolvesTo, prefill, fields,
   detection?, docsUrl }` — contributable by plugins the same way the ACP connection registry
   is, so new routers/providers are data, not adapters.

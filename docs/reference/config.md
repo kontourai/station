@@ -37,7 +37,9 @@ native chats use a per-turn Agent tool view. See [Project Knowledge and tools](.
 
 Claude Code and Codex engine connections can set
 `agentConnections.<engine>.config.proxyConnectionId` to a saved OpenAI-compatible
-provider. The UI exposes this as **Runs through**. The engine uses the
+provider that answers the engine's own request format (Claude Code: Anthropic
+Messages; Codex: OpenAI Responses), which a save that newly sets it asks the
+provider for first. The UI exposes this as **Runs through**. The engine uses the
 current saved address/key at launch, without copying credentials or changing the
 global CLI configuration. See [proxy setup](../guides/connections.md#route-an-engine-through-a-model-proxy).
 A [managed policy](../guides/managed-policy.md#pinned-launch-fields) that locks
