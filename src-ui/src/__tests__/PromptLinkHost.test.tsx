@@ -45,8 +45,12 @@ const setDockState = vi.hoisted(() => vi.fn());
 const toasts = vi.hoisted(() => [] as string[]);
 const fetchMock = vi.hoisted(() => vi.fn());
 
+const previewReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => state.previews,
+  useFeaturePreviewsQuery: () => {
+    previewReads.count += 1;
+    return state.previews;
+  },
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => state.projects,
@@ -141,6 +145,7 @@ beforeEach(() => {
   };
   state.projects = { projects: [], isLoading: false, isConfirmedLoaded: true };
   toasts.length = 0;
+  previewReads.count = 0;
   setDockState.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
@@ -426,6 +431,22 @@ describe('opening a prompt link', () => {
     expect(window.location.pathname).toBe('/projects/api');
     expect(window.location.hash).toBe('#station-message=m1');
   });
+});
+
+test('a page without a link asks Station for nothing', async () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/projects/api?chat=abc#station-message=m1',
+  );
+  render(page());
+  await act(async () => {});
+  expect(previewReads.count).toBe(0);
+  expect(window.location.hash).toBe('#station-message=m1');
+  // A link arriving later is still read.
+  openAddress(link('hello'));
+  await waitFor(() => expect(message().value).toBe('hello'));
+  expect(previewReads.count).toBeGreaterThan(0);
 });
 
 describe('with the preview off or unread', () => {
