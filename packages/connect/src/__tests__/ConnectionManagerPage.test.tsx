@@ -32,10 +32,19 @@ function memoryAdapter(): StorageAdapter {
   };
 }
 
-function seededStore() {
+/**
+ * Build Box is a Station this device already holds access to, so its row says
+ * Online or Unreachable and offers Switch or Retry. A saved Station with no
+ * access says Needs access and offers only Request access.
+ */
+function seededStore({ buildBoxAccess = true } = {}) {
   const store = new ConnectionStore({ storage: memoryAdapter() });
   store.add('Default', 'https://studio.example.test');
   store.add('Build Box', 'https://build.example.test');
+  if (buildBoxAccess) {
+    const buildBox = store.getAll().find((c) => c.name === 'Build Box');
+    if (buildBox) store.setCredential(buildBox.id, 'build-box-credential');
+  }
   return store;
 }
 
@@ -221,6 +230,50 @@ describe('the saved Stations on the page', () => {
     expect(checkHealth.mock.calls.at(-1)?.[0]).toBe(
       'https://build.example.test',
     );
+  });
+
+  it('says Checking… on a Station still being checked, with no Switch to press yet', async () => {
+    renderPage(undefined, undefined, {
+      checkHealth: vi.fn(() => new Promise<boolean>(() => {})),
+    });
+    expect(await screen.findByText('Checking…')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Switch to Build Box' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Retry Build Box' }),
+    ).toBeNull();
+  });
+
+  it('offers only Request access on a Station this device has no access to, never Retry or Switch', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ requests: [] })),
+    );
+    // Reachable or not, the row's one action is the one that can work.
+    for (const reachable of [true, false]) {
+      const { unmount } = render(
+        <ConnectionsProvider store={seededStore({ buildBoxAccess: false })}>
+          <ConnectionManagerPage
+            checkHealth={vi.fn(async () => reachable)}
+            onOpenStep={vi.fn()}
+            hasLocalStation
+          />
+        </ConnectionsProvider>,
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: 'Request access to Build Box',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Retry Build Box' }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Switch to Build Box' }),
+      ).toBeNull();
+      unmount();
+    }
   });
 
   it('has no main action on the current Station: it is already the one in use', async () => {

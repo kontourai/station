@@ -96,9 +96,10 @@ async function openConnections(page: Page) {
     }
   }
   if (await addressInput.isVisible()) return dialog;
+  // The Connect a phone or computer step closes with Done (it was Back); both
+  // return to the panel the dialog was opened from.
   const backToConnections = dialog.getByRole('button', {
-    name: 'Back',
-    exact: true,
+    name: /^(?:Back|Done)$/,
   });
   for (let depth = 0; depth < 2; depth += 1) {
     if (await managerControl.first().isVisible()) break;

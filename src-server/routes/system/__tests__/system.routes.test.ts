@@ -300,10 +300,13 @@ describe('System Routes', () => {
         bootId: '11111111-1111-4111-8111-111111111111',
         // The same request-bound projection /status serves, now repeated on
         // the identity surface. A bare test request was bound by no auth
-        // boundary, so it fails closed to `paired` and names this machine.
+        // boundary, so it fails closed to `paired` and names this machine. The
+        // mock config saves no Station name, so the one name every device
+        // shows is the computer's.
         devicePresentation: {
           deviceClass: 'paired',
           hostName: hostname().split('.')[0],
+          stationName: hostname().split('.')[0],
         },
       });
       expect(checkBedrockCredentials).not.toHaveBeenCalled();
