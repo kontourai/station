@@ -63,7 +63,7 @@ describe('Station authority failure translation', () => {
       failed({ phase: 'spawn', message: 'spawn kiro ENOENT /home/raw_path' }),
     );
     expect(spawn.body).toBe(
-      "Station couldn't start Kiro CLI. Check that it's installed on this computer.",
+      "Station couldn't start Kiro CLI. Check that it's installed on the computer Station runs on.",
     );
     expect(spawn.body).not.toContain('raw_path');
     // The computer is named by its own name wherever the caller knows it.

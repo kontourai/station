@@ -218,6 +218,19 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
 };
 
 /**
+ * What a sentence calls the computer Station runs on: its own name when it has
+ * one. Without a name, "this computer" is true only on the host itself; a
+ * paired phone or laptop, or a device whose presentation has not loaded, says
+ * "the computer Station runs on", so a sentence never names the wrong machine.
+ */
+export function hostLabel(p: DevicePresentation | undefined): string {
+  if (p?.hostName) return p.hostName;
+  return p?.deviceClass === 'host'
+    ? 'this computer'
+    : 'the computer Station runs on';
+}
+
+/**
  * The copy for `id` as the CURRENT device should read it.
  *
  * `presentation` is `undefined` while the server has not answered. That is

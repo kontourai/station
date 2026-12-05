@@ -77,6 +77,8 @@ const checkConnection = vi.fn();
 let smokeData: unknown = null;
 let smokeError: Error | null = null;
 const connectAndMaterialize = vi.fn();
+/** The one-click ACP add fails after the server saved the connection. */
+let connectFailure: Error | null = null;
 let modelConnections: unknown[] = [];
 /**
  * The device projection this page reads. `undefined` is the honest default --
@@ -108,6 +110,22 @@ vi.mock('../views/CustomizeSectionFrame', () => ({
     published.last = detail;
   },
 }));
+/** The frame's one h1 and its subtitle, drawn from what the page published. */
+function frameHeader() {
+  const mounted = renderView(
+    <>
+      <h1>{published.last?.title as ReactNode}</h1>
+      <p data-testid="frame-subtitle">
+        {published.last?.subtitle as ReactNode}
+      </p>
+    </>,
+  );
+  return {
+    heading: screen.getByRole('heading', { level: 1 }),
+    subtitle: screen.getByTestId('frame-subtitle'),
+    unmount: mounted.unmount,
+  };
+}
 /** The title the page published, drawn as the frame draws it. */
 function publishedTitle(): HTMLElement {
   const mounted = renderView(
@@ -116,6 +134,15 @@ function publishedTitle(): HTMLElement {
     </div>,
   );
   return mounted.getByTestId('published-title');
+}
+/**
+ * Opens the engine page's Advanced section, once: it is closed by default and
+ * mounts its fields (and their reads) only when opened.
+ */
+async function openAdvanced() {
+  const toggle = screen.getByRole('button', { name: 'Advanced' });
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle);
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 }
 /** The Runs through card, by its heading. */
 function runsThroughCard(): HTMLElement {
@@ -396,9 +423,18 @@ vi.mock('@kontourai/station-sdk', () => ({
     };
   },
   useConnectAndMaterializeEngineMutation: () => ({
-    mutate: (id: string, options?: { onSuccess?: (data: unknown) => void }) => {
+    mutate: (
+      id: string,
+      options?: {
+        onSuccess?: (data: unknown) => void;
+        onError?: (error: Error) => void;
+        onSettled?: () => void;
+      },
+    ) => {
       connectAndMaterialize(id);
-      options?.onSuccess?.({});
+      if (connectFailure) options?.onError?.(connectFailure);
+      else options?.onSuccess?.({});
+      options?.onSettled?.();
     },
     isPending: false,
   }),
@@ -643,6 +679,7 @@ describe('AgentConnectionView', () => {
     deleteProfileMutate.mockReset();
     importProfileMutate.mockReset();
     saveFailure = null;
+    connectFailure = null;
     holdSaveAnswer = false;
     heldSaveAnswer = null;
     saveResult = null;
@@ -906,11 +943,57 @@ describe('AgentConnectionView', () => {
       within(install).getByText('Required to launch the Muse Code engine.'),
     ).toBeTruthy();
     fireEvent.click(within(install).getByRole('button', { name: 'Muse Code' }));
+    // Not on the computer yet: the same install review and re-check a
+    // command-backed engine has, and no Add that would save its settings first.
+    const header = frameHeader();
+    expect(header.heading.textContent).toMatch(/Muse Code$/);
+    expect(header.subtitle.textContent).toBe(
+      'Not on the computer Station runs on yet. Station runs the official installer after you confirm.',
+    );
+    header.unmount();
+    expect(
+      screen.getByTestId('native-engine-install').getAttribute('data-add-step'),
+    ).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Add Muse Code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add / })).toBeNull();
+    // Back is the one way out, and nothing was saved.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: /^Install one/ })).toBeTruthy();
+  });
+
+  test('a native engine found while its step is open becomes its add confirmation, and adding it saves then', async () => {
+    agentCatalog = [...DEFAULT_AGENT_CATALOG, museMissingBinaryConnection()];
+    const view = await render(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    const install = screen
+      .getByRole('heading', { name: /^Install one/ })
+      .closest('section') as HTMLElement;
+    fireEvent.click(within(install).getByRole('button', { name: 'Muse Code' }));
+    expect(screen.queryByRole('button', { name: 'Add Muse Code' })).toBeNull();
+
+    // A look for the program finds it: the catalogue's own copy says so.
+    agentCatalog = [
+      ...DEFAULT_AGENT_CATALOG,
+      {
+        ...museMissingBinaryConnection(),
+        status: 'ready',
+        prerequisites: [],
+        setup: { state: 'available', detected: true, configured: false },
+      },
+    ];
+    view.rerender(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Add Muse Code' })).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add Muse Code' }));
     expect(save).toHaveBeenCalledWith({
       connection: expect.objectContaining({ id: 'muse' }),
       isNew: false,
     });
+    view.unmount();
   });
 
   // #592 slice 2, review M1: the catalog endpoint is not
@@ -1012,9 +1095,9 @@ describe('AgentConnectionView', () => {
     onNavigate.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'OpenCode' }));
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('heading', { name: 'Connect OpenCode' }),
-    ).toBeTruthy();
+    const opencode = frameHeader();
+    expect(opencode.heading.textContent).toMatch(/OpenCode$/);
+    opencode.unmount();
     expect(screen.queryByText('Custom engine')).toBeNull();
   });
 
@@ -1085,9 +1168,12 @@ describe('AgentConnectionView', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('heading', { name: 'Connect Kiro CLI' }),
-    ).toBeTruthy();
+    const kiro = frameHeader();
+    expect(kiro.heading.textContent).toMatch(/Kiro CLI$/);
+    expect(kiro.subtitle.textContent).toBe(
+      'Review what adding this engine changes.',
+    );
+    kiro.unmount();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(
       screen.getByRole('searchbox', { name: 'Find an engine' }),
@@ -1274,8 +1360,68 @@ describe('AgentConnectionView', () => {
     expect(screen.getByText('Custom engine')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Custom engine' }));
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Custom engine' })).toBeTruthy();
+    const custom = frameHeader();
+    expect(custom.heading.textContent).toBe('Custom engine');
+    custom.unmount();
     expect(screen.getByLabelText('Command')).toBeTruthy();
+  });
+
+  // The server saves the connection before it probes the engine, so a failed
+  // probe leaves a saved record. The catalogue is refreshed (the SDK's own
+  // invalidation, tested there) and then shows exactly one repair for it.
+  test('a one-click add that failed after the server saved it leaves one repair path: the saved item, and no second Add, without a reload', async () => {
+    acpRegistryEntries = [
+      {
+        id: 'kiro',
+        name: 'Kiro CLI',
+        command: 'kiro',
+        installed: false,
+        detected: true,
+      },
+    ];
+    const view = await render(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Add Kiro CLI' })).toBeTruthy();
+
+    connectFailure = new Error('Kiro did not connect');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Kiro CLI couldn't be added.",
+    );
+
+    // The refreshed reads: the saved, never-connected record is now listed.
+    unregisteredConnections = [
+      {
+        id: 'kiro',
+        name: 'Kiro CLI',
+        command: 'kiro',
+        args: ['--acp'],
+        enabled: true,
+        status: 'unavailable',
+        modes: [],
+        sessionId: null,
+        mcpServers: [],
+        currentModel: null,
+        lastError: { phase: 'initialize', message: 'Timed out after 10000ms' },
+      },
+    ];
+    view.rerender(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    const saved = screen
+      .getByRole('heading', { name: /^Not connected yet/ })
+      .closest('section') as HTMLElement;
+    expect(
+      within(saved).getByRole('button', { name: 'Retry check Kiro CLI' }),
+    ).toBeTruthy();
+    // One repair for the id: no second Add anywhere, and no second Retry.
+    expect(screen.queryByRole('button', { name: 'Add Kiro CLI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    const found = screen
+      .getByRole('heading', { name: /^Found on this computer/ })
+      .closest('section') as HTMLElement;
+    expect(within(found).queryByText('Kiro CLI')).toBeNull();
   });
 
   test('reports a one-click add that failed in place, and Retry adds it again', async () => {
@@ -1379,6 +1525,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
 
       expect(screen.getAllByText(readiness)).not.toHaveLength(0);
       if (detail) {
@@ -1447,8 +1594,10 @@ describe('AgentConnectionView', () => {
     );
 
     // Branch 1: there is no second machine to name, so the page must not
-    // start talking about one.
-    expect(screen.queryByText(/desktop-win/)).toBeNull();
+    // start talking about one. (Details states where the sign-in lives, by the
+    // computer's own name; nothing else does.)
+    for (const named of screen.queryAllByText(/desktop-win/))
+      expect(named.closest('dd')).not.toBeNull();
     expect(screen.getAllByText('Setup required')).not.toHaveLength(0);
   });
 
@@ -1647,8 +1796,15 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="stakpak" onNavigate={vi.fn()} />,
     );
 
-    expect(screen.getByRole('region', { name: 'Sign-in' })).toBeTruthy();
-    expect(screen.getByText('Not signed in')).toBeTruthy();
+    // The sign-in is a titled section of the page, its state a pill in the
+    // section's header, not a card of its own.
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Sign-in' }),
+    ).toBeTruthy();
+    expect(document.querySelector('.engine-sign-in--section')).toBeTruthy();
+    expect(
+      screen.getByText('Not signed in').closest('.status-pill--neutral'),
+    ).toBeTruthy();
     const notice = screen.getByTestId('public-registry-update');
     expect(notice.textContent).toContain(
       'The public registry now lists Stakpak version 0.3.88, run as stakpak acp.',
@@ -1821,7 +1977,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     const status = screen.getByText('Status').parentElement as HTMLElement;
     expect(within(status).getByText('Off')).toBeTruthy();
     expect(within(status).queryByText('Disabled')).toBeNull();
@@ -1837,6 +1993,7 @@ describe('AgentConnectionView', () => {
     // The Models tile.
     expect(screen.getByText('Listed when on')).toBeTruthy();
     // Refresh is disabled and says why.
+    await openAdvanced();
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
         .disabled,
@@ -1845,7 +2002,6 @@ describe('AgentConnectionView', () => {
       screen.getByText('Turn this engine on to list its models.'),
     ).toBeTruthy();
     // Advanced: the catalogue value keeps the reason line, and the models help.
-    fireEvent.click(screen.getByText('Advanced'));
     expect(screen.getByText('Not read while off')).toBeTruthy();
     expect(
       screen.getByText(
@@ -1891,7 +2047,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
 
     // The Prerequisites list only: a blocking row also shows in the notice.
     const list = screen.getByText('Prerequisites').closest('.editor-field');
@@ -1933,7 +2089,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     const list = screen.getByText('Prerequisites').closest('.editor-field');
     expect(list?.textContent).toContain('Check failed');
     expect(list?.textContent).not.toMatch(/\berror\b/);
@@ -1949,6 +2105,7 @@ describe('AgentConnectionView', () => {
     expect(
       screen.queryByText('Turn this engine on to list its models.'),
     ).toBeNull();
+    await openAdvanced();
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
         .disabled,
@@ -2064,7 +2221,9 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
     );
-    expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
+    const lab = frameHeader();
+    expect(lab.heading.textContent).toMatch(/Lab EngineNot connected$/);
+    lab.unmount();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('Timed out after 10000ms')).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
@@ -2087,7 +2246,9 @@ describe('AgentConnectionView', () => {
     expect(
       connectionReads.some(([id, enabled]) => id === 'lab' && enabled),
     ).toBe(true);
-    expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
+    const lab = frameHeader();
+    expect(lab.heading.textContent).toMatch(/Lab EngineNot connected$/);
+    lab.unmount();
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
   });
 
@@ -2346,6 +2507,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
+    await openAdvanced();
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
     expect(resetMutate).not.toHaveBeenCalled();
 
@@ -2366,13 +2528,13 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
+    await openAdvanced();
     const refresh = screen.getByRole<HTMLButtonElement>('button', {
       name: 'Refresh models',
     });
     expect(refresh.disabled).toBe(false);
     expect(screen.queryByText('Save changes before refreshing.')).toBeNull();
 
-    fireEvent.click(screen.getByText('Advanced'));
     const nameInput = screen.getByLabelText('Name') as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: 'My Muse' } });
     expect(nameInput.value).toBe('My Muse');
@@ -2431,7 +2593,7 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
     }
 
     /**
@@ -2453,7 +2615,7 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       fireEvent.click(screen.getByLabelText(/Expose this engine/));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     }
@@ -2498,7 +2660,7 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'Work OpenCode' },
       });
@@ -2526,10 +2688,10 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
+      await openAdvanced();
       fireEvent.change(screen.getByLabelText('Default model'), {
         target: { value: 'm1' },
       });
-      fireEvent.click(screen.getByText('Advanced'));
       fireEvent.click(screen.getByLabelText(/Expose this engine/));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(updateAcp).toHaveBeenCalledTimes(1);
@@ -2559,10 +2721,10 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
+      await openAdvanced();
       fireEvent.change(screen.getByLabelText('Default model'), {
         target: { value: 'm1' },
       });
-      fireEvent.click(screen.getByText('Advanced'));
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'Work OpenCode' },
       });
@@ -2613,7 +2775,7 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       fireEvent.click(screen.getByLabelText(/Expose this engine/));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -2631,7 +2793,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'My Muse' },
       });
@@ -2653,7 +2815,7 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       // Save appears once something under Advanced has changed.
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'Renamed' },
@@ -2689,7 +2851,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'My Muse' },
       });
@@ -2716,7 +2878,7 @@ describe('AgentConnectionView', () => {
       const { rerender } = await render(
         <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
       );
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'My Muse' },
       });
@@ -2777,6 +2939,7 @@ describe('AgentConnectionView', () => {
           onNavigate={vi.fn()}
         />,
       );
+      await openAdvanced();
       fireEvent.change(screen.getByLabelText('Default model'), {
         target: { value: 'm1' },
       });
@@ -2886,10 +3049,11 @@ describe('AgentConnectionView', () => {
         expect(heading.tagName).toBe('H2');
         expect(heading.closest('section.page-section')).toBeTruthy();
       }
-      // About is a PageSection with no title: its summary is the heading.
-      expect(
-        container.querySelector('section.page-section details.engine-about'),
-      ).toBeTruthy();
+      // About is a PageSection with no title: its toggle is its h2.
+      const about = screen.getByRole('button', { name: /^About Claude Code/ });
+      expect(about.closest('h2')?.tagName).toBe('H2');
+      expect(about.closest('section.page-section')).toBeTruthy();
+      expect(container.querySelector('details')).toBeNull();
       // No hand-built panel is left.
       expect(container.querySelector('.engine-details')).toBeNull();
       expect(
@@ -2967,12 +3131,18 @@ describe('AgentConnectionView', () => {
     test('B8: Default model is the first field in Advanced, and Save appears only once a field changed', async () => {
       await openClaude();
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-      const advanced = screen
-        .getByText('Advanced')
-        .closest('details') as HTMLElement;
+      // Closed by default, and the shared toggle, never a native summary.
+      const toggle = screen.getByRole('button', { name: 'Advanced' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.closest('.page-disclosure')).toBeTruthy();
+      expect(document.querySelector('summary')).toBeNull();
+      expect(screen.queryByLabelText('Default model')).toBeNull();
+      await openAdvanced();
+      const advanced = document.getElementById(
+        toggle.getAttribute('aria-controls') ?? '',
+      ) as HTMLElement;
       const first = advanced.querySelector('.editor-field') as HTMLElement;
       expect(first.textContent).toContain('Default model');
-      fireEvent.click(screen.getByText('Advanced'));
       fireEvent.change(screen.getByLabelText('Name'), {
         target: { value: 'Renamed' },
       });
@@ -3183,8 +3353,12 @@ describe('AgentConnectionView', () => {
       );
       expect(terms).toEqual(['Version', 'Sign-in', 'Models', 'Last check']);
       expect(within(details).getByText('1.24.0')).toBeTruthy();
+      // No name and no presentation yet: never "this computer", which is true
+      // only on the host itself.
       expect(
-        within(details).getByText("Kiro CLI's own, on this computer"),
+        within(details).getByText(
+          "Kiro CLI's own, on the computer Station runs on",
+        ),
       ).toBeTruthy();
       expect(within(details).getByText('No connection check yet')).toBeTruthy();
     });
@@ -3196,7 +3370,21 @@ describe('AgentConnectionView', () => {
         .closest('section') as HTMLElement;
       expect(within(details).queryByText('Version')).toBeNull();
       expect(
-        within(details).getByText("Claude Code's own, on this computer"),
+        within(details).getByText(
+          "Claude Code's own, on the computer Station runs on",
+        ),
+      ).toBeTruthy();
+    });
+
+    test('R2: Details names the computer by its own name, and a host without a name says this computer', async () => {
+      devicePresentation = { deviceClass: 'host', hostName: 'Test Host' };
+      await openClaude();
+      expect(screen.getByText("Claude Code's own, on Test Host")).toBeTruthy();
+      cleanup();
+      devicePresentation = { deviceClass: 'host', hostName: '' };
+      await openClaude();
+      expect(
+        screen.getByText("Claude Code's own, on this computer"),
       ).toBeTruthy();
     });
 
@@ -3209,7 +3397,7 @@ describe('AgentConnectionView', () => {
         category: 'optional',
       });
       await openClaude({ prerequisites: [row('error')] });
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       const prerequisites = screen
         .getByText('Prerequisites')
         .closest('.editor-field') as HTMLElement;
@@ -3217,7 +3405,7 @@ describe('AgentConnectionView', () => {
       expect(within(prerequisites).queryByText('error')).toBeNull();
       cleanup();
       await openClaude({ enabled: false, prerequisites: [row('error')] });
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       const off = screen
         .getByText('Prerequisites')
         .closest('.editor-field') as HTMLElement;
@@ -3232,8 +3420,13 @@ describe('AgentConnectionView', () => {
       );
       const footer = screen.getByText(/^Already added:/);
       expect(footer.textContent).toContain("Codex and Station's own engine");
-      fireEvent.click(screen.getByRole('button', { name: 'Back to Engines' }));
-      expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-engines' });
+      // Navigation to another page is an underlined link, not a link-styled button.
+      const back = screen.getByRole('link', { name: 'Back to Engines' });
+      expect(back.getAttribute('href')).toBe('/customize/engines');
+      expect(back.className).toContain('inline-link');
+      expect(
+        screen.queryByRole('button', { name: 'Back to Engines' }),
+      ).toBeNull();
     });
 
     test('R4: one search filters every group, and a search with no match says so', async () => {
@@ -3391,7 +3584,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'My Muse' },
     });
@@ -3433,7 +3626,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     expect(screen.getByText('Skills materialization')).toBeTruthy();
     const pizzaCheckbox = screen.getByRole('checkbox', {
       name: /pizza-skill/,
@@ -3488,7 +3681,7 @@ describe('AgentConnectionView', () => {
         <AgentConnectionView selectedRuntimeId={id} onNavigate={vi.fn()} />,
       );
 
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       const appHomeCheckbox = screen.getByRole('checkbox', {
         name: /Run sessions in a Station-managed app home/,
       });
@@ -3535,7 +3728,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
 
     const appHomeCheckbox = screen.getByRole<HTMLInputElement>('checkbox', {
       name: /Run sessions in a Station-managed app home/,
@@ -3587,7 +3780,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     // Disabled while the toggle is on — must be turned off and saved first.
     const clearButton = screen.getByRole('button', {
       name: 'Clear this app home',
@@ -3685,7 +3878,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeTruthy();
     expect(screen.getByText('Active: primary-profile')).toBeTruthy();
     const automatic = screen.getByRole('checkbox', {
@@ -3762,6 +3955,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeTruthy();
     expect(screen.getByText('None added yet.')).toBeTruthy();
@@ -3796,6 +3990,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     expect(screen.getByText("Couldn't load accounts")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
@@ -3855,6 +4050,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
 
       expect(
         (
@@ -3901,6 +4097,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Switch to this account' }),
@@ -3952,6 +4149,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
 
       expect(screen.getByRole('alert').textContent).toContain(message);
     },
@@ -3986,6 +4184,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     const errorText = screen
       .getAllByRole('alert')
@@ -4036,6 +4235,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
       const field = screen.getByText('Continuity').parentElement!;
       const facts = Object.fromEntries(
         Array.from(field.querySelectorAll('dt')).map((term) => [
@@ -4169,6 +4369,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
     expect(screen.getByText('Continuity').parentElement?.textContent).toContain(
       'Not reported',
     );
@@ -4209,6 +4410,7 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   await render(
     <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
   );
+  await openAdvanced();
   expect(screen.getByRole('combobox', { name: 'Default model' })).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-home' },
@@ -4305,8 +4507,19 @@ afterEach(() => {
 // The engine page mounts the native installer; its own states are tested
 // where it lives, so here it is a marker that shows who it is mounted for.
 vi.mock('../components/engine-install/NativeEngineInstall', () => ({
-  NativeEngineInstall: ({ engineId }: { engineId: string }) => (
-    <div data-testid="native-engine-install">{engineId}</div>
+  NativeEngineInstall: ({
+    engineId,
+    addStep,
+  }: {
+    engineId: string;
+    addStep?: boolean;
+  }) => (
+    <div
+      data-testid="native-engine-install"
+      data-add-step={addStep ? 'true' : undefined}
+    >
+      {engineId}
+    </div>
   ),
 }));
 

@@ -1102,3 +1102,32 @@
   margin: 0;
   min-width: 0;
 }
+
+/* No block margin on a column's children: the column gap is the only spacing,
+   so every card on these pages sits one rhythm apart. */
+.page-columns__main > * {
+  margin-block: 0;
+}
+
+/* The one folded section of a Customize page (Advanced, Technical detail): a
+   disclosure toggle at the page's section-title size, with its body below. */
+.page-disclosure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+.page-disclosure > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+/* The reading width of a page that is one column of steps or choices (Add
+   provider, Add engine). */
+.page-measure {
+  max-inline-size: 44rem;
+}
+.page-disclosure > :not(.disclosure-toggle) {
+  margin-block: 0;
+}

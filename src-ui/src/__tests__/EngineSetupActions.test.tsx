@@ -1092,8 +1092,44 @@ test('Retry installation in the dialog also returns to the review, and the engin
     await screen.findByRole('button', { name: 'Retry installation' }),
   );
   expect(
-    await screen.findByRole('dialog', { name: 'Install Google Antigravity' }),
+    await screen.findByRole('dialog', {
+      name: 'Install Google Antigravity on Studio Mac',
+    }),
   ).toBeTruthy();
+});
+
+test('the install confirm names the engine and the computer, and shows the command as code, not in its sentence', async () => {
+  serve();
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Install Google Antigravity on Studio Mac',
+    }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity on Studio Mac',
+  });
+  // The sentence says what happens and where; it carries no command text.
+  const message = within(dialog).getByText(
+    'Station downloads and runs this installer on Studio Mac.',
+  );
+  expect(message.textContent).not.toContain('reviewed-installer');
+  // The command, on its own, in a monospace code element.
+  const command = within(dialog).getByText('reviewed-installer');
+  expect(command.tagName).toBe('CODE');
+  expect(command.className).toContain('provider-detail__code');
+  expect(within(dialog).getByRole('button', { name: 'Install' })).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+});
+
+test('under a title that names the engine, the offer is the primary "Install on {host}" with no line repeating it', async () => {
+  serve();
+  mount(<EngineInstallTerminal id="antigravity" named onFinished={vi.fn()} />);
+  const install = await screen.findByRole('button', {
+    name: 'Install on Studio Mac',
+  });
+  expect(install.className).toContain('button--primary');
+  expect(screen.queryByText(/Review and run this installer/)).toBeNull();
 });
 
 test('on the engine page, an install that ends well says Station is looking, then that it did not find the engine; Check again looks once more', async () => {

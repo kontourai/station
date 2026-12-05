@@ -1,5 +1,6 @@
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
+import { hostLabel } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
 import {
   type ChatErrorTranslation,
@@ -44,7 +45,7 @@ export function describeStationFailure(
   >,
   mutationKey?: string,
   /** The computer an engine runs on, for the sentences that name it. */
-  hostName = 'this computer',
+  hostName = hostLabel(undefined),
 ): StationFailure {
   const value = error instanceof Error ? error : undefined;
   const status =

@@ -101,7 +101,7 @@ function TechnicalDetail({
     check.reason ? `The provider said: ${check.reason}` : null,
   ].filter((line): line is string => line !== null);
   return (
-    <div className="provider-page__technical">
+    <div className="page-disclosure provider-page__technical">
       <DisclosureToggle
         expanded={open}
         onToggle={() => setOpen((value) => !value)}
@@ -462,7 +462,7 @@ export function ProviderPage({
             check.status !== 'not-checked' && (
               <TechnicalDetail check={check} address={address} />
             )}
-          <div className="provider-page__advanced">
+          <div className="page-disclosure">
             <DisclosureToggle
               expanded={advancedOpen}
               onToggle={() => setAdvancedOpen((value) => !value)}

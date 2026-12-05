@@ -1,9 +1,11 @@
-/* About sits in a PageSection with no title: its summary is the heading. */
-.engine-about > summary {
+/* About sits in a PageSection with no title: its toggle is the heading, at
+   the size of the other sections' titles. A phone shows the whole line. */
+.engine-about__title .disclosure-toggle {
   min-block-size: var(--touch-target-min, 0px);
-  align-content: center;
-  cursor: pointer;
-  font-weight: 600;
+  font: inherit;
+}
+.engine-about__title .disclosure-toggle__label {
+  white-space: normal;
 }
 
 /* The checklist: whole phrases, three to a row on a wide card, one on a phone. */

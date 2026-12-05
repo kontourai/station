@@ -9,12 +9,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { ACPConnectionSetupPanel } from '../components/acp-connections/ACPConnectionSetupPanel';
 import { ConnectionIcon } from '../components/acp-connections/ConnectionIcon';
+import { EngineStepHeader } from '../components/acp-connections/EngineStepHeader';
 import { useACPConnectionSetupOwner } from '../components/acp-connections/useACPConnectionSetupOwner';
 import { useStartChatWithEngine } from '../components/acp-connections/useStartChatWithEngine';
 import { ACP_SLOW_LABEL } from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
-import { DetailHeader } from '../components/DetailHeader';
+import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { registryEntryDiscovery } from '../components/engine-install/registryEntryDiscovery';
+import { hostLabel } from '../components/host-action/host-action-copy';
+import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
 import { PageGroup, PageGroupList } from '../components/PageGroup';
 import { PageRow } from '../components/PageRow';
@@ -38,6 +41,7 @@ import {
   describeStationFailure,
 } from '../utils/stationFailure';
 import { resolveProviderPresentation } from './provider-settings/providerCatalog';
+import './page-layout.css';
 import './EngineAddFlow.css';
 
 /** A catalogue choice opens setup; a saved engine opens its retry check. */
@@ -72,6 +76,12 @@ function nativePresentation(connection: AgentConnectionViewData) {
     description: connection.description,
     href: '',
   });
+}
+
+/** A native engine Station can add now: found on this computer. */
+function isFoundNative(connection: AgentConnectionViewData): boolean {
+  const readiness = nativePresentation(connection).readiness;
+  return readiness === 'Ready' || readiness === 'Found, not connected';
 }
 
 /** What a row says about an engine's sign-in: its own, when the entry names one. */
@@ -114,7 +124,6 @@ function EngineAddCatalog({
   added,
   onChoose,
   onOpenEngine,
-  onBack,
 }: {
   notConnected: NotConnectedEngine[];
   connections: AgentConnectionViewData[];
@@ -123,12 +132,12 @@ function EngineAddCatalog({
   added: readonly string[];
   onChoose: (choice: EngineAddChoice) => void;
   onOpenEngine: (id: string) => void;
-  onBack: () => void;
 }) {
   const [query, setQuery] = useState('');
   const [more, setMore] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addError, setAddError] = useState<{
+    id: string;
     words: string;
     retry: () => void;
   } | null>(null);
@@ -144,6 +153,7 @@ function EngineAddCatalog({
         ?.connection;
       if (!connection) return;
       setAddError({
+        id: connection.id,
         words: `${connection.name} couldn't be added. ${describeStationFailure(error).body}`,
         retry: () => addFoundNative(connection),
       });
@@ -161,15 +171,20 @@ function EngineAddCatalog({
   const visibleNotConnected = notConnected.filter(({ connection }) =>
     matches(connection.name, connection.command, connection.id),
   );
-  const visibleEntries = commandEntries.filter((entry) =>
-    matches(entry.name, entry.command, entry.id),
+  // An engine Station already saved (a failed add) has exactly one way back:
+  // its "Not connected yet" item. It is never offered to add a second time.
+  const savedIds = new Set(
+    notConnected.map(
+      ({ connection }) => connection.registryId ?? connection.id,
+    ),
+  );
+  const visibleEntries = commandEntries.filter(
+    (entry) =>
+      matches(entry.name, entry.command, entry.id) && !savedIds.has(entry.id),
   );
 
   // Found: on this computer, nothing to install. One click adds it.
-  const foundNative = visibleConnections.filter((connection) => {
-    const readiness = nativePresentation(connection).readiness;
-    return readiness === 'Ready' || readiness === 'Found, not connected';
-  });
+  const foundNative = visibleConnections.filter(isFoundNative);
   // A public registry listing is reviewed before it connects, so it is never a
   // one-click add: it sits with the registry's other listings.
   const foundEntries = visibleEntries.filter(
@@ -222,6 +237,7 @@ function EngineAddCatalog({
       onSuccess: () => onOpenEngine(entry.id),
       onError: (error) =>
         setAddError({
+          id: entry.id,
           words: `${entry.name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
           retry: () => addFoundEntry(entry),
         }),
@@ -295,10 +311,14 @@ function EngineAddCatalog({
         <ErrorState
           variant="compact"
           title={addError.words}
+          // Once Station has saved the engine, the saved item below is the
+          // one repair; a second Retry here would be a second way to one fix.
           action={
-            <Button size="sm" onClick={addError.retry}>
-              Retry
-            </Button>
+            savedIds.has(addError.id) ? undefined : (
+              <Button size="sm" onClick={addError.retry}>
+                Retry
+              </Button>
+            )
           }
         />
       )}
@@ -432,7 +452,7 @@ function EngineAddCatalog({
           {(open || searching) && registryEntries.length > 0 && (
             <PageGroup
               label="From the public registry"
-              description="listed by their publishers"
+              description="Listed by their publishers"
             >
               <PageGroupList>
                 {registryEntries.map((entry) => (
@@ -473,9 +493,7 @@ function EngineAddCatalog({
       {added.length > 0 && (
         <p className="engine-catalog__quiet">
           Already added: {joinNames([...added])}.{' '}
-          <Button size="sm" variant="link" onClick={onBack}>
-            Back to Engines
-          </Button>
+          <InlineLink to="/customize/engines">Back to Engines</InlineLink>
         </p>
       )}
     </div>
@@ -484,9 +502,20 @@ function EngineAddCatalog({
 
 type NativeSetupStage = 'confirm' | 'checking' | 'result' | 'error';
 
+/** The mark, name and one sentence a native engine's step names itself with. */
+function nativeHeader(connection: AgentConnectionViewData) {
+  return {
+    id: connection.id,
+    name: connection.name,
+    engineId: connectionEngineId(connection),
+  };
+}
+
 /**
  * A native engine's setup: confirm, then turn it on (the same save the
  * engine's own page makes), then its readiness from the saved connection.
+ * Only an engine Station found gets here; one it did not find has the install
+ * step first, and nothing is saved until it is on this computer.
  */
 function NativeEngineSetup({
   connection,
@@ -531,11 +560,11 @@ function NativeEngineSetup({
     <section
       ref={sectionRef}
       tabIndex={-1}
-      className="engine-setup editor-layout"
+      className="engine-setup page-measure"
       aria-label="Engine setup"
     >
-      <DetailHeader
-        title={`Add ${connection.name}`}
+      <EngineStepHeader
+        engine={nativeHeader(connection)}
         // The checking and result stages say what is happening in their own
         // status block, so only the confirm stage needs a subtitle.
         subtitle={
@@ -544,7 +573,7 @@ function NativeEngineSetup({
             : undefined
         }
       />
-      <div className="agent-editor__section">
+      <div className="engine-setup__body">
         {stage === 'confirm' && (
           <div className="acp-add-dialog__confirm">
             <p className="acp-add-dialog__confirm-lead">
@@ -589,6 +618,7 @@ function NativeEngineSetup({
         ) : null}
         <ActionRow
           className="engine-setup__actions"
+          primaryFirst
           overflowLabel={`More actions for ${connection.name}`}
           secondary={
             stage === 'confirm' ? (
@@ -621,6 +651,56 @@ function NativeEngineSetup({
               </Button>
             ) : undefined
           }
+        />
+      </div>
+    </section>
+  );
+}
+
+/**
+ * A native engine Station did not find (Claude Code, Codex and the like): the
+ * same install review and re-check a command-backed engine has. Where Station
+ * can run the installer, its confirm shows the exact command; where it cannot,
+ * the step says to install it yourself and check again. Nothing is saved here:
+ * once Station finds the engine the step becomes its add confirmation.
+ */
+function NativeInstallStep({
+  connection,
+  onBack,
+  onRefresh,
+}: {
+  connection: AgentConnectionViewData;
+  onBack: () => void;
+  onRefresh: () => void;
+}) {
+  const host = hostLabel(useDevicePresentation());
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    sectionRef.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      className="engine-setup page-measure"
+      aria-label="Engine setup"
+    >
+      <EngineStepHeader
+        engine={nativeHeader(connection)}
+        subtitle={`Not on ${host} yet. Station runs the official installer after you confirm.`}
+      />
+      <div className="engine-setup__body">
+        <NativeEngineInstall
+          addStep
+          engineId={connectionEngineId(connection) ?? connection.id}
+          engineName={connection.name}
+          onChecked={onRefresh}
+        />
+        <ActionRow
+          className="engine-setup__actions"
+          primaryFirst
+          overflowLabel={`More actions for ${connection.name}`}
+          secondary={<Button onClick={onBack}>Back</Button>}
         />
       </div>
     </section>
@@ -682,6 +762,7 @@ export function EngineAddFlow({
   added = [],
   onDone,
   onOpenEngine,
+  onRefresh,
 }: {
   initialChoiceId?: string;
   catalogPending?: boolean;
@@ -694,6 +775,8 @@ export function EngineAddFlow({
   added?: readonly string[];
   onDone: (connectionId?: string) => void;
   onOpenEngine: (id: string) => void;
+  /** Read the catalogue and connections again after Station looked for an engine. */
+  onRefresh?: () => void;
 }) {
   const [choice, setChoice] = useState<EngineAddChoice | null>(null);
   const handledChoiceId = useRef<string | undefined>(undefined);
@@ -752,18 +835,29 @@ export function EngineAddFlow({
         added={added}
         onChoose={setChoice}
         onOpenEngine={onOpenEngine}
-        onBack={() => onDone()}
       />
     );
   }
   if (choice.kind === 'native') {
-    return (
+    // The catalogue's own copy is the live one: an engine found since the
+    // choice was made turns the install step into its add confirmation.
+    const live =
+      connections.find((candidate) => candidate.id === choice.connection.id) ??
+      choice.connection;
+    return isFoundNative(live) ? (
       <NativeEngineSetup
-        key={choice.connection.id}
-        connection={choice.connection}
+        key={live.id}
+        connection={live}
         onBack={back}
         onDone={onDone}
         onOpenEngine={onOpenEngine}
+      />
+    ) : (
+      <NativeInstallStep
+        key={live.id}
+        connection={live}
+        onBack={back}
+        onRefresh={onRefresh ?? (() => undefined)}
       />
     );
   }

@@ -797,12 +797,15 @@ describe('the page header and the disclosures', () => {
   test('Advanced is the last thing in the main column, after Technical detail', () => {
     const { container } = renderPage();
     const main = container.querySelector('.page-columns__main');
-    expect(main?.querySelector('.provider-page__advanced')).toBeTruthy();
+    const kids = Array.from(main?.children ?? []);
+    const last = kids.at(-1);
+    expect(last?.className).toContain('page-disclosure');
+    expect(last?.querySelector('.disclosure-toggle')?.textContent).toBe(
+      'Advanced',
+    );
     expect(
-      container.querySelector('.page-columns__aside .provider-page__advanced'),
+      container.querySelector('.page-columns__aside .page-disclosure'),
     ).toBeNull();
-    const kids = Array.from(main?.children ?? []).map((node) => node.className);
-    expect(kids.at(-1)).toContain('provider-page__advanced');
-    expect(kids.at(-2)).toContain('provider-page__technical');
+    expect(kids.at(-2)?.className).toContain('provider-page__technical');
   });
 });

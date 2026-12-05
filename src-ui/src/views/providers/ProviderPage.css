@@ -43,12 +43,6 @@
   overflow-wrap: anywhere;
 }
 
-.provider-page__technical {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-  min-width: 0;
-}
 .provider-page__technical-summary {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -68,21 +62,6 @@
   overflow-wrap: anywhere;
 }
 
-.provider-page__advanced {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-3);
-  min-width: 0;
-}
-
-/* The disclosures read as section titles, not body text: they are larger than
-   the labels beside them otherwise, and a phone must show the whole summary. */
-.provider-page__technical > .disclosure-toggle,
-.provider-page__advanced > .disclosure-toggle {
-  min-block-size: var(--touch-target-min, 0px);
-  font-size: var(--k-text-md);
-  font-weight: 600;
-}
 .provider-page__technical .disclosure-toggle__label {
   white-space: normal;
 }

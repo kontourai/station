@@ -9,7 +9,7 @@
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { openOverflow, overflowItems } from './helpers/overflow-menu';
 
@@ -54,6 +54,32 @@ const unregistered = [
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => undefined,
 }));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => undefined,
+}));
+
+// The page names itself in the Customize frame's header, and its actions go to
+// the frame's action slot. There is no frame here: the header is captured and
+// drawn as the frame draws it, and the actions are drawn in place.
+const published = vi.hoisted(() => ({
+  last: null as { title: unknown; subtitle?: unknown } | null,
+}));
+vi.mock('../views/CustomizeSectionFrame', () => ({
+  useCustomizeDetailHeader: (detail: {
+    title: unknown;
+    subtitle?: unknown;
+  }) => {
+    published.last = detail;
+  },
+}));
+vi.mock('../components/page-frame', () => ({
+  PageFrameActions: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+/** The frame's one h1, drawn from what the page published. */
+function frameTitle() {
+  render(<h1>{published.last?.title as ReactNode}</h1>);
+  return screen.getByRole('heading', { level: 1 });
+}
 
 vi.mock('../hooks/useACPConnections', () => ({
   useACPConnections: () => ({
@@ -117,9 +143,19 @@ describe('a saved engine that never connected', () => {
   test('reads as Not connected yet with safe recovery when launch fails', () => {
     render(<Page index={0} custom />);
 
-    expect(screen.getByRole('heading', { name: 'Stub Engine' })).toBeTruthy();
-    // Said once, by the header badge; the status block says what happened.
-    expect(screen.getAllByText('Not connected yet')).toHaveLength(1);
+    // One title, the frame's: the engine's name with its state as a pill. The
+    // page draws no heading of its own for the engine.
+    const title = frameTitle();
+    expect(title.textContent).toMatch(/Stub EngineNot connected$/);
+    expect(title.querySelector('.status-pill--negative')?.textContent).toBe(
+      'Not connected',
+    );
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.queryAllByRole('heading', { name: /Stub Engine/ })).toEqual([
+      title,
+    ]);
+    // Its repairs are the frame's actions: Retry check, and Remove engine.
+    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
     expect(
       screen.getByText(
         "Station saved this engine but couldn't connect. Its agent appears once it connects.",
@@ -240,7 +276,7 @@ describe('a saved engine that never connected', () => {
     const { unmount } = render(<Page index={1} custom={false} />);
     expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
     expect(overflowItems(openOverflow('Manage Kiro CLI'))).toEqual([
-      { name: 'Remove', danger: true },
+      { name: 'Remove engine', danger: true },
     ]);
     unmount();
 
@@ -248,7 +284,7 @@ describe('a saved engine that never connected', () => {
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
     fireEvent.click(
       within(openOverflow('Manage Stub Engine')).getByRole('menuitem', {
-        name: 'Remove',
+        name: 'Remove engine',
       }),
     );
     fireEvent.click(
@@ -269,7 +305,11 @@ describe('a saved engine that never connected', () => {
     render(<Page index={0} custom />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit setup' }));
-    expect(screen.getByRole('heading', { name: 'Edit engine' })).toBeTruthy();
+    const edit = frameTitle();
+    expect(edit.textContent).toMatch(/Stub Engine$/);
+    expect((published.last?.subtitle as string) ?? '').toBe(
+      "Change this engine's setup, then check it.",
+    );
     fireEvent.change(screen.getByLabelText('Command'), {
       target: { value: 'stub-acp-fixed' },
     });

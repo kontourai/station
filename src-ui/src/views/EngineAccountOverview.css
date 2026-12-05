@@ -226,3 +226,16 @@
   min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-sm);
 }
+
+/* Allowance history is folded inside the Activity card: its toggle reads at
+   the body size, not the page's section-title size. */
+.engine-account-card__history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+}
+.engine-account-card__history > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

@@ -1,3 +1,4 @@
+import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   useACPConnectionsQuery,
@@ -24,9 +25,12 @@ import {
   useNavigation,
   useNavigationActions,
 } from '../../contexts/NavigationContext';
+import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
+import { stationEngineCanRun } from '../engines/engine-rows';
+import type { ProviderConnection } from '../provider-settings/types';
 import { AskStationButton } from './AskStationButton';
 import { NewChatDefaultLine } from './NewChatDefaultLine';
 import { PinToggle } from './PinToggle';
@@ -363,6 +367,7 @@ export function CustomizeLanding() {
   const engines = useEngineConnectionsQuery();
   const models = useModelConnectionsQuery();
   const tools = useIntegrationsQuery();
+  const managedStateFor = useManagedEngineStateFor();
   const problems = groups.flatMap((group) =>
     group.items.flatMap((item) => item.problems),
   );
@@ -381,9 +386,20 @@ export function CustomizeLanding() {
   // it, and never lets "nothing needs you" through.
   const settled = agentsLoaded && reads.every((read) => read.isSuccess);
   const failed = reads.some((read) => read.isError) || acpFailed;
+  // Station's own Agent counts as a place to chat only while its engine can
+  // run: the same answer the Engines card and list read. An added engine that
+  // can run counts by the usual rule.
+  const stationCanRun = stationEngineCanRun({
+    engines: engines.data ?? [],
+    providers: (models.data ?? []) as ProviderConnection[],
+    agents,
+    managedStateFor,
+  });
   const canStartChat =
     selectFirstChatTarget({
-      agents,
+      agents: stationCanRun
+        ? agents
+        : agents.filter((agent) => agent.slug !== STATION_AGENT_ID),
       agentConnections: (engines.data ?? []) as ConnectionConfig[],
     }) !== undefined;
   return (

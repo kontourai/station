@@ -26,20 +26,8 @@
   line-height: 1.5;
 }
 
-.engine-setup-flow .detail-header {
-  position: static;
-  padding: 0 0 var(--k-space-4);
-  border-bottom: 0;
-  background: transparent;
-}
-
-.engine-setup-flow .agent-editor__section {
-  padding: 0;
-}
-
 .engine-setup-flow
   :is(
-    .detail-header__subtitle,
     .editor-label,
     .editor-help,
     .public-registry__intro,
@@ -56,6 +44,12 @@
     .acp-add-dialog__confirm-registry
   ) {
   font-size: inherit;
+}
+
+/* The registry's listings sit one group's gap under the engines above them,
+   like every other group on the page. */
+.engine-catalog .page-group .page-group {
+  margin-block-start: var(--k-space-6);
 }
 
 .engine-catalog__search {

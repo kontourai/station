@@ -1,5 +1,6 @@
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { useId, useState } from 'react';
 import {
   deriveFeatures,
   deriveGatingSummary,
@@ -7,6 +8,7 @@ import {
   deriveToolsOwnership,
   EngineRecoveryDetails,
 } from '../../components/acp-connections/EngineCapabilitySummary';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { CheckGlyph, CloseGlyph } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
 import './EngineAbout.css';
@@ -23,6 +25,8 @@ export function EngineAbout({
 }: {
   connection: AgentConnectionView;
 }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const matrix = resolveEngineCapabilityMatrix(connection.id, connection);
   const features = deriveFeatures(matrix);
   const have = features.filter((feature) => feature.supported).length;
@@ -39,48 +43,59 @@ export function EngineAbout({
   ];
   return (
     <PageSection headingAs="h2">
-      <details className="engine-about">
-        <summary>
-          About {connection.name} · {have} of {features.length} features ·{' '}
-          {notes.length} safety {notes.length === 1 ? 'note' : 'notes'}
-        </summary>
-        <ul className="engine-about__features">
-          {features.map((feature) => (
-            <li
-              key={feature.chip}
-              className={
-                feature.supported
-                  ? 'engine-about__feature'
-                  : 'engine-about__feature engine-about__feature--off'
-              }
-            >
-              {feature.supported ? (
-                <CheckGlyph aria-hidden="true" />
-              ) : (
-                <CloseGlyph aria-hidden="true" />
-              )}
-              <span>
-                {feature.phrase}
-                {feature.supported ? null : (
-                  <span className="engine-about__off-word">
-                    {' '}
-                    · not available
+      <div className="engine-about">
+        {/* The toggle is the card's heading, at the size of its neighbours'. */}
+        <h2 className="page-section__title engine-about__title">
+          <DisclosureToggle
+            expanded={open}
+            onToggle={() => setOpen((value) => !value)}
+            controls={bodyId}
+          >
+            About {connection.name} · {have} of {features.length} features ·{' '}
+            {notes.length} safety {notes.length === 1 ? 'note' : 'notes'}
+          </DisclosureToggle>
+        </h2>
+        {open && (
+          <div id={bodyId}>
+            <ul className="engine-about__features">
+              {features.map((feature) => (
+                <li
+                  key={feature.chip}
+                  className={
+                    feature.supported
+                      ? 'engine-about__feature'
+                      : 'engine-about__feature engine-about__feature--off'
+                  }
+                >
+                  {feature.supported ? (
+                    <CheckGlyph aria-hidden="true" />
+                  ) : (
+                    <CloseGlyph aria-hidden="true" />
+                  )}
+                  <span>
+                    {feature.phrase}
+                    {feature.supported ? null : (
+                      <span className="engine-about__off-word">
+                        {' '}
+                        · not available
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <ul className="engine-about__notes">
-          {notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-        <EngineRecoveryDetails
-          matrix={matrix}
-          label="Recovery after a restart, and other details"
-        />
-      </details>
+                </li>
+              ))}
+            </ul>
+            <ul className="engine-about__notes">
+              {notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+            <EngineRecoveryDetails
+              matrix={matrix}
+              label="Recovery after a restart, and other details"
+            />
+          </div>
+        )}
+      </div>
     </PageSection>
   );
 }

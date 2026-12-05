@@ -9,6 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ACPConnectionSetupPanel } from '../components/acp-connections/ACPConnectionSetupPanel';
 import { FIRST_CONTACT_WAIT_MS } from '../components/acp-connections/useACPConnectionSetup';
@@ -17,9 +18,44 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => undefined,
 }));
 
-vi.mock('../hooks/useDevicePresentation', () => ({
-  useDevicePresentation: () => undefined,
+const device = vi.hoisted(() => ({
+  presentation: undefined as
+    | { deviceClass: 'host' | 'paired'; hostName: string }
+    | undefined,
 }));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => device.presentation,
+}));
+
+// The step names itself in the Customize frame's header and draws no title of
+// its own. There is no frame here, so what it published is drawn as the frame
+// draws it: one h1, and the step's sentence under it.
+const published = vi.hoisted(() => ({
+  last: null as { title: unknown; subtitle?: unknown } | null,
+}));
+vi.mock('../views/CustomizeSectionFrame', () => ({
+  useCustomizeDetailHeader: (detail: {
+    title: unknown;
+    subtitle?: unknown;
+  }) => {
+    published.last = detail;
+  },
+}));
+function frameHeader() {
+  const view = render(
+    <>
+      <h1>{published.last?.title as ReactNode}</h1>
+      <p data-testid="frame-subtitle">
+        {published.last?.subtitle as ReactNode}
+      </p>
+    </>,
+  );
+  return {
+    heading: screen.getByRole('heading', { level: 1 }),
+    subtitle: screen.getByTestId('frame-subtitle'),
+    unmount: view.unmount,
+  };
+}
 
 const registry = vi.hoisted(() => ({ entries: [] as unknown[] }));
 vi.mock('../hooks/useACPConnections', () => ({
@@ -28,7 +64,9 @@ vi.mock('../hooks/useACPConnections', () => ({
     refetch: vi.fn(),
     isFetching: false,
   }),
-  recheckACPConnectionRegistry: vi.fn(),
+  recheckACPConnectionRegistry: vi.fn(() =>
+    Promise.resolve({ status: 'rechecked' }),
+  ),
 }));
 
 const kiro = {
@@ -104,6 +142,8 @@ const failedFirstAddResponse = {
 describe('ACPConnectionSetupPanel', () => {
   afterEach(() => {
     registry.entries = [];
+    published.last = null;
+    device.presentation = undefined;
   });
 
   // CI-R8: every catalogue choice stops on a confirm step that says what
@@ -119,9 +159,14 @@ describe('ACPConnectionSetupPanel', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('heading', { name: 'Connect Kiro CLI' }),
-    ).toBeTruthy();
+    // One title, in the frame, naming the engine; the step draws none.
+    expect(screen.queryByRole('heading')).toBeNull();
+    const header = frameHeader();
+    expect(header.heading.textContent).toBe('Kiro CLI');
+    expect(header.subtitle.textContent).toBe(
+      'Review what adding this engine changes.',
+    );
+    header.unmount();
     expect(screen.getByText(/Saves a connection to Kiro CLI/)).toBeTruthy();
     expect(onInstallRegistryEntry).not.toHaveBeenCalled();
     expect(screen.queryByText(/\bACP\b/i)).toBeNull();
@@ -148,7 +193,15 @@ describe('ACPConnectionSetupPanel', () => {
       />,
     );
 
-    expect(screen.getByText(/is not installed on this computer/)).toBeTruthy();
+    // The title says which engine; the subtitle says it is not on the
+    // computer yet. Nothing in the step repeats either.
+    const header = frameHeader();
+    expect(header.heading.textContent).toBe('Kiro CLI');
+    expect(header.subtitle.textContent).toBe(
+      'Not on the computer Station runs on yet. Install it there, then choose Check again.',
+    );
+    header.unmount();
+    expect(screen.queryByText(/is not installed on/)).toBeNull();
     expect(screen.getByText('npm i -g kiro-cli')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Check again for Kiro CLI' }),
@@ -171,6 +224,98 @@ describe('ACPConnectionSetupPanel', () => {
       screen.getByRole('button', { name: 'Connect Kiro CLI' }),
     ).toBeTruthy();
     expect(screen.queryByText('npm i -g kiro-cli')).toBeNull();
+  });
+
+  // A catalogue engine with an official installer is installed from here:
+  // where Station cannot run it, the step says to install it yourself.
+  test('an engine with an official installer says what to do where Station cannot install it, then Check again looks once more', async () => {
+    const { recheckACPConnectionRegistry } = await import(
+      '../hooks/useACPConnections'
+    );
+    const missing = {
+      ...kiro,
+      source: 'core' as const,
+      detected: false,
+      hostInstall: { command: 'npm i -g kiro-cli' },
+    };
+    registry.entries = [missing];
+    device.presentation = { deviceClass: 'host', hostName: 'Test Host' };
+    render(
+      <ACPConnectionSetupPanel
+        entry={missing}
+        onAdd={vi.fn()}
+        onInstallRegistryEntry={vi.fn()}
+        onBack={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    const header = frameHeader();
+    expect(header.subtitle.textContent).toBe(
+      'Not on Test Host yet. Station runs the official installer after you confirm.',
+    );
+    header.unmount();
+    // The words the title and the button already say are not said again.
+    expect(screen.queryByText(/is not installed on/)).toBeNull();
+    expect(screen.queryByText(/Review and run this installer/)).toBeNull();
+    expect(
+      screen.getByText(
+        "Station can't install Kiro CLI from here. Install it yourself, then choose Check again.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Installed it another way? Choose Check again.'),
+    ).toBeTruthy();
+    const check = screen.getByRole('button', { name: 'Check again' });
+    expect(check.className).toContain('button--secondary');
+    fireEvent.click(check);
+    await waitFor(() =>
+      expect(recheckACPConnectionRegistry).toHaveBeenCalledTimes(1),
+    );
+    // Back is the only other action, after nothing else: Connect waits.
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Connect Kiro CLI' }),
+    ).toBeNull();
+  });
+
+  test('the steps read primary first, then Back, left-aligned', () => {
+    const { container } = render(
+      <ACPConnectionSetupPanel
+        entry={kiro}
+        onAdd={vi.fn()}
+        onInstallRegistryEntry={vi.fn()}
+        onBack={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    const labels = Array.from(
+      container.querySelectorAll('.engine-setup__actions > button'),
+    ).map((button) => button.textContent);
+    expect(labels).toEqual(['Connect Kiro CLI', 'Back']);
+  });
+
+  test('a custom engine is titled Custom engine, with no mark and no card of its own', () => {
+    render(
+      <ACPConnectionSetupPanel
+        connections={[]}
+        onAdd={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    const header = frameHeader();
+    expect(header.heading.textContent).toBe('Custom engine');
+    expect(header.subtitle.textContent).toBe(
+      'Enter the command that starts your engine.',
+    );
+    expect(document.querySelector('.agent-editor__section')).toBeNull();
+    expect(document.querySelector('.editor-layout')).toBeNull();
+    // Advanced is the shared toggle, closed, never a native summary.
+    expect(document.querySelector('summary')).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Advanced' })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
   });
 
   test('a Ready result offers a chat with the engine, and Done', async () => {
@@ -795,10 +940,7 @@ describe('ACPConnectionSetupPanel', () => {
     const onAdd = vi.fn().mockResolvedValue(undefined);
     render(<ACPConnectionSetupPanel onAdd={onAdd} onDone={vi.fn()} />);
 
-    expect(screen.getByText('Advanced').parentElement).not.toHaveProperty(
-      'open',
-      true,
-    );
+    expect(screen.queryByLabelText('ID')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Gemini CLI' },
@@ -958,9 +1100,11 @@ describe('ACPConnectionSetupPanel', () => {
           onDone={vi.fn()}
         />,
       );
-      expect(
-        screen.getByText("Change this engine's setup, then check it."),
-      ).toBeTruthy();
+      const header = frameHeader();
+      expect(header.subtitle.textContent).toBe(
+        "Change this engine's setup, then check it.",
+      );
+      header.unmount();
       expect(screen.queryByText(/Choose an engine to set up/)).toBeNull();
       fireEvent.change(screen.getByLabelText('Command'), {
         target: { value: 'stub-acp-fixed' },

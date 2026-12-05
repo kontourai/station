@@ -5,6 +5,8 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { readProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
+import { useId, useState } from 'react';
+import { DisclosureToggle } from '../DisclosureToggle';
 import './EngineCapabilitySummary.css';
 
 /**
@@ -198,35 +200,45 @@ export function EngineRecoveryDetails({
   matrix: EngineCapabilityMatrix;
   label?: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const durability =
     readProviderDurabilityProfile(matrix) ?? UNKNOWN_ENGINE_DURABILITY;
   return (
-    <details className="engine-capability-summary__recovery">
-      <summary>{label}</summary>
-      <span className="engine-capability-summary__body">
-        <span className="engine-capability-summary__tools">
-          <strong>Compaction owner</strong>
-          {' — '}
-          {
-            { station: 'Station', engine: 'Engine', unknown: 'Unknown' }[
-              durability.compaction.owner
-            ]
-          }
+    <div className="engine-capability-summary__recovery">
+      <DisclosureToggle
+        expanded={open}
+        onToggle={() => setOpen((value) => !value)}
+        controls={bodyId}
+      >
+        {label}
+      </DisclosureToggle>
+      {open && (
+        <span className="engine-capability-summary__body" id={bodyId}>
+          <span className="engine-capability-summary__tools">
+            <strong>Compaction owner</strong>
+            {' — '}
+            {
+              { station: 'Station', engine: 'Engine', unknown: 'Unknown' }[
+                durability.compaction.owner
+              ]
+            }
+          </span>
+          {RECOVERY_LABELS.map(({ key, label }) => {
+            const cell = durability[key];
+            return (
+              <span className="engine-capability-summary__tools" key={key}>
+                <strong>{label}</strong>
+                {' — '}
+                {FIDELITY_LABELS[cell.state]}
+                {': '}
+                <span>{cell.detail}</span>
+              </span>
+            );
+          })}
         </span>
-        {RECOVERY_LABELS.map(({ key, label }) => {
-          const cell = durability[key];
-          return (
-            <span className="engine-capability-summary__tools" key={key}>
-              <strong>{label}</strong>
-              {' — '}
-              {FIDELITY_LABELS[cell.state]}
-              {': '}
-              <span>{cell.detail}</span>
-            </span>
-          );
-        })}
-      </span>
-    </details>
+      )}
+    </div>
   );
 }
 

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const scope = {
@@ -417,8 +423,13 @@ test.each([
       expect(screen.queryByText('viewer@example.test')).toBeNull();
       expect(screen.queryByText('Account & credits')).toBeNull();
       // The allowance history is folded under Activity.
-      const history = screen.getByText('Allowance history');
-      expect(history.closest('details')?.hasAttribute('open')).toBe(false);
+      const history = screen.getByRole('button', {
+        name: 'Allowance history',
+      });
+      expect(history.getAttribute('aria-expanded')).toBe('false');
+      expect(history.closest('details')).toBeNull();
+      fireEvent.click(history);
+      expect(history.getAttribute('aria-expanded')).toBe('true');
       fireEvent.click(screen.getByText('View observations'));
       expect((await screen.findByRole('table')).textContent).toContain('90%');
       expect(screen.getByRole('table').textContent).toContain('Not reported');
@@ -994,6 +1005,8 @@ async function renderDefaultAccount(options: {
   defaultAllowed?: boolean;
   /** The account Station's chats use; the card shows it. Absent = the default. */
   activeProfileRef?: string;
+  /** False for an engine that is turned off. */
+  engineOn?: boolean;
 }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -1107,7 +1120,11 @@ async function renderDefaultAccount(options: {
   }));
   render(
     <QueryClientProvider client={client}>
-      <EngineAccountOverview connectionId="claude" engine="claude" />
+      <EngineAccountOverview
+        connectionId="claude"
+        engine="claude"
+        engineOn={options.engineOn ?? true}
+      />
     </QueryClientProvider>,
   );
   await screen.findByRole('heading', {
@@ -1178,6 +1195,34 @@ test('a sign-in already running that this view did not start is shown as running
   expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
   // And nothing was sent that could have stopped it.
   expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
+});
+
+test('an off engine whose account has a sign-in running reads and polls no sign-in status, and an engine that is on polls it', async () => {
+  const off = await renderDefaultAccount({
+    foreignLogin: true,
+    engineOn: false,
+  });
+  // Longer than a poll: an off engine asks for none.
+  await new Promise((resolve) => setTimeout(resolve, 3_000));
+  expect(off.calls.filter((call) => call.method === 'GET')).toEqual([]);
+  cleanup();
+  setClientCredentialResolver(undefined);
+
+  const on = await renderDefaultAccount({ foreignLogin: true });
+  await waitFor(() =>
+    expect(
+      on.calls.filter((call) => call.method === 'GET').length,
+    ).toBeGreaterThan(1),
+  );
+}, 15_000);
+
+test('Add account is not offered on an off engine: an off engine refuses sign-in', async () => {
+  await renderDefaultAccount({ engineOn: false });
+  expect(screen.queryByRole('button', { name: 'Add account' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'All accounts' })).toBeTruthy();
+  cleanup();
+  await renderDefaultAccount({ engineOn: true });
+  expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy();
 });
 
 test('each account says its own permission: the default may be signed in while a saved profile is told it may not', async () => {

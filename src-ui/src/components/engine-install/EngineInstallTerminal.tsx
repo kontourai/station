@@ -1,7 +1,7 @@
 import type { EngineInstallFailure } from '@kontourai/station-contracts/acp';
 import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
@@ -11,6 +11,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { DisclosureToggle } from '../DisclosureToggle';
+import { hostLabel } from '../host-action/host-action-copy';
 import { WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { PageCallout } from '../PageCallout';
@@ -35,8 +36,17 @@ export function EngineInstallTerminal({
   onRunningChange,
   inDialog = false,
   onChooseAnother,
+  named = false,
+  fallback,
 }: {
   id: string;
+  /**
+   * The page's own title already names the engine: the offer is the primary
+   * "Install on {host}", and the line that introduces it is not repeated.
+   */
+  named?: boolean;
+  /** What to show when Station cannot run an installer for this engine here. */
+  fallback?: ReactNode;
   /**
    * The installer exited 0 while this view was watching it. Absent when the
    * page that owns the view looks for the program itself (Home does, so the
@@ -77,6 +87,8 @@ export function EngineInstallTerminal({
     <ScopedInstaller
       key={`${scope.apiBase}:${scope.authorityKey}:${id}`}
       id={id}
+      named={named}
+      fallback={fallback}
       scope={scope}
       onFinished={onFinished}
       lookup={lookup}
@@ -87,7 +99,9 @@ export function EngineInstallTerminal({
       inDialog={inDialog}
       onChooseAnother={onChooseAnother}
     />
-  ) : null;
+  ) : (
+    <>{fallback ?? null}</>
+  );
 }
 
 interface Lookup {
@@ -114,8 +128,12 @@ function ScopedInstaller({
   onRunningChange,
   inDialog,
   onChooseAnother,
+  named,
+  fallback,
 }: {
   id: string;
+  named: boolean;
+  fallback: ReactNode | undefined;
   installNeeded: boolean;
   installedButFailing: boolean;
   engineOn: boolean;
@@ -208,7 +226,7 @@ function ScopedInstaller({
     );
   // No data: the setup is not this viewer's (the host answered operator-only,
   // or has no installer for this engine), so there is nothing to show.
-  if (!view) return null;
+  if (!view) return <>{fallback ?? null}</>;
   // An installed engine keeps only what its last installer printed.
   if (!installNeeded && !running && !terminal) return null;
   // The installer's own end, said in words. A host that does not classify
@@ -265,8 +283,13 @@ function ScopedInstaller({
     <div className={`editor-field${inDialog ? ' engine-install--dialog' : ''}`}>
       <ConfirmModal
         isOpen={confirmation !== null}
-        title={`Install ${view.name}`}
-        message={`Downloads and runs this installer on ${hostName}:\n\n${confirmation?.command ?? ''}`}
+        title={`Install ${view.name} on ${hostName}`}
+        message={`Station downloads and runs this installer on ${hostName}.`}
+        details={
+          <code className="provider-detail__code">
+            {confirmation?.command ?? ''}
+          </code>
+        }
         confirmLabel="Install"
         cancelLabel="Cancel"
         onCancel={() => setConfirmation(null)}
@@ -306,7 +329,8 @@ function ScopedInstaller({
         <>
           {/* A dialog opened to install already says what it is for; once an
               attempt has run, the notice and the output below say the rest. */}
-          {inDialog && terminal && !reviewedHere ? null : (
+          {(inDialog && terminal && !reviewedHere) ||
+          (named && !reviewedHere && (engineOn || running)) ? null : (
             <p className="editor-help">
               {reviewedHere
                 ? `Station will download and run ${view.name}’s official installer on ${hostName}:`
@@ -339,7 +363,9 @@ function ScopedInstaller({
             !couldNotCheck &&
             !notFound ? (
             <Button
-              {...(reviewedHere ? { variant: 'primary' as const } : {})}
+              {...(reviewedHere || named
+                ? { variant: 'primary' as const }
+                : {})}
               pending={start.isPending}
               onClick={reviewedHere ? () => start.mutate(operation()) : review}
             >
@@ -347,7 +373,9 @@ function ScopedInstaller({
                 ? 'Install'
                 : terminal
                   ? 'Retry installation'
-                  : `Install ${view.name} on ${hostName}`}
+                  : named
+                    ? `Install on ${hostName}`
+                    : `Install ${view.name} on ${hostName}`}
             </Button>
           ) : null}
           {terminal && !reviewedHere ? (
@@ -507,11 +535,6 @@ function InstallFailureNotice({
       ) : null}
     </div>
   );
-}
-
-/** The computer an installer ran on, by its own name; never the viewer's device. */
-function hostLabel(presentation: ReturnType<typeof useDevicePresentation>) {
-  return presentation?.hostName || 'this computer';
 }
 
 /**

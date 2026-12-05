@@ -23,6 +23,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AccountWindows } from '../components/AccountWindows';
 import { Button } from '../components/Button';
+import { DisclosureToggle } from '../components/DisclosureToggle';
 import { providerSignInLink } from '../components/engine-sign-in/sign-in-links';
 import { InlineLink } from '../components/InlineLink';
 import { PageSection } from '../components/PageSection';
@@ -235,7 +236,7 @@ function AccountCard({
       headingAs="h2"
       actions={
         <>
-          {canManage && (
+          {canManage && engineOn && (
             <Button
               size="sm"
               variant="secondary"
@@ -254,7 +255,7 @@ function AccountCard({
       }
     >
       <div className="engine-account-overview">
-        {adding && (
+        {adding && engineOn && (
           <form
             className="engine-account-overview__add"
             onSubmit={(event) => {
@@ -484,6 +485,8 @@ function ActivitySection({
     'engine',
   );
   const [days, setDays] = useState<7 | 30>(7);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyId = useId();
   const scopeId = useId();
   const now = useCoarseNow(undefined, {
     intervalMs: 60_000,
@@ -570,10 +573,21 @@ function ActivitySection({
           <Activity data={activity.data} engine={engine} />
         ) : null}
         {history && (
-          <details className="engine-account-card__history">
-            <summary>Allowance history</summary>
-            <AllowanceHistory history={history} days={days} now={now} />
-          </details>
+          <div className="engine-account-card__history">
+            <DisclosureToggle
+              className="engine-account-card__history-toggle"
+              expanded={historyOpen}
+              onToggle={() => setHistoryOpen((value) => !value)}
+              controls={historyId}
+            >
+              Allowance history
+            </DisclosureToggle>
+            {historyOpen && (
+              <div id={historyId}>
+                <AllowanceHistory history={history} days={days} now={now} />
+              </div>
+            )}
+          </div>
         )}
       </div>
     </PageSection>
@@ -618,17 +632,19 @@ function AccountLogin({
     owner: 'yours' | 'other' | 'none';
     login: EngineAccountLogin | null;
   } | null>(null);
+  // An engine that is turned off reads and polls no sign-in: its status is
+  // read by hand (the account list's own refresh), never on a timer.
   const byProfile = useEngineAccountLoginQuery(
     connectionId,
     account.ref,
     scope,
-    allowed && (!isDefault || attemptId === null),
+    allowed && engineOn && (!isDefault || attemptId === null),
   );
   const byAttempt = useEngineAccountAttemptQuery(
     connectionId,
     scope,
     attemptId ?? '',
-    allowed && isDefault && attemptId !== null,
+    allowed && engineOn && isDefault && attemptId !== null,
   );
   const mutation = useEngineAccountLoginMutation(
     connectionId,

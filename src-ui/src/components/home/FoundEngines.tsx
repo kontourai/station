@@ -17,6 +17,7 @@ import {
 } from '../../hooks/useSystemStatus';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { hostLabel } from '../host-action/host-action-copy';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
   NewChatDefaultChooser,
@@ -45,7 +46,7 @@ export function useFoundEngines(enabled = true) {
   const recheckEngines = useEngineRecheck();
   const status = systemStatus.data;
   const presentation = useDevicePresentation();
-  const hostName = presentation?.hostName || 'this computer';
+  const hostName = hostLabel(presentation);
   const rows = connections.data
     ? buildFoundEngines({
         connections: connections.data,

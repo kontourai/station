@@ -27,6 +27,9 @@ const CSS = [
   '../../page-layout.css',
   '../EngineRunsThrough.css',
   '../EnginePage.css',
+  '../EngineAbout.css',
+  '../../../components/DisclosureToggle.css',
+  '../../../components/engine-sign-in/EngineSignInPanel.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -35,6 +38,7 @@ const MARKUP = `
 <div class="engine-page" id="page">
   <div class="page-columns" id="columns">
     <div class="page-columns__main" id="main">
+      <section class="page-section" id="callout"><div class="page-section__body"><p>Check failed</p></div></section>
       <section class="page-section engine-runs-through" id="runs">
         <div class="page-section__body"><p class="page-section__title">Runs through</p>
           <div class="engine-runs-through__controls" id="controls">
@@ -43,11 +47,18 @@ const MARKUP = `
           </div>
         </div>
       </section>
-      <div class="provider-detail__advanced"><details id="advanced"><summary id="summary">Advanced</summary></details></div>
+      <section class="page-section" id="signin">
+        <div class="page-section__header"><div class="page-section__heading"><p class="page-section__title">Sign-in</p></div></div>
+        <div class="page-section__body"><div class="engine-sign-in engine-sign-in--section" id="signin-body"><small>Engine refused a chat because it needs a sign-in.</small></div></div>
+      </section>
+      <section class="page-section" id="about">
+        <div class="page-section__body"><div class="engine-about"><p class="page-section__title engine-about__title"><button type="button" class="disclosure-toggle" aria-expanded="false" id="about-toggle"><span class="disclosure-toggle__label">About Cursor · 4 of 6 features · 2 safety notes</span></button></p></div></div>
+      </section>
+      <div class="page-disclosure" id="advanced"><button type="button" class="disclosure-toggle" aria-expanded="false" id="summary"><span class="disclosure-toggle__label">Advanced</span></button></div>
     </div>
     <aside class="page-columns__aside" id="aside">
       <section class="page-section" id="details">
-        <div class="page-section__body"><p class="page-section__title">Details</p><dl class="page-facts"><dt>Sign-in</dt><dd>Claude Code's own, on this computer</dd><dt>Models</dt><dd>3 · live</dd></dl></div>
+        <div class="page-section__body"><p class="page-section__title">Details</p><dl class="page-facts"><dt>Sign-in</dt><dd>Claude Code's own, on Test Host</dd><dt>Models</dt><dd>3 · live</dd></dl></div>
       </section>
     </aside>
   </div>
@@ -84,6 +95,43 @@ async function measure(width: number, height: number) {
         selectsStack: controls[1].top >= controls[0].bottom - 1,
         selectsShareARow: Math.abs(controls[1].top - controls[0].top) < 2,
         summaryHeight: box('#summary').height,
+        aboutHeadingSize: parseFloat(
+          getComputedStyle(document.querySelector('#about-toggle') as Element)
+            .fontSize,
+        ),
+        runsTitleSize: parseFloat(
+          getComputedStyle(
+            document.querySelector('#runs .page-section__title') as Element,
+          ).fontSize,
+        ),
+        columnGap: parseFloat(
+          getComputedStyle(document.querySelector('#main') as Element).rowGap,
+        ),
+        // The vertical gaps between the cards of a failing engine: callout,
+        // Sign-in and About, in reading order.
+        cardGaps: [
+          box('#signin').top - box('#runs').bottom,
+          box('#about').top - box('#signin').bottom,
+          box('#advanced').top - box('#about').bottom,
+        ],
+        signInCard: (() => {
+          const style = getComputedStyle(
+            document.querySelector('#signin-body') as Element,
+          );
+          return {
+            margin:
+              parseFloat(style.marginTop) + parseFloat(style.marginBottom),
+            border: parseFloat(style.borderTopWidth),
+            padding: parseFloat(style.paddingTop),
+          };
+        })(),
+        advancedToggleSize: parseFloat(
+          getComputedStyle(document.querySelector('#summary') as Element)
+            .fontSize,
+        ),
+        advancedToggleWeight: getComputedStyle(
+          document.querySelector('#summary') as Element,
+        ).fontWeight,
         labelSize: parseFloat(
           getComputedStyle(document.querySelector('label') as Element).fontSize,
         ),
@@ -108,6 +156,21 @@ describe.skipIf(!chromiumAvailable)(
       expect(desktop.sidewaysScroll).toBe(false);
       // Not the kit's uppercase mono field label.
       expect(desktop.labelTransform).toBe('none');
+    });
+
+    test('the cards of a failing engine sit one column gap apart, and the Sign-in section draws no card of its own', async () => {
+      const desktop = await measure(1440, 900);
+      expect(desktop.columnGap).toBeGreaterThan(0);
+      for (const gap of desktop.cardGaps)
+        expect(Math.abs(gap - desktop.columnGap)).toBeLessThanOrEqual(1);
+      expect(desktop.signInCard).toEqual({ margin: 0, border: 0, padding: 0 });
+    });
+
+    test('the About toggle is a section title like its neighbours, and Advanced is the same page-size toggle', async () => {
+      const desktop = await measure(1440, 900);
+      expect(desktop.aboutHeadingSize).toBe(desktop.runsTitleSize);
+      expect(desktop.advancedToggleSize).toBeGreaterThanOrEqual(14);
+      expect(Number(desktop.advancedToggleWeight)).toBeGreaterThanOrEqual(600);
     });
 
     test('at 390px the columns stack with Details under, the selects stack, nothing scrolls sideways and Advanced is a 44px target', async () => {

@@ -1200,6 +1200,43 @@ describe('every engine turned off', () => {
     ).toBe('attention');
   });
 
+  // The ready banner reads the same rule as the card and the list: a provider
+  // that was added but never checked leaves Station's own engine unable to run.
+  test('a provider added but never checked: the card does not say Station ready, the banner is not Ready to go, and the list needs a provider', () => {
+    const station = engine('station', 'Station', {
+      type: 'station-agent',
+      config: { engineId: 'station' },
+    });
+    state.engines = [off('claude', 'Claude Code'), station];
+    state.agents = [
+      engineAgent('claude', 'Claude Code'),
+      {
+        slug: agentId('station'),
+        name: 'Station Assistant',
+        available: true,
+        engineId: engineId('station'),
+        execution: { agentConnectionId: engineConnectionId('station') },
+      },
+    ];
+    // Saved with its readiness read, but its check never ran.
+    const saved = refusedProvider();
+    state.models = [
+      {
+        ...saved,
+        readinessEvidence: {
+          ...saved.readinessEvidence,
+          check: { status: 'not-checked' },
+        },
+      },
+    ];
+    render(<CustomizeLanding />);
+    expect(screen.queryByText(/Station ready/)).toBeNull();
+    expect(screen.queryByText('Ready to go. Nothing needs you.')).toBeNull();
+    const row = describeEngine(station as never, state.models as never, false);
+    expect(row.group).toBe('attention');
+    expect(row.status.label).toBe('Needs a provider');
+  });
+
   test('an engine that is on but not signed in keeps the sign-in words', () => {
     state.engines = [
       off('claude', 'Claude Code'),

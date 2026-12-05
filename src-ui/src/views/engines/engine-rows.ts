@@ -8,11 +8,16 @@
  * so nine engines no longer read READY because their program was found.
  */
 
+import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
-import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import type {
+  AgentConnectionView,
+  ConnectionConfig,
+} from '@kontourai/station-contracts/tool';
 import { deriveFeatures } from '../../components/acp-connections/EngineCapabilitySummary';
 import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
+import { selectChatReadyAgents } from '../../components/agent-selection-policy';
 import { engineSignInVerified } from '../../components/home/found-engines';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
@@ -295,6 +300,45 @@ export function describeEngine(
     policyDisallowed,
   });
   return savedEngineRow(connection, health, providers, policyDisallowed);
+}
+
+/**
+ * Whether Station's own engine can run now: its Agent can start a chat and,
+ * once the engine has a connection, the rule the Engines list places it by
+ * (its own health is ready and at least one provider passed its check). The
+ * Customize card, its ready banner and the list all read this one answer, so
+ * they never disagree about it.
+ */
+export function stationEngineCanRun({
+  engines,
+  providers,
+  agents,
+  managedStateFor,
+}: {
+  engines: readonly AgentConnectionView[];
+  providers: readonly ProviderConnection[];
+  agents: Parameters<typeof selectChatReadyAgents>[0]['agents'];
+  managedStateFor: (
+    connection: AgentConnectionView,
+  ) => { disallowed?: boolean } | null | undefined;
+}): boolean {
+  const station = engines.find(
+    (engine) => connectionEngineId(engine) === 'station',
+  );
+  const agentReady =
+    selectChatReadyAgents({
+      agents: agents.filter((agent) => agent.slug === STATION_AGENT_ID),
+      agentConnections: [...engines] as ConnectionConfig[],
+    }).length > 0;
+  return (
+    agentReady &&
+    (station === undefined ||
+      describeEngine(
+        station,
+        providers,
+        managedStateFor(station)?.disallowed === true,
+      ).group === 'running')
+  );
 }
 
 /**

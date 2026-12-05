@@ -14,6 +14,7 @@ import { useId, useMemo, useState } from 'react';
 import { AccountWindows } from '../../components/AccountWindows';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { hostLabel } from '../../components/host-action/host-action-copy';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -26,6 +27,7 @@ import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
@@ -149,6 +151,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
   const selectId = useId();
 
   const { navigate } = useNavigation();
+  const presentation = useDevicePresentation();
   const through = subscription?.through ?? 'this engine';
   const detail = useMemo(
     () => ({
@@ -309,7 +312,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
           <PageSection title="Details" headingAs="h2">
             <dl className="page-facts">
               <dt>Sign-in</dt>
-              <dd>{through}, on this computer</dd>
+              <dd>{`${through}, on ${hostLabel(presentation)}`}</dd>
               <dt>Ways in</dt>
               <dd>
                 An API key is a separate provider.{' '}

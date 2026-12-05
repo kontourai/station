@@ -1,15 +1,17 @@
-import type { ReactNode, RefObject } from 'react';
+import { engineId as toEngineId } from '@kontourai/station-contracts/agent-identity';
+import { type ReactNode, type RefObject, useId } from 'react';
 import type { ACPConnectionRegistryEntry } from '../../hooks/useACPConnections';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { ActionRow, type OverflowAction } from '../ActionRow';
 import { Button } from '../Button';
-import { DetailHeader } from '../DetailHeader';
+import { DisclosureToggle } from '../DisclosureToggle';
 import {
   PublicRegistryFacts,
   publicRegistryCommandLine,
 } from '../engine-install/PublicRegistry';
-import { RegistryEntryInstallHint } from '../engine-install/RegistryEntryInstallHint';
 import { EngineSignInDisclosure } from '../engine-sign-in/EngineSignInDisclosure';
+import { hostLabel } from '../host-action/host-action-copy';
+import { EngineStepHeader } from './EngineStepHeader';
 import type { ACPConnectionDraft } from './types';
 import type {
   ACPConnectionSetupAttempt,
@@ -18,34 +20,50 @@ import type {
 } from './useACPConnectionSetup';
 import { ACP_SLOW_DETAIL, ACP_SLOW_LABEL } from './utils';
 
+/**
+ * What the Customize frame's title and subtitle say while an engine's setup is
+ * on screen: the engine's mark and name (a custom engine has no mark yet), and
+ * the step's one sentence. The step draws no title of its own.
+ */
 export function ACPConnectionSetupHeader({
   stage,
   editing = false,
-  engineName,
+  entry,
+  connection,
+  installed = true,
 }: {
   stage: ACPConnectionSetupStage;
   editing?: boolean;
   /** The catalogue choice being connected; absent for a custom engine. */
-  engineName?: string;
+  entry?: ACPConnectionRegistryEntry | null;
+  /** A saved connection being checked again or edited. */
+  connection?: { id: string; name: string; icon?: string };
+  /** False while the chosen engine is not on the host. */
+  installed?: boolean;
 }) {
+  const host = hostLabel(useDevicePresentation());
   // The checking and result stages say what is happening in their own status
   // block, so a subtitle there would only repeat it.
   const subtitle =
     editing && stage === 'custom'
       ? "Change this engine's setup, then check it."
       : stage === 'confirm'
-        ? 'Review what connecting this engine changes.'
+        ? installed
+          ? 'Review what adding this engine changes.'
+          : entry?.source === 'core'
+            ? `Not on ${host} yet. Station runs the official installer after you confirm.`
+            : `Not on ${host} yet. Install it there, then choose Check again.`
         : stage === 'checking' || stage === 'result'
           ? undefined
           : stage === 'error'
             ? 'Your setup is still here. Try again or edit it.'
             : 'Enter the command that starts your engine.';
-  const title = editing
-    ? 'Edit engine'
-    : engineName
-      ? `Connect ${engineName}`
-      : 'Custom engine';
-  return <DetailHeader title={title} subtitle={subtitle} />;
+  const named = entry
+    ? { id: entry.id, name: entry.name, engineId: toEngineId(entry.id) }
+    : connection
+      ? { id: connection.id, name: connection.name, icon: connection.icon }
+      : undefined;
+  return <EngineStepHeader engine={named} subtitle={subtitle} />;
 }
 
 /** The two labelled actions and the overflow one setup stage offers. */
@@ -206,6 +224,7 @@ export function ACPConnectionSetupActions(
   return (
     <ActionRow
       className="engine-setup__actions"
+      primaryFirst
       overflowLabel={`More actions for ${props.engineName}`}
       primary={slots.primary}
       secondary={slots.secondary}
@@ -222,35 +241,16 @@ export function ACPConnectionSetupActions(
  */
 export function ACPConnectionConfirmStage({
   entry,
-  installed,
 }: {
+  /** An engine the host lookup found; one it did not has the install step instead. */
   entry: ACPConnectionRegistryEntry;
-  /**
-   * False when the host lookup did not find the engine: it is installed
-   * first, and the connect step is offered once a re-check finds it.
-   */
-  installed: boolean;
 }) {
-  const host = useDevicePresentation()?.hostName || 'this computer';
+  const host = hostLabel(useDevicePresentation());
   // A public listing is confirmed by its exact command line; the server
   // refuses the add when the listing no longer matches it.
   const listing =
     entry.source === 'registry' ? entry.publicRegistry : undefined;
   const launch = listing?.hostLaunch;
-  if (!installed) {
-    return (
-      <div className="acp-add-dialog__confirm">
-        <p className="acp-add-dialog__confirm-lead">
-          <strong>{entry.name}</strong> is not installed on {host}.
-        </p>
-        <p className="acp-add-dialog__confirm-note">
-          Install it, then choose Check again. You can connect it once Station
-          finds it.
-        </p>
-        <RegistryEntryInstallHint entry={entry} />
-      </div>
-    );
-  }
   return (
     <div className="acp-add-dialog__confirm">
       <p className="acp-add-dialog__confirm-lead">
@@ -325,6 +325,7 @@ export function ACPConnectionCustomStage({
   onDraftChange: (field: keyof ACPConnectionDraft, value: string) => void;
   onAdvancedChange: (open: boolean) => void;
 }) {
+  const advancedId = useId();
   const input = (
     label: string,
     field: keyof ACPConnectionDraft,
@@ -358,17 +359,27 @@ export function ACPConnectionCustomStage({
           → Arguments and keep only the program here.
         </p>
       )}
-      <details
-        className="acp-add-dialog__advanced"
-        open={advancedOpen}
-        onToggle={(event) => onAdvancedChange(event.currentTarget.open)}
-      >
-        <summary>Advanced</summary>
-        {input('ID', 'id', 'gemini')}
-        {input('Arguments', 'args', '--acp')}
-        {input('Working directory', 'cwd', 'Defaults to your home directory')}
-        {input('Icon', 'icon', 'Emoji or image URL')}
-      </details>
+      <div className="page-disclosure">
+        <DisclosureToggle
+          expanded={advancedOpen}
+          onToggle={() => onAdvancedChange(!advancedOpen)}
+          controls={advancedId}
+        >
+          Advanced
+        </DisclosureToggle>
+        {advancedOpen && (
+          <div id={advancedId} className="acp-add-dialog__advanced">
+            {input('ID', 'id', 'gemini')}
+            {input('Arguments', 'args', '--acp')}
+            {input(
+              'Working directory',
+              'cwd',
+              'Defaults to your home directory',
+            )}
+            {input('Icon', 'icon', 'Emoji or image URL')}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
