@@ -947,9 +947,12 @@ describe('AgentConnectionView', () => {
     // command-backed engine has, and no Add that would save its settings first.
     const header = frameHeader();
     expect(header.heading.textContent).toMatch(/Muse Code$/);
+    // No installer is promised: this device may not be able to run one, and
+    // the body says how to install it, once.
     expect(header.subtitle.textContent).toBe(
-      'Not on the computer Station runs on yet. Station runs the official installer after you confirm.',
+      'Not on the computer Station runs on yet.',
     );
+    expect(header.subtitle.textContent).not.toMatch(/installer/);
     header.unmount();
     expect(
       screen.getByTestId('native-engine-install').getAttribute('data-add-step'),
@@ -4510,13 +4513,16 @@ vi.mock('../components/engine-install/NativeEngineInstall', () => ({
   NativeEngineInstall: ({
     engineId,
     addStep,
+    pageLevel,
   }: {
     engineId: string;
     addStep?: boolean;
+    pageLevel?: boolean;
   }) => (
     <div
       data-testid="native-engine-install"
       data-add-step={addStep ? 'true' : undefined}
+      data-page-level={pageLevel ? 'true' : undefined}
     >
       {engineId}
     </div>
@@ -4542,7 +4548,15 @@ test.each(['claude', 'codex'] as const)(
     await render(
       <AgentConnectionView selectedRuntimeId={type} onNavigate={vi.fn()} />,
     );
-    expect(screen.getByTestId('native-engine-install').textContent).toBe(type);
+    const installer = screen.getByTestId('native-engine-install');
+    expect(installer.textContent).toBe(type);
+    // The installer's folded output is one of the page's disclosures, so it
+    // sits with them at the end of the column, just before Advanced.
+    expect(installer.getAttribute('data-page-level')).toBe('true');
+    const advanced = screen
+      .getByRole('button', { name: 'Advanced' })
+      .closest('.page-disclosure');
+    expect(installer.nextElementSibling).toBe(advanced);
   },
 );
 

@@ -250,9 +250,10 @@ describe('ACPConnectionSetupPanel', () => {
       />,
     );
     const header = frameHeader();
-    expect(header.subtitle.textContent).toBe(
-      'Not on Test Host yet. Station runs the official installer after you confirm.',
-    );
+    // This device cannot run the installer, so the header must not promise
+    // one: the body says how, once.
+    expect(header.subtitle.textContent).toBe('Not on Test Host yet.');
+    expect(header.subtitle.textContent).not.toMatch(/installer/);
     header.unmount();
     // The words the title and the button already say are not said again.
     expect(screen.queryByText(/is not installed on/)).toBeNull();

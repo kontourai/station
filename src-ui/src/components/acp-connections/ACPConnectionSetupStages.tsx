@@ -51,7 +51,7 @@ export function ACPConnectionSetupHeader({
         ? installed
           ? 'Review what adding this engine changes.'
           : entry?.source === 'core'
-            ? `Not on ${host} yet. Station runs the official installer after you confirm.`
+            ? `Not on ${host} yet.`
             : `Not on ${host} yet. Install it there, then choose Check again.`
         : stage === 'checking' || stage === 'result'
           ? undefined

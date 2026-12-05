@@ -687,7 +687,7 @@ function NativeInstallStep({
     >
       <EngineStepHeader
         engine={nativeHeader(connection)}
-        subtitle={`Not on ${host} yet. Station runs the official installer after you confirm.`}
+        subtitle={`Not on ${host} yet.`}
       />
       <div className="engine-setup__body">
         <NativeEngineInstall
