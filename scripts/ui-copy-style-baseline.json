@@ -297,6 +297,7 @@
       "jargon:authority": 1
     },
     "src-ui/src/slashCommands/builtins.ts": {
+      "retry-filler": 1,
       "jargon:binding": 1
     },
     "src-ui/src/slashCommands/dispatch.ts": {
@@ -305,6 +306,9 @@
     },
     "src-ui/src/slashCommands/mcpPrompt.ts": {
       "em-dash": 2
+    },
+    "src-ui/src/slashCommands/tools.ts": {
+      "retry-filler": 1
     },
     "src-ui/src/utils/approvalMode.ts": {
       "em-dash": 1

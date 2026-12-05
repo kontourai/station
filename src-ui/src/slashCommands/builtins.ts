@@ -65,7 +65,7 @@ registerCommand(
           content:
             support && agentSlug
               ? 'This chat’s agent doesn’t support MCP servers, so there are none to show.'
-              : 'Station can’t tell yet what this chat’s agent can do.',
+              : 'Station can’t tell yet what this chat’s agent can do. Try again in a moment.',
         });
         return;
       }
