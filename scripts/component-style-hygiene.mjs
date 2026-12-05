@@ -323,7 +323,7 @@ export function inspectComponentStyle(file, source) {
     for (const match of css.matchAll(LEGACY_TOKEN)) {
       findings.push({ kind: 'legacy-token', key: match[1] });
     }
-    for (const match of css.matchAll(KIT_ACCENT_FILL))
+    for (const _fill of css.matchAll(KIT_ACCENT_FILL))
       findings.push({ kind: 'kit-accent-fill', key: '--k-action' });
     return findings;
   }

@@ -235,7 +235,9 @@ describe('NotificationContainer', () => {
         render(<NotificationContainer />);
         // The toast's one link action is Retry; Troubleshoot waits in its menu.
         expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Troubleshoot' })).toBeNull();
+        expect(
+          screen.queryByRole('button', { name: 'Troubleshoot' }),
+        ).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Troubleshoot' }));
         expect(capture.seeds).toEqual([

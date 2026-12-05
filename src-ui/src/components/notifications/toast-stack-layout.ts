@@ -9,5 +9,8 @@ export function selectToastStackItems<T>(
   items: readonly T[],
   phone: boolean,
 ): T[] {
-  return items.slice(0, phone ? TOAST_STACK_CAP.phone : TOAST_STACK_CAP.desktop);
+  return items.slice(
+    0,
+    phone ? TOAST_STACK_CAP.phone : TOAST_STACK_CAP.desktop,
+  );
 }

@@ -27,10 +27,10 @@ import { probeServerConnection } from '../lib/serverHealth';
 import { primeNativeNotifications } from '../platform/native/notify';
 import { Button } from './Button';
 import { ElapsedWait } from './ElapsedWait';
-import { StatusChip } from './StatusChip';
 import { LazyBoundary } from './LazyBoundary';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
+import { StatusChip } from './StatusChip';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
 
@@ -347,7 +347,10 @@ export function LocalUiSessionGate({
             <StatusChip tone="neutral">
               <ElapsedWait startedAt={accessStartedAt} />
             </StatusChip>
-            <Button variant="secondary" onClick={() => window.location.reload()}>
+            <Button
+              variant="secondary"
+              onClick={() => window.location.reload()}
+            >
               Retry
             </Button>
           </div>

@@ -647,30 +647,34 @@ async function waitForStyleRule(
   await expect
     .poll(
       () =>
-        page.evaluate(({ pattern, quoted }) => {
-          const token = new RegExp(pattern);
-          const unquoted = (text: string) =>
-            text.replace(new RegExp(quoted, 'g'), '""');
-          const has = (rules: CSSRuleList): boolean =>
-            [...rules].some(
-              (rule) =>
-                ('selectorText' in rule &&
-                  token.test(
-                    unquoted(String((rule as CSSStyleRule).selectorText)),
-                  )) ||
-                ('cssRules' in rule && has((rule as CSSGroupingRule).cssRules)),
-            );
-          return [...document.styleSheets].some((sheet) => {
-            try {
-              return has(sheet.cssRules);
-            } catch {
-              return false;
-            }
-          });
-        }, {
-          pattern: classTokenPattern(probeClass),
-          quoted: QUOTED_STRINGS.source,
-        }),
+        page.evaluate(
+          ({ pattern, quoted }) => {
+            const token = new RegExp(pattern);
+            const unquoted = (text: string) =>
+              text.replace(new RegExp(quoted, 'g'), '""');
+            const has = (rules: CSSRuleList): boolean =>
+              [...rules].some(
+                (rule) =>
+                  ('selectorText' in rule &&
+                    token.test(
+                      unquoted(String((rule as CSSStyleRule).selectorText)),
+                    )) ||
+                  ('cssRules' in rule &&
+                    has((rule as CSSGroupingRule).cssRules)),
+              );
+            return [...document.styleSheets].some((sheet) => {
+              try {
+                return has(sheet.cssRules);
+              } catch {
+                return false;
+              }
+            });
+          },
+          {
+            pattern: classTokenPattern(probeClass),
+            quoted: QUOTED_STRINGS.source,
+          },
+        ),
       {
         message: `the shipped stylesheet with .${probeClass} never loaded — these probes would measure nothing`,
         timeout,

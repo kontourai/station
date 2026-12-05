@@ -153,7 +153,8 @@ describe('overlays use the one elevation', () => {
   it('reads --st-elev-2 and no older name for it, beyond the baseline', () => {
     expect(legacyOverlayShadowSites()).toEqual(
       [...OVERLAY_SHADOW_BASELINE].sort(
-        (a, b) => a.file.localeCompare(b.file) || a.token.localeCompare(b.token),
+        (a, b) =>
+          a.file.localeCompare(b.file) || a.token.localeCompare(b.token),
       ),
     );
   });

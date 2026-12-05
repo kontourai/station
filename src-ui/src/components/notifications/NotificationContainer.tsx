@@ -188,28 +188,23 @@ function ToastCard({
       dismissToast(notification.id);
     } else toastStore.runAction(notification.id, index);
   };
-  const menuActions: OverflowAction[] = ownActions.flatMap(
-    (action, index) =>
-      action.inMenu || (linkOnly && index !== linkIndex)
-        ? [
-            {
-              key: `${action.label}-${index}`,
-              label: action.label,
-              disabled: notification.pendingAction !== undefined,
-              onSelect: () => runToastAction(index),
-            },
-          ]
-        : [],
+  const menuActions: OverflowAction[] = ownActions.flatMap((action, index) =>
+    action.inMenu || (linkOnly && index !== linkIndex)
+      ? [
+          {
+            key: `${action.label}-${index}`,
+            label: action.label,
+            disabled: notification.pendingAction !== undefined,
+            onSelect: () => runToastAction(index),
+          },
+        ]
+      : [],
   );
   // Severity is the icon, in the tone's colour; there is no word before the
   // message. The icon is named for assistive technology.
   const toneIcon =
     notification.type === 'success' ? (
-      <span
-        className="toast-card__icon"
-        role="img"
-        aria-label="Success"
-      >
+      <span className="toast-card__icon" role="img" aria-label="Success">
         <CheckGlyph />
       </span>
     ) : notification.type === 'warning' || notification.type === 'error' ? (
@@ -495,20 +490,21 @@ function ToastCard({
       {notification.metadata?.navigateTo != null &&
         !isPairing &&
         !(linkOnly && linkIndex >= 0) && (
-        <div className="toast-card__actions">
-          <button
-            type="button"
-            className="toast-card__action toast-card__action--primary"
-            onClick={(event) => {
-              event.stopPropagation();
-              if (!toastStore.isCurrentScope(notification.stationScope)) return;
-              handleNavigateTo(notification.metadata!, notification.id);
-            }}
-          >
-            View
-          </button>
-        </div>
-      )}
+          <div className="toast-card__actions">
+            <button
+              type="button"
+              className="toast-card__action toast-card__action--primary"
+              onClick={(event) => {
+                event.stopPropagation();
+                if (!toastStore.isCurrentScope(notification.stationScope))
+                  return;
+                handleNavigateTo(notification.metadata!, notification.id);
+              }}
+            >
+              View
+            </button>
+          </div>
+        )}
     </article>
   );
 }
@@ -616,7 +612,10 @@ export function NotificationContainer() {
   const transientNotifications = activeNotifications.filter(
     (item) => !belongsToApprovalQueue(item),
   );
-  const stackedTransients = selectToastStackItems(transientNotifications, phone);
+  const stackedTransients = selectToastStackItems(
+    transientNotifications,
+    phone,
+  );
   const toastPresence = usePresenceList(
     stackedTransients,
     notificationKey,

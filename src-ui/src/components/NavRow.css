@@ -32,7 +32,11 @@
   color: var(--st-text);
 }
 
-:is(.nav-row, .customize-nav__item, .section-nav--rail > .page__tab):focus-visible {
+:is(
+  .nav-row,
+  .customize-nav__item,
+  .section-nav--rail > .page__tab
+):focus-visible {
   outline: var(--k-focus-ring-width) solid var(--st-text);
   outline-offset: calc(var(--k-focus-ring-offset) * -1);
 }

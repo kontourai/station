@@ -166,7 +166,9 @@ describe.skipIf(!chromiumAvailable)(
           ).toBeGreaterThanOrEqual(4.5);
           // Every callout is a soft fill with no border, and its body holds the
           // same 4.5:1, whether or not the caller passes `filled`.
-          expect(result.plainBody, 'info fill body').toBeGreaterThanOrEqual(4.5);
+          expect(result.plainBody, 'info fill body').toBeGreaterThanOrEqual(
+            4.5,
+          );
           expect(result.plainBorder).toBe('0px');
           expect(result.warnBorder).toBe('0px');
         } finally {

@@ -177,11 +177,7 @@ function ModeControl({
   const mobile = useIsMobile();
   return (
     <div className="appearance-mode">
-      <div
-        className="segmented"
-        role="radiogroup"
-        aria-label="Mode"
-      >
+      <div className="segmented" role="radiogroup" aria-label="Mode">
         {MODE_OPTIONS.map(({ value, label }) => (
           <label
             key={value}
@@ -226,11 +222,7 @@ function SegmentedChoice<T extends string>({
 }) {
   return (
     <div className="appearance-mode">
-      <div
-        className="segmented"
-        role="radiogroup"
-        aria-label={label}
-      >
+      <div className="segmented" role="radiogroup" aria-label={label}>
         {options.map((option) => (
           <label
             key={option.value}

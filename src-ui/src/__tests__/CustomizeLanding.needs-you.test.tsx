@@ -822,9 +822,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
     return within(nav)
       .getAllByRole('link')
       .filter((link) => link.textContent?.includes('needs attention'))
-      .map(
-        (link) => link.querySelector('.nav-row__label')!.textContent!,
-      );
+      .map((link) => link.querySelector('.nav-row__label')!.textContent!);
   }
 
   const failedSmoke = {

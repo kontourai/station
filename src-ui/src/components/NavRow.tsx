@@ -58,9 +58,7 @@ export function NavRow(props: NavRowLinkProps | NavRowButtonProps) {
       {icon ?? null}
       <span className="nav-row__label">{label}</span>
       {accessory}
-      {attention ? (
-        <span className="nav-row__dot" aria-hidden="true" />
-      ) : null}
+      {attention ? <span className="nav-row__dot" aria-hidden="true" /> : null}
       {/* The spaces keep the accessible name "Engines 5", not "Engines5";
           a flex row does not render them. */}
       {count !== null ? (

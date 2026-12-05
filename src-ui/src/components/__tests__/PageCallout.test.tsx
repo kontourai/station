@@ -154,7 +154,7 @@ describe('the callout tone scale uses root tokens', () => {
       ).toBe(true);
     }
     expect(
-      /border(-color)?:\s*(?!0)[^;]*(--tone-border|--k-|color-mix)/.test(
+      /border(-color)?:\s*(?!0\b)[^;]*(--tone-border|--k-|color-mix)/.test(
         calloutCss,
       ),
       'a callout paints a tone border',
@@ -162,7 +162,7 @@ describe('the callout tone scale uses root tokens', () => {
     // A tone colour written as a literal or from a legacy status name is a
     // second scale, whatever it currently evaluates to.
     expect(
-      /#[0-9a-f]{3,8}|--(warning|error|success)-(text|bg|border)/i.test(
+      /#[0-9a-f]{3,8}\b|--(warning|error|success)-(text|bg|border)/i.test(
         calloutCss,
       ),
       'PageCallout.css still writes a tone colour of its own',

@@ -414,9 +414,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
           // fill and border as a plain toast's, with no tone stripe.
           expect(measured.warning.background).toBe(measured.info.background);
           expect(measured.warning.border).toBe(measured.info.border);
-          expect(measured.warning.borderStart).toBe(
-            measured.info.borderStart,
-          );
+          expect(measured.warning.borderStart).toBe(measured.info.borderStart);
           // No word before the message; the icon is named and carries the tone.
           expect(measured.message).toBe('Project config was not loaded.');
           expect(measured.iconName).toBe('Warning');
