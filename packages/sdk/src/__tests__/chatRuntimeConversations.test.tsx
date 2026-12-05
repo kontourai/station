@@ -609,6 +609,49 @@ describe('conversation inventory query controls', () => {
     expect(result.current.hasNextPage).toBe(false);
   });
 
+  test('keeps the loaded inventory stable across caller renders and publishes the next page', async () => {
+    _setApiBase('https://station.example.test');
+    const firstPage = { id: 'newest' };
+    const nextPage = { id: 'older' };
+    const pageResponse = (items: { id: string }[], nextCursor?: string) =>
+      Response.json({
+        success: true,
+        data: { items, hasMore: nextCursor !== undefined, nextCursor },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(pageResponse([firstPage], 'older-page'))
+        .mockResolvedValueOnce(pageResponse([nextPage])),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result, rerender } = renderHook(
+      () => useConversationInventoryQuery({ retry: false }),
+      { wrapper: wrapperFor(client) },
+    );
+
+    await waitFor(() =>
+      expect(result.current.data?.map(({ id }) => id)).toEqual(['newest']),
+    );
+    const firstInventory = result.current.data;
+    rerender();
+    expect(result.current.data).toBe(firstInventory);
+
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    await waitFor(() =>
+      expect(result.current.data?.map(({ id }) => id)).toEqual([
+        'newest',
+        'older',
+      ]),
+    );
+    expect(result.current.hasMore).toBe(false);
+  });
+
   test('projects the real next-page fetch state and failure state for history consumers', async () => {
     _setApiBase('https://station.example.test');
     let rejectSecondPage: ((error: Error) => void) | undefined;
