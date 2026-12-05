@@ -244,6 +244,15 @@ function SegmentedChoice<T extends string>({
   );
 }
 
+const ANSWER_WIDTH_OPTIONS: readonly {
+  value: 'comfortable' | 'wide' | 'full';
+  label: string;
+}[] = [
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'wide', label: 'Wide' },
+  { value: 'full', label: 'Full width' },
+];
+
 const DENSITY_OPTIONS: readonly { value: DensityPreference; label: string }[] =
   [
     { value: 'comfortable', label: 'Comfortable' },
@@ -412,24 +421,13 @@ export function AppearancePage() {
           title="Answer width"
           description="Space available to assistant answers."
         >
-          <div className="segmented" role="radiogroup" aria-label="Answer width">
-            {(['comfortable', 'wide', 'full'] as const).map((width) => (
-              <button
-                key={width}
-                type="button"
-                className="segmented__option"
-                role="radio"
-                aria-checked={settings.chatAnswerWidth === width}
-                onClick={() => setDeviceSetting('chatAnswerWidth', width)}
-              >
-                {width === 'comfortable'
-                  ? 'Comfortable'
-                  : width === 'wide'
-                    ? 'Wide'
-                    : 'Full width'}
-              </button>
-            ))}
-          </div>
+          <SegmentedChoice
+            name="appearance-answer-width"
+            label="Answer width"
+            options={ANSWER_WIDTH_OPTIONS}
+            value={settings.chatAnswerWidth}
+            onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
+          />
         </PageRow>
       </PageSection>
       <PageSection className="appearance__section">
