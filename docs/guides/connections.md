@@ -401,7 +401,7 @@ Station's trusted session.
 
 If the Station approves a request but this device cannot save the access, the
 request is held for review rather than retried automatically, because its
-one-time proof is spent. Choose **Connect again**: it retires the held request and
+one-time proof is spent. Choose **Pair again**: it retires the held request and
 sends a new one from the same per-origin client instance, and the Station's
 approval of that request supersedes the unsaved grant. Nothing needs revoking
 on the computer. A phone's first Station, including a plain-HTTP loopback

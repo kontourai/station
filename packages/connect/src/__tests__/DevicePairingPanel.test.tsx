@@ -2459,7 +2459,7 @@ describe('device pairing panels', () => {
     view.unmount();
   });
 
-  test('Connect again recovers an unsaved approval with a fresh request, without revoking on the computer', async () => {
+  test('Pair again recovers an unsaved approval with a fresh request, without revoking on the computer', async () => {
     vi.useFakeTimers({
       toFake: [
         'Date',
@@ -2502,7 +2502,7 @@ describe('device pairing panels', () => {
       ([input]) => !String(input).endsWith('/exchange'),
     ).length;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pair again' }));
     await tick(600);
     await tick(600);
 

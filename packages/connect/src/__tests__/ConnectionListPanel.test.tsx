@@ -725,7 +725,7 @@ describe('ConnectionListPanel', () => {
       expect(screen.queryByRole('button', { name: /Stop waiting/ })).toBeNull();
     });
 
-    it('shows only the mismatch line (short summary + Connect again) when nothing is pending', () => {
+    it('shows only the mismatch line (short summary + Pair again) when nothing is pending', () => {
       renderPanel(vi.fn(), { connections: [compound] });
 
       const rows = warningRows();

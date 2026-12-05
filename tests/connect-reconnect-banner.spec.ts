@@ -1961,7 +1961,7 @@ test.describe('compatibility-aware reconnect', () => {
             }
             await details
               .getByRole('button', {
-                name: identityMismatch ? 'Connect again' : 'Manage Stations',
+                name: identityMismatch ? 'Pair again' : 'Manage Stations',
               })
               .tap();
             await expect(details).toBeHidden();

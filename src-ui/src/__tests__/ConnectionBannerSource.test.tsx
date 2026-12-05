@@ -227,7 +227,7 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
       // Visible text stays short ("Remove"); the accessible name is
       // the full sentence, asserted via `getByRole` below.
       expect([...actions].map((node) => node.textContent)).toEqual([
-        'Connect again',
+        'Pair again',
         'Remove',
       ]);
       expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull();
@@ -235,7 +235,7 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
         screen.getByRole('button', { name: 'Remove connection' }),
       ).toBeTruthy();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Pair again' }));
       expect(opened).toEqual([{ mode: 'request-access' }]);
       expect(removeConnection).not.toHaveBeenCalled();
     } finally {
@@ -278,7 +278,7 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
         expect(document.activeElement).toBe(confirmButton);
         expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
         // Pairing remains available while removal awaits confirmation.
-        expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Pair again' })).toBeTruthy();
 
         act(() => {
           vi.advanceTimersByTime(301);
@@ -705,7 +705,7 @@ describe('ConnectionBannerSource → Station details — blocked credential', ()
     try {
       renderChrome();
       const details = within(await findStationDetails());
-      expect(details.queryByRole('button', { name: 'Connect again' })).toBeNull();
+      expect(details.queryByRole('button', { name: 'Pair again' })).toBeNull();
       fireEvent.click(details.getByRole('button', { name: 'Manage Stations' }));
       expect(opened).toHaveBeenCalledWith(
         expect.objectContaining({ detail: { mode: 'list' } }),
@@ -757,10 +757,10 @@ describe('ConnectionBannerSource → Station details — blocked credential', ()
             ),
         );
       expect([...actions].map((node) => node.textContent)).toEqual([
-        'Connect again',
+        'Pair again',
         'Try now',
       ]);
-      fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Pair again' }));
       expect(opened).toEqual([{ mode: 'request-access' }]);
     } finally {
       window.removeEventListener('station:open-connections-modal', listener);
@@ -867,7 +867,7 @@ it('announces a sustained sign-in limit without offering to pair again', async (
   );
   expect(
     within(await findStationDetails()).queryByRole('button', {
-      name: 'Connect again',
+      name: 'Pair again',
     }),
   ).toBeNull();
 });
