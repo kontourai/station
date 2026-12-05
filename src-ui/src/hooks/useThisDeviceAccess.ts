@@ -86,7 +86,7 @@ export function useThisDeviceAccess(enabled: boolean): {
       // 403 (`insufficient_scope`) is the Station's no. Any other status says
       // the Station could not be asked, which is not a no.
       if (response.status === 403) return 'denied';
-      throw new Error(`Pairing authority unavailable (${response.status}).`);
+      throw new Error(`The Station could not be asked (${response.status}).`);
     },
   });
   // Only an answer that finished after this menu opened counts. A refetch
