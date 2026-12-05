@@ -5403,20 +5403,122 @@ for (const destination of ['inbox', 'another chat'] as const) {
 
 for (const history of [
   'newest window',
+  'newest window after a reply completes behind Inbox',
+  'newest window after the live session exits',
+  'newest window after the live session exits behind Inbox',
+  'newest window after the live session exits behind Inbox without the saved row',
+  'older virtualized page after the live session exits behind Inbox',
   'older virtualized page',
   'older page replaced by Inbox prefetch',
+  'older page interrupted by reply completion',
+  'older page after leaving during its first read',
+  'older page after covering its first read with Inbox',
+  'older page after Back from a pending message link',
+  'older page when a linked message arrives behind Inbox',
+  'older page after a failed cursor read',
 ] as const) {
-  test(`switching mobile chats restores the reading row in the ${history}`, async ({
-    page,
-  }) => {
-    const olderPage = history !== 'newest window';
-    const prefetchNewest = history === 'older page replaced by Inbox prefetch';
+  const liveSessionExits = history.includes('after the live session exits');
+  const exitBehindInbox = history.includes('exits behind Inbox');
+  const exitWithoutSavedRow = history.endsWith('without the saved row');
+  const journey = exitWithoutSavedRow
+    ? 'mobile chat shows retained replies in the'
+    : liveSessionExits
+      ? 'mobile chat keeps the reading row in the'
+      : 'switching mobile chats restores the reading row in the';
+  test(`${journey} ${history}`, async ({ page }) => {
+    const olderPage = !history.startsWith('newest window');
+    const replyCompletesBehindInbox =
+      history === 'newest window after a reply completes behind Inbox';
+    const interrupted =
+      history === 'older page interrupted by reply completion';
+    const pendingMessageLink =
+      history === 'older page after Back from a pending message link';
+    const linkArrivesInInbox =
+      history === 'older page when a linked message arrives behind Inbox';
+    const coverDuringRead =
+      history === 'older page after covering its first read with Inbox';
+    const leaveDuringRead =
+      history === 'older page after leaving during its first read' ||
+      coverDuringRead ||
+      pendingMessageLink;
+    const failedRead = history === 'older page after a failed cursor read';
+    const prefetchNewest =
+      history === 'older page replaced by Inbox prefetch' ||
+      interrupted ||
+      leaveDuringRead ||
+      failedRead;
     const turnCount = olderPage ? 60 : 30;
     const olderReads: string[] = [];
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (prefetchNewest && !interrupted)
+      await page.addInitScript(() => {
+        Reflect.deleteProperty(AbortSignal, 'any');
+      });
     await seedMobileTaskSwitcher(page);
     await installMockOrchestrationSse(page, { generalEvents: true });
+    const summarySourceId = pendingMessageLink
+      ? 'turn-1-started:user'
+      : linkArrivesInInbox
+        ? 'turn-34-started:user'
+        : 'turn-54-started:user';
+    if (
+      history === 'older virtualized page' ||
+      pendingMessageLink ||
+      linkArrivesInInbox
+    ) {
+      const sourceRange = {
+        fromMessageId: summarySourceId,
+        throughMessageId: summarySourceId,
+        messageCount: 1,
+      };
+      await page.route(
+        '**/agents/station/conversations/conv-running/summary',
+        (route) =>
+          route.fulfill({
+            json: {
+              success: true,
+              data: {
+                version: 2,
+                text: 'Summary of the Running conversation',
+                overview: 'Summary of the Running conversation',
+                goals: [],
+                constraints: [],
+                progress: [],
+                nextSteps: [],
+                reportedCompletion: [],
+                relatedEvidenceRefs: [],
+                verificationRefs: [],
+                model: 'model-selected',
+                generatedAt: '2026-07-19T10:05:00.000Z',
+                sourceRange,
+                sourceRanges: [sourceRange],
+                sourceRevision: 'running-summary-history',
+                sourceMessageCount: turnCount * 2,
+                partialMessageIncluded: false,
+                contextBoundaryCount: 0,
+                contextBoundaries: [],
+                generationUsage: { state: 'unknown' },
+                stale: false,
+              },
+            },
+          }),
+      );
+    }
+    const completionTurn = buildLongSessionTurns({
+      threadId: 'conv-running',
+      provider: 'codex',
+      turnCount: 1,
+      baseTimestamp: '2026-07-19T10:06:00.000Z',
+      promptText: () => 'Question sent while reading another chat',
+      replyText: () => 'Reply completed during reopen',
+    })[0]!.map((event) => ({
+      ...event,
+      eventId: `${event.eventId}-during-reopen`,
+      turnId: 'turn-during-reopen',
+    }));
+    let replyPersisted = false;
+    let runningTurns: ReturnType<typeof buildLongSessionTurns> = [];
     for (const [id, label] of [
       ['conv-running', 'Running'],
       ['conv-review', 'Review'],
@@ -5428,6 +5530,7 @@ for (const history of [
         replyText: (index) =>
           `${label} answer ${index}. ${'The recorded answer explains how the work arrived at this result. '.repeat(8)}`,
       });
+      if (id === 'conv-running') runningTurns = turns;
       await mockRuntimeConversation(page, {
         id,
         agentSlug: 'station',
@@ -5436,7 +5539,10 @@ for (const history of [
         model: 'model-selected',
         projectSlug: 'default',
         canContinue: true,
-        turns: () => turns,
+        turns: () =>
+          id === 'conv-running' && replyPersisted
+            ? [...turns, completionTurn]
+            : turns,
         onWindow: (url) => {
           if (id === 'conv-running' && new URL(url).searchParams.has('cursor'))
             olderReads.push(url);
@@ -5505,10 +5611,85 @@ for (const history of [
     const lastAnswer = (label: string) =>
       transcript.getByText(new RegExp(`^${label} answer ${turnCount - 1}\\.`));
     await expect(lastAnswer('Running')).toBeVisible();
+    if (liveSessionExits) {
+      for (const event of runningTurns
+        .slice(exitWithoutSavedRow ? -1 : -10)
+        .flat()) {
+        await emitMockOrchestrationEvent(page, 'orchestration:event', {
+          event,
+        });
+      }
+      await expect(lastAnswer('Running')).toBeVisible();
+    }
     await expect
       .poll(async () => (await position()).distance)
       .toBeLessThanOrEqual(32);
     const tail = await position();
+    if (linkArrivesInInbox) {
+      const cursorRead =
+        /\/conversations\/conv-running\/event-window\?.*\bcursor=/;
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        cursorRead,
+        async (route) => {
+          await released;
+          await route.fallback();
+        },
+        { times: 1 },
+      );
+      const linked = transcript.getByText('Transcript fixture 34: prompt.', {
+        exact: true,
+      });
+      try {
+        const response = page.waitForResponse((reply) =>
+          cursorRead.test(reply.url()),
+        );
+        const earlier = transcript.getByRole('button', {
+          name: 'Earlier messages',
+        });
+        await earlier.evaluate((button) =>
+          button.focus({ preventScroll: true }),
+        );
+        await page.keyboard.press('Enter');
+        await expect(
+          transcript.getByRole('button', { name: 'Loading earlier messages…' }),
+        ).toBeAttached();
+        await page
+          .getByRole('link', {
+            name: `Messages ${summarySourceId} through ${summarySourceId}`,
+          })
+          .click();
+        await expect(page).toHaveURL(/chat=conv-running.*#station-message=/);
+        await expect(linked).toHaveCount(0);
+        await openChatSwitcher();
+        await expect(transcript).toBeHidden();
+        await expect(page).toHaveURL(/#station-message=/);
+        release();
+        expect((await response).ok()).toBe(true);
+        await expect(
+          page.getByTestId('virtualized-transcript-spacer'),
+        ).toBeAttached();
+        await page.getByRole('button', { name: 'Actions for Chats' }).click();
+        await page.getByRole('menuitem', { name: 'Back to chat' }).click();
+        await expect(page).toHaveURL(/chat=conv-running.*#station-message=/);
+        await expect(linked).toBeInViewport();
+        await expect
+          .poll(async () => {
+            const current = await position(8);
+            return (
+              current.stable && Boolean(current.row) && current.row !== tail.row
+            );
+          })
+          .toBe(true);
+        await expect(linked).toBeInViewport();
+      } finally {
+        release();
+      }
+      return;
+    }
     if (olderPage) {
       const earlier = transcript.getByRole('button', {
         name: 'Earlier messages',
@@ -5522,11 +5703,11 @@ for (const history of [
       ).toBeAttached();
     }
     await transcript.hover();
-    await page.mouse.wheel(0, olderPage ? -4_300 : -520);
+    await page.mouse.wheel(0, olderPage && !liveSessionExits ? -4_300 : -520);
     await expect
       .poll(async () => (await position()).distance)
       .toBeGreaterThan(350);
-    if (olderPage) {
+    if (olderPage && !liveSessionExits) {
       await expect
         .poll(async () => (await position()).row)
         .toMatch(/turn-(?:3[2-9]|4\d)-/);
@@ -5538,13 +5719,120 @@ for (const history of [
         return saved.stable && Boolean(saved.row) && saved.row !== tail.row;
       })
       .toBe(true);
+    if (liveSessionExits) {
+      const reading = transcript.getByText(
+        new RegExp(`^Running answer ${turnCount - 2}\\.`),
+      );
+      await expect(reading).toBeInViewport();
+      const topBeforeExit = (await reading.boundingBox())!.y;
+      const expectSameReadingOffset = async () => {
+        await expect
+          .poll(async () => {
+            const current = await position(8);
+            const bounds = await reading.boundingBox();
+            return current.stable && bounds
+              ? Math.abs(bounds.y - topBeforeExit)
+              : Infinity;
+          })
+          .toBeLessThanOrEqual(32);
+        await expect(reading).toBeInViewport();
+      };
+      const earlier = transcript.getByRole('button', {
+        name: 'Earlier messages',
+      });
+      await expect(earlier).toBeAttached();
+      if (olderPage) {
+        await selectChat('Waiting on you', 'conv-review', 'Review');
+        await selectChat('Running', 'conv-running', 'Running');
+        await expect(
+          page.getByTestId('virtualized-transcript-spacer'),
+        ).toBeAttached();
+        await expect(reading).toBeInViewport();
+      }
+      const readsBeforeExit = olderReads.length;
+      if (exitBehindInbox) {
+        await openChatSwitcher();
+        await expect(transcript).toBeHidden();
+      }
+      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: {
+          method: 'session.exited',
+          provider: 'codex',
+          threadId: 'conv-running',
+          createdAt: '2026-07-19T10:06:00.000Z',
+          exitCode: 0,
+        },
+      });
+      await expect(earlier).toHaveCount(0);
+      if (exitBehindInbox) {
+        await page.getByRole('button', { name: 'Actions for Chats' }).click();
+        await page.getByRole('menuitem', { name: 'Back to chat' }).click();
+      }
+      await expect(lastAnswer('Running')).toBeAttached();
+      expect(olderReads).toHaveLength(readsBeforeExit);
+      if (exitWithoutSavedRow) {
+        await expect(lastAnswer('Running')).toBeInViewport();
+        await expect(reading).toHaveCount(0);
+        return;
+      }
+      await expectSameReadingOffset();
+      if (olderPage) {
+        await expect(
+          page.getByTestId('virtualized-transcript-spacer'),
+        ).toHaveCount(0);
+        await selectChat('Waiting on you', 'conv-review', 'Review');
+        await selectChat('Running', 'conv-running', 'Running');
+        await expectSameReadingOffset();
+      }
+      return;
+    }
     await openChatSwitcher();
 
+    if (replyCompletesBehindInbox) {
+      await expect(transcript).toBeHidden();
+      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: completionTurn[0],
+      });
+      replyPersisted = true;
+      const refreshed = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.pathname ===
+            '/api/orchestration/conversations/conv-running/event-window' &&
+          !url.searchParams.has('cursor')
+        );
+      });
+      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: completionTurn[1],
+      });
+      const response = await refreshed;
+      expect(response.ok()).toBe(true);
+      expect(await response.finished()).toBeNull();
+      await expect(
+        page
+          .getByRole('region', { name: 'Chat dock' })
+          .getByText('Reply completed during reopen', { exact: true }),
+      ).toBeAttached();
+    }
     await chooseChat('Waiting on you', 'conv-review');
     await expect(lastAnswer('Review')).toBeVisible();
     await expect
       .poll(async () => (await position()).distance)
       .toBeLessThanOrEqual(32);
+    let reviewPosition: Awaited<ReturnType<typeof position>> | undefined;
+    if (history === 'older virtualized page') {
+      await transcript.hover();
+      await page.mouse.wheel(0, -760);
+      await expect
+        .poll(async () => {
+          const current = await position(8);
+          if (!current.stable || !current.row || current.distance < 350)
+            return false;
+          reviewPosition = current;
+          return true;
+        })
+        .toBe(true);
+    }
     const readsBeforeReopen = olderReads.length;
     if (prefetchNewest) {
       const now = await page.evaluate(() => Date.now());
@@ -5563,14 +5851,140 @@ for (const history of [
       const response = await prefetched;
       expect(response.ok()).toBe(true);
       expect(await response.finished()).toBeNull();
-      await chooseChat('Running', 'conv-running');
+      const cursorRead =
+        /\/conversations\/conv-running\/event-window\?.*\bcursor=/;
+      if (failedRead) {
+        await page.route(
+          cursorRead,
+          (route) => route.fulfill({ status: 503 }),
+          {
+            times: 1,
+          },
+        );
+        const failed = page.waitForResponse((reply) =>
+          cursorRead.test(reply.url()),
+        );
+        await chooseChat('Running', 'conv-running');
+        expect((await failed).status()).toBe(503);
+        await expect(lastAnswer('Running')).toBeVisible();
+        await transcript.click();
+        await expect
+          .poll(async () => (await position()).distance)
+          .toBeLessThanOrEqual(32);
+        await selectChat('Waiting on you', 'conv-review', 'Review');
+        await openChatSwitcher();
+        await chooseChat('Running', 'conv-running');
+      } else if (leaveDuringRead) {
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(
+          cursorRead,
+          async (route) => {
+            await released;
+            await route.abort();
+          },
+          { times: 1 },
+        );
+        try {
+          const pending = page.waitForRequest((request) =>
+            cursorRead.test(request.url()),
+          );
+          await chooseChat('Running', 'conv-running');
+          const outgoing = await pending;
+          const canceled = page.waitForEvent('requestfailed', {
+            predicate: (request) => request === outgoing,
+          });
+          if (pendingMessageLink) {
+            await page
+              .getByRole('link', {
+                name: `Messages ${summarySourceId} through ${summarySourceId}`,
+              })
+              .click();
+            await expect(page).toHaveURL(
+              /chat=conv-running.*#station-message=/,
+            );
+            await expect(
+              transcript.getByText(/^Running answer 1\./),
+            ).toHaveCount(0);
+            await page.goBack();
+            await expect(
+              page.getByRole('region', { name: 'Chats', exact: true }),
+            ).toBeVisible();
+            expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
+          } else if (coverDuringRead) {
+            await openChatSwitcher();
+            await expect(transcript).toBeHidden();
+          } else {
+            await selectChat('Waiting on you', 'conv-review', 'Review');
+            expect(new URL(page.url()).searchParams.get('chat')).toBe(
+              'conv-review',
+            );
+          }
+          expect((await canceled).failure()?.errorText).toBe(
+            'net::ERR_ABORTED',
+          );
+        } finally {
+          release();
+        }
+        if (coverDuringRead) {
+          await page.getByRole('button', { name: 'Actions for Chats' }).click();
+          await page.getByRole('menuitem', { name: 'Back to chat' }).click();
+        } else {
+          if (!pendingMessageLink) await openChatSwitcher();
+          await chooseChat('Running', 'conv-running');
+        }
+      } else if (interrupted) {
+        let markHeld!: () => void;
+        const held = new Promise<void>((resolve) => {
+          markHeld = resolve;
+        });
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(
+          cursorRead,
+          async (route) => {
+            markHeld();
+            await released;
+            await route.abort();
+          },
+          { times: 1 },
+        );
+        try {
+          await chooseChat('Running', 'conv-running');
+          await held;
+          await emitMockOrchestrationEvent(page, 'orchestration:event', {
+            event: completionTurn[0],
+          });
+          replyPersisted = true;
+          const refreshed = page.waitForResponse((response) => {
+            const url = new URL(response.url());
+            return (
+              url.pathname ===
+                '/api/orchestration/conversations/conv-running/event-window' &&
+              !url.searchParams.has('cursor')
+            );
+          });
+          await emitMockOrchestrationEvent(page, 'orchestration:event', {
+            event: completionTurn[1],
+          });
+          expect((await refreshed).ok()).toBe(true);
+        } finally {
+          release();
+        }
+      } else {
+        await chooseChat('Running', 'conv-running');
+      }
     } else {
       await selectChat('Running', 'conv-running', 'Running');
     }
     await expect
       .poll(
         async () => {
-          const returned = await position();
+          const returned = await position(pendingMessageLink ? 8 : 0);
           return {
             row: returned.row,
             offsetError:
@@ -5578,6 +5992,7 @@ for (const history of [
                 ? Math.round(Math.abs(returned.offset - saved.offset) * 10) / 10
                 : null,
             aligned:
+              returned.stable &&
               returned.offset !== null &&
               saved.offset !== null &&
               Math.abs(returned.offset - saved.offset) <= 2,
@@ -5589,7 +6004,141 @@ for (const history of [
       )
       .toMatchObject({ row: saved.row, aligned: true });
     expect(olderReads).toHaveLength(readsBeforeReopen + Number(prefetchNewest));
+    if (pendingMessageLink) {
+      await transcript.hover();
+      await page.mouse.wheel(0, 640);
+      let moved = saved;
+      await expect
+        .poll(
+          async () => {
+            moved = await position(8);
+            return {
+              rowChanged: Boolean(moved.row) && moved.row !== saved.row,
+              movedTowardTail: saved.distance - moved.distance > 200,
+              stable: moved.stable,
+            };
+          },
+          { message: `Expected the first scroll to move past ${saved.row}` },
+        )
+        .toEqual({ rowChanged: true, movedTowardTail: true, stable: true });
+      await page
+        .getByRole('link', {
+          name: `Messages ${summarySourceId} through ${summarySourceId}`,
+        })
+        .click();
+      await expect(page).toHaveURL(/chat=conv-running.*#station-message=/);
+      await expect(transcript.getByText(/^Running answer 1\./)).toHaveCount(0);
+      await page.goBack();
+      await expect(
+        page.getByRole('region', { name: 'Chats', exact: true }),
+      ).toBeVisible();
+      await chooseChat('Running', 'conv-running');
+      await expect
+        .poll(async () => {
+          const returned = await position(8);
+          return {
+            row: returned.row,
+            aligned:
+              returned.stable &&
+              returned.offset !== null &&
+              moved.offset !== null &&
+              Math.abs(returned.offset - moved.offset) <= 2,
+          };
+        })
+        .toEqual({ row: moved.row, aligned: true });
+    }
+    if (history === 'older virtualized page') {
+      const linked = transcript.getByText('Transcript fixture 54: prompt.', {
+        exact: true,
+      });
+      const summaryLink = page.getByRole('link', {
+        name: `Messages ${summarySourceId} through ${summarySourceId}`,
+      });
+      await expect(linked).toHaveCount(0);
+      await summaryLink.dblclick({ delay: 16 });
+      await expect(page).toHaveURL(/chat=conv-running.*#station-message=/);
+      await expect(linked).toBeInViewport();
+      let linkedPosition = saved;
+      await expect
+        .poll(async () => {
+          linkedPosition = await position(8);
+          return linkedPosition.stable && linkedPosition.row !== saved.row;
+        })
+        .toBe(true);
+      await selectChat('Waiting on you', 'conv-review', 'Review');
+      await openChatSwitcher();
+      await chooseChat('Running', 'conv-running');
+      await expect(linked).toBeInViewport();
+      await summaryLink.click();
+      await openChatSwitcher();
+      await page.getByRole('button', { name: 'Actions for Chats' }).click();
+      await page
+        .getByRole('menuitem', { name: 'Back to chat', exact: true })
+        .click();
+      await expect(page).toHaveURL(/chat=conv-running.*#station-message=/);
+      await expect(linked).toBeInViewport();
+      await expect
+        .poll(async () => {
+          const current = await position(8);
+          return (
+            current.stable &&
+            current.row === linkedPosition.row &&
+            current.offset !== null &&
+            linkedPosition.offset !== null &&
+            Math.abs(current.offset - linkedPosition.offset) <= 2
+          );
+        })
+        .toBe(true);
+      await page.goBack();
+      await expect(
+        page.getByRole('region', { name: 'Chats', exact: true }),
+      ).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
+      await chooseChat('Running', 'conv-running');
+      const expectLinkedPosition = async () => {
+        await expect(linked).toBeInViewport();
+        await expect
+          .poll(async () => {
+            const current = await position(8);
+            return {
+              row: current.row,
+              aligned:
+                current.stable &&
+                current.offset !== null &&
+                linkedPosition.offset !== null &&
+                Math.abs(current.offset - linkedPosition.offset) <= 2,
+            };
+          })
+          .toEqual({ row: linkedPosition.row, aligned: true });
+      };
+      await expectLinkedPosition();
+      await summaryLink.click();
+      await expect(page).toHaveURL(/chat=conv-running.*#station-message=/);
+      await expectLinkedPosition();
+      await selectChat('Waiting on you', 'conv-review', 'Review');
+      expect(reviewPosition).toBeDefined();
+      await expect
+        .poll(async () => {
+          const current = await position(8);
+          return {
+            row: current.row,
+            aligned:
+              current.stable &&
+              current.offset !== null &&
+              reviewPosition?.offset != null &&
+              Math.abs(current.offset - reviewPosition.offset) <= 2,
+          };
+        })
+        .toEqual({ row: reviewPosition?.row, aligned: true });
+      expect(new URL(page.url()).hash).toBe('');
+      await selectChat('Running', 'conv-running', 'Running');
+      await expectLinkedPosition();
+    }
     await page.getByRole('button', { name: 'Scroll to bottom' }).click();
+    if (interrupted)
+      await expect(
+        transcript.getByText('Reply completed during reopen'),
+      ).toBeVisible();
     await expect(lastAnswer('Running')).toBeVisible();
     await expect
       .poll(async () => (await position()).distance)

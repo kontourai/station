@@ -143,6 +143,7 @@ import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useWorkingChatFocus } from '../../hooks/useWorkingChatFocus';
+import { revealChatMessage } from '../../lib/chat-message-link';
 import {
   admitBoundNewChatIntent,
   dockAcceptsNewChatIntent,
@@ -3307,12 +3308,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         messageId,
         threadId,
       } = detail;
-      // The message list consumes this stable runtime anchor once its bounded
-      // transcript window arrives.  It is intentionally a hash (not routing
-      // state): a message selection does not change the conversation identity.
-      if (messageId) {
-        window.location.hash = `station-message=${encodeURIComponent(messageId)}`;
-      }
       const focusedSession = sessionId
         ? allSessions.find((session) => session.id === sessionId)
         : undefined;
@@ -3344,6 +3339,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           focusSessionInPane,
         )
       ) {
+        if (messageId) revealChatMessage(messageId);
         return;
       }
       if (conversationId && agentSlug) {
@@ -3357,6 +3353,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             conversationUpdatedAt,
           ),
         ).then((opened) => {
+          if (
+            opened === true &&
+            messageId &&
+            navigationStore.getSnapshot().activeChat === conversationId
+          )
+            revealChatMessage(messageId);
           if (opened === 'unavailable') {
             showInboxOpenFailure(
               'Could not open this conversation. Try again.',
@@ -3381,7 +3383,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         });
         return;
       }
-      if (threadId) openImportedSessionInPane(threadId);
+      if (threadId) {
+        openImportedSessionInPane(threadId);
+        if (messageId) revealChatMessage(messageId);
+      }
     };
     const unregisterOpenChatsNavigation = openChatsStore.registerNavigation({
       focus: focusChat,

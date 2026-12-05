@@ -37,7 +37,6 @@ import { outboundStationIdentity } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
@@ -56,7 +55,6 @@ import {
   sendPendingMessageNow,
 } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
-import { transcriptWindowCacheKey } from '../../hooks/orchestration/transcriptWindowCache';
 import { useACPConnections } from '../../hooks/useACPConnections';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import type { useChatInput } from '../../hooks/useChatInput';
@@ -693,26 +691,9 @@ function LiveConversationBody({
     station,
     record: connectionRecord,
   } = useConversationConnection();
-  const { namespace } = useAuthorityPersistence();
-  const readerWindowKey =
-    readerPositionProject !== undefined &&
-    activeSession.conversationId &&
-    !activeSession.replay &&
-    mentionRequestScope?.isCurrent()
-      ? transcriptWindowCacheKey({
-          namespace,
-          stationNamespace: station?.authorityNamespace,
-          apiBase,
-          authorityKey: mentionRequestScope.authorityKey,
-          conversationId: activeSession.conversationId,
-        })
-      : undefined;
-  const readerPositionKey = readerWindowKey
-    ? JSON.stringify([readerWindowKey, readerPositionProject])
-    : undefined;
   const visibilityFlags = useSurfaceVisibilityFlags();
   const { transport, transcript, streamStatus, turnInFlight } =
-    useConversationController(activeSession, readerPositionKey);
+    useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
     ? transcript.settled &&
       !transcript.revalidating &&
@@ -2319,12 +2300,15 @@ function LiveConversationBody({
               ),
               onLoadOlder: transcript.loadOlder,
               onLoadTurn: transcript.loadTurn,
-              readerPositionKey,
-              readerHistoryReady:
-                transcript.settled &&
-                !transcript.revalidating &&
-                !transcript.loading &&
-                !transcript.catchingUp,
+              readerPositionKey: transcript.readerPositionKey,
+              readerHistory: !transcript.enabled
+                ? 'disabled'
+                : transcript.settled &&
+                    !transcript.revalidating &&
+                    !transcript.loading &&
+                    !transcript.catchingUp
+                  ? 'ready'
+                  : 'waiting',
               onReaderPlaceChange: transcript.enabled
                 ? transcript.setReaderPlace
                 : undefined,

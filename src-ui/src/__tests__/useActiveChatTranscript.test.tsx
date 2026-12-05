@@ -3828,7 +3828,7 @@ describe('useActiveChatTranscript', () => {
     ).toBe(false);
     let found = false;
     await act(async () => {
-      found = await view.result.current.loadTurn('chosen');
+      found = (await view.result.current.loadTurn('chosen')) === true;
     });
     expect(found).toBe(true);
     expect(fetchWindow).toHaveBeenCalledTimes(3);
@@ -3900,7 +3900,7 @@ describe('useActiveChatTranscript', () => {
 
     let found = false;
     await act(async () => {
-      found = await view.result.current.loadTurn('chosen');
+      found = (await view.result.current.loadTurn('chosen')) === true;
     });
     expect(found).toBe(true);
 

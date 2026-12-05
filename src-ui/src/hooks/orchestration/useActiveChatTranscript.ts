@@ -389,7 +389,7 @@ function mergeTranscriptMessages(...groups: ChatMessage[][]): ChatMessage[] {
 export function useActiveChatTranscript(
   apiBase: string,
   session: ChatSession,
-  readerPositionKey?: string,
+  readerPositionProject?: string | null,
 ) {
   const contextTarget = useOptionalConversationConnection();
   const { connection, unavailable, resolving } = useChatStationConnection(
@@ -430,7 +430,17 @@ export function useActiveChatTranscript(
     session.orchestrationHistoryRevision,
     session.currentSessionId ?? session.id,
     target,
-    readerPositionKey,
+    session.conversationId &&
+      !session.replay &&
+      !replay &&
+      !unavailable &&
+      !resolving &&
+      readerPositionProject !== undefined
+      ? {
+          conversationId: session.conversationId,
+          project: readerPositionProject,
+        }
+      : undefined,
   );
   const retryHistory = useCallback(() => {
     invalidateSessionEventWindowCapabilityCache(apiBase);
@@ -449,6 +459,7 @@ export function useActiveChatTranscript(
             reload: () => requestReplayHistory(session.id),
             // A replay's tape is read whole; there is no window to keep.
             setReaderPlace: serverWindow.setReaderPlace,
+            readerPositionKey: undefined,
             // A replay's tape is never painted from the reopen cache.
             revalidating: false,
           }
