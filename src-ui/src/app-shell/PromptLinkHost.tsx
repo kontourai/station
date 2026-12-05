@@ -25,6 +25,9 @@ import { showChatPageOrDock } from './chat-placement';
  */
 const COLD_LOAD_FRAMES = 600;
 
+/** A docked draft shows about this many lines before the rest scrolls. */
+const VISIBLE_DRAFT_LINES = 2;
+
 /**
  * How long a link that names a Project waits for a Project list that is
  * neither loading nor loaded (not asked for yet, or failed) before it opens
@@ -143,9 +146,22 @@ export function PromptLinkHost() {
           'Kept your open draft. Clear it, then open the link again.',
         );
       else {
-        if (draft.cleaned)
+        // One notice about the text: what was taken out of it, and how much of
+        // it there is when the draft box (which shows its first lines only)
+        // cannot show it all.
+        const lines = draft.prompt.split('\n').length;
+        const long = lines > VISIBLE_DRAFT_LINES;
+        if (draft.cleaned && long)
+          toastStore.show(
+            `Hidden text was removed from this link's draft. Read all ${lines} lines first.`,
+          );
+        else if (draft.cleaned)
           toastStore.show(
             "Hidden characters or long gaps were removed from this link's text.",
+          );
+        else if (long)
+          toastStore.show(
+            `This link's draft has ${lines} lines. Read all of it before you start.`,
           );
         if (draft.projectUnreadable || (draft.projectSlug && !project))
           toastStore.show(

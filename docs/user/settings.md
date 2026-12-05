@@ -372,6 +372,9 @@ When a link opens:
   More than two blank lines in a row become two, and a very long run of spaces
   becomes one. Station says when it changed the text. Read the whole draft
   before you start it: a link can come from anyone.
+- A draft of more than two lines comes with a notice of how many lines it has,
+  because the draft box shows only the first ones until you scroll. When text
+  was also removed, the one notice says both.
 - A Project this Station can’t find is left out, and Station says so.
 - A draft you already have open is kept. Clear it and open the link again to
   use the link’s text.
