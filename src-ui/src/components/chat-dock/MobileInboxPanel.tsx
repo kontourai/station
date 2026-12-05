@@ -411,6 +411,7 @@ function MobileInboxPanelImpl({
               variant="compact"
               title="Couldn't load chats"
               onRetry={refresh && (() => void refresh.run(true))}
+              retryingLabel="Retrying…"
               retrying={
                 refresh?.phase === 'refreshing' || Boolean(refresh?.recovering)
               }

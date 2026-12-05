@@ -19,9 +19,8 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import {
-  describeReadFailure,
   Empty,
-  ErrorState,
+  ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../state';
@@ -142,7 +141,7 @@ export function JobDetail({
   const { navigate } = useNavigation();
   const runsQuery = useRunsQuery();
   const { data: runs = [] } = runsQuery;
-  const retainedFailure = useRetainedReadFailure(runsQuery);
+  const historyFailure = useRetainedReadFailure(runsQuery, { held: true });
   const { data: jobs = [] } = useSchedulerJobs();
   const restartMonitor = useRestartJobMonitor();
   const resolveMonitor = useResolveIndeterminateJobMonitor();
@@ -303,28 +302,11 @@ export function JobDetail({
     </section>
   ) : null;
 
-  const historyFailure =
-    retainedFailure ??
-    (runsQuery.error
-      ? {
-          error: runsQuery.error,
-          retrying: runsQuery.fetchStatus !== 'idle',
-        }
-      : null);
   const historyNotice = historyFailure ? (
-    <ErrorState
-      variant="compact"
-      title="Run history unavailable"
-      description={describeReadFailure(historyFailure.error)}
-      action={
-        <Button
-          size="sm"
-          pending={historyFailure.retrying}
-          onClick={() => void runsQuery.refetch()}
-        >
-          Retry
-        </Button>
-      }
+    <ReadFailure
+      thing="run history"
+      failure={historyFailure}
+      onRetry={() => void runsQuery.refetch()}
     />
   ) : runsQuery.isPending ? (
     <SkeletonBlock count={3} label="Loading run history" />

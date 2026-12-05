@@ -208,9 +208,7 @@ test('read failures offer retry and unanswerable requests never offer decisions'
     .mockResolvedValue(response({ ...open, canRespond: false }));
   vi.stubGlobal('fetch', fetch);
   mount();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Retry inspection' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   expect(
     await screen.findByText(/can’t answer the request right now/),
   ).toBeTruthy();
@@ -236,7 +234,7 @@ test('uncertain decision stays latched after failed and successful refresh and r
   fireEvent.click(
     await screen.findByRole('button', { name: 'Check request again' }),
   );
-  await screen.findByText("Couldn't inspect this request");
+  await screen.findByText("Couldn't load this request");
   expect(screen.getByText("Couldn't confirm the decision")).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Check request again' }));

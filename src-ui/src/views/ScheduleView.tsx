@@ -8,9 +8,9 @@ import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
 import { runMatchesLink } from '../components/scheduler/runLink';
 import {
-  describeReadFailure,
   ErrorState,
   FilteredEmpty,
+  ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../components/state';
@@ -87,12 +87,7 @@ export function ScheduleView() {
   } = useSchedulerStatus();
   const runsQuery = useRunsQuery();
   const { data: runs = [], isPending: runsLoading } = runsQuery;
-  const retainedRunsFailure = useRetainedReadFailure(runsQuery);
-  const runsFailure =
-    retainedRunsFailure ??
-    (runsQuery.error
-      ? { error: runsQuery.error, retrying: runsQuery.fetchStatus !== 'idle' }
-      : null);
+  const runsFailure = useRetainedReadFailure(runsQuery, { held: true });
   const agents = useAgents();
   const { projects } = useProjects();
   const schedulerAvailable = !jobsError && !statusError;
@@ -350,19 +345,10 @@ export function ScheduleView() {
           {runError && <p role="alert">{runError}</p>}
 
           {runTarget && runsFailure ? (
-            <ErrorState
-              variant="compact"
-              title="Run history unavailable"
-              description={describeReadFailure(runsFailure.error)}
-              action={
-                <Button
-                  size="sm"
-                  pending={runsFailure.retrying}
-                  onClick={() => void runsQuery.refetch()}
-                >
-                  Retry
-                </Button>
-              }
+            <ReadFailure
+              thing="run history"
+              failure={runsFailure}
+              onRetry={() => void runsQuery.refetch()}
             />
           ) : runTarget && runsLoading && !exactRun ? (
             <SkeletonBlock count={1} label="Loading scheduled run" />

@@ -215,6 +215,7 @@ function ChatDockInboxPanelImpl({
               hasAnyItems ? 'Showing the last known list.' : undefined
             }
             onRetry={sync.refresh && (() => sync.refresh?.run(true))}
+            retryingLabel="Retrying…"
             retrying={
               sync.refresh?.phase === 'refreshing' ||
               Boolean(sync.refresh?.recovering)

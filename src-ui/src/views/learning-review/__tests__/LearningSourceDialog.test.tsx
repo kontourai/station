@@ -128,7 +128,7 @@ test('cached source is withheld before fresh read and after failed refresh', asy
   await act(async () => settle(reply(observed)));
   expect(await screen.findByText(/UNTRUSTED_SOURCE_BODY/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh source' }));
-  expect(await screen.findByText("Couldn't inspect the source")).toBeTruthy();
+  expect(await screen.findByText("Couldn't load the source")).toBeTruthy();
   expect(screen.queryByText(/UNTRUSTED_SOURCE_BODY/)).toBeNull();
 });
 test('revoked authority never displays a late source read', async () => {

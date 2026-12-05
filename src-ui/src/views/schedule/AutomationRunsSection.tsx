@@ -11,9 +11,8 @@ import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
 import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
 import {
-  describeReadFailure,
   Empty,
-  ErrorState,
+  ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../../components/state';
@@ -175,12 +174,7 @@ export function AutomationRunsSection({
   // A read that failed stays a failure while it is retried (the card does not
   // flicker to a skeleton), and neither it nor a read still on the wire is
   // ever said as "hasn't run yet": only a read that answered empty is.
-  const retained = useRetainedReadFailure(query);
-  const failure =
-    retained ??
-    (query.error
-      ? { error: query.error, retrying: query.fetchStatus !== 'idle' }
-      : null);
+  const failure = useRetainedReadFailure(query, { held: true });
   const waiting =
     rows.length === 0 && (query.isPending || !query.isFetchedAfterMount);
   const runMissing =
@@ -193,20 +187,11 @@ export function AutomationRunsSection({
   // A failed read says so with a Retry, in the card's own place: alone when
   // there is nothing cached to show, above the cached runs otherwise.
   const failureNotice = failure ? (
-    <ErrorState
+    <ReadFailure
       className="automation-page__notice"
-      variant="compact"
-      title="Run history unavailable"
-      description={describeReadFailure(failure.error)}
-      action={
-        <Button
-          size="sm"
-          pending={failure.retrying}
-          onClick={() => void query.refetch()}
-        >
-          Retry
-        </Button>
-      }
+      thing="run history"
+      failure={failure}
+      onRetry={() => void query.refetch()}
     />
   ) : null;
 

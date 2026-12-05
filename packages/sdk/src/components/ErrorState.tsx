@@ -15,6 +15,8 @@ export interface ErrorStateProps {
    */
   onRetry?: () => void;
   retrying?: boolean;
+  /** Words for the button while `retrying`; by default it keeps "Retry" and shows a spinner. */
+  retryingLabel?: string;
   variant?: EmptyProps['variant'];
   className?: string;
 }
@@ -75,6 +77,7 @@ export function ErrorState({
   action,
   onRetry,
   retrying = false,
+  retryingLabel,
   variant = 'prominent',
   className,
 }: ErrorStateProps) {
@@ -83,10 +86,10 @@ export function ErrorState({
       variant="ghost"
       tone="link"
       size="sm"
-      disabled={retrying}
+      pending={retrying}
       onClick={onRetry}
     >
-      {retrying ? 'Retrying…' : 'Retry'}
+      {retrying && retryingLabel ? retryingLabel : 'Retry'}
     </ActionControl>
   ) : undefined;
   return (

@@ -20,7 +20,10 @@ export function ReadFailure({
   variant = 'compact',
   className,
 }: {
-  failure: Pick<RetainedReadFailure, 'retrying' | 'retryable' | 'detail'>;
+  failure: Pick<
+    RetainedReadFailure,
+    'retrying' | 'retryable' | 'detail' | 'held'
+  >;
   /** What failed to load, as the reader names it: "projects", "run history". */
   thing: string;
   onRetry: () => void;
@@ -31,7 +34,8 @@ export function ReadFailure({
     <ErrorState
       variant={variant}
       className={className}
-      title={`Couldn't load ${thing}`}
+      // A refresh that failed over rows already held is "Couldn't refresh".
+      title={`Couldn't ${failure.held ? 'refresh' : 'load'} ${thing}`}
       description={failure.detail}
       onRetry={failure.retryable ? onRetry : undefined}
       retrying={failure.retrying}

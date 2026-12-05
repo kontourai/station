@@ -11,7 +11,12 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../ResponsiveDialogSurface';
-import { describeReadFailure, ErrorState, SkeletonList } from '../state';
+import {
+  ErrorState,
+  ReadFailure,
+  SkeletonList,
+  useRetainedReadFailure,
+} from '../state';
 import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -285,6 +290,9 @@ export function RequestInspectionDialog({
     response,
     result,
   } = useExactRequestDecision(reference, authority, answer);
+  // Retry is offered when the failure says retrying can help; a refusal that
+  // needs a sign-in offers none (describeStationFailure decides).
+  const failure = useRetainedReadFailure(query);
   return (
     <ResponsiveDialogSurface
       layer="dialog"
@@ -303,20 +311,13 @@ export function RequestInspectionDialog({
           <p role="alert">
             Station authorization changed. Close and inspect the request again.
           </p>
-        ) : query.isError ? (
-          <ErrorState
-            variant="compact"
-            title="Couldn't inspect this request"
-            description={describeReadFailure(query.error)}
-            action={
-              <Button
-                onClick={() => {
-                  void query.refetch();
-                }}
-              >
-                Retry inspection
-              </Button>
-            }
+        ) : failure ? (
+          <ReadFailure
+            thing="this request"
+            failure={failure}
+            onRetry={() => {
+              void query.refetch();
+            }}
           />
         ) : query.isLoading ? (
           <SkeletonList count={3} label="Checking the exact request" />
