@@ -7011,6 +7011,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    above Station's 768px breakpoint (with main's short-coarse-screen carve-out,
    which routes landscape phones to the mobile bottom-sheet treatment). */
 @media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
+  /* Off the phone an IconButton keeps its own round size: the shared Button's
+     control height is a min-height and would stretch the icon into an oval.
+     The phone keeps the global 44px touch floor. */
+  .button.icon-button {
+    min-height: 0;
+  }
+
   /* #928: region shells contribute independent tracks to the desktop grid.
      Side tracks and the bottom track default to 0, so every direct child of
      `.app__main` must be out of flow or explicitly placed: an auto-placed

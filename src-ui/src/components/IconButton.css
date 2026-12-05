@@ -26,16 +26,6 @@
   position: relative;
 }
 
-/* Off the phone, the icon's own size is the box: the shared Button's control
-   height (a min-height) would otherwise stretch the round icon into an oval.
-   The phone keeps the global 44px touch floor, which this leaves alone. */
-@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
-  .icon-button,
-  .button.icon-button {
-    min-height: 0;
-  }
-}
-
 .icon-button:hover:not(:disabled),
 .button.icon-button:hover:not(:disabled),
 .icon-button.is-active,
