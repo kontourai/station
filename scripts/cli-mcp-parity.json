@@ -1526,10 +1526,6 @@
     "list_active_work": {
       "cli": ["activity"]
     },
-    "list_milestones": {
-      "cli": ["milestones"],
-      "note": "The same feed; the CLI can also stream it (--follow), the tool holds one call open (waitSeconds)."
-    },
     "list_agents": {
       "cli": ["agents list"],
       "note": "Different route: MCP GET /agents, CLI GET /api/agents."
@@ -1576,6 +1572,10 @@
     "list_knowledge_roots": {
       "missing": 4283,
       "want": "Knowledge roots"
+    },
+    "list_milestones": {
+      "cli": ["milestones"],
+      "note": "The same feed; the CLI can also stream it (--follow), the tool holds one call open (waitSeconds)."
     },
     "list_models": {
       "cli": ["connections models"],
