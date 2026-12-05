@@ -92,7 +92,7 @@ describe('GuidedConnect from a page on an added address', () => {
         effectiveScope: 'orchestration:read',
         ownerStanding: false,
       },
-    } as PairingResult;
+    } as unknown as PairingResult;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

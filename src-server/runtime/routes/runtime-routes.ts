@@ -3415,9 +3415,9 @@ export function configureRuntimeRoutes(
     {
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
-      stationName: () => {
+      stationName: async () => {
         const name = resolveStationName(
-          context.configLoader.loadAppConfig().stationName,
+          (await context.configLoader.loadAppConfig()).stationName,
         );
         // "the host" is the resolver's no-name answer, not a name.
         return name === 'the host' ? undefined : name;
@@ -15247,7 +15247,7 @@ export function configureDevicePairingPublicRoutes(
      */
     operatorCli?: () => string;
     /** The name this Station goes by, told to a device that has just connected. */
-    stationName?: () => string | undefined;
+    stationName?: () => Promise<string | undefined>;
     /** Shorthand for a configured-only origin policy; ignored with `originPolicy`. */
     allowedOrigins?: readonly string[];
     /** The runtime gate's own origin policy (`stationOriginPolicy`). */
@@ -16287,7 +16287,7 @@ export function configureDevicePairingPublicRoutes(
       // capped by its person's group, and whether it acts as an owner device.
       // A device must not have to guess either from the scope it was given.
       const effectiveScope = pairing.effectiveScope(result.credential);
-      const stationName = options.stationName?.();
+      const stationName = await options.stationName?.().catch(() => undefined);
       const access: DevicePairingExchangeAccess | undefined = effectiveScope
         ? {
             effectiveScope,
@@ -18526,8 +18526,7 @@ export function configureDevicePairingHostRoutes(
         ...allowedAddresses.store
           .list()
           .filter(
-            (entry) =>
-              ![...fixed.own, ...fixed.startup].includes(entry.origin),
+            (entry) => ![...fixed.own, ...fixed.startup].includes(entry.origin),
           )
           .map((entry) => ({
             origin: entry.origin,
