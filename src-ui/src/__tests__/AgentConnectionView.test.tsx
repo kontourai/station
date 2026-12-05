@@ -11,6 +11,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render as renderView,
   screen,
@@ -73,6 +74,8 @@ let latestSaveOptions: {
 /** What a successful save answers; null leaves the save unanswered. */
 let saveResult: unknown = null;
 const checkConnection = vi.fn();
+let smokeData: unknown = null;
+let smokeError: Error | null = null;
 const connectAndMaterialize = vi.fn();
 let modelConnections: unknown[] = [];
 /**
@@ -407,6 +410,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   useSmokeAgentConnectionMutation: () => ({
     mutate: checkConnection,
     isPending: false,
+    data: smokeData,
+    error: smokeError,
   }),
   useModelConnectionsQuery: () => ({ data: modelConnections }),
   useReconnectACPConnectionMutation: (options: {
@@ -547,6 +552,8 @@ import { AgentConnectionView } from '../views/AgentConnectionView';
 describe('AgentConnectionView', () => {
   beforeEach(() => {
     published.last = null;
+    smokeData = null;
+    smokeError = null;
     acpRegistryPending = false;
     acpRegistryError = null;
     queryClient = new QueryClient({
@@ -2779,6 +2786,513 @@ describe('AgentConnectionView', () => {
         updates: { config: { defaultModel: 'm1' } },
       });
       expect(save).not.toHaveBeenCalled();
+    });
+  });
+
+  /*
+   * The engine page, on the provider page's frame (B4–B12). jsdom proves the
+   * structure here; the layout at 390px and 1440px is measured in a real
+   * browser in `EnginePage.layout.chromium.test.tsx`.
+   */
+  describe('the engine page frame', () => {
+    const claude = (extra: Record<string, unknown> = {}) => ({
+      id: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      name: 'Claude Code',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+      ...extra,
+    });
+
+    async function openClaude(
+      extra: Record<string, unknown> = {},
+      recovery: { automatic?: boolean; capability?: string } = {},
+    ) {
+      connectionQueryData = claude(extra);
+      agentConnections = [claude(extra)];
+      accountsFixture = {
+        engine: 'claude',
+        activeProfileRef: 'personal',
+        accounts: [
+          {
+            ref: 'personal',
+            label: 'Personal Max',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+          {
+            ref: 'work',
+            label: 'Work',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+        ],
+      };
+      credentialRecoveryQueryData = {
+        profiles: [],
+        group: { profileRefs: [], enrolledProfileRefs: [] },
+        policy: { automatic: recovery.automatic ?? false },
+        application: { capability: recovery.capability ?? 'restart_resume' },
+      };
+      const mounted = await render(
+        <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+      );
+      await screen.findByRole('heading', { name: 'Runs through' });
+      return mounted;
+    }
+
+    test('B4: the engine name is the one title, in the frame header, with no second title or back link in the page', async () => {
+      const { container } = await openClaude();
+      // The title the page publishes carries the name and its pill.
+      const title = publishedTitle();
+      expect(title.textContent).toContain('Claude Code');
+      expect(title.querySelector('.status-pill')).toBeTruthy();
+      // Nothing in the page repeats it as a heading, and the eyebrow is the
+      // one way back: no "‹ Engines" link sits above the content.
+      const headings = screen.getAllByRole('heading').map((h) => h.textContent);
+      expect(headings).not.toContain('Claude Code');
+      expect(container.querySelector('.detail-header')).toBeNull();
+      expect(container.querySelector('.page-back-link')).toBeNull();
+      expect(screen.queryByRole('navigation', { name: 'Back' })).toBeNull();
+    });
+
+    test('B5: the page is the two shared columns, and the cards start at the header edge', async () => {
+      const { container } = await openClaude();
+      const main = container.querySelector(
+        '.page-columns > .page-columns__main',
+      );
+      const aside = container.querySelector(
+        '.page-columns > .page-columns__aside',
+      );
+      expect(main?.textContent).toContain('Runs through');
+      expect(main?.textContent).toContain('Activity');
+      expect(aside?.textContent).toContain('Details');
+      expect(aside?.textContent).toContain('When an account runs out');
+      expect(main?.textContent).not.toContain('When an account runs out');
+      // No inset wrapper from the old editor layout.
+      expect(container.querySelector('.editor-layout')).toBeNull();
+      expect(container.querySelector('.agent-editor__section')).toBeNull();
+    });
+
+    test('B6: Runs through, Details and About are PageSections under h2 headings', async () => {
+      const { container } = await openClaude();
+      for (const name of ['Runs through', 'Details', 'Activity']) {
+        const heading = screen.getByRole('heading', { name });
+        expect(heading.tagName).toBe('H2');
+        expect(heading.closest('section.page-section')).toBeTruthy();
+      }
+      // About is a PageSection with no title: its summary is the heading.
+      expect(
+        container.querySelector('section.page-section details.engine-about'),
+      ).toBeTruthy();
+      // No hand-built panel is left.
+      expect(container.querySelector('.engine-details')).toBeNull();
+      expect(
+        container.querySelector(
+          'section.engine-runs-through:not(.page-section)',
+        ),
+      ).toBeNull();
+    });
+
+    test('B7: Provider and Account are sentence-case labels, not the kit field label', async () => {
+      const { container } = await openClaude();
+      const card = runsThroughCard();
+      for (const word of ['Provider', 'Account']) {
+        const label = within(card).getByText(word);
+        expect(label.tagName).toBe('LABEL');
+        expect(label.className).toContain('editor-label');
+      }
+      expect(container.querySelector('.field__label')).toBeNull();
+    });
+
+    test('B8: Check connection is a header action that asks first, then says its answer once at the top', async () => {
+      await openClaude();
+      expect(screen.queryByText('Actions')).toBeNull();
+      const check = screen.getByRole('button', { name: /Check connection/ });
+      expect(checkConnection).not.toHaveBeenCalled();
+      fireEvent.click(check);
+      const dialog = screen.getByRole('dialog', {
+        name: "Check Claude Code's connection",
+      });
+      expect(dialog.textContent).toContain(
+        "Station sends Claude Code one short message. It uses a little of the account's allowance.",
+      );
+      expect(checkConnection).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Check' }));
+      expect(checkConnection).toHaveBeenCalledWith({
+        id: 'claude',
+        confirmed: true,
+      });
+    });
+
+    test.each([
+      ['passed', 'Connected. Claude Code answered.'],
+      [
+        'failed',
+        "Claude Code didn't answer. Check its settings under Advanced, then try again.",
+      ],
+    ] as const)(
+      'B8: a %s check says one status line at the top of the main column',
+      async (status, words) => {
+        const tested = '2026-12-01T10:00:00.000Z';
+        smokeData = { smoke: { status, testedAt: tested } };
+        const { container } = await openClaude({
+          readinessEvidence: {
+            evidenceVersion: 1,
+            level: 'catalog-ready',
+            observedAt: tested,
+            freshness: 'fresh',
+            summary: '',
+            smoke: {
+              status,
+              freshness: 'fresh',
+              testedAt: tested,
+              turnLimit: 1,
+            },
+          },
+        });
+        const line = screen.getByText(words);
+        expect(line.getAttribute('role')).toBe('status');
+        expect(
+          container.querySelector('.page-columns__main')?.firstElementChild,
+        ).toBe(line);
+      },
+    );
+
+    test('B8: Default model is the first field in Advanced, and Save appears only once a field changed', async () => {
+      await openClaude();
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+      const advanced = screen
+        .getByText('Advanced')
+        .closest('details') as HTMLElement;
+      const first = advanced.querySelector('.editor-field') as HTMLElement;
+      expect(first.textContent).toContain('Default model');
+      fireEvent.click(screen.getByText('Advanced'));
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Renamed' },
+      });
+      expect(
+        within(advanced).getByRole('button', { name: 'Save' }),
+      ).toBeTruthy();
+      // The check waits for the save, and says why.
+      expect(
+        screen.getByRole('button', { name: /Check connection/ }),
+      ).toHaveProperty('disabled', true);
+      expect(
+        screen.getByText('Save your changes under Advanced first.'),
+      ).toBeTruthy();
+    });
+
+    test('B10: with a proxy the route line comes first, then the warning for every chat; Details names the proxy key', async () => {
+      modelConnections = [
+        {
+          id: 'proxy-home',
+          kind: 'model',
+          type: 'openai-compat',
+          name: 'Team proxy',
+          enabled: true,
+          config: { apiKeyConfigured: true },
+          capabilities: ['llm'],
+          status: 'ready',
+          prerequisites: [],
+        },
+      ];
+      await openClaude({ config: { proxyConnectionId: 'proxy-home' } });
+      const card = runsThroughCard();
+      const notes = Array.from(
+        card.querySelectorAll('.engine-runs-through__note'),
+      ).map((note) => note.textContent);
+      expect(notes[0]).toContain(
+        'Uses the address and key saved for Team proxy',
+      );
+      expect(notes[1]).toBe(
+        'Changing this affects every Claude Code chat on this Station, including ones already open.',
+      );
+      const details = screen
+        .getByRole('heading', { name: 'Details' })
+        .closest('section') as HTMLElement;
+      expect(
+        within(details).getByText("Team proxy's key, saved in Station"),
+      ).toBeTruthy();
+      modelConnections = [];
+    });
+
+    test("B10: a proxy that is no longer listed reads A saved provider's key", async () => {
+      await openClaude({ config: { proxyConnectionId: 'gone' } });
+      const details = screen
+        .getByRole('heading', { name: 'Details' })
+        .closest('section') as HTMLElement;
+      expect(within(details).getByText("A saved provider's key")).toBeTruthy();
+    });
+
+    test('B11: there is one Account select on the page, under Runs through, and the account card has none', async () => {
+      await openClaude();
+      const selects = screen.getAllByRole('combobox', { name: 'Account' });
+      expect(selects).toHaveLength(1);
+      expect(runsThroughCard().contains(selects[0])).toBe(true);
+      // The card names the account in use as its title, with no select of its own.
+      const card = screen
+        .getByRole('heading', { name: 'Personal Max' })
+        .closest('section') as HTMLElement;
+      expect(within(card).queryByRole('combobox')).toBeNull();
+    });
+
+    test('B12: a failing engine reads as the filled error callout with the verdict as its title, and no Retry inside it', async () => {
+      const tested = '2026-12-01T10:00:00.000Z';
+      const { container } = await openClaude({
+        status: 'error',
+        readinessEvidence: {
+          evidenceVersion: 1,
+          level: 'catalog-ready',
+          observedAt: tested,
+          freshness: 'fresh',
+          summary: '',
+          smoke: {
+            status: 'failed',
+            freshness: 'fresh',
+            testedAt: tested,
+            turnLimit: 1,
+            reason: 'The engine exited when Station started it.',
+          },
+        },
+      });
+      const callout = container.querySelector(
+        '.page-callout--error.page-callout--filled',
+      ) as HTMLElement;
+      expect(callout).toBeTruthy();
+      expect(callout.querySelector('h2.page-callout__title')?.textContent).toBe(
+        'Check failed',
+      );
+      expect(callout.textContent).toContain(
+        'The engine exited when Station started it.',
+      );
+      expect(within(callout).queryByRole('button')).toBeNull();
+      // The old hand-built notice is gone from this page.
+      expect(container.querySelector('.provider-detail__notice')).toBeNull();
+    });
+
+    test('R1: the in-use card follows the account in use, not the first account listed', async () => {
+      connectionQueryData = claude();
+      agentConnections = [claude()];
+      accountsFixture = {
+        engine: 'claude',
+        activeProfileRef: 'work',
+        accounts: [
+          {
+            ref: 'personal',
+            label: 'Personal Max',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+          {
+            ref: 'work',
+            label: 'Work',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+        ],
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+      );
+      expect(await screen.findByRole('heading', { name: 'Work' })).toBeTruthy();
+      expect(
+        screen.queryByRole('heading', { name: 'Personal Max' }),
+      ).toBeNull();
+    });
+
+    test('R1: the card adds an account in place and opens every account on the subscription page', async () => {
+      await openClaude();
+      const card = screen
+        .getByRole('heading', { name: 'Personal Max' })
+        .closest('section') as HTMLElement;
+      const all = within(card).getByRole('link', { name: 'All accounts' });
+      expect(all.getAttribute('href')).toBe(
+        '/customize/providers/signed-in/claude',
+      );
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Add account' }),
+      );
+      expect(within(card).getByLabelText('Account name')).toBeTruthy();
+    });
+
+    test.each([
+      [false, 'Ask me · switching is off'],
+      [true, 'Switch to another account · switching is on'],
+    ] as const)(
+      'R1: When an account runs out says where the choice stands (automatic %s) and links to its one control',
+      async (automatic, words) => {
+        await openClaude({}, { automatic });
+        const aside = screen
+          .getByRole('heading', { name: 'When an account runs out' })
+          .closest('section') as HTMLElement;
+        expect(aside.textContent).toContain(words);
+        expect(
+          within(aside)
+            .getByRole('link', { name: 'Change' })
+            .getAttribute('href'),
+        ).toBe('/customize/providers/signed-in/claude');
+        // The control stays on the subscription page: no select here.
+        expect(within(aside).queryByRole('combobox')).toBeNull();
+      },
+    );
+
+    test('R1: an engine that cannot switch accounts shows no run-out section', async () => {
+      await openClaude({}, { capability: 'manual' });
+      expect(
+        screen.queryByRole('heading', { name: 'When an account runs out' }),
+      ).toBeNull();
+    });
+
+    test('R2: Details lists the version where one is known, then who owns the sign-in, models, last check and the default', async () => {
+      acpBridgeConnections = [{ id: 'kiro', name: 'Kiro CLI' }];
+      acpRegistryEntries = [
+        {
+          id: 'kiro',
+          name: 'Kiro CLI',
+          command: 'kiro',
+          installed: true,
+          publicRegistry: {
+            id: 'kiro',
+            version: '1.24.0',
+            publishers: ['Kiro'],
+            distributions: ['binary'],
+            binaryPlatforms: [],
+          },
+        },
+      ];
+      connectionQueryData = {
+        ...claude(),
+        id: 'kiro',
+        type: 'acp',
+        name: 'Kiro CLI',
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="kiro" onNavigate={vi.fn()} />,
+      );
+      const details = (
+        await screen.findByRole('heading', { name: 'Details' })
+      ).closest('section') as HTMLElement;
+      const terms = Array.from(details.querySelectorAll('dt')).map(
+        (term) => term.textContent,
+      );
+      expect(terms).toEqual(['Version', 'Sign-in', 'Models', 'Last check']);
+      expect(within(details).getByText('1.24.0')).toBeTruthy();
+      expect(
+        within(details).getByText("Kiro CLI's own, on this computer"),
+      ).toBeTruthy();
+      expect(within(details).getByText('No connection check yet')).toBeTruthy();
+    });
+
+    test('R2: an engine that reports no version has no Version row', async () => {
+      await openClaude();
+      const details = screen
+        .getByRole('heading', { name: 'Details' })
+        .closest('section') as HTMLElement;
+      expect(within(details).queryByText('Version')).toBeNull();
+      expect(
+        within(details).getByText("Claude Code's own, on this computer"),
+      ).toBeTruthy();
+    });
+
+    test('R3: a prerequisite that errored reads Check failed, and the optional sign-in row of an engine that is off reads Not checked', async () => {
+      const row = (status: string) => ({
+        id: 'claude-auth',
+        name: 'Claude Code login',
+        description: 'Sign in to Claude Code.',
+        status,
+        category: 'optional',
+      });
+      await openClaude({ prerequisites: [row('error')] });
+      fireEvent.click(screen.getByText('Advanced'));
+      const prerequisites = screen
+        .getByText('Prerequisites')
+        .closest('.editor-field') as HTMLElement;
+      expect(within(prerequisites).getByText('Check failed')).toBeTruthy();
+      expect(within(prerequisites).queryByText('error')).toBeNull();
+      cleanup();
+      await openClaude({ enabled: false, prerequisites: [row('error')] });
+      fireEvent.click(screen.getByText('Advanced'));
+      const off = screen
+        .getByText('Prerequisites')
+        .closest('.editor-field') as HTMLElement;
+      expect(within(off).getByText('Not checked')).toBeTruthy();
+      expect(within(off).queryByText('Check failed')).toBeNull();
+    });
+
+    test('R4: the footer names the engines already added and goes back to Engines', async () => {
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
+      );
+      const footer = screen.getByText(/^Already added:/);
+      expect(footer.textContent).toContain(
+        "Codex and Station's own engine",
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Engines' }));
+      expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-engines' });
+    });
+
+    test('R4: one search filters every group, and a search with no match says so', async () => {
+      acpRegistryEntries = [
+        {
+          id: 'kiro',
+          name: 'Kiro CLI',
+          command: 'kiro',
+          installed: false,
+          detected: true,
+        },
+        {
+          id: 'goose',
+          name: 'Goose',
+          command: 'goose',
+          installed: false,
+          detected: false,
+        },
+      ];
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      const search = screen.getByRole('searchbox', { name: 'Find an engine' });
+      expect(search.getAttribute('placeholder')).toBe(
+        'Search, e.g. "Claude", "Kiro", "goose"',
+      );
+      fireEvent.change(search, { target: { value: 'goose' } });
+      expect(screen.getByText('Goose')).toBeTruthy();
+      expect(screen.queryByText('Kiro CLI')).toBeNull();
+      // A group with nothing in it is not drawn.
+      expect(
+        screen.queryByRole('heading', { name: /^Found on this computer/ }),
+      ).toBeNull();
+      fireEvent.change(search, { target: { value: 'zzz' } });
+      expect(screen.getByText(/zzz/)).toBeTruthy();
+    });
+
+    test('R4: nothing found on this computer draws no empty Found group', async () => {
+      agentCatalog = [];
+      acpRegistryEntries = [
+        {
+          id: 'goose',
+          name: 'Goose',
+          command: 'goose',
+          installed: false,
+          detected: false,
+        },
+      ];
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      expect(
+        screen.queryByRole('heading', { name: /^Found on this computer/ }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('heading', { name: /^Install one/ }),
+      ).toBeTruthy();
     });
   });
 
