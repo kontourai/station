@@ -63,7 +63,7 @@ Applies to `src-ui`, `packages/basis-pane` and `packages/board-pane`.
 | Error with retry | `ErrorState` (`components/state`) with an `action`; `variant="compact"` inline | `ErrorState` from `@kontourai/station-sdk/error-state`, same props |
 | Empty | `Empty`; `FilteredEmpty` when a filter hides results | `Empty` from `@kontourai/ui/react` (shell-only `FilteredEmpty`: give `Empty` a clear-filter action) |
 | Loading | `SkeletonList` (rows), `SkeletonBlock` (region); a conversation's first load uses `ConversationLoadingStage` | `Skeleton` from `@kontourai/ui/react` |
-| State, kind or count | `StatusChip` for a state, `Tag` for a kind or scope, `Count` for a number, `quiet` for a row's own count (`components/`); not the kit's `StatusBadge`/`Badge` or the SDK `Pill` | `StatusBadge` or `Badge` from `@kontourai/ui/react` |
+| State, kind or count | `StatusChip`, `Tag`, `Count` (`components/`) | `StatusBadge` or `Badge` from `@kontourai/ui/react` |
 | Dialog | `Dialog`; `ConfirmModal` for a confirmation | `host.confirm(...)` for a confirmation; no pane dialog owner yet, so ask before adding one |
 | Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
 | Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
