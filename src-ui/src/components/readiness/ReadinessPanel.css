@@ -99,25 +99,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Empty / not-configured state */
-.readiness-panel__empty {
-  padding: var(--k-space-3);
-  border: 1px dashed var(--k-line-strong);
-  border-radius: var(--k-radius-sm);
-}
-
-.readiness-panel__empty-title {
-  margin: 0;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-}
-
-.readiness-panel__empty-desc {
-  margin: var(--k-space-2) 0 0;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-}
-
 /* Overall verdict — Console Kit StatusBadge, sized for the side panel */
 .readiness-panel__overall {
   display: flex;

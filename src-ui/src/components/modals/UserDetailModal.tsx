@@ -159,7 +159,7 @@ export function UserDetailModal({
           ) : (
             <Empty
               variant="compact"
-              label="No additional details"
+              label="Nothing here yet"
               description="Install a user directory plugin for richer profiles."
             />
           )}

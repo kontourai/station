@@ -857,6 +857,53 @@ export function collectModalFamilies(files, readFile) {
 }
 
 // ---------------------------------------------------------------------------
+// Check 8: no dashed frame on an empty state
+// ---------------------------------------------------------------------------
+//
+// An empty state in a list is a row and in a pane is centred text; it is never
+// a dashed box (visual system section 3: dashed borders belong to drop zones).
+// The kit's own `.empty--compact` and `.empty--prominent` draw one, and
+// `components/state/state-family.css` removes it; this stops a view drawing
+// its own. A CSS rule whose selector names an empty state (`empty` as a class
+// word: `.empty`, `.x__empty`, `.x-empty-state`) and whose declarations say
+// `dashed` is a finding. A drop zone is not an empty state and names itself so.
+
+const EMPTY_SELECTOR_PATTERN = /(?:^|[^a-z0-9])empty(?:[^a-z0-9]|$)/i;
+const DASHED_PATTERN = /\bdashed\b/i;
+
+export function scanDashedEmptyFramesFile(file, css) {
+  const findings = [];
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
+    comment.replace(/[^\n]/g, ' '),
+  );
+  const rule = /([^{}]+)\{([^{}]*)\}/g;
+  let match;
+  // biome-ignore lint/suspicious/noAssignInExpressions: idiomatic RegExp.exec loop
+  while ((match = rule.exec(stripped)) !== null) {
+    const selector = match[1].trim();
+    if (!EMPTY_SELECTOR_PATTERN.test(selector)) continue;
+    if (!DASHED_PATTERN.test(match[2])) continue;
+    const line = lineNumberAt(stripped, match.index + match[1].length);
+    findings.push({
+      file,
+      line,
+      snippet: selector.replace(/\s+/g, ' ').slice(0, 100),
+    });
+  }
+  return findings;
+}
+
+export function scanDashedEmptyFrames(files, readFile) {
+  return files.flatMap((file) =>
+    scanDashedEmptyFramesFile(file, readFile(file)),
+  );
+}
+
+export function listTrackedCssFiles() {
+  return SCAN_ROOTS.flatMap((root) => listTrackedFilesUnder(root, ['.css']));
+}
+
+// ---------------------------------------------------------------------------
 // File listing (git-tracked files only, same discipline as
 // rename-inventory.mjs / noun-consistency-gate.mjs / unsaved-guard-gate.mjs)
 // ---------------------------------------------------------------------------
@@ -935,6 +982,10 @@ function main() {
   const unguardedEmptyFindings = scanUnguardedEmpty(files, readFile);
   const bespokeButtonFindings = scanBespokeButtons(files, readFile);
   const modalFamilies = collectModalFamilies(files, readFile);
+  const dashedEmptyFindings = scanDashedEmptyFrames(
+    listTrackedCssFiles(),
+    readFile,
+  );
 
   console.log(
     'State-primitives ratchet (#192 + SHELL-02/09/13 — one Empty/Loading/Error family, one Dialog chrome, one Button; every count below must only decrease).',
@@ -1137,6 +1188,26 @@ function main() {
   } else {
     console.log(
       `OK: unguarded-Empty render count ${unguardedEmptyFindings.length} <= ceiling ${baseline.unguardedEmptyCeiling} (component-scoped).`,
+    );
+  }
+
+  // --- Check 8: dashed frames on empty states ---
+  if (dashedEmptyFindings.length > baseline.dashedEmptyFrameCeiling) {
+    failed = true;
+    console.error(
+      `\nFAIL: ${dashedEmptyFindings.length} dashed empty-state frame(s) exceed the recorded ceiling ${baseline.dashedEmptyFrameCeiling}:\n`,
+    );
+    for (const finding of dashedEmptyFindings) {
+      console.error(`  ${finding.file}:${finding.line}: ${finding.snippet}`);
+    }
+    console.error(
+      '\nAn empty state is a row in a list and centred text in a pane. Use' +
+        '\n`Empty` (components/state) and let it draw; a dashed border is for a' +
+        '\ndrop zone only. The count may only fall.',
+    );
+  } else {
+    console.log(
+      `OK: dashed empty-state frame count ${dashedEmptyFindings.length} <= ceiling ${baseline.dashedEmptyFrameCeiling}.`,
     );
   }
 

@@ -10,15 +10,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--st-danger-ink, var(--color-error, #ef4444));
-  font-size: 1.25rem;
+  color: var(--st-danger-ink, var(--k-negative));
+  font-size: var(--k-text-lg);
   line-height: 1;
 }
 
 .error-state .empty__icon {
   background: var(
     --st-danger-soft,
-    color-mix(in srgb, var(--color-error, #ef4444) 12%, transparent)
+    color-mix(in srgb, var(--k-negative) 12%, transparent)
   );
 }
 

@@ -278,7 +278,7 @@ export function BrowserSessionList({
         filtered ? (
           <FilteredEmpty
             query=""
-            title="No matching sessions"
+            title="Nothing matches this filter"
             description="Only sessions from this chat are shown."
             clearLabel="Show all sessions"
             onClear={() => setChatOnly(false)}

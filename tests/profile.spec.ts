@@ -287,7 +287,9 @@ test.describe('Profile retained usage', () => {
     await page.goto('/profile');
     await openDiagnostics(page);
     await page.getByRole('button', { name: 'Feedback', exact: true }).click();
-    await expect(page.getByText(/^No ratings yet\./)).toBeVisible();
+    await expect(
+      page.getByText(/^Rate agent messages to start building/),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Usage', exact: true }).click();
     await expect(page.getByText('8 (2 err)', { exact: true })).toBeVisible();
   });

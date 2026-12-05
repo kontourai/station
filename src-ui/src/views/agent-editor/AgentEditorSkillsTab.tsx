@@ -82,7 +82,7 @@ export function AgentEditorSkillsTab({
           {form.skills.length === 0 ? (
             // The header's Add control above is the one way to add: it is shown
             // once, not repeated inside the empty state.
-            <Empty variant="compact" label="No skills enabled" />
+            <Empty variant="compact" label="Nothing enabled yet" />
           ) : (
             <div className="editor__tools-server">
               <div className="editor__tools-list">

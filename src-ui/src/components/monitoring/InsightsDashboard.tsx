@@ -436,13 +436,13 @@ function FeedbackTab() {
           ratings.length === 0 ? (
             <Empty
               variant="compact"
-              label="No ratings yet"
+              label="Nothing here yet"
               description="Rate agent messages to start building your feedback profile."
             />
           ) : (
             <FilteredEmpty
               query=""
-              title="No matching ratings"
+              title="Nothing matches this filter"
               description="Show every rating again."
               clearLabel="Show all"
               onClear={() => setFilter('all')}
@@ -544,7 +544,7 @@ function FeedbackTab() {
         {!summary ? (
           <Empty
             variant="compact"
-            label="No analysis yet"
+            label="Nothing here yet"
             description="Rate some messages, then click Analyze or wait for the automatic 10-minute cycle."
           />
         ) : (
