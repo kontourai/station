@@ -85,7 +85,7 @@ const MARKUP = `
         </div>
       </div>
     </main>
-    <div class="chat-dock is-collapsed" id="dock">
+    <div class="chat-dock is-collapsed" id="dock" style="height: var(--chat-dock-header-height)">
       <div class="chat-dock__header">Chats</div>
     </div>
   </div>
@@ -171,8 +171,8 @@ describe.skipIf(!chromiumAvailable)(
         const result = await measure(width, height, headingMaxWidth, CSS);
         // The page is taller than the screen, so there is a scroller to drag.
         expect(result.scrollerMax).toBeGreaterThan(200);
-        // The dock sits over the bottom of the screen and has height.
-        expect(result.dockHeight).toBeGreaterThan(0);
+        // The dock is the phone's 53px bar over the bottom of the screen.
+        expect(result.dockHeight).toBe(53);
         expect(result.dockTop + result.dockHeight).toBeCloseTo(height, 0);
         // The scroller ends at the dock instead of running under it.
         expect(result.scrollerBottom).toBeLessThanOrEqual(result.dockTop);
