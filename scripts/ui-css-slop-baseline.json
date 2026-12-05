@@ -223,7 +223,7 @@
       "shadow-literal": 1
     },
     "src-ui/src/components/editor-controls.css": {
-      "radius-literal": 4
+      "radius-literal": 3
     },
     "src-ui/src/components/first-run/UnpairedSampleWorkspace.css": {
       "numeric-z-index": 1,
@@ -261,8 +261,7 @@
       "radius-literal": 3
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
-      "radius-literal": 2,
-      "shadow-literal": 1
+      "radius-literal": 2
     },
     "src-ui/src/components/modals/PromptModal.css": {
       "font-size-literal": 3,
@@ -458,7 +457,7 @@
       "heavy-weight": 2
     },
     "src-ui/src/views/ScheduleView.css": {
-      "font-size-literal": 14,
+      "font-size-literal": 13,
       "radius-literal": 8,
       "shadow-literal": 3
     },

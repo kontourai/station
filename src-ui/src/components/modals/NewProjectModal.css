@@ -216,8 +216,8 @@
    not in the form-wide error block, so the message names the field. */
 .new-project-modal__field-error {
   margin: var(--k-space-1) 0 0;
-  color: var(--error-text);
-  font-size: var(--k-text-sm);
+  color: var(--st-danger-ink);
+  font-size: var(--st-meta);
 }
 
 /* A refused duplicate name: the chip, then the free name to take instead. */
@@ -458,8 +458,4 @@
 }
 .new-project-modal__clone-failure .empty__action {
   justify-self: stretch;
-}
-.new-project-modal .editor-input[aria-invalid="true"] {
-  border-color: var(--k-negative);
-  box-shadow: inset 0 0 0 1px var(--k-negative);
 }

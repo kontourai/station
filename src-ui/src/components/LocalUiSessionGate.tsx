@@ -27,6 +27,7 @@ import { probeServerConnection } from '../lib/serverHealth';
 import { primeNativeNotifications } from '../platform/native/notify';
 import { Button } from './Button';
 import { ElapsedWait } from './ElapsedWait';
+import { StatusChip } from './StatusChip';
 import { LazyBoundary } from './LazyBoundary';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
@@ -61,7 +62,7 @@ function RetryAttempt({ attempt }: { attempt: number }) {
   if (attempt <= 1) return null;
   return (
     <p>
-      Station&rsquo;s host was not ready. Asking again — attempt {attempt} of{' '}
+      Station isn&rsquo;t ready. Trying again, attempt {attempt} of{' '}
       {LOCAL_UI_SESSION_ATTEMPT_LIMIT}.
     </p>
   );
@@ -338,25 +339,28 @@ export function LocalUiSessionGate({
     // the same contract every other bounded wait in the app uses.
     if (accessCheck === 'degraded') {
       return (
-        <main aria-live="polite">
+        <main aria-live="polite" className="local-ui-session-wait">
           <StartupHandoff recovery />
-          <p role="alert">
-            Station is taking longer than expected to answer this
-            browser&rsquo;s access check.
-          </p>
+          <p role="alert">Station is taking longer than expected.</p>
           <RetryAttempt attempt={identityAttempt} />
-          <ElapsedWait startedAt={accessStartedAt} />
-          <button type="button" onClick={() => window.location.reload()}>
-            Retry
-          </button>
+          <div className="local-ui-session-wait__actions">
+            <StatusChip tone="neutral">
+              <ElapsedWait startedAt={accessStartedAt} />
+            </StatusChip>
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              Retry
+            </Button>
+          </div>
         </main>
       );
     }
     return (
-      <main aria-live="polite">
+      <main aria-live="polite" className="local-ui-session-wait">
         <StartupScreen message="Checking this browser's Station access…" />
         <RetryAttempt attempt={identityAttempt} />
-        <ElapsedWait startedAt={accessStartedAt} />
+        <StatusChip tone="neutral">
+          <ElapsedWait startedAt={accessStartedAt} />
+        </StatusChip>
       </main>
     );
   }

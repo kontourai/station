@@ -112,7 +112,7 @@
 }
 
 .notifications-page__date-input[aria-invalid="true"] {
-  border-color: var(--k-negative);
+  border-color: var(--st-danger);
 }
 
 .notifications-page__chip-row {

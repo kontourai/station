@@ -93,8 +93,8 @@
   color: var(--k-text-muted);
 }
 .schedule__field-error {
-  font-size: var(--k-text-sm);
-  color: var(--error-text);
+  font-size: var(--st-meta);
+  color: var(--st-danger-ink);
   margin-top: 0.25rem;
 }
 /* The Agent-catalog read's own retry, inline in the field's error line. */
@@ -452,14 +452,25 @@
     font-size: max(1rem, var(--k-text-md));
   }
 
+  /* Five fields share the dialog's width, so the box gives its side padding
+     back and the value drops a size: "1-5" is three characters of a mono face
+     and must fit its column whole. */
   .cron-editor__fields,
   .cron-editor__labels {
-    grid-template-columns: repeat(5, 1fr);
-    gap: 0.25rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--k-space-1);
+  }
+
+  .cron-editor__fields {
+    padding: var(--k-space-3) var(--k-space-2);
+  }
+
+  .cron-editor__labels {
+    padding: 0 var(--k-space-2);
   }
 
   .cron-editor__input {
-    font-size: 1.25rem;
+    font-size: var(--st-heading);
   }
 
   .schedule-mode-editor__tab,

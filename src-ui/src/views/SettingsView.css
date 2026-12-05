@@ -1021,12 +1021,12 @@
 .settings__field-error {
   display: block;
   margin-top: 0.25rem;
-  font-size: var(--k-text-sm);
-  color: var(--error-text);
+  font-size: var(--st-meta);
+  color: var(--st-danger-ink);
 }
 .settings__field input.settings__field--invalid,
 .settings__field textarea.settings__field--invalid {
-  border-color: var(--error-text);
+  border-color: var(--st-danger);
 }
 
 /* ── Mobile touch targets ── */
