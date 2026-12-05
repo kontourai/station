@@ -98,6 +98,10 @@ async function installTransport(
     bootId: string;
     inFlight: number;
     maxInFlight: number;
+    /** Counts the reachability reads, for a spec that attributes recovery. */
+    identityRequests?: number;
+    /** Holds each reachability read until it settles, once a spec sets it. */
+    gate?: Promise<void>;
   },
 ) {
   await page.route('**/.well-known/station/v1', (route) =>
@@ -136,6 +140,8 @@ async function installTransport(
     }),
   );
   await page.route('**/api/system/identity', async (route) => {
+    state.identityRequests = (state.identityRequests ?? 0) + 1;
+    await state.gate;
     state.inFlight += 1;
     state.maxInFlight = Math.max(state.maxInFlight, state.inFlight);
     await new Promise((resolve) => setTimeout(resolve, 40));
@@ -156,7 +162,8 @@ async function installTransport(
  * Opens the Station details dialog by the app event the Review Station
  * actions use. It is a seam for specs about what happens once the dialog is
  * open; the journey that proves a person can reach it clicks the visible
- * Review Station action instead (`reviewStationFromWorkspace`).
+ * notice row or Review Station link instead (`reviewStationNoticeFromChip`,
+ * `reviewStationFromStationPage`).
  */
 async function openStationDetails(page: Page) {
   await openStationDetailsDialog(page);
@@ -169,11 +176,31 @@ async function openStationDetails(page: Page) {
 }
 
 /**
- * The workspace's visible Review Station action, which a Station condition
- * that blocks work earns. It is how a person reaches the Station details; a
- * fixture without such a condition has no such action.
+ * Opens the Station details dialog the way a person does with a Station
+ * notice standing: the chip's menu, then its "Review N Station notices" row.
+ * It returns the dialog once it is visible.
  */
-async function reviewStationFromWorkspace(page: Page) {
+async function reviewStationNoticeFromChip(page: Page) {
+  await page.getByTestId('app-toolbar-connection').tap();
+  await page
+    .getByRole('button', { name: /^Review \d+ Station notices?$/ })
+    .tap();
+  const details = page.getByRole('dialog', {
+    name: 'Station details',
+    exact: true,
+  });
+  await expect(details).toBeVisible();
+  return details;
+}
+
+/**
+ * The same dialog from the Station page's own Review Station link, which sits
+ * beside the Station's name while it has a notice: chip menu, Manage Station,
+ * then that link.
+ */
+async function reviewStationFromStationPage(page: Page) {
+  await page.getByTestId('app-toolbar-connection').tap();
+  await page.getByRole('menuitem', { name: 'Manage Station' }).tap();
   await page.getByRole('button', { name: 'Review Station', exact: true }).tap();
   const details = page.getByRole('dialog', {
     name: 'Station details',
@@ -249,7 +276,7 @@ test.describe('compatibility-aware reconnect', () => {
   }) => {
     await seedConnection(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    const state = {
+    const state: Parameters<typeof installTransport>[1] = {
       healthy: true,
       bootId: 'boot-mobile',
       inFlight: 0,
@@ -272,11 +299,39 @@ test.describe('compatibility-aware reconnect', () => {
     // Station cannot connect. This fixture has no notice, so there is no
     // "Review N Station notices" row to look for.
     await connection.click();
+    const retry = page.getByRole('button', { name: 'Retry', exact: true });
+    await expect(retry).toBeVisible();
     await expect(
       page.getByRole('button', { name: /^Review \d+ Station notices?$/ }),
     ).toHaveCount(0);
+    // Opening a failed Station's menu checks it again. Keep the fixture
+    // failing until that probe, and any the ladder fires, has finished, so a
+    // recovery after this point can only be the click's.
+    let lastCount = -1;
+    await expect
+      .poll(
+        () => {
+          const settled = state.identityRequests === lastCount;
+          lastCount = state.identityRequests ?? 0;
+          return settled;
+        },
+        { intervals: [500] },
+      )
+      .toBe(true);
+    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    // The click's own read is held, so it is seen to be the one that recovers.
+    const requestsBeforeRetry = state.identityRequests ?? 0;
+    let release!: () => void;
+    state.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await retry.click();
+    await expect
+      .poll(() => state.identityRequests ?? 0)
+      .toBeGreaterThan(requestsBeforeRetry);
     state.healthy = true;
-    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    state.gate = undefined;
+    release();
     await expect(connection).toHaveAttribute(
       'aria-label',
       STATION_CHIP_CONNECTED_NAME,
@@ -480,9 +535,11 @@ test.describe('compatibility-aware reconnect', () => {
             );
             const suffix = identityMismatch ? 'notice' : 'healthy';
             const toolId = `phone-tool-${suffix}`;
-            // Home is a workspace view: a Station condition that blocks work
-            // shows its Review Station action there. That visible action is
-            // the way in; with no condition there is none to click.
+            // The identity mismatch is a transient Station notice, not a
+            // condition that blocks work, so Home's workspace offers no
+            // Review Station action for it. The notice is reached from the
+            // chip's menu and from the Station page, which the unit tests
+            // pin to the same dialog.
             await page.goto('/');
             const toolbar = page.getByTestId('app-toolbar-connection');
             await expect(toolbar).toHaveAttribute(
@@ -492,21 +549,28 @@ test.describe('compatibility-aware reconnect', () => {
                 : STATION_CHIP_CONNECTED_NAME,
             );
             if (identityMismatch) {
-              const details = await reviewStationFromWorkspace(page);
-              await expect(
-                details.getByText(/isn't the one this device paired with/),
-              ).toBeVisible();
-              await details
-                .getByRole('button', { name: 'Close Station details' })
-                .tap();
-              await expect(details).toBeHidden();
+              for (const reach of [
+                reviewStationNoticeFromChip,
+                reviewStationFromStationPage,
+              ]) {
+                const details = await reach(page);
+                await expect(
+                  details.getByText(/isn't the one this device paired with/),
+                ).toBeVisible();
+                await details
+                  .getByRole('button', { name: 'Close Station details' })
+                  .tap();
+                await expect(details).toBeHidden();
+                await page.goto('/');
+              }
             } else {
+              await toolbar.tap();
               await expect(
                 page.getByRole('button', {
-                  name: 'Review Station',
-                  exact: true,
+                  name: /^Review \d+ Station notices?$/,
                 }),
               ).toHaveCount(0);
+              await page.keyboard.press('Escape');
             }
             await page.goto('/connections/computers');
             await expect(toolbar).toHaveAttribute(

@@ -150,9 +150,22 @@ test('the Station menu still offers a real Retry, not only navigation', async ({
   const indicator = page.getByRole('button', { name: STATION_CHIP_NAME });
   await expect(indicator.getByLabel('error')).toBeVisible();
 
-  // Freeze page timers once the failure shows, so the automatic retry ladder
+  // The chip opens the Station menu, not a dialog. The menu is a lazy chunk,
+  // so open it and wait for its Retry before the clock pauses: a paused clock
+  // must not be what decides whether the menu mounts. The locator is the
+  // menu's own, because the page has other Retry buttons (the Apps pane's
+  // "Unable to load apps" among them).
+  await indicator.click();
+  const menu = page.locator('.app-toolbar__station-switcher');
+  const retry = menu.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Freeze page timers once the menu shows, so the automatic retry ladder
   // (setTimeout backoff) can no longer probe on its own; let whatever the
-  // jump fired finish.
+  // jump fired finish. Opening the menu on a failed Station also checks it
+  // again, so that probe finishes before Retry is judged: a probe after the
+  // next click can then only be Retry's.
   await page.clock.pauseAt(Date.now() + 60_000);
   const settle = async () => {
     let lastCount = -1;
@@ -169,15 +182,7 @@ test('the Station menu still offers a real Retry, not only navigation', async ({
       .toBe(true);
   };
   await settle();
-
-  // The chip opens the Station menu, not a dialog. Opening it on a failed
-  // Station also checks it again, so let that probe finish before Retry is
-  // judged: a probe after the next click can then only be Retry's.
-  await indicator.click();
-  const retry = page.getByRole('button', { name: 'Retry', exact: true });
   await expect(retry).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await settle();
 
   const requestsBeforeRetry = fixture.handshakeRequests();
   await retry.click();
