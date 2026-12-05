@@ -1,3 +1,4 @@
+import { Empty, Skeleton } from '@kontourai/ui/react';
 import React, { type ReactNode, useEffect, useState } from 'react';
 import './AutoSelectModal.css';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
@@ -128,11 +129,10 @@ export function AutoSelectModal<T = any>({
 
         <div className="auto-select-modal__content">
           {loading ? (
-            // A non-verbal wait: skeleton rows hold the list's shape instead
-            // of a bespoke "Loading..." sentence (the SHELL-13 rule; the SDK
-            // cannot import src-ui's Skeleton, so it ships the same shape in
-            // its own CSS). The accessible name carries the wait for screen
-            // readers without printing a wait sentence on screen.
+            // A non-verbal wait: kit skeleton rows hold the list's shape instead
+            // of a bespoke "Loading..." sentence (the SHELL-13 rule). The
+            // accessible name carries the wait for screen readers without
+            // printing a wait sentence on screen.
             <div
               className="auto-select-modal__loading"
               role="status"
@@ -140,17 +140,26 @@ export function AutoSelectModal<T = any>({
             >
               {Array.from({ length: 4 }, (_, i) => (
                 <div className="auto-select-modal__skeleton-row" key={i}>
-                  <span className="auto-select-modal__skeleton-icon" />
+                  <Skeleton
+                    variant="circle"
+                    className="auto-select-modal__skeleton-icon"
+                  />
                   <span className="auto-select-modal__skeleton-lines">
-                    <span className="auto-select-modal__skeleton-line" />
-                    <span className="auto-select-modal__skeleton-line auto-select-modal__skeleton-line--short" />
+                    <Skeleton variant="line" />
+                    <Skeleton
+                      variant="line"
+                      className="auto-select-modal__skeleton-line--short"
+                    />
                   </span>
                 </div>
               ))}
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="auto-select-modal__status" role="status">
-              {emptyMessage}
+            // The caller's message, in the kit's own empty state: a search
+            // with no matches and a source with nothing in it read alike, so
+            // the one prop still names which.
+            <div role="status">
+              <Empty variant="compact" label={emptyMessage} />
             </div>
           ) : (
             filteredItems.map((item, idx) => (
