@@ -2,8 +2,8 @@
   "revision": "16179f391bfeb9c3a85be7b8825783bd0206146c",
 
   "notes": [
-    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked docs/testing/browser-smoke.md and docs/guides/e2e-coverage-matrix.md (its Connections row still lists connect-modal for the same scope): its connect-modal row (manual connection consent, keyboard access, saved hosts) is unchanged; the spec only gained a declared 403 operator_only answer for the Home engine installer read in its paired-Device receiver fixture.","inputs":["tests/connect-modal.spec.ts"]},
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked docs/testing/browser-smoke.md: its connect-modal row (manual connection consent, keyboard access, saved hosts) is unchanged; the spec only gained a declared 403 operator_only answer for the Home engine installer read in its paired-Device receiver fixture.","inputs":["tests/connect-modal.spec.ts"]},
 
-    {"path":"docs/testing/browser-smoke.md","note":"Checked docs/testing/browser-smoke.md and docs/guides/e2e-coverage-matrix.md (its Connections row still lists connect-modal for the same scope): its connect-modal row (manual connection consent, keyboard access, saved hosts) is unchanged; the spec only gained a declared 403 operator_only answer for the Home engine installer read in its paired-Device receiver fixture.","inputs":["tests/connect-modal.spec.ts"]}
+    {"path":"docs/testing/browser-smoke.md","note":"Checked docs/testing/browser-smoke.md: its connect-modal row (manual connection consent, keyboard access, saved hosts) is unchanged; the spec only gained a declared 403 operator_only answer for the Home engine installer read in its paired-Device receiver fixture.","inputs":["tests/connect-modal.spec.ts"]}
   ]
 }

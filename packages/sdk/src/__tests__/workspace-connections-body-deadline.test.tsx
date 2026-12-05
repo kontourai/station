@@ -9,11 +9,7 @@
  * real hooks through the real `authenticatedFetch` against a stubbed `fetch`.
  */
 
-import {
-  QueryClient,
-  QueryClientProvider,
-  type QueryClient as Client,
-} from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,7 +40,7 @@ function neverEndingBody(status = 200) {
   );
 }
 
-function wrapperFor(client: Client) {
+function wrapperFor(client: QueryClient) {
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
