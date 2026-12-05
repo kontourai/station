@@ -626,7 +626,7 @@ function KeyStep({
           error={refusalNote('key', keyErrorId)}
           hint={
             endpoint
-              ? "Engines can only be routed through a proxy that has a key. The key stays on this Station. Agents can't read it, and it never appears in chats."
+              ? 'Engines can only be routed through a proxy that has a key.'
               : "The key stays on this Station. Agents can't read it, and it never appears in chats."
           }
         >

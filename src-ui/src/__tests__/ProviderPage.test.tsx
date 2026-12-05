@@ -931,7 +931,7 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     callbacks.onError(refused);
     expect(
       await screen.findByText(
-        /That proxy does not answer Anthropic format, which Claude Code needs/,
+        /That proxy does not answer Anthropic format, which Claude Code needs\. Nothing changed\./,
       ),
     ).toBeTruthy();
   });

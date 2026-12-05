@@ -125,15 +125,12 @@ describe('routing an engine through a proxy asks the proxy for the engine’s fo
     await route('proxy-1');
 
     expect(updateAppConfig).toHaveBeenCalled();
-    expect(
-      (
-        updateAppConfig.mock.calls[0]?.[0] as {
-          agentConnections: {
-            claude: { config: { proxyConnectionId: string } };
-          };
-        }
-      ).agentConnections.claude.config.proxyConnectionId,
-    ).toBe('proxy-1');
+    const written = updateAppConfig.mock.calls[0]?.[0] as unknown as {
+      agentConnections: { claude: { config: { proxyConnectionId: string } } };
+    };
+    expect(written.agentConnections.claude.config.proxyConnectionId).toBe(
+      'proxy-1',
+    );
     // What was found is the provider's own evidence from then on.
     expect(service.getModelConnectionCheck('proxy-1')?.formats).toEqual({
       'openai-chat': 'answers',

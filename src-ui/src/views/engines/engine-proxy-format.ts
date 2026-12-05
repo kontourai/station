@@ -123,10 +123,10 @@ export function proxyFormatRefusalWords(
     error instanceof Error && 'code' in error ? String(error.code) : '';
   const format = FORMAT_WORDS[ENGINE_PROXY_FORMAT[engine]].name;
   if (code === 'engine_proxy_format_unanswered') {
-    return `That proxy does not answer ${format}, which ${engineName} needs. Station does not translate between formats. Nothing changed.`;
+    return `That proxy does not answer ${format}, which ${engineName} needs. Nothing changed.`;
   }
   if (code === 'engine_proxy_format_unconfirmed') {
-    return `Station could not confirm that proxy answers ${format}, which ${engineName} needs. Check its address and key on its provider page, then try again. Nothing changed.`;
+    return `Station could not confirm that proxy answers ${format}, which ${engineName} needs. Check it on its provider page.`;
   }
   return undefined;
 }
