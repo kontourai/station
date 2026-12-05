@@ -1623,7 +1623,7 @@ export function createConfigRoutes(
         return c.json(
           {
             success: false,
-            error: error.message,
+            error: errorMessage(error),
             code: error.code,
             persisted: false,
           },
