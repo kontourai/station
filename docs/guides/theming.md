@@ -207,11 +207,12 @@ an older server never parses them.
   floors in [responsive UI](responsive-ui.md) are set separately.
 - **Motion.** System, the default, follows the device's
   `prefers-reduced-motion`. Reduced sets `data-motion="reduce"`, which applies
-  the same token and duration collapse as the device setting, and
-  [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts) reports it
-  to script-driven motion. Component stylesheets that key their own rules
-  directly on the media query still follow only the device. There is no
-  choice that overrides a device asking for reduced motion.
+  the same motion rules as the device setting. CSS transitions get zero
+  duration; keyframe animations retain one near-instant iteration so they
+  can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
+  reports the preference to script-driven motion. Component stylesheets that
+  key their own rules directly on the media query still follow only the device.
+  There is no choice that overrides a device asking for reduced motion.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
 first paint, from the same envelope or account cache as the mode, and

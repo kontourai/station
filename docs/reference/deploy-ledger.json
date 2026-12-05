@@ -1,5 +1,110 @@
 [
   {
+    "timestampUtc": "2026-12-05T12:04:00Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261205.1",
+    "sha": "2f76fc67a397c32777023f4615728b67f34c0adb",
+    "artifactBuiltAt": "2026-12-05T11:16:56.019Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47513169652",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47513169652)"
+    ],
+    "changelog": {
+      "previousSha": "097691dd5f2616d9c1510729678ea60d724cae6e",
+      "groups": {
+        "feat": [
+          "[#5877](https://github.com/kontourai/station/pull/5877) feat(ui): open a new chat draft from a link",
+          "[#5863](https://github.com/kontourai/station/pull/5863) feat(ui,cli): app-wide audit wave 1: visual system first steps and quick truths"
+        ],
+        "fix": [
+          "[#5875](https://github.com/kontourai/station/pull/5875) fix(inbox): close the dock panel without a width jump"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5879](https://github.com/kontourai/station/pull/5879) perf(ui): make switching conversations respond faster",
+          "[#5878](https://github.com/kontourai/station/pull/5878) perf(ui,sdk): keep Inbox projections stable while typing a reply"
+        ]
+      },
+      "note": null,
+      "commitCount": 5
+    }
+  },
+  {
+    "timestampUtc": "2026-12-05T12:04:00Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261205.1",
+    "sha": "2f76fc67a397c32777023f4615728b67f34c0adb",
+    "artifactBuiltAt": "2026-12-05T11:16:17.200Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47513169652",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47513169652)"
+    ],
+    "changelog": {
+      "previousSha": "097691dd5f2616d9c1510729678ea60d724cae6e",
+      "groups": {
+        "feat": [
+          "[#5877](https://github.com/kontourai/station/pull/5877) feat(ui): open a new chat draft from a link",
+          "[#5863](https://github.com/kontourai/station/pull/5863) feat(ui,cli): app-wide audit wave 1: visual system first steps and quick truths"
+        ],
+        "fix": [
+          "[#5875](https://github.com/kontourai/station/pull/5875) fix(inbox): close the dock panel without a width jump"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5879](https://github.com/kontourai/station/pull/5879) perf(ui): make switching conversations respond faster",
+          "[#5878](https://github.com/kontourai/station/pull/5878) perf(ui,sdk): keep Inbox projections stable while typing a reply"
+        ]
+      },
+      "note": null,
+      "commitCount": 5
+    }
+  },
+  {
+    "timestampUtc": "2026-12-05T11:20:36Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261205.47513169652",
+    "sha": "2f76fc67a397c32777023f4615728b67f34c0adb",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47513169652",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261205.47513169652 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "097691dd5f2616d9c1510729678ea60d724cae6e",
+      "groups": {
+        "feat": [
+          "[#5877](https://github.com/kontourai/station/pull/5877) feat(ui): open a new chat draft from a link",
+          "[#5863](https://github.com/kontourai/station/pull/5863) feat(ui,cli): app-wide audit wave 1: visual system first steps and quick truths"
+        ],
+        "fix": [
+          "[#5875](https://github.com/kontourai/station/pull/5875) fix(inbox): close the dock panel without a width jump"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5879](https://github.com/kontourai/station/pull/5879) perf(ui): make switching conversations respond faster",
+          "[#5878](https://github.com/kontourai/station/pull/5878) perf(ui,sdk): keep Inbox projections stable while typing a reply"
+        ]
+      },
+      "note": null,
+      "commitCount": 5
+    }
+  },
+  {
     "timestampUtc": "2026-12-05T03:31:44Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261205",
