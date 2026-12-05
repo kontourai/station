@@ -16,7 +16,6 @@ import type {
   ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
 import { _getApiBase } from '../api';
 import { envelopeError, StationHttpError } from '../client/api-error-message';
 import {
@@ -923,15 +922,49 @@ export class ProviderFormatsUnsupportedError extends Error {
   }
 }
 
-/** What a format check answers with: three enumerated values per format, and a time. */
-const providerFormatsAnswer = z.object({
-  formats: z.object({
-    'openai-chat': z.enum(['answers', 'does-not-answer', 'unknown']),
-    'openai-responses': z.enum(['answers', 'does-not-answer', 'unknown']),
-    'anthropic-messages': z.enum(['answers', 'does-not-answer', 'unknown']),
-  }),
-  checkedAt: z.string().max(64),
-});
+const PROVIDER_FORMAT_ANSWERS: readonly string[] = [
+  'answers',
+  'does-not-answer',
+  'unknown',
+];
+
+/**
+ * What a format check answers with: three enumerated values per format, and a
+ * time. Anything else is not an answer, and none of it is passed on.
+ */
+function providerFormatsAnswer(
+  value: unknown,
+):
+  | {
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+      checkedAt: string;
+    }
+  | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { formats, checkedAt } = value as Record<string, unknown>;
+  if (typeof checkedAt !== 'string' || checkedAt.length > 64) return undefined;
+  if (!formats || typeof formats !== 'object') return undefined;
+  const answers = formats as Record<string, unknown>;
+  const read = (format: ProviderApiFormat) => {
+    const answer = answers[format];
+    return typeof answer === 'string' &&
+      PROVIDER_FORMAT_ANSWERS.includes(answer)
+      ? (answer as ProviderFormatAnswer)
+      : undefined;
+  };
+  const chat = read('openai-chat');
+  const responses = read('openai-responses');
+  const messages = read('anthropic-messages');
+  if (!chat || !responses || !messages) return undefined;
+  return {
+    formats: {
+      'openai-chat': chat,
+      'openai-responses': responses,
+      'anthropic-messages': messages,
+    },
+    checkedAt,
+  };
+}
 
 /** A format answer is a few hundred bytes; anything near this is not one. */
 const PROVIDER_FORMATS_RESPONSE_BYTES = 16 * 1024;
@@ -986,11 +1019,9 @@ export function useCheckProviderFormatsMutation(
           ),
         );
       }
-      const parsed = providerFormatsAnswer.safeParse(
-        (result as { data?: unknown }).data,
-      );
-      if (!parsed.success) throw new Error('Format check failed');
-      return parsed.data;
+      const answer = providerFormatsAnswer((result as { data?: unknown }).data);
+      if (!answer) throw new Error('Format check failed');
+      return answer;
     },
     onSuccess: (data, id) => {
       queryClient.invalidateQueries({ queryKey: ['connections'] });
