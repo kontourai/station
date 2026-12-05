@@ -26,7 +26,6 @@
     "mobile-access-request-error-320": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
-      "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:input[Device name]",
       "hit-target:small:summary[Advanced]",
@@ -38,7 +37,6 @@
     "mobile-access-request-error-390": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
-      "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:input[Device name]",
       "hit-target:small:summary[Advanced]",
@@ -71,7 +69,6 @@
     "mobile-http-consent-320": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
-      "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
@@ -81,7 +78,6 @@
     "mobile-http-consent-390": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
-      "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
@@ -90,7 +86,6 @@
     "mobile-settings-overview": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
-      "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",
@@ -105,7 +100,6 @@
     "overlay-connection-banner": [
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Hide content]",
       "hit-target:small:[data-testid=notification-delivery] input[type=checkbox][Quiet hours]",
-      "hit-target:small:button.button[+ Pair device]",
       "hit-target:small:button.theme-toggle[Switch to light mode]",
       "hit-target:small:summary[Advanced]",
       "hit-target:small:summary[Build details]",

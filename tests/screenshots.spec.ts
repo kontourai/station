@@ -8935,6 +8935,43 @@ const SCREENS: Screen[] = [
           ).toBeVisible({ timeout: 15_000 });
           await expect(page.getByTestId('home-found-engines')).toBeVisible();
           await assertGalleryEngineChoice(page);
+          // The engine rows make this Home taller than a phone, so the last
+          // card's "Connect a provider" starts under the collapsed chat dock.
+          // Do what a person does: drag the route's scroller until the button
+          // sits clear of the dock, then prove it is fully above the dock and
+          // that a press reaches it (a trial click fails when the dock, not
+          // the button, receives the press). The photo is taken from there.
+          // `scrollIntoView` is not that: it can land the edge a fraction of
+          // a pixel under the dock, so scroll the route's scroller by hand.
+          const connect = page
+            .getByTestId('home-engine-choice')
+            .getByRole('button', { name: 'Connect a provider', exact: true });
+          const dock = page.locator('.chat-dock.is-collapsed');
+          await expect(connect).toBeVisible();
+          await expect(dock).toBeVisible();
+          await connect.evaluate((button) => {
+            const scroller = document.querySelector('.content-view');
+            const dockElement = document.querySelector(
+              '.chat-dock.is-collapsed',
+            );
+            if (!scroller || !dockElement)
+              throw new Error('the route scroller or the dock is missing');
+            // A few pixels of air, rounded up: `scrollTop` snaps to whole
+            // pixels and this layout is fractional.
+            const overlap =
+              button.getBoundingClientRect().bottom -
+              dockElement.getBoundingClientRect().top;
+            if (overlap > 0) scroller.scrollTop += Math.ceil(overlap) + 8;
+          });
+          const connectBox = await connect.boundingBox();
+          const dockBox = await dock.boundingBox();
+          expect(connectBox, 'Connect a provider has a box').not.toBeNull();
+          expect(dockBox, 'the collapsed dock has a box').not.toBeNull();
+          expect(
+            connectBox!.y + connectBox!.height,
+            'Connect a provider must scroll fully above the collapsed dock',
+          ).toBeLessThanOrEqual(dockBox!.y);
+          await connect.click({ trial: true });
         } finally {
           // See `withRoute`'s doc comment: the routes registered in
           // `beforeGoto` must be unregistered here or the staged Station
