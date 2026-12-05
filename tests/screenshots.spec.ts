@@ -8002,6 +8002,15 @@ const SCREENS: Screen[] = [
       // against (see `newProjectOverlay`'s doc comment).
       await page.locator('[data-new-project-trigger]').click();
       await expect(newProjectOverlay(page)).toBeVisible({ timeout: 10_000 });
+      // The empty draft cannot be submitted: Start empty needs a name. The
+      // primary button keeps its colour while disabled, so the photograph
+      // cannot show that; the native state is what the product guarantees.
+      await expect(
+        newProjectOverlay(page).getByRole('button', {
+          name: 'Create project',
+          exact: true,
+        }),
+      ).toBeDisabled();
     },
   },
   (() => {
