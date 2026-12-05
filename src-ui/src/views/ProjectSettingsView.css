@@ -763,12 +763,12 @@
 }
 
 .knowledge-section__dropzone:hover {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   color: var(--text-secondary);
 }
 
 .knowledge-section__dropzone--active {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: color-mix(in srgb, var(--k-brand) 6%, transparent);
   color: var(--k-action);
 }

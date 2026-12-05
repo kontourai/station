@@ -2161,8 +2161,8 @@
 }
 
 .chat-input .chat-input__send-mode--active {
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 /* :not(:disabled) lifts this past the shared `.chat-input button` hover dim
    (index.css), which would otherwise leave this half at 0.8 opacity. */
@@ -2455,12 +2455,12 @@
 }
 
 .chat-input .chat-input__send-btn--active {
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 .chat-input .chat-input__send-btn--active:hover:not(:disabled) {
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .chat-input {
@@ -2658,7 +2658,7 @@ div.chat-input
 
 .chat-input [data-follow-up-mode] {
   --follow-up-fill: var(--k-action);
-  --follow-up-ink: var(--k-action-contrast);
+  --follow-up-ink: var(--st-on-accent);
 }
 
 .chat-input [data-follow-up-mode="queue"] {

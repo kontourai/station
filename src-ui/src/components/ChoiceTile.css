@@ -41,7 +41,7 @@
 .choice-tile:has(> input:checked)::before {
   padding: calc(var(--k-space-1) * 3 / 4);
   border-color: var(--choice-tile-accent, var(--k-action));
-  background: var(--choice-tile-accent, var(--k-action));
+  background: var(--choice-tile-accent, var(--st-accent));
   background-clip: content-box;
 }
 

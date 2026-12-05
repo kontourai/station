@@ -174,11 +174,11 @@
 }
 
 .float-over-chat__pill-status[data-tone="agent"] {
-  background: var(--warning-text, var(--k-action));
+  background: var(--warning-text, var(--st-accent));
 }
 
 .float-over-chat__pill-status[data-tone="you"] {
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .float-over-chat__handle {

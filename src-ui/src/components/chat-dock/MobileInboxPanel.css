@@ -246,7 +246,7 @@
   border: var(--k-border-thin) solid var(--k-line);
 }
 .mobile-inbox-filters__choices button[aria-pressed="true"] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .mobile-inbox__list .chat-dock-inbox__group + .chat-dock-inbox__group {

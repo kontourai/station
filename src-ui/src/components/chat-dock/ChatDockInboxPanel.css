@@ -240,8 +240,8 @@
   padding: 0 var(--k-space-1);
   border: 0;
   border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
   font: inherit;
   font-size: var(--k-text-sm);
   font-variant-numeric: tabular-nums;

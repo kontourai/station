@@ -307,7 +307,7 @@
   border-radius: var(--k-radius-sm);
 }
 .review-thread[data-review-emphasized] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   box-shadow: 0 0 0 var(--k-border-thin) var(--k-action-soft);
 }
 .review-thread:focus {
@@ -664,7 +664,7 @@
 }
 .review-image__region[data-review-emphasized] {
   background: var(--k-caution-soft);
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   box-shadow: 0 0 0 var(--k-border-thin) var(--k-action-soft);
 }
 .review-image__hint {

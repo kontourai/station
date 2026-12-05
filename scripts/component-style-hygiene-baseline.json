@@ -2230,6 +2230,9 @@
     "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx": {
       "raw-select:select": 6
     },
+    "src-ui/src/views/providers/AddProviderPage.css": {
+      "kit-accent-fill:--k-action": 1
+    },
     "src-ui/src/views/settings/AccentColorPicker.css": {
       "legacy-token:--text-secondary": 2,
       "legacy-token:--text-primary": 2,

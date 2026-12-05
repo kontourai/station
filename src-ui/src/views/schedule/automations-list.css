@@ -86,7 +86,7 @@
 }
 
 .automations-week__run:hover {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
 }
 
 .automations-week__time {
@@ -445,7 +445,7 @@
 }
 
 .automations-empty__template:hover {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
 }
 
 .automations-empty__template-name {

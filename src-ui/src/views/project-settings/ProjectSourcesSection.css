@@ -220,8 +220,8 @@
   box-sizing: border-box;
   padding-inline: var(--k-space-3);
   border-radius: var(--k-radius-sm);
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
   font-weight: 600;
   list-style: none;
 }

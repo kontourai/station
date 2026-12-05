@@ -45,7 +45,7 @@
   cursor: pointer;
 }
 .input-request-card__option:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel);
 }
 .input-request-card__option > span {

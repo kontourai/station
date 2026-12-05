@@ -45,7 +45,7 @@
   display: contents;
 }
 .new-project-modal__intent:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .new-project-modal__intent > input {

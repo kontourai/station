@@ -70,7 +70,7 @@
 }
 
 .skill-experience-card[aria-pressed="true"] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
 }
 .skill-experience-card span {
   color: var(--k-text-muted);

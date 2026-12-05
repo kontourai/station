@@ -210,6 +210,31 @@ describe('component and style policy', () => {
       ).toEqual([]);
     }
   });
+  it('flags a solid fill that reads the kit action token, and not the accent role or a soft tint of another token', () => {
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/Panel.css',
+        [
+          '.a { background: var(--k-action); color: var(--k-action-contrast); }',
+          '.b { background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel)); }',
+          '.c { fill: var(--k-action, var(--k-brand)); }',
+        ].join(' '),
+      ),
+    ).toEqual([
+      { kind: 'kit-accent-fill', key: '--k-action' },
+      { kind: 'kit-accent-fill', key: '--k-action' },
+      { kind: 'kit-accent-fill', key: '--k-action' },
+    ]);
+    for (const css of [
+      '.a { background: var(--st-accent); color: var(--st-on-accent); }',
+      '.b { background: var(--k-action-soft); }',
+      '.c { color: var(--k-action); border-color: var(--k-action); }',
+      '.d { /* background: var(--k-action); */ }',
+    ])
+      expect(inspectComponentStyle('src-ui/src/views/Panel.css', css)).toEqual(
+        [],
+      );
+  });
   it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
     const file = 'src-ui/src/views/Panel.tsx';
     expect(

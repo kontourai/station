@@ -22,6 +22,12 @@ const ROOTS = [
 // component-scoped custom properties are not legacy and stay out.
 export const LEGACY_TOKEN =
   /var\(\s*(--(?:space|text|radius|font|bg|border|accent|color|error|warning|success|shadow|health|status)-[\w-]+)/g;
+// A solid fill, or the foreground on one, that reads the kit's action role
+// directly. A device accent choice is written onto the Station accent role
+// (`--st-accent` and `--st-on-accent`, lib/accent-contrast.ts), not onto the
+// kit token, so such a fill stays kit green under a custom accent.
+const KIT_ACCENT_FILL =
+  /(?:^|[;{\s])(?:background|background-color|fill):\s*(?:var\(\s*--k-action(?:-contrast)?(?![\w-])|color-mix\([^;]*var\(\s*--k-action(?![\w-]))/g;
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
@@ -47,6 +53,8 @@ const REMEDIES = Object.freeze({
     'use StatusChip for a state, Tag for a kind or scope, Count for a number.',
   'retired-button':
     'use primary, secondary, ghost (tone="link" for a link) or danger, at size sm or md.',
+  'kit-accent-fill':
+    'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
   'raw-select':
     'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
   'alert-with-action':
@@ -315,6 +323,8 @@ export function inspectComponentStyle(file, source) {
     for (const match of css.matchAll(LEGACY_TOKEN)) {
       findings.push({ kind: 'legacy-token', key: match[1] });
     }
+    for (const match of css.matchAll(KIT_ACCENT_FILL))
+      findings.push({ kind: 'kit-accent-fill', key: '--k-action' });
     return findings;
   }
   const ast = ts.createSourceFile(
@@ -493,7 +503,7 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button, raw-select or alert-with-action finding(s).`,
+    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button, raw-select, kit-accent-fill or alert-with-action finding(s).`,
   );
   if (added.length) process.exitCode = 1;
   try {

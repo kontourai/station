@@ -70,7 +70,7 @@
   margin: 0;
 }
 .conversation-handoff-dialog__agent:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .conversation-handoff-dialog__agent:has(input:focus-visible) {
