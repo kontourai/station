@@ -236,7 +236,7 @@ describe('usePushNotifications', () => {
     });
     await act(async () => result.current.subscribe());
     expect(result.current.pairingRequired).toBe(true);
-    expect(result.current.error).toBe('Pair this device first');
+    expect(result.current.error).toBe('Connect this device first');
 
     mocks.fetchWebPushRegistration.mockRejectedValueOnce(
       new TypeError('Failed to fetch'),

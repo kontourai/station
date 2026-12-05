@@ -160,6 +160,22 @@ export function stationOriginPolicy(input: {
   });
 }
 
+const addedAddressRequests = new WeakSet<Request>();
+
+/**
+ * Records that this request came from a page on an address the operator only
+ * added, so a read the page makes about what it can use (the voice socket's
+ * port) can say plainly that the socket is closed to it instead of leaving the
+ * page to meet a refused upgrade it cannot read.
+ */
+export function markAddedAddressRequest(request: Request): void {
+  addedAddressRequests.add(request);
+}
+
+export function isAddedAddressRequest(request: Request): boolean {
+  return addedAddressRequests.has(request);
+}
+
 const WEBSOCKET_ORIGIN_FORBIDDEN = {
   status: 403,
   reason: 'origin_forbidden',

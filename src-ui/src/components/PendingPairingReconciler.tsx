@@ -190,7 +190,7 @@ export function PendingPairingReconciler({
         }
         if (completion.status === 'not-started') {
           finish(
-            'Pairing could not start',
+            'Couldn’t start connecting',
             'Local recovery storage is unavailable. Nothing was exchanged. Enable browser storage or use a supported Station app.',
           );
           return;

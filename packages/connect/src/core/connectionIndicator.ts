@@ -143,11 +143,11 @@ function connectionIndicatorStateLabel(
     case 'idle':
       return 'Not running';
     case 'needs-credential':
-      return 'Pairing required';
+      return 'Needs access';
     case 'awaiting-approval':
       return 'Awaiting approval';
     case 'needs-repair':
-      return 'Needs re-pairing';
+      return 'Station changed';
     case 'busy':
       return 'Station is busy';
   }
@@ -170,7 +170,7 @@ export function connectionIndicatorLabel(
   state: ConnectionIndicatorState,
 ): string {
   if (state === 'connected') return 'Manage Stations';
-  if (state === 'needs-credential') return 'Pair this device again';
+  if (state === 'needs-credential') return 'Connect this device again';
   return `Manage Stations — ${connectionIndicatorStateLabel(state)}`;
 }
 

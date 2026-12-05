@@ -626,7 +626,9 @@ export function ConnectionManagerModalContent({
       }
       setCompatChecking(true);
       try {
-        const result = await checkCompatibility(url, undefined, credential);
+        const result = credential
+          ? await checkCompatibility(url, undefined, credential)
+          : await checkCompatibility(url);
         if (result.blocking || result.verdict !== 'compatible') {
           if (result.verdict === 'unknown') {
             setCompatBlock(null);
@@ -1187,7 +1189,7 @@ export function ConnectionManagerModalContent({
               onClick={() => go('devices')}
               className="station-connect-btn station-connect-btn--primary"
             >
-              Paired devices
+              Devices with access
             </button>
             <button
               type="button"

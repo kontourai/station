@@ -662,7 +662,7 @@ export function translateChatError(
     return {
       title: "This Station couldn't verify who's asking",
       body: "This device isn't authorized to chat on this Station yet. It needs to be paired and approved before it can send messages.",
-      hint: 'Retrying won’t fix this. Pair this device, then try again.',
+      hint: 'Retrying won’t fix this. Connect this device, then try again.',
     };
   }
 

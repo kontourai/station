@@ -153,7 +153,7 @@ function DeviceRow({
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirming(true)}
-                aria-label={`Revoke ${device.name}`}
+                aria-label={`Remove ${device.name}`}
                 className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
               >
                 Revoke
@@ -243,8 +243,8 @@ export function PairedDeviceList({
       </section>
 
       {revoked.length > 0 && (
-        <section aria-label="Revoked devices" className="station-connect-list">
-          <strong className="station-connect-section-title">Revoked</strong>
+        <section aria-label="Removed devices" className="station-connect-list">
+          <strong className="station-connect-section-title">Removed</strong>
           {revoked.map((device) => (
             <DeviceRow
               key={device.id}

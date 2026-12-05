@@ -82,7 +82,7 @@ export function ConnectionManagerDiscoverPanel({
                           ? 'Discovery stopped. Keep Station open and check again.'
                           : failed
                             ? 'Local network discovery failed. Try again or use a QR code.'
-                            : 'No Stations found. On your computer, enable nearby discovery in Settings → Devices → Pairing.'}
+                            : 'No Stations found. On your computer, turn on Let nearby devices find this Station under Station › Devices with access.'}
           </span>
           <button
             type="button"

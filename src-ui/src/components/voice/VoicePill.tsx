@@ -1,3 +1,6 @@
+import { fetchVoicePort } from '@kontourai/station-sdk';
+import { useEffect, useId, useState } from 'react';
+import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useVoiceSession } from '../../hooks/useVoiceSession';
 import { CloseGlyph } from '../icons/Glyph';
 import './VoicePill.css';
@@ -82,7 +85,34 @@ function getIcon(state: string) {
   }
 }
 
+/**
+ * Why voice is closed from this page, when it is: a page on an address the
+ * Station only has on its list of allowed addresses is told so by the
+ * Station, and never offered a control that would fail without saying why.
+ */
+function useVoiceClosedReason(): string | null {
+  const { apiBase } = useApiBase();
+  const [reason, setReason] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    fetchVoicePort(apiBase).catch((error: unknown) => {
+      if (
+        current &&
+        (error as { code?: unknown } | null)?.code ===
+          'voice_unavailable_from_address'
+      )
+        setReason((error as Error).message);
+    });
+    return () => {
+      current = false;
+    };
+  }, [apiBase]);
+  return reason;
+}
+
 export function VoicePill() {
+  const closedReason = useVoiceClosedReason();
+  const reasonId = useId();
   const {
     state,
     transcript,
@@ -94,6 +124,28 @@ export function VoicePill() {
     audioLevel,
   } = useVoiceSession();
   const isActive = state !== 'idle';
+
+  if (closedReason)
+    return (
+      <>
+        <button
+          type="button"
+          data-testid="voice-pill"
+          className="voice-pill"
+          aria-disabled="true"
+          aria-describedby={reasonId}
+          title={closedReason}
+        >
+          <span className="voice-pill__icon">
+            <MicIcon />
+          </span>
+          <span className="sr-only">Start voice session</span>
+        </button>
+        <span id={reasonId} className="sr-only">
+          {closedReason}
+        </span>
+      </>
+    );
 
   return (
     <>

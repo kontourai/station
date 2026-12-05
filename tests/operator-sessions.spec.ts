@@ -267,7 +267,7 @@ test('paired browser signs in and changes access only after consent-origin passk
       { timeout: 30_000 },
     );
     await expect(
-      page.getByRole('button', { name: 'Revoke Second browser', exact: true }),
+      page.getByRole('button', { name: 'Remove Second browser', exact: true }),
     ).toBeEnabled();
     await page
       .getByRole('heading', { name: 'Paired devices', exact: true })
@@ -493,7 +493,7 @@ test('paired browser signs in and changes access only after consent-origin passk
 
     // Cancel closes the server transaction and the initiating panel without WebAuthn.
     await page
-      .getByRole('button', { name: 'Revoke Second browser', exact: true })
+      .getByRole('button', { name: 'Remove Second browser', exact: true })
       .click();
     const cancelPopup = first.context.waitForEvent('page');
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();

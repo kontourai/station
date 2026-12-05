@@ -641,7 +641,7 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
       )}
       {reviewing && (
         <Dialog
-          title={`${item.deviceName} is asking to pair`}
+          title={`${item.deviceName} is asking to connect`}
           closeLabel="Close pairing request"
           // Not closable while a decision is in flight, so its outcome shows.
           dismissible={!busy}

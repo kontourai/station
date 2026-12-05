@@ -815,7 +815,7 @@ export function JoinDevicePairingPanel({
         if (completion.status === 'not-started') {
           setPending(null);
           setError(
-            'Pairing could not start because local recovery storage is unavailable. Nothing was exchanged. Enable browser storage or use the Station app.',
+            'Couldn’t start connecting because local recovery storage is unavailable. Nothing was exchanged. Enable browser storage or use the Station app.',
           );
           return;
         }
@@ -856,7 +856,7 @@ export function JoinDevicePairingPanel({
                   ).message
                 : completion.status === 'identity-changed'
                   ? 'The Station identity changed during pairing.'
-                  : 'Pairing failed. Check the code and try again.';
+                  : 'Couldn’t connect. Check the code and try again.';
         setError(message);
         setPending(null);
       });
@@ -1182,8 +1182,8 @@ export function JoinDevicePairingPanel({
           save that access. It will not be sent again automatically.
         </p>
         <p>
-          Pair again to send a new request. Once it is approved, it replaces the
-          unsaved access; you do not need to revoke anything on the computer
+          Connect again to send a new request. Once it is approved, it replaces
+          the unsaved access; you do not need to remove anything on the computer
           first.
         </p>
         <button
@@ -1213,7 +1213,7 @@ export function JoinDevicePairingPanel({
           }}
           style={primaryBtnStyle}
         >
-          Pair again
+          Connect again
         </button>
         <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
           Close
@@ -1846,7 +1846,7 @@ async function pairingOfferError(response: Response): Promise<{
     return {
       auth: false,
       message:
-        'Your organization’s policy allows only this computer to connect to Station, so it cannot pair other devices. Contact your administrator for help.',
+        'Your organization’s policy allows only this computer to connect to Station, so it cannot connect other devices. Contact your administrator for help.',
     };
   }
   if (response.status === 403) {
@@ -2403,7 +2403,7 @@ export function HostDevicePairingPanel({
           response.status === 404
             ? 'Update this Station to approve account-bound access in the browser.'
             : response.status === 409
-              ? 'Identity binding is no longer available for this request. Refresh the account, then pair again.'
+              ? 'Identity binding is no longer available for this request. Refresh the account, then connect again.'
               : 'This account access review is unavailable. Try again.',
         );
         return;
@@ -2425,7 +2425,7 @@ export function HostDevicePairingPanel({
           response.status === 409
         ) {
           setError(
-            'Identity binding is no longer available for this request. Refresh the account or verified identity, then pair again. Ordinary device approval does not link an identity.',
+            'Identity binding is no longer available for this request. Refresh the account or verified identity, then connect again. Ordinary device approval does not link an identity.',
           );
           return;
         }
@@ -2512,8 +2512,8 @@ export function HostDevicePairingPanel({
         ) {
           setError(
             bindAccount
-              ? 'Device access was approved, but this Station did not confirm account binding. Update this Station and pair the device again to link its identity.'
-              : 'Device access was approved, but this Station did not confirm person binding. Update this Station and pair the device again to link its identity.',
+              ? 'Device access was approved, but this Station did not confirm account binding. Update this Station and connect the device again to link its identity.'
+              : 'Device access was approved, but this Station did not confirm person binding. Update this Station and connect the device again to link its identity.',
           );
         }
       }
@@ -2994,7 +2994,7 @@ export function HostDevicePairingPanel({
                         }}
                       >
                         {request.requireAccountBinding
-                          ? 'They can read shared work in this browser. To allow replies, choose “Participate in shared Projects” under Paired devices after they connect.'
+                          ? 'They can read shared work in this browser. To allow replies, choose “Participate in shared Projects” under Station › Devices with access after they connect.'
                           : 'Requires this account to sign in again. This pilot can view permitted Projects; editing and running work are unavailable. It does not grant membership.'}
                       </small>
                     </span>
@@ -3685,7 +3685,7 @@ export function HostDevicePairingPanel({
       )}
 
       {devices.length > 0 && (
-        <section aria-label="Paired devices">
+        <section aria-label="Devices with access">
           <PairedDeviceList
             devices={devices}
             now={now}

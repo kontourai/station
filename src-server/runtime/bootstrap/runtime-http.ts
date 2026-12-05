@@ -88,7 +88,10 @@ import {
   setBudgetPrincipal,
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../../security/runtime-request-security.js';
-import { createStationOriginPolicy } from '../../security/station-browser-origins.js';
+import {
+  createStationOriginPolicy,
+  markAddedAddressRequest,
+} from '../../security/station-browser-origins.js';
 import {
   readVerifiedNativeVirtualApplicationRequest,
   transferVerifiedNativeVirtualApplicationRequest,
@@ -1063,6 +1066,7 @@ function configureRuntimeSecurity(
     ) {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
+    if (verdict === 'bearer-only') markAddedAddressRequest(c.req.raw);
     // An address added for pairing reads its answer with credential-free
     // headers, and a preflight for it is answered here, narrowed to pairing.
     if (origin && verdict === 'pairing-only') {

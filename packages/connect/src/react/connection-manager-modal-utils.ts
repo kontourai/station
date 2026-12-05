@@ -45,7 +45,7 @@ export function getConnectionManagerTitle(
     case 'pair-host':
       return 'Connect a phone or computer';
     case 'devices':
-      return 'Paired Devices';
+      return 'Devices with access';
     case 'discover':
       return 'Nearby Stations';
   }
@@ -171,8 +171,8 @@ export function connectionCardMeta(
         connection.url,
       ).summary,
       action: 'request-access',
-      actionLabel: 'Pair again',
-      actionAriaLabel: `Pair ${connectionDisplayLabel(connection)} again`,
+      actionLabel: 'Connect again',
+      actionAriaLabel: `Connect ${connectionDisplayLabel(connection)} again`,
     };
   }
   if (connection.lastError?.reason === 'authentication-failed') {

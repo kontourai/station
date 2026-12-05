@@ -224,8 +224,18 @@ export async function fetchVoicePort(apiBase?: string): Promise<number> {
   );
   const result = (await response.json()) as {
     port?: number;
+    voice?: boolean;
     data?: { port?: number };
   };
+  // A Station answers a page on an address it only added to its list that the
+  // voice socket is closed to it, so the page can say so and offer the way on.
+  if (result.voice === false)
+    throw Object.assign(
+      new Error(
+        'Voice isn’t available from this address. Use the Station app or the Station’s own address.',
+      ),
+      { code: 'voice_unavailable_from_address' },
+    );
   const port = result.port ?? result.data?.port;
   if (!port) {
     throw new Error('Voice port unavailable');

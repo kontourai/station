@@ -1756,7 +1756,7 @@ describe('device pairing panels', () => {
       />,
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     fireEvent.click(
@@ -2170,7 +2170,7 @@ describe('device pairing panels', () => {
     await tick(600);
     await tick(600);
     expect(
-      screen.queryByText('Pairing failed. Check the code and try again.'),
+      screen.queryByText('Couldn’t connect. Check the code and try again.'),
     ).toBeNull();
     expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
 
@@ -2235,7 +2235,7 @@ describe('device pairing panels', () => {
     await tick(600);
     await tick(600);
     expect(
-      screen.queryByText('Pairing failed. Check the code and try again.'),
+      screen.queryByText('Couldn’t connect. Check the code and try again.'),
     ).toBeNull();
 
     await tick(11_000);
@@ -2459,7 +2459,7 @@ describe('device pairing panels', () => {
     view.unmount();
   });
 
-  test('Pair again recovers an unsaved approval with a fresh request, without revoking on the computer', async () => {
+  test('Connect again recovers an unsaved approval with a fresh request, without removing it on the computer', async () => {
     vi.useFakeTimers({
       toFake: [
         'Date',
@@ -2502,7 +2502,7 @@ describe('device pairing panels', () => {
       ([input]) => !String(input).endsWith('/exchange'),
     ).length;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pair again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     await tick(600);
     await tick(600);
 

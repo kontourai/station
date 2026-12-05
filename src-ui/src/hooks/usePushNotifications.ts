@@ -44,7 +44,7 @@ export interface UsePushNotificationsResult {
   /**
    * True when the server rejected subscribe with device_pairing_required —
    * this browser is not (yet) a paired device. Distinct from `error`: it is
-   * an expected, actionable state ("Pair this device first"), not a failure.
+   * an expected, actionable state ("Connect this device first"), not a failure.
    */
   pairingRequired: boolean;
   /** Call this to request permission + subscribe. */
@@ -58,7 +58,7 @@ function pushFailure(cause: unknown): string {
   if (cause instanceof DOMException && cause.name === 'WebPushBrowserState')
     return cause.message;
   if (cause instanceof DevicePairingRequiredError)
-    return 'Pair this device first';
+    return 'Connect this device first';
   if (cause instanceof StationHttpError) {
     if (cause.status === 401)
       return 'Sign in to this Station to check Web Push.';

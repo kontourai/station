@@ -181,7 +181,7 @@ class AgentActivityError extends Error {
 /** A short, plain sentence for any failure from the steps above. */
 export function describeAgentActivityError(error: unknown): string {
   if (error instanceof Error && error.name === 'DevicePairingRequiredError') {
-    return 'Pair this phone with the Station first.';
+    return 'Connect this phone to the Station first.';
   }
   const message = describeStationFailure(error).body;
   return message || 'Something went wrong.';

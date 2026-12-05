@@ -12,7 +12,7 @@ import { resolveApiBase } from '../query-core';
  * pair this device before it can subscribe to or clear Web Push. Verifying the
  * operator credential — or being on loopback — is deliberately not enough.
  * Callers (namely `usePushNotifications`) catch this distinctly to surface a
- * "Pair this device first" state instead of a generic error.
+ * "Connect this device first" state instead of a generic error.
  *
  * The server expresses this two different ways, because the request can be
  * refused at two different layers:

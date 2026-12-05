@@ -101,7 +101,7 @@ function ToastCard({
       : isTurn
         ? 'Agent turn'
         : isPairing
-          ? 'Pairing request'
+          ? 'Access request'
           : null;
   // Any notification that carries actions can be a decision (a tool approval,
   // a pairing request, or a decision a newer server sends), so all of them

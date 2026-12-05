@@ -1070,7 +1070,7 @@ export function ConnectionListPanel({
               onClick={onViewDevices}
               className="station-connect-footer__devices"
             >
-              Paired devices
+              Devices with access
             </button>
           </section>
         )}

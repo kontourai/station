@@ -294,10 +294,10 @@ describe('Connection Manager credential recovery', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(store.getActive()?.id).toBe(current.id);
     expect(store.getCredential(target.id)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Pair again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
     // Recovery never sends the user to revoke on the other computer.
     expect(document.body.textContent).toContain(
-      'you do not need to revoke anything',
+      'you do not need to remove anything',
     );
   });
 

@@ -543,7 +543,7 @@ test.describe('Connection Manager Modal', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(
       dialog.getByRole('button', {
-        name: 'Paired devices',
+        name: 'Devices with access',
         exact: true,
       }),
     ).toBeFocused();
@@ -884,10 +884,10 @@ test.describe('Connection Manager Modal', () => {
     await page
       .getByRole('button', { name: 'Connections', exact: true })
       .click();
-    await page.getByRole('button', { name: 'Paired devices' }).click();
+    await page.getByRole('button', { name: 'Devices with access' }).click();
 
     await expect(
-      page.getByRole('heading', { name: 'Paired Devices' }),
+      page.getByRole('heading', { name: 'Devices with access' }),
     ).toBeVisible();
     await expect(
       page.getByText('Pixel 9 Pro XL · Chrome Canary'),

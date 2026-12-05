@@ -413,7 +413,7 @@ describe('describePairingRequestFailure (station#3158)', () => {
         ),
     );
     expect(outdated).toBe(
-      'This Station no longer supports this version of the app. Install the latest Station app on this device, then pair again.',
+      'This Station no longer supports this version of the app. Install the latest Station app on this device, then connect again.',
     );
   });
 

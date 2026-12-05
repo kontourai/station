@@ -33,7 +33,10 @@ import {
   isBoundRuntimeLocalOperator,
   isRuntimeRequestPrincipalCurrent,
 } from '../../../security/runtime-request-security.js';
-import { createStationOriginPolicy } from '../../../security/station-browser-origins.js';
+import {
+  createStationOriginPolicy,
+  isAddedAddressRequest,
+} from '../../../security/station-browser-origins.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
 import { DeploymentAuthenticationService } from '../../../services/identity/deployment-authentication-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../../services/identity/operator-passkey-enrollment.js';
@@ -352,6 +355,14 @@ async function build(
   // (compatibility) and the authority read.
   api.get(PUBLIC_STATION_HANDSHAKE_PATH, (c) =>
     c.json({ compatibility: { serverVersion: 'fixture' } }),
+  );
+  // What the voice-port read says about the address asking, as the gate marks it.
+  api.get('/api/system/voice-port', (c) =>
+    c.json(
+      isAddedAddressRequest(c.req.raw)
+        ? { success: true, voice: false }
+        : { success: true, port: 3143 },
+    ),
   );
   api.get('/api/auth/authority', (c) =>
     c.json({
@@ -3065,6 +3076,12 @@ describe('allowed addresses (first-release 2.5)', () => {
     );
     const review = await reviewChange(h, signed, transaction.id);
     expect(review.html).toContain(origin);
+    // What the person is asked to approve: a device connects from there with a
+    // code, keeps only its own access, and has no voice.
+    expect(review.html).toContain(
+      'Pages on this address can connect a device to this Station with a code from this Station. That device can then use this Station from there, with the access it was given.',
+    );
+    expect(review.html).toContain('available there.');
     return commitChange(h, signed, transaction.id, review);
   }
 
@@ -3140,6 +3157,46 @@ describe('allowed addresses (first-release 2.5)', () => {
       limit: 32,
       viewerCanChange: true,
     });
+  });
+
+  test('an address that is already one of the Station’s own is refused on add, and a stored duplicate is not listed', async () => {
+    const addresses = await store();
+    const h = await build({ allowedAddresses: addresses });
+    const auth = {
+      authorization: `Bearer ${h.operator.credential}`,
+      'content-type': 'application/json',
+    };
+    for (const origin of [
+      'http://localhost:3141',
+      'https://start-up.example.test',
+    ]) {
+      const refused = await h.api.request('/api/pairing/allowed-addresses', {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ origin }),
+      });
+      expect(refused.status, origin).toBe(409);
+      expect(await refused.json()).toEqual({ error: 'address_exists' });
+    }
+    // A list written before that rule may still hold the same address twice.
+    addresses.add('http://localhost:3141', 1_700_000_000_000);
+    addresses.add(NEW_APP, 1_700_000_000_000);
+    const listed = await h.api.request('/api/pairing/allowed-addresses', {
+      headers: auth,
+    });
+    const body = (await listed.json()) as {
+      addresses: Array<{ origin: string; kind: string }>;
+    };
+    expect(
+      body.addresses.filter(
+        (entry) => entry.origin === 'http://localhost:3141',
+      ),
+    ).toEqual([{ origin: 'http://localhost:3141', kind: 'own' }]);
+    expect(body.addresses.map((entry) => entry.kind)).toEqual([
+      'own',
+      'startup',
+      'added',
+    ]);
   });
 
   test.each([
@@ -3562,6 +3619,22 @@ describe('allowed addresses (first-release 2.5)', () => {
         effectiveScope: 'orchestration:read',
         ownerStanding: false,
       });
+    });
+
+    test('voice is closed to an added address, and the Station says so where the page asks', async () => {
+      const h = await composed();
+      const { credential } = await connectFrom(h, NEW_APP);
+      const added = await h.api.request('/api/system/voice-port', {
+        headers: { origin: NEW_APP, authorization: `Bearer ${credential}` },
+      });
+      expect(await added.json()).toEqual({ success: true, voice: false });
+      const own = await h.api.request('/api/system/voice-port', {
+        headers: {
+          origin: APP,
+          authorization: `Bearer ${h.operator.credential}`,
+        },
+      });
+      expect(await own.json()).toEqual({ success: true, port: 3143 });
     });
 
     test('an added address is never honoured with a cookie: a cookie without a bearer is refused with no credentialed CORS, and one beside a bearer is never seen', async () => {

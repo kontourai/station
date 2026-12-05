@@ -454,7 +454,7 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   'managed-policy-remote-clients':
     'This Station’s organization allows only its own computer to connect. Ask its administrator for help.',
   [CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE]:
-    'This Station no longer supports this version of the app. Install the latest Station app on this device, then pair again.',
+    'This Station no longer supports this version of the app. Install the latest Station app on this device, then connect again.',
 };
 
 /**

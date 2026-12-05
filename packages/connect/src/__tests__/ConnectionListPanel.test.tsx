@@ -370,7 +370,9 @@ describe('ConnectionListPanel', () => {
     );
 
     expect(screen.queryByText('Connect a device to this Station')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Devices with access' }),
+    ).toBeNull();
     // The client-side sections stay: joining another Station and requesting
     // access to one are the phone's real capabilities (station#2205).
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
@@ -382,7 +384,9 @@ describe('ConnectionListPanel', () => {
   it('renders the Station-access section by default so host surfaces are unchanged', () => {
     renderPanel();
     expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Paired devices' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    ).toBeTruthy();
   });
 
   it('opens row details without switching, then switches only from its explicit action', () => {
@@ -725,7 +729,7 @@ describe('ConnectionListPanel', () => {
       expect(screen.queryByRole('button', { name: /Stop waiting/ })).toBeNull();
     });
 
-    it('shows only the mismatch line (short summary + Pair again) when nothing is pending', () => {
+    it('shows only the mismatch line (short summary + Connect again) when nothing is pending', () => {
       renderPanel(vi.fn(), { connections: [compound] });
 
       const rows = warningRows();
@@ -737,7 +741,7 @@ describe('ConnectionListPanel', () => {
       // edit view and must not render on the collapsed card.
       expect(document.body.textContent).not.toContain('Credential required');
       expect(
-        screen.getByRole('button', { name: /Pair .* again/ }),
+        screen.getByRole('button', { name: /Connect .* again/ }),
       ).toBeTruthy();
     });
 
@@ -820,7 +824,7 @@ describe('ConnectionListPanel', () => {
       expect(rows[0]?.textContent).toContain(
         "isn't the one this device paired with",
       );
-      expect(rows[0]?.textContent).toMatch(/pair again, or remove/i);
+      expect(rows[0]?.textContent).toMatch(/connect again, or remove/i);
     });
 
     /**

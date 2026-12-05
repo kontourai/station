@@ -94,9 +94,11 @@ describe('Connection Manager paired devices', () => {
 
     setup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    );
     expect(
-      screen.getByRole('heading', { name: 'Paired Devices' }),
+      screen.getByRole('heading', { name: 'Devices with access' }),
     ).toBeTruthy();
     expect(await screen.findByText('Pixel 9')).toBeTruthy();
 
@@ -153,14 +155,16 @@ describe('Connection Manager paired devices', () => {
 
     setup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    );
     await screen.findByText(/No devices are paired with this Station yet/);
     fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
     await screen.findByRole('button', { name: 'Create pairing code' });
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(
-      screen.getByRole('heading', { name: 'Paired Devices' }),
+      screen.getByRole('heading', { name: 'Devices with access' }),
     ).toBeTruthy();
     await screen.findByText(/No devices are paired with this Station yet/);
   });
@@ -180,7 +184,9 @@ describe('Connection Manager paired devices', () => {
       authenticatedRequest,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    );
 
     expect(
       await screen.findByText(
@@ -205,7 +211,9 @@ describe('Connection Manager paired devices', () => {
     expect(currentId).toBeDefined();
 
     expect(screen.queryByText('Connect a device to this Station')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Devices with access' }),
+    ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Add a Station address' }),
@@ -217,7 +225,9 @@ describe('Connection Manager paired devices', () => {
       screen.getByRole('button', { name: 'Switch to Other Station' }),
     ).toBeTruthy();
     expect(store.getActive()?.id).toBe(currentId);
-    expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Devices with access' }),
+    ).toBeNull();
     expect(screen.queryByText('Connect a device to this Station')).toBeNull();
   });
 
@@ -228,7 +238,9 @@ describe('Connection Manager paired devices', () => {
     setup({ originIsStation: false });
 
     expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Paired devices' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    ).toBeTruthy();
   });
 
   it('lands a client-only device opened straight onto pair-host on the list', () => {
