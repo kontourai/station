@@ -101,7 +101,9 @@ test('a queued share opens a fresh picker, not the last share’s state', async 
   ).not.toBeNull();
 
   // The first picker is dismissed; the queued share takes its place.
-  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.keyDown(screen.getByLabelText('Search projects'), {
+    key: 'Escape',
+  });
   await screen.findByText('Choose a conversation for the shared image');
   const search = screen.getByLabelText('Search chats') as HTMLInputElement;
   expect(search.value).toBe('');

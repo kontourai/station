@@ -732,13 +732,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // — read from `chrome` (the shared ambient instance when docked, this
   // placement's own instance when full-screen) rather than a second local
   // derivation, so Chat, Home and Activity never disagree about them.
-  const {
-    isDockOpen,
-    isDockMaximized,
-    isMobile,
-    visualViewport,
-    effectiveDockSlotPlacement,
-  } = chrome;
+  const { isDockOpen, isDockMaximized, isMobile, effectiveDockSlotPlacement } =
+    chrome;
   const agents = useAgents();
   const agentsLoaded = useAgentsLoaded();
   const { projects, isConfirmedLoaded: projectsConfirmed } = useProjects();
@@ -5650,7 +5645,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   session={activeSession}
                   gitStatus={gitStatus}
                   canOpenFiles={!!sessionCodingLayout}
-                  visualViewportStyle={visualViewport.style}
                   returnFocusTarget={composerMenuTriggerRef.current}
                   onClose={() => setActiveWorkPanel(null)}
                   onOpenFile={(file) => {

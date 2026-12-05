@@ -803,10 +803,8 @@ describe('DelegationLauncher', () => {
 
     // #1180: portalled to `document.body` (out of any inert route frame), so
     // it is no longer a descendant of RTL's own render container.
-    const overlay = document.body.querySelector(
-      '.delegation-launcher__overlay',
-    );
     const dialog = screen.getByRole('dialog');
+    const overlay = dialog.closest('.responsive-surface-overlay');
     expect(overlay?.getAttribute('role')).toBe('presentation');
 
     fireEvent.pointerDown(dialog);
@@ -1658,7 +1656,7 @@ describe('DelegationLauncher', () => {
     ).toBeNull();
     const delegate = screen.getByRole('button', { name: 'Delegate' });
     expect(delegate).toHaveProperty('disabled', false);
-    fireEvent.submit(delegate.closest('form')!);
+    fireEvent.submit((delegate as HTMLButtonElement).form!);
     expect(mutateAsync).toHaveBeenCalledOnce();
     const envelope = mutateAsync.mock.calls[0]![0] as Record<string, any>;
     expect(envelope.input.target.workspace).toMatchObject({
