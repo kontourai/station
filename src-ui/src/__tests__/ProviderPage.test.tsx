@@ -791,15 +791,15 @@ describe('the page header and the disclosures', () => {
     const { container } = renderPage();
     // The heading is published to the Customize frame; here the page body must
     // not carry a second copy of it.
-    expect(container.querySelector('.provider-heading')).toBeNull();
+    expect(container.querySelector('.customize-detail-title')).toBeNull();
   });
 
   test('Advanced is the last thing in the main column, after Technical detail', () => {
     const { container } = renderPage();
-    const main = container.querySelector('.provider-page__main');
+    const main = container.querySelector('.page-columns__main');
     expect(main?.querySelector('.provider-page__advanced')).toBeTruthy();
     expect(
-      container.querySelector('.provider-page__aside .provider-page__advanced'),
+      container.querySelector('.page-columns__aside .provider-page__advanced'),
     ).toBeNull();
     const kids = Array.from(main?.children ?? []).map((node) => node.className);
     expect(kids.at(-1)).toContain('provider-page__advanced');

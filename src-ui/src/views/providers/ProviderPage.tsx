@@ -29,8 +29,8 @@ import {
   modelHealthInput,
 } from '../connections-hub/connection-health';
 import { connectionProblem } from '../connections-hub/connection-problems';
+import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import type { ProviderConnection } from '../provider-settings/types';
-import { ProviderHeading } from './ProviderHeading';
 import { ProviderKeyFix } from './ProviderKeyFix';
 import { ProviderUsage } from './ProviderUsage';
 import {
@@ -232,7 +232,7 @@ function ProviderConnectionFacts({
       : undefined;
   return (
     <PageSection title="Connection" headingAs="h2">
-      <dl className="provider-page__facts">
+      <dl className="page-facts">
         <dt>Service</dt>
         <dd>{modelProviderDisplayLabel(provider.type)}</dd>
         {address && (
@@ -361,7 +361,7 @@ export function ProviderPage({
   const detail = useMemo(
     () => ({
       title: (
-        <ProviderHeading
+        <CustomizeDetailTitle
           icon={
             <BrandIcon
               name={name}
@@ -371,7 +371,7 @@ export function ProviderPage({
             />
           }
           name={name}
-          pill={<StatusPill tone={tone}>{health.label}</StatusPill>}
+          status={<StatusPill tone={tone}>{health.label}</StatusPill>}
           tag={tag && <Tag>{tag}</Tag>}
         />
       ),
@@ -402,8 +402,8 @@ export function ProviderPage({
           overflowLabel="More provider actions"
         />
       </PageFrameActions>
-      <div className="provider-page__columns">
-        <div className="provider-page__main">
+      <div className="page-columns">
+        <div className="page-columns__main">
           {!attention && kept && (
             <PageCallout
               calloutId={`provider-key-kept-${provider.id}`}
@@ -473,7 +473,7 @@ export function ProviderPage({
             {advancedOpen && <div id={advancedId}>{advanced}</div>}
           </div>
         </div>
-        <aside className="provider-page__aside">
+        <aside className="page-columns__aside">
           {kind === 'local' ? (
             <LocalModels provider={provider} agents={agents} />
           ) : (

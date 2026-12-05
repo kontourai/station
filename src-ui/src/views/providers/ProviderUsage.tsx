@@ -61,7 +61,7 @@ export function ProviderUsage({
           {`${provider.name} holds the real accounts. Check its own dashboard for limits.`}
         </p>
       )}
-      <dl className="provider-page__facts provider-page__usage">
+      <dl className="page-facts provider-page__usage">
         <dt>Sent, last 7 days</dt>
         <dd>
           {rollup.isLoading

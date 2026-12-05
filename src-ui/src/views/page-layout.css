@@ -1061,3 +1061,44 @@
   line-height: 20px;
   text-align: center;
 }
+
+/* The two columns of a Customize item's own page (a provider, a subscription,
+   an engine). They wrap on their own, so a phone gets one column in reading
+   order with no breakpoint. Details and the like sit in the aside. */
+.page-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--k-space-6);
+}
+.page-columns__main {
+  display: flex;
+  flex: 1 1 28rem;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+.page-columns__aside {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  max-inline-size: 24rem;
+  min-width: 0;
+}
+
+/* A term and its value, one row each: the Details list of such a page. */
+.page-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+.page-facts dt {
+  color: var(--k-text-muted);
+}
+.page-facts dd {
+  margin: 0;
+  min-width: 0;
+}

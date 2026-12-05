@@ -11,8 +11,8 @@ import {
 } from '@kontourai/station-sdk/engine-accounts';
 import { Select } from '@kontourai/ui/react';
 import { useId, useMemo, useState } from 'react';
+import { AccountWindows } from '../../components/AccountWindows';
 import { ActionRow } from '../../components/ActionRow';
-import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
@@ -28,17 +28,12 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
-import { ProviderHeading } from './ProviderHeading';
-import { accountsReadWords, resetWords } from './provider-rows';
+import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
+import { accountsReadWords } from './provider-rows';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './SubscriptionPage.css';
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
-
-/** "38" left in a window, as the provider reported it. */
-function leftOf(usedPercent: number): number {
-  return Math.min(100, Math.max(0, Math.round(100 - usedPercent)));
-}
 
 /**
  * One account: its name and plan, who uses it, and one bar for each window the
@@ -112,26 +107,7 @@ function AccountCard({
           Limits could not be loaded.
         </p>
       ) : data?.status === 'ok' && data.windows.length > 0 ? (
-        <ul className="subscription-account__windows">
-          {data.windows.map((window) => {
-            const left = leftOf(window.usedPercent);
-            const reset = resetWords(window.resetsAt, now);
-            return (
-              <li key={window.id}>
-                <span className="subscription-account__window-label">
-                  {window.label}
-                </span>
-                <span className="subscription-account__left">{left}% left</span>
-                <AllowanceMeter left={left} label={window.label} />
-                <span className="subscription-account__reset">
-                  {reset
-                    ? reset.charAt(0).toUpperCase() + reset.slice(1)
-                    : 'No reset time reported'}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <AccountWindows windows={data.windows} now={now} />
       ) : (
         <p className="subscription-account__note">
           Not visible to Station
@@ -177,7 +153,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
   const detail = useMemo(
     () => ({
       title: subscription ? (
-        <ProviderHeading
+        <CustomizeDetailTitle
           icon={
             <AgentIcon
               agent={{ name: subscription.through, slug: subscription.engine }}
@@ -185,7 +161,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
             />
           }
           name={subscription.name}
-          pill={<StatusPill tone="positive">Signed in</StatusPill>}
+          status={<StatusPill tone="positive">Signed in</StatusPill>}
         />
       ) : (
         'Subscription'
@@ -236,8 +212,8 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
           }
         />
       </PageFrameActions>
-      <div className="subscription-page__columns">
-        <div className="subscription-page__main">
+      <div className="page-columns">
+        <div className="page-columns__main">
           <PageSection title="Accounts" headingAs="h2">
             {accounts.isLoading ? (
               <SkeletonList
@@ -289,7 +265,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
             </p>
           </PageSection>
         </div>
-        <aside className="subscription-page__aside">
+        <aside className="page-columns__aside">
           <PageSection title="Used by" headingAs="h2">
             <PageRow
               icon={
@@ -331,7 +307,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
             </p>
           </PageSection>
           <PageSection title="Details" headingAs="h2">
-            <dl className="subscription-page__facts">
+            <dl className="page-facts">
               <dt>Sign-in</dt>
               <dd>{through}, on this computer</dd>
               <dt>Ways in</dt>

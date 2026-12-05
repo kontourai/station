@@ -1,33 +1,8 @@
-/* One saved provider's page. The two columns wrap on their own, so a phone gets
-   one column in reading order without a breakpoint of its own. */
+/* One saved provider's page. Its two columns are the shared `.page-columns`. */
 .provider-page {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-4);
-  min-width: 0;
-}
-
-.provider-page__columns {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--k-space-6);
-}
-
-.provider-page__main {
-  display: flex;
-  flex: 1 1 28rem;
-  flex-direction: column;
-  gap: var(--k-space-6);
-  min-width: 0;
-}
-
-.provider-page__aside {
-  display: flex;
-  flex: 1 1 16rem;
-  flex-direction: column;
-  gap: var(--k-space-4);
-  max-inline-size: 24rem;
   min-width: 0;
 }
 
@@ -63,20 +38,6 @@
   overflow-wrap: anywhere;
 }
 
-.provider-page__facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--k-space-2) var(--k-space-4);
-  margin: 0;
-  font-size: var(--k-text-sm);
-}
-.provider-page__facts dt {
-  color: var(--k-text-muted);
-}
-.provider-page__facts dd {
-  margin: 0;
-  min-width: 0;
-}
 .provider-page__address {
   font-family: var(--k-font-mono);
   overflow-wrap: anywhere;
