@@ -36,6 +36,7 @@ import {
   type NavigatorUAData,
 } from '../core/deviceLabel';
 import {
+  checkPairingAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
   describeAccessRequestFailure,
@@ -43,6 +44,7 @@ import {
   encodeDevicePairingPayload,
   knownOperatorCli,
   loadPendingExchange,
+  type PairingAddressCheck,
   type PendingPairingExchange,
   requestCurrentStationAccess,
   requestDevicePairing,
@@ -219,6 +221,91 @@ const STATION_ADDRESS_INPUT_PROPS = {
   spellCheck: false,
 } as const;
 
+/**
+ * What asking the Station about this page's address came back with, under the
+ * address field. A blocked address says what is wrong, that the code is
+ * unused, and the two ways out; it is never a bare refusal after the code
+ * was spent.
+ */
+function AddressCheckNote({
+  check,
+  pageAddress,
+  onCheckAgain,
+}: {
+  check: PairingAddressCheck | 'checking' | null;
+  pageAddress: string;
+  onCheckAgain: () => void;
+}) {
+  if (check === null || (check !== 'checking' && check.state === 'unchecked'))
+    return null;
+  if (check === 'checking')
+    return (
+      <p role="status" className="pairing-address-check">
+        Checking this address…
+      </p>
+    );
+  if (check.state === 'accepted')
+    return (
+      <p role="status" className="pairing-address-check">
+        Found {check.stationName ?? 'a Station'}, and it accepts this device’s
+        address.
+      </p>
+    );
+  if (check.state === 'unreachable')
+    return (
+      <div className="pairing-error" role="alert">
+        <p style={{ margin: 0 }}>
+          Couldn’t reach a Station at this address. Your code hasn’t been used.
+          Check the address, and that Station is running.
+        </p>
+        <button type="button" onClick={onCheckAgain} style={secondaryBtnStyle}>
+          Check again
+        </button>
+      </div>
+    );
+  return (
+    <div
+      className="pairing-error"
+      role="alert"
+      style={{ display: 'grid', gap: 8 }}
+    >
+      <strong>This Station can’t accept this page yet</strong>
+      <p style={{ margin: 0 }}>
+        Your code hasn’t been used. This Station only answers Station pages
+        opened from its own addresses, and this page was opened from a different
+        one.
+      </p>
+      {pageAddress ? (
+        <p style={{ margin: 0 }}>
+          This page’s address isn’t on the Station’s list:{' '}
+          <code style={{ overflowWrap: 'anywhere' }}>{pageAddress}</code>
+        </p>
+      ) : null}
+      <p style={{ margin: 0 }}>Fix it one of two ways:</p>
+      <ol style={{ margin: 0, paddingInlineStart: 20 }}>
+        <li>
+          Scan the square code instead. It opens Station from the Station’s own
+          address, so this check passes.
+        </li>
+        <li>
+          Or allow this address on the Station: Station › Devices with access ›
+          Allowed addresses.
+        </li>
+      </ol>
+      {pageAddress ? (
+        <CopyCommandButton
+          command={pageAddress}
+          label="Copy this address"
+          fieldLabel="This page’s address"
+        />
+      ) : null}
+      <button type="button" onClick={onCheckAgain} style={secondaryBtnStyle}>
+        Check again
+      </button>
+    </div>
+  );
+}
+
 export function JoinDevicePairingPanel({
   onPaired,
   onCancel,
@@ -235,6 +322,7 @@ export function JoinDevicePairingPanel({
   initialPairingPayload,
   onReviewDismissed,
   accountBoundDeviceRequest,
+  checkAddress = false,
 }: {
   onPaired: (result: PairingResult) => void | Promise<void>;
   onCancel: () => void;
@@ -296,6 +384,12 @@ export function JoinDevicePairingPanel({
   onReviewDismissed?: () => void;
   /** Guest onboarding: require an account-bound grant under this fresh correlation. */
   accountBoundDeviceRequest?: { clientInstanceId: string };
+  /**
+   * Ask the Station whether it accepts this page's address as soon as one is
+   * typed, and never spend a code on an address it refuses or cannot be
+   * reached at. Off, the panel behaves as it always has.
+   */
+  checkAddress?: boolean;
 }) {
   const currentRequestScope = useRef('');
   currentRequestScope.current = JSON.stringify([
@@ -334,6 +428,11 @@ export function JoinDevicePairingPanel({
   const deviceNameOwnedByUserRef = useRef(false);
   const [manualEndpoint, setManualEndpoint] = useState(initialManualEndpoint);
   const [manualCode, setManualCode] = useState(initialManualCode);
+  const [addressChecks, setAddressChecks] = useState<{
+    endpoint: string;
+    result: PairingAddressCheck | 'checking';
+  } | null>(null);
+  const [recheck, setRecheck] = useState(0);
   const [reviewOffer, setReviewOffer] = useState<ScannedPairingOffer | null>(
     () =>
       initialPairingPayload
@@ -414,6 +513,43 @@ export function JoinDevicePairingPanel({
         : null;
     field?.focus();
   }, [mode]);
+  // The address typed, as the origin a request would go to; null until it is one.
+  const checkedOrigin = useMemo(() => {
+    if (!checkAddress || mode !== 'manual') return null;
+    try {
+      return new URL(normalizeHostInput(manualEndpoint)).origin;
+    } catch {
+      return null;
+    }
+  }, [checkAddress, mode, manualEndpoint]);
+  // Ask once the person stops typing, and again when they ask to check again.
+  // `recheck` is in the dependencies only to re-run the same address.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
+  useEffect(() => {
+    if (!checkedOrigin) {
+      setAddressChecks(null);
+      return;
+    }
+    const abort = new AbortController();
+    setAddressChecks({ endpoint: checkedOrigin, result: 'checking' });
+    const timer = setTimeout(() => {
+      void checkPairingAddress(checkedOrigin, abort.signal).then((result) => {
+        if (!abort.signal.aborted)
+          setAddressChecks({ endpoint: checkedOrigin, result });
+      });
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [checkedOrigin, recheck]);
+  // What the last check said about the address typed now, never about an earlier one.
+  const addressCheck =
+    checkedOrigin && addressChecks?.endpoint === checkedOrigin
+      ? addressChecks.result
+      : checkedOrigin
+        ? 'checking'
+        : null;
   const [requestingAccess, setRequestingAccess] = useState(false);
   const requestInFlight = useRef(false);
   // Set while the exchange is retrying something worth waiting out, so the
@@ -649,6 +785,15 @@ export function JoinDevicePairingPanel({
       );
       return;
     }
+    if (checkAddress) {
+      // The code is single-use, so it is spent only on an address that has
+      // just said it accepts this page (or on a Station too old to be asked).
+      // Asked again here rather than trusting a result typed seconds ago.
+      const verdict = await checkPairingAddress(endpoint);
+      setAddressChecks({ endpoint, result: verdict });
+      if (verdict.state === 'blocked' || verdict.state === 'unreachable')
+        return;
+    }
     try {
       const request = await requestDevicePairing({
         endpoint,
@@ -725,7 +870,13 @@ export function JoinDevicePairingPanel({
   const manualReady =
     httpConsent.allowed &&
     manualEndpoint.trim().length > 0 &&
-    manualCode.trim().length > 0;
+    manualCode.trim().length > 0 &&
+    // With the check on, an address it has not cleared is not ready: still
+    // being asked, refused, or out of reach. A Station too old to answer is.
+    (addressCheck === null ||
+      (addressCheck !== 'checking' &&
+        addressCheck.state !== 'blocked' &&
+        addressCheck.state !== 'unreachable'));
 
   const beginDirect = async () => {
     if (requestInFlight.current || !httpConsent.allowed) return;
@@ -1175,16 +1326,20 @@ export function JoinDevicePairingPanel({
         </div>
       ) : mode === 'scan' ? (
         <div style={{ display: 'grid', gap: 8 }}>
-          <p
-            style={{
-              margin: 0,
-              color: 'var(--text-secondary, #999)',
-              fontSize: 12,
-            }}
-          >
-            Camera scanning requires HTTPS or localhost. Enter the Station
-            address and code manually if camera access is unavailable.
-          </p>
+          {insecureContextBlocksCamera && (
+            // Only where the page is what blocks the camera: on a secure page
+            // the hint named a cause that was not there.
+            <p
+              style={{
+                margin: 0,
+                color: 'var(--text-secondary, #999)',
+                fontSize: 12,
+              }}
+            >
+              Camera scanning requires HTTPS or localhost. Enter the Station
+              address and code manually if camera access is unavailable.
+            </p>
+          )}
           <button
             type="button"
             onClick={pastePairingPayload}
@@ -1260,6 +1415,13 @@ export function JoinDevicePairingPanel({
             </p>
           )}
           <HttpConnectionConsent consent={httpConsent} />
+          <AddressCheckNote
+            check={addressCheck}
+            pageAddress={
+              typeof window === 'undefined' ? '' : window.location.origin
+            }
+            onCheckAgain={() => setRecheck((count) => count + 1)}
+          />
           <input
             ref={manualCodeRef}
             aria-label="Pairing code"

@@ -1133,6 +1133,7 @@ export function ConnectionManagerModalContent({
 
       {panel === 'pair-device' && (
         <JoinDevicePairingPanel
+          checkAddress
           initialPairingPayload={initialPairingPayload}
           onReviewDismissed={onPairingReviewDismissed}
           hostAppName={hostAppName}

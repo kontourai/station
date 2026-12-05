@@ -9,6 +9,7 @@ import {
   type DevicePairingRequest,
   type PairedDevice,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   parsePairingScope,
@@ -216,6 +217,107 @@ export function decodeDevicePairingPayload(
 
 /** Long enough for a slow tailnet hop, short enough to retry within the offer. */
 const PAIRING_REQUEST_TIMEOUT_MS = 20_000;
+
+/** What asking a Station whether it accepts this page's address came back with. */
+export type PairingAddressCheck =
+  /** The Station answered and takes requests from this page's address. */
+  | { state: 'accepted'; stationName?: string }
+  /** The Station answered and does not list this page's address. */
+  | { state: 'blocked' }
+  /**
+   * No answer a page can read: the Station is off, out of reach, or an older
+   * one whose gate refuses an unlisted page with a response its browser hides.
+   */
+  | { state: 'unreachable' }
+  /** A Station that predates the check; nothing is known, so nothing is refused. */
+  | { state: 'unchecked' };
+
+const ADDRESS_CHECK_TIMEOUT_MS = 6_000;
+const ADDRESS_CHECK_MAX_BYTES = 1_024;
+const STATION_NAME_MAX_LENGTH = 64;
+
+/** Controls, format characters and line separators: nothing a name may carry. */
+function isHiddenCharacter(code: number): boolean {
+  return (
+    code <= 0x1f ||
+    (code >= 0x7f && code <= 0x9f) ||
+    (code >= 0x200b && code <= 0x200f) ||
+    (code >= 0x2028 && code <= 0x202e) ||
+    code === 0xfeff
+  );
+}
+
+/** A name the Station chose, shown as text: bounded and free of hidden characters. */
+function displayableStationName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const name = value.trim();
+  if (name.length === 0 || name.length > STATION_NAME_MAX_LENGTH)
+    return undefined;
+  for (const character of name)
+    if (isHiddenCharacter(character.codePointAt(0) ?? 0)) return undefined;
+  return name;
+}
+
+/**
+ * Asks a Station whether it accepts requests from this page's address, before
+ * a code is spent on it. It is a bare cross-origin `GET` with no credentials
+ * and no body, which starts nothing on the Station: a code, an offer or a
+ * request is never created or used by asking. A page on the Station's own
+ * address is accepted without asking. Anything unreadable is `unreachable`,
+ * never `accepted`.
+ */
+export async function checkPairingAddress(
+  endpoint: string,
+  signal?: AbortSignal,
+): Promise<PairingAddressCheck> {
+  let url: URL;
+  try {
+    url = new URL(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, endpoint);
+  } catch {
+    return { state: 'unreachable' };
+  }
+  if (typeof window !== 'undefined' && url.origin === window.location.origin)
+    return { state: 'accepted' };
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), ADDRESS_CHECK_TIMEOUT_MS);
+  const abortFromCaller = () => abort.abort();
+  if (signal?.aborted) abort.abort();
+  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+      signal: abort.signal,
+    });
+    // A Station that has no such route: nothing to learn from it.
+    if (response.status === 404 || response.status === 405)
+      return { state: 'unchecked' };
+    if (!response.ok) return { state: 'unreachable' };
+    const text = await response.text();
+    if (text.length > ADDRESS_CHECK_MAX_BYTES) return { state: 'unreachable' };
+    const body = JSON.parse(text) as {
+      accepts?: unknown;
+      stationName?: unknown;
+    } | null;
+    if (body?.accepts === true) {
+      const stationName = displayableStationName(body.stationName);
+      return stationName
+        ? { state: 'accepted', stationName }
+        : { state: 'accepted' };
+    }
+    return body?.accepts === false
+      ? { state: 'blocked' }
+      : { state: 'unreachable' };
+  } catch {
+    return { state: 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abortFromCaller);
+  }
+}
 
 /**
  * True only for a request that never reached the Station. Anything else thrown
