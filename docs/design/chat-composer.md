@@ -185,8 +185,9 @@ manifest. Later Project identity marks, server run-location updates, Agent
 grouping and Engine & model overrides are not pictured; the images are not captures or visual qualification of the current
 composer.
 The **⋯** they show held only **Use a visual skill**; that action now appears
-only while the `visual-skills` Feature Preview is on, so by default the
-current composer has no **⋯**.
+only while the `visual-skills` Feature Preview is on, and **Copy link to this
+draft** only while `prompt-links` is on, so by default the current composer
+has no **⋯**.
 
 The Project comparison captures also precede the shared Project Room and
 Overview-first navigation. They retain their original revisions. Direct Agent
@@ -268,9 +269,11 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
   prompt, files, choices, a hand-off or a Task replaces it, except one that asks
-  to fill only an empty draft (Customize's Ask Station to set something up): the
+  to fill only an empty draft (Customize's Ask Station to set something up, and
+  a [prompt link](../user/settings.md#feature-previews)): the
   pane that takes it looks at its own draft, text and attachments both, fills an
-  empty one and otherwise focuses the draft and keeps it. Text a draft
+  empty one and otherwise focuses the draft, keeps it and tells the sender, so
+  a prompt link can say its text was not used. Text a draft
   held when it closed without starting opens the next plain New chat for the
   same Project: the dock's Project when the draft closed (a Project
   picked inside the draft does not move it), or none; a draft a sender opened hands

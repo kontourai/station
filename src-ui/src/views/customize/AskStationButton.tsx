@@ -12,7 +12,7 @@ import {
   useNavigation,
   useNavigationActions,
 } from '../../contexts/NavigationContext';
-import { dispatchNewChatIntent } from '../../lib/newChatIntent';
+import { openNewChatDraft } from '../../lib/newChatIntent';
 
 /**
  * The person's own request, written into the composer. It is a draft: nothing
@@ -25,9 +25,6 @@ const SET_UP = {
   prompt:
     'Help me set something up. Check what is set up with system_status and list_providers, then ask what I want. Do what your tools allow. For a provider, a key or a tool server, open its page with navigate_to so I can finish it myself.',
 };
-
-/** Frames to wait for a dock that was just opened to start listening. */
-const DOCK_OPEN_FRAMES = 90;
 
 /**
  * "Ask Station to set something up": opens a new chat on the Agent that
@@ -76,17 +73,9 @@ export function AskStationButton() {
     };
     // A draft, never a start: no `startWithDefault`, so the dock opens its
     // composer with the text and the Agent chosen and waits for Send.
-    const open = () => dispatchNewChatIntent(intent);
-    if (!open()) {
-      // No dock was listening: show one, then hand it the draft once it is.
-      showChatPageOrDock(() => setDockState(true));
-      let frames = 0;
-      const retry = () => {
-        if (open() || ++frames >= DOCK_OPEN_FRAMES) return;
-        requestAnimationFrame(retry);
-      };
-      requestAnimationFrame(retry);
-    }
+    void openNewChatDraft(intent, () =>
+      showChatPageOrDock(() => setDockState(true)),
+    );
     telemetry.track('ui.chat.entry', {
       source: 'customize-ask',
       outcome: 'draft-opened',

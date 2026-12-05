@@ -2732,6 +2732,25 @@ describe('a request that fills only an empty draft', () => {
     expect(createChatSession).not.toHaveBeenCalled();
   });
 
+  test('tells the sender when its text was not used, and only then', async () => {
+    renderDockedPane();
+    await openPlainDraft();
+    const onDraftKept = vi.fn();
+    act(() => {
+      dispatchNewChatIntent({ ...ask, onDraftKept });
+    });
+    await waitFor(() =>
+      expect(pickerProps.at(-1)!.initialPrompt).toBe(ask.initialPrompt),
+    );
+    expect(onDraftKept).not.toHaveBeenCalled();
+    act(() => pickerProps.at(-1)!.onDraftChange('My own words', false));
+    act(() => {
+      dispatchNewChatIntent({ ...ask, onDraftKept });
+    });
+    await settleFocus();
+    expect(onDraftKept).toHaveBeenCalledTimes(1);
+  });
+
   test('keeps a draft that holds only an attachment', async () => {
     renderDockedPane();
     await openPlainDraft();
