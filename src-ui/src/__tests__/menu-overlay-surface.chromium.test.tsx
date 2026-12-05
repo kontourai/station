@@ -1,13 +1,19 @@
 /**
  * @vitest-environment jsdom
  *
- * The overlay surface and its rows, measured in a real engine on the shipped
- * cascade (`index.css`, the menu's own sheet, `control-surfaces.css`): a menu is
- * the raised panel in dark and the panel in light, with the line, the card
- * radius and the one overlay elevation; an item is 30px (44px on touch) and a
- * destructive item is in the danger ink while its neighbours are not.
+ * The overlay surface, measured in a real engine on the whole shipped cascade
+ * (every stylesheet under src-ui/src, imports resolved), so a feature-specific
+ * skin that repaints its own panel cannot hide behind a selector list:
+ *
+ * - a menu is the overlay panel (`--st-overlay`: the panel in light, the raised
+ *   panel in dark), with the line, the card radius and the one elevation; its
+ *   item is 30px and a destructive item is in danger ink;
+ * - every panel class a component hands to a dialog surface
+ *   (`panelClassName="…"`, found by reading the sources) computes the same
+ *   background, line, radius and shadow as the menu.
  */
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { describe, expect, test } from 'vitest';
 import {
@@ -18,17 +24,52 @@ import {
 } from '../../../tests/helpers/css-cascade-fixture';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
+const SRC = resolve(import.meta.dirname, '..');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 if (chromiumRequired() && !chromiumAvailable)
   throw new Error('Chromium is required for this run and is not installed');
 
-const CSS = [
-  '../index.css',
-  '../components/ActionOverflowMenu.css',
-  '../components/control-surfaces.css',
-]
-  .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) {
+      if (name === '__tests__' || name === 'node_modules') continue;
+      walk(path, out);
+    } else out.push(path);
+  }
+  return out;
+}
+
+const SOURCES = walk(SRC);
+const CSS = SOURCES.filter((file) => file.endsWith('.css'))
+  .map((file) => resolveCssImports(file))
   .join('\n');
+
+/**
+ * Every `panelClassName` a source hands to a dialog surface, with whether the
+ * file draws it inside the shared `Dialog` (which adds `station-dialog`).
+ */
+function discoverPanels(): Array<{ classes: string; dialog: boolean }> {
+  const found = new Map<string, boolean>();
+  for (const file of SOURCES.filter((f) => f.endsWith('.tsx'))) {
+    const text = readFileSync(file, 'utf8');
+    const dialog = /<(?:Dialog|ConfirmModal)\b/.test(text);
+    for (const match of text.matchAll(
+      /panelClassName=(?:"([^"]+)"|\{`([^`$]+)`\})/g,
+    )) {
+      const classes = (match[1] ?? match[2] ?? '').trim();
+      if (!classes || classes.includes('{')) continue;
+      found.set(classes, (found.get(classes) ?? false) || dialog);
+    }
+  }
+  return [...found].map(([classes, dialog]) => ({ classes, dialog }));
+}
+
+// Panels that are not an overlay surface of the recipe, with the reason.
+const NOT_A_SURFACE: Readonly<Record<string, string>> = {
+  'composer-popover-panel session-model-picker-frame':
+    'a frame around SessionModelPicker, which paints the surface itself',
+};
 
 const MARKUP = `
 <div id="host" style="padding: 24px; background: var(--st-canvas)">
@@ -40,6 +81,8 @@ const MARKUP = `
   <span id="ink" style="color: var(--st-danger-ink)">ink</span>
   <span id="text" style="color: var(--st-text)">text</span>
   <span id="shadow" style="box-shadow: var(--st-elev-2)">shadow</span>
+  <span id="overlay" style="background-color: var(--st-overlay)">overlay</span>
+  <span id="line" style="border: 1px solid var(--st-line)">line</span>
 </div>`;
 
 describe.skipIf(!chromiumAvailable)(
@@ -63,11 +106,13 @@ describe.skipIf(!chromiumAvailable)(
             const menu = style('#menu');
             return {
               background: menu.backgroundColor,
+              overlay: style('#overlay').backgroundColor,
               radius: menu.borderTopLeftRadius,
               shadow: menu.boxShadow,
               expectedShadow: style('#shadow').boxShadow,
-              border: `${menu.borderTopWidth}`,
+              border: menu.borderTopWidth,
               borderColor: menu.borderTopColor,
+              lineColor: style('#line').borderTopColor,
               plainHeight: Number.parseFloat(style('#plain').minHeight),
               plainColor: style('#plain').color,
               dangerColor: style('#danger').color,
@@ -75,12 +120,12 @@ describe.skipIf(!chromiumAvailable)(
               currentColor: style('#current').color,
               ink: style('#ink').color,
               text: style('#text').color,
-              panelRaised: getComputedStyle(document.documentElement)
-                .getPropertyValue('--k-panel-raised')
-                .trim(),
             };
           });
-          // The one elevation, the card radius and a one-pixel line.
+          // The overlay panel, computed: not the page canvas.
+          expect(measured.background).toBe(measured.overlay);
+          expect(measured.background).not.toBe('rgba(0, 0, 0, 0)');
+          expect(measured.borderColor).toBe(measured.lineColor);
           expect(measured.shadow).toBe(measured.expectedShadow);
           expect(measured.shadow).not.toBe('none');
           expect(measured.radius).toBe('10px');
@@ -99,6 +144,70 @@ describe.skipIf(!chromiumAvailable)(
         }
       },
       60_000,
+    );
+
+    test.each(['light', 'dark'] as const)(
+      'every panel class a component hands to a dialog surface computes the overlay recipe (%s)',
+      async (theme) => {
+        const panels = discoverPanels().filter(
+          ({ classes }) => !(classes in NOT_A_SURFACE),
+        );
+        // The scan found the real ones: New Project, the automation form's
+        // dialog host and the shared Dialog are among them.
+        expect(panels.length).toBeGreaterThan(15);
+        const classesOf = panels.map(({ classes, dialog }) => ({
+          classes: dialog ? `station-dialog ${classes}` : classes,
+        }));
+        expect(
+          classesOf.some(({ classes }) => /new-project-modal/.test(classes)),
+        ).toBe(true);
+        const browser = await chromium.launch();
+        try {
+          const page = await (
+            await browser.newContext({ viewport: { width: 800, height: 600 } })
+          ).newPage();
+          const html = classesOf
+            .map(
+              ({ classes }, index) =>
+                `<div class="responsive-surface-overlay"><div class="responsive-surface-panel ${classes}" data-index="${index}"></div></div>`,
+            )
+            .join('');
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}"><head><style>${CSS}</style></head><body>${MARKUP}${html}</body></html>`,
+          );
+          const rows = await page.evaluate(() => {
+            const style = (element: Element) => getComputedStyle(element);
+            const overlay = style(
+              document.querySelector('#overlay') as Element,
+            ).backgroundColor;
+            const line = style(
+              document.querySelector('#line') as Element,
+            ).borderTopColor;
+            const shadow = style(
+              document.querySelector('#shadow') as Element,
+            ).boxShadow;
+            return [
+              ...document.querySelectorAll('.responsive-surface-panel'),
+            ].map((panel) => {
+              const s = style(panel);
+              const wrong: string[] = [];
+              if (s.backgroundColor !== overlay) wrong.push('background');
+              if (s.borderTopColor !== line || s.borderTopWidth !== '1px')
+                wrong.push('line');
+              if (s.borderTopLeftRadius !== '10px') wrong.push('radius');
+              if (s.boxShadow !== shadow) wrong.push('shadow');
+              return { classes: panel.className, wrong };
+            });
+          });
+          const failures = rows
+            .filter((row) => row.wrong.length > 0)
+            .map((row) => `${row.classes}: ${row.wrong.join(', ')}`);
+          expect(failures).toEqual([]);
+        } finally {
+          await browser.close();
+        }
+      },
+      120_000,
     );
   },
 );

@@ -18,7 +18,7 @@ import './page-layout.css';
 
 /** What each row IS, by where it came from. */
 const SOURCE_LABEL = {
-  builtin: 'Builtin',
+  builtin: 'Built in',
   skill: 'Skill',
   custom: 'Authored',
   acp: 'Engine',

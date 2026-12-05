@@ -1920,6 +1920,9 @@
       "legacy-token:--bg-primary": 1,
       "legacy-token:--font-mono": 1
     },
+    "src-ui/src/views/customize/CustomizeLanding.tsx": {
+      "callout-action:PageCallout": 1
+    },
     "src-ui/src/views/developer/CompanionProductTrends.tsx": {
       "raw-select:select": 2
     },
@@ -2162,6 +2165,9 @@
     },
     "src-ui/src/views/providers/AddProviderPage.css": {
       "kit-accent-fill:--k-action": 1
+    },
+    "src-ui/src/views/schedule/AutomationFacts.tsx": {
+      "callout-action:PageCallout": 1
     },
     "src-ui/src/views/settings/AccentColorPicker.css": {
       "legacy-token:--text-secondary": 2,

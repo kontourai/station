@@ -33,7 +33,7 @@
 .local-ui-session-wait p {
   max-width: 36ch;
   margin: 0;
-  color: var(--st-text-muted);
+  color: var(--st-text);
 }
 
 .local-ui-session-wait__actions {

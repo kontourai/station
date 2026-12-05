@@ -1,4 +1,6 @@
+import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
+import '../Segmented.css';
 import { CronEditor } from './CronEditor';
 
 type ScheduleMode = 'interval' | 'weekly' | 'cron';
@@ -182,7 +184,7 @@ export function ScheduleModeEditor({
   return (
     <div className="schedule-mode-editor">
       <fieldset
-        className="schedule-mode-editor__tabs"
+        className="segmented schedule-mode-editor__tabs"
         aria-label="Schedule type"
       >
         {(
@@ -195,7 +197,7 @@ export function ScheduleModeEditor({
           <button
             key={nextMode}
             type="button"
-            className="schedule-mode-editor__tab"
+            className="segmented__option schedule-mode-editor__tab"
             aria-pressed={mode === nextMode}
             onClick={() => selectMode(nextMode)}
           >
@@ -219,7 +221,7 @@ export function ScheduleModeEditor({
               updateInterval(Number(event.target.value), intervalUnit)
             }
           />
-          <select
+          <Select
             aria-label="Interval unit"
             value={intervalUnit}
             onChange={(event) =>
@@ -239,7 +241,7 @@ export function ScheduleModeEditor({
             <option value="minutes">minutes</option>
             <option value="hours">hours</option>
             <option value="days">days</option>
-          </select>
+          </Select>
           {(intervalValue < 1 || intervalValue > intervalMaximum) && (
             <span className="schedule__field-error" role="alert">
               Choose 1–{intervalMaximum} {intervalUnit}.

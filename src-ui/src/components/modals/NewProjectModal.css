@@ -94,8 +94,8 @@
   padding: var(--k-space-4);
   /* The surface the editor hints were measured against; --k-bg drops their
      contrast below AA in the gallery's axe check. */
-  background: var(--bg-primary);
-  border: 1px solid var(--k-line);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
   box-shadow: var(--st-elev-2);
 }

@@ -3420,9 +3420,9 @@ button:hover:where(:not(:disabled)) {
   --chat-settings-padding: 16px;
   position: relative;
   box-sizing: border-box;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
   padding: var(--chat-settings-padding);
   min-width: 340px;
   max-width: 440px;
@@ -4806,10 +4806,10 @@ button.tool-call__line:hover {
   flex-direction: column;
   width: min(480px, 92vw);
   max-height: min(70vh, 640px);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 
 .tool-call-batch-sheet__header {
@@ -5149,6 +5149,16 @@ button.tool-call__line:hover {
   color-scheme: light;
 }
 
+/* A scoped preview (a theme card inside a page of the other mode) resolves the
+   system colours, such as the `CanvasText` in --st-on-soft, in its own scheme. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 :where(select) {
   box-sizing: border-box;
   min-width: 0;
@@ -5165,13 +5175,35 @@ button.tool-call__line:hover {
 }
 
 :where(select):disabled {
-  color: var(--k-text-muted);
+  color: var(--st-text-muted);
   cursor: not-allowed;
 }
 
+/* ONE SELECT LOOK. A native select drops the OS chrome and draws the same
+   chevron as `.choice-trigger` (--st-icon-sm), so a form that mixes the two
+   shows one control. The chevron is a background image on its own property, so
+   a caller's `background` shorthand cannot clear it. It is an inline SVG, not
+   two gradients: the slop ratchet refuses a new gradient, and an SVG in the
+   mode's own ink (the dark default, the light mode below) follows light and
+   dark. Forced colours hand the control back to the system. */
+select:not([multiple]):not([size]):not(.control--select) {
+  appearance: none;
+  padding-inline-end: calc(
+    var(--k-space-3) + var(--st-icon-sm) + var(--k-space-1)
+  );
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right var(--k-space-3) center;
+  background-size: var(--st-icon-sm) var(--st-icon-sm);
+  background-repeat: no-repeat;
+}
+
+:root[data-theme="light"] select:not([multiple]):not([size]):not(.control--select) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 :where(select option, select optgroup) {
-  background-color: var(--k-panel);
-  color: var(--k-text);
+  background-color: var(--st-surface);
+  color: var(--st-text);
 }
 
 .app--pane-pop-out .content-view {
@@ -5348,8 +5380,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .modal-dialog {
-  background: var(--bg-secondary);
-  border: 1px solid color-mix(in srgb, var(--border-primary) 55%, transparent);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
   box-shadow: var(--st-elev-2);
   min-width: 400px;
@@ -6399,7 +6431,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .tool-call-batch-sheet__panel {
     width: 100%;
     max-height: 80vh;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
   }
 
   .chat-dock.is-maximized {
@@ -6760,11 +6792,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   z-index: var(--layer-dialog);
 }
 .user-detail-modal {
-  background: var(--bg-primary);
-  border-radius: 12px;
+  background: var(--st-overlay);
+  border-radius: var(--st-radius-card);
   min-width: 340px;
   max-width: 400px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--st-elev-2);
   overflow: hidden;
 }
 .user-detail-hero {

@@ -353,13 +353,33 @@ the page's text pulled toward `CanvasText`. In a low-contrast theme the soft fil
 darkens the page under its own text, so the plain text role fails there (Tokyo
 Night day measured 4.27:1 on the warning fill).
 
-An overlay is one surface: a menu, a popover, a dialog, a sheet or a toast reads
-`--st-overlay` (the panel in a light scheme, the raised panel in a dark one),
-`--st-line`, `--st-radius-card` and `--st-elev-2`. A menu item is 30px, and 44px
-on a touch screen, with a destructive item in `--st-danger-ink`. The segmented
-control is a sunken track with a surface thumb, the switch takes `--st-accent`
-only when on, and a navigation row (the sidebar, Customize and the Settings
-rail) is `NavRow`: 32px, 44px on a touch screen, a soft selected fill.
+An overlay is one surface: a menu, a popover, a dialog, a sheet or a toast
+reads `--st-overlay` (the panel in a light scheme, the raised panel in a dark
+one), `--st-line`, `--st-radius-card` and `--st-elev-2`. That includes every
+feature-specific dialog skin, such as New Project, the automation form's host
+and the request and handoff dialogs: a skin sets its own width and layout, never
+its own fill, line, radius or shadow.
+[menu-overlay-surface.chromium.test.tsx](../../src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx)
+reads every `panelClassName` a component hands to a dialog surface and checks the
+computed result in a real engine, in both themes, so a new skin that repaints
+the page canvas fails there rather than in review. A menu item is 30px, and 44px
+on a touch screen, with a destructive item in `--st-danger-ink`.
+
+Controls: the segmented control is a sunken track with a surface thumb (the
+schedule mode tabs use it too), the switch takes `--st-accent` only when on, and
+a navigation row (the sidebar, Customize and the Settings rail) is `NavRow`: 32px,
+44px on a touch screen, a soft selected fill. A strip that switches views is a
+tab: an underline in the accent under the current tab, no fill (`.page__tab`).
+Every native `select` and `.editor-select` has no OS chrome and draws the one
+chevron (`select` in `index.css`); a form that uses a kit `Select` or a
+`.choice-trigger` shows the same control. The picker chip in a composer is one
+line, 28px: its caption is in the accessible name and is not drawn.
+
+A transient toast shows one link action: the explicit actions, then navigation,
+then Troubleshoot, in that order, and every one after the first is in the card's
+menu. A page callout offers at most one link action; `lint:component-style`
+refuses a new callout with a primary button or a second control
+(`callout-action`).
 
 The state ink is the tone pulled toward the mode's own text colour (`CanvasText`),
 not toward `--k-text`: a theme whose text is only just legible on its page, such

@@ -28,6 +28,12 @@ export const LEGACY_TOKEN =
 // kit token, so such a fill stays kit green under a custom accent.
 const KIT_ACCENT_FILL =
   /(?:^|[;{\s])(?:background|background-color|fill):\s*(?:var\(\s*--k-action(?:-contrast)?(?![\w-])|color-mix\([^;]*var\(\s*--k-action(?![\w-]))/g;
+// A callout offers at most one action, drawn as a link; a filled primary
+// button or a second control in its `action` is a finding. The shared API is
+// still a free-form node (step 3 changes it), so this refuses new sites.
+const CALLOUT_TAG = /^PageCallout$/;
+const CALLOUT_CONTROL =
+  /^(?:button|Button|ActionControl|NoticeAction|InlineLink|a|Link)$/;
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
@@ -55,6 +61,8 @@ const REMEDIES = Object.freeze({
     'use primary, secondary, ghost (tone="link" for a link) or danger, at size sm or md.',
   'kit-accent-fill':
     'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
+  'callout-action':
+    'a callout offers one link action (Button variant="ghost" tone="link"), never a filled primary button or a second control.',
   'raw-select':
     'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
   'alert-with-action':
@@ -368,6 +376,42 @@ export function inspectComponentStyle(file, source) {
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
       }
+      if (CALLOUT_TAG.test(tag)) {
+        const action = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(ast) === 'action' &&
+            attribute.initializer,
+        );
+        if (action) {
+          let controls = 0;
+          let primary = false;
+          const count = (child) => {
+            if (
+              ts.isJsxOpeningElement(child) ||
+              ts.isJsxSelfClosingElement(child)
+            ) {
+              if (CALLOUT_CONTROL.test(child.tagName.getText(ast))) {
+                controls += 1;
+                for (const attribute of child.attributes.properties)
+                  if (
+                    ts.isJsxAttribute(attribute) &&
+                    attribute.name.getText(ast) === 'variant' &&
+                    attribute.initializer &&
+                    literalAttributeValues(attribute.initializer).includes(
+                      'primary',
+                    )
+                  )
+                    primary = true;
+              }
+            }
+            ts.forEachChild(child, count);
+          };
+          count(action.initializer);
+          if (controls > 1 || primary)
+            findings.push({ kind: 'callout-action', key: tag });
+        }
+      }
       // A form choice is a Select; a native element brings the OS chevron and
       // its own height. Only the lowercase tag is the native element: a
       // component called Select is the shared owner.
@@ -503,7 +547,7 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button, raw-select, kit-accent-fill or alert-with-action finding(s).`,
+    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button, raw-select, kit-accent-fill, callout-action or alert-with-action finding(s).`,
   );
   if (added.length) process.exitCode = 1;
   try {

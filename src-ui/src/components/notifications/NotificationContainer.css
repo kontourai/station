@@ -46,8 +46,7 @@
 }
 
 .notification-approval-queue__trigger:focus-visible,
-.toast-card button:focus-visible,
-.notification-container__dismiss-all:focus-visible {
+.toast-card button:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
@@ -261,6 +260,8 @@
 
 .toast-card__actions {
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
   gap: var(--k-space-2);
   margin-top: var(--k-space-2);
 }
@@ -275,11 +276,17 @@
   font-weight: var(--st-w-medium);
 }
 
-/* A transient toast offers one action, drawn as a link. */
+/* A transient toast offers one action, drawn as a link. Start-aligned on
+   every width: its text starts where the message starts, so it carries no side
+   padding of its own. */
 .toast-card__action--primary,
 .toast-card__action--link {
   background: transparent;
   color: var(--st-link);
+}
+
+.toast-card .toast-card__action--link {
+  padding-inline: 0;
 }
 
 .toast-card__action--secondary {
@@ -302,31 +309,45 @@
   color: var(--st-danger-ink);
 }
 
+/* The card's menu: a ghost icon button at the small control height, with its
+   44px hit area on touch from the box that is not drawn. */
+.toast-card .action-overflow__trigger.toast-card__more {
+  position: relative;
+  width: var(--st-control-h-sm);
+  height: var(--st-control-h-sm);
+  min-width: 0;
+  min-height: 0;
+  align-self: center;
+  border: 0;
+  border-radius: var(--st-radius-control);
+  background: transparent;
+  color: var(--st-text-muted);
+  font-size: var(--st-body);
+}
+
+.toast-card .action-overflow__trigger.toast-card__more:hover,
+.toast-card .action-overflow__trigger.toast-card__more.is-active {
+  background: var(--st-hover);
+  color: var(--st-text);
+}
+
+.toast-card .action-overflow__trigger.toast-card__more::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--touch-target-min, 0px));
+  height: max(100%, var(--touch-target-min, 0px));
+  transform: translate(-50%, -50%);
+}
+
 /* The approval's session-grant menu takes its buttons' height, as it does
    beside an `ActionRow` (ActionOverflowMenu.css). */
-.toast-card__actions > .action-overflow__trigger {
+.notification-approval-queue__panel .toast-card__actions > .action-overflow__trigger {
   width: auto;
   min-width: 44px;
   height: auto;
   align-self: stretch;
-}
-
-.notification-container__dismiss-all {
-  align-self: flex-end;
-  /* archive#3513: a direct child of `.notification-container`, so the global
-     mobile touch-target net never reaches it. The control height on a desktop
-     and the 44px floor on a touch screen. */
-  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
-  padding: 0 var(--k-space-3);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-control);
-  background: var(--st-overlay);
-  box-shadow: var(--st-elev-2);
-  color: var(--st-text-muted);
-  cursor: pointer;
-  font-size: var(--st-meta);
-  font-weight: var(--st-w-medium);
-  pointer-events: auto;
 }
 
 .toast-stack {
@@ -362,20 +383,21 @@
   }
 }
 
+/* The overflow row: how many cards wait, a link to all of them, and Dismiss
+   all, in one overlay row. */
 .notification-container__overflow {
-  pointer-events: auto;
-  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
-  padding: 0 var(--k-space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-2) var(--k-space-1) var(--k-space-3);
   border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-control);
+  border-radius: var(--st-radius-card);
   background: var(--st-overlay);
   box-shadow: var(--st-elev-2);
-  color: var(--st-text);
-  cursor: pointer;
-  font-size: var(--st-body);
+  pointer-events: auto;
 }
 
-.notification-container__overflow:focus-visible,
 .toast-card--clickable:focus-visible {
   outline: 2px solid var(--k-focus-ring);
   outline-offset: 2px;
@@ -454,7 +476,9 @@
     padding: 12px;
   }
 
-  .toast-card__action {
+  /* The approval queue's decision buttons share the row. A transient toast's
+     link is as wide as its words and starts at the message's left edge. */
+  .notification-approval-queue__panel .toast-card__action {
     /* archive#3513 fix round: `min-height: 44px` here used to duplicate a
        floor `index.css`'s global mobile touch-target net already wins at
        (0,2,0) vs this rule's (0,1,0) specificity — `.toast-card__action` is

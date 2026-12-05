@@ -842,9 +842,7 @@ describe('NotificationContainer', () => {
     ];
 
     render(<NotificationContainer />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss notifications (3)' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss all' }));
 
     expect(dismissToast.mock.calls).toEqual([
       ['info-1'],
@@ -881,6 +879,131 @@ describe('NotificationContainer', () => {
     // One link action; the second action waits in the menu.
     expect(screen.getByRole('button', { name: 'Runs' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mute' })).toBeNull();
+  });
+
+  describe('one visible action on a transient toast', () => {
+    const visibleActions = (card: HTMLElement) =>
+      [...card.querySelectorAll('.toast-card__actions button')]
+        .filter((button) => !button.classList.contains('toast-card__more'))
+        .map((button) => button.textContent?.trim());
+    const menuItems = (card: HTMLElement) => {
+      const trigger = card.querySelector(
+        '.toast-card__more',
+      ) as HTMLElement | null;
+      if (!trigger) return [];
+      fireEvent.click(trigger);
+      return screen
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent?.trim());
+    };
+
+    test('navigation alone is one visible link and no menu', () => {
+      notifications = [
+        {
+          id: 'nav-only',
+          message: 'Build finished',
+          type: 'info',
+          timestamp: Date.now(),
+          dismissed: false,
+          onNavigate: vi.fn(),
+        },
+      ];
+      render(<NotificationContainer />);
+      const card = screen.getByTestId('toast-card');
+      expect(visibleActions(card)).toEqual(['Open chat']);
+      expect(card.querySelector('.toast-card__more')).toBeNull();
+    });
+
+    test('an error with navigation shows View and keeps Troubleshoot in the menu (never two links)', () => {
+      notifications = [
+        {
+          id: 'err-nav',
+          message: 'Could not open the file',
+          type: 'error',
+          timestamp: Date.now(),
+          dismissed: false,
+          metadata: { navigateTo: { project: 'demo' } },
+        },
+      ];
+      render(<NotificationContainer />);
+      const card = screen.getByTestId('toast-card');
+      expect(visibleActions(card)).toEqual(['View']);
+      expect(menuItems(card)).toEqual(['Troubleshoot']);
+    });
+
+    test('an explicit action leads, then navigation, then Troubleshoot, in one list', () => {
+      notifications = [
+        {
+          id: 'err-both',
+          message: 'Sync failed',
+          type: 'error',
+          timestamp: Date.now(),
+          dismissed: false,
+          actions: [{ label: 'Runs', onClick: vi.fn() }],
+          metadata: { navigateTo: { project: 'demo' } },
+        },
+      ];
+      render(<NotificationContainer />);
+      const card = screen.getByTestId('toast-card');
+      expect(visibleActions(card)).toEqual(['Runs']);
+      expect(menuItems(card)).toEqual(['View', 'Troubleshoot']);
+    });
+
+    test('an error with nothing else offers Troubleshoot as its one link', () => {
+      notifications = [
+        {
+          id: 'err-alone',
+          message: 'Something failed',
+          type: 'error',
+          timestamp: Date.now(),
+          dismissed: false,
+        },
+      ];
+      render(<NotificationContainer />);
+      const card = screen.getByTestId('toast-card');
+      expect(visibleActions(card)).toEqual(['Troubleshoot']);
+      expect(card.querySelector('.toast-card__more')).toBeNull();
+    });
+
+    test('card-body activation still navigates', () => {
+      const onNavigate = vi.fn();
+      notifications = [
+        {
+          id: 'body-nav',
+          message: 'Build finished',
+          type: 'info',
+          timestamp: Date.now(),
+          dismissed: false,
+          onNavigate,
+        },
+      ];
+      render(<NotificationContainer />);
+      fireEvent.click(screen.getByText('Build finished'));
+      expect(onNavigate).toHaveBeenCalledOnce();
+    });
+  });
+
+  test('three toasts are two cards and one overflow row holding "{n} more · View all" and Dismiss all', () => {
+    notifications = ['a', 'b', 'c'].map((id) => ({
+      id,
+      message: `msg-${id}`,
+      type: 'info',
+      timestamp: Date.now(),
+      dismissed: false,
+    }));
+    render(<NotificationContainer />);
+    expect(screen.getAllByTestId('toast-card')).toHaveLength(2);
+    const row = screen.getByTestId('toast-overflow');
+    expect(row.textContent).toContain('1 more');
+    expect(row.textContent).toContain('View all');
+    expect(row.textContent).toContain('Dismiss all');
+    // One row, not two stacked boxes.
+    expect(
+      document.querySelectorAll('.notification-container__overflow'),
+    ).toHaveLength(1);
+    expect(
+      document.querySelector('.notification-container__dismiss-all'),
+    ).toBeNull();
   });
 
   test('shows a small readable set and links an explicit overflow count', () => {

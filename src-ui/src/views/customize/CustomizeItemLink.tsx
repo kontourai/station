@@ -33,7 +33,8 @@ export function CustomizeItemLink({
       label={item.label}
       current={current}
       attention={item.needsAttention}
-      count={item.count}
+      // "Providers 0" is noise beside "No providers added yet": a zero is not shown.
+      count={item.count ? item.count : null}
       accessory={
         pinned ? (
           <>

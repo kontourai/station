@@ -50,22 +50,14 @@ interface LocalUiSessionGateProps {
 }
 
 /**
- * The retry the resolution is currently making, in both of the gate's pending
- * treatments (#1639). Not a new surface: the wait already had a sentence and a
- * degraded alert, and this says which attempt they are waiting on.
- *
- * Renders nothing on the first attempt, so an ordinary resolution reads exactly
- * as it did. Only a real retry — a host that answered `unavailable` and is being
- * asked again — puts a sentence on screen.
+ * What the wait chip says: "Waiting · 10s", and after the host answered
+ * `unavailable` and is being asked again (#1639), "Try 2 of 3 · 10s". The
+ * attempt rides on the chip, so the screen keeps one line of words.
  */
-function RetryAttempt({ attempt }: { attempt: number }) {
-  if (attempt <= 1) return null;
-  return (
-    <p>
-      Station isn&rsquo;t ready. Trying again, attempt {attempt} of{' '}
-      {LOCAL_UI_SESSION_ATTEMPT_LIMIT}.
-    </p>
-  );
+function waitLabel(attempt: number): string {
+  return attempt <= 1
+    ? 'Waiting'
+    : `Try ${attempt} of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`;
 }
 
 /**
@@ -342,10 +334,12 @@ export function LocalUiSessionGate({
         <main aria-live="polite" className="local-ui-session-wait">
           <StartupHandoff recovery />
           <p role="alert">Station is taking longer than expected.</p>
-          <RetryAttempt attempt={identityAttempt} />
           <div className="local-ui-session-wait__actions">
             <StatusChip tone="neutral">
-              <ElapsedWait startedAt={accessStartedAt} />
+              <ElapsedWait
+                startedAt={accessStartedAt}
+                label={waitLabel(identityAttempt)}
+              />
             </StatusChip>
             <Button
               variant="secondary"
@@ -360,9 +354,11 @@ export function LocalUiSessionGate({
     return (
       <main aria-live="polite" className="local-ui-session-wait">
         <StartupScreen message="Checking this browser's Station access…" />
-        <RetryAttempt attempt={identityAttempt} />
         <StatusChip tone="neutral">
-          <ElapsedWait startedAt={accessStartedAt} />
+          <ElapsedWait
+            startedAt={accessStartedAt}
+            label={waitLabel(identityAttempt)}
+          />
         </StatusChip>
       </main>
     );

@@ -308,10 +308,6 @@
   font-weight: var(--st-w-medium);
 }
 
-.sidebar--collapsed .sidebar__project-row .sidebar__project-btn--active {
-  background: var(--st-selected);
-}
-
 .sidebar--collapsed .sidebar__project-btn {
   justify-content: center;
   padding: var(--k-space-2) 0;

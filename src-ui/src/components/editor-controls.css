@@ -74,7 +74,7 @@
   border: 1px solid var(--st-line-strong);
   border-radius: var(--st-radius-control);
   outline: none;
-  background: var(--st-surface);
+  background-color: var(--st-surface);
   color: var(--st-text);
   font-family: inherit;
   font-size: var(--st-body);
@@ -120,7 +120,7 @@
 .editor-select:disabled,
 .editor-textarea:disabled {
   cursor: not-allowed;
-  background: var(--bg-tertiary, var(--bg-secondary));
+  background-color: var(--bg-tertiary, var(--bg-secondary));
   opacity: 0.5;
 }
 
@@ -139,10 +139,9 @@
   font-size: var(--text-base);
 }
 
+/* The chevron and the end padding are the one select look (index.css). */
 .editor-select {
-  padding-right: 28px;
   cursor: pointer;
-  appearance: auto;
 }
 
 .editor-icon-row {

@@ -155,11 +155,11 @@ describe('LocalUiSessionGate bounded host retry (#1639)', () => {
     expect(
       screen.getByText("Checking this browser's Station access…"),
     ).toBeTruthy();
-    expect(screen.queryByText(/attempt/i)).toBeNull();
+    expect(screen.queryByText(/Try \d of/i)).toBeNull();
 
     expect(
       await screen.findByText(
-        new RegExp(`attempt 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
+        new RegExp(`Try 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
         undefined,
         { timeout: PAST_THE_LADDER_MS },
       ),
@@ -177,7 +177,7 @@ describe('LocalUiSessionGate bounded host retry (#1639)', () => {
     // The attempt sentence belongs to the wait, not to the page: it goes when
     // the wait it was explaining does.
     await screen.findByText('Protected application mounted');
-    expect(screen.queryByText(/attempt/i)).toBeNull();
+    expect(screen.queryByText(/Try \d of/i)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -262,7 +262,7 @@ describe('LocalUiSessionGate bounded host retry (#1639)', () => {
     await settleForLongerThanTheLadder();
     act(() => window.dispatchEvent(new Event('focus')));
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/attempt/i)).toBeNull();
+    expect(screen.queryByText(/Try \d of/i)).toBeNull();
   });
 
   test.each([200, 503])(
@@ -396,7 +396,7 @@ describe('LocalUiSessionGate bounded host retry (#1639)', () => {
       });
       expect(
         screen.getByText(
-          new RegExp(`attempt 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
+          new RegExp(`Try 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
         ),
       ).toBeTruthy();
       // Still inside the loading window: no claim that anything is wrong yet.
@@ -413,14 +413,24 @@ describe('LocalUiSessionGate bounded host retry (#1639)', () => {
         await vi.advanceTimersByTimeAsync(DEGRADED_QUERY_TIMEOUT_MS);
       });
 
-      // Both sentences, together: the wait is over its window AND the page says
-      // which attempt is still out. Neither replaces the other.
-      expect(screen.getByRole('alert').textContent).toContain(
-        'taking longer than expected',
+      // The wait is over its window AND the chip says which attempt is still
+      // out: one line of words, and the attempt rides on the chip.
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Station is taking longer than expected.',
+      );
+      // One line of words: no second sentence about the attempt.
+      expect(
+        document.querySelectorAll('main.local-ui-session-wait p'),
+      ).toHaveLength(1);
+      expect(
+        document.querySelector('.local-ui-session-wait .status-pill')
+          ?.textContent,
+      ).toMatch(
+        new RegExp(`^Try 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT} · \\d+s$`),
       );
       expect(
         screen.getByText(
-          new RegExp(`attempt 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
+          new RegExp(`Try 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
         ),
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -506,7 +516,7 @@ describe('LocalUiSessionGate bounded host retry (#1639)', () => {
 
     renderGate(<div>Protected application mounted</div>);
     await screen.findByText(
-      new RegExp(`attempt 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
+      new RegExp(`Try 2 of ${LOCAL_UI_SESSION_ATTEMPT_LIMIT}`, 'i'),
       undefined,
       { timeout: PAST_THE_LADDER_MS },
     );

@@ -1,5 +1,5 @@
 import { useAwsProfilesQuery } from '@kontourai/station-sdk';
-import { Fragment, useId, useMemo } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConnectionReadinessNotice } from '../../components/connections/ConnectionReadinessNotice';
 import { InfoTip } from '../../components/InfoTip';
@@ -217,6 +217,12 @@ export function ProviderConnectionForm({
 }) {
   const fieldId = useId();
   const addressReason = connectionAddressReason(form, isNew);
+  // The field is marked invalid (the danger outline) only for an error that
+  // blocks Save AND that the person has reached: after they typed in the field
+  // or left it. A blank address on a new connection, or a saved connection
+  // that is off, explains itself in words but is not painted red first.
+  const [addressTouched, setAddressTouched] = useState(false);
+  const addressInvalid = Boolean(addressReason?.blocksSave) && addressTouched;
   const nameId = `${fieldId}-name`;
   const serverUrlId = `${fieldId}-server-url`;
   const apiKeyId = `${fieldId}-api-key`;
@@ -629,13 +635,15 @@ export function ProviderConnectionForm({
               type="text"
               value={(form.config.baseUrl as string) ?? ''}
               placeholder="https://api.openai.com/v1"
-              aria-invalid={addressReason ? true : undefined}
+              aria-invalid={addressInvalid ? true : undefined}
               aria-describedby={
                 addressReason ? CONNECTION_ADDRESS_REQUIRED_ID : undefined
               }
-              onChange={(event) =>
-                onSetConfigField('baseUrl', event.target.value)
-              }
+              onBlur={() => setAddressTouched(true)}
+              onChange={(event) => {
+                setAddressTouched(true);
+                onSetConfigField('baseUrl', event.target.value);
+              }}
             />
             {addressReason && (
               <div id={CONNECTION_ADDRESS_REQUIRED_ID} className="editor-error">

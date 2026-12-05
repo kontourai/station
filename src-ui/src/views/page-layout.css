@@ -691,7 +691,9 @@
 .page__tabs {
   display: flex;
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: var(--k-space-1);
+  /* The one rule the current tab's underline sits on. */
+  border-bottom: 1px solid var(--st-line);
   margin-bottom: 1.5rem;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -702,36 +704,40 @@
   flex-shrink: 0;
 }
 
+/* A tab switches a view (VISUAL-SYSTEM §3, Tabs): an underline in the accent
+   under the current one, 13/500 muted and the text colour when current, no
+   fill and no box. The segmented control is for a value; a tab is for a view.
+   The rail's rows (`.section-nav--rail`) are NavRows, not tabs. */
 .page__tab {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   white-space: nowrap;
-  padding: 0.35rem 0.85rem;
-  border-radius: 5px;
-  border: 1px solid var(--border-primary);
+  /* The control height, and the 44px floor on a touch screen. */
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--st-text-muted);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 0.8rem;
-  font-weight: 500;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
   text-decoration: none;
-  /* Only the hover border eases. Fill and text colour switch in one frame:
-     fading them made a tab that just lost `--active` read as a second
-     selected tab (accent fill, dim text) for the length of the fade. */
-  transition: border-color var(--motion-fast) var(--ease-standard);
+  /* Colour switches in one frame: fading it made a tab that just lost
+     `--active` read as a second current tab for the length of the fade. */
 }
 
 .page__tab:hover {
-  border-color: var(--accent-primary);
-  color: var(--text-primary);
+  color: var(--st-text);
 }
 
-.page__tab--active {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: var(--text-on-accent);
+.page__tab--active,
+.page__tab--active:hover {
+  border-bottom-color: var(--st-accent);
+  color: var(--st-text);
 }
 
 /* archive#4463: `.page__tab` is
@@ -744,7 +750,9 @@
    character later; the gap belongs in CSS, on the element the layout bug
    actually affects. */
 .page__tab-count {
-  margin-left: 0.25rem;
+  margin-left: var(--k-space-1);
+  color: var(--st-text-faint);
+  font-size: var(--st-meta);
 }
 
 /* A `role="tabpanel"` wrapper that is otherwise invisible to layout — for a
@@ -777,7 +785,8 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--k-space-1);
+  border-bottom: 1px solid var(--st-line);
   margin-bottom: 1.5rem;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -910,6 +919,7 @@
     gap: 1px;
     margin-bottom: 0;
     padding-right: 0.75rem;
+    border-bottom: 0;
     border-right: 1px solid var(--border-primary);
     /* The rail's own scroll, so a nav taller than the window scrolls inside
        itself instead of pushing the page. `sticky` keeps it beside the
@@ -1008,31 +1018,13 @@
   gap: 0;
   margin-bottom: 0;
   overflow: visible;
-  border-bottom: 1px solid var(--k-line);
 }
 .page__tabs--fill .page__tab {
   justify-content: center;
   gap: var(--k-space-2);
-  min-height: var(--touch-target-min, 40px);
-  margin-bottom: -1px;
   padding: 0 var(--k-space-2);
   overflow: hidden;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--k-text-muted);
   text-overflow: ellipsis;
-}
-.page__tabs--fill .page__tab:hover {
-  border-color: transparent;
-  color: var(--k-text);
-}
-.page__tabs--fill .page__tab--active,
-.page__tabs--fill .page__tab--active:hover {
-  border-bottom-color: var(--k-action);
-  background: transparent;
-  color: var(--k-text);
 }
 .page__tabs--fill .page__tab-count {
   min-width: 20px;
@@ -1114,4 +1106,15 @@
    provider, Add engine). */
 .page-measure {
   max-inline-size: 44rem;
+}
+
+/* The one select look (index.css, `select` and `.editor-select`) is a drawn
+   chevron over `appearance: none`. Forced colours hand the control back to the
+   system: this file is a responsive primitive, so the capability query lives
+   here and not in the app-shell sheet. */
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]):not(.control--select) {
+    appearance: auto;
+    background-image: none;
+  }
 }

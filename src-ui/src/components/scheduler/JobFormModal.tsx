@@ -10,7 +10,9 @@ import {
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
 } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import '../Segmented.css';
 import { useAgentCatalogRead, useAgents } from '../../contexts/AgentsContext';
 import type { SchedulerProviderInfo } from '../../hooks/useScheduler';
 import {
@@ -624,7 +626,7 @@ export function JobFormModal({
         {!isEdit && providers.length > 1 && (
           <label className="schedule__field">
             <span className="schedule__field-label">Run with</span>
-            <select
+            <Select
               value={selectedProvider}
               onChange={(e) => setSelectedProvider(e.target.value)}
             >
@@ -633,7 +635,7 @@ export function JobFormModal({
                   {p.displayName}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         {/* A container, not a wrapping label: the error and hint below are
@@ -683,7 +685,7 @@ export function JobFormModal({
         {runIn !== 'project' && (targetsSupported || (isEdit && targeted)) && (
           <label className="schedule__field">
             <span className="schedule__field-label">Run in</span>
-            <select
+            <Select
               aria-label="Run in"
               value={runIn}
               onChange={(event) => {
@@ -702,7 +704,7 @@ export function JobFormModal({
               {(runInForJob(job) === 'file' || !isEdit) && (
                 <option value="file">Station engine, output file</option>
               )}
-            </select>
+            </Select>
             <span className="schedule__field-hint">
               {runIn === 'file'
                 ? 'Runs on Station’s engine and saves the output to a file.'
@@ -855,7 +857,7 @@ export function JobFormModal({
         {!targeted && (
           <label className="schedule__field">
             <span className="schedule__field-label">Monitor type</span>
-            <select
+            <Select
               value={form.monitorType}
               onChange={(event) =>
                 setForm((current) => {
@@ -880,7 +882,7 @@ export function JobFormModal({
             >
               <option value="none">None</option>
               <option value="github-pull-request">GitHub pull request</option>
-            </select>
+            </Select>
           </label>
         )}
         {!targeted && form.monitorType === 'github-pull-request' && (
@@ -945,7 +947,7 @@ export function JobFormModal({
             )}
           </span>
           <fieldset
-            className="schedule-mode-editor__tabs"
+            className="segmented schedule-mode-editor__tabs"
             aria-label="Schedule model"
           >
             {(
@@ -958,7 +960,7 @@ export function JobFormModal({
               <button
                 key={kind}
                 type="button"
-                className="schedule-mode-editor__tab"
+                className="segmented__option schedule-mode-editor__tab"
                 aria-pressed={form.scheduleKind === kind}
                 onClick={() =>
                   setForm((current) => ({
@@ -1002,7 +1004,7 @@ export function JobFormModal({
                   }))
                 }
               />
-              <select
+              <Select
                 aria-label="Interval unit"
                 value={form.everyUnit}
                 onChange={(event) =>
@@ -1016,7 +1018,7 @@ export function JobFormModal({
                 <option value="minutes">minutes</option>
                 <option value="hours">hours</option>
                 <option value="days">days</option>
-              </select>
+              </Select>
             </label>
           )}
           {form.scheduleKind === 'at' && (

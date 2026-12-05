@@ -1,3 +1,12 @@
+/* Inside a menu the access line is a menu label, not a heading: meta size,
+   muted, at the menu item's inset. */
+.tool-access-panel--compact {
+  display: block;
+  padding: var(--k-space-1) var(--k-space-2);
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+}
+
 .tool-access-panel {
   display: grid;
   gap: var(--k-space-3);

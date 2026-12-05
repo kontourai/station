@@ -12,10 +12,10 @@
   max-height: 90dvh;
   overflow-y: auto;
   padding: var(--space-5, 20px);
-  background: var(--bg-primary);
+  background: var(--st-overlay);
   color: var(--text-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg, 12px);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
 }
 .learning-source-body {
   overflow-wrap: anywhere;

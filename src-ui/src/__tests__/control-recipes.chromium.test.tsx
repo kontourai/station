@@ -30,6 +30,10 @@ const CSS = [
   '../components/Count.css',
   '../components/editor-controls.css',
   '../components/project-sidebar/ProjectSidebar.css',
+  '../components/ComposerChoice.css',
+  '../components/control-surfaces.css',
+  '../views/page-layout.css',
+  '../views/ScheduleView.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -54,6 +58,22 @@ const MARKUP = `
   <input class="editor-input" id="field" value="Audit Alpha" />
   <input class="editor-input" id="field-bad" value="Audit Alpha" aria-invalid="true" />
   <span id="danger" style="color: var(--st-danger)">danger</span>
+  <div class="page__tabs" id="tabs">
+    <button class="page__tab" id="tab-off">Skills</button>
+    <button class="page__tab page__tab--active" id="tab-on">Commands <span class="page__tab-count">3</span></button>
+  </div>
+  <select id="native"><option>One</option><option>Two</option></select>
+  <select class="editor-select" id="editor-select"><option>One</option></select>
+  <div class="composer-choices">
+    <button class="choice-trigger choice-trigger--chip composer-choice" id="chip-caption" aria-label="Agent: Claude Code"><span class="chat-input__chip-stack" aria-hidden="true"><span class="chat-input__chip-caption">Agent</span> <span class="composer-choice__value">Claude Code</span></span><svg class="choice-caret" width="14" height="14"></svg></button>
+  </div>
+  <div class="station-dialog" id="dialog">
+    <fieldset class="segmented schedule-mode-editor__tabs" id="sched">
+      <button class="segmented__option schedule-mode-editor__tab" aria-pressed="false" id="sched-off">Calendar</button>
+      <button class="segmented__option schedule-mode-editor__tab" aria-pressed="true" id="sched-on">Exact interval</button>
+      <button class="segmented__option schedule-mode-editor__tab" aria-pressed="false">One time</button>
+    </fieldset>
+  </div>
   <span id="accent" style="color: var(--st-accent)">accent</span>
   <span id="surface" style="color: var(--st-surface)">surface</span>
 </div>`;
@@ -154,7 +174,96 @@ describe.skipIf(!chromiumAvailable)(
       60_000,
     );
 
-    test('a touch screen keeps the 44px floor on a nav row, a menu item and the toast controls', async () => {
+    test.each(['light', 'dark'] as const)(
+      'a tab is an underline, a select is one look, a chip is one line, and the schedule control is lighter than its track in a dialog (%s)',
+      async (theme) => {
+        assertNoImportsSurvive(CSS);
+        const browser = await chromium.launch();
+        try {
+          const page = await (
+            await browser.newContext({ viewport: { width: 1000, height: 700 } })
+          ).newPage();
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}"><head><style>${CSS}</style></head><body>${MARKUP}</body></html>`,
+          );
+          const m = await page.evaluate(() => {
+            const get = (selector: string) =>
+              getComputedStyle(document.querySelector(selector) as Element);
+            const box = (selector: string) =>
+              (
+                document.querySelector(selector) as Element
+              ).getBoundingClientRect();
+            const lum = (rgb: string) => {
+              const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).map(Number);
+              const f = (c: number) => {
+                const v = (c ?? 0) / 255;
+                return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+              };
+              return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+            };
+            return {
+              accent: get('#accent').color,
+              tabOnBg: get('#tab-on').backgroundColor,
+              tabOnBorder: get('#tab-on').borderBottomColor,
+              tabOnBorderWidth: get('#tab-on').borderBottomWidth,
+              tabOffBorder: get('#tab-off').borderBottomColor,
+              tabOffBg: get('#tab-off').backgroundColor,
+              tabOnColor: get('#tab-on').color,
+              tabOffColor: get('#tab-off').color,
+              text: get('#text').color,
+              tabsBorder: get('#tabs').borderBottomWidth,
+              nativeAppearance: get('#native').appearance,
+              nativeHeight: box('#native').height,
+              nativeImage: get('#native').backgroundImage,
+              editorAppearance: get('#editor-select').appearance,
+              editorImage: get('#editor-select').backgroundImage,
+              chipHeight: box('#chip-caption').height,
+              captionWidth: box('#chip-caption .chat-input__chip-caption')
+                .width,
+              chipName: document
+                .querySelector('#chip-caption')
+                ?.getAttribute('aria-label'),
+              schedThumb: lum(get('#sched-on').backgroundColor),
+              schedTrack: lum(get('#sched').backgroundColor),
+              dialogBg: get('#dialog').backgroundColor,
+              controlH: Number.parseFloat(
+                getComputedStyle(document.documentElement).getPropertyValue(
+                  '--st-control-h',
+                ),
+              ),
+            };
+          });
+          // Tabs: no fill; the current one is an accent underline.
+          expect(m.tabOnBg).toBe('rgba(0, 0, 0, 0)');
+          expect(m.tabOffBg).toBe('rgba(0, 0, 0, 0)');
+          expect(m.tabOnBorderWidth).toBe('2px');
+          expect(m.tabOnBorder).toBe(m.accent);
+          expect(m.tabOffBorder).toBe('rgba(0, 0, 0, 0)');
+          expect(m.tabOnColor).toBe(m.text);
+          expect(m.tabOffColor).not.toBe(m.text);
+          expect(m.tabsBorder).toBe('1px');
+          // One select look: no OS chrome, a drawn chevron, the control height.
+          expect(m.nativeAppearance).toBe('none');
+          expect(m.nativeImage).toContain('url(');
+          expect(m.nativeHeight).toBe(m.controlH);
+          expect(m.editorAppearance).toBe('none');
+          expect(m.editorImage).toContain('url(');
+          // The picker chip is one line: 28px with a caption that is not drawn
+          // but stays in the name.
+          expect(m.chipHeight).toBe(28);
+          expect(m.captionWidth).toBe(1);
+          expect(m.chipName).toBe('Agent: Claude Code');
+          // The selected schedule mode is lighter than its track inside a dialog.
+          expect(m.schedThumb).toBeGreaterThan(m.schedTrack);
+          expect(m.dialogBg).not.toBe('rgba(0, 0, 0, 0)');
+        } finally {
+          await browser.close();
+        }
+      },
+      60_000,
+    );
+
+    test('a touch screen keeps the 44px floor on a nav row, a tab, a menu item, a select and the picker chip', async () => {
       assertNoImportsSurvive(CSS);
       const browser = await chromium.launch();
       try {
@@ -166,18 +275,30 @@ describe.skipIf(!chromiumAvailable)(
           })
         ).newPage();
         await page.setContent(
-          `<!doctype html><html data-theme="light"><head><meta name="viewport" content="width=device-width"><style>${CSS}</style></head><body>${MARKUP}</body></html>`,
+          `<!doctype html><html data-theme="light"><head><meta name="viewport" content="width=device-width"><style>${CSS}</style></head><body>${MARKUP}<div class="menu-surface"><button class="menu-row" id="menu-item">Rename</button></div></body></html>`,
         );
-        const heights = await page.evaluate(() => ({
-          nav: (
-            document.querySelector('#nav-plain') as Element
-          ).getBoundingClientRect().height,
-          floor: getComputedStyle(document.documentElement)
-            .getPropertyValue('--touch-target-min')
-            .trim(),
-        }));
-        expect(heights.floor).toBe('44px');
-        expect(heights.nav).toBe(44);
+        const m = await page.evaluate(() => {
+          const h = (selector: string) =>
+            (
+              document.querySelector(selector) as Element
+            ).getBoundingClientRect().height;
+          return {
+            floor: getComputedStyle(document.documentElement)
+              .getPropertyValue('--touch-target-min')
+              .trim(),
+            nav: h('#nav-plain'),
+            tab: h('#tab-off'),
+            menuItem: h('#menu-item'),
+            select: h('#native'),
+            chip: h('#chip-caption'),
+          };
+        });
+        expect(m.floor).toBe('44px');
+        expect(m.nav).toBe(44);
+        expect(m.tab).toBeGreaterThanOrEqual(44);
+        expect(m.menuItem).toBeGreaterThanOrEqual(44);
+        expect(m.select).toBeGreaterThanOrEqual(44);
+        expect(m.chip).toBeGreaterThanOrEqual(44);
       } finally {
         await browser.close();
       }

@@ -1187,9 +1187,9 @@
 .agent-actions-panel {
   --agent-actions-panel-width: 240px;
   width: min(var(--agent-actions-panel-width), calc(100vw - 24px));
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg, 12px);
-  background: var(--bg-primary);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
   box-shadow: var(--st-elev-2);
   color: var(--text-primary);
   overflow: hidden;

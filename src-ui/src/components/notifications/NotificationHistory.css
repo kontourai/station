@@ -26,9 +26,9 @@
   flex-direction: column;
   margin-top: var(--k-space-2);
   overflow: hidden;
-  border: 1px solid var(--k-line);
+  border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
-  background: var(--k-panel);
+  background: var(--st-overlay);
   box-shadow: var(--st-elev-2);
   color: var(--k-text);
   font-family: var(--k-font-ui);

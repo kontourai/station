@@ -245,6 +245,10 @@ describe('LocalUiSessionGate degraded access check', () => {
       // gutter (N3): not bare text running to the screen edge.
       const wait = document.querySelector('main.local-ui-session-wait');
       expect(wait).not.toBeNull();
+      expect(wait?.querySelectorAll('p')).toHaveLength(1);
+      expect(wait?.querySelector('.status-pill')?.textContent).toMatch(
+        /^Waiting · \d+s$/,
+      );
       const actions = wait?.querySelector('.local-ui-session-wait__actions');
       expect(
         actions?.querySelector('.status-pill .elapsed-wait'),

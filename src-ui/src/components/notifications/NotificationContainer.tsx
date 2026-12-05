@@ -37,7 +37,6 @@ import {
   OPEN_APPROVAL_QUEUE_EVENT,
   subscribeApprovalClaims,
 } from '../status/approvalReveal';
-import { TroubleshootAction } from '../troubleshoot/TroubleshootAction';
 import './NotificationContainer.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { selectToastStackItems } from './toast-stack-layout';
@@ -161,22 +160,18 @@ function ToastCard({
   // than at each of the call sites that raise one. Not when the toast already
   // has two actions (#3045), and not on the flow's own failure toasts, or
   // troubleshooting would offer itself.
-  // A transient toast offers one link action; an approval or pairing card in
-  // the queue keeps its decision buttons.
+  // A transient toast offers ONE visible link action: the explicit actions,
+  // then navigation (Open chat, View), then Troubleshoot, in that order, and
+  // every one after the first goes in the card's menu. An approval or pairing
+  // card in the queue keeps its decision buttons.
   const linkOnly = !isApproval && !isPairing;
   const ownActions = notification.actions ?? [];
-  const linkIndex = linkOnly
-    ? ownActions.findIndex((action) => !action.inMenu)
-    : -1;
   const canTroubleshoot =
     notification.type === 'error' &&
-    !notification.dedupeKey?.startsWith('troubleshoot-');
-  // When the toast has its own link action, Troubleshoot moves to the menu
-  // rather than being a second link.
-  const troubleshootInMenu =
-    canTroubleshoot && linkOnly && linkIndex >= 0 && ownActions.length < 2;
-  const troubleshootable =
-    canTroubleshoot && !troubleshootInMenu && ownActions.length < 1;
+    !notification.dedupeKey?.startsWith('troubleshoot-') &&
+    // A toast that already has two actions of its own does not get a third
+    // (#3045).
+    ownActions.length < 2;
   // One handler for a labelled button and a menu item, so the two cannot
   // answer differently.
   const runToastAction = (index: number) => {
@@ -188,18 +183,78 @@ function ToastCard({
       dismissToast(notification.id);
     } else toastStore.runAction(notification.id, index);
   };
-  const menuActions: OverflowAction[] = ownActions.flatMap((action, index) =>
-    action.inMenu || (linkOnly && index !== linkIndex)
-      ? [
-          {
-            key: `${action.label}-${index}`,
-            label: action.label,
-            disabled: notification.pendingAction !== undefined,
-            onSelect: () => runToastAction(index),
-          },
-        ]
-      : [],
-  );
+  const navigate = () => {
+    if (!toastStore.isCurrentScope(notification.stationScope)) return;
+    if (notification.onNavigate) {
+      notification.onNavigate();
+      dismissToast(notification.id);
+    } else if (notification.metadata?.navigateTo != null)
+      handleNavigateTo(notification.metadata, notification.id);
+  };
+  type ToastItem = {
+    key: string;
+    label: string;
+    inMenu: boolean;
+    index?: number;
+    run: () => void;
+  };
+  const items: ToastItem[] = [];
+  if (linkOnly) {
+    ownActions.forEach((action, index) => {
+      items.push({
+        key: `${action.label}-${index}`,
+        label: action.label,
+        inMenu: Boolean(action.inMenu),
+        index,
+        run: () => runToastAction(index),
+      });
+    });
+    if (notification.onNavigate && ownActions.length === 0)
+      items.push({
+        key: 'open-chat',
+        label: 'Open chat',
+        inMenu: false,
+        run: navigate,
+      });
+    if (notification.metadata?.navigateTo != null)
+      items.push({ key: 'view', label: 'View', inMenu: false, run: navigate });
+    if (canTroubleshoot)
+      items.push({
+        key: 'troubleshoot',
+        label: 'Troubleshoot',
+        inMenu: false,
+        run: () => {
+          requestTroubleshoot({ message: notification.message });
+          dismissToast(notification.id);
+        },
+      });
+  }
+  const firstVisible = items.findIndex((item) => !item.inMenu);
+  const menuActions: OverflowAction[] = linkOnly
+    ? items.flatMap((item, position) =>
+        item.inMenu || position !== firstVisible
+          ? [
+              {
+                key: item.key,
+                label: item.label,
+                disabled: notification.pendingAction !== undefined,
+                onSelect: item.run,
+              },
+            ]
+          : [],
+      )
+    : ownActions.flatMap((action, index) =>
+        action.inMenu
+          ? [
+              {
+                key: `${action.label}-${index}`,
+                label: action.label,
+                disabled: notification.pendingAction !== undefined,
+                onSelect: () => runToastAction(index),
+              },
+            ]
+          : [],
+      );
   // Severity is the icon, in the tone's colour; there is no word before the
   // message. The icon is named for assistive technology.
   const toneIcon =
@@ -216,15 +271,6 @@ function ToastCard({
         <WarningGlyph />
       </span>
     ) : null;
-  if (troubleshootInMenu)
-    menuActions.push({
-      key: 'troubleshoot',
-      label: 'Troubleshoot',
-      onSelect: () => {
-        requestTroubleshoot({ message: notification.message });
-        dismissToast(notification.id);
-      },
-    });
   const message = notification.message.trim();
   const firstLine = message.split(/\r?\n/, 1)[0] ?? message;
   const headline =
@@ -387,18 +433,52 @@ function ToastCard({
         </button>
       </div>
 
-      {((notification.actions && notification.actions.length > 0) ||
-        troubleshootable ||
-        troubleshootInMenu) && (
+      {linkOnly && items.length > 0 && (
+        <div className="toast-card__actions">
+          {firstVisible >= 0 && (
+            <Button
+              variant="ghost"
+              tone="link"
+              size="sm"
+              className="toast-card__action toast-card__action--link"
+              disabled={notification.pendingAction !== undefined}
+              aria-busy={
+                (items[firstVisible]?.index !== undefined &&
+                  notification.pendingAction === items[firstVisible]?.index) ||
+                undefined
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                items[firstVisible]?.run();
+              }}
+            >
+              {items[firstVisible]?.index !== undefined &&
+              notification.pendingAction === items[firstVisible]?.index
+                ? 'Working…'
+                : items[firstVisible]?.label}
+            </Button>
+          )}
+          {menuActions.length > 0 && (
+            <ActionOverflowMenu
+              closeWhen={queueKey}
+              onOpenChange={onMenuOpenChange}
+              label={notification.actionsMenuLabel ?? 'More actions'}
+              actions={menuActions}
+              triggerClassName="action-overflow__trigger toast-card__more"
+            />
+          )}
+        </div>
+      )}
+
+      {!linkOnly && notification.actions && notification.actions.length > 0 && (
         <div className="toast-card__actions">
           {ownActions.map((action, index) =>
-            action.inMenu || (linkOnly && index !== linkIndex) ? null : (
+            action.inMenu ? null : (
               <Button
                 key={`${action.label}-${index}`}
-                variant={linkOnly ? 'ghost' : action.variant || 'secondary'}
-                tone={linkOnly ? 'link' : undefined}
+                variant={action.variant || 'secondary'}
                 size="sm"
-                className={`toast-card__action toast-card__action--${linkOnly ? 'link' : action.variant || 'secondary'}`}
+                className={`toast-card__action toast-card__action--${action.variant || 'secondary'}`}
                 disabled={notification.pendingAction !== undefined}
                 aria-busy={notification.pendingAction === index || undefined}
                 onClick={(event) => {
@@ -420,15 +500,6 @@ function ToastCard({
               actions={menuActions}
             />
           )}
-          {troubleshootable && (
-            <TroubleshootAction
-              variant="ghost"
-              size="sm"
-              className="toast-card__action toast-card__action--link"
-              request={{ message: notification.message }}
-              onRequested={() => dismissToast(notification.id)}
-            />
-          )}
         </div>
       )}
 
@@ -437,26 +508,6 @@ function ToastCard({
           {notification.actionError}
         </p>
       )}
-
-      {notification.onNavigate &&
-        !notification.actions?.length &&
-        !isPairing && (
-          <div className="toast-card__actions">
-            <button
-              type="button"
-              className="toast-card__action toast-card__action--primary"
-              onClick={(event) => {
-                event.stopPropagation();
-                if (!toastStore.isCurrentScope(notification.stationScope))
-                  return;
-                notification.onNavigate?.();
-                dismissToast(notification.id);
-              }}
-            >
-              Open chat
-            </button>
-          </div>
-        )}
 
       {isPairing && !notification.actions && (
         <div className="toast-card__actions">
@@ -487,24 +538,21 @@ function ToastCard({
         </div>
       )}
 
-      {notification.metadata?.navigateTo != null &&
-        !isPairing &&
-        !(linkOnly && linkIndex >= 0) && (
-          <div className="toast-card__actions">
-            <button
-              type="button"
-              className="toast-card__action toast-card__action--primary"
-              onClick={(event) => {
-                event.stopPropagation();
-                if (!toastStore.isCurrentScope(notification.stationScope))
-                  return;
-                handleNavigateTo(notification.metadata!, notification.id);
-              }}
-            >
-              View
-            </button>
-          </div>
-        )}
+      {!linkOnly && notification.metadata?.navigateTo != null && !isPairing && (
+        <div className="toast-card__actions">
+          <button
+            type="button"
+            className="toast-card__action toast-card__action--primary"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (!toastStore.isCurrentScope(notification.stationScope)) return;
+              handleNavigateTo(notification.metadata!, notification.id);
+            }}
+          >
+            View
+          </button>
+        </div>
+      )}
     </article>
   );
 }
@@ -822,32 +870,39 @@ export function NotificationContainer() {
         </div>
       )}
 
-      {transientNotifications.length >= 3 && (
-        <button
-          type="button"
-          className="notification-container__dismiss-all"
-          onClick={() => {
-            for (const notification of transientNotifications) {
-              dismissToast(notification.id);
-            }
-          }}
-        >
-          Dismiss notifications ({transientNotifications.length})
-        </button>
-      )}
-
       {transientNotifications.length > stackedTransients.length && (
-        <button
-          type="button"
+        <div
           className="notification-container__overflow"
-          onClick={() => navigate('/notifications')}
+          data-testid="toast-overflow"
         >
-          {transientNotifications.length - stackedTransients.length} more{' '}
-          {transientNotifications.length - stackedTransients.length === 1
-            ? 'notification'
-            : 'notifications'}{' '}
-          · View all
-        </button>
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            onClick={() => navigate('/notifications')}
+          >
+            {transientNotifications.length - stackedTransients.length} more{' '}
+            <span className="sr-only">
+              {transientNotifications.length - stackedTransients.length === 1
+                ? 'notification'
+                : 'notifications'}{' '}
+            </span>
+            · View all
+          </Button>
+          {transientNotifications.length >= 3 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                for (const notification of transientNotifications) {
+                  dismissToast(notification.id);
+                }
+              }}
+            >
+              Dismiss all
+            </Button>
+          )}
+        </div>
       )}
 
       {renderedToasts.length > 0 && (

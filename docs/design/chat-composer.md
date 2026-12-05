@@ -1339,6 +1339,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   apply to new interactive chats; saving a future default is explicit.
 - New-chat and running-chat selectors use `ComposerChoice` for the caption,
   value, optional Agent icon, and chevron; picker behavior stays with each caller.
+  In the tool row a chip is one 28px line (44px on touch): the caption is in the
+  accessible name and is not drawn.
   Agent, Model, and approval mode share control geometry and chevrons. Values size
   naturally and truncate with an ellipsis before the chevron, never under it;
   Model does not stretch into unused space. Both composers share the horizontal

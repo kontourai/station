@@ -235,6 +235,28 @@ describe('component and style policy', () => {
         [],
       );
   });
+  it('flags a callout whose action is a primary button or holds a second control, and not one link', () => {
+    const file = 'src-ui/src/views/Panel.tsx';
+    expect(
+      inspectComponentStyle(
+        file,
+        '<PageCallout calloutId="a" action={<><Button variant="primary">Open</Button><InlineLink to="/x">More</InlineLink></>} />',
+      ),
+    ).toEqual([{ kind: 'callout-action', key: 'PageCallout' }]);
+    expect(
+      inspectComponentStyle(
+        file,
+        '<PageCallout calloutId="a" action={<Button variant="primary">Start</Button>} />',
+      ),
+    ).toEqual([{ kind: 'callout-action', key: 'PageCallout' }]);
+    for (const source of [
+      '<PageCallout calloutId="a" action={<Button variant="ghost" tone="link">Open</Button>} />',
+      '<PageCallout calloutId="a" action={<InlineLink to="/x">Open</InlineLink>} />',
+      '<PageCallout calloutId="a">Nothing to do.</PageCallout>',
+      '<Panel action={<><Button variant="primary">A</Button><Button>B</Button></>} />',
+    ])
+      expect(inspectComponentStyle(file, source)).toEqual([]);
+  });
   it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
     const file = 'src-ui/src/views/Panel.tsx';
     expect(

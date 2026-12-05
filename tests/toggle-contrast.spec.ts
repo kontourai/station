@@ -67,7 +67,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toggle } from './src-ui/src/components/Toggle';
 import { SettingsToggle } from './src-ui/src/views/settings/feature-toggle';
 import { PageRow } from './src-ui/src/components/PageRow';
-import { BrowserAgentSettingsPanel } from './src-ui/src/workspace-panes/browser-pane/BrowserAgentSettingsPanel';
+import { BrowserAgentSettingsPanel } from './src-ui/src/views/settings/BrowserAgentSettingsPanel';
 
 function Row({ label, initial, size }) {
   const [checked, setChecked] = useState(initial);

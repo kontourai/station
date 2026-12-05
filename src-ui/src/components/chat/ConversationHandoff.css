@@ -23,9 +23,9 @@
   max-height: min(640px, calc(100dvh - 32px));
   overflow: auto;
   padding: var(--k-space-4);
-  border: var(--k-border-thin, 1px) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
   color: var(--k-text);
 }
 .conversation-handoff-dialog__header,
