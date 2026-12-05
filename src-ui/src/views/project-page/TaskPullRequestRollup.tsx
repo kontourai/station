@@ -5,9 +5,9 @@ import {
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import type { TaskPullRequestFactsEntry } from '@kontourai/station-contracts/task-lane';
-import { StatusBadge } from '@kontourai/ui/react';
 import { Button } from '../../components/Button';
 import { RowMenu } from '../../components/notifications/RowMenu';
+import { StatusChip } from '../../components/StatusChip';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 
@@ -156,10 +156,9 @@ export function ProjectPullRequestRollup({
   if (!requests.length) return null;
   const counts = tally(requests);
   return (
-    <StatusBadge
-      tone={tone(counts)}
-      status={rollupLabel(counts, requests.length)}
-    />
+    <StatusChip tone={tone(counts)}>
+      {rollupLabel(counts, requests.length)}
+    </StatusChip>
   );
 }
 
@@ -188,7 +187,7 @@ export function TaskPullRequestRollup({
     );
     if (!result?.ok) toastStore.show('This pull request can’t be opened here.');
   };
-  const label = <StatusBadge tone={tone(counts)} status={text} />;
+  const label = <StatusChip tone={tone(counts)}>{text}</StatusChip>;
   return requests.length === 1 ? (
     <Button variant="ghost" size="sm" onClick={() => open(requests[0]!)}>
       {label}

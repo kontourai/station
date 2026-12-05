@@ -24,6 +24,7 @@ import {
   bundledAvailabilityNote,
   isBundledDistribution,
 } from './distribution-info.js';
+import { ENVIRONMENT_ACCESS_ACTIONS } from './environment-access-actions.js';
 
 interface VerbSpec {
   /** One line in the top-level summary. */
@@ -453,10 +454,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
       'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
-      'station environment access request --api-base=<url> [--station=<name>] [--device-name=<name>] [--timeout=<seconds>] [--force]',
-      'station environment access list [--api-base=<loopback-url>|--station=<name>]',
-      'station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]',
-      'station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]',
+      ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]',

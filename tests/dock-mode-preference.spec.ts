@@ -254,9 +254,11 @@ test.describe('Dock Mode Preference', () => {
 
   // The current inbox toggle contract unmounts the panel when closed and
   // restores the same landmark when reopened from the tab bar.
-  test('bottom-mode inbox toggle unmounts the panel and opens it again', async ({
+  test('bottom-mode inbox collapses without widening and opens again', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/?dock=open');
     await settleDock(page);
     // The bar's inbox toggle is a pressed/unpressed button named for what
@@ -272,14 +274,55 @@ test.describe('Dock Mode Preference', () => {
     await expect(hide).toHaveAttribute('aria-pressed', 'true');
     const landmark = page.getByRole('complementary', { name: 'Chats' });
     await expect(landmark).toHaveCount(1);
-    const openBox = await landmark.boundingBox();
-    expect(openBox!.width).toBeGreaterThanOrEqual(240);
-    expect(openBox!.width).toBeLessThanOrEqual(360);
+    const openWidth = await landmark.evaluate(
+      (element) => element.getBoundingClientRect().width,
+    );
+    expect(openWidth).toBeGreaterThanOrEqual(240);
+    expect(openWidth).toBeLessThanOrEqual(360);
+    const collapse = await hide.evaluateHandle(
+      (toggle, width) => ({
+        widths: new Promise<{ first?: number; intermediate?: number }>(
+          (resolve) => {
+            const observer = new MutationObserver(() => {
+              if (toggle.getAttribute('aria-pressed') !== 'false') return;
+              observer.disconnect();
+              const panel = document.querySelector('aside[aria-label="Chats"]');
+              if (!panel) return resolve({});
+              const first = panel.getBoundingClientRect().width;
+              const sample = () => {
+                if (!panel.isConnected) return resolve({ first });
+                const intermediate = panel.getBoundingClientRect().width;
+                if (intermediate > 1 && intermediate < width - 1)
+                  return resolve({ first, intermediate });
+                requestAnimationFrame(sample);
+              };
+              requestAnimationFrame(sample);
+            });
+            observer.observe(toggle, {
+              attributes: true,
+              attributeFilter: ['aria-pressed'],
+            });
+          },
+        ),
+      }),
+      openWidth,
+    );
     // Exiting makes the landmark inert before the DOM node is detached.
     const panel = page.locator('aside[aria-label="Chats"]');
     await hide.click();
-    await expect(panel).toHaveCount(0);
     await expect(show).toHaveAttribute('aria-pressed', 'false');
+    const { first, intermediate } = await collapse.evaluate(
+      ({ widths }) => widths,
+    );
+    expect(first, 'Inbox starts closing from its open width').toBeCloseTo(
+      openWidth,
+      0,
+    );
+    expect(
+      intermediate,
+      'Inbox visibly collapses before detaching',
+    ).toBeDefined();
+    await expect(panel).toHaveCount(0);
     const reopen = await show.evaluateHandle((toggle) => ({
       committed: new Promise<boolean>((resolve) => {
         const observer = new MutationObserver(() => {

@@ -23,7 +23,6 @@ import {
   turnInterruptedContinueClientTurnId,
   turnInterruptedContinuePrompt,
 } from '@kontourai/station-shared/runtime-event-projection';
-import { StatusBadge } from '@kontourai/ui/react';
 import React, {
   type RefObject,
   useCallback,
@@ -160,6 +159,7 @@ import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
 import { ConversationComposer } from './ConversationComposer';
@@ -3083,10 +3083,9 @@ function LiveConversationBody({
             margin: '0 var(--k-space-3) var(--k-space-2)',
           }}
         >
-          <StatusBadge
-            status="Waiting for another engine to start"
-            tone="caution"
-          />
+          <StatusChip tone="caution">
+            Waiting for another engine to start
+          </StatusChip>
         </div>
       )}
       {turnProgressSilence &&

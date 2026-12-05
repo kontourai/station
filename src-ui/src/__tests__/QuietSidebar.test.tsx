@@ -438,13 +438,20 @@ describe('the quiet sidebar', () => {
     renderSidebar();
     await settingsRow();
     await screen.findByRole('button', { name: 'Automations' });
-    expect(currentRows()).toEqual([]);
+    // The project's own row is the one current destination; no quiet row is.
+    const projectRow = screen.getByText('Notes API').closest('button')!;
     expect(
-      screen
-        .getByText('Notes API')
-        .closest('button')!
-        .classList.contains('sidebar__project-btn--active'),
-    ).toBe(true);
+      currentRows().filter(
+        (_, index) =>
+          document.querySelectorAll('#mobile-navigation [aria-current="page"]')[
+            index
+          ] !== projectRow,
+      ),
+    ).toEqual([]);
+    expect(projectRow.getAttribute('aria-current')).toBe('page');
+    expect(projectRow.classList.contains('sidebar__project-btn--active')).toBe(
+      true,
+    );
   });
 
   test('Home is the current row at / and reveals Home', async () => {

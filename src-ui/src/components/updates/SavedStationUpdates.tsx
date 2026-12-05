@@ -1,5 +1,4 @@
 import { useConnections } from '@kontourai/station-connect';
-import { Badge } from '@kontourai/ui/react';
 import { useRef, useState } from 'react';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useStationProbes } from '../../hooks/useStationProbes';
@@ -17,6 +16,7 @@ import { Button } from '../Button';
 import { PageRow } from '../PageRow';
 import { ErrorState } from '../state';
 import '../../views/page-layout.css';
+import { StatusChip } from '../StatusChip';
 
 export function SavedStationUpdates({
   onSwitched,
@@ -113,7 +113,7 @@ export function SavedStationUpdates({
             <li key={station.id}>
               <PageRow
                 label={builtIn ? 'Built-in server' : station.name}
-                status={<Badge value={availability} tone="neutral" />}
+                status={<StatusChip tone="neutral">{availability}</StatusChip>}
                 statusPlacement="label"
                 description={
                   version ? (

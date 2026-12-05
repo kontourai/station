@@ -389,12 +389,18 @@ export function findProjectSlugConflict(
   };
 }
 
-/** The sentence both halves render for {@link findProjectSlugConflict}. */
+/**
+ * The sentence both halves render for {@link findProjectSlugConflict}: it names
+ * the project, never its slug. The free slug rides in the conflict itself, for
+ * a client that offers it as a name. The conflict stays a parameter so a caller
+ * written against the earlier signature still compiles; the sentence no longer
+ * reads it.
+ */
 export function describeProjectSlugConflict(
   name: string,
-  conflict: ProjectSlugConflict,
+  _conflict?: ProjectSlugConflict,
 ): string {
-  return `A project called '${name}' already exists. The slug '${conflict.suggestedSlug}' is available.`;
+  return `A project called '${name}' already exists.`;
 }
 
 /**

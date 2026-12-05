@@ -1941,8 +1941,10 @@ during that window also cancels it. A failed run represents its related
 failure notification, so Mark done on the page clears both.
 
 In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions. Use **⋯** to find **Snooze** and **Dismiss**
-where available. Snooze uses the same time choices as Chats and is available
+is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+row collapses in place to "Marked done" with an **Undo** button, and the same
+notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
+**⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available
 with the Attention snooze preview. On phones, drag the panel's handle to resize
 it; with the Swipe actions preview, swipe a row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal

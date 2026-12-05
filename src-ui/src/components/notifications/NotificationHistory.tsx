@@ -1,4 +1,5 @@
 import {
+  type AttentionItem,
   LIVE_NOTIFICATION_STATUSES,
   useAttentionQuery,
   useDismissNotificationMutation,
@@ -29,10 +30,19 @@ import {
 } from '../../utils/attention';
 import { sortNotifications } from '../../utils/notifications';
 import { AttentionHistoryItem } from '../attention/AttentionHistoryItem';
+import {
+  attentionDoneKey,
+  offerAttentionMarkedDone,
+} from '../attention/markAttentionDone';
 import { Button } from '../Button';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
+import {
+  undoPendingAction,
+  usePendingUndoPhases,
+} from '../undo/undoable-actions';
 import { DecisionError } from './DecisionError';
+import { failedTurnPairs } from './failed-turn-pairs';
 import { useInboxContext } from './inboxContext';
 import { NotificationHistoryItem } from './NotificationHistoryItem';
 import {
@@ -116,6 +126,27 @@ export function NotificationHistory({
   }, [scope]);
 
   const actionMutation = useNotificationActionMutation();
+  // Mark done is the Notifications page's: held behind an Undo, and it takes
+  // the failed run's notification with its row.
+  const failedPairs = useMemo(
+    () => failedTurnPairs(attention?.items ?? [], notifications),
+    [attention?.items, notifications],
+  );
+  const markAttentionDone = (item: AttentionItem) => {
+    const base = apiBase;
+    offerAttentionMarkedDone({
+      item,
+      pairedIds: failedPairs.get(item.id) ?? [],
+      apiBase: base,
+      isCurrent: () => currentScope.current === scope,
+      refresh: () => Promise.all([refetchAttention(), refetchNotifications()]),
+    });
+    // The bell stays open: the row collapses in place into "Marked done · Undo"
+    // (below), so triaging the list goes on. The notice sits below the bell's
+    // own layer and may be covered, which is why the row carries its own Undo
+    // onto the same entry.
+    holdFocus();
+  };
   // archive#1780: the row the attention projection correctly dropped lands
   // in "Recent activity" below. It is annotated here, never filtered again.
   const answerabilityFor = useNotificationAnswerability();
@@ -167,14 +198,21 @@ export function NotificationHistory({
       item.kind !== 'approval' ||
       dismissals[item.source.notificationId] !== 'saved',
   );
+  // A row marked done whose write still waits behind its Undo stays where it
+  // is, collapsed to "Marked done · Undo", so the list does not jump under the
+  // person. It no longer counts as needing attention, as on the page.
+  const markingDone = usePendingUndoPhases();
+  const isMarkedDone = (item: AttentionItem) =>
+    markingDone.has(attentionDoneKey(item.id));
   const attentionItems = pendingItems.slice(0, SECTION_ROW_LIMIT);
-  const pendingTotal =
-    (attention?.pendingCount ?? 0) -
-    (observedPending.length - pendingItems.length);
+  const markedDoneTotal = pendingItems.filter(isMarkedDone).length;
+  const pendingTotal = (attention?.pendingCount ?? 0) - markedDoneTotal;
+  const pendingVisible =
+    attentionItems.length - attentionItems.filter(isMarkedDone).length;
   const attentionCount = attentionCountLabel({
-    narrowed: attentionItems.length !== pendingTotal,
+    narrowed: pendingVisible !== pendingTotal,
     pendingTotal,
-    pendingVisible: attentionItems.length,
+    pendingVisible,
   });
 
   /**
@@ -357,40 +395,59 @@ export function NotificationHistory({
         /* empty-state action: notifications require no user setup */
         <Empty variant="compact" label="Nothing needs you right now" />
       ) : (
-        attentionItems.map(
-          (item) =>
-            (item.kind === 'approval' &&
-              dismissalFor(item.source.notificationId)) || (
-              <AttentionHistoryItem
+        attentionItems.map((item) => {
+          const phase = markingDone.get(attentionDoneKey(item.id));
+          if (phase)
+            return (
+              <DismissedRow
                 key={item.id}
-                item={item}
-                isPending={actionMutation.isPending}
-                isDismissPending={false}
-                onAction={act}
-                onClose={onClose}
-                onDismiss={dismiss}
-                onManagementStart={holdFocus}
-                context={contextFor.forAttention(item)}
-                menuItems={
-                  snooze.enabled
-                    ? snoozeMenuItems(
-                        (until) => snooze.attention(item, until),
-                        snooze.pending,
-                      )
-                    : undefined
-                }
-                feedback={
-                  item.kind === 'approval'
-                    ? feedbackFor(item.source.notificationId)
+                id={item.id}
+                activity={false}
+                held
+                onUndo={
+                  phase === 'pending'
+                    ? () => {
+                        holdFocus();
+                        undoPendingAction(attentionDoneKey(item.id));
+                      }
                     : undefined
                 }
               />
-            ),
-        )
+            );
+          return (
+            <AttentionHistoryItem
+              key={item.id}
+              item={item}
+              isPending={actionMutation.isPending}
+              isDismissPending={false}
+              onAction={act}
+              onClose={onClose}
+              // An approval's Mark done is the same held, undoable write as
+              // every other row's, not a timer of the bell's own.
+              onDismiss={() => markAttentionDone(item)}
+              onMarkDone={markAttentionDone}
+              onManagementStart={holdFocus}
+              context={contextFor.forAttention(item)}
+              menuItems={
+                snooze.enabled
+                  ? snoozeMenuItems(
+                      (until) => snooze.attention(item, until),
+                      snooze.pending,
+                    )
+                  : undefined
+              }
+              feedback={
+                item.kind === 'approval'
+                  ? feedbackFor(item.source.notificationId)
+                  : undefined
+              }
+            />
+          );
+        })
       )}
       {/* archive#3222: the moment the row budget bites, say so — the reader
           arrived from the bell badge, which counts the whole pending set. */}
-      {attentionItems.length !== pendingTotal && attentionCount && (
+      {pendingVisible !== pendingTotal && attentionCount && (
         <p className="notification-history__more" role="status">
           Showing {attentionCount}.{' '}
           <button
@@ -582,10 +639,13 @@ function useClickOutside(
 function DismissedRow({
   id,
   activity,
+  held = false,
   onUndo,
 }: {
   id: string;
   activity: boolean;
+  /** Held behind the shared notice's window rather than the bell's own timer. */
+  held?: boolean;
   onUndo?: () => void;
 }) {
   const message = activity
@@ -597,7 +657,7 @@ function DismissedRow({
       : 'Marking done…';
   return (
     <div
-      className="notification-history__dismissed"
+      className={`notification-history__dismissed${held ? ' notification-history__dismissed--held' : ''}`}
       role="status"
       data-dismissal-id={id}
     >

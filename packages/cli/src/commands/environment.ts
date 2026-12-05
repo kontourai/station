@@ -31,6 +31,10 @@ import {
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
 import {
+  ENVIRONMENT_ACCESS_ACTIONS,
+  environmentAccessRoute,
+} from '../environment-access-actions.js';
+import {
   activeLocalStationPath,
   readActiveLocalStation,
 } from './active-local-station.js';
@@ -248,15 +252,7 @@ const USAGE = `Usage:
   station environment credential show
   station environment credential rotate [--force]
   station environment reset [--force]
-  station environment access list [--api-base=<loopback-url>|--station=<name>]
-  station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
-  station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
-  station environment access devices [--json] [--api-base=<url>|--station=<name>]
-  station environment access scope <device-id|id-prefix|name> (--add=<scope,…>|--remove=<scope,…>|--set=<scope,…>) [--dry-run] [--api-base=<url>|--station=<name>]
-  station environment access scopes [--json]
-  station environment access revoke <device-id|id-prefix|name> [--force] [--api-base=<url>|--station=<name>]
-  station environment access remove <device-id|id-prefix|name> [--force] [--api-base=<url>|--station=<name>]
-  station environment access request --api-base=<host-url> [--station=<name>] [--device-name=<name>] [--timeout=<seconds>] [--force]
+${ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => `  ${usage}`).join('\n')}
   station environment outside-clients <command> (not yet available; #4115)
   station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]
   station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
@@ -1596,7 +1592,7 @@ async function runAccessRequestCommand(
   const parsed = parseCoreArgs(normalizedArgs);
   if (
     parsed.positionals[0] !== 'access' ||
-    parsed.positionals[1] !== 'request'
+    environmentAccessRoute(parsed.positionals[1]) !== 'pairing'
   ) {
     return false;
   }
@@ -2101,20 +2097,7 @@ async function runLocalAccessCommand(
   if (parsed.positionals[0] !== 'access') return false;
 
   const action = parsed.positionals[1];
-  if (
-    ![
-      'list',
-      'approve',
-      'deny',
-      'devices',
-      'scope',
-      'scopes',
-      'revoke',
-      'remove',
-    ].includes(action ?? '')
-  ) {
-    throw usageError();
-  }
+  if (environmentAccessRoute(action) !== 'local') throw usageError();
   // #1796: the device-scope verbs. Validated in full, and the scope change
   // computed from the vocabulary, before any Station is contacted.
   if (action === 'scopes') {

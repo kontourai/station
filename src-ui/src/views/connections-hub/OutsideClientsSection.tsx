@@ -4,7 +4,6 @@ import {
   useOutsideClientReviewStatusQuery,
   useOutsideClientsQuery,
 } from '@kontourai/station-sdk';
-import { Badge } from '@kontourai/ui/react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -28,6 +27,7 @@ import {
   type OutsideClientScopeTarget,
 } from './OutsideClientScopeReview';
 import './OutsideClientsSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 type DirectReviewTarget = Extract<
   OutsideClientReviewAction,
@@ -511,10 +511,9 @@ function OutsideClientRow({
           description={description}
           statusPlacement="label"
           status={
-            <Badge
-              value={status}
-              tone={status === 'active' ? 'positive' : 'neutral'}
-            />
+            <StatusChip tone={status === 'active' ? 'positive' : 'neutral'}>
+              {status.charAt(0).toUpperCase() + status.slice(1)}
+            </StatusChip>
           }
           control={
             actions && (

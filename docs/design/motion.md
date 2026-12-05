@@ -94,6 +94,9 @@ from what they represent rather than express:
   because it visually encodes `UNDO_WINDOW_MS` (the undo window's actual
   dwell time, from `NotificationHistory.tsx`) rather than a motion-grammar
   duration.
+  A row held behind the shared Mark done notice (its window is
+  `UNDO_WINDOW_MS` in `undoable-actions.tsx`, 12s) does not use this fade: it
+  stays fully readable until the write runs.
 - `VoicePill.css`'s two audio-reactive transitions (`.voice-pill--listening`,
   `.voice-pill__ring`) are `0.08s` because `--audio-scale`/`--audio-glow` are
   republished on every microphone frame (`NovaVoiceSessionAdapter.ts`

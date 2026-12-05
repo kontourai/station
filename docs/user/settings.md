@@ -64,7 +64,9 @@ links remain bookmarkable, and moving between sections keeps unsaved edits.
 **Save** applies project defaults. Layout, source, access and knowledge actions
 apply separately when confirmed, and **Pull requests** saves as you change it. A saved provider that is no longer
 available stays visible until you choose a replacement; an unrelated edit does
-not reset it to the Station default.
+not reset it to the Station default. Opening a Project's settings reads the
+Project again, so a **Default agent** saved from another place shows its saved
+value rather than the copy from your last visit.
 
 Folder paths identify the Station that owns them. A path shown while using a
 phone or remote browser belongs to that Station, rather than to the viewing

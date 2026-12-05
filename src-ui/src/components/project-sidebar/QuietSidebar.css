@@ -48,12 +48,6 @@
   background: var(--k-line);
 }
 
-.sidebar--collapsed:has(.sidebar__footer--quiet)
-  .sidebar__section-label--boards
-  > * {
-  display: none;
-}
-
 /* New chat leads the sidebar as an outlined action, so it does not read as a
    place someone can be on. */
 .sidebar__quiet-new-chat {

@@ -1,7 +1,8 @@
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { releaseVersionLabel } from '../lib/releaseVersionLabel';
 import './StatusSummary.css';
+import { StatusChip } from './StatusChip';
 
 /** Shared hierarchy for a named resource: identity, status, then check metadata. */
 export function StatusSummary({
@@ -45,7 +46,7 @@ export function StatusSummary({
         </Title>
         {badge && (
           <span className="status-summary__badge" role="status">
-            <Badge value={badge.label} tone={badge.tone} />
+            <StatusChip tone={badge.tone}>{badge.label}</StatusChip>
           </span>
         )}
       </div>

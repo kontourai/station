@@ -38,11 +38,7 @@ export function ProposedChangeDetail({
           <Button variant="secondary" disabled={pending} onClick={onApprove}>
             Approve
           </Button>
-          <Button
-            variant="danger-outline"
-            disabled={pending}
-            onClick={onReject}
-          >
+          <Button variant="danger" disabled={pending} onClick={onReject}>
             Reject
           </Button>
         </div>

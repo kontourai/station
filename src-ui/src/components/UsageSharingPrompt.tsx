@@ -538,7 +538,8 @@ export function UsageSharingPrompt({
             <div className="home-card__footer">
               {choice === 'lite' && counts ? (
                 <Button
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   aria-expanded={showSent}
                   onClick={() => setShowSent((open) => !open)}
                 >
@@ -548,7 +549,7 @@ export function UsageSharingPrompt({
                 <span />
               )}
               <Button
-                variant="primary"
+                variant="secondary"
                 onClick={() => {
                   if (choice === undefined) return;
                   // A choice is confirmed only from choices the person was

@@ -1,5 +1,4 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { Badge } from '@kontourai/ui/react';
 import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
@@ -23,6 +22,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { Tag } from '../Tag';
 
 /**
  * One glyph per approval posture, so the list is scannable before it is read.
@@ -276,7 +276,7 @@ function ComposerModeSheetContent({
                     {managed ? (
                       <>
                         {' '}
-                        <Badge value="Managed" tone="neutral" />
+                        <Tag>Managed</Tag>
                       </>
                     ) : null}
                   </strong>

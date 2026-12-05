@@ -55,6 +55,7 @@ const makeTempDir = trackTempDirs();
 const THREAD = 'automation-target-chat';
 const OWNER = 'human:local:operator';
 const JOB = 'repo-digest';
+const JOB_LABEL = 'Weekly repo digest';
 const PROMPT = 'Summarize what changed in the repository.';
 
 async function waitFor<T>(
@@ -319,6 +320,7 @@ describe.each([
     const addAutomation = async (scheduler: BuiltinScheduler) => {
       await scheduler.addJob({
         name: JOB,
+        displayName: JOB_LABEL,
         schedule: { kind: 'every', everyMs: 60 * 60_000 },
         prompt: PROMPT,
         target: { kind: 'conversation', conversationId: THREAD },
@@ -342,11 +344,16 @@ describe.each([
       await waitFor(prompts, (seen) => seen.length === 1, 'the first run');
       expect(prompts()[0]).toContain(
         automationRunMessage({
-          jobName: JOB,
+          jobLabel: JOB_LABEL,
           prompt: PROMPT,
           lastSuccessAt: undefined,
         }),
       );
+      // The chat reads the name a person gave the automation: never its slug,
+      // and never a run state the chat outlives ("is running").
+      expect(prompts()[0]).toContain(JOB_LABEL);
+      expect(prompts()[0]).not.toContain(JOB);
+      expect(prompts()[0]).not.toMatch(/is running/);
       // The Station-engine adapter is never the path for a targeted job.
       expect(stationTurns.invoke).not.toHaveBeenCalled();
       // Still running: the run waits on the turn, not on the hand-off.
@@ -542,7 +549,7 @@ describe.each([
         clientTurnId: automationRunClientTurnId(runId),
         payload: {
           message: automationRunMessage({
-            jobName: JOB,
+            jobLabel: JOB_LABEL,
             prompt: PROMPT,
             lastSuccessAt: undefined,
           }),
@@ -620,6 +627,7 @@ test('REVIEW: a completed turn after 50 deferred retry errors still settles', as
     const outcome = await runner.run({
       jobId: 'review-job',
       jobName: 'review-job',
+      jobLabel: 'Review job',
       runId: 'review-run',
       prompt: 'x',
       target: { kind: 'conversation', conversationId: 'review-chat' },

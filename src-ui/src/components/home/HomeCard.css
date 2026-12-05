@@ -48,7 +48,8 @@
   --icon-button-size: max(30px, var(--touch-target-min, 0px));
 }
 .home-card__action > * {
-  min-height: var(--touch-target-min, 0px);
+  /* The control height on desktop, lifted to the touch floor on a phone. */
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
 }
 /* Full width under the header: choices that need the room. */
 .home-card__below {
@@ -68,7 +69,7 @@
   gap: var(--k-space-2);
 }
 .home-card__footer > * {
-  min-height: var(--touch-target-min, 0px);
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
 }
 /* Flush with the boxes above it: the link's own padding read as an indent. */
 .home-card__footer > .button--link {

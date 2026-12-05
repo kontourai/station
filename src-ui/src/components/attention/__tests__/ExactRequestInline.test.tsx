@@ -215,6 +215,7 @@ test("the tray row answers an exact request inline and never through the notific
   };
   wrap(
     <AttentionHistoryItem
+      onMarkDone={vi.fn()}
       item={item}
       isPending={false}
       isDismissPending={false}

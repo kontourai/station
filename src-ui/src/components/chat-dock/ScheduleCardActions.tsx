@@ -24,7 +24,7 @@ export function ScheduleCardActions({
       overflowLabel="More ways to decide"
       secondary={
         <Button
-          variant="danger-outline"
+          variant="danger"
           size="sm"
           pending={declining}
           pendingLabel="Declining…"

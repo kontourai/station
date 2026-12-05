@@ -28,6 +28,7 @@ const fixtures: Plugin = {
           },
         });
         export const useNotificationPreferencesQuery=()=>query({perProject:{}});
+        export const useBoardAvailabilityQuery=()=>query(undefined);
         export const useProjectDeletionPreviewQuery=()=>query(undefined);
         export const usePullRequestContextQuery=()=>query({available:false,reason:'The project has no repository connection.'});
         export const useProjectIconCandidatesQuery=()=>query([]),useModelConnectionsQuery=()=>query([]),

@@ -2744,7 +2744,8 @@ The [account sign-in capture](../learn/media/oauth-mcp-sign-in-comparison.png)
 is from an isolated Station with a local fake authorization server; the
 [tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png) shows
 mounted browser components with synthetic API responses. Neither shows a live
-remote-server sign-in or tool call.
+remote-server sign-in or tool call. Both were taken before the visual refresh,
+so buttons, status words and corners look different now.
 
 ## Developer services and computers
 

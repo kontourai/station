@@ -1766,7 +1766,11 @@ export function NewChatModal({
               }
             />
           )}
-          <Button variant="link" onClick={() => setShowChatOptions(true)}>
+          <Button
+            variant="ghost"
+            tone="link"
+            onClick={() => setShowChatOptions(true)}
+          >
             Chat options
           </Button>
         </div>
@@ -2049,7 +2053,8 @@ export function NewChatModal({
                 <p>
                   Choose a project on the selected Station, or{' '}
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     onClick={() => targetStart.choose(GLOBAL_CONTEXT)}
                   >
                     start without a project
@@ -2102,7 +2107,8 @@ export function NewChatModal({
                 </span>
                 {!selectFeedback && refreshSetup && (
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     onClick={() => {
                       if (returnedFromSetup) {
                         if (!setupReturn.retry())

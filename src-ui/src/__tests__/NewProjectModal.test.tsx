@@ -1308,14 +1308,12 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     fireEvent.click(create);
 
-    // The refreshed list agrees, so now it is a refusal — the confirmed
-    // sentence, with the free slug, and no POST.
+    // The refreshed list agrees, so now it is a refusal, said as a chip with
+    // the free name to take instead — no slug, and no POST.
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe(
-      "A project called 'Audit Alpha' already exists. The slug 'audit-alpha-3' is available.",
-    );
-    // The old 409 sentence, which described storage rather than the name.
-    expect(alert.textContent).not.toContain('storage changed');
+    expect(alert.textContent).toBe('Name taken');
+    const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
+    expect(document.body.textContent).not.toMatch(/slug|audit-alpha-3/i);
     expect(
       (screen.getByLabelText('Name') as HTMLInputElement).getAttribute(
         'aria-invalid',
@@ -1332,6 +1330,20 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
         ).disabled,
       ).toBe(true),
     );
+
+    // Taking the free name replaces the typed one, and the refusal goes with it.
+    fireEvent.click(useName);
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Audit Alpha 3',
+    );
+    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Create project',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
   });
 
   /**
@@ -1373,6 +1385,149 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
+  });
+
+  test('a duplicate the POST itself refuses shows the same Name taken chip and suggestion', async () => {
+    // The pre-check list was stale and said the name is free; the server's 409
+    // is the authority, and the form then reads the list again.
+    projectsRefetchMock
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValue({ data: auditAlphaProjects });
+    createProjectMock.mockRejectedValueOnce(new StationHttpError(409));
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Audit Alpha' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Name taken');
+    expect(createProjectMock).toHaveBeenCalledTimes(1);
+    const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
+    expect(document.body.textContent).not.toMatch(
+      /HTTP 409|slug|audit-alpha-3/i,
+    );
+    fireEvent.click(useName);
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Audit Alpha 3',
+    );
+    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
+  });
+
+  test('a 409 the refreshed list does not explain keeps its own sentence', async () => {
+    projectsRefetchMock.mockResolvedValue({ data: [] });
+    createProjectMock.mockRejectedValueOnce(new StationHttpError(409));
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Audit Alpha' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
+    await screen.findByText('Not created. Try again in a moment.');
+    expect(screen.queryByText('Name taken')).toBeNull();
+  });
+
+  describe('with a saved setup (durable creation)', () => {
+    const savedSetupKey = JSON.stringify([
+      'project-creation',
+      'http://localhost:3000',
+      'creating-account',
+    ]);
+    const takenName = () => {
+      const refusal = new StationHttpError(409);
+      refusal.message = "A project called 'Audit Alpha' already exists.";
+      return refusal;
+    };
+    const create = async () => {
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Audit Alpha' },
+      });
+      await waitFor(() =>
+        expect(
+          (
+            screen.getByRole('button', {
+              name: 'Create project',
+            }) as HTMLButtonElement
+          ).disabled,
+        ).toBe(false),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    };
+    beforeEach(() => {
+      savedCreationFixture.enabled = true;
+      localStorage.removeItem(savedSetupKey);
+    });
+
+    test('a taken-name 409 settles the saved setup, so Use name can be clicked and creates under the suggestion', async () => {
+      // The pre-check list was stale; the durable POST then lost the race.
+      projectsRefetchMock
+        .mockResolvedValueOnce({ data: [] })
+        .mockResolvedValue({ data: auditAlphaProjects });
+      createProjectMock.mockRejectedValueOnce(takenName());
+      await create();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe('Name taken');
+      // Nothing was created, so no saved setup is left and the form is live.
+      expect(screen.queryByText(/Saved setup/)).toBeNull();
+      expect(localStorage.getItem(savedSetupKey)).toBeNull();
+      const field = screen.getByLabelText('Name') as HTMLInputElement;
+      expect(field.matches(':disabled')).toBe(false);
+      const useName = screen.getByRole('button', {
+        name: 'Use Audit Alpha 3',
+      }) as HTMLButtonElement;
+      expect(useName.matches(':disabled')).toBe(false);
+
+      fireEvent.click(useName);
+      expect(field.value).toBe('Audit Alpha 3');
+      createProjectMock.mockResolvedValueOnce({
+        id: 'p-3',
+        slug: 'audit-alpha-3',
+        name: 'Audit Alpha 3',
+      });
+      await waitFor(() =>
+        expect(
+          (
+            screen.getByRole('button', {
+              name: 'Create project',
+            }) as HTMLButtonElement
+          ).disabled,
+        ).toBe(false),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+      await waitFor(() =>
+        expect(createProjectMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({ name: 'Audit Alpha 3' }),
+        ),
+      );
+    });
+
+    test('an ambiguous failure keeps the saved setup and its recovery', async () => {
+      createProjectMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await create();
+
+      await screen.findByText(/Saved setup: Audit Alpha/);
+      expect(localStorage.getItem(savedSetupKey)).not.toBeNull();
+      // The saved setup disables the fieldset, so the field itself reads
+      // `:disabled` through it.
+      expect(screen.getByLabelText('Name').matches(':disabled')).toBe(true);
+      expect(screen.queryByText('Name taken')).toBeNull();
+    });
+
+    test('a 409 that is not the taken-name refusal keeps the saved setup even when the list shows the name', async () => {
+      projectsRefetchMock
+        .mockResolvedValueOnce({ data: [] })
+        .mockResolvedValue({ data: auditAlphaProjects });
+      createProjectMock.mockRejectedValueOnce(new StationHttpError(409));
+      await create();
+
+      await screen.findByRole('alert');
+      expect(localStorage.getItem(savedSetupKey)).not.toBeNull();
+    });
   });
 
   test('a refresh that answers with no list lets the POST proceed too', async () => {

@@ -1,0 +1,141 @@
+{
+  "revision": "f9e2b5d1bb12426dceb7fbd1dbc9a4cbed6ee3b6",
+
+  "notes": [
+    {"path":"README.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry; the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["README.md","docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Searched this page for claims about the environment access verbs and how they dispatch; the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["deploy/public-ingress/README.md","packages/cli/src/commands/environment.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry; the environment access help lines. None is made or contradicted by the changes, so the text stands.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched this page for claims about a foreground start naming the conversation it creates (start title). None is made or contradicted by the changes, so the text stands.","inputs":["docs/architecture.md","src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched this page for claims about the changed text. None is made or contradicted by the changes, so the text stands.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands); a foreground start naming the conversation it creates (start title); the foreground start tests. None is made or contradicted by the changes, so the text stands.","inputs":["docs/architecture/module-map.md","packages/cli/src/commands/lifecycle.ts","src-server/routes/projects/projects.ts","src-server/services/execution-target/__tests__/execution-target-execution.test.ts","src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Searched this page for claims about Mark done in the bell and its Undo. None is made or contradicted by the changes, so the text stands.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched this page for claims about an automation run's chat message and title. None is made or contradicted by the changes, so the text stands.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched this page for claims about a foreground start naming the conversation it creates (start title). None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/channel-home-authority.md","src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched this page for claims about New Project's Name taken chip and the Project page layout rules. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/chat-composer.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/cli-product.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/cli-product.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/instance-registry.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Searched this page for claims about a foreground start naming the conversation it creates (start title); the foreground start tests. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/execution-target/__tests__/execution-target-execution.test.ts","src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/operator-device-access.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands); the start banner tests. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/outside-agent-mcp-r3-evidence.md","packages/cli/src/__tests__/lifecycle.test.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Searched this page for claims about New Project's Name taken chip; New Project's duplicate-name check; New Project's duplicate-name handling. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/process-supervisor.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Searched this page for claims about the Default agent shown when project settings open. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Searched this page for claims about the current project row in the sidebar. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Searched this page for claims about the Default agent shown when project settings open. None is made or contradicted by the changes, so the text stands.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked this page against the changed sources (the changed text). Updated the Mark done entry: the bell closes so the page's notice and Undo can be pressed.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Searched this page for claims about the changed text. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry; the environment access help lines. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/build-your-first-plugin.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched this page for claims about New Project's duplicate-name handling; New Project's Name taken chip. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched this page for claims about the environment access verbs and how they dispatch; the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/deployment.md","packages/cli/src/commands/environment.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/development.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked this page against the changed sources (the Add layout picker (Session Board is offered only with a Builder run); the Add layout picker). Updated: Session Board is offered only with a Builder run; an existing view says Needs a Builder run.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/projects/projects.ts","src-ui/src/components/registry/ProjectLayoutCatalog.tsx","src-ui/src/views/project-settings/LayoutsSection.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Searched this page for claims about the changed text. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched this page for claims about the changed text. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Searched this page for claims about the project settings tests. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/local-speech.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/native-releases.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry; the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/native-shell-verification.md","packages/cli/src/cli.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/nightly.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/release-channel-ports.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched this page for claims about Mark done, its Undo and the category chips on the Notifications page; New Project's Name taken chip and the Project page layout rules; New Project's Name taken chip; New Project's duplicate-name check; New Project's duplicate-name handling. None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/pages/NotificationsPage.tsx","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/guides/walkthroughs.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched this page for claims about Mark done, its Undo and the category chips on the Notifications page; New Project's Name taken chip and the Project page layout rules. None is made or contradicted by the changes, so the text stands.","inputs":["docs/learn/walkthroughs.md","src-ui/src/pages/NotificationsPage.tsx","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Searched this page for claims about the environment access verbs and how they dispatch; the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/api.md","packages/cli/src/commands/environment.ts","packages/cli/src/commands/lifecycle.ts","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked this page against the changed sources (the refusal of --instance and --home by station target, stations and telemetry; the environment access verbs and how they dispatch; the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands); the environment access help lines). Updated: the telemetry section now states the saved-Station confirm path and the start banner, and that target, stations and telemetry refuse --instance and --home (stations names station target --api-base for a running instance).","inputs":["docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/environment.ts","packages/cli/src/commands/lifecycle.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched this page for claims about the label a project run passes to its chat message. None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler-execution.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched this page for claims about the environment access verbs and how they dispatch. None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/connect.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked this page against the changed sources (the usage-sharing notice wording; the taken-project-name sentence). Updated the project row for the taken-name sentence and its 409 data.","inputs":["docs/reference/contracts.md","packages/contracts/src/project.ts","packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/env-vars.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands); the start banner tests. None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/outside-agent-oauth.md","packages/cli/src/__tests__/lifecycle.test.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched this page for claims about New Project's Name taken chip and the Project page layout rules. None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/sdk.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched this page for claims about the foreground start tests; a foreground start naming the conversation it creates (start title). None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/session-api.md","src-server/services/execution-target/__tests__/execution-target-execution.test.ts","src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Searched this page for claims about the taken-project-name sentence; the usage-sharing notice wording. None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/shared.md","packages/contracts/src/project.ts","packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched this page for claims about the label a project run passes to its chat message. None is made or contradicted by the changes, so the text stands.","inputs":["docs/reference/station-docs.md","src-server/services/scheduling/builtin-scheduler-execution.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked this page against the changed sources (the usage-sharing notice wording; the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands)). Updated: the headless-start paragraph now gives the working terminal path (IP-literal loopback pairing, then confirm through the saved Station).","inputs":["docs/reference/usage-telemetry.md","packages/cli/src/commands/lifecycle.ts","packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Searched this page for claims about the current project row in the sidebar; the sidebar row tests. None is made or contradicted by the changes, so the text stands.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/__tests__/ProjectSidebarRow.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Searched this page for claims about the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands). None is made or contradicted by the changes, so the text stands.","inputs":["docs/security/remote-access-threat-model.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked this page against the changed sources (the start banner (its Open and Stop lines, and the usage-sharing notice with its confirm commands); Mark done, its Undo and the category chips on the Notifications page; New Project's Name taken chip and the Project page layout rules; the cron editor's time-zone line; the taken-project-name sentence; New Project's Name taken chip; New Project's duplicate-name check; New Project's duplicate-name handling). Updated the bell panel paragraph: Mark done closes the panel and shows the same notice with Undo.","inputs":["docs/user/getting-started.md","packages/cli/src/commands/lifecycle.ts","packages/contracts/src/project.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/pages/NotificationsPage.tsx","src-ui/src/views/ProjectPage.tsx","src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry. None is made or contradicted by the changes, so the text stands.","inputs":["docs/user/native-recovery.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked this page against the changed sources (the Default agent shown when project settings open). Updated: project settings read the Project again on open, so a Default agent saved elsewhere shows.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry. None is made or contradicted by the changes, so the text stands.","inputs":["docs/user/workspace-checkpoints.md","packages/cli/src/cli.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry. None is made or contradicted by the changes, so the text stands.","inputs":["examples/getting-started-starter/README.md","packages/cli/src/cli.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Searched this page for claims about the refusal of --instance and --home by station target, stations and telemetry; the environment access verbs and how they dispatch; the environment access help lines. None is made or contradicted by the changes, so the text stands.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/environment.ts","packages/cli/src/help.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Searched this page for claims about the changed text. None is made or contradicted by the changes, so the text stands.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Searched this page for claims about the usage-sharing notice wording. None is made or contradicted by the changes, so the text stands.","inputs":["packages/telemetry-broker/README.md","packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Looked at the image: the Product launch project page on its Tasks tab. It shows no Session Board chip, Name taken chip or layout picker, so the Session Board rule and the duplicate-name chip changes do not alter it.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Looked at the image: the Notifications page with one approval row, a Review pending category chip and the Inspect request dialog. It has no failed run row, so the folded failed-turn chip rule and the Mark done change do not alter it.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed against the Notifications page change: the recording shows the Inspect request dialog on an approval row, with no failed run pair, no Mark done and no folded notification chip, so the change does not alter what it shows.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Looked at the image: the project start before Tasks exist. It shows no Session Board chip, Name taken chip or layout picker, so those changes do not alter it.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Looked at the image: the project start after a Task exists. It shows no Session Board chip, Name taken chip or layout picker, so those changes do not alter it.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

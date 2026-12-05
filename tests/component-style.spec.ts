@@ -27,7 +27,7 @@ function Controls() {
     <div className="session-history-error"><button className="button button--secondary session-history-error__retry">Retry history</button></div>
     <ActionRow overflowLabel="More actions" primary={<Button pending={pending} pendingLabel="Saving" onClick={() => {setCount(count+1);setPending(true);}}>Save</Button>} secondary={<Button onClick={() => setConfirming(true)}>Remove server</Button>} />
     <SdkButton loading={pending} onClick={() => setCount(count+1)}>SDK save</SdkButton>
-    {['primary', 'secondary', 'danger', 'danger-outline', 'success', 'link', 'ghost'].map(variant => <Button key={variant} variant={variant} aria-label={'Shared '+variant}>{variant}</Button>)}
+    {['primary', 'secondary', 'danger', 'link', 'ghost'].map(variant => <Button key={variant} variant={variant === 'link' ? 'ghost' : variant} tone={variant === 'link' ? 'link' : undefined} aria-label={'Shared '+variant}>{variant}</Button>)}
     <Button variant="primary" disabled>Create</Button>
     <Button variant="primary" pending pendingLabel="Creating…">Create</Button>
     <NoticeAction className="notice-action--primary" onClick={() => setCount(count+1)}>Allow</NoticeAction>
@@ -173,8 +173,6 @@ for (const theme of ['light', 'dark']) {
         'primary',
         'secondary',
         'danger',
-        'danger-outline',
-        'success',
         'link',
         'ghost',
       ]) {

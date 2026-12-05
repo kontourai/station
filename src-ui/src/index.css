@@ -268,9 +268,14 @@
   --text-on-accent-yellow: #000000;
   --accent-acp: #f59e0b;
 
-  --error-bg: #402323;
-  --error-border: #5a2e2e;
-  --error-text: #ff6b6b;
+  /* State colours are the five tones of the Station role layer (--st-*,
+     tokens.css), which derive from the kit's --k-positive, --k-caution,
+     --k-negative, --k-active and --k-neutral. A colour theme or a kit mode
+     therefore recolours state with everything else. The names below are the
+     legacy aliases that existing rules still read; new CSS reads --st-*. */
+  --error-bg: var(--st-danger-soft);
+  --error-border: var(--st-danger-line);
+  --error-text: var(--st-danger-ink);
   /* (archive#1170): several existing call sites
      (SessionsView, AttentionCard's `.attention-error`, ...) already read
      `var(--status-error, <fallback>)`, but nothing ever defined
@@ -279,28 +284,25 @@
      already-theme-aware error token rather than inventing a new one. */
   --status-error: var(--error-text);
   /* Danger as a solid fill that carries white text — a different job from
-     --error-text, which is a foreground. Measured in a real browser: white on
-     dark's --error-text (#ff6b6b) is 2.78:1, so every filled danger control in
-     the app failed 1.4.3 at 14px (station#1125). White needs a fill at or below
-     0.183 relative luminance; #d32f2f is 4.98:1 and is already light's proven
-     solid-danger value, so both themes share one fill and the hover step
-     (--error-dark: #b71c1c dark / #c62828 light, 6.57:1 / 5.62:1) still
-     darkens. Borders, tints and foregrounds keep --error-text. */
-  --error-fill: #d32f2f;
-  --station-danger-contrast: #fff;
+     --error-text, which is a foreground (station#1125). It is the role
+     layer's --st-danger-fill: the danger tone darkened until white text on it
+     holds 4.5:1 in either mode. */
+  --error-fill: var(--st-danger-fill);
+  /* White (or the theme's on-danger ink) on that fill. */
+  --station-danger-contrast: var(--st-on-danger-fill);
 
-  --success-bg: #234023;
-  --success-border: #2e5a2e;
-  --success-text: #b7f0b7;
+  --success-bg: var(--st-success-soft);
+  --success-border: var(--st-success-line);
+  --success-text: var(--st-success-ink);
 
-  --warning-bg: #403823;
-  --warning-border: #5a4e2e;
-  --warning-text: #f59e0b;
+  --warning-bg: var(--st-warning-soft);
+  --warning-border: var(--st-warning-line);
+  --warning-text: var(--st-warning-ink);
 
-  --health-success: #10b981;
-  --health-error: #ef4444;
+  --health-success: var(--st-success);
+  --health-error: var(--st-danger);
 
-  --health-warning: #f59e0b;
+  --health-warning: var(--st-warning);
 
   --event-agent-start: #3b82f6;
   --event-agent-complete: #8b5cf6;
@@ -398,15 +400,14 @@
 /* Must precede [data-theme="light"]: equal specificity, last wins (archive#1062). */
 :root,
 [data-theme="dark"] {
-  --shadow-sm: 0 -2px 10px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 -4px 20px rgba(0, 0, 0, 0.3);
-  /* Menus, which open DOWNWARD. `--shadow-md` casts UPWARD (`0 -4px`) because
-     it was shaped for the bottom dock, so a menu wearing it is lit from below —
-     the #1552 review's M4. This is the value every menu in the shell used
-     before the family consolidated them. */
-  --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 18px 40px rgba(0, 0, 0, 0.25);
+  /* The shadow aliases are the two elevations of the role layer: a small lift
+     for things that sit in the page, and the overlay shadow for everything
+     that floats (menus, popovers, dialogs, toasts). */
+  --shadow-sm: var(--st-elev-1);
+  --shadow-md: var(--st-elev-1);
+  --shadow-menu: var(--st-elev-2);
+  --shadow-lg: var(--st-elev-2);
+  --shadow-xl: var(--st-elev-2);
 
   --bg-hover: color-mix(in srgb, var(--k-text) 5%, var(--k-bg));
   --bg-active: color-mix(in srgb, var(--k-text) 9%, var(--k-bg));
@@ -438,7 +439,7 @@
   --text-disabled: #777;
   --text-inverted: var(--k-brand-contrast);
 
-  --warning-primary: #ffb74d;
+  --warning-primary: var(--st-warning);
 
   --accent-darker: var(--k-action, var(--k-brand));
   /* Fill for the hover state of the accented controls whose foreground is
@@ -449,7 +450,7 @@
      derived for the custom one (station#3305 delta review). See
      src-ui/src/lib/accent-contrast.ts. */
   --accent-hover-fill: var(--accent-darker);
-  --error-dark: #b71c1c;
+  --error-dark: var(--st-danger-fill-hover);
   --text-muted-light: var(--k-text-muted);
   --text-muted-lighter: var(--k-text-faint);
   /* 4.76:1 on the dark input surface. archive#555 measured 2.36:1 — a pre-existing
@@ -460,7 +461,7 @@
   --bg-modal: var(--k-panel);
   --border-dashed: var(--k-line);
   --overlay-modal: rgba(0, 0, 0, 0.7);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --shadow-modal: var(--st-elev-2);
   /* Overlay elevation + radius come from the shared @kontourai/ui token layer
      (--k-*), so every product tunes lift/roundness in one place, and the local
      aliases keep Station's call sites (var(--elevation-overlay)) stable.
@@ -574,51 +575,24 @@
   --accent-border: color-mix(in srgb, var(--k-brand) 30%, transparent);
 
   /* Semantic */
-  --error-bg: #fff5f5;
-  --error-border: #ffcccc;
-  /* Darker than the #d32f2f this used to be, because the job of a foreground
-     token includes carrying text on a tint OF ITSELF, and #d32f2f could not.
-     Ten light-theme surfaces mix --error-text 6-15% into the page and then set
-     it as their own text colour (.button--danger-outline, the Settings /
-     Plugins / Schedule danger hovers, the Connections error badge, ...).
-     Composited, those measured 3.63-4.15:1 against 1.4.3's 4.5:1 — the audit
-     that missed them was comparing the text against the DECLARED backdrop
-     instead of the tint, which reads as a 4.52:1 pass (station#1167). #b3261e
-     is 4.66:1 on the darkest of those tints (15% over --bg-primary) and 6.54:1
-     on plain white, so raising a tint above 15% needs a re-measure.
-     --error-fill (#d32f2f) is untouched: it is the solid-fill-under-white-text
-     token from station#1125 and is a different job. */
-  --error-text: #b3261e;
-  --error-dark: #c62828;
+  --error-bg: var(--st-danger-soft);
+  --error-border: var(--st-danger-line);
+  --error-text: var(--st-danger-ink);
+  --error-dark: var(--st-danger-fill-hover);
   --status-error: var(--error-text);
-  --success-bg: #f5fff5;
-  --success-border: #ccffcc;
-  --success-text: #2e7d32;
-  --warning-bg: #fffbf0;
-  --warning-border: #ffe0b2;
-  /* Darker than the #d97706 this was, for the reason --error-text is darker
-     than --error-fill (station#1167): a foreground token has to carry text,
-     and #d97706 could not carry it anywhere in this theme. Measured in a real
-     browser against every light backdrop it lands on, composited:
-     2.89:1 on --bg-primary, 3.19:1 on --bg-secondary, 3.05:1 on --bg-tertiary,
-     3.08:1 on its own --warning-bg, and 2.49:1 on a 15% tint of itself —
-     against 1.4.3's 4.5:1, so all twenty-odd light-theme surfaces that set it
-     as their text colour were failing. #92400e clears 4.5:1 on all of them
-     (6.44 / 7.09 / 6.79 / 6.86 / 5.12 respectively) with margin for a tint up
-     to 18%. Candidates that did not survive: #8a5a00 fell to 4.38:1 at a 15%
-     self-tint, and #a15c07 to 3.87:1.
-     Dark is untouched — #f59e0b measures 7.65-9.01:1 there. The only two
-     non-text uses (the schedule status dot and the mid rate-fill bar) are
-     1.4.11 surfaces and darkening only raises them, to 6.79:1 on
-     --bg-tertiary. */
-  --warning-text: #92400e;
-  --warning-primary: #f57c00;
+  --success-bg: var(--st-success-soft);
+  --success-border: var(--st-success-line);
+  --success-text: var(--st-success-ink);
+  --warning-bg: var(--st-warning-soft);
+  --warning-border: var(--st-warning-line);
+  --warning-text: var(--st-warning-ink);
+  --warning-primary: var(--st-warning);
 
   /* Health */
-  --health-success: #059669;
-  --health-error: #dc2626;
+  --health-success: var(--st-success);
+  --health-error: var(--st-danger);
 
-  --health-warning: #d97706;
+  --health-warning: var(--st-warning);
 
   /* Event colors */
   --event-agent-start: #2563eb;
@@ -702,12 +676,12 @@
   --overlay-bg-dark: rgba(0, 0, 0, 0.1);
   --overlay-bg-darker: rgba(0, 0, 0, 0.15);
   --overlay-modal: rgba(0, 0, 0, 0.5);
-  --shadow-sm: 0 -2px 10px rgba(0, 0, 0, 0.1);
-  --shadow-md: 0 -4px 20px rgba(0, 0, 0, 0.15);
-  --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.15);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.2);
-  --shadow-xl: 0 18px 40px rgba(0, 0, 0, 0.12);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.3);
+  --shadow-sm: var(--st-elev-1);
+  --shadow-md: var(--st-elev-1);
+  --shadow-menu: var(--st-elev-2);
+  --shadow-lg: var(--st-elev-2);
+  --shadow-xl: var(--st-elev-2);
+  --shadow-modal: var(--st-elev-2);
   /* --elevation-overlay / --radius-overlay are deliberately absent here. They
      alias --k-* tokens that resolve on the reading element, and Console Kit
      already overrides --k-elevation-overlay under this same selector, so the
@@ -885,6 +859,13 @@ button:hover:where(:not(:disabled)) {
   min-height: 44px;
   display: inline-grid;
   place-items: center;
+}
+
+/* A Button that opts into a tap target keeps it: the button's own size rules
+   load later (the SDK stylesheet) and would otherwise set the smaller height. */
+.button.tap-target {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .responsive-dialog-close {
@@ -1078,6 +1059,20 @@ button:hover:where(:not(:disabled)) {
 
 .station-dialog--danger {
   border-color: var(--error-text);
+}
+
+/* The one place a danger button is filled: the confirming button of a
+   destructive confirmation. Everywhere else it is the secondary shape in the
+   danger ink. */
+.station-dialog--danger .station-dialog__footer .button--danger {
+  background: var(--st-danger-fill);
+  border-color: transparent;
+  color: var(--st-on-danger-fill);
+}
+.station-dialog--danger
+  .station-dialog__footer
+  .button--danger:hover:not(:disabled) {
+  background: var(--st-danger-fill-hover);
 }
 
 .station-dialog--warning {
@@ -5220,7 +5215,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
 }
 
 .empty__description {
@@ -5588,7 +5582,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   cursor: pointer;
   padding: 4px;
   color: var(--text-muted);
-  font-size: var(--text-3xl);
+  font-size: var(--st-icon-lg);
   line-height: 1;
 }
 
@@ -6108,7 +6102,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     background: none;
     border: none;
     color: var(--text-primary);
-    font-size: var(--text-3xl);
+    font-size: var(--st-icon-lg);
     padding: 4px;
     cursor: pointer;
     min-width: 44px;
@@ -6681,7 +6675,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-3xl);
+  font-size: var(--st-icon-lg);
   flex-shrink: 0;
 }
 
@@ -7016,6 +7010,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    above Station's 768px breakpoint (with main's short-coarse-screen carve-out,
    which routes landscape phones to the mobile bottom-sheet treatment). */
 @media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
+  /* Off the phone an IconButton keeps its own round size: the shared Button's
+     control height is a min-height and would stretch the icon into an oval.
+     The phone keeps the global 44px touch floor. */
+  .button.icon-button {
+    min-height: 0;
+  }
+
   /* #928: region shells contribute independent tracks to the desktop grid.
      Side tracks and the bottom track default to 0, so every direct child of
      `.app__main` must be out of flow or explicitly placed: an auto-placed

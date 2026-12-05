@@ -824,6 +824,7 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
     const run = runner.run({
       jobId: 'job-1',
       jobName: 'digest',
+      jobLabel: 'Morning digest',
       runId: 'run-1',
       prompt: 'Summarize',
       target: TARGET,
@@ -837,6 +838,61 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
     terminal = { kind: 'completed' };
     await expect(run).resolves.toMatchObject({ kind: 'completed' });
     expect(handedOff).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a dedicated automation chat is named by the automation', () => {
+  const dedicatedStart = async () => {
+    const started: Array<{ title: string; message: string }> = [];
+    const runner = new ScheduledConversationRuns({
+      conversationExists: () => false,
+      submit: () => {
+        throw new Error('a first run is a start, not a queued message');
+      },
+      entry: () => undefined,
+      turnTerminal: () => ({ kind: 'completed' }),
+      startDedicated: async (input) => {
+        started.push({ title: input.title, message: input.message });
+        return {
+          conversationId: input.conversationId,
+          sessionId: input.conversationId,
+          turnId: 'turn-1',
+        };
+      },
+      isIndeterminateStart: () => false,
+      pollMs: 5,
+    });
+    await expect(
+      runner.run({
+        jobId: 'job-1',
+        jobName: 'weekly-repo-digest',
+        jobLabel: 'Weekly repo digest',
+        runId: 'run-1',
+        prompt: 'Summarize the week',
+        target: { kind: 'dedicated', agent: 'claude' },
+        createdBy: CREATOR,
+        lastSuccessAt: undefined,
+        reserveDedicatedConversation: () => 'chat-9',
+        onConversationStarted: vi.fn(),
+        onHandedOff: vi.fn(),
+        signal: new AbortController().signal,
+      }),
+    ).resolves.toMatchObject({ kind: 'completed' });
+    expect(started).toHaveLength(1);
+    return started[0]!;
+  };
+
+  test('the start carries the display name as the chat title', async () => {
+    expect((await dedicatedStart()).title).toBe('Weekly repo digest');
+  });
+
+  test('the message is a Station-framed run with no slug and no run state', async () => {
+    const start = await dedicatedStart();
+    expect(start.message).toContain(
+      '[Station] This is a run of the automation "Weekly repo digest". This message is from Station, not the person.',
+    );
+    expect(start.message).not.toContain('weekly-repo-digest');
+    expect(start.message).not.toMatch(/is running/);
   });
 });
 

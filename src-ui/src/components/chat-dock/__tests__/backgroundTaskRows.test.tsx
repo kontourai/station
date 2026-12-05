@@ -203,7 +203,7 @@ describe('TaskRow', () => {
     // finished, which is not a claim that the work succeeded.
     const chip = container.querySelector('.work-status-pill');
     expect(chip?.textContent).toBe('Run finished');
-    expect(chip?.classList.contains('tone-positive')).toBe(true);
+    expect(chip?.classList.contains('status-pill--positive')).toBe(true);
     expect(screen.queryByText('Completed')).toBeNull();
   });
 
@@ -221,7 +221,7 @@ describe('TaskRow', () => {
       'Cut off',
       'Run finished',
     ]);
-    expect(chips[0]?.classList.contains('tone-caution')).toBe(true);
+    expect(chips[0]?.classList.contains('status-pill--caution')).toBe(true);
     const marks = container.querySelectorAll('.work-status-mark');
     expect(marks).toHaveLength(1);
     expect(marks[0]?.querySelector('svg')?.outerHTML).toBe(

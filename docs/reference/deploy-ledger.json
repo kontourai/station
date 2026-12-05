@@ -1,5 +1,117 @@
 [
   {
+    "timestampUtc": "2026-12-05T03:31:44Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261205",
+    "sha": "097691dd5f2616d9c1510729678ea60d724cae6e",
+    "artifactBuiltAt": "2026-12-05T02:46:15.497Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47468889093",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47468889093)"
+    ],
+    "changelog": {
+      "previousSha": "9e722b22eca1e9bb716410947b3ed952ab2b9a26",
+      "groups": {
+        "feat": [
+          "[#5726](https://github.com/kontourai/station/pull/5726) feat: finish Phase 1 of the first-release UI (one sidebar, Customize landing, Home, sign in and start, installs)"
+        ],
+        "fix": [
+          "[#5853](https://github.com/kontourai/station/pull/5853) fix(ci): attribute fallow 3.48 duplication by clone region",
+          "[#5854](https://github.com/kontourai/station/pull/5854) fix(ui): preserve newer intent during delayed Home continuation"
+        ],
+        "ci": [
+          "[#5835](https://github.com/kontourai/station/pull/5835) ci(fast-checks): give very large plans enough shards to finish inside the shard budget",
+          "[#5844](https://github.com/kontourai/station/pull/5844) ci(gallery): run the Gallery on the Playwright 1.65.1 image"
+        ],
+        "docs": [],
+        "other": [
+          "[#5861](https://github.com/kontourai/station/pull/5861) perf(ui): avoid full-subtree invalidation on Inbox refresh",
+          "[#5860](https://github.com/kontourai/station/pull/5860) test: qualify the visible reply composer seam",
+          "[#5852](https://github.com/kontourai/station/pull/5852) test(ui): include initial Home responses in load profiling",
+          "[#5841](https://github.com/kontourai/station/pull/5841) test(ui): make Home profiling cohorts deterministic and inspectable"
+        ]
+      },
+      "note": null,
+      "commitCount": 9
+    }
+  },
+  {
+    "timestampUtc": "2026-12-05T03:31:44Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261205",
+    "sha": "097691dd5f2616d9c1510729678ea60d724cae6e",
+    "artifactBuiltAt": "2026-12-05T02:45:43.413Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47468889093",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 47468889093)"
+    ],
+    "changelog": {
+      "previousSha": "9e722b22eca1e9bb716410947b3ed952ab2b9a26",
+      "groups": {
+        "feat": [
+          "[#5726](https://github.com/kontourai/station/pull/5726) feat: finish Phase 1 of the first-release UI (one sidebar, Customize landing, Home, sign in and start, installs)"
+        ],
+        "fix": [
+          "[#5853](https://github.com/kontourai/station/pull/5853) fix(ci): attribute fallow 3.48 duplication by clone region",
+          "[#5854](https://github.com/kontourai/station/pull/5854) fix(ui): preserve newer intent during delayed Home continuation"
+        ],
+        "ci": [
+          "[#5835](https://github.com/kontourai/station/pull/5835) ci(fast-checks): give very large plans enough shards to finish inside the shard budget",
+          "[#5844](https://github.com/kontourai/station/pull/5844) ci(gallery): run the Gallery on the Playwright 1.65.1 image"
+        ],
+        "docs": [],
+        "other": [
+          "[#5861](https://github.com/kontourai/station/pull/5861) perf(ui): avoid full-subtree invalidation on Inbox refresh",
+          "[#5860](https://github.com/kontourai/station/pull/5860) test: qualify the visible reply composer seam",
+          "[#5852](https://github.com/kontourai/station/pull/5852) test(ui): include initial Home responses in load profiling",
+          "[#5841](https://github.com/kontourai/station/pull/5841) test(ui): make Home profiling cohorts deterministic and inspectable"
+        ]
+      },
+      "note": null,
+      "commitCount": 9
+    }
+  },
+  {
+    "timestampUtc": "2026-12-05T02:47:12Z",
+    "channel": "nightly-npm",
+    "version": "0.12.0-nightly.20261205.47468889093",
+    "sha": "097691dd5f2616d9c1510729678ea60d724cae6e",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/47468889093",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.12.0-nightly.20261205.47468889093 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "65708271e495bc9f68093cc5b8eeba013942b97e",
+      "groups": {
+        "feat": [
+          "[#5726](https://github.com/kontourai/station/pull/5726) feat: finish Phase 1 of the first-release UI (one sidebar, Customize landing, Home, sign in and start, installs)"
+        ],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#5861](https://github.com/kontourai/station/pull/5861) perf(ui): avoid full-subtree invalidation on Inbox refresh",
+          "[#5860](https://github.com/kontourai/station/pull/5860) test: qualify the visible reply composer seam"
+        ]
+      },
+      "note": null,
+      "commitCount": 3
+    }
+  },
+  {
     "timestampUtc": "2026-12-04T20:06:42Z",
     "channel": "nightly-npm",
     "version": "0.12.0-nightly.20261204.47413043058",

@@ -643,6 +643,7 @@ async function invokeConversationTarget(input: {
   const outcome = await input.conversationRuns.run({
     jobId: input.receipt.jobId,
     jobName: input.job.name,
+    jobLabel: input.job.displayName ?? input.job.name,
     runId: input.receipt.id,
     prompt: input.job.prompt,
     target: input.job.target!,
