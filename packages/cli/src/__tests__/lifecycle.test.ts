@@ -2887,82 +2887,137 @@ describe('lifecycle instance state', () => {
     ).not.toThrow();
   });
 
+  /** Starts an instance in `state` and returns what its banner wrote to stderr. */
+  async function printedTelemetryGuidance(
+    state: 'fresh' | 'shown' | 'saved' | 'unfinished',
+    host?: string,
+  ): Promise<string[]> {
+    ensureDir(TEST_CWD);
+    ensureBuildOutputs('notice-test');
+    ensureDir(join(TEST_ALT_HOME, 'config'));
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const { LITE_TELEMETRY_INVENTORY_REVISION } = await import(
+      '@kontourai/station-shared/product-telemetry'
+    );
+    const receipt = (shownAt: string) =>
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'telemetry-daily.json'),
+        JSON.stringify({
+          notices: Object.fromEntries(
+            ['kontour', 'operator'].map((publisher) => [
+              publisher,
+              {
+                publisher,
+                inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
+                shownAt,
+              },
+            ]),
+          ),
+        }),
+      );
+    if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
+    if (state === 'saved' || state === 'unfinished')
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'app.json'),
+        JSON.stringify({
+          defaultModel: 'fixture',
+          invokeModel: 'fixture',
+          structureModel: 'fixture',
+          telemetryTier: { kontour: 'lite', operator: 'off' },
+        }),
+      );
+    // A choice that did not finish is undone on the next start, so what it
+    // saved is not a choice yet: its journal keeps the instructions printed.
+    if (state === 'unfinished')
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'telemetry-consent-pending.json'),
+        '{}',
+      );
+    const spawn = vi
+      .fn()
+      .mockReturnValueOnce({ pid: 41001, unref: vi.fn() })
+      .mockReturnValueOnce({ pid: 41002, unref: vi.fn() });
+    vi.spyOn(process, 'kill').mockImplementation(((
+      pid: number,
+      signal: unknown,
+    ) => {
+      if (signal === 0 && (pid === 41001 || pid === 41002)) return true;
+      throw new Error('Unexpected process signal');
+    }) as typeof process.kill);
+    vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { lifecycle } = await loadLifecycleModule({
+      childProcessMock: { execSync: vi.fn(), spawn },
+      platformOverrides: { sleepSync: vi.fn() },
+    });
+    await lifecycle.start({
+      baseDir: TEST_ALT_HOME,
+      homeSource: '--base',
+      instanceName: 'notice-test',
+      serverPort: 43180,
+      uiPort: 43190,
+      ...(host ? { host } : {}),
+    });
+    return stderr.mock.calls.map(([message]) => String(message));
+  }
+
   it.each(['fresh', 'shown', 'saved', 'unfinished'] as const)(
     'prints confirmation instructions only for an outstanding telemetry choice (%s)',
     async (state) => {
-      ensureDir(TEST_CWD);
-      ensureBuildOutputs('notice-test');
-      ensureDir(join(TEST_ALT_HOME, 'config'));
-      ensureStationHomeSchemaSync(TEST_ALT_HOME);
-      const { LITE_TELEMETRY_INVENTORY_REVISION } = await import(
-        '@kontourai/station-shared/product-telemetry'
-      );
-      const receipt = (shownAt: string) =>
-        writeFileSync(
-          join(TEST_ALT_HOME, 'config', 'telemetry-daily.json'),
-          JSON.stringify({
-            notices: Object.fromEntries(
-              ['kontour', 'operator'].map((publisher) => [
-                publisher,
-                {
-                  publisher,
-                  inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
-                  shownAt,
-                },
-              ]),
-            ),
-          }),
-        );
-      if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
-      if (state === 'saved' || state === 'unfinished')
-        writeFileSync(
-          join(TEST_ALT_HOME, 'config', 'app.json'),
-          JSON.stringify({
-            defaultModel: 'fixture',
-            invokeModel: 'fixture',
-            structureModel: 'fixture',
-            telemetryTier: { kontour: 'lite', operator: 'off' },
-          }),
-        );
-      // A choice that did not finish is undone on the next start, so what it
-      // saved is not a choice yet: its journal keeps the instructions printed.
-      if (state === 'unfinished')
-        writeFileSync(
-          join(TEST_ALT_HOME, 'config', 'telemetry-consent-pending.json'),
-          '{}',
-        );
-      const spawn = vi
-        .fn()
-        .mockReturnValueOnce({ pid: 41001, unref: vi.fn() })
-        .mockReturnValueOnce({ pid: 41002, unref: vi.fn() });
-      vi.spyOn(process, 'kill').mockImplementation(((
-        pid: number,
-        signal: unknown,
-      ) => {
-        if (signal === 0 && (pid === 41001 || pid === 41002)) return true;
-        throw new Error('Unexpected process signal');
-      }) as typeof process.kill);
-      vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
-      vi.spyOn(console, 'log').mockImplementation(() => {});
-      const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { lifecycle } = await loadLifecycleModule({
-        childProcessMock: { execSync: vi.fn(), spawn },
-        platformOverrides: { sleepSync: vi.fn() },
-      });
-      await lifecycle.start({
-        baseDir: TEST_ALT_HOME,
-        homeSource: '--base',
-        instanceName: 'notice-test',
-        serverPort: 43180,
-        uiPort: 43190,
-      });
+      const printed = await printedTelemetryGuidance(state);
       expect(
-        stderr.mock.calls.filter(([message]) =>
-          String(message).includes('Station usage sharing:'),
-        ),
+        printed.filter((message) => message.includes('Station usage sharing:')),
       ).toHaveLength(state === 'saved' ? 0 : 1);
+      const terminalLines = printed.filter((message) =>
+        /station (stations add|telemetry confirm)/.test(message),
+      );
+      if (state === 'saved') {
+        expect(terminalLines).toHaveLength(0);
+        return;
+      }
+      // One command per line, none sharing its line with prose, and each runs
+      // when copied: pairing uses an IP-literal loopback endpoint (a bare
+      // `localhost` is refused for bearer credentials) and the confirm goes
+      // through the saved Station. No bare confirm and no `--api-base`.
+      expect(terminalLines).toEqual([
+        '    station stations add <name> http://127.0.0.1:43180 --pair',
+        '    station telemetry confirm --tier lite --station=<name>',
+      ]);
+      expect(printed).toContain('  Or pair a terminal:');
+      expect(printed).toContain('  Then confirm:');
+      expect(printed).toContain(
+        '  To turn sharing off instead, use --tier off in that command.',
+      );
+      for (const line of terminalLines) {
+        // The whole printed line, as a person copies it: only the command.
+        const command = line.trim();
+        expect(command).toMatch(/^station /);
+        // With the name chosen, nothing is left that a shell would read as
+        // syntax: no redirects, groups, quotes, expansions or chaining.
+        expect(command.replaceAll('<name>', 'mine')).not.toMatch(
+          /[()<>|&;$`"'*?{}!#~]/,
+        );
+      }
+      expect(printed.join('\n')).not.toContain('--api-base');
+      expect(printed.join('\n')).not.toContain('localhost');
+      const notice = printed.find((message) =>
+        message.includes('Station usage sharing:'),
+      );
+      expect(notice).toContain('Choose in Settings > Privacy & sharing.');
+      expect(notice).not.toContain('station telemetry confirm');
     },
   );
+
+  it('prints the in-app choice alone when the listener is not reachable on loopback', async () => {
+    const printed = (
+      await printedTelemetryGuidance('fresh', '192.0.2.10')
+    ).join('\n');
+    expect(printed).toContain('Choose in Settings > Privacy & sharing.');
+    expect(printed).not.toMatch(/station (stations add|telemetry confirm)/);
+    expect(printed).not.toContain('127.0.0.1');
+    expect(printed).not.toContain('--tier off');
+  });
 
   it('writes per-instance state and injects instance env on start', async () => {
     vi.stubEnv('STATION_HOME_SOURCE', '--temp-home');
@@ -3047,9 +3102,17 @@ describe('lifecycle instance state', () => {
         readFileSync(join(TEST_ALT_HOME, STATION_HOME_SCHEMA_FILE), 'utf-8'),
       ),
     ).toEqual({ version: STATION_HOME_SCHEMA_VERSION });
-    expect(consoleLog).toHaveBeenCalledWith(
-      '\n  Stop with: station stop --instance=smoke-a',
-    );
+    // This start chose its home with --base, so its Stop line carries the
+    // same selector as its Open line: a bare `station stop` would not find it.
+    const stopLine = consoleLog.mock.calls
+      .map(([line]) => String(line))
+      .join('\n')
+      .match(/^\s+Stop with: (station stop [^\r\n]+)$/mu)?.[1];
+    expectStationArguments(stopLine, [
+      'stop',
+      `--home=${TEST_ALT_HOME}`,
+      '--instance=smoke-a',
+    ]);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:3242/api/system/identity',
       {

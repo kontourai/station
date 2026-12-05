@@ -1,10 +1,11 @@
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
-import { Badge, Empty } from '@kontourai/ui/react';
+import { Empty } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
+import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -89,7 +90,7 @@ export function DelegationGrantPostureBadge({
   if (!authority || !query.data || query.isError) return null;
   const { access, scope, ownWorktree, expiresAt } = query.data;
   if (access === 'expired')
-    return <Badge value="Delegation grant ended" tone="caution" />;
+    return <StatusChip tone="caution">Delegation grant ended</StatusChip>;
   const posture =
     access === 'full-access'
       ? 'Full access'
@@ -101,9 +102,7 @@ export function DelegationGrantPostureBadge({
     : '';
   const risk = query.data.highRiskGitWrites ? ' · High-risk Git writes' : '';
   return (
-    <Badge
-      value={`${posture} · Open network · ${scope} grant${expiry}${risk}`}
-    />
+    <StatusChip>{`${posture} · Open network · ${scope} grant${expiry}${risk}`}</StatusChip>
   );
 }
 
@@ -178,7 +177,7 @@ function GrantControls({ authority }: { authority: Authority }) {
             · {grant.scope.kind}
           </h4>
           {grant.highRiskGitWrites && (
-            <Badge value="High-risk Git writes" tone="caution" />
+            <StatusChip tone="caution">High-risk Git writes</StatusChip>
           )}
           <dl>
             {grant.scope.conversationId && (

@@ -1187,7 +1187,7 @@ describe('a prebuilt release archive (#2675 D3)', () => {
     );
     expect(badgeText()).toBe('Up to date');
     expect(
-      document.querySelector('header [role="status"] .tone-positive'),
+      document.querySelector('header [role="status"] .status-pill--positive'),
     ).not.toBeNull();
     // Latest equals current: the version is stated once, with no arrow.
     expect(versionLine()).toBe('0.8.0-preview.1');

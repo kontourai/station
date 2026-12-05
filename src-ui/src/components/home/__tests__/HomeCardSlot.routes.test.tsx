@@ -461,6 +461,19 @@ test('destinations that differ select nothing, and the card says so', async () =
   }
 });
 
+test("Save choice is the card's secondary action, so Start keeps the one filled primary (DQ-V3)", async () => {
+  const host = await hostFixture();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    const save = screen.getByRole('button', { name: 'Save choice' });
+    expect(save.classList.contains('button--secondary')).toBe(true);
+    expect(save.classList.contains('button--primary')).toBe(false);
+  } finally {
+    await finish(host, view);
+  }
+});
+
 test('closing usage sharing records no notice, writes no choice and sends nothing', async () => {
   const host = await hostFixture();
   const { view } = mount(host);

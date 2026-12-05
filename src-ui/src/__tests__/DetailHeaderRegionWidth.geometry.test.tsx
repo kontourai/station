@@ -548,7 +548,7 @@ describe.skipIf(!chromiumAvailable)(
 
       // They do not fit: the actions take their own row rather than starving
       // the identity, which pre-fix measured 76px here.
-      const wraps = await measure(600, 1440, { markup });
+      const wraps = await measure(540, 1440, { markup });
       expect(wraps.identityWidth).toBeGreaterThan(450);
       expect(wraps.titleClipped).toBe(false);
       expect(wraps.overflow).toBe(0);

@@ -13,7 +13,6 @@ import {
   type TaskResumeView,
 } from '@kontourai/station-sdk/task-resume';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Badge } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
@@ -25,6 +24,7 @@ import { toastStore } from '../../contexts/ToastContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
 import './TaskResumeSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 const KIND_WORDS: Record<TaskResumeFollowUp['kind'], string> = {
   comment: 'Comment',
@@ -314,7 +314,7 @@ function TaskResumeDialog({
                 <div className="task-resume__follow-up-heading">
                   <strong>{KIND_WORDS[item.kind] ?? 'Item'}</strong>
                   <span>{item.author}</span>
-                  <Badge value={item.actorClass} tone="neutral" />
+                  <StatusChip tone="neutral">{item.actorClass}</StatusChip>
                   {item.association &&
                     item.association.toLowerCase() !== item.actorClass && (
                       <span>{item.association}</span>

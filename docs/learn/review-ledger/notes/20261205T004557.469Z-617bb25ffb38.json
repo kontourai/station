@@ -1,0 +1,15 @@
+{
+  "revision": "9667323e90366498585e9649ebb7cd6bb4c1427c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Only the Density help string changed, to one sentence (Compact reads a little smaller, with 12px detail text); the 12.5px base is unchanged in code. Searched the citing pages: none quotes the Density help or states the Compact base size.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only the Density help string changed, to one sentence (Compact reads a little smaller, with 12px detail text); the 12.5px base is unchanged in code. Searched the citing pages: none quotes the Density help or states the Compact base size.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Only the Density help string changed, to one sentence (Compact reads a little smaller, with 12px detail text); the 12.5px base is unchanged in code. Searched the citing pages: none quotes the Density help or states the Compact base size.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the Density help string changed, to one sentence (Compact reads a little smaller, with 12px detail text); the 12.5px base is unchanged in code. Searched the citing pages: none quotes the Density help or states the Compact base size.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the Density help string changed, to one sentence (Compact reads a little smaller, with 12px detail text); the 12.5px base is unchanged in code. Searched the citing pages: none quotes the Density help or states the Compact base size.","inputs":["packages/contracts/src/device-settings.ts"]}
+  ]
+}

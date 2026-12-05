@@ -19,6 +19,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdkMocks = vi.hoisted(() => ({
   available: [] as unknown[],
+  boardAvailability: undefined as undefined | { hasBuilderRun: boolean },
   projectLayouts: [] as unknown[],
   mutateAsync: vi.fn(),
   removeMutate: vi.fn(),
@@ -69,6 +70,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       refetch: sdkMocks.refetch,
     };
   },
+  useBoardAvailabilityQuery: () => ({ data: sdkMocks.boardAvailability }),
   useDeleteProjectLayoutMutation: (
     _slug: string,
     options?: typeof sdkMocks.removeOptions,
@@ -212,6 +214,7 @@ beforeEach(() => {
     }),
   });
   sdkMocks.available = [eligibleLayout];
+  sdkMocks.boardAvailability = undefined;
   sdkMocks.projectLayouts = [];
   sdkMocks.mutateAsync.mockReset();
   sdkMocks.mutateAsync.mockResolvedValue(undefined);
@@ -273,6 +276,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[]}
         adding={null}
         loading
@@ -296,6 +300,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[]}
         adding={null}
         loading={false}
@@ -327,6 +332,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[eligibleLayout]}
         adding={null}
         loading={false}
@@ -352,6 +358,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[]}
         adding={null}
         loading={false}
@@ -729,6 +736,63 @@ describe('catalog application', () => {
       ).not.toBe('true');
     });
   });
+  const sessionBoardLayout = {
+    ...eligibleLayout,
+    id: 'builtin:session-board',
+    name: 'Session Board',
+    slug: 'session-board',
+    type: 'session-board',
+  };
+
+  test.each([
+    ['no Builder run', { hasBuilderRun: false }],
+    ['availability not yet known', undefined],
+  ])(
+    'the Settings picker does not offer the Session Board with %s',
+    (_name, availability) => {
+      sdkMocks.available = [eligibleLayout, sessionBoardLayout];
+      sdkMocks.boardAvailability = availability;
+      render(<LayoutsSection slug="demo" />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+
+      expect(screen.getByRole('button', { name: /Coding/ })).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /Session Board/ }),
+      ).toBeNull();
+    },
+  );
+
+  test('the Settings picker offers the Session Board once the project has a Builder run', () => {
+    sdkMocks.available = [eligibleLayout, sessionBoardLayout];
+    sdkMocks.boardAvailability = { hasBuilderRun: true };
+    render(<LayoutsSection slug="demo" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+
+    expect(screen.getByRole('button', { name: /Session Board/ })).toBeTruthy();
+  });
+
+  test('the Project Page picker does not offer the Session Board without a Builder run', () => {
+    sdkMocks.boardAvailability = { hasBuilderRun: false };
+    render(
+      <ProjectAddLayoutModal
+        show
+        slug="demo"
+        available={[eligibleLayout, sessionBoardLayout]}
+        adding={null}
+        loading={false}
+        catalogError={false}
+        onClose={vi.fn()}
+        onRetry={vi.fn()}
+        onAddLayout={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /Coding/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Session Board/ })).toBeNull();
+  });
+
   test('applies the canonical catalog ID and closes the Settings picker', async () => {
     render(<LayoutsSection slug="demo" />);
 

@@ -137,7 +137,7 @@ function NewProjectIdentityInput({
       name={draft.name}
       derivedName={draft.derivedName}
       derived={draft.source !== 'empty' && !draft.nameTouched}
-      nameConflict={submission.slugError}
+      nameConflict={submission.nameConflict}
       nameAdvisory={
         submission.hasCreatedProject || submission.hasRecoveryIntent
           ? undefined

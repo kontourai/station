@@ -8,6 +8,7 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -1329,6 +1330,25 @@ describe('NotificationsPage', () => {
       );
       expect(dismiss).toHaveBeenCalledWith('pair');
       expect(dismiss).not.toHaveBeenCalledWith('other');
+    });
+
+    test('offers a category chip only for rows the page lists', () => {
+      // `pair` is folded into its Session row; `other` is its own row.
+      renderPage();
+      const chips = () =>
+        screen
+          .getAllByRole('button', { pressed: false })
+          .map((button) => button.textContent)
+          .filter((label) => /failed/i.test(label ?? ''));
+      expect(chips()).toContain('Turn failed');
+
+      // With only the folded notification left, a Turn failed chip would lead
+      // to "Needs attention (0 of 1)" and "No matching activity".
+      notifications = [turnFailed('pair', 'thread-boom')];
+      cleanup();
+      renderPage();
+      expect(chips()).toContain('Session failed');
+      expect(chips()).not.toContain('Turn failed');
     });
 
     test('the heading stops counting a row hidden behind its Undo, and counts it again on Undo', () => {

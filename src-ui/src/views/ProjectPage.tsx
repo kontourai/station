@@ -695,6 +695,7 @@ function ProjectOperatorPage({
         </div>
         <ProjectAddLayoutModal
           show={showAddLayout}
+          slug={slug}
           available={available}
           appliedLayouts={layouts}
           adding={adding}

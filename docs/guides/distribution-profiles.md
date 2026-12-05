@@ -14,6 +14,8 @@ do not select executable code or replace Home-role consent; see
 
 `standard` is the default. Coding, Tasks and Session Board have installed and
 enabled catalog defaults; they do not require a separate plugin installation.
+The layout picker offers Session Board only for a Project that has a Builder run;
+a Session Board view that already exists shows **Needs a Builder run** and can be removed.
 Review is another built-in entry, initially installable rather than enabled.
 The profile also admits layouts from installed local plugins, subject to their
 current installation readiness. It does not fetch a registry to render them.

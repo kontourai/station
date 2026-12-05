@@ -284,8 +284,14 @@ completes them only once the preference is written. A refusal prevents the
 preference write; an acknowledgement for one destination never authorizes the other.
 
 Headless starts with an outstanding choice print what Lite would send and how
-to confirm. Use `station telemetry confirm` to save Lite for both built-in
-destinations, or `station telemetry confirm --tier off` to turn them off. You can
+to confirm: in Settings > Privacy & sharing, or from a terminal that is paired
+with that Station (`station stations add <name> http://127.0.0.1:<port> --pair`,
+then `station telemetry confirm --tier lite --station=<name>`; a terminal that
+was never paired with it is refused, and so is a bare `localhost` address). A
+listener bound only to a non-loopback address prints the in-app choice alone.
+`station telemetry confirm --station=<name>` saves Lite for both built-in
+destinations, and `station telemetry confirm --tier off --station=<name>` turns
+them off. You can
 also write the per-publisher `telemetryTier` map with `station config set`, or
 set `STATION_TELEMETRY_TIER=lite` or `off` for a headless deployment. The
 explicit environment value `full` confirms Lite only, and legacy enabled

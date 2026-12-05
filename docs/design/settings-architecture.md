@@ -145,7 +145,8 @@ available width. The shared device-setting key `chatAnswerWidth` supplies the
 legacy/default value and participates in account preferences.
 
 **Appearance → Display** offers Density (Comfortable, the 13px
-default, or Compact, the earlier 12px sizes) and Motion (System, the default,
+default, or Compact, a 12.5px body with the 12px meta size and tighter control
+spacing) and Motion (System, the default,
 or Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).

@@ -1591,6 +1591,37 @@ async function runCoreCliAction(
   }
 }
 
+/**
+ * Commands that reach a Station by name or address, never by the local
+ * instance selectors `start`, `stop` and `open` use. Given `--instance` or
+ * `--home` they used to ignore it: `target` printed usage, `stations` said
+ * "Unknown option", and `telemetry` asked a default port that was not the
+ * instance meant. Refused here, before any request, naming the form that works
+ * for that command. `stations` only reads this device's saved list (it takes
+ * no `--api-base`), so it points at `station target` for a running instance.
+ */
+const LOCAL_INSTANCE_SELECTOR_ADVICE: Readonly<Record<string, string>> = {
+  target: 'Use --station=<name> or --api-base=http://127.0.0.1:<port>.',
+  stations:
+    'It lists the Stations saved on this device. To check a running instance, run station target --api-base=http://127.0.0.1:<port>.',
+  telemetry: 'Use --station=<name> or --api-base=http://127.0.0.1:<port>.',
+};
+
+function refuseLocalInstanceSelectors(
+  command: string,
+  args: readonly string[],
+): void {
+  const advice = LOCAL_INSTANCE_SELECTOR_ADVICE[command];
+  if (advice === undefined) return;
+  const given = ['--instance', '--home'].filter((flag) =>
+    args.some((arg) => arg === flag || arg.startsWith(`${flag}=`)),
+  );
+  if (given.length === 0) return;
+  throw new Error(
+    `station ${command} doesn't take ${given.join(' or ')}. ${advice}`,
+  );
+}
+
 export async function runCli(
   argv: string[],
   dependencies: CliDependencies = {},
@@ -1655,6 +1686,8 @@ export async function runCli(
     failUnknownCommand(command!, didYouMean(command!, knownCommands()));
     return;
   }
+
+  refuseLocalInstanceSelectors(command!, args);
 
   // Help, version, default/contributor/host refusals, and unknown input must
   // not construct or query the platform keyring. The executable provides this

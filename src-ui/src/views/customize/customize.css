@@ -87,9 +87,6 @@
 
 .customize-item__count {
   flex: none;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 .customize-landing {
@@ -449,6 +446,6 @@
    Pin beside it. The wrapper in the selector outranks the Button's own hover
    rule whichever stylesheet loads last. */
 .customize-unpin-wrap .customize-unpin[aria-disabled="true"]:hover {
-  border-color: var(--k-line-strong);
-  background: transparent;
+  border-color: var(--st-line-strong, var(--k-line-strong));
+  background: var(--st-surface, var(--k-panel));
 }

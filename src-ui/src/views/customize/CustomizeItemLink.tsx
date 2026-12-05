@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
+import { Count } from '../../components/Count';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { PinMark } from './pin-mark';
 import type { CustomizeItem } from './useCustomizeGroups';
@@ -53,7 +54,7 @@ export function CustomizeItemLink({
       {item.count !== null ? (
         <>
           {' '}
-          <span className="customize-item__count">{item.count}</span>
+          <Count value={item.count} quiet className="customize-item__count" />
         </>
       ) : null}
       {item.needsAttention ? (

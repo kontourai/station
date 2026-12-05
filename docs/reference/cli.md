@@ -822,8 +822,8 @@ publisher's choice through its authenticated configuration API:
 
 ```sh
 station telemetry status
-station telemetry confirm
-station telemetry confirm --tier off
+station telemetry confirm --station=<name>
+station telemetry confirm --tier off --station=<name>
 station telemetry set kontour anonymous
 station telemetry set kontour off
 station telemetry set operator full
@@ -833,7 +833,19 @@ station telemetry outbox --publisher publisher:<registry-digest>/writer
 ```
 
 `telemetry confirm` saves Lite for both built-in publishers. Use `--tier off`
-to save Off for both.
+to save Off for both. It is a client command: it reaches a Station through a
+saved Station (`--station=<name>`) and is refused from a terminal that was
+never paired with it. `station start` prints the usage-sharing notice with the
+two ways to choose: **Settings > Privacy & sharing** in the app, or, from a
+terminal, a pairing command on the IP-literal loopback address (a bare
+`localhost` is refused for bearer credentials) and then `station telemetry
+confirm --tier lite --station=<name>`, each on its own line. The terminal lines
+are printed only when the listener is reachable on loopback; a listener bound to
+another address prints the in-app choice alone.
+`station target`, `station stations` and `station telemetry` reach a Station by
+name or address and refuse `--instance` and `--home` before any request;
+`stations` lists the Stations saved on this device and names `station target
+--api-base=…` for checking a running instance.
 
 The registry digest is exactly 24 lowercase hex characters; the item ID is bounded
 to 128 characters. See the [publisher ID grammar](usage-telemetry.md#plugin-publishers)

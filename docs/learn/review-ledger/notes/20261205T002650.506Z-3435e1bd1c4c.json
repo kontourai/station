@@ -1,0 +1,11 @@
+{
+  "revision": "1ce3acde60114f884e65249f15a0f6b5ac1b9adf",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Checked theming.md, frontend.md and src-ui/CLAUDE.md, which cite src-ui/AGENTS.md: only its state/kind/count owner row was shortened, with the same owners, so their claims still hold.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked theming.md, frontend.md and src-ui/CLAUDE.md, which cite src-ui/AGENTS.md: only its state/kind/count owner row was shortened, with the same owners, so their claims still hold.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked theming.md, frontend.md and src-ui/CLAUDE.md, which cite src-ui/AGENTS.md: only its state/kind/count owner row was shortened, with the same owners, so their claims still hold.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

@@ -1,8 +1,11 @@
 import type { ProjectIconCandidate } from '@kontourai/station-contracts/project';
 import { type ReactNode, type RefObject, useId } from 'react';
+import type { ProjectNameConflict } from '../../hooks/useNewProjectSubmit';
+import { Button } from '../Button';
 import { ProjectIcon } from '../icons/ProjectIcon';
 import { PathAutocomplete } from '../PathAutocomplete';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
+import { StatusPill } from '../StatusPill';
 
 export { EnvironmentPicker as NewProjectEnvironmentPicker } from '../EnvironmentPicker';
 
@@ -88,8 +91,8 @@ interface IdentityFieldProps {
   derivedName: string;
   /** The name is still taken from the folder or URL, not typed. */
   derived?: boolean;
-  /** The duplicate-name sentence a REFRESHED project list supported. */
-  nameConflict?: string | null | undefined;
+  /** The duplicate name a REFRESHED project list supported, and a free one. */
+  nameConflict?: ProjectNameConflict | null | undefined;
   /** The same suspicion from the possibly-stale cache: a warning, not a veto. */
   nameAdvisory?: string | undefined;
   showIconChoices: boolean;
@@ -159,13 +162,21 @@ export function NewProjectIdentityField({
         />
       </div>
       {nameConflict ? (
-        <p
-          className="new-project-modal__field-error"
+        <div
+          className="new-project-modal__name-taken"
           id="new-project-name-error"
-          role="alert"
         >
-          {nameConflict}
-        </p>
+          <span role="alert">
+            <StatusPill tone="caution">Name taken</StatusPill>
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onNameChange(nameConflict.suggestedName)}
+          >
+            Use {nameConflict.suggestedName}
+          </Button>
+        </div>
       ) : (
         nameAdvisory && (
           <p

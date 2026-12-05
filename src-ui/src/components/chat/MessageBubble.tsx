@@ -4,7 +4,6 @@ import {
   isSupportedTurnProvenanceEnvelope,
   type TurnProvenanceEngine,
 } from '@kontourai/station-contracts/turn-provenance';
-import { Badge } from '@kontourai/ui/react';
 import {
   Fragment,
   memo,
@@ -84,6 +83,7 @@ import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
 import '../control-surfaces.css';
+import { StatusChip } from '../StatusChip';
 
 // The Task picker owns SDK queries, mutations, dialog primitives, and its own
 // styles. Keep that optional interaction out of the first-paint chat bundle;
@@ -1303,7 +1303,7 @@ function MessageBubbleComponent({
         {!isMobile && metadataIdentity}
         {rewound ? (
           <div className="message__rewound-badge">
-            <Badge value="Rewound" tone="neutral" />
+            <StatusChip tone="neutral">Rewound</StatusChip>
           </div>
         ) : null}
         {stationAuthored ? (
