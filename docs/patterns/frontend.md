@@ -241,6 +241,20 @@ still do). The chip reads the five state tones of the role layer, `--st-success`
 Station still restyles the positive, caution, negative and active `.tone-*` classes
 with AA-checked pairs for markup that has not moved. A custom status style uses
 the `--st-*` tones and always carries a text label: color only reinforces it.
+A write ends on one chip beside its control: `WriteOutcome`
+(`components/WriteOutcome`), driven by `useConfirmedWrite`
+(`hooks/useConfirmedWrite`). The chip reads **Saved**, **Saving…**,
+**Couldn't confirm** with **Check**, **Not saved** with **Retry**, or the fix for
+a refusal a retry cannot change (**Name taken** with **Rename**). Only the
+Station's own refusal (`persisted: false` on a 4xx) says nothing was stored; a
+timeout or any other failure is read back first (`readBack`), and an answer that
+cannot be read is **Couldn't confirm**, never a failure that invites a blind
+retry. A write that is safe to send again (a request key, or setting a value
+that is already set) says so with `idempotent`, and Check then sends it again.
+Name the words with the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets
+beside the chip. A tool call's outcome is derived once in `toolCallOutcomes`
+(`components/chat/tool-call-labels`): one word and one tone each, and one
+phrase, **No result recorded**, for a call with no result.
 Check `node_modules/@kontourai/ui/tokens/tokens.css` before using a token that
 is not listed here. Existing components also use the older Station variables
 in `src-ui/src/index.css` (`--text-primary`, `--bg-secondary` and similar);
