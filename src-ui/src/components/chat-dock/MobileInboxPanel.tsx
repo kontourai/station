@@ -2,7 +2,7 @@ import {
   applyReturnFocus,
   captureReturnFocus,
 } from '@kontourai/station-shared/return-focus';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   useDeviceSettings,
@@ -33,7 +33,7 @@ import {
 
 import './MobileInboxPanel.css';
 
-export function MobileInboxPanel({
+function MobileInboxPanelImpl({
   open,
   toolsHost,
   onNewChat,
@@ -526,3 +526,5 @@ export function MobileInboxPanel({
     </section>
   );
 }
+
+export const MobileInboxPanel = memo(MobileInboxPanelImpl);

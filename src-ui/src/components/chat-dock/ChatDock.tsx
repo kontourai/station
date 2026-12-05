@@ -930,7 +930,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       requestAuthority,
     ],
   );
-  const acknowledgeConversation = useAcknowledgeConversationMutation();
+  const { mutate: acknowledgeConversation } =
+    useAcknowledgeConversationMutation();
   const inventoryById = useMemo(
     () =>
       new Map(
@@ -947,7 +948,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const referenceApiBase = requestAuthority?.apiBase;
   useEffect(() => {
     if (referenceApiBase === undefined) return;
-    publishReferenceableConversations({
+    return publishReferenceableConversations({
       apiBase: referenceApiBase,
       ids: new Set(
         [...inventoryById.values()]
@@ -955,7 +956,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           .map((conversation) => conversation.id),
       ),
     });
-    return () => publishReferenceableConversations(null);
   }, [referenceApiBase, inventoryById]);
   // The chats open in this tab as the inbox lists them, for the context
   // meter's membership check.
@@ -977,7 +977,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       readVersion?: number;
     }) => {
       if (!item.conversationUpdatedAt) return;
-      acknowledgeConversation.mutate({
+      acknowledgeConversation({
         conversationId: item.id,
         updatedAt: item.conversationUpdatedAt,
         ...(item.readVersion === undefined
@@ -1246,6 +1246,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
     setMobileInboxOpen,
   ]);
+  const openMobileInboxHistory = useCallback(() => {
+    closeMobileInbox();
+    openInboxHistory();
+  }, [closeMobileInbox, openInboxHistory]);
   const toggleMobileInbox = useCallback(() => {
     cancelReaderOpen();
     if (!isPaneOpen) {
@@ -4956,10 +4960,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : (importedSessionId ?? activeSessionId),
                             triggerRef: inboxTriggerRef,
                             onClose: closeMobileInbox,
-                            onOpenHistory: () => {
-                              closeMobileInbox();
-                              openInboxHistory();
-                            },
+                            onOpenHistory: openMobileInboxHistory,
                             onFocusChat: focusSessionInPane,
                             onOpenConversation:
                               openSelectedConversationInScopedPane,

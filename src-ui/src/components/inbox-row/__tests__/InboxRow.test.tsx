@@ -20,6 +20,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FOLD_FIXTURES,
@@ -36,6 +37,7 @@ import {
   CONVERSATION_REFERENCE_DRAG_TYPE,
   draggedConversationReference,
   publishReferenceableConversations,
+  type ReferenceableConversations,
 } from '../../chat/conversationReferenceDrag';
 import { InboxGroupList, InboxRow } from '../../chat-dock/ChatDockInboxRows';
 import {
@@ -1452,13 +1454,26 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
   });
 });
 
+function EligibilityPublisher({
+  inventory,
+}: {
+  inventory: ReferenceableConversations;
+}) {
+  useEffect(() => publishReferenceableConversations(inventory), [inventory]);
+  return null;
+}
+
 describe('#3159: a row whose conversation may be referenced is a drag source', () => {
   const scope = { apiBase: 'http://station.test' };
-  afterEach(() => publishReferenceableConversations(null));
+  let releaseEligibility: (() => void) | undefined;
+  afterEach(() => {
+    releaseEligibility?.();
+    releaseEligibility = undefined;
+  });
 
   it('drags its conversation, from its Station, onto a composer', () => {
     const row = rowFor();
-    publishReferenceableConversations({
+    releaseEligibility = publishReferenceableConversations({
       apiBase: scope.apiBase,
       ids: new Set([row.item.id]),
     });
@@ -1485,7 +1500,7 @@ describe('#3159: a row whose conversation may be referenced is a drag source', (
 
   it('is not draggable when the inventory does not mark it referenceable', () => {
     const row = rowFor();
-    publishReferenceableConversations({
+    releaseEligibility = publishReferenceableConversations({
       apiBase: scope.apiBase,
       ids: new Set(['another-conversation']),
     });
@@ -1495,6 +1510,27 @@ describe('#3159: a row whose conversation may be referenced is a drag source', (
         .getByRole('button', { name: new RegExp(row.item.title) })
         .hasAttribute('draggable'),
     ).toBe(false);
+  });
+
+  it('keeps the surviving pane’s drag eligibility and removes it when the final pane closes', () => {
+    const row = rowFor();
+    const inventory = { apiBase: scope.apiBase, ids: new Set([row.item.id]) };
+    const dock = render(<EligibilityPublisher inventory={inventory} />);
+    renderRow(row);
+    const button = screen.getByRole('button', {
+      name: new RegExp(row.item.title),
+    });
+    expect(button.draggable).toBe(true);
+
+    const fullscreen = render(
+      <EligibilityPublisher inventory={{ ...inventory, ids: new Set() }} />,
+    );
+    expect(button.draggable).toBe(false);
+    fullscreen.unmount();
+    expect(button.draggable).toBe(true);
+
+    dock.unmount();
+    expect(button.draggable).toBe(false);
   });
 });
 
