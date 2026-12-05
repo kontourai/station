@@ -26,8 +26,9 @@ export type RunOutputView =
  * output reference.
  *
  * Selection is the run, not a row position, and an answer is applied only
- * while the run that asked for it is still the selected one: a late response
- * for a run the reader has moved off can no longer replace the one on screen.
+ * while the open or retry that asked for it is still the current one: a late
+ * response for a run the reader has moved off, or for an earlier open of the
+ * same run, can no longer replace the output on screen.
  */
 export function useRunOutput() {
   const { mutateAsync } = useFetchRunOutputRef();
@@ -35,13 +36,17 @@ export function useRunOutput() {
     run: RunSummary;
     view: RunOutputView;
   } | null>(null);
-  const current = useRef<string | null>(null);
+  // The identity of the open or retry whose answer may still be shown. Every
+  // open and every retry takes a new one and a close clears it, so an earlier
+  // answer for the same run (a reopen, a retry) cannot replace a newer one.
+  const current = useRef<symbol | null>(null);
 
   const open = useCallback(
     async (run: RunSummary) => {
-      current.current = run.runId;
+      const request = Symbol(run.runId);
+      current.current = request;
       const show = (view: RunOutputView) => {
-        if (current.current === run.runId) setSelected({ run, view });
+        if (current.current === request) setSelected({ run, view });
       };
       show({ kind: 'loading' });
       const outputRef = run.outputRef;

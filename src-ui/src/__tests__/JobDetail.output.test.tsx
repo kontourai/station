@@ -125,6 +125,42 @@ describe('run output', () => {
     expect(screen.queryByText('output of r1')).toBeNull();
   });
 
+  test('reopening the same run: the first response arriving last does not replace the newer output', async () => {
+    const reads: Array<ReturnType<typeof deferred<{ content: string }>>> = [];
+    fetchOutput.mockImplementation(() => {
+      const read = deferred<{ content: string }>();
+      reads.push(read);
+      return read.promise;
+    });
+    show([run('r1')]);
+
+    fireEvent.click(outputButton('r1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close run output' }));
+    fireEvent.click(outputButton('r1'));
+    expect(reads).toHaveLength(2);
+
+    await act(async () => reads[1]!.resolve({ content: 'newer output' }));
+    expect(await screen.findByText('newer output')).toBeTruthy();
+    await act(async () => reads[0]!.resolve({ content: 'older output' }));
+    expect(screen.getByText('newer output')).toBeTruthy();
+    expect(screen.queryByText('older output')).toBeNull();
+  });
+
+  test('a retry after a failed read: the failed first answer cannot undo the retry', async () => {
+    const reads: Array<ReturnType<typeof deferred<{ content: string }>>> = [];
+    fetchOutput.mockImplementation(() => {
+      const read = deferred<{ content: string }>();
+      reads.push(read);
+      return read.promise;
+    });
+    show([run('r1')]);
+    fireEvent.click(outputButton('r1'));
+    await act(async () => reads[0]!.reject(new Error('Runs API error: 503')));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await act(async () => reads[1]!.resolve({ content: 'retried output' }));
+    expect(await screen.findByText('retried output')).toBeTruthy();
+  });
+
   test('a late failure for a run the reader moved off does not turn the open run into an error', async () => {
     const first = deferred<{ content: string }>();
     fetchOutput.mockImplementation((ref?: { artifactId: string }) =>

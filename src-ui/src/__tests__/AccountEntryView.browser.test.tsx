@@ -158,7 +158,7 @@ async function observePage(
         );
     }
     const expectedHttp =
-      message.text().startsWith("Couldn't load resource") &&
+      message.text().startsWith('Failed to load resource') &&
       expectedRefusals.has(location.url);
     if (message.type() === 'error' && !expectedHttp)
       problems.push(message.text());

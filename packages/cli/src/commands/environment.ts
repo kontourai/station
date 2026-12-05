@@ -1357,11 +1357,13 @@ function rateLimitWaitMs(
  * origin is already the address the host uses. Any other origin this CLI will
  * pair with is https, whose port is a proxy's (a Tailscale serve port, say),
  * not the one the Station listens on, and the host does not advertise that:
- * the command carries a placeholder for it rather than a guess.
+ * there is no command to print, so this returns null and the caller points to
+ * the approval in Station on the host instead.
  */
-function hostLocalSelector(origin: string): string {
-  if (isLoopbackApiBase(origin)) return `--api-base=${new URL(origin).origin}`;
-  return '--api-base=http://127.0.0.1:<station-port>';
+function hostLocalSelector(origin: string): string | null {
+  return isLoopbackApiBase(origin)
+    ? `--api-base=${new URL(origin).origin}`
+    : null;
 }
 
 function defaultDeviceName(resolveHostname: () => string): string {
@@ -1488,13 +1490,16 @@ export async function pairSavedStation(
       `Unexpected access-request response from ${origin}: missing pending-exchange fields (offerId/proof/requestId).`,
     );
   }
+  const selector = hostLocalSelector(origin);
   stdout(
     `Requested device access to ${origin} as "${deviceName}".\n` +
       `Request id: ${requestId}\n` +
       'Waiting for approval on the host… ' +
-      // The host's own CLI, as the Station named it (`station` from one
-      // that predates the field).
-      `Approve it there with: ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId} --force ${hostLocalSelector(origin)}`,
+      (selector
+        ? // The host's own CLI, as the Station named it (`station` from one
+          // that predates the field).
+          `Approve it there with: ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId} --force ${selector}`
+        : 'Approve it on the host\'s Station page, under "Devices asking for access".'),
   );
 
   const timeoutMs = timeoutSeconds * 1000;
@@ -1513,7 +1518,11 @@ export async function pairSavedStation(
         `Approve it on the host, then rerun: ${retry}.`,
     );
   };
+  let asked = false;
   while (result === undefined) {
+    // No request goes out once the budget is spent, whatever slept it away.
+    if (asked && now() - started >= timeoutMs) throw timedOut();
+    asked = true;
     try {
       result = await exchange({ endpoint: origin, offerId, proof, requestId });
     } catch (error) {
@@ -1554,8 +1563,9 @@ export async function pairSavedStation(
           )}`,
         );
       }
-      if (now() - started >= timeoutMs) throw timedOut();
-      await sleep(intervalMs);
+      const remaining = timeoutMs - (now() - started);
+      if (remaining <= 0) throw timedOut();
+      await sleep(Math.min(intervalMs, remaining));
     }
   }
   if (!result.credential) {
