@@ -301,10 +301,8 @@
       "shadow-literal": 2
     },
     "src-ui/src/components/project-sidebar/ProjectSidebar.css": {
-      "radius-literal": 6,
-      "font-size-literal": 1,
-      "heavy-weight": 1,
-      "shadow-literal": 4,
+      "radius-literal": 4,
+      "shadow-literal": 3,
       "infinite-animation": 1
     },
     "src-ui/src/components/project-sidebar/ProjectSidebarBoards.css": {
@@ -487,8 +485,7 @@
       "font-size-literal": 1
     },
     "src-ui/src/views/commands-view.css": {
-      "radius-literal": 2,
-      "font-size-literal": 2
+      "font-size-literal": 1
     },
     "src-ui/src/views/connections-hub/AddMachineModal.css": {
       "radius-literal": 1,
