@@ -7247,22 +7247,53 @@ const SCREENS: Screen[] = [
       });
       try {
         const heading = page.locator('.engine-choice__heading');
-        // The choice and the composer make this Home taller than a phone, so
-        // its last control is below the fold: scroll the row of plain ways on
-        // ("Check again", "See every engine") to the end of its scroller and
-        // prove it stops above the collapsed chat dock rather than under it.
+        // The choice and the composer make this Home taller than a phone, and
+        // a card follows the row of plain ways on ("Check again", "See every
+        // engine"), so Home's last control is below the fold. Do what a person
+        // does: drag the route's scroller to its end, then prove the last
+        // control, and the row above it, stop above the collapsed chat dock
+        // rather than under it. (`scrollIntoView({ block: 'end' })` is not
+        // that: it lays an element's edge on the scrollport's edge, and
+        // `scrollTop` snaps to whole pixels while this layout is fractional,
+        // so the edge lands a fraction of a pixel under the dock.)
         const nextSteps = page.getByRole('navigation', { name: 'Next steps' });
         const dock = page.locator('.chat-dock.is-collapsed');
         await expect(heading).toBeVisible();
         await expect(nextSteps).toBeVisible();
         await expect(dock).toBeVisible();
-        await nextSteps.evaluate((element) =>
-          element.scrollIntoView({ block: 'end' }),
-        );
         const headingBox = await heading.boundingBox();
+        expect(headingBox!.height).toBeGreaterThan(35);
+        const scrolled = await page.evaluate(() => {
+          const scroller = document.querySelector('.content-view');
+          if (!scroller) throw new Error('the route scroller is missing');
+          scroller.scrollTop = scroller.scrollHeight;
+          const controls = [
+            ...document.querySelectorAll(
+              '.home-view a[href], .home-view button:not([disabled]), .home-view input, .home-view textarea',
+            ),
+          ].filter((element) => element.getBoundingClientRect().height > 0);
+          const last = controls.at(-1);
+          if (!last) throw new Error('Home has no control');
+          return {
+            lastControlBottom: last.getBoundingClientRect().bottom,
+            lastControl: (
+              last.textContent ||
+              last.getAttribute('aria-label') ||
+              last.tagName
+            ).trim(),
+            scrollerBottom: scroller.getBoundingClientRect().bottom,
+          };
+        });
         const nextStepsBox = await nextSteps.boundingBox();
         const dockBox = await dock.boundingBox();
-        expect(headingBox!.height).toBeGreaterThan(35);
+        expect(
+          scrolled.lastControlBottom,
+          `Home's last control (${scrolled.lastControl}) must end above the dock`,
+        ).toBeLessThanOrEqual(dockBox!.y);
+        expect(
+          scrolled.scrollerBottom,
+          'the route scroller must end at the dock, not run under it',
+        ).toBeLessThanOrEqual(dockBox!.y);
         expect(nextStepsBox!.y + nextStepsBox!.height).toBeLessThanOrEqual(
           dockBox!.y,
         );
