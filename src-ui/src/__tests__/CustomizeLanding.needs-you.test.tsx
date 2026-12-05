@@ -1235,6 +1235,27 @@ describe('every engine turned off', () => {
     const row = describeEngine(station as never, state.models as never, false);
     expect(row.group).toBe('attention');
     expect(row.status.label).toBe('Needs a provider');
+    // A provider is added, so nothing here asks for another: the engine waits
+    // on its check, and the way forward is the Providers page.
+    expect(row.reason).toBe("Z.AI hasn't passed a check yet.");
+    const banner = screen.getByRole('region', {
+      name: 'Nothing can start a chat yet.',
+    });
+    expect(
+      within(banner).getByText(
+        "Turn an engine on. Station's own engine runs once a provider passes its check.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(banner)
+        .getByRole('link', { name: 'Open Providers' })
+        .getAttribute('href'),
+    ).toBe('/customize/providers');
+    // Neither the banner nor the Station row asks for another provider. (The
+    // Providers card keeps its own standing "Add a provider" link, as every
+    // card keeps its add link; it is not part of this state's words.)
+    expect(banner.textContent).not.toMatch(/add a provider/i);
+    expect(row.reason).not.toMatch(/add a provider/i);
   });
 
   test('an engine that is on but not signed in keeps the sign-in words', () => {

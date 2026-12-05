@@ -416,7 +416,7 @@ describe('EnginesPage', () => {
     const provider = (
       id: string,
       name: string,
-      checked: 'passed' | 'failed',
+      checked: 'passed' | 'failed' | 'not-checked',
     ) => ({
       id,
       name,
@@ -434,8 +434,37 @@ describe('EnginesPage', () => {
         freshness: 'fresh',
         summary: 'x',
         smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
-        check: { status: checked, checkedAt: '2026-12-02T09:00:00.000Z' },
+        check:
+          checked === 'not-checked'
+            ? { status: checked }
+            : { status: checked, checkedAt: '2026-12-02T09:00:00.000Z' },
       },
+    });
+
+    test('with a provider added that has not passed a check, Station waits on that check and the empty state asks for no other', () => {
+      state.engines = [
+        STATION,
+        { ...CLAUDE, enabled: false, status: 'disabled' },
+      ];
+      state.providers = [provider('zai', 'Z.AI', 'not-checked')];
+      render(<EnginesPage />);
+      const attention = group('Needs attention');
+      expect(
+        within(attention).getByText("Z.AI hasn't passed a check yet."),
+      ).toBeTruthy();
+      expect(
+        within(attention)
+          .getByRole('link', { name: 'Open Providers, Station' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers');
+      const running = group('What can run now');
+      expect(within(running).getByText('Every engine is off')).toBeTruthy();
+      expect(
+        within(running).getByText(
+          "Turn an engine on. Station's own engine runs once a provider passes its check.",
+        ),
+      ).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/add a provider/i);
     });
 
     test('with failing providers it names them and opens Providers, with no Retry check', () => {

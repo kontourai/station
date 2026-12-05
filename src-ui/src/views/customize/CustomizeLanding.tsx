@@ -29,7 +29,10 @@ import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
-import { stationEngineCanRun } from '../engines/engine-rows';
+import {
+  nothingCanStartWords,
+  stationEngineCanRun,
+} from '../engines/engine-rows';
 import type { ProviderConnection } from '../provider-settings/types';
 import { AskStationButton } from './AskStationButton';
 import { NewChatDefaultLine } from './NewChatDefaultLine';
@@ -320,6 +323,11 @@ function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
 function NothingCanStartBanner() {
   const { navigate } = useNavigation();
   const everyEngineOff = useEveryEngineOff();
+  const providers = useModelConnectionsQuery();
+  const words = nothingCanStartWords({
+    everyEngineOff,
+    providersAdded: (providers.data?.length ?? 0) > 0,
+  });
   return (
     <PageCallout
       calloutId="customize-nothing-can-start"
@@ -337,17 +345,15 @@ function NothingCanStartBanner() {
             Open Engines
           </Button>
           <InlineLink
-            to="/customize/providers/new"
+            to={words.providerLink.to}
             className="customize-callout__link"
           >
-            Add a provider
+            {words.providerLink.label}
           </InlineLink>
         </>
       }
     >
-      {everyEngineOff
-        ? "Turn an engine on, or add a provider so Station's own engine can run."
-        : "Sign in to an engine, or add a provider so Station's own engine can run."}
+      {words.sentence}
     </PageCallout>
   );
 }

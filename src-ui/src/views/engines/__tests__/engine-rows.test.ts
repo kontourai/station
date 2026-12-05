@@ -177,6 +177,32 @@ describe('what can run now', () => {
     expect(row.reason).toBe('Z.AI and Groq failed their last checks.');
   });
 
+  test('a provider added but not yet checked is named as waiting, and the fix is Providers', () => {
+    const unchecked = provider({
+      id: 'zai',
+      name: 'Z.AI',
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'prerequisite-ready',
+        observedAt: '2026-12-02T09:00:00.000Z',
+        freshness: 'fresh',
+        summary: 'Saved, not verified.',
+        smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        check: { status: 'not-checked' },
+      },
+    } as Partial<ProviderConnection> & { id: string; name: string });
+    const [row] = build([STATION], { providers: [unchecked] });
+    expect(row.group).toBe('attention');
+    expect(row.reason).toBe("Z.AI hasn't passed a check yet.");
+    expect(row.attention).toEqual({
+      retry: null,
+      fix: { label: 'Open Providers', to: '/customize/providers' },
+    });
+    const second = { ...unchecked, id: 'groq', name: 'Groq' };
+    const [plural] = build([STATION], { providers: [unchecked, second] });
+    expect(plural.reason).toBe("Z.AI and Groq haven't passed a check yet.");
+  });
+
   test("Station's own engine with no provider offers to add one", () => {
     const [row] = build([STATION], { providers: [] });
     expect(row.reason).toBe("Add a provider so Station's own engine can run.");

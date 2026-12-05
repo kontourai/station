@@ -51,6 +51,7 @@ import {
   ENGINE_GROUP_ORDER,
   type EngineGroupId,
   type EngineRowModel,
+  nothingCanStartWords,
   type RunsThrough,
   rowsInGroup,
 } from './engine-rows';
@@ -449,9 +450,10 @@ export function EnginesPage() {
                     everyOff ? 'Every engine is off' : 'Nothing can run yet'
                   }
                   description={
-                    everyOff
-                      ? "Turn an engine on, or add a provider so Station's own engine can run."
-                      : "Sign in to an engine, or add a provider so Station's own engine can run."
+                    nothingCanStartWords({
+                      everyEngineOff: everyOff,
+                      providersAdded: (providers.data?.length ?? 0) > 0,
+                    }).sentence
                   }
                 />
               ) : (
