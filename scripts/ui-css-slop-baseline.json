@@ -72,9 +72,7 @@
       "shadow-literal": 2
     },
     "src-ui/src/components/Toggle.css": {
-      "shadow-literal": 1,
-      "radius-literal": 1,
-      "font-size-literal": 1
+      "shadow-literal": 1
     },
     "src-ui/src/components/ToolControls.css": {
       "font-size-literal": 1
@@ -219,9 +217,6 @@
       "radius-literal": 1
     },
     "src-ui/src/components/control-surfaces.css": {
-      "radius-literal": 18,
-      "heavy-weight": 2,
-      "font-size-literal": 2,
       "infinite-animation": 1
     },
     "src-ui/src/components/conversation/SharedTaskHistoryList.css": {
@@ -280,11 +275,10 @@
       "infinite-animation": 1
     },
     "src-ui/src/components/notifications/NotificationContainer.css": {
-      "radius-literal": 6,
-      "shadow-literal": 4,
-      "font-size-literal": 9,
-      "heavy-weight": 3,
-      "gradient": 1
+      "radius-literal": 4,
+      "shadow-literal": 3,
+      "font-size-literal": 3,
+      "heavy-weight": 1
     },
     "src-ui/src/components/notifications/PersonMentionsSection.css": {
       "heavy-weight": 2
@@ -308,7 +302,7 @@
       "shadow-literal": 2
     },
     "src-ui/src/components/project-sidebar/ProjectSidebar.css": {
-      "radius-literal": 8,
+      "radius-literal": 6,
       "font-size-literal": 1,
       "heavy-weight": 1,
       "shadow-literal": 4,
@@ -463,10 +457,6 @@
       "font-size-literal": 4,
       "heavy-weight": 2
     },
-    "src-ui/src/views/ProviderSettingsView.css": {
-      "font-size-literal": 3,
-      "radius-literal": 1
-    },
     "src-ui/src/views/ScheduleView.css": {
       "font-size-literal": 14,
       "radius-literal": 8,
@@ -525,9 +515,9 @@
       "radius-literal": 1
     },
     "src-ui/src/views/page-layout.css": {
-      "radius-literal": 13,
+      "radius-literal": 12,
       "heavy-weight": 2,
-      "font-size-literal": 12,
+      "font-size-literal": 11,
       "shadow-literal": 1,
       "numeric-z-index": 1
     },
@@ -592,8 +582,7 @@
       "font-size-literal": 7
     },
     "src-ui/src/workspace-panes/FilePreviewPane.css": {
-      "radius-literal": 3,
-      "heavy-weight": 1
+      "radius-literal": 1
     },
     "src-ui/src/workspace-panes/PaneOverflowMenu.css": {
       "font-size-literal": 2
