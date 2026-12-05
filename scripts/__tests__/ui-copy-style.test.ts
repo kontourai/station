@@ -207,3 +207,46 @@ describe('UI copy style policy', () => {
     ).toHaveLength(1);
   });
 });
+
+describe('one phrase per read state (CONSISTENCY K)', () => {
+  it('flags the four wordings of a failed read that "Couldn\'t load" replaces', () => {
+    for (const text of [
+      'Could not load projects',
+      'Unable to load apps',
+      'Failed to load the list',
+      'Couldn\u2019t load notes',
+    ])
+      expect(styleKinds(text), text).toEqual(['load-variant']);
+  });
+
+  it('accepts the one phrase, a refresh that failed, and a load in the middle of an unrelated word', () => {
+    for (const text of [
+      "Couldn't load projects",
+      "Couldn't refresh run history",
+      'Upload a file',
+      'Download failed',
+    ])
+      expect(styleKinds(text), text).toEqual([]);
+  });
+
+  it('flags the filler that tells the reader to do what Retry already offers', () => {
+    expect(styleKinds('Try again in a moment.')).toEqual(['retry-filler']);
+    expect(styleKinds('Not created. Try again in a moment.')).toEqual([
+      'retry-filler',
+    ]);
+  });
+
+  it('reads rendered strings only: JSX text, a copy attribute and a title prop', () => {
+    expect(
+      kinds(
+        `export const A = () => <ErrorState title="Unable to load apps" description="Try again in a moment." />;`,
+      ),
+    ).toEqual(['load-variant', 'retry-filler']);
+    // A log call and a comment are not copy.
+    expect(
+      kinds(
+        `// Could not load the file\nconsole.error('Could not load the file');\nexport const A = () => null;`,
+      ),
+    ).toEqual([]);
+  });
+});

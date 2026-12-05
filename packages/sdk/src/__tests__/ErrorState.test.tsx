@@ -63,3 +63,45 @@ describe('ErrorState (published primitive)', () => {
     expect(container.querySelector('.error-state.board-error')).toBeTruthy();
   });
 });
+
+describe('ErrorState retry', () => {
+  test('onRetry renders the one ghost Retry', () => {
+    const onRetry = vi.fn();
+    render(<ErrorState title="Couldn't load projects" onRetry={onRetry} />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.className).toContain('button--ghost');
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  test('while retrying the button keeps its place and name but cannot be pressed', () => {
+    const onRetry = vi.fn();
+    render(<ErrorState title="x" onRetry={onRetry} retrying />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.hasAttribute('disabled')).toBe(true);
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+    fireEvent.click(retry);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  test('a caller may name the pending state, and an explicit action wins', () => {
+    const { rerender } = render(
+      <ErrorState
+        title="x"
+        onRetry={vi.fn()}
+        retrying
+        retryingLabel="Retrying…"
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeTruthy();
+    rerender(
+      <ErrorState
+        title="x"
+        onRetry={vi.fn()}
+        action={<button type="button">Reconnect</button>}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy();
+  });
+});
