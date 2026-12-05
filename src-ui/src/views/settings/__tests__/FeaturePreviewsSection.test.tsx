@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
-import { render, screen } from '@testing-library/react';
+import { StationHttpError } from '@kontourai/station-sdk';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -18,7 +19,10 @@ const state = vi.hoisted(() => ({
   mutate: vi.fn(),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  StationHttpError: (
+    await importOriginal<typeof import('@kontourai/station-sdk')>()
+  ).StationHttpError,
   useFeaturePreviewsQuery: () => state.query,
   useUpdateFeaturePreviewMutation: () => ({
     isPending: false,
@@ -124,5 +128,64 @@ describe('FeaturePreviewsSection', () => {
       screen.getByText(`Coordinator chat (${COORDINATOR_PRODUCT_NAME})`),
     ).toBeTruthy();
     expect(screen.getByText('Coordinator working picture')).toBeTruthy();
+  });
+
+  describe('a save whose answer never came (IS-07)', () => {
+    const memberPasskeys = (enabled: boolean) => ({
+      id: 'member-passkeys',
+      label: 'Member passkeys',
+      description: 'Passkeys for members.',
+      enabled,
+    });
+    const flip = () =>
+      fireEvent.click(
+        screen.getByRole('switch', { name: 'Enable Member passkeys' }),
+      );
+
+    test('is read from the Station, and a preview found on ends Saved without a second write', async () => {
+      state.query.error = null;
+      state.query.data = [memberPasskeys(false)];
+      state.mutate.mockReset();
+      state.mutate.mockImplementation((_: unknown, options: any) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+      );
+      // The Station answers the fresh read with the setting as it now is.
+      state.query.refetch.mockResolvedValue({
+        isError: false,
+        data: [memberPasskeys(true)],
+      });
+      render(<FeaturePreviewsSection />);
+      flip();
+      expect(await screen.findByText('Saved')).toBeTruthy();
+      expect(state.mutate).toHaveBeenCalledTimes(1);
+      expect(state.query.refetch).toHaveBeenCalled();
+      expect(screen.queryByText("Couldn't confirm")).toBeNull();
+    });
+
+    test('that cannot be read says Couldn’t confirm · Check, and Check settles it', async () => {
+      state.query.error = null;
+      state.query.data = [memberPasskeys(false)];
+      state.mutate.mockReset();
+      state.mutate.mockImplementation((_: unknown, options: any) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+      );
+      state.query.refetch.mockReset();
+      state.query.refetch.mockResolvedValue({ isError: true });
+      render(<FeaturePreviewsSection />);
+      flip();
+      expect(
+        await screen.findByText("Couldn't confirm", undefined, {
+          timeout: 4000,
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Not saved')).toBeNull();
+      state.query.refetch.mockResolvedValue({
+        isError: false,
+        data: [memberPasskeys(true)],
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
+      expect(state.mutate).toHaveBeenCalledTimes(1);
+    });
   });
 });

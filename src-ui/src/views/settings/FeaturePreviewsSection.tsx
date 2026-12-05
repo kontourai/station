@@ -2,10 +2,12 @@ import {
   useFeaturePreviewsQuery,
   useUpdateFeaturePreviewMutation,
 } from '@kontourai/station-sdk';
+import { useEffect } from 'react';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
+import { WriteOutcome } from '../../components/WriteOutcome';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
-import { describeStationFailure } from '../../utils/stationFailure';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { SettingsSection } from './SettingsSection';
 
@@ -16,9 +18,66 @@ import { SettingsSection } from './SettingsSection';
  * build offers it, and enabling one is what unlocks any surface gated on its
  * preview flag (see useSurfaceVisibilityFlags).
  */
+/** How long Saved stays beside a switch. */
+const SAVED_SHOWN_MS = 3_000;
+
+/**
+ * One preview's switch and the truth about its save. A save that timed out may
+ * have landed, so the Station's own setting is read again before anything
+ * says otherwise, and the switch shows what that read found: it never keeps
+ * saying off for a preview that is on. A person's own Check reads it again.
+ */
+function PreviewSwitch({
+  preview,
+  readPreviews,
+}: {
+  preview: { id: string; label: string; enabled: boolean };
+  readPreviews: () => Promise<{
+    isError: boolean;
+    data?: ReadonlyArray<{ id: string; enabled: boolean }>;
+  }>;
+}) {
+  const update = useUpdateFeaturePreviewMutation();
+  const save = useConfirmedWrite<boolean, unknown>({
+    write: (enabled) =>
+      new Promise<unknown>((resolve, reject) =>
+        update.mutate(
+          { id: preview.id, enabled },
+          { onSuccess: resolve, onError: reject },
+        ),
+      ),
+    confirm: async (enabled) => {
+      const answer = await readPreviews();
+      const found = answer.data?.find((row) => row.id === preview.id);
+      if (answer.isError || !found) return 'unknown';
+      return found.enabled === enabled ? 'applied' : 'not-applied';
+    },
+  });
+  const { state, reset } = save;
+  useEffect(() => {
+    if (state.kind !== 'saved') return;
+    const timer = setTimeout(reset, SAVED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [state.kind, reset]);
+  return (
+    <>
+      <WriteOutcome
+        state={state}
+        onCheck={() => void save.check()}
+        onRetry={() => void save.retry()}
+      />
+      <Toggle
+        checked={preview.enabled}
+        disabled={save.pending}
+        label={`Enable ${preview.label}`}
+        onChange={(enabled) => void save.run(enabled)}
+      />
+    </>
+  );
+}
+
 export function FeaturePreviewsSection() {
   const previews = useFeaturePreviewsQuery();
-  const update = useUpdateFeaturePreviewMutation();
 
   return (
     <SettingsSection
@@ -79,20 +138,13 @@ export function FeaturePreviewsSection() {
                 }
                 description={preview.description}
                 control={
-                  <Toggle
-                    checked={preview.enabled}
-                    disabled={update.isPending}
-                    label={`Enable ${preview.label}`}
-                    onChange={(enabled) =>
-                      update.mutate({ id: preview.id, enabled })
-                    }
+                  <PreviewSwitch
+                    preview={preview}
+                    readPreviews={() => previews.refetch()}
                   />
                 }
               />
             ))}
-            {update.error && (
-              <p role="alert">{describeStationFailure(update.error).body}</p>
-            )}
           </>
         )}
       </div>
