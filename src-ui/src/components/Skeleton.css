@@ -26,6 +26,10 @@
   flex: 0 0 24px;
 }
 
+.skeleton-list[data-icon-only] .skeleton-list__item {
+  justify-content: center;
+}
+
 .skeleton-list__text {
   display: flex;
   flex: 1 1 auto;

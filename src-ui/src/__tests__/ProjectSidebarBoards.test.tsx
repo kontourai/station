@@ -76,7 +76,12 @@ const {
   createOutcome: { rejects: false },
   /** Whether the next delete is refused; see the delete mock below. */
   deleteOutcome: { rejects: false },
-  readState: { status: 'success', refetch: vi.fn() },
+  readState: {
+    status: 'success',
+    refetch: vi.fn(),
+    // One instance: a new error every render would restart the hook's record.
+    failure: new Error('The Apps read failed'),
+  },
   boards: [] as Array<{
     id: string;
     slug: string;
@@ -116,6 +121,14 @@ const {
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects, isLoading: false }),
+  useProjectsRead: () => ({
+    data: undefined,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    fetchStatus: 'idle',
+    refetch: async () => undefined,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -242,6 +255,10 @@ vi.mock('@kontourai/station-sdk', () => {
         data: readState.status === 'success' ? [...boards] : undefined,
         isPending: readState.status === 'pending',
         isError: readState.status === 'error',
+        error: readState.status === 'error' ? readState.failure : null,
+        errorUpdatedAt: readState.status === 'error' ? 1 : 0,
+        dataUpdatedAt: 0,
+        fetchStatus: 'idle',
         refetch: readState.refetch,
       };
     },
@@ -569,7 +586,7 @@ describe('Apps read recovery', () => {
         fireEvent.click(
           within(
             screen
-              .getByText('Unable to load apps')
+              .getByText("Couldn't load apps")
               .closest('[role="alert"]') as HTMLElement,
           ).getByRole('button', { name: 'Retry' }),
         );

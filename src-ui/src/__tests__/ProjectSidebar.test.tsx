@@ -10,7 +10,7 @@
  * `ProjectSidebarReturnFocus.test.tsx`'s mock shape).
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { openChatsStore } from '../contexts/open-chats-store';
@@ -80,7 +80,16 @@ const {
   boardCreateSpy,
   platformProfile,
   branding,
+  projectsRead,
 } = vi.hoisted(() => ({
+  /** The Projects list read: a test makes it fail, to see what the sidebar says. */
+  projectsRead: {
+    error: null as Error | null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 0,
+    held: false,
+    refetch: vi.fn(async () => undefined),
+  },
   chats: {} as Record<string, unknown>,
   agents: [] as Array<{ slug: string; name: string }>,
   navigate: vi.fn(),
@@ -101,6 +110,14 @@ const {
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects, isLoading: false }),
+  useProjectsRead: () => ({
+    data: projectsRead.held ? projects : undefined,
+    error: projectsRead.error,
+    errorUpdatedAt: projectsRead.errorUpdatedAt,
+    dataUpdatedAt: projectsRead.dataUpdatedAt,
+    fetchStatus: 'idle',
+    refetch: projectsRead.refetch,
+  }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => agents,
@@ -294,6 +311,11 @@ function resetState() {
   boards.length = 0;
   featurePreviews.length = 0;
   boardCreateSpy.mockClear();
+  projectsRead.error = null;
+  projectsRead.errorUpdatedAt = 0;
+  projectsRead.dataUpdatedAt = 0;
+  projectsRead.held = false;
+  projectsRead.refetch.mockClear();
   navigate.mockClear();
   setProject.mockClear();
   setLayout.mockClear();
@@ -431,6 +453,48 @@ describe('ProjectSidebar WORK list labeling (station#1300)', () => {
       presentation.isMobile = false;
     },
   );
+});
+
+describe('ProjectSidebar Projects read failure (SH-09)', () => {
+  const outage = new TypeError('Failed to fetch');
+
+  test('a failed list is one compact row with Retry, never an empty-looking section', () => {
+    resetState();
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+
+    const row = screen.getByText("Couldn't load projects").closest('[role="alert"]');
+    expect(row).not.toBeNull();
+    fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Retry' }));
+    expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('rows already held stay, marked with when they arrived and a Refresh', () => {
+    resetState();
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    projectsRead.held = true;
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 2;
+    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
+    renderSidebar(<ProjectSidebar />);
+
+    expect(screen.getByText('Acme web')).toBeTruthy();
+    expect(screen.queryByText("Couldn't load projects")).toBeNull();
+    const note = screen.getByText(/^From 4:52/).closest('[role="status"]') as HTMLElement;
+    expect(note.textContent).toContain('From 4:52');
+    fireEvent.click(within(note).getByRole('button', { name: 'Refresh' }));
+    expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('a list that loaded says nothing about a failure', () => {
+    resetState();
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    renderSidebar(<ProjectSidebar />);
+
+    expect(screen.queryByText("Couldn't load projects")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
 });
 
 describe('ProjectSidebar Boards section mounts (#2062)', () => {

@@ -244,6 +244,16 @@ function MobileInboxPanelImpl({
       }}
       onRefresh={refresh ? () => void refresh.run(true) : undefined}
       onBack={activeChatSessionId ? onClose : undefined}
+      activity={
+        open &&
+        refresh && (
+          <ListRefreshStatus
+            activity="Refreshing chats…"
+            phase={refresh.phase}
+            updating={updating && (hasVisibleItems || !pending)}
+          />
+        )
+      }
     />
   );
   useLayoutEffect(() => {
@@ -497,13 +507,6 @@ function MobileInboxPanelImpl({
           )}
         </ListRefreshPull>
       </div>
-      {open && refresh && (
-        <ListRefreshStatus
-          activity="Refreshing chats…"
-          phase={refresh.phase}
-          updating={updating && (hasVisibleItems || !pending)}
-        />
-      )}
       {open && selected && (
         <MobileInboxSelection
           key={controller.stateKey}

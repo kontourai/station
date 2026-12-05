@@ -179,6 +179,13 @@ function ChatDockInboxPanelImpl({
         />
         <InboxScopeFilter scope={scope} inline />
         {onNewChat && <NewChatAction iconOnly onClick={onNewChat} />}
+        {sync && (
+          <ListRefreshStatus
+            activity="Refreshing chats…"
+            phase={sync.refresh?.phase}
+            updating={sync.updating && (hasAnyItems || !sync.pending)}
+          />
+        )}
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"
@@ -268,13 +275,6 @@ function ChatDockInboxPanelImpl({
           Browse all conversations
         </Button>
       </div>
-      {sync && (
-        <ListRefreshStatus
-          activity="Refreshing chats…"
-          phase={sync.refresh?.phase}
-          updating={sync.updating && (hasAnyItems || !sync.pending)}
-        />
-      )}
       {controller.notice}
     </aside>
   );

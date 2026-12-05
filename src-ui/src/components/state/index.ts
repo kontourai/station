@@ -38,4 +38,5 @@ export {
 export { Empty, type EmptyProps } from './Empty';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { FilteredEmpty } from './FilteredEmpty';
+export { HeldReadNote, ReadFailure } from './ReadFailure';
 export { useRetainedReadFailure } from './useRetainedReadFailure';

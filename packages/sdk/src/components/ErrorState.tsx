@@ -1,11 +1,20 @@
 import { Empty, type EmptyProps } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
+import { ActionControl } from './ActionControl';
 import './ErrorState.css';
 
 export interface ErrorStateProps {
+  /** "Couldn't load {thing}": one phrase for every failed read. */
   title: string;
   description?: ReactNode;
   action?: ReactNode;
+  /**
+   * The failed read's retry. Renders the one Retry: a ghost button, disabled
+   * while a re-check is pending (`retrying`). A caller with a different
+   * recovery passes `action` instead; pass at most one of the two.
+   */
+  onRetry?: () => void;
+  retrying?: boolean;
   variant?: EmptyProps['variant'];
   className?: string;
 }
@@ -64,9 +73,22 @@ export function ErrorState({
   title,
   description,
   action,
+  onRetry,
+  retrying = false,
   variant = 'prominent',
   className,
 }: ErrorStateProps) {
+  const retry = onRetry ? (
+    <ActionControl
+      variant="ghost"
+      tone="link"
+      size="sm"
+      disabled={retrying}
+      onClick={onRetry}
+    >
+      {retrying ? 'Retrying…' : 'Retry'}
+    </ActionControl>
+  ) : undefined;
   return (
     <div
       role="alert"
@@ -81,7 +103,7 @@ export function ErrorState({
         }
         label={title}
         description={description}
-        action={action}
+        action={action ?? retry}
       />
     </div>
   );

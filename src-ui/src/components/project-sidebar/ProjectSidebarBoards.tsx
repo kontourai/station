@@ -17,7 +17,13 @@ import { regionLabel } from '../../regions/region-model';
 import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../state';
+import {
+  HeldReadNote,
+  ReadFailure,
+  SkeletonBlock,
+  SkeletonList,
+  useRetainedReadFailure,
+} from '../state';
 import {
   offerUndoableAction,
   usePendingUndoKeys,
@@ -183,7 +189,18 @@ export function ProjectSidebarBoards({
     isPending,
     isError,
     refetch,
+    error,
+    errorUpdatedAt,
+    dataUpdatedAt,
+    fetchStatus,
   } = usePersonalLayoutsQuery();
+  // A failed read keeps its own state until Station confirms the list: the
+  // "Apps you add…" hint is for a list that answered empty, never for one
+  // that could not be read (SH-04).
+  const failure = useRetainedReadFailure(
+    { data: boards, error, errorUpdatedAt, fetchStatus },
+    { held: true },
+  );
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -551,19 +568,21 @@ export function ProjectSidebarBoards({
           Browse apps
         </Button>
       )}
-      {isPending && <SkeletonBlock count={2} label="Loading apps" />}
-      {isError && (
-        <ErrorState
-          variant="compact"
-          title="Unable to load apps"
-          action={
-            <Button size="sm" onClick={() => void refetch()}>
-              Retry
-            </Button>
-          }
+      {isPending && !failure && (
+        <SkeletonList
+          count={2}
+          iconOnly={collapsed}
+          label="Loading apps"
         />
       )}
-      {!collapsed && Array.isArray(boards) && visibleRows.length === 0 && (
+      {failure && visibleRows.length === 0 && (
+        <ReadFailure
+          thing="apps"
+          failure={failure}
+          onRetry={() => void refetch()}
+        />
+      )}
+      {!collapsed && Array.isArray(boards) && !failure && visibleRows.length === 0 && (
         <p className="sidebar__boards-description">
           Apps you add get their own screen here.
         </p>
@@ -849,6 +868,14 @@ export function ProjectSidebarBoards({
           </div>
         );
       })}
+      {failure?.held && visibleRows.length > 0 && !collapsed && (
+        <HeldReadNote
+          since={dataUpdatedAt}
+          failed
+          retrying={failure.retrying}
+          onRefresh={() => void refetch()}
+        />
+      )}
       <button
         type="button"
         className={`sidebar__project-btn${

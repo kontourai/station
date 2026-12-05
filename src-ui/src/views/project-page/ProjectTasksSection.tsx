@@ -651,11 +651,23 @@ export function ProjectTasksSection({
             </fieldset>
           ) : null}
           {presentation === 'list' ? (
-            <ListRefreshActions
-              label="Task list actions"
-              refreshLabel="Refresh tasks"
-              refresh={taskListRefresh}
-            />
+            <>
+              <ListRefreshStatus
+                activity="Refreshing tasks…"
+                phase={taskListRefresh.phase}
+                updating={
+                  !tasksLoading &&
+                  (tasksFetching ||
+                    board.sessions.fetching ||
+                    workItemsFetching)
+                }
+              />
+              <ListRefreshActions
+                label="Task list actions"
+                refreshLabel="Refresh tasks"
+                refresh={taskListRefresh}
+              />
+            </>
           ) : (
             <Button onClick={() => void refetchTasks()}>Refresh Tasks</Button>
           )}
@@ -1020,16 +1032,6 @@ export function ProjectTasksSection({
                 </button>
               ))}
           </ListRefreshPull>
-          {presentation === 'list' && (
-            <ListRefreshStatus
-              activity="Refreshing tasks…"
-              phase={taskListRefresh.phase}
-              updating={
-                !tasksLoading &&
-                (tasksFetching || board.sessions.fetching || workItemsFetching)
-              }
-            />
-          )}
         </div>
 
         <div

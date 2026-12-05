@@ -201,6 +201,13 @@ export function HomeContinueCard({
       <div className="home-view__section-heading">
         <h2 id="home-continue-label">Continue</h2>
         {refresh && (
+          <ListRefreshStatus
+            activity="Refreshing recent work…"
+            phase={refresh.phase}
+            updating={model.workUpdating}
+          />
+        )}
+        {refresh && (
           <ListRefreshActions
             direct
             label="Recent work actions"
@@ -235,14 +242,6 @@ export function HomeContinueCard({
             })}
           </ul>
         </ListRefreshPull>
-        {refresh && (
-          <ListRefreshStatus
-            activity="Refreshing recent work…"
-            phase={refresh.phase}
-            updating={model.workUpdating}
-            dockClearance
-          />
-        )}
       </div>
     </section>
   );

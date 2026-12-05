@@ -29,7 +29,7 @@ import {
   useNavigation,
   useNavigationActions,
 } from '../../contexts/NavigationContext';
-import { useProjects } from '../../contexts/ProjectsContext';
+import { useProjects, useProjectsRead } from '../../contexts/ProjectsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import { useBranding } from '../../hooks/useBranding';
@@ -45,9 +45,15 @@ import {
 import { useProjectOverviewPreview } from '../../views/project-page/projectOverviewPreview';
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { HomeGlyph } from '../icons/Glyph';
+import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
-import { Skeleton } from '../state';
+import {
+  HeldReadNote,
+  ReadFailure,
+  SkeletonList,
+  useRetainedReadFailure,
+} from '../state';
+import { Button } from '../Button';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
@@ -102,6 +108,10 @@ class NavigationFocusSnapshot extends Component<{
 
 function ProjectSidebarImpl() {
   const { projects, isLoading } = useProjects();
+  // A list that failed to load is not an empty list: `projects` is `[]` for
+  // both, so the read's own outcome decides what the Projects section says.
+  const projectsRead = useProjectsRead();
+  const projectsFailure = useRetainedReadFailure(projectsRead, { held: true });
   // The rows under this component are not memoized, so this subscription is
   // what decides whether they re-render: a whole-snapshot read re-rendered
   // every mounted row on every dock toggle, font-size write and
@@ -483,24 +493,38 @@ function ProjectSidebarImpl() {
                 </svg>
               </button>
             </div>
-            {isLoading && projects.length === 0
-              ? // Cold start: hold the list shape with pulsing rows instead of a
-                // blank gap until projects resolve.
-                Array.from({ length: 3 }, (_, i) => (
-                  <div className="sidebar__project-skeleton" key={i}>
-                    <Skeleton
-                      variant="circle"
-                      className="sidebar__project-skeleton-icon"
-                    />
-                    {!effectiveCollapsed && (
-                      <Skeleton
-                        variant="line"
-                        className="sidebar__project-skeleton-label"
-                      />
-                    )}
-                  </div>
-                ))
-              : null}
+            {isLoading && projects.length === 0 && !projectsFailure ? (
+              // Cold start: hold the list shape with pulsing rows instead of a
+              // blank gap until projects resolve.
+              <SkeletonList
+                count={3}
+                iconOnly={effectiveCollapsed}
+                label="Loading projects"
+              />
+            ) : null}
+            {projectsFailure && projects.length === 0 ? (
+              // One compact row, never a card: a 216px sidebar has no room
+              // for one, and an empty-looking list would say there are none.
+              effectiveCollapsed ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="sidebar__projects-failed-rail"
+                  aria-label="Couldn't load projects. Retry"
+                  title="Couldn't load projects · Retry"
+                  pending={projectsFailure.retrying}
+                  onClick={() => void projectsRead.refetch()}
+                >
+                  <WarningGlyph />
+                </Button>
+              ) : (
+                <ReadFailure
+                  thing="projects"
+                  failure={projectsFailure}
+                  onRetry={() => void projectsRead.refetch()}
+                />
+              )
+            ) : null}
             {projects.map((project, index) => {
               const isActive = selectedProject === project.slug;
               // #5069: an archived Project leaves the list unless it is open
@@ -534,6 +558,14 @@ function ProjectSidebarImpl() {
                 />
               );
             })}
+            {projectsFailure?.held && projects.length > 0 && !effectiveCollapsed && (
+              <HeldReadNote
+                since={projectsRead.dataUpdatedAt}
+                failed
+                retrying={projectsFailure.retrying}
+                onRefresh={() => void projectsRead.refetch()}
+              />
+            )}
             {archivedCount > 0 && !effectiveCollapsed && (
               <DisclosureToggle
                 className="sidebar__archived-toggle"

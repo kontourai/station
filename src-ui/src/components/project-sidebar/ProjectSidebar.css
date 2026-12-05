@@ -208,27 +208,10 @@
   color: var(--text-primary);
 }
 
-/* Cold-start placeholder rows — mirror a project row's icon + label. */
-.sidebar__project-skeleton {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-}
-
-.sidebar__project-skeleton-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.sidebar__project-skeleton-label {
-  width: 60%;
-  height: 0.7rem;
-}
-
-.sidebar--collapsed .sidebar__project-skeleton {
-  justify-content: center;
-  padding: 8px 0;
+/* A failed Projects read in the icon rail: one warning mark that retries. */
+.sidebar__projects-failed-rail {
+  align-self: center;
+  color: var(--st-danger-ink);
 }
 
 /* Scrollable body */

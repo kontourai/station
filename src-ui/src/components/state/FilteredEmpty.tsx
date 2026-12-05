@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
+import { Button } from '../Button';
 import { Empty } from './Empty';
-import './FilteredEmpty.css';
 
 export function FilteredEmpty({
   query,
@@ -29,13 +29,9 @@ export function FilteredEmpty({
       label={title ?? `Nothing in ${noun} matches “${visibleQuery}”`}
       description={description}
       action={
-        <button
-          type="button"
-          className="filtered-empty__clear"
-          onClick={onClear}
-        >
+        <Button variant="ghost" tone="link" size="sm" onClick={onClear}>
           {clearLabel}
-        </button>
+        </Button>
       }
     />
   );

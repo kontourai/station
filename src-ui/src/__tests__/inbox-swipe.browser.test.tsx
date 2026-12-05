@@ -232,20 +232,17 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
         element.getAnimations().map((animation) => animation.finished),
       );
     });
+    // The status sits in the header, in the flow: it never floats over the
+    // rows it reports on, so it ends above the first row.
     const [panelBounds, pillBounds] = await Promise.all([
       inbox.boundingBox(),
       pill.boundingBox(),
     ]);
     if (!panelBounds || !pillBounds)
       throw new Error('Inbox status did not render');
-    expect(
-      panelBounds.y + panelBounds.height - pillBounds.y - pillBounds.height,
-    ).toBeGreaterThanOrEqual(8);
-    expect(
-      panelBounds.y + panelBounds.height - pillBounds.y - pillBounds.height,
-    ).toBeLessThanOrEqual(16);
+    expect(pillBounds.y + pillBounds.height).toBeLessThanOrEqual(rowTop);
     expect((await row.boundingBox())?.y).toBe(rowTop);
-    await expectBrowser(pill).toHaveCSS('pointer-events', 'none');
+    await expectBrowser(pill).toHaveCSS('position', 'static');
     await expectBrowser(pill.locator('.live-status-glyph__orbit')).toHaveCSS(
       'animation-iteration-count',
       '1',

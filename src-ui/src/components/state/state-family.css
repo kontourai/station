@@ -1,0 +1,117 @@
+/* The state family: Empty, FilteredEmpty and ErrorState (which wraps Empty).
+   Console Kit draws `Empty` as a centred card with a dashed frame; Station
+   draws it as the audit's one shape (visual system section 3):
+
+   - in a list (`compact`, and the plain default with an icon): a
+     left-aligned row, a 32px badge, one line, one action;
+   - centred only for an empty pane (`prominent`);
+   - never a dashed frame. Dashed borders belong to drop zones, and the
+     `state-primitives:ratchet` rejects them on an empty selector.
+
+   The doubled class lifts these over the kit rules without depending on
+   which stylesheet loads last. */
+
+.empty.empty--compact,
+.empty.empty--prominent {
+  border: 0;
+  border-radius: var(--st-radius-card);
+}
+
+/* A row: badge, then the label with an optional second line, then the one
+   action. Grid areas hold that shape without wrapping the kit's flat markup. */
+.empty.empty--compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon label action"
+    "icon description action";
+  align-items: center;
+  justify-content: stretch;
+  gap: 0;
+  padding: var(--st-row-y) var(--st-row-x);
+  text-align: left;
+}
+
+.empty--compact > .empty__icon {
+  grid-area: icon;
+  margin-inline-end: var(--st-row-x);
+}
+
+.empty--compact > .empty__label {
+  grid-area: label;
+  align-self: end;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  line-height: var(--st-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.empty--compact > .empty__description {
+  grid-area: description;
+  align-self: start;
+  margin: 0;
+  font-size: var(--st-meta);
+  line-height: var(--st-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.empty--compact > .empty__action {
+  grid-area: action;
+  margin: 0 0 0 var(--st-row-x);
+  align-self: center;
+}
+
+/* A pane with nothing in it: the only centred form. */
+.empty.empty--prominent {
+  gap: var(--st-space-label);
+  padding: var(--st-space-section) var(--st-row-x);
+}
+
+.empty--prominent > .empty__label {
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-medium);
+}
+
+.empty--prominent > .empty__description {
+  max-width: 44ch;
+  font-size: var(--st-body);
+}
+
+/* The 32px badge, for a row and for a pane alike. */
+.empty--compact > .empty__icon,
+.empty--prominent > .empty__icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--st-radius-control);
+  background: var(--st-sunken);
+  color: var(--st-text-muted);
+  font-size: var(--st-icon);
+}
+
+.empty--compact > .empty__icon svg,
+.empty--prominent > .empty__icon svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+}
+
+/* Held rows: the one-line "From 4:52 PM · Refresh" under a list that kept
+   what it already had. See `HeldReadNote`. */
+.held-read-note {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-label);
+  min-height: var(--st-control-h-sm);
+  padding: 0 var(--st-row-x);
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+  line-height: var(--st-leading-tight);
+}
+
+.held-read-note__time {
+  min-width: 0;
+}
+
+.held-read-note[data-offline="true"] {
+  color: var(--st-warning-ink);
+}
