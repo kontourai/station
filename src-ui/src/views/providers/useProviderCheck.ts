@@ -130,7 +130,7 @@ export function useProviderCheck() {
         live.current.authority === startedOn;
       try {
         const result = await mutations.current.check.mutateAsync({
-          connection: candidate as never,
+          connection: candidate,
           signal: controller.signal,
         });
         if (!here()) return { kind: 'cancelled' };
@@ -176,10 +176,10 @@ export function useProviderCheck() {
       if (opened.kind !== 'passed') return opened;
       let saved: ProviderConnection;
       try {
-        saved = (await mutations.current.save.mutateAsync({
-          connection: candidate as never,
+        saved = await mutations.current.save.mutateAsync({
+          connection: candidate,
           isNew: options.isNew,
-        })) as unknown as ProviderConnection;
+        });
       } catch (error) {
         if (error instanceof ConnectionModelSelectionError) {
           return {

@@ -32,12 +32,12 @@ interface OllamaConfig {
   locality?: 'local' | 'remote' | 'unknown';
 }
 
-interface OpenAICompatConfig {
+type OpenAICompatConfig = {
   baseUrl: string;
   apiKey?: string;
   /** archive#1994: provider-wire completion-body defaults. */
   modelRequestOptions?: Record<string, unknown>;
-}
+};
 
 interface BedrockProviderConfig {
   region?: string;
@@ -148,34 +148,30 @@ registerConnectionFactory('ollama', {
 registerConnectionFactory('openai-compat', {
   createLLM: (conn, options) =>
     new OpenAICompatLLMProvider(
-      adapterSettings(conn.config as unknown as OpenAICompatConfig, options),
+      adapterSettings(conn.config as OpenAICompatConfig, options),
     ),
   createEmbedding: (conn) =>
-    new OpenAICompatEmbeddingProvider(
-      conn.config as unknown as OpenAICompatConfig,
-    ),
+    new OpenAICompatEmbeddingProvider(conn.config as OpenAICompatConfig),
 });
 
 registerConnectionFactory('bedrock', {
   createLLM: (conn) =>
-    new BedrockLLMProvider(conn.config as unknown as BedrockProviderConfig),
+    new BedrockLLMProvider(conn.config as BedrockProviderConfig),
   createEmbedding: (conn) =>
-    new BedrockEmbeddingProvider(
-      conn.config as unknown as BedrockEmbeddingConfig,
-    ),
+    new BedrockEmbeddingProvider(conn.config as BedrockEmbeddingConfig),
 });
 
 registerConnectionFactory('anthropic', {
   createLLM: (conn, options) =>
     new AnthropicLLMProvider(
-      adapterSettings(conn.config as unknown as ApiKeyProviderConfig, options),
+      adapterSettings(conn.config as ApiKeyProviderConfig, options),
     ),
 });
 
 registerConnectionFactory('google', {
   createLLM: (conn, options) =>
     new GoogleLLMProvider(
-      adapterSettings(conn.config as unknown as ApiKeyProviderConfig, options),
+      adapterSettings(conn.config as ApiKeyProviderConfig, options),
     ),
 });
 

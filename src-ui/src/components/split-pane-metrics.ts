@@ -28,13 +28,12 @@ export const SPLIT_PANE_STORAGE_PREFIX = 'station:split-pane';
  * would have been a silent drift the moment a view renamed its pane, and the
  * symptom would have been a placeholder that draws a rail the page then hides.
  *
- * Only these three panes persist anything. Every other split-pane route mounts
+ * Only this pane persists anything. Every other split-pane route mounts
  * `SplitPaneLayout` without a `paneId`, so it always starts expanded — which is
  * why the placeholder can treat "no entry here" as "not collapsed" rather than
  * as "unknown".
  */
 export const AGENTS_PANE_ID = 'agents';
-export const CONNECTIONS_ENGINES_PANE_ID = 'connections-agent-apps';
 
 export interface SplitPanePersistedState {
   width: number;
