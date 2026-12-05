@@ -1,0 +1,254 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { createConnectionServiceForTest } from './connection-service-test-helper.js';
+
+const KEY = 'sk-proxy-key-for-the-stub';
+/** Text a server might say: it must never reach a refusal. */
+const SERVER_WORDS = 'internal-hostname-db7.corp.example';
+
+type Routes = Partial<Record<string, number>>;
+
+/** A proxy whose routes answer as the test says, recording what it was asked. */
+async function startProxy(routes: Routes) {
+  const seen: string[] = [];
+  const server: Server = createServer((request, response) => {
+    const path = (request.url ?? '').split('?')[0] ?? '';
+    seen.push(`${request.method} ${path}`);
+    const status = routes[path] ?? 404;
+    response.writeHead(status, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ error: { message: SERVER_WORDS } }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    seen,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+const ENGINE_CAPABILITIES = [
+  'agent-runtime',
+  'session-lifecycle',
+  'tool-calls',
+  'interrupt',
+  'approvals',
+  'reasoning-events',
+] as const;
+
+function build(
+  engine: 'claude' | 'codex',
+  baseUrl: string,
+  options: { routedTo?: string } = {},
+) {
+  const proxy = {
+    id: 'proxy-1',
+    type: 'openai-compat',
+    name: 'Proxy',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl, apiKey: KEY, isProxy: true },
+  };
+  const providerService = {
+    listProviderConnections: vi.fn(() => [proxy]),
+    saveProviderConnection: vi.fn(),
+    deleteProviderConnection: vi.fn(),
+    checkHealth: vi.fn().mockResolvedValue(true),
+  };
+  let appConfig: Record<string, unknown> = {
+    defaultModel: 'claude-sonnet',
+    agentConnections: options.routedTo
+      ? { [engine]: { config: { proxyConnectionId: options.routedTo } } }
+      : {},
+  };
+  const updateAppConfig = vi.fn(async (updates: Record<string, unknown>) => {
+    appConfig = { ...appConfig, ...updates };
+    return appConfig;
+  });
+  const service = createConnectionServiceForTest(
+    providerService as never,
+    () =>
+      [
+        {
+          provider: engine,
+          metadata: {
+            displayName: engine,
+            description: 'A runtime.',
+            capabilities: ENGINE_CAPABILITIES,
+            connectionId: engine,
+            engineId: engine,
+            builtin: true,
+          },
+          getPrerequisites: vi.fn().mockResolvedValue([]),
+        },
+      ] as never,
+    async () => [],
+    () => ({ connections: [] }),
+    async () => appConfig as never,
+    updateAppConfig as never,
+  );
+  const route = (proxyConnectionId: string, name = engine) =>
+    service.saveConnection({
+      id: engine,
+      kind: 'agent',
+      type: engine,
+      name,
+      enabled: true,
+      description: 'A runtime.',
+      capabilities: [...ENGINE_CAPABILITIES],
+      config: { proxyConnectionId },
+      status: 'ready',
+      prerequisites: [],
+      lastCheckedAt: null,
+    } as never);
+  return { service, route, updateAppConfig, proxy };
+}
+
+const ANTHROPIC_ONLY: Routes = {
+  '/v1/messages': 400,
+  '/v1/chat/completions': 400,
+};
+const RESPONSES_ONLY: Routes = { '/v1/responses': 422 };
+
+describe('routing an engine through a proxy asks the proxy for the engine’s format first', () => {
+  let proxy: Awaited<ReturnType<typeof startProxy>> | undefined;
+  afterEach(async () => {
+    await proxy?.close();
+    proxy = undefined;
+  });
+
+  test('Claude Code is routed through a proxy that answers Anthropic’s format, and the answer is kept', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { route, updateAppConfig, service } = build('claude', proxy.baseUrl);
+
+    await route('proxy-1');
+
+    expect(updateAppConfig).toHaveBeenCalled();
+    expect(
+      updateAppConfig.mock.calls[0]?.[0].agentConnections.claude.config
+        .proxyConnectionId,
+    ).toBe('proxy-1');
+    // What was found is the provider's own evidence from then on.
+    expect(service.getModelConnectionCheck('proxy-1')?.formats).toEqual({
+      'openai-chat': 'answers',
+      'openai-responses': 'does-not-answer',
+      'anthropic-messages': 'answers',
+    });
+  });
+
+  test('Claude Code is refused a proxy that does not answer it, in a fixed sentence, and nothing is written', async () => {
+    proxy = await startProxy(RESPONSES_ONLY);
+    const { route, updateAppConfig } = build('claude', proxy.baseUrl);
+
+    const refused = await route('proxy-1').catch((error: Error) => error);
+
+    expect(refused).toBeInstanceOf(Error);
+    expect((refused as Error).message).toBe(
+      "This proxy does not answer Anthropic's format, which Claude Code needs. Station does not translate between formats.",
+    );
+    expect((refused as Error).message).not.toContain(SERVER_WORDS);
+    expect(updateAppConfig).not.toHaveBeenCalled();
+  });
+
+  test('Codex needs Responses, not Messages', async () => {
+    proxy = await startProxy(RESPONSES_ONLY);
+    const ok = build('codex', proxy.baseUrl);
+    await ok.route('proxy-1');
+    expect(ok.updateAppConfig).toHaveBeenCalled();
+    await proxy.close();
+
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const refused = build('codex', proxy.baseUrl);
+    await expect(refused.route('proxy-1')).rejects.toThrow(
+      "This proxy does not answer OpenAI's Responses format, which Codex needs. Station does not translate between formats.",
+    );
+    expect(refused.updateAppConfig).not.toHaveBeenCalled();
+  });
+
+  test('a proxy that cannot be asked is not taken to answer', async () => {
+    // The key is refused on every route, so no format can be told.
+    proxy = await startProxy({
+      '/v1/messages': 401,
+      '/v1/chat/completions': 401,
+      '/v1/responses': 401,
+    });
+    const { route, updateAppConfig } = build('claude', proxy.baseUrl);
+
+    const refused = await route('proxy-1').catch((error: Error) => error);
+
+    expect((refused as Error).message).toBe(
+      "Station could not confirm that this proxy answers Anthropic's format, which Claude Code needs. Check its address and key on its provider page, then try again.",
+    );
+    expect(updateAppConfig).not.toHaveBeenCalled();
+  });
+
+  test('a proxy that is no longer reachable is refused the same way, not saved', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { baseUrl } = proxy;
+    await proxy.close();
+    proxy = undefined;
+    const { route, updateAppConfig } = build('claude', baseUrl);
+
+    await expect(route('proxy-1')).rejects.toThrow(/could not confirm/);
+    expect(updateAppConfig).not.toHaveBeenCalled();
+  });
+
+  test('an engine kept on the proxy it already uses is not asked again, so a rename never waits on the network', async () => {
+    proxy = await startProxy(RESPONSES_ONLY);
+    const { route, updateAppConfig } = build('claude', proxy.baseUrl, {
+      routedTo: 'proxy-1',
+    });
+
+    await route('proxy-1', 'Renamed engine');
+
+    expect(updateAppConfig).toHaveBeenCalled();
+    // The saved list may be read for its models, but no format is asked.
+    expect(proxy.seen.filter((entry) => entry.startsWith('POST'))).toEqual([]);
+  });
+
+  test('the proxy is asked afresh each time, not trusted from an earlier answer', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const first = build('claude', proxy.baseUrl);
+    await first.route('proxy-1');
+    const asked = () =>
+      proxy?.seen.filter((entry) => entry.startsWith('POST')).length ?? 0;
+    expect(asked()).toBe(3);
+
+    // Another look, as a second route to the same proxy would make.
+    await first.service.checkSavedFormats('proxy-1');
+    expect(asked()).toBe(6);
+  });
+});
+
+describe('asking a saved provider for its formats', () => {
+  let proxy: Awaited<ReturnType<typeof startProxy>> | undefined;
+  afterEach(async () => {
+    await proxy?.close();
+    proxy = undefined;
+  });
+
+  test('the answer belongs to the configuration it was asked of: an edit retires it', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { service, proxy: saved } = build('claude', proxy.baseUrl);
+
+    await service.checkSavedFormats('proxy-1');
+    expect(service.getModelConnectionCheck('proxy-1')?.formats).toBeDefined();
+
+    saved.config = { ...saved.config, baseUrl: `${proxy.baseUrl}/other` };
+    expect(service.getModelConnectionCheck('proxy-1')?.formats).toBeUndefined();
+  });
+
+  test('a provider that is not there is not found, and one with no address has no formats', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { service, proxy: saved } = build('claude', proxy.baseUrl);
+
+    await expect(service.checkSavedFormats('nope')).rejects.toThrow(
+      /not found/,
+    );
+    saved.type = 'ollama';
+    await expect(service.checkSavedFormats('proxy-1')).rejects.toThrow(
+      /Only a provider with an address/,
+    );
+  });
+});

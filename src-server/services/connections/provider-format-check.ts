@@ -53,11 +53,18 @@ function formatRoute(format: ProviderApiFormat, address: string): string {
   }
 }
 
+/** One format's request may take this long; a server that does not answer is unknown. */
+const PROBE_DEADLINE_MS = 8_000;
+
 async function probe(
   format: ProviderApiFormat,
   input: { address: string; apiKey?: string; fetch: typeof fetch },
-  signal: AbortSignal,
+  callerSignal: AbortSignal,
 ): Promise<ProviderFormatAnswer> {
+  const signal = AbortSignal.any([
+    callerSignal,
+    AbortSignal.timeout(PROBE_DEADLINE_MS),
+  ]);
   try {
     const response = await input.fetch(formatRoute(format, input.address), {
       method: 'POST',

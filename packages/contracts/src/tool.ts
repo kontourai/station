@@ -837,6 +837,15 @@ export interface ConnectionCheckEvidence {
    * Absent only on `not-checked`, where no request was observed.
    */
   source?: 'explicit-test' | 'catalog-discovery';
+  /**
+   * OpenAI-compatible addresses only: which request formats the address was
+   * last seen to answer, for this exact configuration (an edit retires it).
+   * Absent until a format check has asked. Station never translates between
+   * formats, so this decides which engines can be routed through the address.
+   */
+  formats?: Record<ProviderApiFormat, ProviderFormatAnswer>;
+  /** When `formats` was observed. */
+  formatsCheckedAt?: string;
 }
 
 /**
@@ -855,6 +864,15 @@ export type ProviderApiFormat =
  * which is never read as either answer.
  */
 export type ProviderFormatAnswer = 'answers' | 'does-not-answer' | 'unknown';
+
+/**
+ * The format each engine Station can route through a proxy needs. Routing
+ * exists for Claude Code and Codex only; no other engine has an entry.
+ */
+export const ENGINE_PROXY_FORMAT = {
+  claude: 'anthropic-messages',
+  codex: 'openai-responses',
+} as const satisfies Record<string, ProviderApiFormat>;
 
 /**
  * What checking a provider that is not saved yet observed

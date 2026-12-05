@@ -12,6 +12,8 @@ import type {
   ConnectionReadinessEvidence,
   ModelConnectionConfig,
   ModelOption,
+  ProviderApiFormat,
+  ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
@@ -905,6 +907,55 @@ export function useCheckModelConnectionMutation(
       options?.onError?.(error as Error, variables),
     // The variables carry the key being checked: evict them once settled.
     gcTime: 0,
+  });
+}
+
+/**
+ * Ask a saved OpenAI-compatible provider which request formats its address
+ * answers (`POST /api/connections/:id/formats`), with the key it was saved
+ * with. Station remembers the answer for that configuration, so the provider's
+ * check evidence (`formats`) carries it afterwards; this refetches the lists
+ * that read it. The answer is an enumerated value per format, never text the
+ * server sent.
+ */
+export function useCheckProviderFormatsMutation(
+  options?: MutationOptions<
+    {
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+      checkedAt: string;
+    },
+    string
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const apiBase = await _getApiBase();
+      const response = await authenticatedFetch(
+        `${apiBase}/api/connections/${encodeURIComponent(id)}/formats`,
+        { method: 'POST' },
+      );
+      const result = await response.json();
+      if (!result.success) {
+        throw new Error(apiErrorMessage(result, 'Format check failed'));
+      }
+      return result.data as {
+        formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+        checkedAt: string;
+      };
+    },
+    onSuccess: (data, id) => {
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
+      queryClient.invalidateQueries({
+        queryKey: ['connections', 'model-inventory'],
+      });
+      queryClient.invalidateQueries({ queryKey: ['connections', id] });
+      options?.onSuccess?.(data, id);
+    },
+    onError: (error, id) => {
+      options?.onError?.(error as Error, id);
+    },
   });
 }
 

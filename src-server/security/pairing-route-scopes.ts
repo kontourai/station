@@ -4588,6 +4588,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/api/connections/:id' },
     { method: 'POST', path: '/api/connections/:id/smoke' },
     { method: 'POST', path: '/api/connections/:id/test' },
+    // Asks a saved provider's own address which request formats it answers, with
+    // the key it was saved with: the same authority as its test route.
+    { method: 'POST', path: '/api/connections/:id/formats' },
     { method: 'DELETE', path: '/api/connections/agent/:id/app-home' },
     { method: 'GET', path: '/api/connections/agent/:id/app-home' },
     { method: 'POST', path: '/api/connections/agent/:id/app-home/import' },

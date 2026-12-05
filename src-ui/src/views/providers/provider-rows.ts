@@ -307,3 +307,18 @@ export function enginesRoutedThrough(
     )
     .map((engine) => engine.name);
 }
+
+/** "10:42" today, "Nov 19, 16:05" before: when a check ran, in the reader's format. */
+export function checkedWords(checkedAt: string | null | undefined): string {
+  const at = checkedAt ? Date.parse(checkedAt) : Number.NaN;
+  if (!Number.isFinite(at)) return 'Not checked';
+  const date = new Date(at);
+  const today = new Date();
+  const time = date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return date.toDateString() === today.toDateString()
+    ? time
+    : `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`;
+}

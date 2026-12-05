@@ -105,7 +105,7 @@ function buildApp() {
     await next();
   });
   app.route('/', createConnectionRoutes(service));
-  return { app, providerService };
+  return { app, providerService, stored };
 }
 
 function check(
@@ -440,4 +440,88 @@ describe('POST /: the format a person names is stored with the provider', () => 
     expect(response.status).toBe(400);
     expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
   });
+});
+
+describe('POST /:id/formats: a saved provider is asked which formats it answers', () => {
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+  });
+
+  const saved = (baseUrl: string) => ({
+    id: 'proxy-1',
+    type: 'openai-compat',
+    name: 'Proxy',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl, apiKey: KEY, isProxy: true },
+  });
+
+  test('it asks with the saved key, answers only enumerated values, and the provider then carries them', async () => {
+    const keys: string[] = [];
+    server = await startServer((request, response, path) => {
+      keys.push(String(request.headers.authorization));
+      if (path === '/v1/models') return modelsReply(response);
+      if (path === '/v1/messages') return reply(response, 400);
+      reply(response, 404);
+    });
+    const { app, stored } = buildApp();
+    stored.push(saved(`${server.origin}/v1`));
+
+    const response = await app.request('/proxy-1/formats', { method: 'POST' });
+    const body = await json(response);
+
+    expect(response.status).toBe(200);
+    expect(body.data.formats).toEqual({
+      'openai-chat': 'does-not-answer',
+      'openai-responses': 'does-not-answer',
+      'anthropic-messages': 'answers',
+    });
+    expect(Object.keys(body.data).sort()).toEqual(['checkedAt', 'formats']);
+    expect(JSON.stringify(body)).not.toContain(SERVER_WORDS);
+    expect(JSON.stringify(body)).not.toContain(KEY);
+    expect(keys.every((sent) => sent === `Bearer ${KEY}`)).toBe(true);
+
+    const read = await json(await app.request('/proxy-1'));
+    expect(read.data.readinessEvidence.check.formats).toEqual(
+      body.data.formats,
+    );
+  });
+
+  test('a provider that is not saved is 404 and nothing is asked', async () => {
+    const outbound = vi.spyOn(globalThis, 'fetch');
+    const { app } = buildApp();
+
+    const response = await app.request('/nope/formats', { method: 'POST' });
+
+    expect(response.status).toBe(404);
+    expect(outbound).not.toHaveBeenCalled();
+    outbound.mockRestore();
+  });
+
+  test.each([
+    'http://169.254.169.254/v1',
+    'http://metadata.google.internal/v1',
+  ])(
+    'a saved address at %s is refused with the fixed sentence',
+    async (address) => {
+      const outbound = vi.spyOn(globalThis, 'fetch');
+      const { app, stored } = buildApp();
+      stored.push(saved(address));
+
+      const response = await app.request('/proxy-1/formats', {
+        method: 'POST',
+      });
+
+      expect(response.status).toBe(400);
+      expect(await json(response)).toEqual({
+        success: false,
+        error:
+          'Station does not check a provider at a link-local or cloud metadata address.',
+      });
+      expect(outbound).not.toHaveBeenCalled();
+      outbound.mockRestore();
+    },
+  );
 });

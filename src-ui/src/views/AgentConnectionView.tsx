@@ -113,6 +113,10 @@ import { EngineAbout } from './engines/EngineAbout';
 import { EngineAccountsRunOut } from './engines/EngineAccountsRunOut';
 import { EngineDetails } from './engines/EngineDetails';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
+import {
+  isProxyEngine,
+  proxyFormatRefusalWords,
+} from './engines/engine-proxy-format';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
 import type { ProviderConnection } from './provider-settings/types';
@@ -355,7 +359,11 @@ export function AgentConnectionView({
         }
         return;
       }
-      setError(describeStationFailure(mutationError).body);
+      setError(
+        (form && isProxyEngine(form.type)
+          ? proxyFormatRefusalWords(mutationError, form.type, form.name)
+          : undefined) ?? describeStationFailure(mutationError).body,
+      );
     },
   });
 

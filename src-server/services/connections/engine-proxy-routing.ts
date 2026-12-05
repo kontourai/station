@@ -1,8 +1,59 @@
-import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
+import {
+  ENGINE_PROXY_FORMAT,
+  type ProviderConnectionConfig,
+  type ProviderFormatAnswer,
+} from '@kontourai/station-contracts/tool';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
 import { connectionSpawnEnv } from './connection-env.js';
 
 class EngineProxyConfigurationError extends Error {}
+
+/**
+ * A proxy that was asked for an engine's format and did not answer it. The
+ * message is one of two fixed sentences, chosen by the answer and the engine,
+ * so a route can say it as it is.
+ */
+export class EngineProxyFormatError extends Error {
+  /** What the page keys its own words on: the answer that was found. */
+  readonly code: 'engine_proxy_format_unanswered' | 'engine_proxy_format_unconfirmed';
+
+  constructor(
+    code: EngineProxyFormatError['code'],
+    message: string,
+  ) {
+    super(message);
+    this.name = 'EngineProxyFormatError';
+    this.code = code;
+  }
+}
+
+const ENGINE_FORMAT_WORDS = {
+  claude: { engine: 'Claude Code', format: "Anthropic's format" },
+  codex: { engine: 'Codex', format: "OpenAI's Responses format" },
+} as const;
+
+/** The engines Station routes through a proxy: those with a format they need. */
+export function engineNeedsProxyFormat(
+  engine: string,
+): engine is keyof typeof ENGINE_PROXY_FORMAT {
+  return Object.hasOwn(ENGINE_PROXY_FORMAT, engine);
+}
+
+/** What a proxy's answer, short of `answers`, means for routing this engine. */
+export function proxyFormatRefusal(
+  engine: keyof typeof ENGINE_PROXY_FORMAT,
+  answer: ProviderFormatAnswer,
+): EngineProxyFormatError {
+  const { engine: name, format } = ENGINE_FORMAT_WORDS[engine];
+  return new EngineProxyFormatError(
+    answer === 'does-not-answer'
+      ? 'engine_proxy_format_unanswered'
+      : 'engine_proxy_format_unconfirmed',
+    answer === 'does-not-answer'
+      ? `This proxy does not answer ${format}, which ${name} needs. Station does not translate between formats.`
+      : `Station could not confirm that this proxy answers ${format}, which ${name} needs. Check its address and key on its provider page, then try again.`,
+  );
+}
 
 export interface EngineProxyRoute {
   connectionId: string;

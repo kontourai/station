@@ -45,9 +45,12 @@ import {
   type ConnectionSmokeFailureReason,
   type ConnectionStatus,
   connectionCheckGatesReadiness,
+  ENGINE_PROXY_FORMAT,
   type ModelOption,
   type Prerequisite,
+  type ProviderApiFormat,
   type ProviderConnectionConfig,
+  type ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
 import {
@@ -79,6 +82,8 @@ import { createLogger } from '../../utils/logger.js';
 import { builtInAcpEntries, builtInAcpEntryFor } from '../acp/engine-setup.js';
 import {
   type EngineProxyRoute,
+  engineNeedsProxyFormat,
+  proxyFormatRefusal,
   resolveEngineProxy,
 } from './engine-proxy-routing.js';
 
@@ -706,6 +711,15 @@ interface ModelCheckObservation {
 
 export class ConnectionService {
   private smokeRunner: ConnectionSmokeRunner | null = null;
+  /** The request formats a saved address was last asked, and what it answered. */
+  private readonly formatObservations = new Map<
+    string,
+    {
+      configurationFingerprint: string;
+      checkedAt: string;
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+    }
+  >();
   private readonly modelCatalogCache = new Map<
     string,
     ModelCatalogCacheEntry
@@ -1063,11 +1077,17 @@ export class ConnectionService {
     now = Date.now(),
   ): ConnectionCheckEvidence {
     const recorded = this.modelCheckObservations.get(connectionId);
+    const seen = this.formatObservations.get(connectionId);
+    const formats =
+      seen?.configurationFingerprint === configurationFingerprint
+        ? { formats: seen.formats, formatsCheckedAt: seen.checkedAt }
+        : {};
     if (recorded?.configurationFingerprint !== configurationFingerprint) {
-      return { status: 'not-checked' };
+      return { status: 'not-checked', ...formats };
     }
     return {
       status: recorded.status,
+      ...formats,
       checkedAt: recorded.checkedAt,
       ...(recorded.reason ? { reason: recorded.reason } : {}),
       source: recorded.source,
@@ -2218,11 +2238,25 @@ export class ConnectionService {
         this.getProviderAdapters(),
       );
       const settingsId = binding?.settingsId ?? current.id;
-      if (connection.config.proxyConnectionId)
+      if (connection.config.proxyConnectionId) {
         resolveEngineProxy(
           connection.config,
           this.providerService.listProviderConnections(),
         );
+        // A proxy newly chosen for an engine is asked for the engine's format
+        // first. Station does no translation, so a proxy that does not answer it
+        // would fail every chat, and the refusal is made before anything is
+        // written. An engine kept on the proxy it already uses is not asked
+        // again: a name or a model edit must not wait on the network.
+        if (
+          connection.config.proxyConnectionId !==
+          current.config?.proxyConnectionId
+        )
+          await this.assertProxyAnswersEngineFormat(
+            current.type,
+            String(connection.config.proxyConnectionId),
+          );
+      }
 
       // A user ACP connection's name, Enabled switch and default model are
       // the ACP route's: it is the one writer that also owns the connection's
@@ -3588,6 +3622,18 @@ export class ConnectionService {
         ...(reason ? { reason } : {}),
         source: 'explicit-test',
       });
+      // A proxy or custom endpoint is routed to by format, so its formats are
+      // asked again whenever it is checked and has answered. A service preset
+      // is never asked: its key is not sent to routes it does not use.
+      if (
+        providerConnection.type === 'openai-compat' &&
+        (providerConnection.config.apiFormat !== undefined ||
+          providerConnection.config.isProxy === true) &&
+        (outcome.status === 'passed' ||
+          outcome.status === 'catalog-unavailable')
+      ) {
+        await this.checkSavedFormats(id).catch(() => undefined);
+      }
       this.invalidateModelInventory();
       return {
         healthy,
@@ -3610,6 +3656,75 @@ export class ConnectionService {
       status: connection.status,
       prerequisites: connection.prerequisites,
     };
+  }
+
+  /**
+   * Which request formats a saved OpenAI-compatible provider answers, asked
+   * now with the key and address it was saved with, and remembered for this
+   * exact configuration (an edit retires it). Every request goes through the
+   * check's destination policy and never follows a redirect.
+   */
+  async checkSavedFormats(
+    id: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{
+    formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+    checkedAt: string;
+  }> {
+    const connection = this.providerService
+      .listProviderConnections()
+      .find((candidate) => candidate.id === id);
+    if (!connection) throw new Error(`Connection '${id}' not found`);
+    const address =
+      typeof connection.config.baseUrl === 'string'
+        ? connection.config.baseUrl.trim()
+        : '';
+    if (connection.type !== 'openai-compat' || !address) {
+      throw new Error('Only a provider with an address has request formats.');
+    }
+    const apiKey =
+      typeof connection.config.apiKey === 'string'
+        ? connection.config.apiKey.trim()
+        : '';
+    const formats = await detectProviderFormats(
+      {
+        address,
+        ...(apiKey ? { apiKey } : {}),
+        fetch: createProviderCheckFetch(),
+      },
+      AbortSignal.any([
+        AbortSignal.timeout(CHECK_BEFORE_SAVE_DEADLINE_MS),
+        ...(options.signal ? [options.signal] : []),
+      ]),
+    );
+    const checkedAt = new Date().toISOString();
+    this.formatObservations.set(id, {
+      configurationFingerprint: connectionFingerprint(connection),
+      checkedAt,
+      formats,
+    });
+    this.invalidateModelInventory();
+    return { formats, checkedAt };
+  }
+
+  /** A route to an engine is allowed only to a proxy that answers its format. */
+  private async assertProxyAnswersEngineFormat(
+    engine: string,
+    proxyId: string,
+  ): Promise<void> {
+    if (!engineNeedsProxyFormat(engine)) return;
+    let answer: ProviderFormatAnswer;
+    try {
+      answer = (await this.checkSavedFormats(proxyId)).formats[
+        ENGINE_PROXY_FORMAT[engine]
+      ];
+    } catch (error) {
+      // A refused destination or a deadline is a check that could not tell.
+      if (error instanceof Error && /not found/i.test(error.message))
+        throw error;
+      answer = 'unknown';
+    }
+    if (answer !== 'answers') throw proxyFormatRefusal(engine, answer);
   }
 
   /**

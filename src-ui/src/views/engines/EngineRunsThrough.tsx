@@ -1,12 +1,13 @@
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
   useApplyCredentialProfileMutation,
+  useCheckProviderFormatsMutation,
   useCredentialRecoveryQuery,
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -18,6 +19,7 @@ import {
 } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
 import { subscriptionName } from '../providers/provider-rows';
+import { formatsOf, isProxyEngine, proxyRouteFor } from './engine-proxy-format';
 import './EngineRunsThrough.css';
 
 type AccountEngine = 'claude' | 'codex' | 'muse';
@@ -73,15 +75,69 @@ export function EngineRunsThrough({
   const custom =
     !selected && Boolean(connection.config.env || connection.config.configHome);
   const candidates = (providers as ProviderConnection[]).filter(
-    (item) => item.enabled && item.type === 'openai-compat',
+    (item) =>
+      item.enabled && (item.type === 'openai-compat' || item.type === 'ollama'),
   );
   const proxy = candidates.find((item) => item.id === selected);
-  // A provider whose last check failed cannot be used, and says why.
-  const usable = candidates.filter(
-    (item) =>
-      deriveConnectionHealth(modelHealthInput(item)).verdict !== 'failing',
+  const needsFormat = engine && isProxyEngine(engine) ? engine : undefined;
+
+  // Station does no translation, so a proxy is offered only when it answers the
+  // engine's own format. The server asks each one once, here, and remembers.
+  const checkFormats = useCheckProviderFormatsMutation();
+  const ask = useRef(checkFormats.mutateAsync);
+  ask.current = checkFormats.mutateAsync;
+  const asked = useRef(new Set<string>());
+  const [unasked, setUnasked] = useState<ReadonlySet<string>>(new Set());
+  const healthOf = (item: ProviderConnection) =>
+    deriveConnectionHealth(modelHealthInput(item)).verdict;
+  useEffect(() => {
+    if (!needsFormat || managedLocked) return;
+    for (const item of providers as ProviderConnection[]) {
+      if (
+        !item.enabled ||
+        item.type !== 'openai-compat' ||
+        item.config.apiKeyConfigured !== true ||
+        formatsOf(item) ||
+        asked.current.has(item.id) ||
+        deriveConnectionHealth(modelHealthInput(item)).verdict === 'failing'
+      )
+        continue;
+      asked.current.add(item.id);
+      ask.current(item.id).catch(() => {
+        setUnasked((previous) => new Set(previous).add(item.id));
+      });
+    }
+  }, [providers, needsFormat, managedLocked]);
+
+  // Each provider is a route this engine can take, still being asked, or one it
+  // cannot take, with the reason in a short phrase.
+  const routes = candidates.map((item) => {
+    if (!needsFormat) {
+      const failing = healthOf(item) === 'failing';
+      return {
+        item,
+        route: failing
+          ? ({ state: 'blocked', reason: 'its last check failed' } as const)
+          : ({ state: 'usable', note: '' } as const),
+        checking: false,
+      };
+    }
+    const route = proxyRouteFor(item, needsFormat, engineName, {
+      failing: healthOf(item) === 'failing',
+    });
+    const checking =
+      route.state === 'blocked' &&
+      item.type === 'openai-compat' &&
+      !formatsOf(item) &&
+      !unasked.has(item.id) &&
+      healthOf(item) !== 'failing' &&
+      item.config.apiKeyConfigured === true;
+    return { item, route, checking };
+  });
+  const usable = routes.filter(
+    (entry) => entry.route.state === 'usable' || entry.checking,
   );
-  const unusable = candidates.filter((item) => !usable.includes(item));
+  const unusable = routes.filter((entry) => !usable.includes(entry));
 
   const own = engine ? subscriptionName(engine) : 'Your account';
   const known = accounts.data?.accounts ?? [];
@@ -131,18 +187,24 @@ export function EngineRunsThrough({
             )}
             {usable.length > 0 && (
               <optgroup label="Through a proxy">
-                {usable.map((item) => (
-                  <option key={item.id} value={item.id}>
+                {usable.map(({ item, route, checking }) => (
+                  <option key={item.id} value={item.id} disabled={checking}>
                     {item.name}
+                    {checking
+                      ? ' · checking its format…'
+                      : route.state === 'usable' && route.note
+                        ? ` · ${route.note}`
+                        : ''}
                   </option>
                 ))}
               </optgroup>
             )}
             {unusable.length > 0 && (
               <optgroup label={`Can't be used by ${engineName}`}>
-                {unusable.map((item) => (
+                {unusable.map(({ item, route }) => (
                   <option key={item.id} value={item.id} disabled>
-                    {item.name} · its last check failed
+                    {item.name}
+                    {route.state === 'blocked' ? ` · ${route.reason}` : ''}
                   </option>
                 ))}
               </optgroup>

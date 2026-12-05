@@ -6,7 +6,13 @@
  * is kept; the provider's own words stay folded under Technical detail.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state: {
@@ -28,6 +34,9 @@ const saveAsync = vi.fn();
 const testAsync = vi.fn();
 const refetchModels = vi.fn();
 const order: string[] = [];
+const checkFormats = vi.fn();
+const routeAsync = vi.fn();
+const routeMutate = vi.fn();
 
 vi.mock('@kontourai/station-sdk', async () => ({
   StationHttpError: (
@@ -66,6 +75,15 @@ vi.mock('@kontourai/station-sdk', async () => ({
     reset: vi.fn(),
   }),
   useModelConnectionsQuery: () => ({ refetch: refetchModels }),
+  useCheckProviderFormatsMutation: () => ({
+    mutateAsync: checkFormats,
+    isPending: false,
+  }),
+  useSaveAgentConnectionMutation: () => ({
+    mutate: routeMutate,
+    mutateAsync: routeAsync,
+    isPending: false,
+  }),
   ConnectionCheckUnsupportedError: class extends Error {},
   ConnectionModelSelectionError: class extends Error {
     modelOptions: unknown[] = [];
@@ -187,6 +205,9 @@ beforeEach(() => {
   checkAsync.mockReset();
   saveAsync.mockReset();
   testAsync.mockReset();
+  checkFormats.mockReset();
+  checkFormats.mockResolvedValue({ formats: {}, checkedAt: 'now' });
+  routeMutate.mockReset();
   checkAsync.mockImplementation(async () => {
     order.push('check');
     return {
@@ -807,5 +828,161 @@ describe('the page header and the disclosures', () => {
       container.querySelector('.page-columns__aside .page-disclosure'),
     ).toBeNull();
     expect(kids.at(-2)?.className).toContain('provider-page__technical');
+  });
+});
+
+describe('a proxy page: the engines that can use it (customize-04)', () => {
+  const formats = (answers: Record<string, string>) => ({
+    'openai-chat': 'answers',
+    'openai-responses': 'does-not-answer',
+    'anthropic-messages': 'answers',
+    ...answers,
+  });
+  const proxy = (found?: Record<string, string>, extra = {}) =>
+    provider({
+      id: 'cliproxy',
+      name: 'CLIProxy',
+      status: 'ready',
+      config: {
+        baseUrl: 'http://localhost:8317',
+        apiKeyConfigured: true,
+        isProxy: true,
+      },
+      readinessEvidence: {
+        ...provider().readinessEvidence,
+        check: {
+          status: 'passed',
+          checkedAt: '2026-11-30T10:00:00.000Z',
+          ...(found
+            ? { formats: found, formatsCheckedAt: '2026-11-30T10:31:00.000Z' }
+            : {}),
+        },
+      },
+      ...extra,
+    });
+  const row = (name: string) =>
+    within(screen.getByRole('region', { name: 'Engines that can use it' }))
+      .getByText(name, { selector: '.page-row__label *, .page-row__label' })
+      .closest('.page-row') as HTMLElement;
+  const codex = () =>
+    engine({ id: 'codex', type: 'codex', name: 'Codex', config: {} });
+  const claude = () => engine({ config: {} });
+
+  test('1: each engine shows the format it needs and whether this proxy answers it', () => {
+    state.engines = [claude(), codex()];
+    renderPage(proxy(formats({})));
+
+    expect(
+      screen.getByRole('region', { name: 'Engines that can use it' }),
+    ).toBeTruthy();
+    expect(row('Station').textContent).toContain('Needs OpenAI format · Yes');
+    expect(row('Claude Code').textContent).toMatch(
+      /Needs Anthropic format · Yes · checked/,
+    );
+    expect(row('Codex').textContent).toContain(
+      "Needs OpenAI Responses format · No · Codex can't use it",
+    );
+  });
+
+  test('2: Route Claude Code here is offered only once the proxy answers its format', () => {
+    state.engines = [claude(), codex()];
+    const { unmount } = renderPage(proxy(formats({})));
+    expect(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeTruthy();
+    // Codex's format is not answered, so Codex is not offered a route.
+    expect(
+      screen.queryByRole('button', { name: 'Route Codex here' }),
+    ).toBeNull();
+    unmount();
+
+    renderPage(proxy(formats({ 'anthropic-messages': 'does-not-answer' })));
+    expect(
+      screen.queryByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeNull();
+  });
+
+  test.each([
+    ['not asked yet', undefined],
+    ['asked and could not tell', formats({ 'anthropic-messages': 'unknown' })],
+  ])('2: no route is offered while the format is %s', (_label, found) => {
+    state.engines = [claude()];
+    renderPage(proxy(found));
+    expect(
+      screen.queryByRole('button', { name: /^Route .* here$/ }),
+    ).toBeNull();
+  });
+
+  test('2: the route is the engine save with this proxy chosen, and a refusal is said as the Station gave it', async () => {
+    state.engines = [claude()];
+    renderPage(proxy(formats({})));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+
+    expect(routeMutate).toHaveBeenCalledTimes(1);
+    const [input, callbacks] = routeMutate.mock.calls[0] ?? [];
+    expect(input.connection.config.proxyConnectionId).toBe('cliproxy');
+    expect(input.isNew).toBe(false);
+
+    const refused = Object.assign(new Error('x'), {
+      code: 'engine_proxy_format_unanswered',
+    });
+    callbacks.onError(refused);
+    expect(
+      await screen.findByText(
+        /That proxy does not answer Anthropic format, which Claude Code needs/,
+      ),
+    ).toBeTruthy();
+  });
+
+  test('an engine already on this proxy says so, and links to its own page instead of a second route', () => {
+    state.engines = [
+      engine({ config: { proxyConnectionId: 'cliproxy' } }),
+      codex(),
+    ];
+    renderPage(proxy(formats({})));
+
+    const inUse = row('Claude Code');
+    expect(within(inUse).getByText('In use')).toBeTruthy();
+    expect(
+      within(inUse).queryByRole('button', { name: /Route Claude Code here/ }),
+    ).toBeNull();
+    expect(
+      within(inUse).getByRole('link', { name: 'Change' }).getAttribute('href'),
+    ).toContain('/customize/engines/claude-code');
+  });
+
+  test('3: OpenCode says Station cannot route it', () => {
+    renderPage(proxy(formats({})));
+    expect(row('OpenCode').textContent).toContain(
+      "OpenCode keeps its own provider setup. Station can't route it.",
+    );
+  });
+
+  test('a proxy with no answer yet is asked once, and one that has answered is not asked again', () => {
+    renderPage(proxy(undefined));
+    expect(checkFormats).toHaveBeenCalledTimes(1);
+    expect(checkFormats).toHaveBeenCalledWith('cliproxy');
+    checkFormats.mockClear();
+    renderPage(proxy(formats({})));
+    expect(checkFormats).not.toHaveBeenCalled();
+  });
+
+  test('a proxy with no key says engines can only be routed through one that has a key', () => {
+    state.engines = [claude()];
+    renderPage(
+      proxy(formats({}), {
+        config: { baseUrl: 'http://localhost:8317', isProxy: true },
+      }),
+    );
+    expect(
+      screen.getByText(
+        'Engines can only be routed through a proxy that has a key.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeNull();
   });
 });

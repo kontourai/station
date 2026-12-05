@@ -62,6 +62,7 @@ const policyMutate = vi.fn();
 const upsertMutate = vi.fn();
 const deleteProfileMutate = vi.fn();
 const resetMutate = vi.fn();
+const checkFormats = vi.fn(async () => ({ formats: {}, checkedAt: 'now' }));
 const importProfileMutate = vi.fn();
 let saveFailure: Error | null = null;
 /** A save answer that arrives only when the test releases it, as a slow server's does. */
@@ -450,6 +451,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     error: smokeError,
   }),
   useModelConnectionsQuery: () => ({ data: modelConnections }),
+  useCheckProviderFormatsMutation: () => ({
+    mutateAsync: checkFormats,
+    isPending: false,
+  }),
   useReconnectACPConnectionMutation: (options: {
     onError?: (error: Error) => void;
   }) => ({
