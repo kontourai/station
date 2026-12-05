@@ -2181,7 +2181,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // coarse clock): named on the inbox toggle while the inbox is hidden, and
   // handed to a host that folds the inbox (the Coding edge's tooltip).
   const onInboxNeedsYouChange = props.onInboxNeedsYouChange;
-  const inboxClock = useCoarseNow();
+  const showWorkspaceControls =
+    workspaceShown ||
+    Boolean(activeChat || importedSessionId || showNewChatModal);
+  const inboxClock = useCoarseNow(undefined, {
+    enabled:
+      showWorkspaceControls || Boolean(activeSession || onInboxNeedsYouChange),
+  });
   const inboxNeedsYou = useInboxNeedsYouCount(taskItems, inboxClock, workFacts);
   const inboxWorking = useInboxWorkingCount(taskItems, inboxClock, workFacts);
   useEffect(() => {
@@ -4894,10 +4900,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // #3309: the tab strip's controls fold into the header — one
                     // chrome bar. A selected conversation keeps its controls on collapse.
                     workspaceControls={
-                      workspaceShown ||
-                      activeChat ||
-                      importedSessionId ||
-                      showNewChatModal
+                      showWorkspaceControls
                         ? {
                             // Whether to OFFER the panel is the same question as
                             // whether it mounts, so it reads the same predicate
