@@ -1245,6 +1245,32 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     ).toBeTruthy();
   });
 
+  test('automations that share a name are told apart by a Created date, and unique names carry none', () => {
+    schedulerHooks.jobs.data = [
+      job({
+        name: 'weekly-brief',
+        displayName: 'Weekly brief',
+        createdAt: '2026-11-01T12:00:00.000Z',
+      }),
+      job({
+        name: 'weekly-brief-2',
+        displayName: 'weekly brief',
+        createdAt: '2026-11-20T12:00:00.000Z',
+      }),
+      job({
+        name: 'solo',
+        displayName: 'Only one',
+        createdAt: '2026-11-02T12:00:00.000Z',
+      }),
+    ];
+    render(<ScheduleView />);
+    const created = (testId: string) =>
+      within(screen.getByTestId(testId)).queryByText(/^Created /)?.textContent;
+    expect(created('job-row-weekly-brief')).toMatch(/^Created Nov 1$/);
+    expect(created('job-row-weekly-brief-2')).toMatch(/^Created Nov 20$/);
+    expect(created('job-row-solo')).toBeUndefined();
+  });
+
   test('while a pause or delete is in flight the row says so and its menu waits', () => {
     schedulerHooks.jobs.data = [
       job({ name: 'on', displayName: 'On job' }),

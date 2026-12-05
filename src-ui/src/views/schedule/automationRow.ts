@@ -233,3 +233,33 @@ export function duplicateAutomationPrefill(job: SchedulerJob) {
     agent: job.agent,
   };
 }
+
+/** The labels more than one automation answers to, as people compare them. */
+export function repeatedAutomationLabels(
+  jobs: readonly SchedulerJob[],
+  label: (job: SchedulerJob) => string,
+): Set<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const job of jobs) {
+    const key = label(job).trim().toLowerCase();
+    if (seen.has(key)) repeated.add(key);
+    seen.add(key);
+  }
+  return repeated;
+}
+
+/**
+ * "Created Dec 5": what tells apart automations that share a name. Absent when
+ * the Station recorded no usable creation time.
+ */
+export function automationCreatedOn(job: SchedulerJob): string | null {
+  const created = Date.parse(
+    typeof job.createdAt === 'string' ? job.createdAt : '',
+  );
+  if (!Number.isFinite(created)) return null;
+  return `Created ${new Date(created).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  })}`;
+}

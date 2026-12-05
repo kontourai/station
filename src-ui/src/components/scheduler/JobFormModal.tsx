@@ -7,23 +7,27 @@ import {
   type SchedulerSchedule,
 } from '@kontourai/station-contracts/scheduler';
 import {
+  StationHttpError,
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAgentCatalogRead, useAgents } from '../../contexts/AgentsContext';
+import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import type { SchedulerProviderInfo } from '../../hooks/useScheduler';
 import {
   useAddJob,
   useEditJob,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
+import { newRequestKey } from '../../lib/requestKey';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { SkeletonList } from '../state';
 import { Toggle } from '../Toggle';
+import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
 import { CronPreview } from './CronEditor';
 import { jobLabel, slugForJobName } from './jobName';
@@ -131,6 +135,55 @@ export function JobFormModal({
   const displayNameSupport = useSchedulerJobDisplayNameCapability().data;
   const displayNames = displayNameSupport === true;
   const existingJobs = useSchedulerJobs();
+  // A create answers on one chip beside Create. Its request key makes a retry
+  // after a timeout return the first automation instead of storing a second;
+  // the key changes whenever the submitted values do, so an edited form is
+  // never answered with the earlier one.
+  const requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
+  const submittedAt = useRef(0);
+  const create = useConfirmedWrite<Record<string, unknown>>({
+    write: (body) => {
+      submittedAt.current = Date.now();
+      return new Promise<unknown>((resolve, reject) =>
+        addJob.mutate(body as Parameters<typeof addJob.mutate>[0], {
+          onSuccess: resolve,
+          onError: reject,
+        }),
+      );
+    },
+    confirm: async (body) => {
+      const answer = await existingJobs.refetch();
+      if (answer.isError || !answer.data) return 'unknown';
+      return answer.data.some(
+        (listed) =>
+          (listed.name === body.name ||
+            (typeof body.displayName === 'string' &&
+              listed.displayName === body.displayName)) &&
+          Date.parse(String(listed.createdAt)) >= submittedAt.current - 5_000,
+      )
+        ? 'applied'
+        : 'not-applied';
+    },
+    idempotent: true,
+    // A create the Station refused before storing anything. A taken name is
+    // fixed by renaming; a validation answer by editing the field it names.
+    refusal: (error) => {
+      if (!(error instanceof StationHttpError)) return undefined;
+      // A create's 409 is always a taken name: an older host refuses only a
+      // duplicate slug with it (and sends no code), and this form never sends
+      // a proposal, the route's other 409. A newer host says `job_name_taken`.
+      if (error.status === 409 || error.code === SCHEDULER_JOB_NAME_TAKEN)
+        return {
+          said: 'Another automation already uses this name.',
+          retryable: false,
+          fix: { chip: 'Name taken', action: 'Rename' },
+        };
+      if ([400, 403, 404, 422].includes(error.status))
+        return { said: userFacingErrorMessage(error), retryable: false };
+      return undefined;
+    },
+    onSaved: () => onClose(),
+  });
   const [nameTouched, setNameTouched] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState(
     job?.provider || providers[0]?.id || 'built-in',
@@ -493,45 +546,53 @@ export function JobFormModal({
                 (existingJobs.data ?? []).map((existing) => existing.name),
               ),
             );
-      addJob.mutate(
-        {
-          ...(name === undefined ? {} : { name }),
-          ...(displayName === name ? {} : { displayName }),
-          provider: selectedProvider,
-          // #1536 L1: a bare `cron` string cannot carry a timezone, so sending
-          // one silently dropped the zone the expression depends on. The
-          // `schedule` shape carries both and the server accepts either.
-          ...(nextSchedule.kind === 'cron' && !nextSchedule.timezone
-            ? { cron: nextSchedule.expr }
-            : { schedule: nextSchedule }),
-          prompt: form.prompt,
-          ...(runIn === 'project' && projectId
-            ? { projectId, agent: form.agent || undefined }
-            : target
-              ? { target }
-              : {
-                  ...(form.monitorType === 'none'
-                    ? { agent: form.agent || undefined }
-                    : {}),
-                  retryCount: form.retryCount || undefined,
-                  retryDelaySecs: form.retryCount
-                    ? form.retryDelaySecs
-                    : undefined,
-                  monitor,
-                }),
-          ...Object.fromEntries(
-            extraFields
-              .map((f) => [f.key, form[f.key] || undefined])
-              .filter(([, v]) => v),
-          ),
-        },
-        { onSuccess: onClose },
-      );
+      const body = {
+        ...(name === undefined ? {} : { name }),
+        ...(displayName === name ? {} : { displayName }),
+        provider: selectedProvider,
+        // #1536 L1: a bare `cron` string cannot carry a timezone, so sending
+        // one silently dropped the zone the expression depends on. The
+        // `schedule` shape carries both and the server accepts either.
+        ...(nextSchedule.kind === 'cron' && !nextSchedule.timezone
+          ? { cron: nextSchedule.expr }
+          : { schedule: nextSchedule }),
+        prompt: form.prompt,
+        ...(runIn === 'project' && projectId
+          ? { projectId, agent: form.agent || undefined }
+          : target
+            ? { target }
+            : {
+                ...(form.monitorType === 'none'
+                  ? { agent: form.agent || undefined }
+                  : {}),
+                retryCount: form.retryCount || undefined,
+                retryDelaySecs: form.retryCount
+                  ? form.retryDelaySecs
+                  : undefined,
+                monitor,
+              }),
+        ...Object.fromEntries(
+          extraFields
+            .map((f) => [f.key, form[f.key] || undefined])
+            .filter(([, v]) => v),
+        ),
+      };
+      const fingerprint = JSON.stringify(body);
+      if (requestKey.current?.fingerprint !== fingerprint)
+        requestKey.current = { fingerprint, key: newRequestKey() };
+      void create.run({ ...body, requestKey: requestKey.current.key });
     }
   };
 
-  const pending = addJob.isPending || editJob.isPending;
-  const mutationError = addJob.error ?? editJob.error;
+  const pending = create.pending || editJob.isPending;
+  const mutationError = editJob.error;
+  // A refusal the person fixes by editing a field says which one, in words.
+  const refusedWords =
+    create.state.kind === 'refused' &&
+    !create.state.fix &&
+    !create.state.retryable
+      ? create.state.said
+      : undefined;
   const nameValid = isSchedulerJobDisplayName(form.name.trim());
   // Said once the person has typed in the field, and always on Edit, where an
   // empty name was a choice.
@@ -541,14 +602,6 @@ export function JobFormModal({
         ? 'Use letters, numbers or symbols, on one line.'
         : 'Give the automation a name.'
       : undefined;
-  // A create's 409 is always a taken name: an older host refuses only a
-  // duplicate slug with it (and sends no code), and this form never sends a
-  // proposal, the route's other 409. A newer host says `job_name_taken`.
-  const createError = addJob.error;
-  const nameTaken =
-    createError instanceof Error &&
-    (('code' in createError && createError.code === SCHEDULER_JOB_NAME_TAKEN) ||
-      ('status' in createError && createError.status === 409));
   const renameLocked = isEdit && !displayNames;
   // Only a host that answered without the flag is known to be older. While
   // its answer is arriving, or when its handshake could not be read, the
@@ -581,6 +634,18 @@ export function JobFormModal({
       panelClassName="schedule__modal"
       footer={
         <>
+          <WriteOutcome
+            className="schedule__outcome"
+            state={create.state}
+            onCheck={() => void create.check()}
+            onRetry={() => void create.retry()}
+            onFix={() => {
+              create.reset();
+              const field = document.getElementById('schedule-name');
+              field?.focus();
+              if (field instanceof HTMLInputElement) field.select();
+            }}
+          />
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -614,11 +679,9 @@ export function JobFormModal({
       }
     >
       <div className="schedule__modal-body">
-        {mutationError && (
+        {(mutationError || refusedWords) && (
           <div role="alert" className="schedule__field-error">
-            {nameTaken
-              ? 'Another automation already uses this name. Choose a different name.'
-              : userFacingErrorMessage(mutationError)}
+            {refusedWords ?? userFacingErrorMessage(mutationError)}
           </div>
         )}
         {!isEdit && providers.length > 1 && (

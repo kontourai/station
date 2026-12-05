@@ -61,7 +61,8 @@ interface Options<I, R> {
   confirm?: (input: I) => Promise<Confirmation>;
   /**
    * The write itself is safe to send again (a request key, or setting a value
-   * that is already set). Check then sends it again when there is no `confirm`.
+   * that is already set). Check then sends it again when there is no `confirm`
+   * or the read could not tell.
    */
   idempotent?: boolean;
   /** An error the route is known to raise before it stores anything. */
@@ -219,6 +220,8 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
     if (found === 'applied') finishSaved(undefined, last.value);
     else if (found === 'not-applied')
       setState({ kind: 'refused', said: NOT_FOUND, retryable: true });
+    // The read could not tell. A write that is safe to send again is sent.
+    else if (idempotent) await run(last.value);
     else setState({ kind: 'unconfirmed' });
   }, [current, finishSaved, run]);
 

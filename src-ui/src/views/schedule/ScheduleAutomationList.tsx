@@ -10,16 +10,19 @@ import {
   browserTimeZone,
   scheduleForJob,
 } from '../../components/scheduler/scheduleValue';
+import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import {
   automationAgentSlug,
+  automationCreatedOn,
   automationFlag,
   automationStatus,
   hasFinished,
   lastOutcomeText,
   nextRunText,
   outcomesSummary,
+  repeatedAutomationLabels,
   scheduleSentence,
 } from './automationRow';
 import './automations-list.css';
@@ -163,6 +166,8 @@ export function ScheduleAutomationList({
   now?: number;
 }) {
   const readerZone = browserTimeZone();
+  // Automations that share a name are told apart by when they were created.
+  const repeated = repeatedAutomationLabels(jobs, jobLabel);
   return (
     <ul className="automations-list" aria-label="All automations">
       {jobs.map((job) => {
@@ -176,6 +181,9 @@ export function ScheduleAutomationList({
         const flag = automationFlag(job);
         const missed = getMissedCount(job.name);
         const lastOutcome = lastOutcomeText(job);
+        const createdOn = repeated.has(label.trim().toLowerCase())
+          ? automationCreatedOn(job)
+          : null;
         return (
           <li
             key={key}
@@ -198,6 +206,7 @@ export function ScheduleAutomationList({
               </a>
               <p className="automations-row__who">
                 <span>{whoAndWhere(job, agents, projectName)}</span>
+                {createdOn && <Tag>{createdOn}</Tag>}
                 {flag && (
                   <span className="automations-row__flag">
                     <WarningGlyph /> {flag}
