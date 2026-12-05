@@ -2363,7 +2363,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      '#196 + first-release first run: a dedicated temp-home Station suite. The desktop test is the un-intercepted first-run journey — a home this run created finds no engine and has no provider, so it opens on Home's engine choice (the three engine cards, a disabled composer saying why; no wizard, launcher, setup card, tour or dialog) that records nothing and survives a reload. The mobile test proves the 390x844 journey from zero-provider guidance through a real persisted Ollama-compatible connection to a streamed first reply.',
+      '#196 + first-release first run: a dedicated temp-home Station suite. The desktop test is the un-intercepted first-run journey — a home this run created finds no engine and has no provider, so it opens on the engine choice (the three engine cards, a disabled composer saying why; no wizard, launcher, setup card, tour or dialog) that records nothing and survives a reload. The mobile test proves the 390x844 journey from zero-provider guidance through a real persisted Ollama-compatible connection to a streamed first reply.',
     exceptions: [],
   },
   {
