@@ -238,6 +238,7 @@ function CameraScanner({
               type="button"
               onClick={onManualEntry}
               style={{
+                minHeight: 44,
                 padding: '8px 20px',
                 fontSize: 13,
                 borderRadius: 6,
@@ -317,6 +318,7 @@ function CameraScanner({
         type="button"
         onClick={handleCancel}
         style={{
+          minHeight: 44,
           padding: '8px 20px',
           fontSize: 13,
           borderRadius: 6,

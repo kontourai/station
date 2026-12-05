@@ -80,3 +80,27 @@ it('#4517: a managed lock disables the toggle and names the organization', () =>
   fireEvent.click(toggle);
   expect(state.update.mutate).not.toHaveBeenCalled();
 });
+
+it('says nothing about its status when it is Off, or On and found', () => {
+  const { unmount } = render(<NearbyDiscovery stationName="Studio Mac" />);
+  unmount();
+  state.query.data = {
+    lanDiscoveryEnabled: false,
+    lanDiscoveryStatus: { state: 'disabled', message: 'Discovery is off.' },
+  } as never;
+  const off = render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(screen.queryByRole('status')).toBeNull();
+  off.unmount();
+  state.query.data = {
+    lanDiscoveryEnabled: true,
+    lanDiscoveryStatus: {
+      state: 'published',
+      message: 'Visible on the local network.',
+      serviceName: 'Studio',
+      addresses: ['192.0.2.4'],
+      port: 3141,
+    },
+  } as never;
+  render(<NearbyDiscovery stationName="Studio Mac" />);
+  expect(screen.queryByRole('status')).toBeNull();
+});

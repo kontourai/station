@@ -54,18 +54,15 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
       />
       {query.isPending ? (
         <SkeletonBlock count={1} label="Reading discovery status" />
-      ) : (
+      ) : query.isError || (enabled && status?.state !== 'published') ? (
+        // Said only when something is worth saying: it is On but not yet found
+        // by neighbours, or it could not be read. Off, and found, say nothing.
         <p className="station-devices__note" role="status">
           {query.isError
             ? 'Discovery status could not be refreshed.'
             : (status?.message ?? 'Discovery status is unavailable.')}
-          {status?.state === 'published'
-            ? ` ${status.serviceName} · ${status.addresses
-                ?.map((address) => `${address}:${status.port}`)
-                .join(', ')}`
-            : ''}
         </p>
-      )}
+      ) : null}
       {update.isError ? (
         <p role="alert" className="station-devices__error">
           {describeStationFailure(update.error).body}

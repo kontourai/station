@@ -25,6 +25,8 @@ export interface ConnectionManagerActiveHealth {
 
 export function getConnectionManagerTitle(
   panel: ConnectionManagerPanel,
+  /** False once a scan attempt found no camera on a device that has the API. */
+  cameraFound = true,
 ): string {
   switch (panel) {
     case 'list':
@@ -35,7 +37,9 @@ export function getConnectionManagerTitle(
       return 'Request Access';
     case 'pair-device':
       // Without a camera API this panel opens on code entry, so name that.
-      return hasCameraApi() ? 'Scan a pairing code' : 'Enter a pairing code';
+      return hasCameraApi() && cameraFound
+        ? 'Scan a pairing code'
+        : 'Enter a pairing code';
     case 'pair-code':
       return 'Enter a pairing code';
     case 'pair-host':

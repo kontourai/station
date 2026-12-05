@@ -342,6 +342,7 @@ export function JoinDevicePairingPanel({
   accountBoundDeviceRequest,
   openOwnAddressInSameTab = false,
   ownAddressNotSavedHere = false,
+  onCameraUnavailable,
 }: {
   onPaired: (result: PairingResult) => void | Promise<void>;
   onCancel: () => void;
@@ -411,6 +412,8 @@ export function JoinDevicePairingPanel({
   openOwnAddressInSameTab?: boolean;
   /** Say the Station opened in a new tab is saved there, not in this page's list. */
   ownAddressNotSavedHere?: boolean;
+  /** A scan attempt found no camera: the dialog around this panel retitles itself. */
+  onCameraUnavailable?: () => void;
 }) {
   const currentRequestScope = useRef('');
   currentRequestScope.current = JSON.stringify([
@@ -434,10 +437,15 @@ export function JoinDevicePairingPanel({
   const [mode, setMode] = useState<'direct' | 'scan' | 'manual'>(() =>
     initialMode === 'scan' && cameraUnavailable ? 'manual' : initialMode,
   );
+  // Set when a scan attempt fell back to typing, so the code field takes
+  // focus and a polite status says why the camera is gone.
+  const [fellBackToTyping, setFellBackToTyping] = useState(false);
   const markCameraUnavailable = useCallback(() => {
     setCameraUnavailable(true);
+    setFellBackToTyping(true);
     setMode((current) => (current === 'scan' ? 'manual' : current));
-  }, []);
+    onCameraUnavailable?.();
+  }, [onCameraUnavailable]);
   const [deviceName, setDeviceName] = useState(
     hostAppName ? 'This device' : 'This browser',
   );
@@ -527,13 +535,16 @@ export function JoinDevicePairingPanel({
   // already known. Nothing moves when both are prefilled.
   useEffect(() => {
     if (mode !== 'manual') return;
-    const field = !manualEndpointRef.current?.value
-      ? manualEndpointRef.current
-      : !manualCodeRef.current?.value
-        ? manualCodeRef.current
-        : null;
+    // After a scan fell back to typing the person came for the code: go to it.
+    const field = fellBackToTyping
+      ? manualCodeRef.current
+      : !manualEndpointRef.current?.value
+        ? manualEndpointRef.current
+        : !manualCodeRef.current?.value
+          ? manualCodeRef.current
+          : null;
     field?.focus();
-  }, [mode]);
+  }, [mode, fellBackToTyping]);
   // The address typed, as the origin a request would go to; null until it is
   // one. Wherever a code is typed the Station is asked first: a Station too
   // old to answer reads as unchecked, so nothing is lost by always asking.
@@ -1456,6 +1467,19 @@ export function JoinDevicePairingPanel({
               }}
             >
               Camera scanning requires HTTPS or localhost.
+            </p>
+          )}
+          {fellBackToTyping && (
+            <p
+              role="status"
+              aria-live="polite"
+              style={{
+                margin: 0,
+                color: 'var(--text-secondary, #999)',
+                fontSize: 12,
+              }}
+            >
+              No camera here. Type the code instead.
             </p>
           )}
           <button

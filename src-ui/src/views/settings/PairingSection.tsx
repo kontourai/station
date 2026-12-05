@@ -65,7 +65,7 @@ export function PairingSection() {
           id="lan-discovery"
           data-catalog-id="lan-discovery"
           label="Let nearby devices find this Station"
-          description="Now on the Station page, under Devices with access."
+          description="On the Station page, under Devices with access."
           control={
             <InlineLink to={stationSectionPath('devices')}>
               Open Devices with access

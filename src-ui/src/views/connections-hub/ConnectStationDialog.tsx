@@ -110,6 +110,13 @@ export function ConnectStationDialog({
   const [cameraUnavailable, setCameraUnavailable] = useState(
     () => !hasCameraApi(),
   );
+  // Set when a scan found no camera and the dialog fell back to typing: the
+  // code field takes focus and a polite status says why.
+  const [fellBackToTyping, setFellBackToTyping] = useState(false);
+  const pairingCodeRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (method === 'code' && fellBackToTyping) pairingCodeRef.current?.focus();
+  }, [method, fellBackToTyping]);
   const [destination, setDestination] = useState<Destination | null>(null);
   useEffect(() => {
     if (!isOpen || method !== 'nearby' || destination) return;
@@ -588,11 +595,17 @@ export function ConnectStationDialog({
                 onManualEntry={() => setMethod('code')}
                 onUnavailable={() => {
                   setCameraUnavailable(true);
+                  setFellBackToTyping(true);
                   setMethod('code');
                 }}
               />
             ) : method === 'code' ? (
               <>
+                {fellBackToTyping ? (
+                  <p role="status" aria-live="polite">
+                    No camera here. Type the code instead.
+                  </p>
+                ) : null}
                 <label className="editor-field">
                   Station address for a short code
                   <input
@@ -606,6 +619,7 @@ export function ConnectStationDialog({
                 <label className="editor-field">
                   Pairing code
                   <textarea
+                    ref={pairingCodeRef}
                     className="editor-input"
                     value={code}
                     onChange={(event) => setCode(event.target.value)}

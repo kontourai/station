@@ -133,6 +133,10 @@ export function ConnectionManagerModalContent({
   connectionLabel,
 }: ConnectionManagerModalContentProps) {
   const isPage = presentation === 'page';
+  // A scan attempt that found no camera on a device with the camera API. The
+  // title and the list's helper line follow it, so neither offers a scan that
+  // cannot happen. Lifted here because the title is this dialog's.
+  const [noCameraFound, setNoCameraFound] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement[] | null>(null);
@@ -1012,6 +1016,7 @@ export function ConnectionManagerModalContent({
               : undefined
           }
           onScanQr={() => go('pair-device')}
+          cameraFound={!noCameraFound}
           enterPairingCodeRef={pairingCodeTriggerRef}
           onEnterPairingCode={() => {
             restorePairingCodeFocusRef.current = true;
@@ -1066,7 +1071,11 @@ export function ConnectionManagerModalContent({
             }}
             onSetUp={(choices) => peerSetup?.onSetUp(choices)}
             onEnterCode={() => go('pair-code')}
-            onScanCode={hasCameraApi() ? () => go('pair-device') : undefined}
+            onScanCode={
+              hasCameraApi() && !noCameraFound
+                ? () => go('pair-device')
+                : undefined
+            }
           />
         </section>
       )}
@@ -1133,6 +1142,7 @@ export function ConnectionManagerModalContent({
 
       {panel === 'pair-device' && (
         <JoinDevicePairingPanel
+          onCameraUnavailable={() => setNoCameraFound(true)}
           initialPairingPayload={initialPairingPayload}
           onReviewDismissed={onPairingReviewDismissed}
           hostAppName={hostAppName}
@@ -1308,7 +1318,7 @@ export function ConnectionManagerModalContent({
               id="station-connect-modal-title"
               className="station-connect-modal-title"
             >
-              {getConnectionManagerTitle(panel)}
+              {getConnectionManagerTitle(panel, !noCameraFound)}
             </h2>
             {/*
              * station#4513: this subtitle and the footer's

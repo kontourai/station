@@ -4351,7 +4351,7 @@ describe('pairing by code without a camera', () => {
     expect(document.querySelector('video')).toBeTruthy();
   });
 
-  test('falls back to code entry, silently, when capture finds no camera (NotFoundError, as Chrome and Firefox report it)', async () => {
+  test('falls back to code entry, with focus on the code and a polite status, when capture finds no camera (NotFoundError, as Chrome and Firefox report it)', async () => {
     installCamera({
       getUserMedia: vi.fn(async () => {
         throw Object.assign(new Error('Requested device not found'), {
@@ -4361,9 +4361,14 @@ describe('pairing by code without a camera', () => {
     });
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    const address = await screen.findByLabelText('Station server address');
+    const code = await screen.findByLabelText('Pairing code');
     // The field renders one commit before the effect that focuses it.
-    await waitFor(() => expect(document.activeElement).toBe(address));
+    await waitFor(() => expect(document.activeElement).toBe(code));
+    expect(
+      screen.getByRole('status', {
+        name: '',
+      }).textContent,
+    ).toBe('No camera here. Type the code instead.');
     expect(screen.queryByText(/not found|Camera error/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
     // The camera API exists, so no secure-connection reason is given.
@@ -4381,9 +4386,9 @@ describe('pairing by code without a camera', () => {
     });
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    const address = await screen.findByLabelText('Station server address');
+    const code = await screen.findByLabelText('Pairing code');
     // The field renders one commit before the effect that focuses it.
-    await waitFor(() => expect(document.activeElement).toBe(address));
+    await waitFor(() => expect(document.activeElement).toBe(code));
     expect(screen.queryByText(/Not supported/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
   });
