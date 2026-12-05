@@ -485,8 +485,10 @@ Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
 place of how it is reached, or **Can't connect · This phone’s access:
 Standard** while it cannot connect, and there is no **Connect a device**. A
-phone offers **Connect a device** only once the Station has confirmed it is
-the operator, never while that answer is still on its way. Holding the phone's
+phone offers **Connect a device** only once the Station has confirmed this
+browser may invite another device (the operator, or the browser signed in on
+the Station's own computer), never while that answer is still on its way or if
+it fails; the same browser sees the same menu at any width. Holding the phone's
 chip shows the full name without opening the menu. Forgetting a Station and
 a Station's details live on the Station page, not in the menu.
 
