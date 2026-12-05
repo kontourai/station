@@ -6,10 +6,19 @@
  * request format.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const state: { providers: unknown[] } = { providers: [] };
+const state: { providers: unknown[]; operator: boolean } = {
+  providers: [],
+  operator: true,
+};
 const checkFormats = vi.fn();
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -18,6 +27,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutateAsync: checkFormats,
     isPending: false,
   }),
+  usePluginVisibilityQuery: () => ({ isSuccess: state.operator }),
+  ProviderFormatsUnsupportedError: class extends Error {},
   useApplyCredentialProfileMutation: () => ({
     mutate: vi.fn(),
     isPending: false,
@@ -132,6 +143,7 @@ function options(group: string) {
 
 beforeEach(() => {
   state.providers = [];
+  state.operator = true;
   checkFormats.mockReset();
   checkFormats.mockResolvedValue({ formats: {}, checkedAt: 'now' });
 });
@@ -249,30 +261,85 @@ describe('the route picker groups proxies by what the engine can use (customize-
     ]);
   });
 
-  test('a proxy not asked yet is asked once, and meanwhile cannot be chosen', async () => {
-    state.providers = [provider('new', 'New proxy')];
+  const addedProxy = (id: string, name: string) =>
+    provider(id, name, {
+      config: {
+        baseUrl: `http://${id}.test`,
+        apiKeyConfigured: true,
+        isProxy: true,
+      },
+    });
+  const check = () => screen.queryByRole('button', { name: 'Check' });
+
+  test('a proxy with no stored answer is not chosen, says so, and is never asked on its own', () => {
+    state.providers = [addedProxy('new', 'New proxy')];
     renderPicker('claude');
 
-    expect(options('Through a proxy')).toEqual([
-      { text: 'New proxy · checking its format…', disabled: true },
+    expect(options('Through a proxy')).toEqual([]);
+    expect(options("Can't be used by Claude Code")).toEqual([
+      { text: 'New proxy · Not checked yet', disabled: true },
     ]);
+    expect(checkFormats).not.toHaveBeenCalled();
+  });
+
+  test('the operator is offered Check for it, and pressing it asks that proxy once', async () => {
+    state.providers = [addedProxy('new', 'New proxy')];
+    renderPicker('claude');
+
+    fireEvent.click(check() as HTMLElement);
+
     await waitFor(() => expect(checkFormats).toHaveBeenCalledWith('new'));
     expect(checkFormats).toHaveBeenCalledTimes(1);
   });
 
-  test('a proxy that could not be asked is blocked with its reason, not left checking', async () => {
-    checkFormats.mockRejectedValue(new Error('offline'));
-    state.providers = [provider('new', 'New proxy')];
+  test('a device that may not ask sees what is stored, or Not checked yet, and no Check', () => {
+    state.operator = false;
+    state.providers = [
+      addedProxy('new', 'New proxy'),
+      provider('known', 'Known', {}, ANTHROPIC),
+    ];
     renderPicker('claude');
 
-    await waitFor(() =>
-      expect(options("Can't be used by Claude Code")).toEqual([
-        {
-          text: 'New proxy · Its format has not been checked yet',
-          disabled: true,
-        },
-      ]),
+    expect(check()).toBeNull();
+    expect(options('Through a proxy')).toEqual([
+      { text: 'Known · Answers in Anthropic format', disabled: false },
+    ]);
+    expect(options("Can't be used by Claude Code")).toEqual([
+      { text: 'New proxy · Not checked yet', disabled: true },
+    ]);
+    expect(checkFormats).not.toHaveBeenCalled();
+  });
+
+  test('a service preset is never offered Check: its key is not sent to routes it does not use', () => {
+    state.providers = [provider('zai', 'Z.AI API')];
+    renderPicker('claude');
+
+    expect(check()).toBeNull();
+    expect(options("Can't be used by Claude Code")).toEqual([
+      { text: 'Z.AI API · Not checked yet', disabled: true },
+    ]);
+  });
+
+  test('Sol 6: a host that cannot check formats says to update Station, and the picker still works', async () => {
+    const { ProviderFormatsUnsupportedError } = await import(
+      '@kontourai/station-sdk'
     );
+    checkFormats.mockRejectedValue(new ProviderFormatsUnsupportedError());
+    state.providers = [
+      addedProxy('new', 'New proxy'),
+      provider('known', 'Known', {}, ANTHROPIC),
+    ];
+    renderPicker('claude');
+
+    fireEvent.click(check() as HTMLElement);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "This Station can't check formats. Update Station to check them.",
+    );
+    // What is stored is still chosen from.
+    expect(options('Through a proxy')).toEqual([
+      { text: 'Known · Answers in Anthropic format', disabled: false },
+    ]);
   });
 
   test('a proxy that has answered is never asked again, and a failing one is never asked', () => {

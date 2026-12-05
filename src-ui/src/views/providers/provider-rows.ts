@@ -322,3 +322,12 @@ export function checkedWords(checkedAt: string | null | undefined): string {
     ? time
     : `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`;
 }
+
+/** Added by address (a proxy or a custom endpoint): its engines are listed by format. */
+export function addedByAddress(provider: ProviderConnection): boolean {
+  return (
+    provider.type === 'openai-compat' &&
+    (provider.config.isProxy === true ||
+      typeof provider.config.apiFormat === 'string')
+  );
+}

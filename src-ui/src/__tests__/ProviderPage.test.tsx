@@ -16,12 +16,18 @@ import {
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state: {
+  routePending: boolean;
+  routeVariables: { connection: { id: string } } | undefined;
+  operator: boolean;
   engines: unknown[];
   agents: unknown[];
   searchModelId: string | undefined;
   chunks: number;
   rollupRows: unknown[];
 } = {
+  routePending: false,
+  routeVariables: undefined,
+  operator: true,
   engines: [],
   agents: [],
   searchModelId: undefined,
@@ -79,10 +85,13 @@ vi.mock('@kontourai/station-sdk', async () => ({
     mutateAsync: checkFormats,
     isPending: false,
   }),
+  usePluginVisibilityQuery: () => ({ isSuccess: state.operator }),
+  ProviderFormatsUnsupportedError: class extends Error {},
   useSaveAgentConnectionMutation: () => ({
     mutate: routeMutate,
     mutateAsync: routeAsync,
-    isPending: false,
+    isPending: state.routePending,
+    variables: state.routeVariables,
   }),
   ConnectionCheckUnsupportedError: class extends Error {},
   ConnectionModelSelectionError: class extends Error {
@@ -196,6 +205,9 @@ function pasteKey() {
 beforeEach(() => {
   authorityKey = 'test';
   refetchModels.mockReset();
+  state.routePending = false;
+  state.routeVariables = undefined;
+  state.operator = true;
   state.engines = [];
   state.agents = [];
   state.searchModelId = undefined;
@@ -868,20 +880,103 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     engine({ id: 'codex', type: 'codex', name: 'Codex', config: {} });
   const claude = () => engine({ config: {} });
 
-  test('1: each engine shows the format it needs and whether this proxy answers it', () => {
+  test('1: each engine shows the format it needs, and its pill says whether this proxy answers it', () => {
     state.engines = [claude(), codex()];
     renderPage(proxy(formats({})));
 
     expect(
       screen.getByRole('region', { name: 'Engines that can use it' }),
     ).toBeTruthy();
-    expect(row('Station').textContent).toContain('Needs OpenAI format · Yes');
-    expect(row('Claude Code').textContent).toMatch(
-      /Needs Anthropic format · Yes · checked/,
+    expect(row('Station').textContent).toContain('Needs OpenAI format');
+    expect(within(row('Station')).getByText('Answers')).toBeTruthy();
+    const claudeRow = row('Claude Code');
+    expect(within(claudeRow).getByText('Answers')).toBeTruthy();
+    expect(claudeRow.textContent).toMatch(/Needs Anthropic format · checked/);
+    const codexRow = row('Codex');
+    expect(within(codexRow).getByText("Doesn't answer")).toBeTruthy();
+    expect(codexRow.textContent).toContain(
+      "Needs OpenAI Responses format. Station doesn't translate between formats.",
     );
-    expect(row('Codex').textContent).toContain(
-      "Needs OpenAI Responses format · No · Codex can't use it",
+  });
+
+  test.each([
+    ['answers', 'Answers'],
+    ['does-not-answer', "Doesn't answer"],
+    ['unknown', "Couldn't confirm"],
+  ])('D2: an answer of %s is the pill %s', (answer, pill) => {
+    state.engines = [claude()];
+    renderPage(proxy(formats({ 'anthropic-messages': answer })));
+    expect(within(row('Claude Code')).getByText(pill)).toBeTruthy();
+  });
+
+  test('D2: a proxy never asked says Not checked yet, and the operator is offered Check', () => {
+    state.engines = [claude()];
+    renderPage(proxy(undefined));
+    expect(
+      within(row('Claude Code')).getByText('Not checked yet'),
+    ).toBeTruthy();
+    // Nothing is asked on its own.
+    expect(checkFormats).not.toHaveBeenCalled();
+    expect(
+      within(row('Station')).getByRole('button', { name: 'Check' }),
+    ).toBeTruthy();
+  });
+
+  test('D2: pressing Check asks that proxy once, and the pill reads Checking… until it answers', async () => {
+    state.engines = [claude()];
+    let release: (value: unknown) => void = () => {};
+    checkFormats.mockReturnValue(new Promise((resolve) => (release = resolve)));
+    renderPage(proxy(undefined));
+
+    fireEvent.click(
+      within(row('Station')).getByRole('button', { name: 'Check' }),
     );
+
+    expect(checkFormats).toHaveBeenCalledTimes(1);
+    expect(checkFormats).toHaveBeenCalledWith('cliproxy');
+    expect(within(row('Claude Code')).getByText('Checking…')).toBeTruthy();
+    release({ formats: {}, checkedAt: 'now' });
+    await waitFor(() =>
+      expect(within(row('Claude Code')).queryByText('Checking…')).toBeNull(),
+    );
+  });
+
+  test('D2: a device that may not ask sees Not checked yet and no Check', () => {
+    state.engines = [claude()];
+    state.operator = false;
+    renderPage(proxy(undefined));
+    expect(
+      within(row('Claude Code')).getByText('Not checked yet'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+    expect(checkFormats).not.toHaveBeenCalled();
+  });
+
+  test('D2: a stored answer is read as it is, to everyone, and never asked again on its own', () => {
+    state.engines = [claude()];
+    state.operator = false;
+    renderPage(proxy(formats({})));
+    expect(within(row('Claude Code')).getByText('Answers')).toBeTruthy();
+    expect(checkFormats).not.toHaveBeenCalled();
+  });
+
+  test('Sol 6: a host that cannot check formats says to update Station, and the page still reads the rest', async () => {
+    state.engines = [claude()];
+    const { ProviderFormatsUnsupportedError } = await import(
+      '@kontourai/station-sdk'
+    );
+    checkFormats.mockRejectedValue(new ProviderFormatsUnsupportedError());
+    renderPage(proxy(undefined));
+
+    fireEvent.click(
+      within(row('Station')).getByRole('button', { name: 'Check' }),
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      "This Station can't check formats. Update Station to check them.",
+    );
+    expect(within(row('Claude Code')).getByText("Couldn't check")).toBeTruthy();
   });
 
   test('2: Route Claude Code here is offered only once the proxy answers its format', () => {
@@ -913,27 +1008,82 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     ).toBeNull();
   });
 
-  test('2: the route is the engine save with this proxy chosen, and a refusal is said as the Station gave it', async () => {
+  test('D3: Route Claude Code here asks first, with the every-chat warning, and saves nothing until it is confirmed', () => {
     state.engines = [claude()];
     renderPage(proxy(formats({})));
     fireEvent.click(
       screen.getByRole('button', { name: 'Route Claude Code here' }),
     );
 
+    expect(routeMutate).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Route Claude Code through CLIProxy?');
+    expect(dialog.textContent).toContain(
+      'This affects every Claude Code chat on this Station, including ones already open.',
+    );
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Route Claude Code here' }),
+    );
     expect(routeMutate).toHaveBeenCalledTimes(1);
-    const [input, callbacks] = routeMutate.mock.calls[0] ?? [];
+    const [input] = routeMutate.mock.calls[0] ?? [];
     expect(input.connection.config.proxyConnectionId).toBe('cliproxy');
     expect(input.isNew).toBe(false);
+  });
 
-    const refused = Object.assign(new Error('x'), {
-      code: 'engine_proxy_format_unanswered',
-    });
-    callbacks.onError(refused);
-    expect(
-      await screen.findByText(
-        /That proxy does not answer Anthropic format, which Claude Code needs\. Nothing changed\./,
-      ),
-    ).toBeTruthy();
+  test('D3: cancelling the question saves nothing', () => {
+    state.engines = [claude()];
+    renderPage(proxy(formats({})));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+
+    expect(routeMutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('D2: a refusal is the row’s error, in the field-error ink, as the Station gave it', async () => {
+    state.engines = [claude()];
+    renderPage(proxy(formats({})));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Route Claude Code here',
+      }),
+    );
+    const [, callbacks] = routeMutate.mock.calls[0] ?? [];
+    callbacks.onError(
+      Object.assign(new Error('x'), { code: 'engine_proxy_format_unanswered' }),
+    );
+
+    const refusal = await screen.findByText(
+      /That proxy does not answer Anthropic format, which Claude Code needs\. Nothing changed\./,
+    );
+    expect(refusal.getAttribute('role')).toBe('alert');
+    expect(refusal.classList.contains('field__error')).toBe(true);
+  });
+
+  test('D2: routing one engine shows only that engine’s button as busy', () => {
+    state.engines = [claude(), codex()];
+    state.routePending = true;
+    state.routeVariables = { connection: { id: 'claude' } };
+    renderPage(proxy(formats({ 'openai-responses': 'answers' })));
+
+    const busy = (name: string) =>
+      (
+        within(row(name)).getByRole('button', {
+          name: `Route ${name} here`,
+        }) as HTMLButtonElement
+      ).getAttribute('aria-busy');
+    expect(busy('Claude Code')).toBe('true');
+    expect(busy('Codex')).not.toBe('true');
   });
 
   test('an engine already on this proxy says so, and links to its own page instead of a second route', () => {
@@ -958,15 +1108,7 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     expect(row('OpenCode').textContent).toContain(
       "OpenCode keeps its own provider setup. Station can't route it.",
     );
-  });
-
-  test('a proxy with no answer yet is asked once, and one that has answered is not asked again', () => {
-    renderPage(proxy(undefined));
-    expect(checkFormats).toHaveBeenCalledTimes(1);
-    expect(checkFormats).toHaveBeenCalledWith('cliproxy');
-    checkFormats.mockClear();
-    renderPage(proxy(formats({})));
-    expect(checkFormats).not.toHaveBeenCalled();
+    expect(within(row('OpenCode')).getByText('Not offered')).toBeTruthy();
   });
 
   test('a proxy with no key says engines can only be routed through one that has a key', () => {
@@ -983,6 +1125,35 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeNull();
+  });
+
+  test('D1: a custom endpoint, saved without the proxy marker, gets the same engine rows', () => {
+    state.engines = [claude()];
+    renderPage(
+      proxy(formats({}), {
+        config: {
+          baseUrl: 'http://localhost:8317',
+          apiKeyConfigured: true,
+          apiFormat: 'detect',
+        },
+      }),
+    );
+    expect(
+      screen.getByRole('region', { name: 'Engines that can use it' }),
+    ).toBeTruthy();
+    expect(
+      within(row('Claude Code')).getByRole('button', {
+        name: 'Route Claude Code here',
+      }),
+    ).toBeTruthy();
+  });
+
+  test('D1: a service preset has no engine rows', () => {
+    state.engines = [claude()];
+    renderPage(provider());
+    expect(
+      screen.queryByRole('region', { name: 'Engines that can use it' }),
     ).toBeNull();
   });
 });

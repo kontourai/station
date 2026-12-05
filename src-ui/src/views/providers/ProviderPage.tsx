@@ -41,6 +41,7 @@ import {
 } from './provider-attention';
 import { localModelRows, modelSizeWords } from './provider-kinds';
 import {
+  addedByAddress,
   checkedWords,
   enginesRoutedThrough,
   keyFacts,
@@ -425,7 +426,7 @@ export function ProviderPage({
               )}
             </PageCallout>
           )}
-          {kind === 'proxy' && (
+          {(kind === 'proxy' || addedByAddress(provider)) && (
             <ProxyEngines provider={provider} engines={engines} />
           )}
           <PageGroup label="What uses it">

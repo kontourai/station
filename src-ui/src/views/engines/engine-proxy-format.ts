@@ -15,7 +15,14 @@ import {
   type ProviderApiFormat,
   type ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
+import {
+  ProviderFormatsUnsupportedError,
+  useCheckProviderFormatsMutation,
+  usePluginVisibilityQuery,
+} from '@kontourai/station-sdk';
+import { useCallback, useState } from 'react';
 import type { ProviderConnection } from '../provider-settings/types';
+import { addedByAddress } from '../providers/provider-rows';
 
 export type ProxyEngine = keyof typeof ENGINE_PROXY_FORMAT;
 
@@ -66,6 +73,10 @@ export function proxyRouteFor(
   engine: ProxyEngine,
   engineName: string,
   state: { failing: boolean },
+  /** Answers to use in place of the provider's stored ones, such as a check's own. */
+  formats:
+    | Record<ProviderApiFormat, ProviderFormatAnswer>
+    | undefined = formatsOf(provider),
 ): ProxyRoute {
   if (provider.type === 'ollama') {
     return {
@@ -90,7 +101,7 @@ export function proxyRouteFor(
     return { state: 'blocked', reason: 'its last check failed' };
   }
   const needs = ENGINE_PROXY_FORMAT[engine];
-  const answer = formatsOf(provider)?.[needs];
+  const answer = formats?.[needs];
   if (answer === 'answers') {
     return {
       state: 'usable',
@@ -105,7 +116,7 @@ export function proxyRouteFor(
     reason:
       answer === 'unknown'
         ? `Its ${FORMAT_WORDS[needs].name} could not be confirmed`
-        : 'Its format has not been checked yet',
+        : 'Not checked yet',
   };
 }
 
@@ -130,3 +141,107 @@ export function proxyFormatRefusalWords(
   }
   return undefined;
 }
+
+/**
+ * An engine's config routed through `proxyId`, or back to its own sign-in when
+ * `proxyId` is empty. The old env, config home and default model belong to the
+ * route being left, so they go with it. The engine page and the proxy page both
+ * make this change, so it is built once.
+ */
+export function routeConfig(
+  config: Record<string, unknown>,
+  proxyId: string,
+): Record<string, unknown> {
+  const next = { ...config };
+  delete next.env;
+  delete next.configHome;
+  delete next.proxyConnectionId;
+  delete next.defaultModel;
+  if (proxyId) next.proxyConnectionId = proxyId;
+  return next;
+}
+
+/**
+ * Whether a provider's formats can be asked for, and none are stored yet. Only a
+ * provider added by its address can be asked (a service preset's key is never
+ * sent to routes it does not use), it must be enabled and hold a key (an engine
+ * is not routed through a keyless proxy), and a provider whose last check failed
+ * has nothing to ask. The picker and the proxy page both offer the check by this
+ * one rule.
+ */
+export function needsFormatAsk(
+  provider: ProviderConnection,
+  failing: boolean,
+): boolean {
+  return (
+    provider.enabled &&
+    addedByAddress(provider) &&
+    provider.config.apiKeyConfigured === true &&
+    !formatsOf(provider) &&
+    !failing
+  );
+}
+
+/**
+ * Whether this person may ask a provider's formats: the Station operator in
+ * person, the same authority as checking a provider before it is kept. Only a
+ * successful read of the operator's own surface is proof, so anything else (a
+ * paired device, a read that failed) is not allowed, and the page shows what is
+ * stored instead of a button that would be refused.
+ */
+export function useMayCheckFormats(): boolean {
+  return usePluginVisibilityQuery().isSuccess;
+}
+
+/** Why a format check did not give an answer, as the page words it. */
+export type FormatCheckFailure = 'unsupported' | 'refused' | 'failed';
+
+/**
+ * Asks one provider's formats when the person presses Check, and keeps what
+ * happened to each ask: which is running, and which could not be asked and why.
+ * Nothing is asked on its own. The server keeps the answer with the provider, so
+ * the next read of the provider carries it.
+ */
+export function useFormatCheck(): {
+  ask: (id: string) => void;
+  pendingId: string | undefined;
+  failures: ReadonlyMap<string, FormatCheckFailure>;
+} {
+  const mutation = useCheckProviderFormatsMutation();
+  const [pendingId, setPendingId] = useState<string>();
+  const [failures, setFailures] = useState<
+    ReadonlyMap<string, FormatCheckFailure>
+  >(new Map());
+  const { mutateAsync } = mutation;
+  const ask = useCallback(
+    (id: string) => {
+      setPendingId(id);
+      setFailures((previous) => {
+        const next = new Map(previous);
+        next.delete(id);
+        return next;
+      });
+      mutateAsync(id)
+        .catch((error: unknown) => {
+          const reason: FormatCheckFailure =
+            error instanceof ProviderFormatsUnsupportedError
+              ? 'unsupported'
+              : error instanceof Error && /operator/i.test(error.message)
+                ? 'refused'
+                : 'failed';
+          setFailures((previous) => new Map(previous).set(id, reason));
+        })
+        .finally(() => setPendingId(undefined));
+    },
+    [mutateAsync],
+  );
+  return { ask, pendingId, failures };
+}
+
+/** What a failed ask says, in one sentence. */
+export const FORMAT_CHECK_FAILURE_WORDS: Record<FormatCheckFailure, string> = {
+  unsupported:
+    "This Station can't check formats. Update Station to check them.",
+  refused: 'Checking formats is done from the Station operator’s device.',
+  failed: "Station couldn't check this address. Try again.",
+};

@@ -293,11 +293,11 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
   },
 ];
 
-/** Something else: any OpenAI-compatible address, with whatever key it wants. */
+/** Something else: any address that speaks OpenAI or Anthropic format, with whatever key it wants. */
 export const CUSTOM_ENDPOINT: CatalogueWay = {
   id: 'custom',
   name: 'Custom endpoint',
-  desc: 'Any OpenAI-compatible address',
+  desc: 'Any server that speaks OpenAI or Anthropic format · an address',
   setup: {
     kind: 'connection',
     type: 'openai-compat',

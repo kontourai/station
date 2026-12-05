@@ -455,6 +455,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutateAsync: checkFormats,
     isPending: false,
   }),
+  usePluginVisibilityQuery: () => ({ isSuccess: true }),
+  ProviderFormatsUnsupportedError: class extends Error {},
   useReconnectACPConnectionMutation: (options: {
     onError?: (error: Error) => void;
   }) => ({

@@ -1,13 +1,12 @@
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
   useApplyCredentialProfileMutation,
-  useCheckProviderFormatsMutation,
   useCredentialRecoveryQuery,
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { Select } from '@kontourai/ui/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -19,7 +18,15 @@ import {
 } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
 import { subscriptionName } from '../providers/provider-rows';
-import { formatsOf, isProxyEngine, proxyRouteFor } from './engine-proxy-format';
+import {
+  FORMAT_CHECK_FAILURE_WORDS,
+  isProxyEngine,
+  needsFormatAsk,
+  proxyRouteFor,
+  routeConfig,
+  useFormatCheck,
+  useMayCheckFormats,
+} from './engine-proxy-format';
 import './EngineRunsThrough.css';
 
 type AccountEngine = 'claude' | 'codex' | 'muse';
@@ -82,62 +89,40 @@ export function EngineRunsThrough({
   const needsFormat = engine && isProxyEngine(engine) ? engine : undefined;
 
   // Station does no translation, so a proxy is offered only when it answers the
-  // engine's own format. The server asks each one once, here, and remembers.
-  const checkFormats = useCheckProviderFormatsMutation();
-  const ask = useRef(checkFormats.mutateAsync);
-  ask.current = checkFormats.mutateAsync;
-  const asked = useRef(new Set<string>());
-  const [unasked, setUnasked] = useState<ReadonlySet<string>>(new Set());
+  // engine's own format. The answers are the ones the server stored with each
+  // provider; nothing is asked on its own. Where there are none, the operator
+  // can ask, and everyone else is told it has not been checked.
+  const mayCheck = useMayCheckFormats();
+  const { ask, pendingId, failures } = useFormatCheck();
   const healthOf = (item: ProviderConnection) =>
     deriveConnectionHealth(modelHealthInput(item)).verdict;
-  useEffect(() => {
-    if (!needsFormat || managedLocked) return;
-    for (const item of providers as ProviderConnection[]) {
-      if (
-        !item.enabled ||
-        item.type !== 'openai-compat' ||
-        item.config.apiKeyConfigured !== true ||
-        formatsOf(item) ||
-        asked.current.has(item.id) ||
-        deriveConnectionHealth(modelHealthInput(item)).verdict === 'failing'
-      )
-        continue;
-      asked.current.add(item.id);
-      ask.current(item.id).catch(() => {
-        setUnasked((previous) => new Set(previous).add(item.id));
-      });
-    }
-  }, [providers, needsFormat, managedLocked]);
 
-  // Each provider is a route this engine can take, still being asked, or one it
-  // cannot take, with the reason in a short phrase.
+  // Each provider is a route this engine can take, or one it cannot take, with
+  // the reason in a short phrase. One that has not been checked is the second
+  // kind, and says so.
   const routes = candidates.map((item) => {
+    const failing = healthOf(item) === 'failing';
     if (!needsFormat) {
-      const failing = healthOf(item) === 'failing';
       return {
         item,
         route: failing
           ? ({ state: 'blocked', reason: 'its last check failed' } as const)
           : ({ state: 'usable', note: '' } as const),
-        checking: false,
       };
     }
-    const route = proxyRouteFor(item, needsFormat, engineName, {
-      failing: healthOf(item) === 'failing',
-    });
-    const checking =
-      route.state === 'blocked' &&
-      item.type === 'openai-compat' &&
-      !formatsOf(item) &&
-      !unasked.has(item.id) &&
-      healthOf(item) !== 'failing' &&
-      item.config.apiKeyConfigured === true;
-    return { item, route, checking };
+    return {
+      item,
+      route: proxyRouteFor(item, needsFormat, engineName, { failing }),
+    };
   });
-  const usable = routes.filter(
-    (entry) => entry.route.state === 'usable' || entry.checking,
-  );
+  const usable = routes.filter((entry) => entry.route.state === 'usable');
   const unusable = routes.filter((entry) => !usable.includes(entry));
+  // A provider with no stored answer, which the operator may ask about.
+  const unchecked = needsFormat
+    ? candidates.filter((item) =>
+        needsFormatAsk(item, healthOf(item) === 'failing'),
+      )
+    : [];
 
   const own = engine ? subscriptionName(engine) : 'Your account';
   const known = accounts.data?.accounts ?? [];
@@ -151,13 +136,7 @@ export function EngineRunsThrough({
 
   function chooseProvider(value: string) {
     if (value === 'custom') return;
-    const config = { ...connection.config };
-    delete config.env;
-    delete config.configHome;
-    delete config.proxyConnectionId;
-    delete config.defaultModel;
-    if (value) config.proxyConnectionId = value;
-    onChange(config);
+    onChange(routeConfig(connection.config, value));
   }
 
   return (
@@ -187,14 +166,12 @@ export function EngineRunsThrough({
             )}
             {usable.length > 0 && (
               <optgroup label="Through a proxy">
-                {usable.map(({ item, route, checking }) => (
-                  <option key={item.id} value={item.id} disabled={checking}>
+                {usable.map(({ item, route }) => (
+                  <option key={item.id} value={item.id}>
                     {item.name}
-                    {checking
-                      ? ' · checking its format…'
-                      : route.state === 'usable' && route.note
-                        ? ` · ${route.note}`
-                        : ''}
+                    {route.state === 'usable' && route.note
+                      ? ` · ${route.note}`
+                      : ''}
                   </option>
                 ))}
               </optgroup>
@@ -251,6 +228,31 @@ export function EngineRunsThrough({
           </Button>
         )}
       </div>
+      {mayCheck && unchecked.length > 0 && (
+        <ul className="engine-runs-through__unchecked">
+          {unchecked.map((item) => (
+            <li key={item.id}>
+              <span>{`${item.name} · not checked yet`}</span>
+              <Button
+                size="sm"
+                pending={pendingId === item.id}
+                onClick={() => ask(item.id)}
+              >
+                Check
+              </Button>
+              {failures.has(item.id) && (
+                <span className="field__error" role="alert">
+                  {
+                    FORMAT_CHECK_FAILURE_WORDS[
+                      failures.get(item.id) ?? 'failed'
+                    ]
+                  }
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {showAccount && !canSwitch && known.length > 1 && (
         <p className="engine-runs-through__note">
           {engineName} can't switch accounts from here.

@@ -1,4 +1,5 @@
 import type {
+  AgentConnectionView,
   ConnectionPreSaveCheck,
   ModelOption,
 } from '@kontourai/station-contracts/tool';
@@ -42,6 +43,7 @@ import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { filterProviderChoices } from '../provider-settings/providerChoiceSearch';
 import type { ProviderConnection } from '../provider-settings/types';
 import { capabilitiesForType } from '../provider-settings/utils';
+import { ProxyEngineRows } from './ProxyEngines';
 import {
   type CatalogueGroup,
   type CatalogueWay,
@@ -391,7 +393,7 @@ function KeyStep({
   // Each thing still missing, said once, beside the disabled button.
   const addressEmpty = setup?.type === 'openai-compat' && !address.trim();
   const missing = addressEmpty
-    ? 'Add an address to continue.'
+    ? 'Enter the address first.'
     : keyRequired && !key.trim()
       ? 'Paste the key first.'
       : setup?.needs === 'region' && !region.trim()
@@ -625,12 +627,12 @@ function KeyStep({
       )}
       {usesKey && (
         <Field
-          label={endpoint ? 'Key · if the server needs one' : keyLabel}
+          label={endpoint ? 'Key' : keyLabel}
           htmlFor={keyId}
           error={refusalNote('key', keyErrorId)}
           hint={
             endpoint
-              ? 'Engines can only be routed through a proxy that has a key.'
+              ? 'Only if the server needs one. Engines can only be routed through a proxy that has a key.'
               : "The key stays on this Station. Agents can't read it, and it never appears in chats."
           }
         >
@@ -710,7 +712,7 @@ function KeyStep({
           <div className="add-provider__advanced-fields">
             {endpoint && (
               <fieldset className="add-provider__format">
-                <legend className="add-provider__format-title">
+                <legend className="add-provider__format-title field__label">
                   What the server speaks
                 </legend>
                 {API_FORMAT_CHOICES.map((choice) => (
@@ -834,19 +836,21 @@ function VerifiedStep({
   saved,
   check,
   recheck,
+  engines,
 }: {
   way: CatalogueWay;
   saved: ProviderConnection;
   check: ConnectionPreSaveCheck;
   recheck: Recheck;
+  engines: readonly AgentConnectionView[];
 }) {
   const { navigate } = useNavigation();
   const listed = check.modelCount ?? check.models.length;
   const names = modelNames(check.models);
-  const isProxy = saved.config.isProxy === true;
-  // What the check found of the one format Claude Code needs, when it asked.
-  const anthropicFormat = check.formats?.['anthropic-messages'];
-  const claudeCodeCanRoute = isProxy && anthropicFormat === 'answers';
+  // An address the person added is listed by format, with what its own check
+  // just found: Claude Code, Codex and OpenCode, as on its page. A service
+  // preset keeps its two plain rows.
+  const byAddress = way.setup.kind === 'connection' && way.setup.askAddress;
   useCustomizeDetailHeader(
     useMemo(
       () => ({ title: saved.name, subtitle: way.desc }),
@@ -902,42 +906,26 @@ function VerifiedStep({
                 : 'Its models appear in the model picker for Station chats.'
             }
           />
-          <PageRow
-            title="Claude Code"
-            status={
-              claudeCodeCanRoute ? undefined : (
-                <StatusChip tone="neutral">Not offered</StatusChip>
-              )
-            }
-            description={
-              claudeCodeCanRoute ? (
-                <>
-                  It answers Anthropic's format. Route it from{' '}
-                  <InlineLink to="/customize/engines/claude-code">
-                    Claude Code's page
-                  </InlineLink>
-                  .
-                </>
-              ) : anthropicFormat === 'does-not-answer' ? (
-                "It does not answer Anthropic's format, which Claude Code needs. Station does not translate between formats."
-              ) : isProxy ? (
-                <>
-                  Route it from{' '}
-                  <InlineLink to="/customize/engines/claude-code">
-                    Claude Code's page
-                  </InlineLink>{' '}
-                  once the proxy answers its format.
-                </>
-              ) : (
-                "Claude Code needs a provider that answers in Anthropic's format, through a proxy."
-              )
-            }
-          />
-          <PageRow
-            title="OpenCode"
-            status={<StatusChip tone="neutral">Not offered</StatusChip>}
-            description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
-          />
+          {byAddress ? (
+            <ProxyEngineRows
+              provider={saved}
+              engines={engines}
+              {...(check.formats ? { formats: check.formats } : {})}
+            />
+          ) : (
+            <>
+              <PageRow
+                title="Claude Code"
+                status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                description="Claude Code needs a provider that answers in Anthropic's format, through a proxy."
+              />
+              <PageRow
+                title="OpenCode"
+                status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
+              />
+            </>
+          )}
         </PageGroupList>
       </PageGroup>
       <div className="add-provider__actions">
@@ -1042,6 +1030,7 @@ export function AddProviderPage({
               saved={step.saved}
               check={step.check}
               recheck={step.recheck}
+              engines={engines.data ?? []}
             />
           )}
         </>
