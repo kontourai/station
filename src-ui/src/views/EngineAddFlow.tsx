@@ -1,3 +1,4 @@
+import type { ACPPublicRegistrySourceStatus } from '@kontourai/station-contracts/acp';
 import { engineId as toEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { AgentConnectionView as AgentConnectionViewData } from '@kontourai/station-contracts/tool';
 import {
@@ -15,6 +16,7 @@ import { useStartChatWithEngine } from '../components/acp-connections/useStartCh
 import { ACP_SLOW_LABEL } from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
 import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
+import { PublicRegistrySourceLine } from '../components/engine-install/PublicRegistry';
 import { registryEntryDiscovery } from '../components/engine-install/registryEntryDiscovery';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import { InlineLink } from '../components/InlineLink';
@@ -28,9 +30,10 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import { Tag } from '../components/Tag';
-import type {
-  ACPConnectionInfo,
-  ACPConnectionRegistryEntry,
+import {
+  type ACPConnectionInfo,
+  type ACPConnectionRegistryEntry,
+  useACPPublicRegistrySource,
 } from '../hooks/useACPConnections';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { connectionEngineId } from '../utils/execution';
@@ -160,6 +163,11 @@ function EngineAddCatalog({
     },
   });
   const connectEntry = useConnectAndMaterializeEngineMutation();
+  const { data: registryStatus, refetch: refetchRegistryStatus } =
+    useACPPublicRegistrySource() as {
+      data?: ACPPublicRegistrySourceStatus;
+      refetch: () => unknown;
+    };
   const searching = query.trim() !== '';
   const matches = (name: string, command = '', id = '') =>
     `${name} ${command} ${id}`
@@ -212,6 +220,13 @@ function EngineAddCatalog({
     (entry) => !entry.publicRegistry?.hostLaunch,
   ).length;
   const open = more || searching;
+  // The subgroup holds the registry's source line, so an enabled registry that
+  // listed nothing still shows it once "Show N more" is open: a failed read
+  // says so there instead of the group vanishing.
+  const showRegistry =
+    open &&
+    (registryEntries.length > 0 ||
+      (registryStatus?.enabled === true && more && !searching));
   const hasCatalogEntries = connections.length > 0 || commandEntries.length > 0;
   const nothingMatches =
     searching &&
@@ -439,7 +454,12 @@ function EngineAddCatalog({
           </PageGroupList>
           {foldedCount > 0 && !open && (
             <p className="engine-catalog__more">
-              <Button size="sm" variant="ghost" tone="link" onClick={() => setMore(true)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                tone="link"
+                onClick={() => setMore(true)}
+              >
                 {`Show ${foldedCount} more`}
               </Button>
               {cannotRun > 0 && (
@@ -449,7 +469,7 @@ function EngineAddCatalog({
               )}
             </p>
           )}
-          {(open || searching) && registryEntries.length > 0 && (
+          {showRegistry && (
             <PageGroup
               label="From the public registry"
               description="Listed by their publishers"
@@ -477,6 +497,13 @@ function EngineAddCatalog({
                   />
                 ))}
               </PageGroupList>
+              {registryStatus ? (
+                <PublicRegistrySourceLine
+                  className="engine-catalog__quiet engine-catalog__source"
+                  status={registryStatus}
+                  refetch={refetchRegistryStatus}
+                />
+              ) : null}
             </PageGroup>
           )}
         </PageGroup>

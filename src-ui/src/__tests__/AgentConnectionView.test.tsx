@@ -1762,6 +1762,135 @@ describe('AgentConnectionView', () => {
     });
   });
 
+  // The registry's source line is one quiet line under its list, behind the
+  // same "Show N more" that opens the list, and its button is a link like it.
+  describe('the public registry source line', () => {
+    const builtIn = (letter: string) => ({
+      id: `engine-${letter}`,
+      name: `Engine ${letter.toUpperCase()}`,
+      command: `engine-${letter}`,
+      installed: false,
+      detected: false,
+      source: 'core' as const,
+    });
+    const sevenBuiltIns = () =>
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(builtIn);
+    const stakpakListing = {
+      id: 'stakpak',
+      name: 'Stakpak',
+      command: 'stakpak',
+      args: ['acp'],
+      installed: false,
+      detected: true,
+      source: 'registry',
+      sourceName: 'Public agent registry',
+      publicRegistry: {
+        id: 'stakpak',
+        version: '0.3.88',
+        publishers: ['Stakpak Team'],
+        distributions: ['binary'],
+        binaryPlatforms: [],
+        hostLaunch: { command: 'stakpak', args: ['acp'] },
+      },
+    };
+    const status = (over: Record<string, unknown> = {}) => ({
+      enabled: true,
+      origin: 'network',
+      fetchedAt: new Date().toISOString(),
+      checkedAt: new Date().toISOString(),
+      lastError: null,
+      refreshing: false,
+      refused: [],
+      ...over,
+    });
+
+    test('sits under the registry list, after its rows, as a quiet status line with a link-style Check registry', async () => {
+      acpRegistryEntries = [...sevenBuiltIns(), stakpakListing];
+      publicRegistryStatus = status();
+
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      // Nothing of the registry shows before "Show N more" opens it.
+      expect(screen.queryByText(/Registry checked/)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Check registry' }),
+      ).toBeNull();
+      const showMore = screen.getByRole('button', { name: 'Show 2 more' });
+      const showMoreClass = showMore.className;
+
+      fireEvent.click(showMore);
+      const group = screen
+        .getByRole('heading', { name: /^From the public registry/ })
+        .closest('section') as HTMLElement;
+      const line = within(group).getByRole('status');
+      expect(line.textContent).toContain('Registry checked');
+      expect(line.className).toContain('engine-catalog__quiet');
+      const list = group.querySelector('.page-group__list') as HTMLElement;
+      expect(list.contains(line)).toBe(false);
+      expect(
+        list.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const check = within(line).getByRole('button', {
+        name: 'Check registry',
+      });
+      expect(check.className).toBe(showMoreClass);
+
+      refreshPublicRegistry.mockClear();
+      fireEvent.click(check);
+      await waitFor(() =>
+        expect(refreshPublicRegistry).toHaveBeenCalledTimes(1),
+      );
+    });
+
+    test('keeps a failed registry read visible while Show more is open, with no listing to show', async () => {
+      acpRegistryEntries = sevenBuiltIns();
+      publicRegistryStatus = status({
+        origin: 'none',
+        fetchedAt: null,
+        lastError: 'getaddrinfo ENOTFOUND registry.example',
+      });
+
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      expect(
+        screen.queryByRole('heading', { name: /^From the public registry/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByText(/Could not read the public registry/),
+      ).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }));
+      const group = screen
+        .getByRole('heading', { name: /^From the public registry/ })
+        .closest('section') as HTMLElement;
+      expect(within(group).getByRole('status').textContent).toContain(
+        'Could not read the public registry: getaddrinfo ENOTFOUND registry.example',
+      );
+      expect(
+        within(group).getByRole('button', { name: 'Check registry' }),
+      ).toBeTruthy();
+    });
+
+    test('is not drawn at all when Station does not read the registry and lists none of it', async () => {
+      acpRegistryEntries = sevenBuiltIns();
+      publicRegistryStatus = status({ enabled: false, origin: 'none' });
+
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }));
+
+      expect(
+        screen.queryByRole('heading', { name: /^From the public registry/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Check registry' }),
+      ).toBeNull();
+    });
+  });
+
   test('an added engine whose public listing changed shows the update without applying it', async () => {
     acpBridgeConnections = [{ id: 'stakpak', name: 'Stakpak' }];
     connectionQueryData = {

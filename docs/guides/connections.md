@@ -1318,29 +1318,30 @@ can connect on this computer:
   on `PATH`, with the reviewed arguments (`acp`), and only after the confirm
   step. A **Not installed** card links to the publisher's site. Station never
   downloads the program; the registry's download links are not used.
-- **Unavailable**: the card says why and stays in the list, with its
-  publisher, version and links. Most listings read **Not yet reviewed by
-  Station**. Others have no build for this computer, run only from a package
+- **Unavailable**: the row shows only the reason, and stays in the list. Most
+  listings read **Not yet reviewed by Station**. Others have no build for this computer, run only from a package
   (`npx` or `uvx`) that Station would have to download and run, or name a
   different program or arguments than Station reviewed. You can install such
   an engine yourself and add it as a custom engine. Listings for engines
   Station connects directly, such as Claude Code and Codex, point to those
   engines instead.
 
-**About this listing** on each card shows what the registry lists: its id,
-how it is distributed, its builds and packages, the command connecting would
-run, and any settings it recommends. Station does not apply those settings:
-the registry is not Station's own catalogue, and an environment variable can
-change what a program runs.
+**About this listing**, on the confirm step, shows what the registry lists: its
+id, how it is distributed, its builds and packages, the command connecting
+would run, and links to the engine's website and source. The confirm step shows
+it for every registry engine, installed or not, below the publisher, version
+and any settings the registry recommends. Station does not apply those
+settings: the registry is not Station's own catalogue, and an environment
+variable can change what a program runs.
 
 On a machine whose [managed policy](managed-policy.md#capability-switches)
 sets `limits.registries.acpRegistryInstalls: false`, connecting an engine from
 the public registry is refused with the policy's message. Station's own engines
 are unaffected.
 
-**Review** opens the confirm step, which shows the exact command line (an
-argument with a space, or an empty one, is shown in quotes),
-publisher and version before anything is saved. Adding a registry engine is
+Choosing a listing opens the confirm step, which shows the exact command line
+(an argument with a space, or an empty one, is shown in quotes), publisher and
+version before anything is saved. Adding a registry engine is
 choosing a command, so a paired device needs the operator's `coding:exec`
 grant. If the registry changed the command between the confirm step and the
 add, Station saves nothing and asks you to review it again. An added registry
@@ -1359,8 +1360,10 @@ connection's command yourself ends the comparison.
 
 Station downloads the registry index when the catalogue is read and its copy
 is more than a day old, or when you choose **Check registry**, and keeps the
-last good copy under its home folder. Without a network it lists that copy and
-says **Offline copy**. An index that is too large or malformed is refused whole
+last good copy under its home folder. That line sits under **From the public
+registry**, after the list, once you choose **Show N more**. Without a network
+it lists that copy and says **Offline copy**. If reading the registry fails,
+the line says so. An index that is too large or malformed is refused whole
 and the saved copy stays; a single malformed listing is left out. Set
 `STATION_PUBLIC_AGENT_REGISTRY=off` (or `0`, `false`, `no`) to stop Station
 reading the registry. Registry engines are offered only here, never in **Add

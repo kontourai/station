@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -399,6 +400,154 @@ describe('ACPConnectionSetupPanel', () => {
       args: ['acp'],
     });
     expect(screen.queryByText(/\bACP\b/)).toBeNull();
+  });
+
+  // The public registry's provenance is on the confirm step of every registry
+  // listing: installed (after the list of what connecting does) or not (after
+  // the install hint), so a listing is never reviewed without who lists it.
+  describe('public registry provenance on the confirm step', () => {
+    const listed = {
+      ...stakpak,
+      publicRegistry: {
+        ...stakpak.publicRegistry,
+        license: 'Apache-2.0',
+        distributions: ['binary' as const, 'npx' as const],
+        packages: [
+          { kind: 'npx' as const, package: '@stakpak/cli@0.3.88', args: [] },
+        ],
+        websiteUrl: 'https://stakpak.dev/docs',
+        repositoryUrl: 'https://github.com/stakpak/agent',
+      },
+    };
+    const provenance = () => screen.getByTestId('public-registry-provenance');
+
+    test('an installed listing shows who lists it, its facts and settings after what connecting does', () => {
+      render(
+        <ACPConnectionSetupPanel
+          entry={{ ...listed, detected: true }}
+          onAdd={vi.fn()}
+          onInstallRegistryEntry={vi.fn()}
+          onDone={vi.fn()}
+        />,
+      );
+
+      const block = provenance();
+      expect(block.textContent).toContain(
+        'Stakpak is listed in the public registry, not by Station.',
+      );
+      expect(block.textContent).toContain(
+        'Station runs the copy of stakpak it finds on the computer it runs on and does not download anything.',
+      );
+      expect(block.textContent).toContain(
+        'By Stakpak Team · version 0.3.88 · Apache-2.0',
+      );
+      expect(block.textContent).toContain(
+        'The registry also recommends these settings, which Station does not apply: STAKPAK_QUIET=1.',
+      );
+      const list = screen
+        .getByText(/Saves a connection to Stakpak/)
+        .closest('ul');
+      expect(
+        list &&
+          (list.compareDocumentPosition(block) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+            0,
+      ).toBe(true);
+      expect(
+        screen.getByRole('button', { name: 'Connect Stakpak' }),
+      ).toBeTruthy();
+    });
+
+    test('a listing that is not installed shows it under the install hint, with no Connect', () => {
+      const missing = {
+        ...listed,
+        detected: false,
+        hostInstall: { command: 'npm i -g @stakpak/cli' },
+      };
+      registry.entries = [missing];
+      render(
+        <ACPConnectionSetupPanel
+          entry={missing}
+          onAdd={vi.fn()}
+          onInstallRegistryEntry={vi.fn()}
+          onDone={vi.fn()}
+        />,
+      );
+
+      const block = provenance();
+      expect(block.textContent).toContain(
+        'Stakpak is listed in the public registry, not by Station.',
+      );
+      expect(block.textContent).toContain('By Stakpak Team · version 0.3.88');
+      const check = screen.getByRole('button', {
+        name: 'Check again for Stakpak',
+      });
+      expect(
+        check.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Connect Stakpak' }),
+      ).toBeNull();
+    });
+
+    test('About this listing is closed by default and lists the registry facts, links and the command, but not the settings again', () => {
+      render(
+        <ACPConnectionSetupPanel
+          entry={{ ...listed, detected: true }}
+          onAdd={vi.fn()}
+          onInstallRegistryEntry={vi.fn()}
+          onDone={vi.fn()}
+        />,
+      );
+
+      const toggle = screen.getByRole('button', { name: 'About this listing' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByText('Registry id')).toBeNull();
+      expect(screen.queryByText(/stakpak\.dev/)).toBeNull();
+
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      const details = provenance().querySelector(
+        '.public-registry__details',
+      ) as HTMLElement;
+      const rows = Array.from(details.querySelectorAll('dt')).map((term) => [
+        term.textContent,
+        term.nextElementSibling?.textContent,
+      ]);
+      expect(rows).toEqual([
+        ['Registry id', 'stakpak'],
+        ['Ways it is distributed', 'binary, npx'],
+        ['Builds for', 'darwin-aarch64'],
+        ['Package (npx)', '@stakpak/cli@0.3.88'],
+        ['Connecting runs', 'stakpak acp'],
+      ]);
+      expect(details.textContent).not.toContain(
+        'Settings the registry recommends',
+      );
+      expect(
+        within(details)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual([
+        'Stakpak website (stakpak.dev)',
+        'Stakpak source (github.com)',
+      ]);
+
+      fireEvent.click(toggle);
+      expect(screen.queryByText('Registry id')).toBeNull();
+    });
+
+    test('a built-in engine has no provenance block', () => {
+      render(
+        <ACPConnectionSetupPanel
+          entry={kiro}
+          onAdd={vi.fn()}
+          onInstallRegistryEntry={vi.fn()}
+          onDone={vi.fn()}
+        />,
+      );
+      expect(screen.queryByTestId('public-registry-provenance')).toBeNull();
+    });
   });
 
   test('the confirm step tells one argument with a space from two, and shows an empty one', () => {

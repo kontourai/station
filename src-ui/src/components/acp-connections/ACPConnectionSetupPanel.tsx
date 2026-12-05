@@ -13,6 +13,7 @@ import {
   EngineNotInstalledStep,
   InstallItYourself,
 } from '../engine-install/EngineNotInstalledStep';
+import { PublicRegistryProvenance } from '../engine-install/PublicRegistry';
 import { RegistryEntryInstallHint } from '../engine-install/RegistryEntryInstallHint';
 import { registryEntryDiscovery } from '../engine-install/registryEntryDiscovery';
 import { hostActionCopy } from '../host-action/host-action-copy';
@@ -246,7 +247,10 @@ export function ACPConnectionSetupPanel({
               notice={detectionNotice}
             />
           ) : (
-            <RegistryEntryInstallHint entry={liveEntry} />
+            <>
+              <RegistryEntryInstallHint entry={liveEntry} />
+              <PublicRegistryProvenance entry={liveEntry} />
+            </>
           )
         ) : (
           installer

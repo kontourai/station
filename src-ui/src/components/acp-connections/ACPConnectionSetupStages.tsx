@@ -6,7 +6,7 @@ import { ActionRow, type OverflowAction } from '../ActionRow';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import {
-  PublicRegistryFacts,
+  PublicRegistryProvenance,
   publicRegistryCommandLine,
 } from '../engine-install/PublicRegistry';
 import { EngineSignInDisclosure } from '../engine-sign-in/EngineSignInDisclosure';
@@ -248,9 +248,8 @@ export function ACPConnectionConfirmStage({
   const host = hostLabel(useDevicePresentation());
   // A public listing is confirmed by its exact command line; the server
   // refuses the add when the listing no longer matches it.
-  const listing =
-    entry.source === 'registry' ? entry.publicRegistry : undefined;
-  const launch = listing?.hostLaunch;
+  const launch =
+    entry.source === 'registry' ? entry.publicRegistry?.hostLaunch : undefined;
   return (
     <div className="acp-add-dialog__confirm">
       <p className="acp-add-dialog__confirm-lead">
@@ -272,26 +271,7 @@ export function ACPConnectionConfirmStage({
           to check whether it is ready.
         </li>
       </ul>
-      {listing ? (
-        <div className="acp-add-dialog__confirm-registry">
-          <p>
-            {entry.name} is listed in the public registry, not by Station.
-            Station runs the copy of <code>{launch?.command}</code> it finds on
-            the computer it runs on and does not download anything.
-          </p>
-          <PublicRegistryFacts listing={listing} />
-          {listing.recommendedEnv ? (
-            <p>
-              The registry also recommends these settings, which Station does
-              not apply:{' '}
-              {Object.entries(listing.recommendedEnv)
-                .map(([name, value]) => `${name}=${value}`)
-                .join(', ')}
-              .
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      <PublicRegistryProvenance entry={entry} />
       <p className="acp-add-dialog__confirm-note">
         You can remove the connection and its agent at any time.
       </p>
