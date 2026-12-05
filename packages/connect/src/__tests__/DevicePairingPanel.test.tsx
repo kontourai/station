@@ -28,9 +28,31 @@ vi.mock('../react/QRDisplay', () => ({
   ),
 }));
 
+// The address check and the rule that a web page asks for access only from the
+// Station's own address have their own tests (`DevicePairingPanel.addressCheck`
+// and `DevicePairingPanel.ownAddress`). The cases here drive the rest of the
+// panel against a Station that predates the check, which is never refused, from
+// a device that may ask for access anywhere, as the packaged app can.
+vi.mock('../core/devicePairing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../core/devicePairing')>()),
+  checkPairingAddress: async () => ({ state: 'unchecked' as const }),
+  accessRequestNeedsOwnAddress: () => false,
+}));
+
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
+
+/**
+ * Connect waits for the Station's answer about this page's address, so a typed
+ * code is sent only once it is in. These cases use a Station that predates
+ * the check, which answers with nothing to refuse.
+ */
+async function connectWhenReady() {
+  const button = screen.getByRole('button', { name: 'Connect' });
+  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(button);
+}
 
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -982,7 +1004,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     await waitFor(() =>
       expect(
@@ -1348,7 +1370,7 @@ describe('device pairing panels', () => {
   test.each([
     [
       'constructor',
-      'This Station does not allow access requests from this app address.',
+      'The Station takes access requests only from its own address, so nothing was sent. Open remote.example.test and ask there, or use a code from the Station.',
     ],
     [
       'insufficient_scope',
@@ -2711,7 +2733,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     expect(
       // station#3849: the shared map distinguishes the code wait from the
@@ -2768,7 +2790,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     await waitFor(() => expect(onPaired).toHaveBeenCalledOnce(), {
       timeout: 2_000,
@@ -2839,7 +2861,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     const message = (await screen.findByRole('alert')).textContent ?? '';
     expect(message).toContain('expired');
@@ -2864,7 +2886,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Enter a Station address, like https://station.example.ts.net.',
@@ -2893,11 +2915,11 @@ describe('device pairing panels', () => {
         name: 'Allow an unencrypted connection',
       }),
     );
-    expect(request.hasAttribute('disabled')).toBe(false);
+    await waitFor(() => expect(request.hasAttribute('disabled')).toBe(false));
     fireEvent.change(address, { target: { value: 'http://192.168.1.9:3142' } });
     expect(request.hasAttribute('disabled')).toBe(true);
     fireEvent.change(address, { target: { value: 'http://192.168.1.9:3141' } });
-    expect(request.hasAttribute('disabled')).toBe(false);
+    await waitFor(() => expect(request.hasAttribute('disabled')).toBe(false));
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: 'Allow an unencrypted connection',
@@ -2947,7 +2969,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     await waitFor(() => expect(onPaired).toHaveBeenCalledOnce(), {
       timeout: 2_000,
@@ -3165,7 +3187,7 @@ describe('device pairing panels', () => {
       403,
       { error: { code: 'origin_forbidden' } },
       {},
-      'This Station does not allow pairing from the current app address. Update its trusted app address, then try again.',
+      'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Devices with access › Allowed addresses, then try again.',
     ],
     [
       429,
@@ -4164,7 +4186,7 @@ test('a pairing code connects, and an approval wait stays in place while the cal
     });
     // A code is the invitation; only an address-only request asks for access.
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     // In place, naming the Station the caller resolved, with its countdown.
     expect(

@@ -39,7 +39,9 @@ import {
   checkPairingAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
+  accessRequestNeedsOwnAddress,
   describeAccessRequestFailure,
+  stationAddressForDisplay,
   describePairingRequestFailure,
   encodeDevicePairingPayload,
   knownOperatorCli,
@@ -247,16 +249,30 @@ function AddressCheckNote({
   if (check.state === 'accepted')
     return (
       <p role="status" className="pairing-address-check">
-        Found {check.stationName ?? 'a Station'}, and it accepts this device’s
-        address.
+        <svg
+          viewBox="0 0 16 16"
+          width="14"
+          height="14"
+          aria-hidden="true"
+          focusable="false"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 8.5l3.2 3L13 4.5" />
+        </svg>{' '}
+        Found the Station, and it accepts this device’s address.
       </p>
     );
   if (check.state === 'unreachable')
     return (
       <div className="pairing-error" role="alert">
         <p style={{ margin: 0 }}>
-          Couldn’t reach a Station at this address. Your code hasn’t been used.
-          Check the address, and that Station is running.
+          No answer from a Station at this address. Your code hasn’t been used.
+          Check the address, that the Station is running, and that it allows
+          this page’s address.
         </p>
         <button type="button" onClick={onCheckAgain} style={secondaryBtnStyle}>
           Check again
@@ -269,39 +285,41 @@ function AddressCheckNote({
       role="alert"
       style={{ display: 'grid', gap: 8 }}
     >
-      <strong>This Station can’t accept this page yet</strong>
-      <p style={{ margin: 0 }}>
-        Your code hasn’t been used. This Station only answers Station pages
-        opened from its own addresses, and this page was opened from a different
-        one.
-      </p>
-      {pageAddress ? (
+      <strong style={{ fontSize: 15 }}>
+        This Station can’t accept this page yet
+      </strong>
+      <p style={{ margin: 0 }}>Your code hasn’t been used.</p>
+      <div className="pairing-warning">
         <p style={{ margin: 0 }}>
-          This page’s address isn’t on the Station’s list:{' '}
-          <code style={{ overflowWrap: 'anywhere' }}>{pageAddress}</code>
+          <strong>This page’s address isn’t on the Station’s list</strong>
         </p>
-      ) : null}
-      <p style={{ margin: 0 }}>Fix it one of two ways:</p>
-      <ol style={{ margin: 0, paddingInlineStart: 20 }}>
-        <li>
-          Scan the square code instead. It opens Station from the Station’s own
-          address, so this check passes.
-        </li>
-        <li>
-          Or allow this address on the Station: Station › Devices with access ›
-          Allowed addresses.
-        </li>
-      </ol>
-      {pageAddress ? (
-        <CopyCommandButton
-          command={pageAddress}
-          label="Copy this address"
-          fieldLabel="This page’s address"
-        />
-      ) : null}
-      <button type="button" onClick={onCheckAgain} style={secondaryBtnStyle}>
+        {pageAddress ? (
+          <code style={{ overflowWrap: 'anywhere' }}>{pageAddress}</code>
+        ) : null}
+        <p style={{ margin: 0 }}>
+          <strong>Scan the square code instead.</strong> It opens Station from
+          the Station’s own address, so this check passes.
+        </p>
+        <p style={{ margin: 0 }}>
+          <strong>Or allow this address</strong> on the Station: Station ›
+          Devices with access › Allowed addresses.
+        </p>
+      </div>
+      <button type="button" onClick={onCheckAgain} style={primaryBtnStyle}>
         Check again
       </button>
+      {pageAddress ? (
+        <div style={{ display: 'grid', gap: 4 }}>
+          <CopyCommandButton
+            command={pageAddress}
+            label="Copy this address"
+            fieldLabel="This page’s address"
+          />
+          <small style={{ color: 'var(--text-secondary, #999)' }}>
+            To paste into the Station’s allowed addresses
+          </small>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -322,7 +340,8 @@ export function JoinDevicePairingPanel({
   initialPairingPayload,
   onReviewDismissed,
   accountBoundDeviceRequest,
-  checkAddress = false,
+  openOwnAddressInSameTab = false,
+  ownAddressNotSavedHere = false,
 }: {
   onPaired: (result: PairingResult) => void | Promise<void>;
   onCancel: () => void;
@@ -385,11 +404,13 @@ export function JoinDevicePairingPanel({
   /** Guest onboarding: require an account-bound grant under this fresh correlation. */
   accountBoundDeviceRequest?: { clientInstanceId: string };
   /**
-   * Ask the Station whether it accepts this page's address as soon as one is
-   * typed, and never spend a code on an address it refuses or cannot be
-   * reached at. Off, the panel behaves as it always has.
+   * Where the Station's own address opens when this page may not ask for
+   * access itself. A new tab by default; the unpaired screen has nowhere else
+   * to go, so it opens in place.
    */
-  checkAddress?: boolean;
+  openOwnAddressInSameTab?: boolean;
+  /** Say the Station opened in a new tab is saved there, not in this page's list. */
+  ownAddressNotSavedHere?: boolean;
 }) {
   const currentRequestScope = useRef('');
   currentRequestScope.current = JSON.stringify([
@@ -513,15 +534,17 @@ export function JoinDevicePairingPanel({
         : null;
     field?.focus();
   }, [mode]);
-  // The address typed, as the origin a request would go to; null until it is one.
+  // The address typed, as the origin a request would go to; null until it is
+  // one. Wherever a code is typed the Station is asked first: a Station too
+  // old to answer reads as unchecked, so nothing is lost by always asking.
   const checkedOrigin = useMemo(() => {
-    if (!checkAddress || mode !== 'manual') return null;
+    if (mode !== 'manual') return null;
     try {
       return new URL(normalizeHostInput(manualEndpoint)).origin;
     } catch {
       return null;
     }
-  }, [checkAddress, mode, manualEndpoint]);
+  }, [mode, manualEndpoint]);
   // Ask once the person stops typing, and again when they ask to check again.
   // `recheck` is in the dependencies only to re-run the same address.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
@@ -785,15 +808,12 @@ export function JoinDevicePairingPanel({
       );
       return;
     }
-    if (checkAddress) {
-      // The code is single-use, so it is spent only on an address that has
-      // just said it accepts this page (or on a Station too old to be asked).
-      // Asked again here rather than trusting a result typed seconds ago.
-      const verdict = await checkPairingAddress(endpoint);
-      setAddressChecks({ endpoint, result: verdict });
-      if (verdict.state === 'blocked' || verdict.state === 'unreachable')
-        return;
-    }
+    // The code is single-use, so it is spent only on an address that has just
+    // said it accepts this page (or on a Station too old to be asked). Asked
+    // again here rather than trusting a result typed seconds ago.
+    const verdict = await checkPairingAddress(endpoint);
+    setAddressChecks({ endpoint, result: verdict });
+    if (verdict.state === 'blocked' || verdict.state === 'unreachable') return;
     try {
       const request = await requestDevicePairing({
         endpoint,
@@ -859,6 +879,25 @@ export function JoinDevicePairingPanel({
   // to request access from, so neither the page origin nor a typed address
   // applies. Otherwise fall back to the existing origin/manual-entry split.
   const knowsEndpoint = Boolean(directEndpoint) || originIsStation;
+  // Where an access request from this page would go, when this page may not
+  // send it: the target's address is not this page's and the page is not the
+  // packaged app. Null while there is nothing to send, or nothing in the way.
+  const ownAddressTarget = (() => {
+    if (mode !== 'direct' || accountBoundDeviceRequest) return null;
+    try {
+      const target = directEndpoint
+        ? new URL(directEndpoint).origin
+        : originIsStation
+          ? null
+          : new URL(normalizeHostInput(manualEndpoint)).origin;
+      return target &&
+        accessRequestNeedsOwnAddress(target, Boolean(hostAppName))
+        ? target
+        : null;
+    } catch {
+      return null;
+    }
+  })();
   const httpConsent = useHttpConnectionConsent(
     reviewOffer?.endpoint ??
       (mode === 'direct'
@@ -867,6 +906,10 @@ export function JoinDevicePairingPanel({
         : manualEndpoint),
   );
 
+  const addressRefused =
+    addressCheck !== null &&
+    addressCheck !== 'checking' &&
+    addressCheck.state === 'blocked';
   const manualReady =
     httpConsent.allowed &&
     manualEndpoint.trim().length > 0 &&
@@ -885,11 +928,12 @@ export function JoinDevicePairingPanel({
     setError(null);
     setNotice(null);
     setWaitingOnConnection(false);
+    let endpoint: string | undefined;
     try {
       // When the page was served by a Station, the origin is the host itself
       // (web case). Otherwise (native shell), target the host the user entered
       // in the address field this panel now presents up front.
-      const endpoint = directEndpoint
+      endpoint = directEndpoint
         ? directEndpoint
         : originIsStation
           ? window.location.origin
@@ -976,7 +1020,7 @@ export function JoinDevicePairingPanel({
       savePendingExchange(nextPending);
       handOffPending(nextPending);
     } catch (requestError) {
-      setError(describeAccessRequestFailure(requestError));
+      setError(describeAccessRequestFailure(requestError, endpoint));
     } finally {
       requestInFlight.current = false;
       setRequestingAccess(false);
@@ -1298,28 +1342,60 @@ export function JoinDevicePairingPanel({
               <span className="pairing-target__address">{directEndpoint}</span>
             </details>
           )}
-          {error && (
-            <div className="pairing-error" role="alert">
-              <strong>Connection request failed</strong>
-              <p>{error}</p>
+          {ownAddressTarget ? (
+            // The device knows before it sends: a Station takes an access
+            // request only from its own address, so it offers the way there.
+            <div className="pairing-own-address">
+              <p>
+                <strong>No code? Ask from the Station’s own address</strong>
+              </p>
+              <p>
+                The Station takes access requests only from its own address.
+                Open {stationAddressForDisplay(ownAddressTarget)} and ask there,
+                or use a code.
+              </p>
+              <a
+                href={ownAddressTarget}
+                {...(openOwnAddressInSameTab
+                  ? {}
+                  : { target: '_blank', rel: 'noopener noreferrer' })}
+                style={{ ...primaryBtnStyle, textDecoration: 'none' }}
+              >
+                Open {stationAddressForDisplay(ownAddressTarget)}
+              </a>
+              {ownAddressNotSavedHere && (
+                <p>
+                  It opens in a new tab and is saved there, not in Stations you
+                  can open here. Use a code to add it here.
+                </p>
+              )}
             </div>
+          ) : (
+            <>
+              {error && (
+                <div className="pairing-error" role="alert">
+                  <strong>Connection request failed</strong>
+                  <p>{error}</p>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={beginDirect}
+                disabled={requestingAccess || !httpConsent.allowed}
+                style={
+                  requestingAccess || !httpConsent.allowed
+                    ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
+                    : primaryBtnStyle
+                }
+              >
+                {requestingAccess
+                  ? 'Sending request…'
+                  : error
+                    ? 'Retry'
+                    : 'Request access'}
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={beginDirect}
-            disabled={requestingAccess || !httpConsent.allowed}
-            style={
-              requestingAccess || !httpConsent.allowed
-                ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
-                : primaryBtnStyle
-            }
-          >
-            {requestingAccess
-              ? 'Sending request…'
-              : error
-                ? 'Retry'
-                : 'Request access'}
-          </button>
           <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
             Back
           </button>
@@ -1440,17 +1516,20 @@ export function JoinDevicePairingPanel({
               {error}
             </div>
           )}
-          <button
-            type="submit"
-            disabled={!manualReady}
-            style={
-              manualReady
-                ? primaryBtnStyle
-                : { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
-            }
-          >
-            Connect
-          </button>
+          {/* While the address is refused, Check again leads and Connect is not offered. */}
+          {!addressRefused && (
+            <button
+              type="submit"
+              disabled={!manualReady}
+              style={
+                manualReady
+                  ? primaryBtnStyle
+                  : { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
+              }
+            >
+              Connect
+            </button>
+          )}
           <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
             Back
           </button>
@@ -1522,7 +1601,7 @@ async function pairingOfferError(response: Response): Promise<{
     return {
       auth: false,
       message:
-        'This Station does not allow pairing from the current app address. Update its trusted app address, then try again.',
+        'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Devices with access › Allowed addresses, then try again.',
     };
   }
   if (code === 'managed-policy-remote-clients') {

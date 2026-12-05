@@ -838,28 +838,22 @@ test.describe
         'the request-access panel must name the just-added Bravo home',
       ).toBeVisible({ timeout: 30_000 });
       await expect(
-        dialog.getByRole('button', { name: 'Request access', exact: true }),
-        'the request-access panel must offer its Request access control',
-      ).toBeVisible({ timeout: 30_000 });
-      await expect(
         dialog.getByRole('button', { name: 'Back', exact: true }),
         'the request-access panel must offer Back',
       ).toBeVisible({ timeout: 30_000 });
-      await dialog
-        .getByRole('button', { name: 'Request access', exact: true })
-        .click();
 
-      // REAL TRANSPORT REFUSAL, retained as a diagnostic — this is NOT
-      // successful browser pairing: bravo refuses every browser-initiated
-      // cross-site fetch (HTTP 403 `origin_forbidden`,
-      // isTrustedBrowserPairingOrigin,
-      // src-server/runtime/routes/runtime-routes.ts), and the UI names the
-      // refusal verbatim.
+      // bravo refuses every browser-initiated cross-site fetch (HTTP 403
+      // `origin_forbidden`, isTrustedBrowserPairingOrigin,
+      // src-server/runtime/routes/runtime-routes.ts), so this page never
+      // sends one: the device knows before it asks, offers no Request access
+      // control, and points at the Station's own address instead.
       await expect(
-        page.getByText(
-          'This Station does not allow access requests from this app address.',
-        ),
-        'the browser-initiated cross-origin pairing refusal is real',
+        dialog.getByRole('button', { name: 'Request access', exact: true }),
+        'a browser page must not offer Request access to another address',
+      ).toHaveCount(0);
+      await expect(
+        page.getByText('No code? Ask from the Station’s own address'),
+        'the device points at the Station’s own address',
       ).toBeVisible({ timeout: 30_000 });
       await page.screenshot({
         path: testInfo.outputPath(

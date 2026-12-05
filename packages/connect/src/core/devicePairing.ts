@@ -17,6 +17,7 @@ import {
 import type { StationProfileCredentialRef } from '@kontourai/station-contracts/station-profile';
 import { encodeBase64Url } from '@kontourai/station-shared/base64url';
 import { clientProtocolHeaders } from '@kontourai/station-shared/client-protocol';
+import { STATION_NATIVE_SHELL_ORIGINS } from '@kontourai/station-shared/native-shell-origin';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   heldPendingPairingExchange,
@@ -220,8 +221,8 @@ const PAIRING_REQUEST_TIMEOUT_MS = 20_000;
 
 /** What asking a Station whether it accepts this page's address came back with. */
 export type PairingAddressCheck =
-  /** The Station answered and takes requests from this page's address. */
-  | { state: 'accepted'; stationName?: string }
+  /** The Station answered and takes a code from this page's address. */
+  | { state: 'accepted' }
   /** The Station answered and does not list this page's address. */
   | { state: 'blocked' }
   /**
@@ -234,37 +235,15 @@ export type PairingAddressCheck =
 
 const ADDRESS_CHECK_TIMEOUT_MS = 6_000;
 const ADDRESS_CHECK_MAX_BYTES = 1_024;
-const STATION_NAME_MAX_LENGTH = 64;
-
-/** Controls, format characters and line separators: nothing a name may carry. */
-function isHiddenCharacter(code: number): boolean {
-  return (
-    code <= 0x1f ||
-    (code >= 0x7f && code <= 0x9f) ||
-    (code >= 0x200b && code <= 0x200f) ||
-    (code >= 0x2028 && code <= 0x202e) ||
-    code === 0xfeff
-  );
-}
-
-/** A name the Station chose, shown as text: bounded and free of hidden characters. */
-function displayableStationName(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const name = value.trim();
-  if (name.length === 0 || name.length > STATION_NAME_MAX_LENGTH)
-    return undefined;
-  for (const character of name)
-    if (isHiddenCharacter(character.codePointAt(0) ?? 0)) return undefined;
-  return name;
-}
 
 /**
- * Asks a Station whether it accepts requests from this page's address, before
- * a code is spent on it. It is a bare cross-origin `GET` with no credentials
+ * Asks a Station whether it takes a code from this page's address, before a
+ * code is spent on it. It is a bare cross-origin `GET` with no credentials
  * and no body, which starts nothing on the Station: a code, an offer or a
- * request is never created or used by asking. A page on the Station's own
- * address is accepted without asking. Anything unreadable is `unreachable`,
- * never `accepted`.
+ * request is never created or used by asking. The answer is one boolean: the
+ * Station names itself to no page it has not accepted, so there is no name to
+ * show. A page on the Station's own address is accepted without asking.
+ * Anything unreadable is `unreachable`, never `accepted`.
  */
 export async function checkPairingAddress(
   endpoint: string,
@@ -298,16 +277,8 @@ export async function checkPairingAddress(
     if (!response.ok) return { state: 'unreachable' };
     const text = await response.text();
     if (text.length > ADDRESS_CHECK_MAX_BYTES) return { state: 'unreachable' };
-    const body = JSON.parse(text) as {
-      accepts?: unknown;
-      stationName?: unknown;
-    } | null;
-    if (body?.accepts === true) {
-      const stationName = displayableStationName(body.stationName);
-      return stationName
-        ? { state: 'accepted', stationName }
-        : { state: 'accepted' };
-    }
+    const body = JSON.parse(text) as { accepts?: unknown } | null;
+    if (body?.accepts === true) return { state: 'accepted' };
     return body?.accepts === false
       ? { state: 'blocked' }
       : { state: 'unreachable' };
@@ -453,7 +424,7 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   insufficient_scope:
     'This Station refused this access request. Ask its operator to review permissions.',
   origin_forbidden:
-    'This Station does not allow access requests from this app address.',
+    'This page’s address isn’t on the Station’s allowed addresses, so nothing was sent. Scan the square code instead, or allow this address on the Station: Station › Devices with access › Allowed addresses.',
   invalid_request:
     'This Station rejected these pairing details. Check the code and the device name, then try again.',
   request_denied:
@@ -494,13 +465,57 @@ export function describePairingRequestFailure(error: unknown): string {
     : 'This Station refused the pairing request. Create a new code on the Station and try again.';
 }
 
-export function describeAccessRequestFailure(error: unknown): string {
+/**
+ * A Station takes an access request only from a page on its own address, or
+ * from the packaged app. A browser page anywhere else is refused, and the
+ * device says so before it sends anything rather than after.
+ */
+export function accessRequestNeedsOwnAddress(
+  endpoint: string,
+  packagedApp = false,
+): boolean {
+  if (packagedApp || typeof window === 'undefined') return false;
+  try {
+    const target = new URL(endpoint).origin;
+    return (
+      target !== window.location.origin &&
+      !(STATION_NATIVE_SHELL_ORIGINS as readonly string[]).includes(
+        window.location.origin,
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The Station address as a person reads it: without its scheme. */
+export function stationAddressForDisplay(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return endpoint.replace(/^https?:\/\//iu, '');
+  }
+}
+
+/** What a refused access request says: nothing was sent, and where to go instead. */
+function accessRequestOwnAddressMessage(endpoint: string | undefined): string {
+  const where = endpoint
+    ? `Open ${stationAddressForDisplay(endpoint)}`
+    : 'Open the Station’s own address';
+  return `The Station takes access requests only from its own address, so nothing was sent. ${where} and ask there, or use a code from the Station.`;
+}
+
+export function describeAccessRequestFailure(
+  error: unknown,
+  endpoint?: string,
+): string {
   const code = pairingFailureCode(error);
   const known = code ? PAIRING_REQUEST_FAILURE_MESSAGES[code] : undefined;
-  if (code !== 'rate_limited' && typeof known === 'string') return known;
   const status = (error as { status?: number } | null)?.status;
-  if (status === 403)
-    return 'This Station does not allow access requests from this app address.';
+  if (code === 'origin_forbidden')
+    return accessRequestOwnAddressMessage(endpoint);
+  if (code !== 'rate_limited' && typeof known === 'string') return known;
+  if (status === 403) return accessRequestOwnAddressMessage(endpoint);
   if (status === 429)
     return 'Too many access requests. Wait a moment, then try again.';
   return 'Could not send your request. Check the connection and try again.';

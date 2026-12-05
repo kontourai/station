@@ -18420,9 +18420,9 @@ export function configureDevicePairingHostRoutes(
     }
   });
 
-  // Allowed addresses: the web addresses whose pages may call this Station and
-  // ask it for access. The list widens the one browser-origin policy, so only
-  // the operator may change it: the host's operator credential, or an operator
+  // Allowed addresses: the web addresses whose pages may pair a device with
+  // this Station using a code. The list widens who may ask to pair (never who
+  // may call the API), so only the operator may change it: the host's operator credential, or an operator
   // passkey session, which confirms an addition with the passkey. A device
   // with device administration may read the list but never change it.
   const allowedAddresses = options.allowedAddresses;
@@ -18539,7 +18539,7 @@ export function configureDevicePairingHostRoutes(
       return stepUp(
         c,
         targetFor(),
-        `Allow access requests from ${origin}.`,
+        `Allow pages on ${origin} to connect with a code.`,
         () =>
           allowedAddresses.store.origins().includes(origin) ||
           allowedAddresses.store.list().length >= ALLOWED_ADDRESS_LIMIT
@@ -18551,7 +18551,7 @@ export function configureDevicePairingHostRoutes(
         },
         undefined,
         [{ label: 'Address', detail: origin }],
-        'Pages served from this address can call this Station and ask it for access. You still approve each request.',
+        'Pages served from this address can ask this Station to pair. Each device still needs a code from this Station.',
       );
     }
     try {

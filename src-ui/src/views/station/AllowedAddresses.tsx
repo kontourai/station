@@ -1,5 +1,6 @@
 import {
   type AllowedAddress,
+  StationHttpError,
   useAllowedAddressesQuery,
 } from '@kontourai/station-sdk';
 import { Input } from '@kontourai/ui/react';
@@ -15,14 +16,26 @@ import { DeviceAdminError, type useDeviceAdmin } from './device-admin';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/** What the Station says an address is, in the person's words. */
-function describeAddress(address: AllowedAddress): string {
+/**
+ * What the Station says an address is, in the person's words. Only the person
+ * who may change the list can be told they added one: another reader sees when
+ * it was added, not who by, and a date outside this year carries its year.
+ */
+function describeAddress(address: AllowedAddress, viewerCanChange: boolean): string {
   if (address.kind === 'added') {
-    const when = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-    }).format(address.addedAt);
-    return `Added by you · ${when}`;
+    const added = address.addedAt === undefined ? null : new Date(address.addedAt);
+    const when =
+      added === null
+        ? ''
+        : new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            day: 'numeric',
+            ...(added.getFullYear() === new Date().getFullYear()
+              ? {}
+              : { year: 'numeric' }),
+          }).format(added);
+    if (viewerCanChange) return when ? `Added by you · ${when}` : 'Added by you';
+    return when ? `Added ${when}` : 'Added';
   }
   if (address.kind === 'startup') return 'Set when Station started';
   return LOOPBACK_HOSTS.has(new URL(address.origin).hostname)
@@ -43,6 +56,9 @@ function changeFailure(
     return `This Station keeps up to ${limit} added addresses. Remove one first.`;
   if (code === 'address_fixed')
     return 'This address is set by the Station itself, so it stays.';
+  if (code === 'address_not_found') return 'That address was already removed.';
+  if (code === 'origin_forbidden')
+    return 'Change allowed addresses from this Station’s own page.';
   if (status === 401) return 'Sign in again to change allowed addresses.';
   if (status === 403)
     return 'Only the Station’s operator can change the allowed addresses.';
@@ -72,6 +88,9 @@ export function AllowedAddresses({
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const data = query.data;
   const limit = data?.limit ?? 0;
+  const stationDeclined =
+    query.error instanceof StationHttpError &&
+    [401, 403].includes(query.error.status);
 
   async function change(path: string, origin: string): Promise<boolean> {
     setProblem(null);
@@ -86,13 +105,10 @@ export function AllowedAddresses({
         const body: { error?: unknown } | null = await response
           .json()
           .catch(() => null);
-        setProblem(
-          changeFailure(
-            response.status,
-            typeof body?.error === 'string' ? body.error : undefined,
-            limit,
-          ),
-        );
+        const code = typeof body?.error === 'string' ? body.error : undefined;
+        setProblem(changeFailure(response.status, code, limit));
+        // Another tab already took it away: the list on screen is stale.
+        if (code === 'address_not_found') await query.refetch();
         return false;
       }
       await query.refetch();
@@ -109,6 +125,9 @@ export function AllowedAddresses({
     }
   }
 
+  // A reader this Station does not let read the list has nothing to do here.
+  if (stationDeclined) return null;
+
   let body: React.ReactNode;
   if (query.isPending)
     body = <SkeletonList count={3} label="Loading addresses" />;
@@ -117,7 +136,7 @@ export function AllowedAddresses({
       <ErrorState
         variant="compact"
         title="Allowed addresses could not be loaded"
-        description="Reading them needs Manage device access. Ask the Station operator to review this device."
+        description={describeStationFailure(query.error).body}
         action={
           <Button size="sm" onClick={() => void query.refetch()}>
             Retry
@@ -134,7 +153,7 @@ export function AllowedAddresses({
               key={address.origin}
               icon={<GlobeGlyph />}
               title={<code className="station-address">{address.origin}</code>}
-              description={describeAddress(address)}
+              description={describeAddress(address, data.viewerCanChange)}
               control={
                 address.kind === 'added' && data.viewerCanChange ? (
                   <Button
@@ -152,6 +171,7 @@ export function AllowedAddresses({
           ))}
           {data.viewerCanChange ? (
             <form
+              noValidate
               className="station-address-add"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -189,7 +209,7 @@ export function AllowedAddresses({
         ) : null}
         <p className="station-devices__note">
           {data.viewerCanChange
-            ? 'A device whose page is on another address is refused until you add it here.'
+            ? 'A device whose page is on another address is refused until you add it here. Adding one asks for your passkey.'
             : 'Only the Station’s operator can change this list.'}
         </p>
       </>
@@ -199,7 +219,7 @@ export function AllowedAddresses({
     <PageGroup
       id="allowed-addresses"
       label="Allowed addresses"
-      description={`Web addresses ${stationName} accepts a sign-in request from`}
+      description={`Other web addresses whose Station pages may connect to ${stationName} with a code`}
     >
       {body}
       <ConfirmModal
@@ -207,7 +227,9 @@ export function AllowedAddresses({
         title="Stop allowing this address?"
         message={
           confirmRemove
-            ? `Devices on ${confirmRemove} are refused until you add it again.`
+            ? confirmRemove === window.location.origin
+              ? `You’re on this address now, so this page stops working once it’s removed. Add it back from ${stationName}’s own address.`
+              : `Devices on ${confirmRemove} are refused until you add it again.`
             : ''
         }
         confirmLabel="Remove"

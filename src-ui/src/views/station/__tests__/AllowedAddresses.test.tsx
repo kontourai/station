@@ -13,14 +13,19 @@ const state = vi.hoisted(() => ({
     data: undefined as unknown,
     isPending: false,
     isError: false,
+    error: null as unknown,
     refetch: vi.fn(),
   },
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
-  useAllowedAddressesQuery: () => state.query,
-}));
+vi.mock('@kontourai/station-sdk', async () => {
+  const actual = await vi.importActual<typeof import('@kontourai/station-sdk')>(
+    '@kontourai/station-sdk',
+  );
+  return { ...actual, useAllowedAddressesQuery: () => state.query };
+});
 
+import { StationHttpError } from '@kontourai/station-sdk';
 import { AllowedAddresses } from '../AllowedAddresses';
 
 const respond = (status: number, body: unknown = {}) =>
@@ -63,6 +68,7 @@ beforeEach(() => {
   state.query.data = LIST;
   state.query.isPending = false;
   state.query.isError = false;
+  state.query.error = null;
   state.query.refetch.mockResolvedValue({});
 });
 
@@ -71,7 +77,9 @@ describe('Allowed addresses', () => {
     renderAddresses();
     expect(
       screen.getByRole('heading', { name: /Allowed addresses/ }).textContent,
-    ).toContain('Web addresses Studio Mac accepts a sign-in request from');
+    ).toContain(
+      'Other web addresses whose Station pages may connect to Studio Mac with a code',
+    );
     const rows = (origin: string) =>
       screen.getByText(origin).closest('.page-row') as HTMLElement;
     expect(
@@ -98,7 +106,12 @@ describe('Allowed addresses', () => {
         name: 'Remove https://notes-box.example.net',
       }),
     ).toBeTruthy();
-    expect(screen.getByText(/refused until you add it here/)).toBeTruthy();
+    // The note says adding asks for a passkey, to a person who may add.
+    expect(
+      screen.getByText(
+        'A device whose page is on another address is refused until you add it here. Adding one asks for your passkey.',
+      ),
+    ).toBeTruthy();
   });
 
   it('adds an address through the Station and lists the list again', async () => {
@@ -200,5 +213,119 @@ describe('Allowed addresses', () => {
     expect(
       screen.getByText('Allowed addresses could not be loaded'),
     ).toBeTruthy();
+  });
+
+  describe('Opus’s 2.5 fixes', () => {
+    it('does not say "Added by you" about an address another person added, and gives the year when it is not this year', () => {
+      state.query.data = {
+        ...LIST,
+        viewerCanChange: false,
+        addresses: [
+          ...LIST.addresses.slice(0, 3),
+          {
+            origin: 'https://notes-box.example.net',
+            kind: 'added',
+            addedAt: new Date(2026, 10, 20, 12).getTime(),
+          },
+          {
+            origin: 'https://old-box.example.net',
+            kind: 'added',
+            addedAt: new Date(2025, 10, 20, 12).getTime(),
+          },
+        ],
+      };
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 6));
+      try {
+        renderAddresses();
+        expect(screen.getByText('Added Nov 20')).toBeTruthy();
+        expect(screen.getByText('Added Nov 20, 2025')).toBeTruthy();
+        expect(screen.queryByText(/Added by you/)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('warns before removing the address this page is on, and only that one', () => {
+      state.query.data = {
+        ...LIST,
+        addresses: [
+          ...LIST.addresses.slice(0, 3),
+          {
+            origin: window.location.origin,
+            kind: 'added',
+            addedAt: new Date(2026, 10, 20, 12).getTime(),
+          },
+        ],
+      };
+      renderAddresses();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: `Remove ${window.location.origin}`,
+        }),
+      );
+      expect(screen.getByRole('alertdialog').textContent).toContain(
+        'You’re on this address now, so this page stops working once it’s removed. Add it back from Studio Mac’s own address.',
+      );
+    });
+
+    it('answers a typed address with Station’s own error, not the browser’s validation bubble', async () => {
+      const channel = renderAddresses(admin(vi.fn(async () => respond(400, { error: 'invalid_address' }))));
+      const form = screen.getByLabelText('Add an address').closest('form');
+      expect(form?.hasAttribute('novalidate')).toBe(true);
+      fireEvent.change(screen.getByLabelText('Add an address'), {
+        target: { value: 'laptop.example.net' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'Enter a web address such as https://laptop.example.net',
+      );
+      // It reached the Station: the browser did not block it first.
+      expect(channel.request).toHaveBeenCalledTimes(1);
+    });
+
+    it('says in plain words that another tab already removed the address, and reads the list again', async () => {
+      const channel = renderAddresses(
+        admin(vi.fn(async () => respond(404, { error: 'address_not_found' }))),
+      );
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Remove https://notes-box.example.net',
+        }),
+      );
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Remove',
+        }),
+      );
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'That address was already removed.',
+      );
+      expect(screen.queryByText(/HTTP 404/)).toBeNull();
+      expect(channel.request).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(state.query.refetch).toHaveBeenCalled());
+    });
+
+    it('hides the whole group from a reader the Station does not let read it', () => {
+      state.query.data = undefined;
+      state.query.isError = true;
+      state.query.error = new StationHttpError(403, 'refused');
+      const { container } = render(
+        <AllowedAddresses stationName="Studio Mac" admin={admin()} />,
+      );
+      expect(container.textContent).toBe('');
+    });
+
+    it('names the real cause when the list fails to load for any other reason', () => {
+      state.query.data = undefined;
+      state.query.isError = true;
+      state.query.error = new TypeError('Failed to fetch');
+      render(<AllowedAddresses stationName="Studio Mac" admin={admin()} />);
+      expect(
+        screen.getByText('Allowed addresses could not be loaded'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Manage device access/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    });
   });
 });

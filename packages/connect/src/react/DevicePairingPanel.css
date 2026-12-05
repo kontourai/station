@@ -92,6 +92,44 @@
 .pairing-error p + p {
   color: var(--text-secondary, #999);
 }
+.pairing-warning {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--status-warning, #d9a441);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--status-warning, #d9a441) 10%, transparent);
+}
+.pairing-warning code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.pairing-address-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--status-success, #3fa66b);
+}
+.pairing-own-address {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-primary, #555);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pairing-own-address p {
+  margin: 0;
+}
+.pairing-own-address p + p {
+  color: var(--text-secondary, #999);
+}
 
 /* Native WebKit select chrome ignores much of the input treatment. Keep the
    native keyboard/menu behavior while explicitly owning the closed control. */

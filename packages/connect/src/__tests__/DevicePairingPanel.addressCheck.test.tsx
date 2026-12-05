@@ -50,7 +50,6 @@ const codeRequests = (spy: ReturnType<typeof stationFetch>) =>
 function openManual() {
   render(
     <JoinDevicePairingPanel
-      checkAddress
       initialMode="manual"
       onPaired={vi.fn()}
       onCancel={vi.fn()}
@@ -72,13 +71,13 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('the address check on the connect screen (first-run-10 and 11)', () => {
-  test('says which Station it found, and that it accepts this device’s address, before Connect', async () => {
-    stationFetch(() => json({ accepts: true, stationName: 'Studio Mac' }));
+  test('says it found the Station, with no name, and that it accepts this device’s address, before Connect', async () => {
+    stationFetch(() => json({ accepts: true }));
     openManual();
     typeAddressAndCode();
-    expect((await screen.findByText(/^Found Studio Mac/)).textContent).toBe(
-      'Found Studio Mac, and it accepts this device’s address.',
-    );
+    expect(
+      (await screen.findByText(/Found the Station/)).textContent?.trim(),
+    ).toBe('Found the Station, and it accepts this device’s address.');
     expect(
       (screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement)
         .disabled,
@@ -102,11 +101,15 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     expect(
       screen.getByRole('button', { name: 'Copy this address' }),
     ).toBeTruthy();
-    const connect = screen.getByRole('button', {
-      name: 'Connect',
-    }) as HTMLButtonElement;
-    expect(connect.disabled).toBe(true);
-    fireEvent.submit(connect.closest('form') as HTMLFormElement);
+    // Check again leads, and Connect is gone while the address is refused.
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
+    expect(note.textContent).toContain('This page’s address isn’t on the Station’s list');
+    expect(screen.getByText('To paste into the Station’s allowed addresses')).toBeTruthy();
+    // Submitting the form (Return in the code field) sends nothing either.
+    fireEvent.submit(
+      screen.getByLabelText('Pairing code').closest('form') as HTMLFormElement,
+    );
     await new Promise((resolve) => setTimeout(resolve, 50));
     // The point: the single-use code was never sent.
     expect(codeRequests(spy)).toHaveLength(0);
@@ -133,10 +136,11 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     openManual();
     typeAddressAndCode();
     const note = await screen.findByRole('alert');
+    // An older Station that refuses the page looks exactly like an unreachable
+    // one, so the copy covers both.
     expect(note.textContent).toContain(
-      'Couldn’t reach a Station at this address',
+      'No answer from a Station at this address. Your code hasn’t been used. Check the address, that the Station is running, and that it allows this page’s address.',
     );
-    expect(note.textContent).toContain('Your code hasn’t been used');
     expect(note.textContent).not.toContain('can’t accept this page');
     expect(codeRequests(spy)).toHaveLength(0);
   });
@@ -169,7 +173,7 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     expect(codeRequests(spy)).toHaveLength(0);
   });
 
-  test('without the check on, the panel never asks and behaves as it did', async () => {
+  test('the check runs wherever a code is typed: there is no way to turn it off', async () => {
     const spy = stationFetch(() => json({ accepts: false }));
     render(
       <JoinDevicePairingPanel
@@ -179,14 +183,15 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
       />,
     );
     typeAddressAndCode();
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await screen.findByText('This Station can’t accept this page yet');
     expect(
       spy.mock.calls.filter(
         ([input]) =>
           new URL(String(input)).pathname ===
           PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
-      ),
-    ).toHaveLength(0);
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(codeRequests(spy)).toHaveLength(0);
   });
 });
 
@@ -208,17 +213,13 @@ describe('checkPairingAddress', () => {
     expect(init?.headers).toBeUndefined();
   });
 
+  // The answer is one boolean. Whatever else a Station puts in it is never
+  // read, so there is no name for a Station to push onto this screen.
   test.each([
-    [
-      'a name with a control character',
-      { accepts: true, stationName: `Bad${String.fromCharCode(7)}Name` },
-    ],
-    [
-      'a name over 64 characters',
-      { accepts: true, stationName: 'x'.repeat(65) },
-    ],
-    ['a name that is not text', { accepts: true, stationName: { a: 1 } }],
-  ])('never shows %s from a Station', async (_label, body) => {
+    ['a name', { accepts: true, stationName: 'Studio Mac' }],
+    ['a name with a control character', { accepts: true, stationName: `Bad${String.fromCharCode(7)}Name` }],
+    ['a source', { accepts: true, source: 'startup' }],
+  ])('ignores %s in the answer', async (_label, body) => {
     stationFetch(() => json(body));
     expect(await checkPairingAddress(STATION)).toEqual({ state: 'accepted' });
   });

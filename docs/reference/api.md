@@ -8515,19 +8515,25 @@ exact method/path pairs:
 
 ### Allowed addresses
 
-The web addresses whose pages may call this Station (and so ask it for access)
-are the start-up list (`ALLOWED_ORIGINS` and `--allowed-origin`, read-only and
-always in force) plus a stored list the operator edits. The stored list only
-adds: removing a stored address never removes a start-up one. Every origin gate
-(HTTP, WebSocket, pairing) reads both.
+The start-up list (`ALLOWED_ORIGINS` and `--allowed-origin`, read-only and
+always in force) names the pages that may call this Station. The stored list
+the operator edits is **pairing-only**: a page on a stored address may ask to
+pair a device with a code, and nothing more. It is read by exactly three
+requests, each credential-free: the code request (`POST .../pairing/request`),
+the bearer exchange (`POST .../pairing/exchange` without cookie delivery) and
+the address check below. Credentialed CORS, the WebSocket listeners, the cookie
+exchange, the access request and every `/api` route refuse a page on a stored
+address (403 `origin_forbidden`), and a stored address never earns
+`Access-Control-Allow-Credentials`. Removing a stored address never removes a
+start-up one.
 
 - `GET /api/pairing/allowed-addresses` answers `{ addresses, limit, viewerCanChange }`. Each address is `{ origin, kind: 'own' | 'startup' | 'added', addedAt? }`. The operator credential, an operator session and a Device granted `access:devices` may read it; only the first two have `viewerCanChange: true`.
-- `POST /api/pairing/allowed-addresses` with `{ origin }` adds one. The origin is a bare `http:` or `https:` origin: a path, query, credentials, wildcard or other scheme is 400 `invalid_address`; one already allowed is 409 `address_exists`; more than 32 stored is 409 `address_limit_reached`. The operator credential adds it (201). An operator session answers 202 `step_up_required` and adds it only after the passkey check commits.
-- `POST /api/pairing/allowed-addresses/remove` with `{ origin }` removes a stored one (a start-up or own address is 409 `address_fixed`; an unknown one is 404 `address_not_found`). Removing only narrows access, so an operator session needs no passkey.
+- `POST /api/pairing/allowed-addresses` with `{ origin }` adds one. The origin is a bare `http:` or `https:` origin, checked as typed: a path, a query or fragment (even an empty `?` or `#`), user-info, a backslash, a percent-encoded or wildcard host, a trailing-dot host, a bad port or another scheme is 400 `invalid_address`. Case and a default port are normalised the way a browser writes `Origin`; one already allowed is 409 `address_exists`; more than 32 stored is 409 `address_limit_reached`. The operator credential adds it (201). An operator session answers 202 `step_up_required` and adds it only after the passkey check commits. A change made with the operator session cookie must come from one of Station's own pages (403 `origin_forbidden` otherwise).
+- `POST /api/pairing/allowed-addresses/remove` with `{ origin }` removes a stored one (a start-up or own address is 409 `address_fixed`; an unknown one is 404 `address_not_found`). Removing only narrows access, so an operator session needs no passkey, but it too must come from one of Station's own pages.
 
-`GET /.well-known/station/v1/pairing/address-status` lets a page on any address ask whether this Station takes requests from it, so a device can say so before it spends a pairing code. It is the one request the origin gates let through from an unlisted address, because a browser hides their 403 from the page. It takes no credentials and no query, and creates nothing: no code, offer or request is spent by asking. The answer is `{ accepts: false }`, or `{ accepts: true, stationName? }` when the asking address is on the list (the name goes to an accepted address only). It is readable by exactly that address (`Access-Control-Allow-Origin` echoes it; credentials are never allowed). The check covers the address, which is all a code request needs; an access request also applies the browser's fetch-site rule, so a listed page the browser calls cross-site is still refused there.
+`GET /.well-known/station/v1/pairing/address-status` lets a page on any address ask whether this Station takes a code from it, so a device can say so before it spends one. It is the one request the origin gates let through from an unlisted address, because a browser hides their 403 from the page. It takes no credentials and no query, and creates nothing: no code, offer or request is spent by asking. The answer is always `{ accepts: boolean }`: no name, no list and no source. A request with no `Origin` answers `{ accepts: false }`; a query string is 400 `invalid_request`, as on the other public pairing routes; one peer is limited to 60 reads a minute (429 `rate_limited`), counted before any origin is read. It has one CORS owner, which echoes the asking `Origin` and never sends `Access-Control-Allow-Credentials`, for a configured, a stored and an unlisted address alike. The check covers the address half of a code request. An access request also applies the browser's fetch-site rule and refuses a page on a stored address outright, so "accepted" says nothing about asking for access from another address.
 
-A Device with `access:devices` never changes the list: it widens what every page on an address may do. Each change is logged as `station.allowed_address.changed` with its actor and no address.
+A Device with `access:devices` never changes the list: it widens who may ask to pair. Each change is logged as `station.allowed_address.changed` with its actor and no address.
 
 A person-bound Device also needs the Admin group ceiling. Only the operator can
 add or remove `access:devices`; delegated administrators may change other device
