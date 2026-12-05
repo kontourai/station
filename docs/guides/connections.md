@@ -76,7 +76,9 @@ run, Station's own engine as "Station ready" among them once a provider passed i
 The banner is "N things need you", naming each problem and saying the sidebar
 dot clears when it is fixed (one problem) or when these are fixed (several); or "Ready to go. Nothing needs you." with
 **Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
-can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**.
+can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**
+(once a provider is added it says Station's own engine runs once a provider passes its check, and the
+link is **Open Providers**).
 Station's own engine counts as a place to chat only when it can run, by the same rule the card and the
 Engines list use, so a provider that was added but never checked does not turn the banner to "Ready to go".
 That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows
@@ -1165,8 +1167,8 @@ opens on that entry's first step.
 
 An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
 It has two columns: Runs through, the account in use with every limit it reports, **Sign-in** and **Station tools**
-as sections of their own, the install steps, **About**, **Activity** and **Advanced** on the left; **Details**
-and what happens when an account runs out on the right. **About**, **Advanced**, **Allowance history** and
+as sections of their own, **About**, **Activity**, the install steps and **Advanced** on the left; **Details**
+and what happens when an account runs out on the right. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle, closed until pressed. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
 is off adds no account and polls no sign-in.
@@ -1175,7 +1177,8 @@ policy refuses (**Not allowed**), which has no repair; a Ready engine offers **C
 asks first because it sends one short message. Its answer is one line at the top of the page.
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
-yet**, and its page names it with a **Not connected** state beside its name and offers **Retry check**,
+yet**, and its page names it with a **Not connected** state beside its name, says why in a callout above a titled
+**Sign-in** section, and offers **Retry check**,
 **Remove engine** under **Manage**, and, for a custom engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what
 it reported when it connected and the tool servers Station passes to it. Its
