@@ -4,7 +4,7 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { errorText } from '../../utils/errorText';
-import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
+import { stationSectionPath } from '../../views/station/station-sections';
 
 /**
  * The pairing path offered when minting a share is refused for want of a
@@ -82,14 +82,15 @@ export function ShareAnswerPairingPrompt() {
       {state.phase === 'requested' && (
         <>
           <span className="share-answer__status" role="status">
-            Request sent. Approve this browser in Computers, then share again.
+            Request sent. Approve this browser in Devices with access, then
+            share again.
           </span>
           <button
             type="button"
             className="share-answer__button"
-            onClick={() => navigate(COMPUTERS_PATH)}
+            onClick={() => navigate(stationSectionPath('devices'))}
           >
-            Open Computers to approve
+            Open Devices with access
           </button>
         </>
       )}

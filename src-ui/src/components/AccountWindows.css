@@ -1,0 +1,31 @@
+/* Both windows side by side while they fit; one column of full-width bars when
+   they do not. */
+.account-windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--k-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-windows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--k-space-1) var(--k-space-3);
+  font-size: var(--k-text-sm);
+}
+.account-windows__label {
+  color: var(--k-text);
+}
+.account-windows__left {
+  color: var(--k-text);
+  font-weight: 600;
+}
+.account-windows__reset {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-windows .allowance-meter,
+.account-windows__reset {
+  grid-column: 1 / -1;
+}

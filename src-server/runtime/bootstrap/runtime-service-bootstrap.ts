@@ -7,6 +7,7 @@ import type { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { NodePtyAdapter } from '../../adapters/node-pty-adapter.js';
 import {
+  assertEngineConnectionRegistrable,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
   unregisterEngineConnection,
@@ -446,6 +447,8 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          assertRegistrable: (id: EngineConnectionId) =>
+            assertEngineConnectionRegistrable(context.configLoader, id),
         },
       )
     : new ConnectionService(
@@ -477,6 +480,8 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          assertRegistrable: (id: EngineConnectionId) =>
+            assertEngineConnectionRegistrable(context.configLoader, id),
         },
       );
 

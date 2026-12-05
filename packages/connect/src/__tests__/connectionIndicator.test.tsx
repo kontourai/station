@@ -279,7 +279,9 @@ describe('connection indicator labels', () => {
     expect(connectionIndicatorLabel('needs-credential')).toBe(
       'Pair this device again',
     );
-    expect(connectionIndicatorActionLabel('needs-credential')).toBe('Pair');
+    expect(connectionIndicatorActionLabel('needs-credential')).toBe(
+      'Needs access',
+    );
   });
 
   it('leaves the healthy control named exactly as it always was', () => {
@@ -315,7 +317,7 @@ describe('connection indicator labels', () => {
       'Awaiting approval',
     );
     expect(connectionIndicatorActionLabel('needs-repair')).toBe(
-      'Needs re-pairing',
+      'Station changed',
     );
     expect(connectionIndicatorLabel('awaiting-approval')).toBe(
       'Manage Stations — Awaiting approval',

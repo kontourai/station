@@ -1,0 +1,7 @@
+{
+  "revision": "5db186c7b952df64cc1aa05e96b39d3753e9d5bb",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Re-read the recheck passage against acp.ts and cli-auth.ts: one saved-configuration read is shared by pending checks, a configuration that cannot be read answers failed (not timed_out, which now means the deadline timer fired), and a Path with no folder, a blank Windows machine Path or half a Windows read fails the look while an unset user Path is a real read. The reply shape and empty data list are unchanged.","inputs":["docs/reference/api.md"]}
+  ]
+}

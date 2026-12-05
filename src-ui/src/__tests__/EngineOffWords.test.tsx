@@ -9,6 +9,9 @@ const scope = {
   authorityKey: 'operator-test',
   isCurrent: () => true,
 };
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
@@ -17,7 +20,24 @@ vi.mock('../platform/openExternalLink', () => ({
 }));
 
 import { CredentialProfileAccess } from '../views/CredentialProfileLoginProfiles';
-import { EngineAccountOverview } from '../views/EngineAccountOverview';
+import {
+  EngineAccountCard,
+  EngineActivity,
+} from '../views/EngineAccountOverview';
+
+/** The account card and the Activity section, as the engine page stacks them. */
+function EngineAccountOverview(props: {
+  connectionId: string;
+  engine: 'claude' | 'codex' | 'muse';
+  engineOn?: boolean;
+}) {
+  return (
+    <>
+      <EngineAccountCard {...props} />
+      <EngineActivity {...props} />
+    </>
+  );
+}
 
 afterEach(() => {
   cleanup();

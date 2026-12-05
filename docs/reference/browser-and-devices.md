@@ -780,7 +780,8 @@ and cannot be supplied in tool arguments. See the
 [device Agent control decision](../decisions/device-agent-control.md).
 
 When device tools return `agent-access-disabled`, they point to
-`request_device_agent_access` and the Settings link for Device setup. On
+`request_device_agent_access` and the Settings link for Device setup (that
+row shows only with **Developer tools** turned on). On
 personal hosts with the **Device access requests in chat** preview enabled,
 a bound Session can use that tool to create an operator decision in its
 chat. Approval enables access and starts installing the displayed

@@ -1,7 +1,7 @@
 import type { EngineInstallFailure } from '@kontourai/station-contracts/acp';
 import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
@@ -11,25 +11,71 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { DisclosureToggle } from '../DisclosureToggle';
+import { hostLabel } from '../host-action/host-action-copy';
 import { WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
 import { describeInstallFailure } from './engine-install-failure';
+import {
+  CouldNotCheckInstall,
+  InstalledButNotFound,
+  LookingForEngine,
+} from './InstalledButNotFound';
 import '../engine-sign-in/EngineSignInPanel.css';
+import './EngineInstallHint.css';
 import './EngineInstallTerminal.css';
 
 export function EngineInstallTerminal({
   id,
   onFinished,
+  lookup,
   installNeeded = true,
   installedButFailing = false,
   engineOn = true,
   onRunningChange,
+  inDialog = false,
+  onChooseAnother,
+  named = false,
+  fallback,
+  pageLevel = false,
 }: {
   id: string;
-  onFinished: () => void;
+  /**
+   * On an engine's own page: the folded "What the installer printed" is one of
+   * the page's disclosures, at their size and their 44px phone target.
+   */
+  pageLevel?: boolean;
+  /**
+   * The page's own title already names the engine: the offer is the primary
+   * "Install on {host}", and the line that introduces it is not repeated.
+   */
+  named?: boolean;
+  /** What to show when Station cannot run an installer for this engine here. */
+  fallback?: ReactNode;
+  /**
+   * The installer exited 0 while this view was watching it. Absent when the
+   * page that owns the view looks for the program itself (Home does, so the
+   * look happens once per attempt even when this view is closed).
+   */
+  onFinished?: () => void;
+  /**
+   * The owner looks for the program after a good install and says so here:
+   * while it looks the status line says so, and once it has looked and the
+   * program is still not found the "installed but not found" notice replaces
+   * Retry installation. Absent, no such notice is shown.
+   */
+  lookup?: Lookup;
   installNeeded?: boolean;
+  /**
+   * Shown inside a dialog the person opened to install this engine: the exact
+   * command is on screen and one press of Install starts it, which is the
+   * confirmation (no second dialog), and "Choose another engine" closes the
+   * dialog (`onChooseAnother`) instead of leaving the page. Try again returns
+   * to that review, so every start from the dialog goes through it.
+   */
+  inDialog?: boolean;
+  onChooseAnother?: () => void;
   /**
    * False for an engine that is turned off: what the installer printed stays
    * readable and a running install can be stopped, but no install starts.
@@ -47,31 +93,65 @@ export function EngineInstallTerminal({
     <ScopedInstaller
       key={`${scope.apiBase}:${scope.authorityKey}:${id}`}
       id={id}
+      named={named}
+      pageLevel={pageLevel}
+      fallback={fallback}
       scope={scope}
       onFinished={onFinished}
+      lookup={lookup}
       installNeeded={installNeeded}
       installedButFailing={installedButFailing}
       engineOn={engineOn}
       onRunningChange={onRunningChange}
+      inDialog={inDialog}
+      onChooseAnother={onChooseAnother}
     />
-  ) : null;
+  ) : (
+    <>{fallback ?? null}</>
+  );
 }
+
+interface Lookup {
+  looking: boolean;
+  /**
+   * The look ended without seeing the engine's lookup complete (it failed, ran
+   * out of time, or the host reported nothing from it). That is not "not
+   * found": the view says it could not check and offers to try again.
+   */
+  couldNotCheck?: boolean;
+  /** With `couldNotCheck`: the host could not read its own settings. */
+  settingsUnreadable?: boolean;
+  checkAgain: () => void;
+}
+
 function ScopedInstaller({
   id,
   scope,
   onFinished,
+  lookup,
   installNeeded,
   installedButFailing,
   engineOn,
   onRunningChange,
+  inDialog,
+  onChooseAnother,
+  named,
+  fallback,
+  pageLevel,
 }: {
   id: string;
+  named: boolean;
+  pageLevel: boolean;
+  fallback: ReactNode | undefined;
   installNeeded: boolean;
   installedButFailing: boolean;
   engineOn: boolean;
+  inDialog: boolean;
+  onChooseAnother?: (() => void) | undefined;
   onRunningChange?: (running: boolean) => void;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
-  onFinished: () => void;
+  onFinished: (() => void) | undefined;
+  lookup: Lookup | undefined;
 }) {
   const { query, start, stop } = useEngineInstallTerminal(id, scope);
   const { navigate } = useNavigationActions();
@@ -86,6 +166,19 @@ function ScopedInstaller({
   const terminal = view?.terminal;
   const running =
     terminal?.status === 'running' || terminal?.status === 'starting';
+  // Try again in the dialog returns to its review instead of stacking a second
+  // dialog. It remembers which attempt was on screen when it was pressed, and
+  // the review lasts for exactly that attempt: a different one (running, or
+  // already over by the first read that sees it) ends the review, while a start
+  // the host refused leaves the same attempt in place and the review standing.
+  const shownAttempt = terminal
+    ? `${terminal.terminalId}:${terminal.operationId ?? ''}`
+    : null;
+  const [reviewedAfter, setReviewedAfter] = useState<{
+    attempt: string | null;
+  } | null>(null);
+  const reviewAgain =
+    reviewedAfter !== null && reviewedAfter.attempt === shownAttempt;
   useEffect(() => {
     onRunningChange?.(query.isPending || running);
     return () => onRunningChange?.(false);
@@ -109,7 +202,7 @@ function ScopedInstaller({
     ) {
       activeTerminal.current = null;
       request.current = null;
-      onFinished();
+      onFinished?.();
     }
   }, [terminal, running, onFinished]);
   const errorReconcile = useBackgroundStatusReconciliation({
@@ -142,7 +235,7 @@ function ScopedInstaller({
     );
   // No data: the setup is not this viewer's (the host answered operator-only,
   // or has no installer for this engine), so there is nothing to show.
-  if (!view) return null;
+  if (!view) return <>{fallback ?? null}</>;
   // An installed engine keeps only what its last installer printed.
   if (!installNeeded && !running && !terminal) return null;
   // The installer's own end, said in words. A host that does not classify
@@ -150,8 +243,11 @@ function ScopedInstaller({
   const failure =
     !running && terminal?.exitCode !== 0 ? view.failure : undefined;
   const explained = Boolean(failure) && view.allowed;
-  const chooseAnother = () => navigate('/customize/engines');
-  const review = () => {
+  const chooseAnother =
+    onChooseAnother ?? (() => navigate('/customize/engines'));
+  // One operation per attempt: a request that was lost is repeated with the
+  // same id, and only an attempt that has ended gets a new one.
+  const operation = () => {
     if (
       !request.current ||
       (terminal &&
@@ -159,18 +255,50 @@ function ScopedInstaller({
         (terminal.status === 'exited' || terminal.status === 'failed'))
     )
       request.current = randomCorrelationId();
-    setConfirmation({
-      command: view.command,
-      operationId: request.current,
-    });
+    return { command: view.command, operationId: request.current };
   };
+  // In a dialog the review is the dialog itself: the command is on screen and
+  // its Install is the confirmation. Elsewhere a confirm dialog opens over the
+  // page.
+  const review = inDialog
+    ? () => setReviewedAfter({ attempt: shownAttempt })
+    : () => setConfirmation(operation());
+  // The host still checks that what runs is exactly the reviewed command.
+  const reviewedHere =
+    inDialog &&
+    view.allowed &&
+    engineOn &&
+    !running &&
+    (!terminal || reviewAgain);
+  // The installer ended well and the program is still not found. Until the
+  // look for it has ended the line says so, and only then the notice: a
+  // program that is found never sees it flash by. Nothing in this derivation
+  // waits on an effect, so there is no frame between the exit and the line.
+  const attempt =
+    Boolean(lookup) &&
+    terminal?.status === 'exited' &&
+    terminal.exitCode === 0 &&
+    !running &&
+    installNeeded;
+  const looking =
+    attempt &&
+    (lookup?.looking === true ||
+      activeTerminal.current === terminal?.terminalId ||
+      request.current === terminal?.operationId);
+  const couldNotCheck = attempt && !looking && lookup?.couldNotCheck === true;
+  const notFound = attempt && !looking && !couldNotCheck;
 
   return (
-    <div className="editor-field">
+    <div className={`editor-field${inDialog ? ' engine-install--dialog' : ''}`}>
       <ConfirmModal
         isOpen={confirmation !== null}
-        title={`Install ${view.name}`}
-        message={`Downloads and runs this installer on the Station computer:\n\n${confirmation?.command ?? ''}`}
+        title={`Install ${view.name} on ${hostName}`}
+        message={`Station downloads and runs this installer on ${hostName}.`}
+        details={
+          <code className="provider-detail__code">
+            {confirmation?.command ?? ''}
+          </code>
+        }
         confirmLabel="Install"
         cancelLabel="Cancel"
         onCancel={() => setConfirmation(null)}
@@ -186,7 +314,7 @@ function ScopedInstaller({
               engineName={view.name}
               hostName={hostName}
               docsUrl={view.docsUrl}
-              onCheckAgain={onFinished}
+              onCheckAgain={onFinished ?? (() => undefined)}
             />
           ) : null}
           <InstallerOutput
@@ -194,6 +322,7 @@ function ScopedInstaller({
             output={view.output}
             exitCode={terminal.exitCode}
             collapsed
+            pageLevel={pageLevel}
           />
         </>
       ) : !view.allowed && !terminal ? (
@@ -208,11 +337,21 @@ function ScopedInstaller({
         </p>
       ) : (
         <>
-          <p className="editor-help">
-            {engineOn || running
-              ? 'Review and run this installer on the Station computer.'
-              : 'Turn this engine on to install it on the Station computer.'}
-          </p>
+          {/* A dialog opened to install already says what it is for; once an
+              attempt has run, the notice and the output below say the rest. */}
+          {(inDialog && terminal && !reviewedHere) ||
+          (named && !reviewedHere && (engineOn || running)) ? null : (
+            <p className="editor-help">
+              {reviewedHere
+                ? `Station will download and run ${view.name}’s official installer on ${hostName}:`
+                : engineOn || running
+                  ? `Review and run this installer on ${hostName}.`
+                  : `Turn this engine on to install it on ${hostName}.`}
+            </p>
+          )}
+          {reviewedHere ? (
+            <code className="engine-install-hint__command">{view.command}</code>
+          ) : null}
           {running && view.canStop ? (
             <Button
               pending={stop.isPending}
@@ -226,14 +365,30 @@ function ScopedInstaller({
             >
               Stop installation
             </Button>
-          ) : view.allowed && !running && !explained && engineOn ? (
-            <Button pending={start.isPending} onClick={review}>
-              {terminal
-                ? 'Retry installation'
-                : `Install ${view.name} on Station`}
+          ) : view.allowed &&
+            !running &&
+            (!explained || reviewedHere) &&
+            engineOn &&
+            !looking &&
+            !couldNotCheck &&
+            !notFound ? (
+            <Button
+              {...(reviewedHere || named
+                ? { variant: 'primary' as const }
+                : {})}
+              pending={start.isPending}
+              onClick={reviewedHere ? () => start.mutate(operation()) : review}
+            >
+              {reviewedHere
+                ? 'Install'
+                : terminal
+                  ? 'Retry installation'
+                  : named
+                    ? `Install on ${hostName}`
+                    : `Install ${view.name} on ${hostName}`}
             </Button>
           ) : null}
-          {terminal ? (
+          {terminal && !reviewedHere ? (
             <>
               {failure ? (
                 <InstallFailureNotice
@@ -246,6 +401,21 @@ function ScopedInstaller({
                       ? { pending: start.isPending, review, chooseAnother }
                       : undefined
                   }
+                />
+              ) : looking ? (
+                <LookingForEngine engineName={view.name} hostName={hostName} />
+              ) : couldNotCheck ? (
+                <CouldNotCheckInstall
+                  hostName={hostName}
+                  onTryAgain={lookup?.checkAgain ?? (() => undefined)}
+                  settingsUnreadable={lookup?.settingsUnreadable === true}
+                />
+              ) : notFound ? (
+                <InstalledButNotFound
+                  engineName={view.name}
+                  hostName={hostName}
+                  docsUrl={view.docsUrl}
+                  onCheckAgain={lookup?.checkAgain ?? (() => undefined)}
                 />
               ) : (
                 <p role="status">
@@ -377,11 +547,6 @@ function InstallFailureNotice({
   );
 }
 
-/** The computer an installer ran on, by its own name; never the viewer's device. */
-function hostLabel(presentation: ReturnType<typeof useDevicePresentation>) {
-  return presentation?.hostName || 'the Station computer';
-}
-
 /**
  * The installer finished, but when Station checked the program it did not
  * start: said as that, with the two things a person can do.
@@ -438,6 +603,7 @@ function InstallerOutput({
   output,
   exitCode,
   collapsed = false,
+  pageLevel = false,
 }: {
   terminal: {
     projectSlug: string;
@@ -449,6 +615,8 @@ function InstallerOutput({
   /** Named in the caption when the installer ended badly. */
   exitCode: number | null;
   collapsed?: boolean;
+  /** A page-level disclosure: its toggle is a direct child of `.page-disclosure`. */
+  pageLevel?: boolean;
 }) {
   const [open, setOpen] = useState(!collapsed);
   const label = 'What the installer printed';
@@ -457,12 +625,9 @@ function InstallerOutput({
       ? label
       : `${label} · exit code ${exitCode}`;
   const notDirect = 'Station didn’t keep what the installer printed.';
-  if (collapsed && output === 'unavailable')
-    return (
-      <div className="engine-install-output">
-        <p className="editor-help">{notDirect}</p>
-      </div>
-    );
+  // After a good install nothing was asked about the output, so output Station
+  // did not keep says nothing: there is no pane to open and no line to read.
+  if (collapsed && output === 'unavailable') return null;
   const notice =
     output === 'unavailable'
       ? notDirect
@@ -470,10 +635,16 @@ function InstallerOutput({
         ? 'Earlier output wasn’t kept.'
         : null;
   return (
-    <div className="engine-install-output">
+    <div
+      className={
+        collapsed && pageLevel
+          ? 'engine-install-output page-disclosure'
+          : 'engine-install-output'
+      }
+    >
       {collapsed ? (
         <DisclosureToggle
-          className="engine-install-output__toggle"
+          {...(pageLevel ? {} : { className: 'engine-install-output__toggle' })}
           expanded={open}
           onToggle={() => setOpen((value) => !value)}
           controls="engine-install-output-pane"

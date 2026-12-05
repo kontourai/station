@@ -1,7 +1,7 @@
 /**
  * A held first send is bound to the default account the person signed in to.
  * What actually authenticates a launch can be something else the same settings
- * select: a Connect through proxy key, or an explicit credential in the
+ * select: a Runs through proxy key, or an explicit credential in the
  * connection's environment. Switching to one after the sign-in sheet was shown
  * must refuse the start, from the same settings read the launch is built from,
  * and start nothing. The chain is the production one: the account read's
@@ -38,7 +38,7 @@ const proxyConnection = {
 const SWITCHES: Array<[Engine, string, Settings]> = [
   [
     'claude',
-    'Connect through a saved proxy',
+    'Runs through a saved proxy',
     { config: { proxyConnectionId: 'proxy' } },
   ],
   [
@@ -58,7 +58,7 @@ const SWITCHES: Array<[Engine, string, Settings]> = [
   ],
   [
     'codex',
-    'Connect through a saved proxy',
+    'Runs through a saved proxy',
     { config: { proxyConnectionId: 'proxy' } },
   ],
   [

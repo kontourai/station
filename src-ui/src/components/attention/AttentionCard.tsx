@@ -89,6 +89,7 @@ import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { useProposedChangeDecision } from '../review/proposedChangeDecision';
 import {
   ACKNOWLEDGE_ATTENTION_ACTION,
@@ -550,8 +551,11 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
   // limited. An older Station sends no requested scope: no list, and
   // Approve keeps whatever the request carries.
   const requestedScope = item.requestedScope ?? '';
+  // A delegation's scope is only described: it is approved exactly as asked,
+  // so it is never sent back and never offered as boxes to untick.
+  const shownScope = requestedScope || (item.delegationScope ?? '');
   const [kept, setKept] = useState<ReadonlySet<PairingScope>>(() =>
-    defaultKeptScope(requestedScope),
+    defaultKeptScope(shownScope),
   );
   // The card only says a device is asking; the details and the decision
   // open in a dialog.
@@ -565,19 +569,8 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
         transaction?: { reviewUrl?: string };
       })
     | null;
-  const safeConsentUrl = (value: string | undefined) => {
-    try {
-      const url = new URL(value ?? '');
-      const app = new URL(apiBase);
-      return url.protocol === 'https:' &&
-        url.hostname === app.hostname &&
-        url.origin !== app.origin
-        ? url.href
-        : undefined;
-    } catch {
-      return undefined;
-    }
-  };
+  const safeConsentUrl = (value: string | undefined) =>
+    consentReviewUrl(apiBase, value);
   const signInUrl = safeConsentUrl(error?.signInUrl);
   const reviewUrl =
     error?.status === 202
@@ -585,38 +578,42 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
       : undefined;
   const decision = (
     <div className="notice-actions">
-      <NoticeAction
-        type="button"
-        className="notice-action--primary"
-        disabled={busy}
-        onClick={() => {
-          const scope = requestedScope
-            ? keptScopeForApproval(requestedScope, kept)
-            : undefined;
-          confirmMutation.mutate(
-            scope === undefined
-              ? item.source.requestId
-              : { requestId: item.source.requestId, scope },
-            // Decided: close rather than offer the same decision again
-            // until the item refreshes away.
-            { onSuccess: () => setReviewing(false) },
-          );
-        }}
-      >
-        Approve
-      </NoticeAction>
-      <NoticeAction
-        type="button"
-        className="notice-action--danger"
-        disabled={busy}
-        onClick={() =>
-          denyMutation.mutate(item.source.requestId, {
-            onSuccess: () => setReviewing(false),
-          })
-        }
-      >
-        Deny
-      </NoticeAction>
+      {item.viewerCanApprove !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--primary"
+          disabled={busy}
+          onClick={() => {
+            const scope = requestedScope
+              ? keptScopeForApproval(requestedScope, kept)
+              : undefined;
+            confirmMutation.mutate(
+              scope === undefined
+                ? item.source.requestId
+                : { requestId: item.source.requestId, scope },
+              // Decided: close rather than offer the same decision again
+              // until the item refreshes away.
+              { onSuccess: () => setReviewing(false) },
+            );
+          }}
+        >
+          Approve
+        </NoticeAction>
+      )}
+      {item.viewerCanDeny !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--danger"
+          disabled={busy}
+          onClick={() =>
+            denyMutation.mutate(item.source.requestId, {
+              onSuccess: () => setReviewing(false),
+            })
+          }
+        >
+          Deny
+        </NoticeAction>
+      )}
     </div>
   );
   return (
@@ -652,13 +649,15 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           onClose={() => setReviewing(false)}
           footer={decision}
         >
-          {requestedScope ? (
+          {shownScope ? (
             <RequestedScopeChecklist
               deviceName={item.deviceName}
-              requestedScope={requestedScope}
+              requestedScope={shownScope}
               kept={kept}
               onChange={setKept}
               disabled={busy}
+              // A delegation is approved exactly as asked.
+              allowLimit={item.requestKind !== 'delegation'}
             />
           ) : (
             <p className="attention-item__detail">{item.body}</p>

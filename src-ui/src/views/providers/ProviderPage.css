@@ -1,0 +1,141 @@
+/* One saved provider's page. Its two columns are the shared `.page-columns`. */
+.provider-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  min-width: 0;
+}
+
+.provider-page__notice {
+  margin: 0;
+}
+
+.provider-page__quiet {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.provider-page__models {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: 0 0 var(--k-space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.provider-page__models li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-2);
+}
+.provider-page__model-id {
+  color: var(--k-text-muted);
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.provider-page__address {
+  font-family: var(--k-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.provider-page__technical-summary {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: var(--st-w-regular);
+}
+.provider-page__raw {
+  margin: 0;
+  padding: var(--k-space-3) var(--k-space-4);
+  overflow-x: auto;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  color: var(--k-text);
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.provider-page__technical .disclosure-toggle__label {
+  white-space: normal;
+}
+
+/* Technical detail keeps the closer toggle-to-body gap it always had, tighter
+   than the shared disclosure's. Both classes, so it wins whichever
+   stylesheet loads first. */
+.page-disclosure.provider-page__technical {
+  gap: var(--k-space-2);
+}
+
+/* The inline key fix: the field takes the line, the button follows it and
+   wraps below on a phone. */
+.provider-key-fix {
+  margin-block-start: var(--k-space-3);
+}
+.provider-key-fix__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+/* Beside the field when there is room; on its own full line when there is not. */
+.provider-key-fix__row {
+  align-items: flex-start;
+}
+.provider-key-fix__row > :first-child {
+  flex: 999 1 14rem;
+  min-inline-size: 0;
+}
+.provider-key-fix__row > button {
+  flex: 1 1 auto;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.provider-page__cost {
+  margin-block-start: var(--k-space-3);
+}
+
+.provider-page__lead {
+  display: block;
+  color: var(--k-text);
+  font-weight: var(--st-w-medium);
+}
+.provider-page__local-models {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+}
+.provider-page__local-models > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+.provider-page__model-name {
+  color: var(--k-text);
+  overflow-wrap: anywhere;
+}
+
+.provider-page__usage {
+  margin-block-start: var(--k-space-3);
+}
+
+/* Inside the filled attention callout, the hint and the refusal read on the
+   tone's soft fill. Faint ink and plain --k-negative do not hold 4.5:1 there
+   (3.68 and 3.74 in light). The refusal takes the status chip's negative text
+   ink (StatusChip.css), which holds 7.6:1 light and 9.6:1 dark. */
+.provider-key-fix .field__hint {
+  color: var(--k-text);
+}
+.provider-key-fix .field__error {
+  color: color-mix(in srgb, var(--k-negative) 45%, var(--k-text));
+}

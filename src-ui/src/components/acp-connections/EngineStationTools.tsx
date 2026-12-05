@@ -1,28 +1,46 @@
 import { useEngineStationTools } from '@kontourai/station-sdk/engine-setup';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { PageSection } from '../PageSection';
 import { ErrorState, SkeletonBlock } from '../state';
 
-export function EngineStationTools({ connectionId }: { connectionId: string }) {
+/**
+ * Station's own tools for an engine's Agent. `section` is a page's titled
+ * section ("Station tools", with its help line as the description); the
+ * default is the bare field a setup result shows.
+ */
+export function EngineStationTools({
+  connectionId,
+  variant = 'field',
+}: {
+  connectionId: string;
+  variant?: 'field' | 'section';
+}) {
   const scope = useHostRequestAuthorityScope();
   return scope ? (
     <ScopedTools
       key={`${scope.apiBase}:${scope.authorityKey}:${connectionId}`}
       connectionId={connectionId}
       scope={scope}
+      variant={variant}
     />
   ) : null;
 }
+const TOOLS_HELP =
+  'Let this Agent work with your Station chats, knowledge and docs.';
+
 function ScopedTools({
   connectionId,
   scope,
+  variant,
 }: {
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  variant: 'field' | 'section';
 }) {
   const { query, enable, repair } = useEngineStationTools(connectionId, scope);
   const [confirmation, setConfirmation] = useState<NonNullable<
@@ -47,6 +65,18 @@ function ScopedTools({
       return 'pending';
     },
   });
+  const frame = (children: ReactNode) =>
+    variant === 'section' ? (
+      <PageSection
+        title="Station tools"
+        description={TOOLS_HELP}
+        headingAs="h2"
+      >
+        <div className="engine-station-tools">{children}</div>
+      </PageSection>
+    ) : (
+      <div className="editor-field">{children}</div>
+    );
   if (query.isPending) return <SkeletonBlock />;
   if (query.isError)
     return (
@@ -56,12 +86,14 @@ function ScopedTools({
       />
     );
   if (!view) return null;
-  return (
-    <div className="editor-field">
+  return frame(
+    <>
       <ConfirmModal
         isOpen={confirmation !== null}
         title="Use recommended engine setup"
-        message={`Uses these launch arguments and keeps the connection and Agent:\n\n${confirmation?.command ?? ''} ${confirmation?.args.join(' ') ?? ''}`}
+        message={`Uses these launch arguments and keeps the connection and Agent:
+
+${confirmation?.command ?? ''} ${confirmation?.args.join(' ') ?? ''}`}
         confirmLabel="Apply setup"
         cancelLabel="Cancel"
         onCancel={() => setConfirmation(null)}
@@ -80,12 +112,10 @@ function ScopedTools({
           Use recommended setup
         </Button>
       ) : null}
-      {!view.selected ? (
+      {!view.selected && variant === 'field' ? (
         <>
           <span className="editor-label">Station tools</span>
-          <p className="editor-help">
-            Let this Agent work with your Station chats, knowledge and docs.
-          </p>
+          <p className="editor-help">{TOOLS_HELP}</p>
         </>
       ) : null}
       {view.selected ? (
@@ -123,6 +153,6 @@ function ScopedTools({
           }
         />
       ) : null}
-    </div>
+    </>,
   );
 }

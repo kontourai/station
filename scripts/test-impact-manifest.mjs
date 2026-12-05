@@ -959,6 +959,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Runs the server build's transform over src-server so a character the build
+  // refuses fails here, not in `build:server`.
+  'scripts/__tests__/server-source-ascii.test.ts',
   'packages/basis-pane/src/__tests__/package-boundary.test.ts',
   'packages/board-pane/src/__tests__/package-boundary.test.ts',
   // Walks examples/*/src for the SDK values the station dev mock must provide.

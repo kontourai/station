@@ -1521,6 +1521,89 @@ describe('device-code enrolment routes', () => {
   });
 });
 
+test.each([
+  [
+    'claude',
+    { claudeAiOauth: { accessToken: 'selected' } },
+    { five_hour: { utilization: 13 } },
+  ],
+  [
+    'codex',
+    { tokens: { access_token: 'selected' } },
+    { rate_limit: { primary_window: { used_percent: 13 } } },
+  ],
+] as const)(
+  'a turned-off %s engine with the provider allowance opted into is never asked for it',
+  async (provider, credential, response) => {
+    const fixture = credentialRecoveryFixture();
+    const receipts: Record<string, string> = {};
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify(response)),
+    );
+    const readTextFile = vi.fn(async () => JSON.stringify(credential));
+    const official = vi.fn(async () => ({
+      kind: 'unavailable' as const,
+      reason: 'not-reported' as const,
+    }));
+    let enabled = true;
+    const app = createAppHomeRoutes({
+      connectionService: {
+        ...fixture.service,
+        getConnection: vi.fn(async () =>
+          agentConnectionFixture({ id: provider, type: provider, enabled }),
+        ),
+        readQuotaSnapshot: official,
+      },
+      isLoginReadCurrent: () => true,
+      loginCapabilities: loginCapabilitiesStub(),
+      accountAuth: async () => ({ state: 'authenticated' }),
+      loadProviderAllowanceReceipts: async () => receipts,
+      privateAllowanceDeps: { fetch, readTextFile, now: () => new Date() },
+    });
+    const { data } = await readJson<{ data: EngineAccounts }>(
+      await app.request(`/agent/${provider}/accounts`),
+    );
+    const choice = data.accounts.find(
+      (account) => account.ref === 'profile-a',
+    )?.providerAllowance;
+    if (!choice) throw new Error('Missing profile notice');
+    // Opted in: the reading is allowed to reach the provider while it is on.
+    receipts[choice.accountKey] = choice.noticeRevision;
+    await readJson(
+      await app.request(
+        `/agent/${provider}/account-usage?profileRef=profile-a`,
+      ),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockClear();
+    readTextFile.mockClear();
+    official.mockClear();
+
+    // Turned off: every read, on mount and on Refresh alike, makes no request
+    // to the provider and does not read the stored credential.
+    enabled = false;
+    for (const url of [
+      `/agent/${provider}/account-usage?profileRef=profile-a`,
+      `/agent/${provider}/account-usage?profileRef=profile-a`,
+      `/agent/${provider}/account-usage`,
+      `/agent/${provider}/credential-usage`,
+    ]) {
+      const res = await app.request(url);
+      expect(res.status).toBe(200);
+      if (url.includes('account-usage'))
+        await expect(readJson(res)).resolves.toMatchObject({
+          data: {
+            status: 'unknown',
+            reason: 'Station reads this once the engine is turned on.',
+          },
+        });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    expect(readTextFile).not.toHaveBeenCalled();
+    expect(official).not.toHaveBeenCalled();
+  },
+);
+
 test('account reads follow the connection home without creating it or changing execution', async () => {
   const root = await mkdtemp(join(tmpdir(), 'account-route-home-'));
   try {

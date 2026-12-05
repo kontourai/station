@@ -210,7 +210,10 @@ import {
 } from '../../services/identity/deployment-authentication-service.js';
 import type { LoadedLocalAccounts } from '../../services/identity/local-account-runtime.js';
 import type { NativeRelayEnrollmentService } from '../../services/identity/native-relay-enrollment-service.js';
-import type { OperatorSessionService } from '../../services/identity/operator-sessions.js';
+import {
+  type OperatorSessionService,
+  parseOperatorSessionCookie,
+} from '../../services/identity/operator-sessions.js';
 import {
   RelayEnrollmentRefusal,
   type RelayEnrollmentService,
@@ -1044,6 +1047,7 @@ import {
   type DeviceAccessApproval,
   DevicePairingError,
   type DevicePairingService,
+  deviceNameFromUserAgent,
   isProtectedPairingPromotionScope,
   type PairingApproval,
   type PairingRequesterPosition,
@@ -8987,6 +8991,8 @@ export function configureRuntimeRoutes(
         context.configLoader.getProjectHomeDir(),
       ),
       personalHost: isPersonalHost,
+      // The re-check looks through the same discovery the status route reads.
+      engineDiscovery: createRuntimeSystemRouteDeps(context).discovery,
     }),
   );
   // Sign-in terminals are server-owned TerminalSessions launches.
@@ -11560,6 +11566,7 @@ export function configureRuntimeRoutes(
     '/api/connections',
     createConnectionRoutes(context.connectionService, {
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
+      requestCurrent: isRequestPrincipalCurrent,
     }),
   );
   context.app.route(
@@ -14478,6 +14485,15 @@ export function configureRuntimeRoutes(
         security: context.environmentSecurityService,
         stationControlDispatchScope,
         pullRequestFeedback,
+        operatorSessionCurrent: (request, credential) => {
+          const secret = parseOperatorSessionCookie(
+            request.headers.get('cookie') ?? undefined,
+          );
+          return (
+            secret !== undefined &&
+            context.operatorSessions?.resolve(secret, credential) != null
+          );
+        },
       }),
     ),
   );
@@ -15001,7 +15017,9 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
     error.code === 'device_active' ||
     // station#3816: a conflict, not a bad request — the caller's edit was
     // well-formed and lost a race, and the remedy is to re-read and redo it.
-    error.code === 'scope_changed'
+    error.code === 'scope_changed' ||
+    // #5774: the name is taken; choosing another is the remedy.
+    error.code === 'device_name_taken'
   ) {
     return 409;
   }
@@ -15609,6 +15627,13 @@ export function configureDevicePairingPublicRoutes(
     ) {
       return c.json({ error: 'ui_bootstrap_forbidden' }, 403);
     }
+    // Named for the browser that holds it, so the device list can tell two
+    // sign-ins apart (#5774); never a fixed label. Read before the capability
+    // is compared: nothing may yield between matching a capability and
+    // spending it, or two replays of one capability could both redeem.
+    const browserName = await deviceNameFromUserAgent(
+      c.req.header('user-agent'),
+    );
 
     // Every populated slot is compared, with no early exit on a match, so which
     // purpose a presented capability belongs to is not observable from timing.
@@ -15676,7 +15701,7 @@ export function configureDevicePairingPublicRoutes(
       const request = pairing.requestPairing({
         offerId: offer.offerId,
         proof: offer.challenge,
-        deviceName: 'Station local UI',
+        deviceName: browserName,
         clientInstanceId: uiBootstrapClientInstanceId,
         source: 'same-origin',
         requesterPosition: 'unproven',
@@ -16345,7 +16370,7 @@ function isPairingAuthenticationFailure(error: unknown): boolean {
 
 export interface DeviceAccessAuditRecord {
   readonly event: 'station.device_access.changed';
-  readonly action: 'scope' | 'revoke' | 'remove';
+  readonly action: 'scope' | 'revoke' | 'remove' | 'rename';
   readonly actor: 'operator-credential' | 'operator-passkey' | 'device-access';
   readonly actorDeviceId?: string;
   readonly deviceId: string;
@@ -16699,11 +16724,12 @@ export function configureDevicePairingHostRoutes(
     );
   };
   const deviceTarget = (input: {
-    op: 'scope' | 'revoke' | 'remove-record';
+    op: 'scope' | 'revoke' | 'remove-record' | 'rename';
     deviceId: string;
     expectedScope: string;
     nextScope?: readonly PairingScope[];
     resetFullAccess?: boolean;
+    name?: string;
   }): ConsentTargetSnapshot => ({
     kind: 'device-access-change',
     subject: input.deviceId,
@@ -16712,11 +16738,12 @@ export function configureDevicePairingHostRoutes(
   const applyDeviceChange = async (
     request: Request,
     input: {
-      op: 'scope' | 'revoke' | 'remove-record';
+      op: 'scope' | 'revoke' | 'remove-record' | 'rename';
       deviceId: string;
       expectedScope?: string;
       nextScope?: readonly PairingScope[];
       resetFullAccess?: boolean;
+      name?: string;
     },
     approval: DeviceAccessApproval,
   ) => {
@@ -16738,6 +16765,17 @@ export function configureDevicePairingHostRoutes(
     if (input.op === 'remove-record') {
       const device = pairing.removeRevokedDevice(input.deviceId, actor);
       auditDeviceAccess(request, approval, 'remove', device);
+      return { ...device };
+    }
+    if (input.op === 'rename') {
+      // A label only: it must not end the device's connections or touch its
+      // scope, so it returns before the access-change tail below.
+      const device = pairing.renameDevice(
+        input.deviceId,
+        input.name ?? '',
+        approval,
+      );
+      auditDeviceAccess(request, approval, 'rename', device);
       return { ...device };
     }
     const device =
@@ -16770,11 +16808,12 @@ export function configureDevicePairingHostRoutes(
   const deviceStepUp = (
     c: Context,
     input: {
-      op: 'scope' | 'revoke' | 'remove-record';
+      op: 'scope' | 'revoke' | 'remove-record' | 'rename';
       deviceId: string;
       expectedScope?: string;
       nextScope?: readonly PairingScope[];
       resetFullAccess?: boolean;
+      name?: string;
     },
   ) => {
     const device = pairing
@@ -16783,6 +16822,8 @@ export function configureDevicePairingHostRoutes(
     if (!device) throw new DevicePairingError('device_not_found');
     if (input.op === 'remove-record' && device.revokedAt === null)
       throw new DevicePairingError('device_active');
+    if (input.op === 'rename' && device.revokedAt !== null)
+      throw new DevicePairingError('device_revoked');
     const action = {
       ...input,
       expectedScope: input.expectedScope ?? device.scope,
@@ -16802,12 +16843,15 @@ export function configureDevicePairingHostRoutes(
       ...(action.resetFullAccess !== undefined
         ? { resetFullAccess: action.resetFullAccess }
         : {}),
+      ...(action.name !== undefined ? { name: action.name } : {}),
     };
     const target = deviceTarget(canonical);
     return stepUp(
       c,
       target,
-      `${action.op === 'scope' ? 'Change access' : action.op === 'revoke' ? 'Revoke access' : 'Remove the revoked record'} for “${device.name}” (${device.id}).`,
+      action.op === 'rename'
+        ? `Rename “${device.name}” (${device.id}) to “${action.name}”.`
+        : `${action.op === 'scope' ? 'Change access' : action.op === 'revoke' ? 'Revoke access' : 'Remove the revoked record'} for “${device.name}” (${device.id}).`,
       () => {
         const current = pairing
           .listDevices()
@@ -16823,32 +16867,37 @@ export function configureDevicePairingHostRoutes(
           sessionId,
         }),
       undefined,
-      [
-        {
-          label: 'Before',
-          detail: device.scope
-            .split(' ')
-            .map(
-              (scope) =>
-                PAIRING_SCOPE_DESCRIPTIONS[scope as PairingScope]?.label ??
-                scope,
-            )
-            .join(', '),
-        },
-        {
-          label: 'After',
-          detail:
-            action.op === 'scope'
-              ? canonical
-                  .nextScope!.map(
-                    (scope) => PAIRING_SCOPE_DESCRIPTIONS[scope].label,
-                  )
-                  .join(', ')
-              : action.op === 'revoke'
-                ? 'No access to this Station'
-                : 'Revoked record removed',
-        },
-      ],
+      action.op === 'rename'
+        ? [
+            { label: 'Before', detail: device.name },
+            { label: 'After', detail: action.name ?? '' },
+          ]
+        : [
+            {
+              label: 'Before',
+              detail: device.scope
+                .split(' ')
+                .map(
+                  (scope) =>
+                    PAIRING_SCOPE_DESCRIPTIONS[scope as PairingScope]?.label ??
+                    scope,
+                )
+                .join(', '),
+            },
+            {
+              label: 'After',
+              detail:
+                action.op === 'scope'
+                  ? canonical
+                      .nextScope!.map(
+                        (scope) => PAIRING_SCOPE_DESCRIPTIONS[scope].label,
+                      )
+                      .join(', ')
+                  : action.op === 'revoke'
+                    ? 'No access to this Station'
+                    : 'Revoked record removed',
+            },
+          ],
       canonical.op === 'scope' &&
         canonical.nextScope?.includes('approval:full-access') &&
         !pairingScopeIncludes(canonical.expectedScope, 'approval:full-access')
@@ -17569,6 +17618,17 @@ export function configureDevicePairingHostRoutes(
     )
       return c.json({ error: { code: 'operator_session_required' } }, 401);
     observeOperatorCredentialUse(c, 'GET /api/pairing/devices');
+    // Who this reader would be to the rename route, so each device can say
+    // whether Rename would go through: an operator session confirms with its
+    // passkey, anyone else renames as the credential they hold.
+    const renameSession = operatorSession(c.req.raw);
+    const renameApproval: DeviceAccessApproval | null = renameSession
+      ? {
+          kind: 'operator-passkey',
+          passkeyId: renameSession.passkeyId,
+          sessionId: renameSession.sessionId,
+        }
+      : currentDeviceAccessApproval(c, c.req.raw);
     const devices = pairing.listDevices();
     const connected = options.connectedClientPresence?.snapshot(
       devices
@@ -17592,6 +17652,9 @@ export function configureDevicePairingHostRoutes(
           ? { effectiveScope: pairing.effectiveScopeOfDevice(device.id) }
           : {}),
         connectedClients: connected?.get(device.id) ?? null,
+        viewerCanRename:
+          renameApproval !== null &&
+          pairing.mayRenameDevice(device.id, renameApproval),
       })),
     });
   });
@@ -18160,6 +18223,61 @@ export function configureDevicePairingHostRoutes(
               }
             : {}),
         },
+        pairingErrorStatus(error),
+      );
+    }
+  });
+  /**
+   * Rename a paired device (#5774). The same callers that may change its
+   * access may name it: the operator credential, a current device explicitly
+   * granted `access:devices` (an ordinary device only), or an operator
+   * session, which confirms with a passkey like every other change here. It
+   * is a label: access and connections are untouched, so a name never
+   * widens what a device may do.
+   */
+  app.post('/api/pairing/devices/:deviceId/name', async (c) => {
+    try {
+      const request = c.req.raw;
+      if (
+        !currentDeviceAccessApproval(c, request) &&
+        !operatorSession(request)
+      ) {
+        return c.json({ error: 'authentication_required' }, 401);
+      }
+      observeOperatorCredentialUse(
+        c,
+        'POST /api/pairing/devices/:deviceId/name',
+      );
+      const body = (await request.json().catch(() => null)) as {
+        name?: unknown;
+      } | null;
+      if (typeof body?.name !== 'string')
+        return c.json({ error: 'invalid_request' }, 400);
+      const name = body.name.trim();
+      const deviceId = c.req.param('deviceId');
+      const session = operatorSession(request);
+      if (session)
+        return deviceStepUp(c, {
+          op: 'rename',
+          deviceId,
+          name: pairing.validateDeviceRename(deviceId, name, {
+            kind: 'operator-passkey',
+            passkeyId: session.passkeyId,
+            sessionId: session.sessionId,
+          }),
+        });
+      const approval = currentDeviceAccessApproval(c, request);
+      if (!approval) return c.json({ error: 'authentication_required' }, 401);
+      return c.json(
+        await applyDeviceChange(
+          request,
+          { op: 'rename', deviceId, name },
+          approval,
+        ),
+      );
+    } catch (error) {
+      return c.json(
+        { error: pairingErrorCode(error) },
         pairingErrorStatus(error),
       );
     }

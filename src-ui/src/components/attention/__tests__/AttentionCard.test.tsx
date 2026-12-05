@@ -461,6 +461,25 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     );
   });
 
+  test('a delegation is described from its own scope field, offers no boxes to untick, and is approved without a scope', () => {
+    renderCard(
+      basePairing({
+        requestKind: 'delegation',
+        requestedScope: undefined,
+        delegationScope: 'orchestration:read orchestration:operate',
+      }),
+    );
+    review();
+    expect(screen.getByText('Read, Operate')).toBeTruthy();
+    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    screen.getByRole('button', { name: 'Approve' }).click();
+    expect(pairingMocks.confirmPairing).toHaveBeenLastCalledWith(
+      'pair-req-1',
+      expect.anything(),
+    );
+  });
+
   test('a request for exactly full device access says so; a broader one names every permission', () => {
     const full =
       'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access';

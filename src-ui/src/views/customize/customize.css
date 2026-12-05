@@ -224,10 +224,17 @@
 .customize-card__next a,
 .customize-card__problem a,
 .customize-card__fix,
+.customize-default__change,
 .customize-callout__link {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);
+}
+
+/* The 44px target must not stretch the wrapped default line on a phone: the
+   box keeps its height and gives the extra back through its margin. */
+.customize-default__change {
+  margin-block: min(0px, calc((1lh - var(--touch-target-min, 0px)) / 2));
 }
 
 /* The callout sits outside the cards' small text, so its link takes the small

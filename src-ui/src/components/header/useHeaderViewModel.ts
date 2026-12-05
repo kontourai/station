@@ -11,6 +11,7 @@ import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import type { NavigationView } from '../../types';
 import { resolveAgentExecution } from '../../utils/execution';
 import { getInitials } from '../../utils/layout';
+import { STATION_PATH } from '../../views/station/station-sections';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { subscribeHelpMenuRequests } from './helpMenuRequest';
 import { getHeaderBreadcrumb, getHelpPrompts } from './utils';
@@ -109,6 +110,7 @@ export function useHeaderViewModel({
     closeOverflow: () => setShowOverflow(false),
     handleHelpPrompt,
     openConnectionModal: openConnectionsModal,
+    openStation: () => navigate(STATION_PATH),
     /**
      * OPEN, not toggle. Every caller is a menu ROW ("Ask Station for help" in
      * the sidebar account menu, by request, and in the `⋯` overflow), and a row that toggles

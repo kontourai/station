@@ -26,7 +26,7 @@ import {
 export type LaunchCredential =
   /** The engine's own login for its default account authenticates the launch. */
   | { kind: 'cli-login' }
-  /** A saved **Connect through** route's key replaces the CLI login. */
+  /** A saved **Runs through** route's key replaces the CLI login. */
   | { kind: 'proxy' }
   /** An explicit credential in the connection's environment replaces it. */
   | { kind: 'override' };

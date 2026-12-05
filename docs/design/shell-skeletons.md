@@ -32,9 +32,11 @@ these two — there is no third shape.
 - **Shape:** a searchable left item list + a right detail pane. Already wires the S3 state
   primitives (`Empty`/`SkeletonList` slots) internally — a port that adopts `SplitPaneLayout`
   inherits loading/empty/error handling for free instead of re-implementing it.
-- **Proven reference instances (shipping today):** `src-ui/src/views/ProviderSettingsView.tsx`
-  and `src-ui/src/views/AgentConnectionView.tsx` render `<SplitPaneLayout>` directly as their
-  list+detail shell. The former tool-management view was deleted and has no live UI consumer;
+- **Proven reference instance (shipping today):** `src-ui/src/views/AgentsView.tsx`
+  renders `<SplitPaneLayout>` directly as its list+detail shell. Neither Providers nor Engines does
+  any more: Providers is a flow page whose rows open each provider's own page, and Engines is the
+  grouped list in `src-ui/src/views/engines/EnginesPage.tsx`, where each engine's page is its own
+  route in `src-ui/src/views/AgentConnectionView.tsx`. The former tool-management view was deleted and has no live UI consumer;
   its server routes remain live (no CLI equivalent exists for agent-tools
   management — see archive#2693).
 - **Also present, nested:** `src-ui/src/views/SkillsView.tsx` renders a `<SplitPaneLayout>` for
@@ -358,8 +360,7 @@ happen rather than after the fact.
 
 ### Add engine flow
 
-The Engines collection uses `SplitPaneLayout`. **Add engine** leaves that
-collection for a narrow flow page: choose an engine, complete setup, then
-return to the collection with the new engine selected. Both the plain
-`/customize/engines/new` route and engine-specific setup links use this frame.
-The collection rail and its Add action stay on the collection page.
+The Engines collection is a grouped list page, not a split pane. **Add engine**
+leaves it for a narrow flow page: choose an engine, complete setup, then go to the
+new engine's page. Both the plain `/customize/engines/new` route and
+engine-specific setup links use this frame. The Add action stays on the list page.

@@ -81,6 +81,15 @@
       "route": "/settings?view=system&highlight=desktop-app-updates"
     },
     {
+      "id": "station-name",
+      "label": "Station name",
+      "help": "Every device sees this name for this Station, in the header, the Station page and the list of Stations.",
+      "scope": "station",
+      "section": "system",
+      "route": "/settings?view=system&highlight=station-name",
+      "configKey": "stationName"
+    },
+    {
       "id": "show-release-notes",
       "label": "Show changelog after updates",
       "help": "This device shows what changed the first time a newer app version opens.",
@@ -270,13 +279,6 @@
       "scope": "station",
       "section": "device-hosts",
       "route": "/settings?view=device-hosts&highlight=device-hosts"
-    },
-    {
-      "id": "people",
-      "label": "People",
-      "scope": "station",
-      "section": "people",
-      "route": "/settings?view=people&highlight=people"
     },
     {
       "id": "host-runtime",
@@ -894,11 +896,11 @@
       "configKey": "featureSettings"
     },
     {
-      "id": "mobile-pairing",
-      "label": "Device pairing",
+      "id": "station-page",
+      "label": "Station",
       "scope": "informational",
       "section": "pairing",
-      "route": "/settings?view=pairing&highlight=mobile-pairing"
+      "route": "/settings?view=pairing&highlight=station-page"
     },
     {
       "id": "lan-discovery",

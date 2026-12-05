@@ -25,6 +25,47 @@ describe('noun-consistency-gate', () => {
       expect(SCAN_ROOTS).toContain('src-ui/src');
       expect(SCAN_ROOTS).toContain('packages/sdk/src/components');
     });
+
+    it("covers the Connect package's copy owners", () => {
+      expect(SCAN_ROOTS).toContain('packages/connect/src/react');
+    });
+  });
+
+  // The Connect package renders the pairing and access dialogs; its copy
+  // follows the same vocabulary as the Station menu.
+  describe('the Connect package copy', () => {
+    const file = 'packages/connect/src/react/DevicePairingPanel.tsx';
+
+    it('flags the retired phrase in a visible sentence, as a JSX line and as a string', () => {
+      expect(
+        scanFileContent(file, '<p>This code cannot pair this device.</p>'),
+      ).toHaveLength(1);
+      expect(
+        scanFileContent(
+          file,
+          "const note = 'This code grants peer Station access and cannot pair this device.';",
+        ),
+      ).toHaveLength(1);
+      expect(
+        scanFileContent(file, '<Button>Pair another device</Button>'),
+      ).toHaveLength(1);
+    });
+
+    it('accepts the new words, and the API and identifier terms that keep "pair"', () => {
+      for (const source of [
+        '<p>This code cannot connect this device.</p>',
+        "const note = 'Use Connect a Station to request peer access.';",
+        // Identifiers and routes are API vocabulary, not copy.
+        'await pairDevice(code);',
+        "const path = '/api/pairing/devices';",
+        "await fetch('/api/pairing/devices', { method: 'POST' });",
+      ])
+        expect(scanFileContent(file, source), source).toEqual([]);
+    });
+
+    it("has no retired phrase in the dialog's real source", () => {
+      expect(scanFileContent(file, readFileSync(file, 'utf8'))).toEqual([]);
+    });
   });
   describe('BANNED_WORD_PATTERN', () => {
     it('matches the case-insensitive family, whole-word only', () => {
@@ -632,6 +673,7 @@ describe('noun-consistency-gate', () => {
       'Set up Station',
       'Choose your AI',
       'model connection',
+      'Pair a device',
       'Connections as a place',
       'Registry as a place',
       'Plugins as a place',
@@ -710,6 +752,8 @@ describe('noun-consistency-gate', () => {
         'Pair your phone',
         'Pair phone',
         'Pair devices',
+        'Connect another device',
+        'Approve another device',
       ]) {
         expect(
           scanFileContent('Pair.tsx', `<p>${text}</p>`, enabled),

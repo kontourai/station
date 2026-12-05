@@ -3642,7 +3642,11 @@ not compatibility aliases.
 
 `GET /api/connections/:id` returns `{success: true, data: connection}` or 404 for
 an unknown connection. This read uses the same connection projection and
-secret-redaction path as the merged list.
+secret-redaction path as the merged list. A provider that is saved but whose
+record could not be read (the model inventory names it under `failures`) answers
+503 with the reason, never 404: 404 is reserved for an id nothing saved holds,
+so a client may treat it as proof the connection is gone and may not treat a 503
+that way.
 
 ### Save a Connection
 
@@ -3659,6 +3663,67 @@ not persisted as operator choices. For an Agent App, the service resolves an
 existing engine identity and saves supported overrides; posting an arbitrary
 kind/name does not invent a new engine adapter.
 
+A command-backed (ACP) engine connection the person added is not saved here.
+Its name, `enabled` switch and default model (`config.defaultModel`) are saved
+together, in one request, with `PUT /acp/connections/:id`, whose body takes
+`name`, `enabled` and `config: { defaultModel }` beside the connection's own
+fields. A PUT to `/api/connections/:id` for such a connection, registered or
+not, is refused with 400 and `code: "use_engine_route"` before anything is
+read for writing, so `app.json` and the registry keep their exact bytes, and
+nothing is registered. The ACP route writes the settings it was sent as a merge
+of only that connection's `config` keys into the stored settings, under the
+settings file's own mutation authority, so a commit a peer made since the
+request began is never overwritten; it writes nothing when the merge changes
+nothing. The default model is read back on `GET /api/connections/:id` as
+`config.defaultModel`. These settings live under the connection's own key in
+the stored settings (its id, or `acp-connection:acp` for a connection that is
+itself called `acp`), never under the global ACP adapter's `acp` entry, so
+saving a connection can never turn every ACP engine off. A default model an
+earlier version saved for a connection called `acp` under the global entry is
+still read as that connection's model until the connection has its own key. The
+first save through this route that changes anything, including a rename alone,
+moves the model: it is written to the new key and removed from the global
+entry's `config.defaultModel` in the same locked write, so no copy remains. Every
+later save through this route that changes anything, a rename or a settings-only
+save included, removes a model left on the global entry the same way, even when
+the connection already has its own key: the own value stays as it is, and the
+leftover one cannot return if a config write later removes the own key. The
+global entry keeps its `enabled` switch and every other field. No empty placeholder
+entry is kept for the connection: a key left with no settings is removed, so a
+cleared model stays cleared, including after a `PUT /api/config/app` that sends
+the settings map back as it was read, and a connection added later under the
+same ID starts with none. If the `acp.json` write then fails, both the new key
+and the global model go back as they were, and a peer's commit to any other key
+stands.
+
+What the ACP route does beyond the settings depends on what the request changes:
+
+- A request that changes only `config.defaultModel` writes settings alone. It
+  never rewrites `acp.json`, never connects the engine and never registers it,
+  whether or not the connection is registered, and a record on disk that the
+  loader accepts (an empty `cwd` or `icon`) stays byte for byte as it was. If
+  the settings write fails, the answer is 500 with nothing changed.
+- A request that also changes the connection's own record (`name`, `enabled`,
+  `command`, `args`, `cwd`, `icon` or `provideToolServers`) saves `acp.json`,
+  reconnects the engine and, once it connects, can register it, as
+  [#5833](https://github.com/kontourai/station/issues/5833) describes. Only the
+  fields the request sent are normalized (an empty `cwd` or `icon` the request
+  sent means none, or the default icon); the rest of the record is kept as it
+  is stored. The settings are written first; if the `acp.json` write then
+  fails, the settings write is taken back (only this connection's keys, so a
+  peer's commit stands) and the answer is 500, so a failed save leaves no model
+  committed.
+
+Registering a connection is otherwise a separate act: the ACP route's
+reconnect.
+
+For a native engine, a PUT whose identity cannot be registered (the retired
+`default` id, an Agent that owns the id, a registry conflict) is refused with
+400 before anything is written. The settings are written before the engine is
+registered, so an engine saved as turned off is never registered on its default
+(on) settings: a settings write that fails registers nothing, and a registration
+that is still refused at write time puts the settings back.
+
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
 `configurationActivation`, as with Agent writes. The returned definition is
@@ -3673,6 +3738,109 @@ the address. The `/api/providers` writes (used by the `create_provider`
 control tool) apply the same rule. A POST whose `id`
 names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
+
+A save that fails says whether it wrote anything. Every refusal made before the
+write begins (schema validation, an unreadable or oversized body, an address
+that needs the key entered again, a duplicate `id`, a namespace or managed-policy
+refusal, a model the person must choose) is a 4xx whose body carries
+`persisted: false`: the stored settings are exactly as they were. The same holds
+on `/api/providers`. A status alone never says so, and a client must not infer
+it from one. An error after the write began (the write itself, the quota
+snapshot, reloading the saved row) is a 500 with
+`code: "connection_save_outcome_unknown"` and no `persisted` field: the record
+may be saved, so a client reads the saved list again before it says anything was
+or was not saved. It is never a 4xx.
+
+A delete (`DELETE /api/connections/:id` and `DELETE /api/providers/:id`) follows
+the same rule. A refusal before anything was removed (an unknown id, a provider
+the legacy route cannot find) is a 4xx whose body carries `persisted: false`: that
+request removed nothing, which says nothing about whether the id exists (an
+unknown id is such a refusal). An error once the delete began (the removal itself,
+the quota snapshot, the legacy route's post-delete fingerprint read) is a 500 with
+`code: "connection_delete_outcome_unknown"` and no `persisted` field: the
+connection may already be gone, so a client reads it by its id
+(`GET /api/connections/:id`: 404 is gone, 200 is still there) before it says
+anything. A model inventory that leaves the id out is not proof, because a partial
+read lists only the rows it could read. It is never a 400.
+
+The settings that hold an API key stay bound to the address they were saved
+for. A PUT that carries the page's `apiKeyConfigured` marker (rather than a new
+key) and changes the provider's `config.baseUrl`, or its `type`, is refused with
+400 and nothing is stored: enter the key again to use it at the new address. The
+scheme and host are compared without regard to case (and a default port or a
+trailing slash does not count as a change), but the path and query are
+case-sensitive, so a path that differs only in case is another address. The
+same holds on `PUT /api/providers/:id`.
+
+### Check a Provider Before Saving
+
+```http
+POST /api/connections/check
+```
+
+Checks a provider that is not saved yet, or a saved one with a key the person
+has not kept, and answers what the check saw. Nothing is saved or recorded: no
+connection, no check receipt. The caller keeps the settings with the create or
+update route after a `passed` answer, so a refused key never replaces a saved
+one and a refused new provider is never created.
+
+The body is a connection as the create route takes it (`kind: "model"`). The
+check uses only the key in the body: a saved provider's stored key is never
+read here, and an `apiKeyConfigured` marker is dropped. A saved provider is
+re-checked with `POST /api/connections/:id/test`, which reads its stored
+address too.
+
+The route sends the key it is given to the address it is given, so it is the
+operator's alone: the Station operator in person, as for the engine installer
+routes. An agent, an automation, Station's internal caller and a paired device
+that is not the operator's own are refused with 403 and `code: "operator_only"`.
+The pairing-scope floor stays `orchestration:operate`.
+
+The address is held to a destination policy. Link-local IPv4 and IPv6
+addresses and cloud metadata hosts are refused with 400 before any request is
+made. Loopback and private LAN addresses are allowed,
+because a local or LAN Ollama and a self-hosted gateway are real providers. A
+redirect is never followed; the check reports it as the provider's address
+moving.
+
+The `reason` is always one of a fixed set of sentences, chosen by the kind of the
+failure and never text taken from it: an HTTP status class (the key refused,
+requests limited, a problem on the provider's side, no model list route, a named
+model not found), a network failure named by its error code (the address not
+found, the connection refused or lost, no answer in time, the secure connection
+not set up), a reply Station could not read, a refused destination, or a generic
+"Check the address and the key, then try again." for a failure that names none
+of those. A sentence says what happened and one next step, and never carries an
+HTTP status code. A transport error's host, path or token,
+and a provider's own error text, are never part of the answer; they stay in the
+server log, redacted.
+
+The `200` answer is `{success: true, data}` with `status` (`passed`, `failed`,
+`unreachable` or `catalog-unavailable`), a `reason`, `checkedAt`, the
+first 50 `models` (each `id` and `name` at most 120 characters), `modelCount`,
+and `testMessage` (`sent`, `failed` or `not-sent`). A catalogue entry that
+carries the submitted key is dropped, and is not counted; the
+saved record, the create and update responses, a re-read, the inventory and
+`GET /api/providers/:id/models` drop it the same way. A key of 8 characters or
+more drops any entry that contains it. A shorter key (a local server's
+placeholder such as `x` or `none`) drops only an entry that equals it or holds it
+as a whole token, delimited by `-`, `_`, `/`, `.`, `:` or whitespace, so that
+one letter cannot empty a working catalogue. The status is decided after that
+filter. When the provider listed models and every one of them repeated the key,
+the answer is `catalog-unavailable` with `modelListHidden: true`, an empty
+`models` list and a `reason` saying Station hid the list; it is not `passed`
+and not the provider's empty catalogue. Naming a `defaultModel` sends the test
+message as for any provider, and a model that answers is a pass. The saved
+connection's own check receipt says the same thing after discovery.
+When the provider lists no models and the body names a `defaultModel`, one short
+test message is sent to it, which the provider may charge for. The message
+passes only when the model's answer has text in it: a test message that times
+out, is cut off, or finishes with no text is `unreachable`, never `passed` and
+never a request to add the model that was named. With no `defaultModel` the
+answer is `catalog-unavailable` and asks for one. The check stops when the caller disconnects, and
+after 30 seconds. An unexpected failure answers 500 with a generic message and
+nothing of its cause. A host without the route answers 404; the SDK reports it
+as `ConnectionCheckUnsupportedError`.
 
 ### Delete or Reset a Connection
 
@@ -6856,6 +7024,45 @@ absence. The broad top-level `ready` is an OR of detected or
 configured paths; it is not proof that the user's chosen Agent/model can finish
 a chat turn. Use the more specific readiness and model evidence.
 
+The status read never asks for a new discovery: it answers from the one the host
+keeps for up to 60 seconds, and starts a refresh only when that one is stale.
+It takes no query parameter that changes this, so a read-only device cannot make
+the host scan again by asking. A caller that has just changed what discovery
+would find (an installer ran) asks `POST /acp/registry/recheck`, which runs
+under `orchestration:operate`, reads the `PATH` again on every call (the ten-second
+minimum between captures does not apply to it), and reports what its own look saw.
+The look's two-second budget also ends its Ollama request, so a later look never
+starts one beside a running one. A check that arrives while another runs waits for
+it and then reads the `PATH` and looks for itself, so it is never answered from an
+earlier check's sample. A check waits its turn for at most the look's two-second
+budget and then works for at most that long before its look; one that runs out
+answers `detection: { status: 'unobserved', reason: 'timed_out' }` with an empty
+`data` list and releases its turn, even when a read it was waiting on is stuck.
+The saved engine configuration is read by one check at a time: a check that
+arrives while that read is still pending waits on it and never starts another, so
+repeated retries against a stalled disk leave one read pending. A check that stops
+waiting (its deadline passed or its caller left) holds nothing on the read. The
+read has a lifetime of its own, four times the check's two-second budget: a check
+that arrives after that, while the read is still pending, retires it and starts a
+fresh one, so a read that never settles does not end the recheck for the life of
+the process. Retiring aborts the read's signal, which reaches the home-schema wait,
+the configuration file read and the registry lookup. At most two retired reads may
+stay unsettled; with two outstanding, a check past the ceiling starts no new read
+and answers `detection: { status: 'unobserved', reason: 'failed', cause:
+'settings_unreadable' }` with an empty `data` list. A reader that does not know
+`cause` treats the reply as an ordinary `failed`; Home says Station couldn’t read
+its engine settings and to restart Station if this keeps happening. A retired read
+that settles makes room for the next check. A check whose
+configuration cannot be read (a malformed or unreadable file) answers `reason:
+'failed'`, not `timed_out`; `timed_out` means the deadline passed. A request
+whose caller has gone while it is still queued never reads the `PATH` or
+looks. When the `PATH` cannot be read again (the read fails or comes back empty or
+with no folder in it, or on Windows the machine `Path` is blank or only one of the
+machine and user `Path` could be read; a user `Path` that is simply not set is a
+real read) the reply carries
+`detection: { status: 'unobserved', reason: 'failed' }` rather than a look taken
+against the `PATH` Station held before the install or against half of the new one.
+
 Catalogue engines with no connection also appear in `externalEngines`, never
 ready: one whose command was found reads `reason: 'not_connected'` and carries
 its `registryEntryId`; one whose command was not found reads
@@ -7929,7 +8136,11 @@ for the selected profile. Omit the reference for the connection's default
 account, even if a saved profile is active. The route requires `access:manage`.
 It returns quota windows reported by the selected account's Codex or Muse
 engine. When no official quota windows are available, it returns
-`status: unknown` with a reason and timestamp.
+`status: unknown` with a reason and timestamp. A connection that is turned off is
+not asked at all, whatever receipt the account holds: the answer is `status: unknown`
+with the reason "Station reads this once the engine is turned on.", and neither the
+provider's endpoint nor the stored credential is touched. The credential-usage read
+follows the same rule.
 The optional `history` contains bounded hourly observations for the selected
 profile. Its `status: unavailable` reports a persistence failure.
 
@@ -8279,6 +8490,7 @@ exact method/path pairs:
 
 - `GET /api/pairing/devices`
 - `POST /api/pairing/devices/:deviceId/scope` with `{ scope: string[], expectedScope?: string, resetFullAccess?: boolean }`
+- `POST /api/pairing/devices/:deviceId/name` with `{ name: string }`: renames a live device. The name is 1 to 64 characters with no control or invisible formatting characters; a name another live device or open request holds is 409 `device_name_taken`. It changes the label only, never access or connections. An operator session confirms it with a passkey (a 202 `step_up_required` answer; nothing changes until the passkey check commits it), as it does a scope change. A caller admitted only by an explicit `access:devices` grant, the host browser session or an owner device may rename an ordinary device record and nothing else: never a delegation, the operator's own credentials (the host-issued browser or the desktop's local grant) or its own record (403).
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record` (already revoked only)
 
@@ -8320,6 +8532,26 @@ live device: its granted `scope` capped by its person's group, equal to `scope`
 for a device tied to no person. See the
 [threat model](../security/remote-access-threat-model.md#scope-model)
 for what each group allows.
+
+Each device in that list also carries `viewerCanRename`: whether the reader of
+the list could rename that device through `POST /api/pairing/devices/:deviceId/name`,
+by the route's own rules. The operator and an operator passkey session may name
+any live device. A device holding `access:devices`, a host-issued browser or an
+owner device may name an ordinary device only, and never its own record, a
+delegation, a host-issued browser or the desktop's local grant. The name is the
+caller's to choose, so a taken or malformed one is refused on its own.
+A Station that predates the field omits it: read that as `false`.
+
+Every response, list and approval that names a device gives its name exactly as
+the Station stores it. A browser an earlier release paired through a sign-in
+link may still be stored as `Station local UI` or `Station local UI (n)`; it
+is listed under that name until someone renames it. The SDK's list query
+returns the stored `name`, and exact-name selection is a CLI feature: the CLI
+selects the device by that same name. Starting the Station keeps every stored
+name unchanged. It can still clean obsolete fields out of the registry, so the
+file may be rewritten at startup without any name changing. A new browser is named at
+issuance from its system and browser (for example `Windows · Chrome`), and any
+name a person types is accepted or refused by the rules above alone.
 
 ## Personal access tokens
 
@@ -8421,7 +8653,7 @@ canonical HTTPS origins, or an empty list when no mapping can be established.
 The daemon resolver checks this node's own Serve configuration against the
 Station API/UI-proxy port. This is configuration evidence, not phone reachability
 or approval; it does not enumerate other tailnet nodes, use allowed origins as
-mapping evidence or change Tailscale settings. The **Pair phone** panel lists the
+mapping evidence or change Tailscale settings. The **Connect a device** step lists the
 HTTPS routes below and these Serve origins, and opens a pre-approved code on the
 first one. A pairing code carries a secret and the phone's decoder accepts only
 HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,
@@ -8494,7 +8726,10 @@ orchestration:operate terminal:operate` (Standard), plus optionally
 `invalid_request`. Omitted, the request still receives the historical default
 grant, `access:manage` included. Its 202 response carries `operatorCli`, the
 operator CLI command on this host (`npx @kontourai/station-cli@nightly` on a
-nightly build, otherwise `npx @kontourai/station-cli@latest`).
+nightly build, otherwise `npx @kontourai/station-cli@latest`), and `deviceName`,
+the name the request was accepted under. That differs from the requested name
+when it was taken (`Browser (2)`), and it is the name the approver sees. A
+Station that predates the field omits it.
 
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only
@@ -8506,8 +8741,19 @@ followed by per-action review; an `access:approve` Device or
 an unauthenticated approval is refused with 403
 `{ "error": "approval_requires_operator", "operatorCli": "…" }` and may approve
 the rest with them left out. Every such 403 carries `operatorCli`. A device
-pairing **Needs attention** item carries `requestedScope` for an ordinary,
-non-account-bound device request.
+pairing **Needs attention** item carries `requestKind` (`device` or
+`delegation`) for a non-account-bound request, to a reader who can decide it,
+and the scope in one of two fields: `requestedScope` for an ordinary device
+request, which a client may let the approver trim, and `delegationScope` for a
+delegation, which is approved as asked and only described. A delegation never
+carries `requestedScope`, so a client built before `delegationScope` offers no
+list to edit that `confirm` would refuse. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
+the two calls that reader could make with these routes' own caller and kind
+rules: a host-issued browser or owner device is refused a delegation in both
+directions, and a device holding only `access:approve` is refused a request
+that keeps `coding:exec` or `approval:full-access`. `viewerCanDecide` is true
+when either is. A reader who can do neither is told one is waiting, not whose or
+what.
 
 A live operator passkey session approving an ordinary Device request receives
 202 `step_up_required` and a transaction review URL. No pairing approval is
@@ -8579,6 +8825,7 @@ Each of these requests with a live operator session returns
 `202 { status: 'step_up_required', transaction: { id, reviewUrl, expiresAt } }`:
 
 - `POST /api/pairing/devices/:deviceId/scope`
+- `POST /api/pairing/devices/:deviceId/name`
 - `POST /api/pairing/requests/:requestId/account-consent`
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record`

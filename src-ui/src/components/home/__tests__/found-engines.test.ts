@@ -321,7 +321,26 @@ describe('foundEnginesLede', () => {
     );
   });
 
-  test('with nothing able to run and no Add row, the lede does not promise one', () => {
+  test('with an engine already added but off, and another to add, the lede says to turn one on too', () => {
+    const rows = buildFoundEngines({
+      connections: [
+        connection({
+          id: 'codex',
+          name: 'Codex',
+          enabled: false,
+          status: 'disabled' as never,
+          prerequisites: [prerequisite('codex-cli', 'installed')],
+        }),
+      ],
+      detected: [detected({ name: 'Kiro CLI', registryEntryId: 'kiro' })],
+    });
+    expect(rows.map((row) => row.step)).toEqual(['off', 'add']);
+    expect(foundEnginesLede(rows, 'Studio Mac')).toBe(
+      'Station found two coding engines on Studio Mac. Turn one on or add one to start.',
+    );
+  });
+
+  test('with every engine off and no Add row, the lede says to turn one on, not that nothing can run', () => {
     const off = buildFoundEngines({
       connections: [
         connection({
@@ -336,11 +355,11 @@ describe('foundEnginesLede', () => {
     });
     expect(off.map((row) => row.step)).toEqual(['off']);
     expect(foundEnginesLede(off, 'Studio Mac')).toBe(
-      "Station found one coding engine on Studio Mac. It can't run chats yet.",
+      'Station found one coding engine on Studio Mac. Turn it on to start.',
     );
   });
 
-  test('with two or more engines and nothing able to run, the lede keeps "None of them"', () => {
+  test('with two engines all off, the lede says to turn one on', () => {
     const offPair = buildFoundEngines({
       connections: ['codex', 'claude'].map((id) =>
         connection({
@@ -354,6 +373,31 @@ describe('foundEnginesLede', () => {
       detected: [],
     });
     expect(foundEnginesLede(offPair, 'Studio Mac')).toBe(
+      'Station found two coding engines on Studio Mac. Turn one on to start.',
+    );
+  });
+
+  test('with one engine off and one failing, nothing is promised that turning on would fix', () => {
+    const rows = buildFoundEngines({
+      connections: [
+        connection({
+          id: 'codex',
+          name: 'Codex',
+          enabled: false,
+          status: 'disabled' as never,
+          prerequisites: [prerequisite('codex-cli', 'installed')],
+        }),
+        connection({
+          id: 'claude',
+          name: 'Claude Code',
+          status: 'error' as never,
+          prerequisites: [prerequisite('claude-cli', 'installed')],
+        }),
+      ],
+      detected: [],
+    });
+    expect(rows.map((row) => row.step).sort()).toEqual(['off', 'other']);
+    expect(foundEnginesLede(rows, 'Studio Mac')).toBe(
       'Station found two coding engines on Studio Mac. None of them can run chats yet.',
     );
   });

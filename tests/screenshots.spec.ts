@@ -28,6 +28,7 @@ import {
 } from './helpers/connection-fixtures';
 import { routeCoreUpdateCheck } from './helpers/core-update-route';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   type AppErrorObservation,
@@ -83,6 +84,10 @@ import {
 } from './helpers/room-gallery-fixtures';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { runScreenshotCaptureSequence } from './helpers/screenshot-capture-sequence';
+import {
+  openStationDetailsDialog,
+  openStationsDialog,
+} from './helpers/station-chrome';
 
 /**
  * Build gallery — an at-a-glance contact sheet of what the current build looks
@@ -245,6 +250,14 @@ async function fulfillGallerySystemStatus(route: Route): Promise<void> {
       devicePresentation: {
         ...status.devicePresentation,
         hostName: 'Gallery host',
+        // The name a Station reports for itself is what the chip, the Station
+        // page and the Connect dialog show, ahead of the label this browser
+        // saved for the entry (`useActiveStationName`: `stationName` is the
+        // operator's saved name, else `hostName`). Left alone it is the runner
+        // container's own hostname, which differs on every run. Pin it to the
+        // seeded connection's name so the saved label and the reported name
+        // are one name, as they are for a real saved Station.
+        stationName: GALLERY_CONNECTION_NAME,
       },
     },
   });
@@ -305,14 +318,12 @@ async function assertGalleryConnectionChrome(page: Page): Promise<void> {
   await expect(chip).toHaveClass(/app-toolbar__conn--compact/);
   // The accessible name contains the visible saved name (WCAG 2.5.3).
   const visible = GALLERY_CONNECTION_NAME;
-  const named = `Choose Station — Connected · ${visible}`;
+  const named = `${visible}, Station menu`;
   await expect(chip).toHaveAttribute('aria-label', named);
   await expect(chip).toHaveAttribute('title', named);
   await expect(chip.locator('.app-toolbar__conn-label')).toHaveText(visible);
-  // Compact still means the separate state and name spans do not render; the
-  // single short label replaces them.
+  // A connected Station shows no state word: the dot, the name, a chevron.
   await expect(chip.locator('.app-toolbar__conn-state')).toHaveCount(0);
-  await expect(chip.locator('.app-toolbar__conn-name')).toHaveCount(0);
   // The gallery is a browser E2E instance, never a supervised desktop
   // sidecar — and a sidecar's "App only" is news, so it would have kept the
   // full chip. Pinning its absence is also the premise for the compact form.
@@ -340,6 +351,20 @@ function newProjectOverlay(page: Page) {
  * screen that's actually fine a moment later. */
 async function assertNoStrayProjectModal(page: Page, timeoutMs = 10_000) {
   await expect(newProjectOverlay(page)).toHaveCount(0, { timeout: timeoutMs });
+}
+
+/**
+ * First-run Home for the gallery's Station (`first-run-05`): the shared
+ * engine-choice contract (`assertFirstRunEngineChoice`), plus what a fresh
+ * gallery home adds. It has no other Station to run on, and first-run Home
+ * leaves the "Runs on" row out when nothing else can be chosen
+ * (`hideLocation`): neither the plain text naming this Station nor a control
+ * to open it.
+ */
+async function assertGalleryEngineChoice(page: Page): Promise<void> {
+  await assertFirstRunEngineChoice(page);
+  await expect(page.getByText(/^Runs on /)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */
@@ -792,8 +817,8 @@ async function _fulfillSessionsFilteredEmptyFixture(
 
 /**
  * Stages the first-run Home for the mobile-onboarding-setup screen: a Station
- * with no projects and no engine Station found, so Home shows its first
- * conversation and the two plain links. The ambient answers on this suite's
+ * with no projects and no engine Station found, so Home leads with the engine
+ * choice (`first-run-05`) and its two plain links. The ambient answers on this suite's
  * real host would not (a real dev machine has projects and engines), so the
  * system status, the project list and the engine connections are pinned for
  * this one screen.
@@ -2692,68 +2717,29 @@ function inventoryDrilldownScreens(): Screen[] {
 }
 
 /**
- * The Station switcher with a desktop's worth of saved Stations: the active
- * one, two that answer and two whose connections are refused, at 390 and 1440
- * in both themes, plus the inline forget confirmation. Every extra Station is
- * routed here. The switcher calls a Station Online only when its public
- * handshake answers as a Station, so the two that answer serve the gallery's
- * handshake on that path; an empty 200 there reads as "Not confirmed".
- * (Playwright adds the CORS headers a cross-origin read needs to a fulfilled
- * response that has none.) Extra profiles join the gallery's own seed only on
- * this screen's URL, and only once, since init scripts outlive the screen.
+ * The Station menu with a desktop's worth of saved Stations: the active one,
+ * two that answer and two whose connections are refused, at 390 and 1440 in
+ * both themes. Every extra Station is routed here. The menu calls a Station
+ * Online only when its public handshake answers as a Station, so the two that
+ * answer serve the gallery's handshake on that path; an empty 200 there reads
+ * as "Needs access". (Playwright adds the CORS headers a cross-origin read
+ * needs to a fulfilled response that has none.) Extra profiles join the
+ * gallery's own seed only on this screen's URL, and only once, since init
+ * scripts outlive the screen.
  */
 function stationSwitcherScreens(): Screen[] {
   const online = 'https://online.gallery.test';
   const offline = 'https://offline.gallery.test';
   const shots = [DESKTOP, MOBILE].flatMap((viewport) =>
-    (['dark', 'light'] as const).map((theme) => ({
-      viewport,
-      theme,
-      armed: false,
-      forgotten: undefined as 'keyboard' | 'pointer' | undefined,
-      extra: false,
-    })),
+    (['dark', 'light'] as const).map((theme) => ({ viewport, theme })),
   );
-  shots.push({
-    viewport: DESKTOP,
-    theme: 'dark',
-    armed: true,
-    forgotten: undefined,
-    extra: false,
-  });
-  // Forgetting a Station never closes the menu: from exactly five Stations
-  // the filter field unmounts with focus on it; from six it stays. One
-  // screen each for the keyboard, the pointer and the six-Station case.
-  shots.push(
-    {
-      viewport: DESKTOP,
-      theme: 'dark',
-      armed: true,
-      forgotten: 'keyboard',
-      extra: false,
-    },
-    {
-      viewport: MOBILE,
-      theme: 'dark',
-      armed: true,
-      forgotten: 'pointer',
-      extra: false,
-    },
-    {
-      viewport: DESKTOP,
-      theme: 'dark',
-      armed: true,
-      forgotten: 'keyboard',
-      extra: true,
-    },
-  );
-  return shots.map(({ viewport, theme, armed, forgotten, extra }): Screen => {
+  return shots.map(({ viewport, theme }): Screen => {
     const device = viewport === MOBILE ? 'mobile' : 'desktop';
-    const name = `station-switcher${armed ? '-forget' : ''}${forgotten ? `-after-${forgotten}${extra ? '-six' : ''}` : ''}-${theme}-${device}`;
+    const name = `station-switcher-${theme}-${device}`;
     let cleanups: (() => Promise<void>)[] = [];
     return {
       name,
-      title: `Station switcher${armed ? ' — forget' : ''}${forgotten ? ` — after forgetting by ${forgotten}${extra ? ' from six' : ' from five'}` : ''}, ${theme} (${device})`,
+      title: `Station menu, ${theme} (${device})`,
       path: '/?gallery=station-switcher',
       viewport,
       beforeGoto: async (page) => {
@@ -2811,9 +2797,6 @@ function stationSwitcherScreens(): Screen[] {
               ['media', 'Media server', online],
               ['laptop', 'Laptop', offline],
               ['dev', 'Old dev instance', `${offline}/dev`],
-              ...(extra
-                ? ([['spare', 'Spare box', `${online}/spare`]] as const)
-                : []),
             ],
           },
         );
@@ -2828,61 +2811,29 @@ function stationSwitcherScreens(): Screen[] {
         await expect(
           page.getByRole('searchbox', { name: 'Find a Station' }),
         ).toBeFocused();
+        // One state word per row, no health sentence, and no Forget: that
+        // moved to the Station page.
         await expect(
-          menu.getByRole('menuitemradio', { name: 'Media server — Online' }),
+          menu.getByRole('menuitem', { name: 'Media server, Online' }),
         ).toBeVisible();
         await expect(
-          menu.getByRole('menuitem', { name: 'Forget 2 unreachable' }),
+          menu.getByRole('menuitem', { name: 'Laptop, Unreachable' }),
         ).toBeVisible();
-        // A Station that would fail if chosen is drawn greyed out. Its row is
-        // `aria-disabled`, not `disabled`, so the shared disabled-row style
-        // does not reach it and only its own rule keeps it apart from a row
-        // that can be chosen.
+        await expect(
+          menu.getByRole('menuitem', { name: /^Forget/ }),
+        ).toHaveCount(0);
+        await expect(
+          menu.getByRole('menuitem', { name: 'Manage Station' }),
+        ).toBeVisible();
+        // A Station that would fail if chosen is drawn greyed out, apart from
+        // a row that can be chosen.
         const rowColour = (name: RegExp) =>
           menu
-            .getByRole('menuitemradio', { name })
+            .getByRole('menuitem', { name })
             .evaluate((row) => getComputedStyle(row).color);
-        expect(await rowColour(/^Laptop — Unreachable/)).not.toBe(
-          await rowColour(/^Media server — Online/),
+        expect(await rowColour(/^Laptop, Unreachable/)).not.toBe(
+          await rowColour(/^Media server, Online/),
         );
-        if (armed) {
-          await menu
-            .getByRole('menuitemradio', { name: /^Old dev instance/ })
-            .press('Delete');
-          const confirm = menu.getByRole('menuitem', {
-            name: 'Forget Old dev instance',
-          });
-          await expect(confirm).toBeFocused();
-          if (forgotten) {
-            if (forgotten === 'keyboard') await confirm.press('Enter');
-            else await confirm.click();
-            await expect(
-              menu.getByRole('menuitemradio', { name: /^Old dev instance/ }),
-            ).toHaveCount(0);
-            // The menu stays open and focus sits on a visible item inside it,
-            // not on a removed element or <body>. Asserted after a settle
-            // tick: a menu that closes on focus loss does so asynchronously.
-            await page.waitForTimeout(300);
-            await expect(menu).toBeVisible();
-            const focus = await page.evaluate(() => {
-              const active = document.activeElement;
-              const box = active?.getBoundingClientRect();
-              return {
-                inMenu: Boolean(
-                  active?.closest('.app-toolbar__station-switcher'),
-                ),
-                visible: Boolean(box && box.width > 0 && box.height > 0),
-              };
-            });
-            expect(focus.inMenu).toBe(true);
-            expect(focus.visible).toBe(true);
-            expect(
-              await page
-                .getByRole('searchbox', { name: 'Find a Station' })
-                .count(),
-            ).toBe(extra ? 1 : 0);
-          }
-        }
       },
       cleanup: async () => {
         for (const cleanup of cleanups.splice(0)) await cleanup();
@@ -6982,10 +6933,7 @@ const SCREENS: Screen[] = [
           },
         );
         try {
-          await page.getByTestId('app-toolbar-connection').click();
-          await page
-            .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-            .click();
+          await openStationsDialog(page);
           const dialog = page.getByRole('dialog');
           await dialog
             .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -7052,10 +7000,7 @@ const SCREENS: Screen[] = [
             }),
         );
         try {
-          await page.getByTestId('app-toolbar-connection').click();
-          await page
-            .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-            .click();
+          await openStationsDialog(page);
           const dialog = page.getByRole('dialog');
           await dialog
             .getByRole('button', {
@@ -7093,26 +7038,15 @@ const SCREENS: Screen[] = [
     viewport: DESKTOP,
     afterGoto: async (page) => {
       await assertNoStrayProjectModal(page);
+      // The gallery's Station has no engine, so Home is the first-run choice
+      // (`first-run-05`), not the composed Home an installed engine gives.
+      // Both reads that decide it (the connections and the status) answer
+      // after the page first paints, so give them the budget the staged
+      // first-run screen has.
       await expect(
-        page.getByRole('heading', { name: 'Start your first conversation' }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: "What's next?" }),
-      ).toHaveCount(0);
-      // A fresh gallery home has no other Station to run on, and first-run
-      // Home leaves the "Runs on" row out when nothing else can be chosen
-      // (`hideLocation`): neither the plain text naming this Station nor a
-      // control to open it.
-      await expect(page.getByText(/^Runs on /)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(
-        0,
-      );
-      // What first-run Home offers instead: the plain ways on, under the composer.
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Next steps' })
-          .getByRole('button', { name: 'Add a project', exact: true }),
-      ).toBeVisible();
+        page.getByRole('heading', { name: 'Pick what will do the work' }),
+      ).toBeVisible({ timeout: 15_000 });
+      await assertGalleryEngineChoice(page);
     },
   },
   { name: 'agents', title: 'Agents', path: '/agents', viewport: DESKTOP },
@@ -7301,19 +7235,30 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
     afterGoto: async (page) => {
       await assertNoStrayProjectModal(page);
+      // The gallery's Station has no engine, so first-run Home is the engine
+      // choice (`first-run-05`); its heading is the page's h1.
+      await expect(
+        page.getByRole('heading', { name: 'Pick what will do the work' }),
+      ).toBeVisible({ timeout: 15_000 });
+      await assertGalleryEngineChoice(page);
       // Exercise the two-line heading seen with the hosted runner's fonts.
       const style = await page.addStyleTag({
-        content: '.home-view__welcome h1 { max-width: 250px !important; }',
+        content: '.engine-choice__heading { max-width: 250px !important; }',
       });
       try {
-        const heading = page.locator('.home-view__welcome h1');
-        // First-run Home's last control under the composer is its row of
-        // plain ways on ("Connect something else"); it replaced the action cards.
+        const heading = page.locator('.engine-choice__heading');
+        // The choice and the composer make this Home taller than a phone, so
+        // its last control is below the fold: scroll the row of plain ways on
+        // ("Check again", "See every engine") to the end of its scroller and
+        // prove it stops above the collapsed chat dock rather than under it.
         const nextSteps = page.getByRole('navigation', { name: 'Next steps' });
         const dock = page.locator('.chat-dock.is-collapsed');
         await expect(heading).toBeVisible();
         await expect(nextSteps).toBeVisible();
         await expect(dock).toBeVisible();
+        await nextSteps.evaluate((element) =>
+          element.scrollIntoView({ block: 'end' }),
+        );
         const headingBox = await heading.boundingBox();
         const nextStepsBox = await nextSteps.boundingBox();
         const dockBox = await dock.boundingBox();
@@ -7324,6 +7269,16 @@ const SCREENS: Screen[] = [
       } finally {
         await style.evaluate((element) => {
           element.parentNode?.removeChild(element);
+        });
+        // The capture is of the top of Home, not of where the dock check
+        // scrolled to: put every scroller above the heading back at its start.
+        await page.locator('.engine-choice__heading').evaluate((element) => {
+          for (
+            let node: Element | null = element;
+            node;
+            node = node.parentElement
+          )
+            node.scrollTop = 0;
         });
       }
     },
@@ -7818,10 +7773,7 @@ const SCREENS: Screen[] = [
       },
       afterGoto: async (page) => {
         try {
-          await page.getByTestId('app-toolbar-connection').click();
-          await page
-            .getByRole('menuitem', { name: /^Station details/ })
-            .click();
+          await openStationDetailsDialog(page);
           const details = page.getByRole('dialog', {
             name: 'Station details',
             exact: true,
@@ -8713,13 +8665,13 @@ const SCREENS: Screen[] = [
         try {
           await waitSettled();
           await assertNoStrayProjectModal(page);
+          // No engine Station found: first-run Home is the engine choice
+          // (`first-run-05`), with the composer waiting below it.
           await expect(
-            page.getByRole('heading', {
-              name: 'Start your first conversation',
-            }),
+            page.getByRole('heading', { name: 'Pick what will do the work' }),
           ).toBeVisible({ timeout: 15_000 });
           await expect(page.getByTestId('home-found-engines')).toBeVisible();
-          await expect(page.getByRole('dialog')).toHaveCount(0);
+          await assertGalleryEngineChoice(page);
         } finally {
           // See `withRoute`'s doc comment: the routes registered in
           // `beforeGoto` must be unregistered here or the staged Station

@@ -25,7 +25,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import type { CoreUpdateCheck } from '../views/settings/CoreUpdateCheck';
 import {
@@ -39,6 +39,9 @@ import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
+vi.mock('../views/settings/DeviceHostsPanel', () => ({
+  DeviceHostsPanel: () => null,
+}));
 vi.mock('@kontourai/station-connect', () => ({
   QRDisplay: () => <div />,
   useConnections: () => ({
@@ -140,38 +143,52 @@ vi.mock('@kontourai/station-sdk', async () => {
     // the route's answer to a non-operator, which is how the real query reports
     // one (no data, a forbidden error, settled).
     usePluginVisibilityQuery: () =>
-      pluginVisibilityRefused
+      pluginVisibilityStale
         ? {
-            data: undefined,
-            error: new Error('forbidden'),
+            // What the real query reports when a refresh fails after an
+            // earlier success: the last success's data stays, and the failure
+            // sits beside it. `isSuccess` is what says it no longer answers.
+            data: { principals: [] },
+            error: pluginVisibilityStale.error,
+            isSuccess: false,
             isError: true,
             isLoading: false,
             isPending: false,
+            refetch: vi.fn(),
           }
-        : pluginVisibilityFailed
+        : pluginVisibilityRefused
           ? {
-              // A settled failure that is NOT a refusal: what an operator sees
-              // when the one request (the query does not retry) hits a 5xx.
               data: undefined,
-              error: new Error('network down'),
+              error: new Error('forbidden'),
               isError: true,
               isLoading: false,
               isPending: false,
-              refetch: vi.fn(),
             }
-          : {
-              data: {
-                principals: [
-                  {
-                    id: 'human:device:paired',
-                    display: 'Paired device',
-                    revoked: false,
-                    plugins: [],
-                    operator: false,
-                  },
-                ],
+          : pluginVisibilityFailed
+            ? {
+                // A settled failure that is NOT a refusal: what an operator sees
+                // when the one request (the query does not retry) hits a 5xx.
+                data: undefined,
+                error: new Error('network down'),
+                isError: true,
+                isLoading: false,
+                isPending: false,
+                refetch: vi.fn(),
+              }
+            : {
+                isSuccess: true,
+                data: {
+                  principals: [
+                    {
+                      id: 'human:device:paired',
+                      display: 'Paired device',
+                      revoked: false,
+                      plugins: [],
+                      operator: false,
+                    },
+                  ],
+                },
               },
-            },
     usePluginsQuery: () => ({ data: [] }),
     useSetPluginVisibilityMutation: () => ({ mutate: vi.fn(), isError: false }),
     // Discriminates on the refusal, not on "any error": a failure that is not
@@ -534,7 +551,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     featureSettings: deviceFeatureSettings,
     hapticsEnabled: true,
     accentColor: null,
-    developerToolsEnabled: false,
+    developerToolsEnabled,
     // #2144 slice 6 item E: the Confirmations group (in Chat since #2182).
     confirmConversationDelete: true,
     sidebarSections: {
@@ -550,10 +567,12 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     resetDeviceSettings,
   }),
 }));
+let developerToolsEnabled = false;
 let isMobile = false;
 let isDesktop = false;
 let pluginVisibilityRefused = false;
 let pluginVisibilityFailed = false;
+let pluginVisibilityStale: { error: Error } | null = null;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile, isDesktop }),
 }));
@@ -664,6 +683,7 @@ describe('settings catalog completeness', () => {
     isDesktop = false;
     pluginVisibilityRefused = false;
     pluginVisibilityFailed = false;
+    pluginVisibilityStale = null;
     updateConfig.mockReset();
     systemStatusRead.mockClear();
     exerciseModelSelection = false;
@@ -1009,6 +1029,8 @@ describe('settings catalog completeness', () => {
       .filter((key) => operator || !OPERATOR_ONLY_SECTION_IDS.has(key))
       // Routes renders only behind the Station routes preview, off here.
       .filter((key) => key !== 'station-routes')
+      // SSH device hosts are hidden for the first release (Developer tools).
+      .filter((key) => key !== 'device-hosts')
       .map((key) => `section-${key}`);
     // The expectation itself must not be empty, or the comparison below is
     // satisfied by an empty page.
@@ -1042,7 +1064,13 @@ describe('settings catalog completeness', () => {
     );
     const expected: string[] = RESETTABLE_STATION_SETTING_KEYS.map(
       (key) => idForKey.get(key as string) as string,
-    ).filter((id) => id !== 'surface-trust' && id !== 'station-routes');
+    ).filter(
+      (id) =>
+        id !== 'surface-trust' &&
+        id !== 'station-routes' &&
+        // Hidden for the first release (Developer tools).
+        id !== 'device-helper-url',
+    );
     expect(expected.filter(Boolean)).toHaveLength(expected.length);
     const domOrder = () =>
       [...container.querySelectorAll('[data-catalog-id]')]
@@ -1793,6 +1821,69 @@ describe('settings catalog completeness', () => {
     ).toBe(true);
   });
 
+  describe('Device hosts needs the operator and Developer tools', () => {
+    const hostsSection = (container: HTMLElement) =>
+      container.querySelector('#section-device-hosts');
+    afterEach(() => {
+      developerToolsEnabled = false;
+    });
+
+    test('is mounted for an operator whose operator read answered, with Developer tools on', async () => {
+      developerToolsEnabled = true;
+      window.history.replaceState({}, '', '/settings?view=device-hosts');
+      const { container } = await renderSettings();
+      await waitFor(() => expect(hostsSection(container)).toBeTruthy());
+    });
+
+    // The page asks for this view by name, so a section that is not mounted is
+    // refused by the page's own rule, not absent because nothing selected it.
+    const mountedHosts = async () => {
+      window.history.replaceState({}, '', '/settings?view=device-hosts');
+      const { container } = await renderSettings();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      return hostsSection(container);
+    };
+
+    test('is not mounted with Developer tools off, whatever the operator read says', async () => {
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    test('is not mounted when the operator read is refused (403)', async () => {
+      developerToolsEnabled = true;
+      pluginVisibilityRefused = true;
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    test('is not mounted when the operator read failed (500); the section that owns the read keeps its Retry', async () => {
+      developerToolsEnabled = true;
+      pluginVisibilityFailed = true;
+      expect(await mountedHosts()).toBeNull();
+    });
+
+    // The same read, answered once and then refreshed into a failure in the
+    // same session: the query keeps the earlier data, so the mount has to ask
+    // whether the read succeeded, not whether it has data.
+    test.each([
+      ['refused (403)', 'forbidden'],
+      ['failed (500)', 'Server error'],
+    ])(
+      'stops being mounted when a refresh of an answered operator read is %s',
+      async (_label, message) => {
+        developerToolsEnabled = true;
+        window.history.replaceState({}, '', '/settings?view=device-hosts');
+        const { container, applyServerSnapshot } = await renderSettings();
+        await waitFor(() => expect(hostsSection(container)).toBeTruthy());
+
+        pluginVisibilityStale = { error: new Error(message) };
+        await applyServerSnapshot();
+
+        await waitFor(() => expect(hostsSection(container)).toBeNull());
+      },
+    );
+  });
+
   test('the device setup link scrolls to the row with Open device setup', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
@@ -1800,6 +1891,8 @@ describe('settings catalog completeness', () => {
       apiBase: 'http://station.test',
       authorityKey: 'device-setup',
     };
+    // Device setup is hidden for the first release unless Developer tools are on.
+    developerToolsEnabled = true;
     try {
       window.history.replaceState({}, '', DEVICE_SETUP_SETTINGS_PATH);
       const { SettingsView } = await import('../views/SettingsView');
@@ -1818,6 +1911,7 @@ describe('settings catalog completeness', () => {
       expect(window.location.search).toBe('?view=browser-devices');
     } finally {
       deviceSetupScope = null;
+      developerToolsEnabled = false;
     }
   });
 

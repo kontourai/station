@@ -5,7 +5,7 @@ import {
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { ConsoleBoardView } from '../../views/ConsoleBoardView';
 import { Button } from '../Button';
-import { StatusPill } from '../StatusPill';
+import { StatusChip } from '../StatusChip';
 import './SessionBoardLayout.css';
 
 /**
@@ -44,7 +44,7 @@ export function SessionBoardLayout({
   if (availability && !availability.hasBuilderRun) {
     return (
       <div className="session-board-layout__notice">
-        <StatusPill tone="neutral">Needs a Builder run</StatusPill>
+        <StatusChip tone="neutral">Needs a Builder run</StatusChip>
         <Button
           variant="secondary"
           size="sm"
@@ -54,7 +54,7 @@ export function SessionBoardLayout({
           Remove view
         </Button>
         {removeView.isError ? (
-          <StatusPill tone="negative">Couldn't remove it</StatusPill>
+          <StatusChip tone="negative">Couldn't remove it</StatusChip>
         ) : null}
       </div>
     );

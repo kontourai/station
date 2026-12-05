@@ -1495,6 +1495,18 @@ for (const requiredHook of [
   }
 }
 
+const enginesPage = readRequiredSource(
+  '../src-ui/src/views/engines/EnginesPage.tsx',
+);
+if (hasRawFetchCall(enginesPage)) {
+  errors.push('EnginesPage must not issue raw fetch() calls.');
+}
+if (!enginesPage.includes('useEngineConnectionsQuery')) {
+  errors.push(
+    'EnginesPage must use shared SDK hook useEngineConnectionsQuery.',
+  );
+}
+
 const providerSettingsView = readRequiredSource(
   '../src-ui/src/views/ProviderSettingsView.tsx',
 );

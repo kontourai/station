@@ -25,6 +25,7 @@ import {
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
 import { useMemo, useSyncExternalStore } from 'react';
+import { useConnectionLabel } from '../../hooks/useActiveStationName';
 import {
   buildComputerRows,
   type ComputerRowModel,
@@ -63,6 +64,8 @@ export function useComputerRows(
     () => registry.getAll(),
   );
   const { connections } = useConnections();
+  // The seeded "Default" entry reads as the Station's own name here too.
+  const connectionLabel = useConnectionLabel();
   const sshEnvironmentsQuery = useSshEnvironmentsQuery();
   const { hideEndpoint } = options;
 
@@ -71,8 +74,8 @@ export function useComputerRows(
     [sshEnvironmentsQuery.data],
   );
   const paired = useMemo(
-    () => savedConnectionsToKnownEnvironments(connections),
-    [connections],
+    () => savedConnectionsToKnownEnvironments(connections, connectionLabel),
+    [connections, connectionLabel],
   );
   const ssh = useMemo(
     () => sshEnvironmentsToKnownEnvironments(sshEnvironments),

@@ -26,6 +26,7 @@ import {
   startOllamaFixture,
 } from './helpers/ollama-fixture';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
 test.describe
@@ -441,7 +442,7 @@ test.describe
       // explicitly for both the attachment and its cross-project refusal control.
       await page.goto(`${live.ui}/projects/${projectSlug}?dock=open`);
       await expect(
-        page.getByRole('button', { name: /^Choose Station — Connected/ }),
+        page.getByRole('button', { name: STATION_CHIP_NAME }),
       ).toBeVisible({ timeout: 30_000 });
       // #3369 replaced the agent-first picker with the dock's one "New chat"
       // start surface: choose the Project and Agent on its chips, then Start.

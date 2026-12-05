@@ -221,6 +221,121 @@ describe.skipIf(!windows)('Windows folders the install lands in', () => {
       restore();
     }
   });
+
+  test('a fresh re-check reads the persisted Path again at once, so an install a moment ago is found; an ordinary recapture keeps its interval', async () => {
+    const unrelated = temp('windows-persisted-unrelated-');
+    const installed = temp('windows-persisted-installed-');
+    const { recaptureLoginShellPath } = await import('../cli-auth.js');
+    let persisted = unrelated;
+    let reads = 0;
+    const restore = setPersistedPathReaderForTest(async () => {
+      reads += 1;
+      return persisted;
+    });
+    try {
+      // The first look misses: the program is not installed yet.
+      await recaptureLoginShellPath(Date.now() + 60_000, { fresh: true });
+      expect(reads).toBe(1);
+      expect(findCliBinary('fresh-recheck-fixture')).toBeNull();
+
+      // The install lands, and the person checks again straight away.
+      writeFileSync(
+        join(installed, 'fresh-recheck-fixture.cmd'),
+        '@echo off\r\n',
+      );
+      persisted = `${unrelated};${installed}`;
+
+      await recaptureLoginShellPath();
+      expect(reads).toBe(1);
+      expect(findCliBinary('fresh-recheck-fixture')).toBeNull();
+
+      await recaptureLoginShellPath(undefined, { fresh: true });
+      expect(reads).toBe(2);
+      expect(findCliBinary('fresh-recheck-fixture')).not.toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  test('a fresh re-check whose Path read comes back empty or fails says so and keeps the Path it held, so no miss can be read from it', async () => {
+    const held = temp('windows-persisted-held-');
+    writeFileSync(join(held, 'kept-path-fixture.cmd'), '@echo off\r\n');
+    const { recaptureLoginShellPath } = await import('../cli-auth.js');
+    let answer: 'path' | 'empty' | 'throws' = 'path';
+    const restore = setPersistedPathReaderForTest(async () => {
+      if (answer === 'throws') throw new Error('registry unreadable');
+      return answer === 'empty' ? '' : held;
+    });
+    try {
+      expect(await recaptureLoginShellPath(undefined, { fresh: true })).toBe(
+        true,
+      );
+      expect(findCliBinary('kept-path-fixture')).not.toBeNull();
+
+      answer = 'empty';
+      expect(await recaptureLoginShellPath(undefined, { fresh: true })).toBe(
+        false,
+      );
+      answer = 'throws';
+      expect(await recaptureLoginShellPath(undefined, { fresh: true })).toBe(
+        false,
+      );
+      // The Path held from before still serves every other search.
+      expect(findCliBinary('kept-path-fixture')).not.toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  test('a fresh re-check asked while another read runs waits for it and reads the Path itself afterwards, so it sees an install the earlier read missed', async () => {
+    const unrelated = temp('windows-persisted-overlap-unrelated-');
+    const installed = temp('windows-persisted-overlap-installed-');
+    const { recaptureLoginShellPath } = await import('../cli-auth.js');
+    let persisted = unrelated;
+    let reads = 0;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let firstSampled: () => void = () => {};
+    const firstHasSampled = new Promise<void>((resolve) => {
+      firstSampled = resolve;
+    });
+    const restore = setPersistedPathReaderForTest(async () => {
+      reads += 1;
+      const sample = persisted;
+      if (reads === 1) {
+        // The first read has sampled the old Path and is held.
+        firstSampled();
+        await held;
+      }
+      return sample;
+    });
+    try {
+      const earlier = recaptureLoginShellPath(undefined, { fresh: true });
+      await firstHasSampled;
+
+      // The install lands, then the person checks again while the first read
+      // is still running.
+      writeFileSync(
+        join(installed, 'overlap-recheck-fixture.cmd'),
+        '@echo off\r\n',
+      );
+      persisted = `${unrelated};${installed}`;
+      const later = recaptureLoginShellPath(undefined, { fresh: true });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(reads).toBe(1);
+
+      release();
+      await earlier;
+      // The earlier read answered for the old Path only.
+      expect(await later).toBe(true);
+      expect(reads).toBe(2);
+      expect(findCliBinary('overlap-recheck-fixture')).not.toBeNull();
+    } finally {
+      restore();
+    }
+  });
 });
 
 /**

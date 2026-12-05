@@ -40,6 +40,10 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+/* A line about the links below it (a check that could not be made) sits on their axis. */
+.home-found__note {
+  text-align: center;
+}
 .home-found__state {
   display: flex;
   align-items: center;

@@ -64,18 +64,22 @@ interface RuntimeStartupContext {
     projectHomeDir: string,
   ) => Promise<FileMutationLockTemporarySweep>;
   checkBedrockCredentials?: () => Promise<boolean>;
-  checkOllamaAvailability?: () => Promise<boolean>;
+  checkOllamaAvailability?: (signal?: AbortSignal) => Promise<boolean>;
   registerSkillRegistryProvider?: (provider: any) => void;
   createDefaultSkillRegistryProvider?: () => Promise<any>;
 }
 
-export async function checkOllamaAvailability(): Promise<boolean> {
+export async function checkOllamaAvailability(
+  signal?: AbortSignal,
+): Promise<boolean> {
   try {
     // Fast-fail: an unreachable Ollama host would otherwise hang the
     // /api/system/status check (and the app's first paint) on the default
-    // fetch timeout.
+    // fetch timeout. A caller with a budget of its own (the status scan) passes
+    // its signal, so the request ends with that budget instead of outliving it.
+    const timeout = AbortSignal.timeout(2000);
     const response = await fetch(`${DEFAULT_OLLAMA_BASE_URL}/api/tags`, {
-      signal: AbortSignal.timeout(2000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     return response.ok;
   } catch {

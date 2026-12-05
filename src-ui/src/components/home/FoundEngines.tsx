@@ -7,13 +7,17 @@ import {
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
 import { Fragment, useRef, useState } from 'react';
-import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useConfig } from '../../contexts/ConfigContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import { useSystemStatus } from '../../hooks/useSystemStatus';
+import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
+import {
+  type EngineRecheck,
+  useEngineRecheck,
+  useSystemStatus,
+} from '../../hooks/useSystemStatus';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { hostLabel } from '../host-action/host-action-copy';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
   NewChatDefaultChooser,
@@ -21,7 +25,7 @@ import {
   useNewChatDefaultChoices,
   useNewChatDefaultSentence,
 } from '../NewChatDefaultChooser';
-import { StatusPill } from '../StatusPill';
+import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonList } from '../state';
 import { Tag } from '../Tag';
 import { installedButNoneSignedIn } from './first-run-sign-in';
@@ -38,9 +42,11 @@ import './HomeSlotNarrow.css';
 /** What Station found, read once for the lede and the list beside it. */
 export function useFoundEngines(enabled = true) {
   const connections = useEngineConnectionsQuery({ enabled });
-  const { data: status } = useSystemStatus();
+  const systemStatus = useSystemStatus();
+  const recheckEngines = useEngineRecheck();
+  const status = systemStatus.data;
   const presentation = useDevicePresentation();
-  const hostName = presentation?.hostName || 'this computer';
+  const hostName = hostLabel(presentation);
   const rows = connections.data
     ? buildFoundEngines({
         connections: connections.data,
@@ -52,7 +58,29 @@ export function useFoundEngines(enabled = true) {
     hostName,
     loading: connections.isLoading,
     error: connections.isError,
+    // Nothing is installed only when both reads answered: the connections are
+    // what Station already added, and the status is where an engine that is
+    // installed but not yet added shows up. Either one missing would read an
+    // engine that is there as an engine that is not.
+    nothingInstalled:
+      enabled &&
+      connections.isSuccess &&
+      systemStatus.isSuccess &&
+      rows.length === 0,
     refetch: () => void connections.refetch(),
+    /**
+     * Look for the programs again, then read the connections once more. What
+     * the look saw comes back from the look itself, and is what the status shows
+     * from then on: the host keeps its own last look for up to a minute, so
+     * reading the status again right after an install could still say the
+     * engine is missing. A look that saw nothing says so (`observed: false`),
+     * and the caller does not take that for an engine that is not there.
+     */
+    recheck: async (): Promise<EngineRecheck> => {
+      const seen = await recheckEngines();
+      await connections.refetch();
+      return seen;
+    },
     lede: foundEnginesLede(rows, hostName),
   };
 }
@@ -126,7 +154,7 @@ function FoundEngineRow({
       </div>
       <div className="home-found__state">
         {row.step === 'signed-in' && (
-          <StatusPill tone="positive">Signed in</StatusPill>
+          <StatusChip tone="positive">Signed in</StatusChip>
         )}
         {row.step === 'sign-in-not-checked' &&
           (onUse ? (
@@ -139,9 +167,9 @@ function FoundEngineRow({
               Use {row.name}
             </Button>
           ) : (
-            <StatusPill tone="neutral">Sign-in not checked</StatusPill>
+            <StatusChip tone="neutral">Sign-in not checked</StatusChip>
           ))}
-        {row.step === 'off' && <StatusPill tone="neutral">Off</StatusPill>}
+        {row.step === 'off' && <StatusChip tone="neutral">Off</StatusChip>}
         {row.step === 'sign-in-needed' && row.signIn && (
           <Button
             size="sm"
@@ -175,13 +203,25 @@ export function FoundEngines({
   found,
   onAddProject,
   onConnectElse,
+  onSetUpEngine,
+  nothingInstalled,
 }: {
   found: ReturnType<typeof useFoundEngines>;
   onAddProject: () => void;
   onConnectElse: () => void;
+  /** Open the engine page's Add flow for a built-in engine Station found but has not added. */
+  onSetUpEngine: (connectionId: string) => void;
+  /**
+   * Nothing is installed and the engine cards above ask for a choice: the links
+   * are the two ways out of that choice, not the usual three.
+   */
+  nothingInstalled?: {
+    onCheckAgain: () => void;
+    checking: boolean;
+    /** The last look could not be made: it says so, and the link tries again. */
+    failed: boolean;
+  };
 }) {
-  const config = useConfig();
-  const agents = useAgents();
   const add = useConnectAndMaterializeEngineMutation();
   const firstRun = useFirstRunStart();
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -190,9 +230,7 @@ export function FoundEngines({
   const [changingDefault, setChangingDefault] = useState(false);
   const sentence = useNewChatDefaultSentence();
   const changeDefault = useRef<HTMLButtonElement>(null);
-  const defaultConnectionId = agents.find(
-    (agent) => agent.slug === config?.newChatDefault?.agent,
-  )?.execution?.agentConnectionId;
+  const defaultConnectionId = useNewChatDefaultEngineId();
 
   const { rows } = found;
   // The tag marks the default on its found-engine row. A default with no such
@@ -208,22 +246,37 @@ export function FoundEngines({
   // there to carry the tag yet, and when it fails Station does not know
   // whether the default can start, so it says nothing it cannot back.
   const sayDefault =
-    !found.loading && !found.error && !defaultHasRow && sentence !== null;
+    !nothingInstalled &&
+    !found.loading &&
+    !found.error &&
+    !defaultHasRow &&
+    sentence !== null;
   // The plain ways on, in order. "Change default" is offered by the same rule
   // as Customize's "Change": a default is stored and something can be chosen.
-  const links = [
-    ...(choice.canChange
-      ? [
-          {
-            label: 'Change default',
-            onSelect: () => setChangingDefault((open) => !open),
-            expanded: changingDefault,
-          },
-        ]
-      : []),
-    { label: 'Add a project', onSelect: onAddProject },
-    { label: 'Connect something else', onSelect: onConnectElse },
-  ];
+  const links = nothingInstalled
+    ? [
+        {
+          label: nothingInstalled.checking
+            ? 'Checking…'
+            : 'Already installed one? Check again',
+          onSelect: nothingInstalled.onCheckAgain,
+          disabled: nothingInstalled.checking,
+        },
+        { label: 'See every engine Station supports', onSelect: onConnectElse },
+      ]
+    : [
+        ...(choice.canChange
+          ? [
+              {
+                label: 'Change default',
+                onSelect: () => setChangingDefault((open) => !open),
+                expanded: changingDefault,
+              },
+            ]
+          : []),
+        { label: 'Add a project', onSelect: onAddProject },
+        { label: 'Connect something else', onSelect: onConnectElse },
+      ];
   return (
     <section
       className="home-found"
@@ -237,7 +290,7 @@ export function FoundEngines({
       ) : found.error ? (
         <ErrorState
           variant="compact"
-          title="Station could not look for engines"
+          title="Station couldn't look for engines"
           description="Try again, or open Customize."
           action={<Button onClick={found.refetch}>Retry</Button>}
         />
@@ -258,6 +311,7 @@ export function FoundEngines({
               }
               adding={addingId === row.id}
               onAdd={() => {
+                if (row.addOnEnginePage) return onSetUpEngine(row.id);
                 if (!row.registryEntryId || addingId) return;
                 setAddingId(row.id);
                 setAddError(null);
@@ -265,7 +319,7 @@ export function FoundEngines({
                   onSuccess: () => found.refetch(),
                   onError: (error) =>
                     setAddError(
-                      `${row.name} could not be added. ${describeEngineSetupFailure(error)}`,
+                      `${row.name} couldn't be added. ${describeEngineSetupFailure(error, found.hostName)}`,
                     ),
                   onSettled: () => setAddingId(null),
                 });
@@ -275,6 +329,11 @@ export function FoundEngines({
         </ul>
       ) : null}
       {addError && <ErrorState variant="compact" title={addError} />}
+      {nothingInstalled?.failed && !nothingInstalled.checking ? (
+        <p className="home-found__detail home-found__note" role="status">
+          Station couldn’t check for engines on {found.hostName}.
+        </p>
+      ) : null}
       <nav className="home-found__links" aria-label="Next steps">
         {links.map((link, index) => (
           <Fragment key={link.label}>
@@ -286,6 +345,7 @@ export function FoundEngines({
             <Button
               variant="link"
               onClick={link.onSelect}
+              disabled={'disabled' in link ? link.disabled : undefined}
               {...('expanded' in link
                 ? { 'aria-expanded': link.expanded, ref: changeDefault }
                 : {})}

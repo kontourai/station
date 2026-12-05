@@ -214,7 +214,30 @@ let recapturePromise: Promise<void> | null = null;
 //
 // `now` is a test seam for the clock the rate limit compares against; it
 // defaults to the time after any startup capture has settled.
-export function recaptureLoginShellPath(now?: number): Promise<void> {
+//
+// `fresh` is for the one caller whose answer is a "not installed" read taken
+// against the PATH it just captured (the registry re-check). It reads the PATH
+// again whatever the last capture's age, and says whether that read gave a
+// usable PATH: `false` when the read failed, came back empty, or (on Windows)
+// read only one of the machine and user Path, so the caller never certifies a
+// miss from a PATH it only half saw or from the one it already held. A `signal`
+// that has aborted by the time its turn comes stops the read before it starts.
+// Each fresh call starts
+// its own read after the one before it finishes, so none is answered by a
+// sample taken before it arrived. Without `fresh` the minimum interval holds.
+export function recaptureLoginShellPath(
+  now?: number,
+  options?: { fresh?: false },
+): Promise<void>;
+export function recaptureLoginShellPath(
+  now: number | undefined,
+  options: { fresh: true; signal?: AbortSignal },
+): Promise<boolean>;
+export function recaptureLoginShellPath(
+  now?: number,
+  options: { fresh?: boolean; signal?: AbortSignal } = {},
+): Promise<unknown> {
+  if (options.fresh) return recaptureFreshPath(now, options.signal);
   if (isLoginPathResolveDisabled()) return Promise.resolve();
   if (isWindows()) return recaptureWindowsPersistedPath(now);
   // Claimed synchronously, before any await, so every caller that arrives
@@ -234,12 +257,66 @@ export function recaptureLoginShellPath(now?: number): Promise<void> {
   return recapturePromise;
 }
 
+// The fresh reads in the order they were asked for. A caller that arrives
+// while one runs waits for it and then starts a read of its own: that read may
+// have begun before the caller's change, so it cannot answer for it.
+let freshReads: Promise<unknown> = Promise.resolve();
+
+function recaptureFreshPath(
+  now?: number,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  // With login-path resolution switched off nothing reads a PATH to refresh,
+  // and the PATH Station holds is the one it will use.
+  if (isLoginPathResolveDisabled()) return Promise.resolve(true);
+  const read = freshReads.then(async (): Promise<boolean> => {
+    try {
+      // The caller gave up while this read waited its turn: nobody will read
+      // the answer, so no read starts.
+      if (signal?.aborted) return false;
+      // An ordinary capture that began earlier may hold a sample from before
+      // the change; let it finish so it cannot overwrite this read.
+      await recapturePromise;
+      if (signal?.aborted) return false;
+      if (!isWindows()) await ensureLoginPathResolutionStarted();
+      if (signal?.aborted) return false;
+      const resolved = isWindows()
+        ? // A miss is certified from this read, so it must be the whole Path.
+          await persistedPathReader({ complete: true })
+        : await resolveLoginShellPath();
+      // A read that names no directory (blank, or only separators) is not a
+      // PATH Station could search, so a miss certified from it would be false.
+      if (!hasUsablePathDirectory(resolved, isWindows() ? ';' : ':')) {
+        return false;
+      }
+      lastLoginPathCaptureAt = Math.max(now ?? 0, Date.now());
+      cachedLoginPathValue = resolved;
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  freshReads = read;
+  return read;
+}
+
+function hasUsablePathDirectory(
+  value: string | null | undefined,
+  separator: ';' | ':',
+): boolean {
+  return (value ?? '')
+    .split(separator)
+    .some((directory) => directory.trim() !== '');
+}
+
 // Windows fixes a process's PATH when it starts, so a program installed after
 // Station started (Node.js from "Get Node.js", an npm global) is on the person's
 // persisted Path but not on Station's. An explicit re-check reads the machine
 // and user Path from the registry, the Windows twin of the login-shell capture
 // above, and searches those folders too. Bounded, rate-limited, never throws.
-type PersistedPathReader = () => Promise<string>;
+type PersistedPathReader = (options?: {
+  complete?: boolean;
+}) => Promise<string>;
 const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
   {
     key: 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment',
@@ -248,21 +325,71 @@ const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
   { key: 'HKCU\\Environment', user: true },
 ];
 
-async function readWindowsPersistedPath(): Promise<string> {
+/** The text `reg query` prints for a key and value, or throws as it failed. */
+type RegistryQuery = (key: string) => Promise<string>;
+
+const queryWindowsRegistry: RegistryQuery = async (key) => {
+  const { stdout } = await execFile('reg', ['query', key, '/v', 'Path'], {
+    encoding: 'utf-8',
+    timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+    windowsHide: true,
+  });
+  return stdout;
+};
+let registryQuery: RegistryQuery = queryWindowsRegistry;
+
+/** Test seam: what `reg query` answers for a key. Returns a restore function. */
+export function setRegistryQueryForTest(query: RegistryQuery): () => void {
+  const previous = registryQuery;
+  registryQuery = query;
+  return () => {
+    registryQuery = previous;
+  };
+}
+
+/** `reg query` says so when the key or its Path value simply is not there. */
+function registryValueIsAbsent(error: unknown): boolean {
+  const detail = error as { stderr?: unknown; message?: unknown } | null;
+  return /unable to find the specified registry key or value/i.test(
+    `${String(detail?.stderr ?? '')} ${String(detail?.message ?? '')}`,
+  );
+}
+
+/**
+ * The machine and user Path joined. A read that must be `complete` (a fresh
+ * one, which certifies a miss) throws unless both were read: the machine Path
+ * must be there, and the user Path is either read or genuinely absent. A
+ * denied, timed-out or unparseable query is not an absent one. The ordinary
+ * cached read stays best-effort: a key that cannot be read leaves the other
+ * to speak.
+ */
+async function readWindowsPersistedPath(
+  options: { complete?: boolean } = {},
+): Promise<string> {
   const parts: string[] = [];
-  for (const { key } of REGISTRY_PATH_KEYS) {
+  let complete = true;
+  for (const { key, user } of REGISTRY_PATH_KEYS) {
     try {
-      const { stdout } = await execFile('reg', ['query', key, '/v', 'Path'], {
-        encoding: 'utf-8',
-        timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
-        killSignal: 'SIGKILL',
-        windowsHide: true,
-      });
-      const match = /^\s*Path\s+REG_(?:EXPAND_)?SZ\s+(.*)$/im.exec(stdout);
-      if (match) parts.push(match[1].trim());
-    } catch {
-      // A key that cannot be read leaves the other to speak.
+      const stdout = await registryQuery(key);
+      // Blanks stay on their own line: a Path value with nothing after the
+      // type must not read the next line as its value.
+      const match =
+        /^[ \t]*Path[ \t]+REG_(?:EXPAND_)?SZ(?:[ \t]+(.*))?$/im.exec(stdout);
+      if (match) {
+        const value = (match[1] ?? '').trim();
+        const usable = hasUsablePathDirectory(value, ';');
+        if (usable) parts.push(value);
+        // A machine Path that names no directory is a failed read, never an
+        // empty one; a user Path may be blank while the machine Path speaks.
+        if (!user && !usable) complete = false;
+      } else complete = false;
+    } catch (error) {
+      if (!(user && registryValueIsAbsent(error))) complete = false;
     }
+  }
+  if (options.complete && !complete) {
+    throw new Error('The persisted Path could not be read in full.');
   }
   const joined = parts.join(';');
   return joined.replace(/%([^%]+)%/g, (whole, name: string) => {

@@ -5,6 +5,8 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { readProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
+import { useId, useState } from 'react';
+import { DisclosureToggle } from '../DisclosureToggle';
 import './EngineCapabilitySummary.css';
 
 /**
@@ -21,37 +23,64 @@ import './EngineCapabilitySummary.css';
  * matrix with audited runtime capabilities is archive#3722's remaining scope.
  */
 
-/** The matrix cells that read as user-meaningful "Station can deliver X". */
-const CAPABILITY_CHIPS: ReadonlyArray<{
+/**
+ * The six features an engine can have, each with the chip a summary shows when
+ * it is supported and the phrase the engine's own page checks it off with. The
+ * first five are matrix cells that read as user-meaningful "Station can deliver
+ * X"; the sixth is mid-turn steering, from the engine's durability profile.
+ */
+const FEATURES: ReadonlyArray<{
   key:
     | 'systemPrompt'
     | 'toolServers'
     | 'skills'
     | 'commands'
     | 'modelSelection';
-  label: string;
-}> = [
   // "System prompt", not "Prompt": the retired Prompts surface's noun is
   // gate-banned as a standalone capital-P word (noun-consistency-gate), and
   // the capability IS the system prompt, so the precise name is also the
   // passing one.
-  { key: 'systemPrompt', label: 'System prompt' },
-  { key: 'toolServers', label: 'Tool servers' },
-  { key: 'skills', label: 'Skills' },
-  { key: 'commands', label: 'Commands' },
-  { key: 'modelSelection', label: 'Model selection' },
+  chip: string;
+  phrase: string;
+}> = [
+  { key: 'systemPrompt', chip: 'System prompt', phrase: 'Your system prompt' },
+  { key: 'toolServers', chip: 'Tool servers', phrase: 'Station tool servers' },
+  { key: 'skills', chip: 'Skills', phrase: 'Skills' },
+  { key: 'commands', chip: 'Commands', phrase: 'Slash commands' },
+  {
+    key: 'modelSelection',
+    chip: 'Model selection',
+    phrase: 'Pick a model per chat',
+  },
 ];
+
+/** Every feature, supported or not, in the order a checklist lists them. */
+export function deriveFeatures(
+  matrix: EngineCapabilityMatrix,
+): Array<{ chip: string; phrase: string; supported: boolean }> {
+  const durability = readProviderDurabilityProfile(matrix);
+  return [
+    ...FEATURES.map(({ key, chip, phrase }) => ({
+      chip,
+      phrase,
+      supported: matrix[key].state !== 'unsupported',
+    })),
+    {
+      chip: 'Mid-turn steering',
+      phrase: 'Add a message while it works',
+      supported: Boolean(
+        durability && durability.steerPlacement.state !== 'none',
+      ),
+    },
+  ];
+}
 
 export function deriveCapabilityChips(
   matrix: EngineCapabilityMatrix,
 ): string[] {
-  const chips = CAPABILITY_CHIPS.filter(
-    ({ key }) => matrix[key].state !== 'unsupported',
-  ).map(({ label }) => label);
-  const durability = readProviderDurabilityProfile(matrix);
-  if (durability && durability.steerPlacement.state !== 'none')
-    chips.push('Mid-turn steering');
-  return chips;
+  return deriveFeatures(matrix)
+    .filter((feature) => feature.supported)
+    .map((feature) => feature.chip);
 }
 
 const TOOL_CATEGORY_LABELS: Record<BuiltInToolCategory, string> = {
@@ -163,28 +192,29 @@ const FIDELITY_LABELS = {
   none: 'Unavailable',
 };
 
-export function EngineCapabilitySummary({
+/** "Recovery and delivery": how the engine restarts and what Station replays. */
+export function EngineRecoveryDetails({
   matrix,
-  connectionName,
+  label = 'Recovery and delivery',
 }: {
-  /**
-   * The resolved matrix for the engine being described. Callers resolve it
-   * (`resolveEngineCapabilityMatrix`, or a literal entry for a surface that
-   * is one engine class by construction) — the resolver's unknown-engine
-   * default is itself the honest floor, so there is no guessed-row case
-   * left for this component to defend against.
-   */
   matrix: EngineCapabilityMatrix;
-  connectionName: string;
+  label?: string;
 }) {
-  const chips = deriveCapabilityChips(matrix);
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const durability =
     readProviderDurabilityProfile(matrix) ?? UNKNOWN_ENGINE_DURABILITY;
   return (
-    <div className="engine-capability-summary">
-      <details className="engine-capability-summary__recovery">
-        <summary>Recovery and delivery</summary>
-        <span className="engine-capability-summary__body">
+    <div className="engine-capability-summary__recovery">
+      <DisclosureToggle
+        expanded={open}
+        onToggle={() => setOpen((value) => !value)}
+        controls={bodyId}
+      >
+        {label}
+      </DisclosureToggle>
+      {open && (
+        <span className="engine-capability-summary__body" id={bodyId}>
           <span className="engine-capability-summary__tools">
             <strong>Compaction owner</strong>
             {' — '}
@@ -207,7 +237,29 @@ export function EngineCapabilitySummary({
             );
           })}
         </span>
-      </details>
+      )}
+    </div>
+  );
+}
+
+export function EngineCapabilitySummary({
+  matrix,
+  connectionName,
+}: {
+  /**
+   * The resolved matrix for the engine being described. Callers resolve it
+   * (`resolveEngineCapabilityMatrix`, or a literal entry for a surface that
+   * is one engine class by construction) — the resolver's unknown-engine
+   * default is itself the honest floor, so there is no guessed-row case
+   * left for this component to defend against.
+   */
+  matrix: EngineCapabilityMatrix;
+  connectionName: string;
+}) {
+  const chips = deriveCapabilityChips(matrix);
+  return (
+    <div className="engine-capability-summary">
+      <EngineRecoveryDetails matrix={matrix} />
       <div className="engine-capability-summary__row">
         <span className="engine-capability-summary__label">What it can do</span>
         <span className="engine-capability-summary__body">

@@ -1,0 +1,7 @@
+{
+  "revision": "debe84b4ad2df5f9b8d74c1d6a4d62322af60bc4",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Re-read the pairing and registry passages (lines 549-575, 808-814) after the pairing service test changed only in how it launches the earlier release's registry reader (the bounded process helper instead of a direct child process import). No product behaviour or documented claim changed.","inputs":["docs/reference/connect.md","src-server/services/ssh/__tests__/device-pairing-service.test.ts"]}
+  ]
+}

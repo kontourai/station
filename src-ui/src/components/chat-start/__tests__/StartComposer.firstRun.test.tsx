@@ -90,3 +90,37 @@ describe('StartComposer, first-run arrangement', () => {
     ).toBe(false);
   });
 });
+
+describe('StartComposer, a start that cannot go yet', () => {
+  test('says why beside a disabled Start, ties the two together, and offers no engine to pick', () => {
+    renderComposer({
+      firstRun: true,
+      startBlockedReason: 'Choose an engine above to start',
+    });
+    const start = screen.getByRole('button', {
+      name: 'Start',
+    }) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    const reason = screen.getByText('Choose an engine above to start');
+    expect(start.getAttribute('aria-describedby')).toBe(reason.id);
+    expect(screen.queryByRole('group', { name: 'Chat setup' })).toBeNull();
+  });
+
+  test('says nothing, and keeps the engine choices, when nothing blocks the start', () => {
+    renderComposer({ firstRun: true, canStart: true });
+    expect(screen.queryByText('Choose an engine above to start')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Chat setup' })).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: 'Start' })
+        .getAttribute('aria-describedby'),
+    ).toBeNull();
+  });
+
+  test('leaves out its own heading and lede when the page above asks the question', () => {
+    renderComposer({ firstRun: true, hideHeading: true });
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText(/Station found two coding engines/)).toBeNull();
+    expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+  });
+});

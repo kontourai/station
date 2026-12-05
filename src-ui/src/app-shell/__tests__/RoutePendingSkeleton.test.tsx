@@ -228,12 +228,6 @@ describe('routePendingShape — read off the destination’s own frame', () => {
         'detail-sheet',
       );
       expect(shapeOf({ type: 'agent-new' }, true)).toBe('detail-sheet');
-      expect(shapeOf({ type: 'connections-model-edit', id: 'p' }, true)).toBe(
-        'detail-sheet',
-      );
-      expect(shapeOf({ type: 'connections-engine-edit', id: 'r' }, true)).toBe(
-        'detail-sheet',
-      );
       expect(shapeOf({ type: 'connections-tool-edit', id: 't' }, true)).toBe(
         'detail-sheet',
       );
@@ -249,13 +243,39 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       );
     });
 
-    test('the Providers overview is a page of its own at both widths; its editor is the split pane', () => {
-      // 2.11 made the list a flow page, so there is no rail to hold a place for.
+    test('the Providers list and a provider are pages of their own at both widths', () => {
+      // Neither has a rail to hold a place for: a provider's page replaced the
+      // list-and-editor split pane.
       expect(shapeOf({ type: 'connections-models' })).toBe('region');
       expect(shapeOf({ type: 'connections-models' }, true)).toBe('region');
       expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
-        'split-pane',
+        'region',
       );
+      expect(shapeOf({ type: 'connections-model-edit', id: 'p' }, true)).toBe(
+        'region',
+      );
+    });
+
+    test('the Engines list and an engine are pages of their own at both widths', () => {
+      // Engines is grouped by what can run now and an engine's page sits under
+      // it: neither keeps a list beside it, so neither draws a rail — and a
+      // pane collapse left behind by the old split pane must not turn the
+      // placeholder into a detail sheet.
+      localStorage.setItem(
+        splitPaneStorageKey('connections-agent-apps'),
+        JSON.stringify({ width: 280, collapsed: true }),
+      );
+      for (const isMobile of [false, true]) {
+        expect(shapeOf({ type: 'connections-engines' }, isMobile)).toBe(
+          'region',
+        );
+        expect(
+          shapeOf({ type: 'connections-engine-edit', id: 'e' }, isMobile),
+        ).toBe('region');
+        expect(
+          shapeOf({ type: 'connections-engine-edit', id: 'new' }, isMobile),
+        ).toBe('region');
+      }
     });
 
     test('the same routes on a desktop viewport keep both panes', () => {
@@ -282,23 +302,11 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       persistCollapsed('agents');
       expect(shapeOf({ type: 'agents' })).toBe('detail-sheet');
       expect(shapeOf({ type: 'agent-edit', slug: 'a' })).toBe('detail-sheet');
-
-      persistCollapsed('connections-models');
-      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
-        'detail-sheet',
-      );
-      // The overview has no pane to collapse.
-      expect(shapeOf({ type: 'connections-models' })).toBe('region');
-
-      persistCollapsed('connections-agent-apps');
-      expect(shapeOf({ type: 'connections-engines' })).toBe('detail-sheet');
     });
 
     test('one pane’s collapse says nothing about another’s', () => {
       persistCollapsed('agents');
-      expect(shapeOf({ type: 'connections-model-edit', id: 'p' })).toBe(
-        'split-pane',
-      );
+      expect(shapeOf({ type: 'connections-tools' })).toBe('split-pane');
       // Plugins persists nothing at all — it mounts its pane without an id,
       // so it always starts expanded.
       expect(shapeOf({ type: 'apps', tab: 'library' })).toBe('split-pane');
@@ -362,11 +370,7 @@ describe('routePendingShape — read off the destination’s own frame', () => {
       }
 
       expect(literals).toEqual([]);
-      expect([...wired].sort()).toEqual([
-        'AGENTS_PANE_ID',
-        'CONNECTIONS_ENGINES_PANE_ID',
-        'CONNECTIONS_MODELS_PANE_ID',
-      ]);
+      expect([...wired].sort()).toEqual(['AGENTS_PANE_ID']);
     });
 
     test('collapse is a desktop affordance and is ignored on mobile', () => {

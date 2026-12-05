@@ -289,6 +289,12 @@
       "default": false,
       "description": "Publish the bound API listener to nearby private LAN devices through DNS-SD. Disabled by default; discovery never grants access."
     },
+    "stationName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "What this Station is called on every device. Absent reads as the computer's name. Changing it requires the Station operator."
+    },
     "trustedConsentOrigin": {
       "type": "string",
       "maxLength": 267,

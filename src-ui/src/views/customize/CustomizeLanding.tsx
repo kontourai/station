@@ -1,3 +1,4 @@
+import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   useACPConnectionsQuery,
@@ -17,22 +18,29 @@ import { InlineLink } from '../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup } from '../../components/PageGroup';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import {
   useNavigation,
   useNavigationActions,
 } from '../../contexts/NavigationContext';
+import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
-import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
+import {
+  nothingCanStartWords,
+  stationEngineCanRun,
+} from '../engines/engine-rows';
+import type { ProviderConnection } from '../provider-settings/types';
+import { STATION_PATH } from '../station/station-sections';
 import { AskStationButton } from './AskStationButton';
 import { NewChatDefaultLine } from './NewChatDefaultLine';
 import { PinToggle } from './PinToggle';
 import { type CustomizeItem, useCustomizeGroups } from './useCustomizeGroups';
 import {
   useCustomizeSummaries,
+  useEveryEngineOff,
   useSignedInEngineNames,
 } from './useCustomizeSummaries';
 import './customize.css';
@@ -215,9 +223,9 @@ function CustomizeCard({
         <h3 className="customize-card__title">
           <InlineLink to={item.route}>{item.label}</InlineLink>
           {item.needsAttention ? (
-            <StatusPill tone="caution">
+            <StatusChip tone="caution">
               {item.problems.length} needs you
-            </StatusPill>
+            </StatusChip>
           ) : null}
         </h3>
         {summary ? <p className="customize-card__summary">{summary}</p> : null}
@@ -314,6 +322,12 @@ function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
  */
 function NothingCanStartBanner() {
   const { navigate } = useNavigation();
+  const everyEngineOff = useEveryEngineOff();
+  const providers = useModelConnectionsQuery();
+  const words = nothingCanStartWords({
+    everyEngineOff,
+    providersAdded: (providers.data?.length ?? 0) > 0,
+  });
   return (
     <PageCallout
       calloutId="customize-nothing-can-start"
@@ -331,15 +345,15 @@ function NothingCanStartBanner() {
             Open Engines
           </Button>
           <InlineLink
-            to="/customize/providers/new"
+            to={words.providerLink.to}
             className="customize-callout__link"
           >
-            Add a provider
+            {words.providerLink.label}
           </InlineLink>
         </>
       }
     >
-      Sign in to an engine, or add a provider so Station's own engine can run.
+      {words.sentence}
     </PageCallout>
   );
 }
@@ -359,6 +373,7 @@ export function CustomizeLanding() {
   const engines = useEngineConnectionsQuery();
   const models = useModelConnectionsQuery();
   const tools = useIntegrationsQuery();
+  const managedStateFor = useManagedEngineStateFor();
   const problems = groups.flatMap((group) =>
     group.items.flatMap((item) => item.problems),
   );
@@ -377,9 +392,20 @@ export function CustomizeLanding() {
   // it, and never lets "nothing needs you" through.
   const settled = agentsLoaded && reads.every((read) => read.isSuccess);
   const failed = reads.some((read) => read.isError) || acpFailed;
+  // Station's own Agent counts as a place to chat only while its engine can
+  // run: the same answer the Engines card and list read. An added engine that
+  // can run counts by the usual rule.
+  const stationCanRun = stationEngineCanRun({
+    engines: engines.data ?? [],
+    providers: (models.data ?? []) as ProviderConnection[],
+    agents,
+    managedStateFor,
+  });
   const canStartChat =
     selectFirstChatTarget({
-      agents,
+      agents: stationCanRun
+        ? agents
+        : agents.filter((agent) => agent.slug !== STATION_AGENT_ID),
       agentConnections: (engines.data ?? []) as ConnectionConfig[],
     }) !== undefined;
   return (
@@ -439,9 +465,8 @@ export function CustomizeLanding() {
           one job and manages the ones you added.
         </p>
         <p className="customize-landing__note">
-          <InlineLink to={COMPUTERS_PATH}>Computers</InlineLink> lists paired
-          devices and SSH computers. Pairing and other Stations are in the
-          Station menu at the top right.
+          <InlineLink to={STATION_PATH}>Station</InlineLink> lists the devices
+          with access, the people who use it and other Stations.
         </p>
       </div>
     </div>

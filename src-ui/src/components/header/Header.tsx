@@ -63,6 +63,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
     helpPrompts,
     openConnectionModal,
     openProfile,
+    openStation,
     showHelp,
     showNotifications,
     showOverflow,
@@ -171,20 +172,57 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
               )}
             </>
           ) : breadcrumb.section ? (
-            <span
-              className="app-toolbar__breadcrumb-link"
-              // Inert without a route behind it — no role, no tab stop. The
-              // old handler was already a no-op in that case; this stops it
-              // also being an empty promise to a keyboard user.
-              {...activatable(
-                breadcrumb.sectionRoot
-                  ? () => onNavigate(breadcrumb.sectionRoot as NavigationView)
-                  : undefined,
-                { role: 'link' },
+            <>
+              <span
+                className="app-toolbar__breadcrumb-link"
+                // Inert without a route behind it — no role, no tab stop. The
+                // old handler was already a no-op in that case; this stops it
+                // also being an empty promise to a keyboard user.
+                {...activatable(
+                  breadcrumb.sectionRoot
+                    ? () => onNavigate(breadcrumb.sectionRoot as NavigationView)
+                    : undefined,
+                  { role: 'link' },
+                )}
+              >
+                {breadcrumb.section}
+              </span>
+              {breadcrumb.item && (
+                <>
+                  <span className="app-toolbar__breadcrumb-sep">/</span>
+                  {breadcrumb.item.view ? (
+                    <span
+                      className="app-toolbar__breadcrumb-link"
+                      {...activatable(
+                        () =>
+                          onNavigate(breadcrumb.item?.view as NavigationView),
+                        { role: 'link' },
+                      )}
+                    >
+                      {breadcrumb.item.label}
+                    </span>
+                  ) : (
+                    <span
+                      aria-current="page"
+                      className="app-toolbar__breadcrumb-current"
+                    >
+                      {breadcrumb.item.label}
+                    </span>
+                  )}
+                </>
               )}
-            >
-              {breadcrumb.section}
-            </span>
+              {breadcrumb.leaf && (
+                <>
+                  <span className="app-toolbar__breadcrumb-sep">/</span>
+                  <span
+                    aria-current="page"
+                    className="app-toolbar__breadcrumb-current"
+                  >
+                    {breadcrumb.leaf}
+                  </span>
+                </>
+              )}
+            </>
           ) : null}
         </div>
       )}
@@ -204,6 +242,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         onCloseOverflow={closeOverflow}
         onHelpPrompt={handleHelpPrompt}
         onOpenConnections={openConnectionModal}
+        onOpenStation={openStation}
         onOpenProfile={openProfile}
         onOpenHelp={openHelp}
         onOpenNotifications={openNotifications}

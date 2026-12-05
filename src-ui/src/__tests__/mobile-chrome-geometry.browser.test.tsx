@@ -15,7 +15,9 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  * - The real `ComposerChoice` chips, captions shown as in a chat's composer,
  *   fit "Muse Code" and "Model" in that composer's 372px row on a 390px
  *   phone instead of cutting them to "Muse Co…" and "Model & eff…".
- * - A healthy Station chip on a phone shows the Station's name, not a bare dot.
+ * - A Station chip on a phone is the dot and the chevron at the 44px floor:
+ *   the name and the state word stay out of the row (they are in its
+ *   accessible name), so no Station name can widen the header.
  */
 const fixture = `
 import React from 'react';
@@ -53,7 +55,7 @@ createRoot(document.getElementById('root')).render(<>
       <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span>
     </button>
     <button type="button" data-testid="conn-alert" className="app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--error">
-      <span className="conn-dot"/><span className="app-toolbar__conn-state">Can't connect</span><span className="app-toolbar__conn-name">Kontour</span>
+      <span className="conn-dot"/><span className="app-toolbar__conn-label">Kontour</span><span className="app-toolbar__conn-state">Can't connect</span>
     </button>
   </div>
 </>);
@@ -110,21 +112,32 @@ test('phone chrome stands clear of the browser toolbar and keeps its names', asy
       { text: 'Default', clipped: false },
     ]);
 
+    // The chip is the dot and the chevron: the Station's name is not drawn on a
+    // phone, whatever its length, and the chip keeps the 44px touch floor.
     const label = await page.getByTestId('conn-ok').evaluate((button) => {
       const name = button.querySelector('.app-toolbar__conn-label');
+      const box = button.getBoundingClientRect();
       return {
-        shown: Boolean(name && name.getClientRects().length > 0),
-        clipped: name ? name.scrollWidth > name.clientWidth : true,
-        height: button.getBoundingClientRect().height,
+        nameDrawn: Boolean(name && name.getClientRects().length > 0),
+        height: box.height,
+        atLeastFloor: box.width >= 44,
       };
     });
-    expect(label).toEqual({ shown: true, clipped: false, height: 44 });
+    expect(label).toEqual({ nameDrawn: false, height: 44, atLeastFloor: true });
     // A state that needs action stays the 44px dot: its remedy is in the
     // accessible name and the chooser.
-    const alert = await page
-      .getByTestId('conn-alert')
-      .evaluate((button) => button.getBoundingClientRect().width);
-    expect(alert).toBe(44);
+    const alert = await page.getByTestId('conn-alert').evaluate((button) => {
+      const drawn = (selector: string) => {
+        const part = button.querySelector(selector);
+        return Boolean(part && part.getClientRects().length > 0);
+      };
+      return {
+        width: button.getBoundingClientRect().width,
+        nameDrawn: drawn('.app-toolbar__conn-label'),
+        stateDrawn: drawn('.app-toolbar__conn-state'),
+      };
+    });
+    expect(alert).toEqual({ width: 44, nameDrawn: false, stateDrawn: false });
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

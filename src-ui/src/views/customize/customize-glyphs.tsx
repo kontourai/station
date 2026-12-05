@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { destinationIcon } from '../../components/project-sidebar/nav-items';
 
-function glyph(children: ReactNode): ReactNode {
+export function glyph(children: ReactNode): ReactNode {
   return (
     <svg
       aria-hidden="true"

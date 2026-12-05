@@ -49,6 +49,12 @@ export interface FoundEngine {
   detail?: string;
   /** `add` rows only: what the explicit add connects. */
   registryEntryId?: string;
+  /**
+   * `add` rows only: a built-in engine (Claude Code, Codex) that is on the
+   * computer but that Station has not added. The engine page's own Add flow
+   * adds it and goes on to its sign-in; `id` is the connection that flow opens.
+   */
+  addOnEnginePage?: true;
   /** Engines with a sign-in check and an allowance meter. */
   allowanceEngine?: 'claude' | 'codex';
   /**
@@ -146,14 +152,38 @@ export function buildFoundEngines({
   connections: readonly AgentConnectionView[];
   detected: readonly ExternalEngineReadinessProjection[];
 }): FoundEngine[] {
-  const rows: FoundEngine[] = connections
-    .filter(
-      (connection) =>
-        connection.setup.state !== 'available' &&
-        connectionEngineId(connection) !== 'station',
-    )
-    .map(fromConnection);
+  const addedConnections = connections.filter(
+    (connection) =>
+      connection.setup.state !== 'available' &&
+      connectionEngineId(connection) !== 'station',
+  );
+  const rows: FoundEngine[] = addedConnections.map(fromConnection);
+  const added = new Set(addedConnections.map(connectionEngineId));
   for (const entry of detected) {
+    // A built-in engine the status finds on the computer while Station has no
+    // connection for it: it is signed out (or ready), and not added. Its
+    // status row has no registry entry and no connection to point at, so the
+    // engine page's Add flow, which opens the supported connection for it, is
+    // the way on.
+    if (
+      entry.detected &&
+      !entry.registryEntryId &&
+      (entry.reason === 'sign_in_required' || entry.ready) &&
+      !added.has(entry.engineId)
+    ) {
+      const supported = connections.find(
+        (connection) => connectionEngineId(connection) === entry.engineId,
+      );
+      rows.push({
+        id: supported?.id ?? entry.engineConnectionId ?? entry.engineId,
+        name: entry.name,
+        step: 'add',
+        addOnEnginePage: true,
+        detail: 'Installed. Not added yet, so it can’t run chats.',
+      });
+      added.add(entry.engineId);
+      continue;
+    }
     if (
       !entry.detected ||
       entry.reason !== 'not_connected' ||
@@ -215,10 +245,18 @@ export function foundEnginesLede(
     signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
   // One engine is "it"; two or more are "them", so the words follow the count.
   const only = rows.length === 1;
+  const off = rows.filter((row) => row.step === 'off').length;
   // Nothing can run and Station can add something that does: that is the
-  // next step, ahead of how many are waiting for a sign-in.
+  // next step, ahead of how many are waiting for a sign-in. An engine already
+  // added but turned off is the other way to start, so it is said too.
   if (runnable === 0 && addable > 0)
-    return `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+    return off > 0
+      ? `${found}. Turn one on or add one to start.`
+      : `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+  // Every engine found is turned off and there is nothing to add: turning one
+  // on is the only way to start, so it is what the line says.
+  if (off === rows.length)
+    return `${found}. ${only ? 'Turn it on' : 'Turn one on'} to start.`;
   if (needsSignIn > 0) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${

@@ -7,6 +7,7 @@ import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
 import { useHomeCardDismissals } from '../../utils/home-card-dismissals';
 import { Button } from '../Button';
+import { hostLabel } from '../host-action/host-action-copy';
 import { DashboardGlyph, DocumentGlyph } from '../icons/Glyph';
 import { CodexPromptImportDialog } from '../setup/CodexPromptImportDialog';
 import { UsageSharingPrompt } from '../UsageSharingPrompt';
@@ -149,7 +150,7 @@ function UsageSharingCard({
 
 function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
   const [importing, setImporting] = useState(false);
-  const hostName = useDevicePresentation()?.hostName || 'this computer';
+  const hostName = hostLabel(useDevicePresentation());
   // Read ahead of the dialog, which plans names against what already exists.
   const skills = useSkillsQuery();
   const existing = (skills.data ?? []).map(

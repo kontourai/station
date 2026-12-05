@@ -2,6 +2,7 @@ import type {
   ACPConnectionRegistryEntry,
   ACPPublicRegistrySourceStatus,
 } from '@kontourai/station-contracts/acp';
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import {
   type QueryClient,
   useMutation,
@@ -499,16 +500,47 @@ export async function refreshACPPublicRegistrySource(): Promise<ACPPublicRegistr
   return { status: 'refreshed', source: result.data };
 }
 
+/**
+ * What the host's one look for engines saw during a re-check. `observed` lists
+ * only the engines whose lookup completed in that look, with the time it was
+ * made; one it could not verify is absent. `unobserved` says the look could not
+ * be made (it ran out of time, failed, or was already running before the
+ * re-check began). Neither reports an engine from an earlier look.
+ */
+export type ACPEngineDetection =
+  | {
+      status: 'observed';
+      observedAt: string;
+      engines: ExternalEngineReadinessProjection[];
+    }
+  | {
+      status: 'unobserved';
+      reason: 'timed_out' | 'failed' | 'earlier_scan';
+      /**
+       * Why a `failed` look will not mend by asking again right away: the
+       * host's saved settings could not be read and two earlier reads are
+       * still stuck (one settling makes room again). A
+       * reader that does not know it treats the reply as an ordinary `failed`.
+       */
+      cause?: 'settings_unreadable';
+    };
+
 export type ACPConnectionRegistryRecheck =
-  | { status: 'rechecked'; entries: ACPConnectionRegistryEntry[] }
+  | {
+      status: 'rechecked';
+      entries: ACPConnectionRegistryEntry[];
+      /** Absent from a host that does not report what its look saw. */
+      detection?: ACPEngineDetection;
+    }
   /** This credential lacks the operate scope the host's re-check requires. */
   | { status: 'not-permitted' };
 
 /**
  * Asks the host to re-read its login-shell PATH and detect engines again, so
- * one installed since it started can be found. The host rate-limits the
- * re-read and requires the operate scope; a refusal for scope is returned as
- * `not-permitted`, any other failure throws.
+ * one installed since it started can be found, and reports what that one look
+ * saw (`detection`). The host rate-limits the re-read and requires the operate
+ * scope; a refusal for scope is returned as `not-permitted`, any other failure
+ * throws.
  */
 export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegistryRecheck> {
   const apiBase = await _getApiBase();
@@ -518,6 +550,7 @@ export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegis
   const result = (await response.json().catch(unlessDeadline(() => ({})))) as {
     success?: boolean;
     data?: ACPConnectionRegistryEntry[];
+    detection?: ACPEngineDetection;
     error?: string | { code?: string };
   };
   const code =
@@ -537,7 +570,11 @@ export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegis
           ),
     );
   }
-  return { status: 'rechecked', entries: result.data ?? [] };
+  return {
+    status: 'rechecked',
+    entries: result.data ?? [],
+    ...(result.detection ? { detection: result.detection } : {}),
+  };
 }
 
 /**

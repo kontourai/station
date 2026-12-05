@@ -1,5 +1,6 @@
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
+import { hostLabel } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
 import {
   type ChatErrorTranslation,
@@ -43,6 +44,8 @@ export function describeStationFailure(
     'stationName' | 'environmentId' | 'routeKind' | 'isCurrent'
   >,
   mutationKey?: string,
+  /** The computer an engine runs on, for the sentences that name it. */
+  hostName = hostLabel(undefined),
 ): StationFailure {
   const value = error instanceof Error ? error : undefined;
   const status =
@@ -100,7 +103,7 @@ export function describeStationFailure(
     typeof value.engineName === 'string'
       ? value.engineName
       : undefined;
-  const notConnected = engineNotConnectedReason(value);
+  const notConnected = engineNotConnectedReason(value, hostName);
   const applicationCopy =
     value instanceof StationUiError
       ? value.userMessage
@@ -211,6 +214,7 @@ export function describeStationFailure(
  */
 function engineNotConnectedReason(
   value: Error | undefined,
+  hostName: string,
 ): string | undefined {
   if (value?.name !== 'EngineDidNotConnectError') return undefined;
   const { engineName, lastError } = value as Error & Record<string, unknown>;
@@ -232,7 +236,7 @@ function engineNotConnectedReason(
     );
   // A command that never launched failed at spawn: Station knows that much.
   if (phase === 'spawn')
-    return `Station couldn't start ${engineName}. Check that it's installed on the Station computer.`;
+    return `Station couldn't start ${engineName}. Check that it's installed on ${hostName}.`;
   return `Station couldn't connect to ${engineName}. Open it in Customize › Engines to see why.`;
 }
 
@@ -241,8 +245,11 @@ function engineNotConnectedReason(
  * where to look when it does not. A bare "try again" would send the person
  * round a loop that cannot end.
  */
-export function describeEngineSetupFailure(error: unknown): string {
-  const failure = describeStationFailure(error);
+export function describeEngineSetupFailure(
+  error: unknown,
+  hostName?: string,
+): string {
+  const failure = describeStationFailure(error, undefined, undefined, hostName);
   return failure.unexplained
     ? 'Open it in Customize › Engines to see what it needs.'
     : failure.body;

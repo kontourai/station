@@ -336,16 +336,16 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'text-to-speech': 'device',
   'message-context': 'temporary',
   'voice-pill': 'device',
-  'mobile-pairing': 'informational',
   'lan-discovery': 'station',
+  'station-name': 'station',
   'station-routes': 'station',
   'open-last-station': 'device',
   'tts-readback': 'device',
   'personal-knowledge-store': 'personal',
+  'station-page': 'informational',
   // knowledgeStores, a Station setting, shown in My knowledge store.
   'knowledge-conversation-history': 'station',
   // #3557: groups and personal access tokens are stored on the Station.
-  people: 'station',
   // Settings → About: build facts and links, nothing written.
   'app-version': 'informational',
   'open-source-licenses': 'informational',

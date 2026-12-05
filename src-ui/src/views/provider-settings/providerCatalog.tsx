@@ -1,6 +1,8 @@
 import {
   type AgentConnectionView,
   type ConnectionReadinessEvidence,
+  type ConnectionSmokeEvidence,
+  type ConnectionSmokeFailureReason,
   connectionCheckOutranksSmoke,
   type Prerequisite,
 } from '@kontourai/station-contracts/tool';
@@ -19,117 +21,6 @@ import { savedKeyIsUsed } from './utils';
  * the server; catalog-only discovery cards explicitly carry no such
  * observation. Screens must not manufacture a setup state from booleans.
  */
-
-interface ProviderPreset {
-  id: string;
-  name: string;
-  desc: string;
-  type: string;
-  config: Record<string, string>;
-  icon?: string;
-}
-
-export const PROVIDER_PRESETS: ProviderPreset[] = [
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    desc: 'GPT models · api.openai.com',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.openai.com/v1', apiKey: '' },
-    icon: 'brand:codex',
-  },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter',
-    desc: 'Many models, one API key',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://openrouter.ai/api/v1', apiKey: '' },
-  },
-  {
-    id: 'groq',
-    name: 'Groq',
-    desc: 'Fast open-model inference',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.groq.com/openai/v1', apiKey: '' },
-  },
-  {
-    id: 'fireworks',
-    name: 'Fireworks AI',
-    desc: 'Open models · api.fireworks.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.fireworks.ai/inference/v1', apiKey: '' },
-  },
-  {
-    id: 'meta',
-    name: 'Meta',
-    desc: 'Muse Spark models · api.meta.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.meta.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'xai',
-    name: 'xAI',
-    desc: 'Grok models · api.x.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.x.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'mistral',
-    name: 'Mistral',
-    desc: 'Mistral models · api.mistral.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.mistral.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'deepseek',
-    name: 'DeepSeek',
-    desc: 'DeepSeek models · api.deepseek.com',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.deepseek.com/v1', apiKey: '' },
-  },
-  {
-    id: 'together',
-    name: 'Together AI',
-    desc: 'Open models · api.together.xyz',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.together.xyz/v1', apiKey: '' },
-  },
-  {
-    id: 'cerebras',
-    name: 'Cerebras',
-    desc: 'Fast open-model inference · api.cerebras.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.cerebras.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'vercel-gateway',
-    name: 'Vercel AI Gateway',
-    desc: 'Many models, one API key · ai-gateway.vercel.sh',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://ai-gateway.vercel.sh/v1', apiKey: '' },
-  },
-  {
-    id: 'azure-foundry',
-    name: 'Azure AI Foundry',
-    desc: 'Your resource endpoint + /openai/v1',
-    type: 'openai-compat',
-    config: { baseUrl: '', apiKey: '' },
-  },
-  {
-    id: 'lmstudio',
-    name: 'LM Studio',
-    desc: 'Local models · no API key',
-    type: 'openai-compat',
-    config: { baseUrl: 'http://localhost:1234/v1', apiKey: '' },
-  },
-  {
-    id: 'litellm',
-    name: 'LiteLLM',
-    desc: 'Self-hosted model router/proxy',
-    type: 'openai-compat',
-    config: { baseUrl: 'http://localhost:4000/v1', apiKey: '' },
-  },
-];
 
 function providerTypeIcon(children: ReactNode) {
   return (
@@ -411,6 +302,35 @@ export function blockingPrerequisite(
   );
 }
 
+/** What a failed check says when it recorded no reason Station can show. */
+const SMOKE_FAILURE_WORDS: Partial<
+  Record<ConnectionSmokeFailureReason, string>
+> = {
+  'start-failed': "The engine didn't start.",
+  timeout: "The engine didn't answer in time.",
+  'turn-failed': "The engine couldn't finish a turn.",
+  'empty-response': 'The engine answered with nothing.',
+  'unexpected-response': "The engine's answer wasn't one Station could read.",
+};
+
+/** A recorded reason that reads as an error message, not as a sentence. */
+const TRANSPORT_TEXT =
+  /\b(?:ECONN\w*|ENOENT|EPIPE|ETIMEDOUT|EAI_AGAIN)\b|fetch failed|json-?rpc|stderr|^\s*[{[]|\bat\s.+:\d+:\d+|\w+Error:/i;
+
+/**
+ * Why the last connection check failed, in the words the check recorded.
+ * Text that reads as a transport error is never shown: the reason's code says
+ * it in Station's words instead.
+ */
+function smokeFailureDetail(smoke: ConnectionSmokeEvidence): string {
+  const reason = smoke.reason?.trim();
+  if (reason && !TRANSPORT_TEXT.test(reason)) return reason;
+  return (
+    (smoke.reasonCode && SMOKE_FAILURE_WORDS[smoke.reasonCode]) ||
+    "The last connection check didn't finish."
+  );
+}
+
 /**
  * Which host-naming entry describes this remedy. The map owns the sentences;
  * this owns only the choice of which one applies, and it is deliberately the
@@ -518,8 +438,7 @@ export function resolveProviderPresentation(
       brand,
       readiness: 'Check failed',
       tone: 'error',
-      detail:
-        'The last connection check did not complete. Check your connection settings and try again.',
+      detail: smokeFailureDetail(input.readinessEvidence.smoke),
       actionLabel: 'Check connection',
     };
   }

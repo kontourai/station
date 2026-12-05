@@ -90,8 +90,11 @@ for (const width of [390, 1440]) {
       await page.route('**/acp/connections/unregistered', (route) =>
         route.fulfill(json([])),
       );
+      // By pathname: the SDK asks with a query string (`?failureKinds=…`),
+      // which a glob for the bare URL does not match.
       await page.route(
-        '**/acp/registry/antigravity/install-terminal',
+        (url) =>
+          url.pathname.endsWith('/acp/registry/antigravity/install-terminal'),
         async (route) => {
           if (route.request().method() !== 'GET') {
             installerStarts++;
@@ -161,35 +164,37 @@ for (const width of [390, 1440]) {
         .click();
       await expect(page).toHaveURL(/\/customize\/engines\/new$/);
       await expect(
-        page.getByRole('heading', { name: 'Choose an engine' }),
+        page.getByRole('searchbox', { name: 'Find an engine' }),
       ).toBeVisible();
       await expect(
         page.getByRole('button', {
-          name: 'Set up Google Antigravity',
+          name: 'Google Antigravity',
           exact: true,
         }),
       ).toBeVisible();
       await page.getByRole('searchbox', { name: 'Find an engine' }).fill('agy');
       await expect(
         page.getByRole('button', {
-          name: 'Set up Google Antigravity',
+          name: 'Google Antigravity',
           exact: true,
         }),
       ).toBeVisible();
       await capture('chooser');
       await page
-        .getByRole('button', { name: 'Set up Google Antigravity', exact: true })
+        .getByRole('button', { name: 'Google Antigravity', exact: true })
         .click();
+      // The step draws no title of its own: the frame's one h1 names the engine.
       await expect(
-        page.getByRole('heading', { name: 'Connect Google Antigravity' }),
-      ).toBeVisible();
-      await page
-        .getByRole('button', { name: 'Install Google Antigravity on Station' })
-        .click();
+        page.getByRole('heading', { level: 1, name: 'Google Antigravity' }),
+      ).toHaveCount(1);
+      await page.getByRole('button', { name: /^Install on / }).click();
       const review = page.getByRole('dialog', {
-        name: 'Install Google Antigravity',
+        name: /^Install Google Antigravity on /,
       });
-      await expect(review.getByText(/reviewed-installer/)).toBeVisible();
+      // The command is code on its own line, never wrapped inside the sentence.
+      await expect(
+        review.locator('code').getByText('reviewed-installer'),
+      ).toBeVisible();
       await expect.poll(() => installerStarts).toBe(0);
       const box = await review.boundingBox();
       expect(box).not.toBeNull();
@@ -200,7 +205,7 @@ for (const width of [390, 1440]) {
       await capture('installer-review');
       await review.getByRole('button', { name: 'Cancel', exact: true }).click();
       await page
-        .getByRole('button', { name: 'Check again for Google Antigravity' })
+        .getByRole('button', { name: 'Check again', exact: true })
         .click();
       await page
         .getByRole('button', {
@@ -232,15 +237,21 @@ for (const width of [390, 1440]) {
       await capture('station-tools');
       await page.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(page).toHaveURL(/\/customize\/engines\/antigravity$/);
+      // The engine's page has one title: its name with its state beside it.
+      const title = page.getByRole('heading', { level: 1 });
+      await expect(title).toHaveCount(1);
+      await expect(title).toContainText('Google Antigravity');
+      await expect(title.locator('.status-pill')).toBeVisible();
+      // The way back is the page's own eyebrow, at both widths, and the engine
+      // is listed. At 1440 the toolbar's breadcrumb carries an Engines link
+      // too, so the link is the one inside the page.
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: 'Engines', exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/customize\/engines$/);
       await expect(
-        page.getByRole('heading', { name: 'Google Antigravity', exact: true }),
-      ).toBeVisible();
-      if (width === 390)
-        await page.getByRole('button', { name: 'Back to list' }).click();
-      await expect(
-        page
-          .locator('.split-pane__list')
-          .getByText('Google Antigravity', { exact: true }),
+        page.getByText('Google Antigravity', { exact: true }).first(),
       ).toBeVisible();
       await capture('connected-engine');
     });
@@ -332,8 +343,11 @@ for (const width of [1440, 390]) {
         ]),
       ),
     );
+    // By pathname, as above: the SDK's `?failureKinds=…` query is not matched
+    // by a glob for the bare URL, and the read would reach the live host.
     await page.route(
-      '**/acp/registry/antigravity/install-terminal',
+      (url) =>
+        url.pathname.endsWith('/acp/registry/antigravity/install-terminal'),
       async (route) => {
         if (route.request().method() !== 'GET')
           throw new Error('This render test must not run an installer.');

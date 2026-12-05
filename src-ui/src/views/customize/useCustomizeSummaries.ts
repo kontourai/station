@@ -1,4 +1,3 @@
-import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   useAgentsQuery,
@@ -8,7 +7,6 @@ import {
   useModelConnectionsQuery,
   useSkillsQuery,
 } from '@kontourai/station-sdk';
-import { selectChatReadyAgents } from '../../components/agent-selection-policy';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { joinNames } from '../../utils/joinNames';
@@ -16,6 +14,9 @@ import {
   deriveConnectionHealth,
   engineHealthInput,
 } from '../connections-hub/connection-health';
+import { addedEngines, everyAddedEngineOff } from '../engines/added-engines';
+import { stationEngineCanRun } from '../engines/engine-rows';
+import type { ProviderConnection } from '../provider-settings/types';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -55,27 +56,38 @@ function useEngineStates(): {
   signedIn: string[];
   ready: string[];
   notChecked: string[];
+  /** Added engines the person turned off. */
+  off: string[];
+  /** How many engines are added (not merely supported). */
+  added: number;
   stationReady: boolean;
 } | null {
   const { data } = useEngineConnectionsQuery();
+  const providers = useModelConnectionsQuery();
   const agents = useAgents();
   const managedStateFor = useManagedEngineStateFor();
   if (!data) return null;
-  // Station's own engine, by the same decision the ready banner makes: an
-  // Agent that can start a chat now.
-  const station = agents.filter((agent) => agent.slug === STATION_AGENT_ID);
   const states = {
     signedIn: [] as string[],
     ready: [] as string[],
     notChecked: [] as string[],
-    stationReady:
-      selectChatReadyAgents({
-        agents: station,
-        agentConnections: data as ConnectionConfig[],
-      }).length > 0,
+    off: [] as string[],
+    added: 0,
+    stationReady: stationEngineCanRun({
+      engines: data,
+      providers: (providers.data ?? []) as ProviderConnection[],
+      agents,
+      managedStateFor,
+    }),
   };
-  for (const engine of data) {
-    if (engine.setup?.state === 'available' || !engine.enabled) continue;
+  // Station's own engine is counted by `stationReady`, not as one the person
+  // added or turned off.
+  for (const engine of addedEngines(data)) {
+    states.added += 1;
+    if (!engine.enabled) {
+      states.off.push(engine.name);
+      continue;
+    }
     const health = deriveConnectionHealth(engineHealthInput(engine), {
       policyDisallowed: managedStateFor(engine)?.disallowed === true,
     });
@@ -95,7 +107,17 @@ type EngineStates = NonNullable<ReturnType<typeof useEngineStates>>;
  * what can run, then what was not checked. Nothing to say reads as such.
  */
 function engineSummary(states: EngineStates | null, count: number): string {
+  // The verdict comes first, then what can still run: Station's own engine
+  // can be ready while every engine the person added is off.
+  const allOff = Boolean(
+    states && states.added > 0 && states.off.length === states.added,
+  );
   const parts = [
+    allOff
+      ? states && states.off.length === 1
+        ? `${states.off[0]} is off`
+        : 'Every engine is off'
+      : null,
     states?.signedIn.length ? `${joinNames(states.signedIn)} signed in` : null,
     states?.stationReady ? 'Station ready' : null,
     states?.ready.length ? `${joinNames(states.ready)} ready` : null,
@@ -104,7 +126,24 @@ function engineSummary(states: EngineStates | null, count: number): string {
       : null,
   ].filter(Boolean);
   if (parts.length > 0) return parts.join(' · ');
-  return count === 0 ? 'No engines added yet' : 'No engine is signed in';
+  if (count === 0) return 'No engines added yet';
+  return 'No engine is signed in';
+}
+
+/**
+ * Every added engine is off and one of them was turned off, so turning one on
+ * is the way forward. Engines the machine's policy refuses do not count.
+ */
+export function useEveryEngineOff(): boolean {
+  const { data } = useEngineConnectionsQuery();
+  const managedStateFor = useManagedEngineStateFor();
+  return Boolean(
+    data &&
+      everyAddedEngineOff(
+        data,
+        (engine) => managedStateFor(engine)?.disallowed === true,
+      ),
+  );
 }
 
 /** The engines whose sign-in Station verified; the ready banner names them. */

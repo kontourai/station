@@ -17,8 +17,9 @@
 >
 > Connections is no longer a destination (first-release slice 1.2): **Engines, Providers,
 > Tools and Knowledge** are items on the Customize page, owned by `connection-sections.ts`,
-> and old `/connections` addresses open the matching item. Computers keeps
-> `/connections/computers` until the Station page replaces it. Resting states (such as a
+> and old `/connections` addresses open the matching item. Devices with access,
+> people and other Stations moved to the Station page (`/station`); Computers is no
+> longer listed, and `/connections/computers` still opens for the relay invites that name it. Resting states (such as a
 > saved, untested model connection or an engine the managed policy refuses) do not mark an
 > item. The earlier unified Providers overview and its delivery tables
 > below are historical interface direction. Model setup uses the Models detail pane;
@@ -28,7 +29,9 @@
 ## Connection status placement
 
 The Station control owns connection repair and pairing state. **Station details**
-keeps these facts and local-service recovery readable when the Station is offline;
+(opened from a Station notice, the workspace's Review Station action or the phone
+connection control; the Station menu no longer lists it) keeps these facts and
+local-service recovery readable when the Station is offline;
 work-blocking restrictions also appear in the workspace. Routine reconnects use
 the connection indicator. After three failed checks, a toast names the previously
 connected Station and its loss reason, without showing its address. It remains
@@ -104,8 +107,8 @@ Consequences:
 
 ## Connect an engine through a saved proxy
 
-In **Customize → Engines**, Claude Code and Codex offer **Connect through**. Choose
-**Your account** or an enabled OpenAI-compatible connection already saved under **Providers**.
+In **Customize → Engines**, Claude Code and Codex offer **Runs through**. Choose
+the engine's own sign-in or an enabled OpenAI-compatible connection already saved under **Providers**.
 The saved model connection owns the address and key; the engine stores only its connection
 reference. Choosing a route explicitly replaces custom connection environment/config-home
 overrides. Station never edits the user's global CLI configuration. A managed policy that
@@ -497,11 +500,12 @@ type with prefilled config.
   Azure AI Foundry (the v1 `/openai/v1` surface is OpenAI-compatible with
   Bearer-header keys, so it presets; the base URL stays per-resource and is
   left for the user to paste), LM Studio, and LiteLLM presets over
-  `openai-compat` in the add-connection flow (`providerCatalog.tsx` presets →
-  provider picker pane → prefilled base URL/name in `ProviderConnectionForm`). The
-  add flow is a routed selection in the Models split pane: the list remains the
-  stable context while the provider picker occupies its detail pane. This is
-  modality-ladder rung 2 (contained pane), not a modal interruption.
+  `openai-compat` in the add-connection flow. Add provider is its own page at
+  `/customize/providers/new` (`provider-catalogue.ts` ways → key step → check →
+  verified step), not a pane beside the list: pick a service's way in, add its
+  key, address or region, and the key is checked before anything is saved
+  (`POST /api/connections/check`, the operator's alone). The catalogue's presets keep
+  the same prefilled base URL and name.
 - Target shape: a descriptor-driven catalog — `{ id, name, resolvesTo, prefill, fields,
   detection?, docsUrl }` — contributable by plugins the same way the ACP connection registry
   is, so new routers/providers are data, not adapters.
@@ -542,6 +546,12 @@ The Connections hub answers four plain questions: **which computers can I use**,
 - **Readiness is finite.** Every row resolves to exactly one of **Ready**, **Sign in
   required**, **Found, not connected**, **Setup required**, **Limited**, **Disabled**, or
   **Unreachable**, with at most one primary action.
+  Amended by the first-release Engines list (slice 2.8): each state also has a group on that list,
+  and none is left without a label. Ready is **What can run now** only when Station verified a sign-in
+  (or a provider check for Station's own engine), otherwise **Installed, sign-in not checked**; Sign in
+  required, Setup required, Limited, Unreachable and a saved engine that never connected are **Needs
+  attention**; Turned off (Disabled) and **Not allowed** by policy are **Off**; Found, not connected is **Found on
+  this computer**. Off is a fifth group because a turned-off engine is a resting state, not a failure.
 - **Implementation kinds stay behind the interface.** The default overview does not ask the
   user to choose between model connections, runtimes, engines, or ACP transports. Compatibility
   routes still lead to the correct existing detail screen.
@@ -579,7 +589,12 @@ default for new chats is recorded; it opens the same chooser as Customize's "New
 assistant, or an Agent on a connection Station did not find) is
 named under the links instead of by the tag, and says when it cannot start. The
 line waits for the list: while it loads or could not be read, Station does not
-know whether the default can start, so it says nothing. Customize › Engines is where setup lives afterwards.
+know whether the default can start, so it says nothing. When nothing is
+installed and nothing else can run chats, three engine cards stand above the
+composer instead, and the links are **Already installed one? Check again** and
+**See every engine Station supports**; the install opens in a dialog on Home
+(see [the first-run design](first-release-first-run.md), `first-run-05`).
+Customize › Engines is where setup lives afterwards.
 See [the first-run design](first-release-first-run.md).
 
 **The principle kept: a detected engine is a suggestion, and nothing is written
@@ -593,7 +608,9 @@ stayed on its first step after a partial failure, and "Continue without them"
 closed it. Home writes nothing on render. **Add** is the one explicit act: it
 connects the detected engine and creates its Agent through the same find-or-create
 route as the New Chat picker's per-row Enable, so a second device or a second
-choice adds no duplicate.
+choice adds no duplicate. For Claude Code or Codex found on the computer with
+no connection yet, **Add** opens the engine page's own Add flow, which turns the
+engine on and goes on to its sign-in; Home writes nothing there either.
 
 **Signing in keeps the message.** **Sign in** on a Claude Code or Codex row opens a
 sheet that starts the engine's own login for its default account (the
@@ -775,7 +792,7 @@ gates, live receipts (partially reachable for Claude Code via hooks; out of scop
 | archive#896 wave 2: Codex `CODEX_HOME` wiring, import/auth/registry and bounded profile GC | Implemented; see §1.1 |
 | opencode/ACP XDG overrides and refused-materialization auto-fallback into app-home | Deferred; see §1.1 |
 | First-run gate: durable `AppConfig.firstRun`, Home dialog + re-offer card, shared dialog/Button/Checkbox (§4.1) | Shipped (UX audit RT-02, SHELL-12) |
-| Add engine as one journey in the Engines detail pane: one catalogue (not-connected, native, built-in Found/Not installed, custom), new catalogue choices confirmed, saved not-connected choices retried directly, Checking and the result in place, deep links to an entry; Not installed offers install and Check again only; Ready offers Start a chat | Built (engine add-flow lane, 2026-10-21) |
+| Add engine as one journey in the Engines detail pane: one searchable page in the rows Add provider uses (not-connected; Found on this computer, one click from Add; Install one, six rows with Show N more and the public registry folded in; custom), new catalogue choices confirmed, saved not-connected choices retried directly, Checking and the result in place, deep links to an entry; Not installed offers install and Check again only; Ready offers Start a chat | Built (engine add-flow lane, 2026-10-21; rebuilt on the Customize frame, 2026-12) |
 | Not connected yet engines listed on the Engines page with their repairs; Retry check only for a failed engine, Check connection for a Ready one | Built (engine add-flow lane, 2026-10-21) |
 | Engine sign-in from the engine page, a saved not-connected engine and the Setup required result | Built (engine sign-in lane); real vendor-account sign-in remains unverified |
 | Azure OpenAI / Vertex shapes | Target, unprioritized |

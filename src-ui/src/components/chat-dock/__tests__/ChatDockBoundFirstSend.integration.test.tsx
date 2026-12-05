@@ -89,6 +89,7 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 }));
 vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] } }),
+  useEngineRecheck: () => async () => ({ observed: false }),
 }));
 // Opening the sign-in page is the platform's job; the test records the link.
 vi.mock('../../../platform/openExternalLink', () => ({
@@ -630,6 +631,7 @@ function FirstRunHome() {
         found={found}
         onAddProject={vi.fn()}
         onConnectElse={vi.fn()}
+        onSetUpEngine={vi.fn()}
       />
     </FirstRunStartProvider>
   );

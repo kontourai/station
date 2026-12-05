@@ -300,10 +300,13 @@ describe('System Routes', () => {
         bootId: '11111111-1111-4111-8111-111111111111',
         // The same request-bound projection /status serves, now repeated on
         // the identity surface. A bare test request was bound by no auth
-        // boundary, so it fails closed to `paired` and names this machine.
+        // boundary, so it fails closed to `paired` and names this machine. The
+        // mock config saves no Station name, so the one name every device
+        // shows is the computer's.
         devicePresentation: {
           deviceClass: 'paired',
           hostName: hostname().split('.')[0],
+          stationName: hostname().split('.')[0],
         },
       });
       expect(checkBedrockCredentials).not.toHaveBeenCalled();
@@ -1795,21 +1798,24 @@ describe('System Routes', () => {
       // its empty "Connection not found" pane instead.
       const engineConnectionId = body.externalEngines[0].engineConnectionId;
       const detail = createConnectionRoutes({
-        getConnection: async (id: string) =>
+        readConnection: async (id: string) =>
           id === 'codex'
             ? {
-                id: 'codex',
-                kind: 'agent',
-                type: 'codex',
-                name: 'Codex',
-                enabled: true,
-                capabilities: ['agent-runtime'],
-                config: {},
-                status: 'missing_prerequisites',
-                prerequisites: [],
-                lastCheckedAt: null,
+                status: 'found',
+                connection: {
+                  id: 'codex',
+                  kind: 'agent',
+                  type: 'codex',
+                  name: 'Codex',
+                  enabled: true,
+                  capabilities: ['agent-runtime'],
+                  config: {},
+                  status: 'missing_prerequisites',
+                  prerequisites: [],
+                  lastCheckedAt: null,
+                },
               }
-            : null,
+            : { status: 'absent' },
       } as any);
       const detailResponse = await detail.request(`/${engineConnectionId}`);
       expect(detailResponse.status).toBe(200);

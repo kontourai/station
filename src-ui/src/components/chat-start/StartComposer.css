@@ -238,6 +238,12 @@
   justify-content: center;
   gap: var(--k-space-2);
 }
+/* Why Start is not pressable yet, beside Start itself (nothing installed). */
+.start-composer__start-reason {
+  align-self: center;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 /* A failed read or start under the composer: the warning tone, with its
    retry on the same line when one fits. The attribute outranks the start
    dialog's muted `.chat-start__body p`. */

@@ -19,9 +19,12 @@ running on a Station distinct.
   an article — "a Station", "this Station", "the Station" — because there is
   rarely only one. Capital S; it is the product name doing double duty.
 - **Device** — what you connect *from*. A phone, a laptop, a browser. Yours,
-  transient, pairs and unpairs. This is the pairing domain's established word:
-  `deviceName`, `/api/pairing/devices`, `paired-devices.json`, "Pair this
-  device".
+  transient, connected and removed. This is the pairing domain's established
+  word: `deviceName`, `/api/pairing/devices`, `paired-devices.json`. People
+  read "Connect a device" and "Remove" for what the protocol, the API paths and
+  the CLI call pairing and revoking. A Device is named by its browser and
+  system when it connects ("Windows · Chrome"), and its operator can rename it.
+  The Station page lists the devices that have access under Devices with access.
 - **Broker** — an optional service that helps a Device reach a Station when a
   direct path is unavailable. One broker may serve many Stations and Devices;
   it handles bounded routing/signaling metadata, not Project data or agent work.
@@ -90,8 +93,10 @@ Connections is no longer a destination (first-release slice 1.2). Its parts
 are items on the **Customize** page (`/customize`): **Engines** and
 **Providers** under "What they run on", **Tools** and **Knowledge** under "What
 they can reach", beside **Agents** and **Skills** under "Your agents". Its old
-addresses open the matching item. **Computers** is not a Customize item: it
-keeps `/connections/computers` until the Station page replaces it. "Connection"
+addresses open the matching item. **Computers** is not a Customize item and no
+longer has an entry: its address, `/connections/computers`, still opens for the
+relay invites that name it, and devices, people and other Stations are on the
+**Station** page (`/station`). "Connection"
 stays the word for a configured model service, engine or tool server.
 
 Within Customize, **Providers** and **Engines** cover model and agent setup.
@@ -106,6 +111,12 @@ one key or one address each, with a **Proxy** or **Local** tag where it is one.
 `kind: 'model'`, where it is the internal kind below). People still choose the
 thing they recognize first and a model second; the items, not an umbrella noun,
 do the classifying.
+
+The **Engines** list groups engines by what Station checked: **What can run now** (a verified
+sign-in, or for Station's own engine a provider that passed its check), **Needs attention**,
+**Installed, sign-in not checked** (ready, but Station has no way to check the sign-in), **Off**, and
+**Found on this computer** (detected, not yet added). It is the one place that answers "what can run
+now"; *Ready* alone never means only that a program was found.
 
 The internal connection model retains two kinds where execution needs the
 distinction:
@@ -255,8 +266,8 @@ but that native boundary is not yet qualified; the review conservatively asks
 the person to treat enabled code as having access to app data and saved
 credentials. The consent dialog explains the applicable loading mode.
 
-- **The user-facing noun is just "Station."** The switcher and manager list
-  *Stations*; the affordances are "Connect a Station", "Edit Station", and
+- **The user-facing noun is just "Station."** The Station menu, the Station
+  page's saved Stations and the manager list *Stations*; the affordances are "Connect a Station", "Edit Station", and
   **"Forget Station"** — the Wi-Fi pattern: *forget* says the removal is
   local to this device, so no separate record-noun ("profile", "host",
   "connection") is needed to distinguish the entry from the server.

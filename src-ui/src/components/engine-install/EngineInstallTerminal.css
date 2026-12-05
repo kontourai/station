@@ -11,9 +11,72 @@
 }
 
 /* The folded heading is the same label as the failure caption: same size,
-   same colour. */
-.engine-install-output__toggle {
+   same colour. Both classes, so it outranks `.disclosure-toggle`'s own
+   `font: inherit` whichever stylesheet loads first. */
+.disclosure-toggle.engine-install-output__toggle {
   font-size: var(--k-text-sm);
   /* The value of the caption's --text-secondary, from the canonical tokens. */
   color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
+}
+
+/* In a dialog the installer's parts (the offer, the notice, the output) read as
+   one column with the dialog's own rhythm. */
+.engine-install--dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+}
+.engine-install--dialog > * {
+  max-width: 100%;
+}
+/* The command a dialog shows for review is as wide as the dialog, with the
+   button to start it below. */
+.engine-install--dialog > .engine-install-output,
+.engine-install--dialog > .engine-install-failure,
+.engine-install--dialog > .engine-install-hint__command {
+  align-self: stretch;
+}
+/* The command's `flex: 1 1 12rem` is a width in the hint's row. In this column
+   it would become a height and read as an empty 192px terminal. */
+.engine-install--dialog > .engine-install-hint__command {
+  flex: none;
+}
+
+/* The computer's name is one word to the eye, so it never breaks across lines. */
+.engine-install__host {
+  white-space: nowrap;
+}
+
+/* "Check again" and the line that says when to use it, under the installer. */
+.engine-install-recheck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2) var(--k-space-3);
+}
+.engine-install-recheck__line {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* The not-installed step of Add engine: the installer, the host instruction
+   and Check again read as one column. */
+.engine-install-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+.engine-install-step > * {
+  max-width: 100%;
+}
+.engine-install-step > .editor-field {
+  align-self: stretch;
+}
+.engine-install-step > .engine-install-hint__command {
+  flex: none;
+  align-self: stretch;
 }

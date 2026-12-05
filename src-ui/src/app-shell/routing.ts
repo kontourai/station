@@ -1,16 +1,15 @@
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
-import {
-  parseResourceDetailPath,
-  resourceDetailPath,
-} from '../components/resource-hub/resource-detail-route';
 import type { DeveloperTab, NavigationView } from '../types';
 import {
   COMPUTERS_PATH,
   CONNECTION_SECTIONS,
   canonicalConnectionPath,
-  ENGINE_DETAIL_TABS,
 } from '../views/connections-hub/connection-sections';
+import {
+  parseStationPath,
+  stationSectionPath,
+} from '../views/station/station-sections';
 import { boardPath, parseBoardPath } from './board-route';
 import { APP_DESTINATION_REGISTRY } from './destination-registry';
 
@@ -391,6 +390,10 @@ export function resolveViewFromPath(
   if (path === '/customize/providers') {
     return { type: 'connections-models' };
   }
+  if (path.startsWith('/customize/providers/signed-in/')) {
+    const id = decodeUrlSelection(path.split('/')[4]);
+    if (id) return { type: 'connections-subscription', id };
+  }
   if (path.startsWith('/customize/providers/')) {
     const id = path.split('/')[3];
     if (id) {
@@ -409,18 +412,23 @@ export function resolveViewFromPath(
     if (providerId) return { type: 'connections-engine-new', providerId };
   }
   if (path.startsWith('/customize/engines/')) {
-    const detail = parseResourceDetailPath(
-      path,
-      '/customize/engines',
-      ENGINE_DETAIL_TABS,
-    );
-    if (detail && 'notFound' in detail) return { type: 'not-found', path };
-    if (detail) {
-      return {
-        type: 'connections-engine-edit',
-        id: detail.id,
-        ...(detail.tab ? { tab: detail.tab } : {}),
-      };
+    // One segment after the list is an engine's page. A further segment is
+    // not a page: the engine page has no tabs, and the addresses that named
+    // them used to fall back to it silently.
+    const [rawId, ...extra] = path
+      .slice('/customize/engines/'.length)
+      .replace(/\/$/, '')
+      .split('/');
+    if (rawId) {
+      if (extra.length > 0) return { type: 'not-found', path };
+      try {
+        return {
+          type: 'connections-engine-edit',
+          id: decodeURIComponent(rawId),
+        };
+      } catch {
+        return { type: 'not-found', path };
+      }
     }
   }
   if (path === '/customize/engines') {
@@ -441,6 +449,8 @@ export function resolveViewFromPath(
   if (path === COMPUTERS_PATH) {
     return { type: 'connections-computers' };
   }
+  const stationSection = parseStationPath(path);
+  if (stationSection) return { type: 'station', section: stationSection };
   if (path.startsWith('/developer/')) {
     const segments = path.slice('/developer/'.length).split('/');
     const [tab] = segments;
@@ -638,10 +648,12 @@ export function getPathForView(view: NavigationView): string | null {
       return '/customize/providers';
     case 'connections-model-edit':
       return `/customize/providers/${view.id}`;
+    case 'connections-subscription':
+      return `/customize/providers/signed-in/${encodeURIComponent(view.id)}`;
     case 'connections-engines':
       return '/customize/engines';
     case 'connections-engine-edit':
-      return resourceDetailPath('/customize/engines', view.id, view.tab);
+      return `/customize/engines/${encodeURIComponent(view.id)}`;
     case 'connections-engine-new':
       return `/customize/engines/new/${encodeURIComponent(view.providerId)}`;
     case 'connections-tools':
@@ -652,6 +664,8 @@ export function getPathForView(view: NavigationView): string | null {
       return '/customize/knowledge';
     case 'connections-computers':
       return COMPUTERS_PATH;
+    case 'station':
+      return stationSectionPath(view.section);
     case 'profile':
       return '/profile';
     case 'notifications':
@@ -737,13 +751,18 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'automation':
       return { type: 'schedule' };
     case 'connections-model-edit':
+    case 'connections-subscription':
       return { type: 'connections-models' };
     case 'connections-engine-edit':
     case 'connections-engine-new':
       return { type: 'connections-engines' };
-    // Computers has no parent until the Station page exists.
+    // Computers is hidden: it has no door and no parent.
     case 'connections-computers':
       return null;
+    case 'station':
+      return view.section === 'overview'
+        ? null
+        : { type: 'station', section: 'overview' };
     case 'connections-tool-edit':
       return { type: 'connections-tools' };
     case 'connections-models':
