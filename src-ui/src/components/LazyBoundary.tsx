@@ -97,7 +97,7 @@ export function LazyBoundaryError({
       data-lazy-surface={surface?.id}
       role="alert"
     >
-      <span>Unable to load {surface?.label ?? 'this part of Station'}.</span>
+      <span>Couldn't load {surface?.label ?? 'this part of Station'}.</span>
       <button type="button" onClick={onRetry}>
         Retry
       </button>

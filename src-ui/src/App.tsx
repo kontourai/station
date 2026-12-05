@@ -983,7 +983,7 @@ function HomeRouteError({
 
   return (
     <ErrorState
-      title="Could not load your workspace"
+      title="Couldn't load your workspace"
       description={description}
       action={
         <button type="button" onClick={onRetry}>

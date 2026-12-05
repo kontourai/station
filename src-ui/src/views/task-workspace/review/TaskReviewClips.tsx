@@ -55,7 +55,7 @@ function ClipPlayer({
       {video.error ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t load this clip."
+          title="Couldn't load this clip."
           action={
             <Button size="sm" onClick={() => void video.refetch()}>
               Retry clip
@@ -123,7 +123,7 @@ export function TaskReviewClips({
       {clips.error && (
         <ErrorState
           variant="compact"
-          title="Couldn’t load clips."
+          title="Couldn't load clips."
           description="Check the preview or update Station."
           action={
             <Button

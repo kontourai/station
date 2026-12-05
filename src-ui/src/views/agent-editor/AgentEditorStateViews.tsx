@@ -51,7 +51,7 @@ export function AgentEditorLoadFailureState({
 }) {
   return (
     <ErrorState
-      title="Couldn’t load agent"
+      title="Couldn't load agent"
       description={
         <>
           Station couldn’t load “{selectedSlug}”. {error}

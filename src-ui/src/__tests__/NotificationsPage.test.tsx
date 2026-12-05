@@ -757,7 +757,7 @@ describe('NotificationsPage', () => {
 
     renderPage();
 
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -778,7 +778,7 @@ describe('NotificationsPage', () => {
 
     renderPage();
 
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     // The title is the page frame's (page-frame-registry.ts) and never
     // depended on the read; what this page must keep publishing on a
     // failure is its own header action.

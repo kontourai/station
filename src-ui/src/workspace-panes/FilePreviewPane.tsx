@@ -1039,7 +1039,7 @@ function FilePreviewChanges({
       <div role="status">
         <p>
           The repository was being changed while Station read it. Nothing is
-          wrong with it; try again in a moment.
+          wrong with it.
         </p>
         <Button size="sm" onClick={() => void query.refetch()}>
           Retry
@@ -1561,7 +1561,7 @@ export function FilePreviewPane({
           <SkeletonBlock count={3} label="Loading preview" />
         ) : query.isError ? (
           <div role="alert">
-            <p>Unable to load this Project file preview.</p>
+            <p>Couldn't load this Project file preview.</p>
             <button type="button" onClick={() => void query.refetch()}>
               Retry preview
             </button>

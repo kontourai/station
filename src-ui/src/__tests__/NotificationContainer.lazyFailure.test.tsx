@@ -28,7 +28,7 @@ import {
 
 /**
  * The toast stack loads after the entry bundle (`main.tsx`). When its chunk
- * fails, the failure reads as the stack's own: "Unable to load notifications.",
+ * fails, the failure reads as the stack's own: "Couldn\'t load notifications.",
  * drawn where the toasts stand (fixed, top right) and not in the page flow,
  * where it once squeezed the shell from the bottom edge. Retry imports again
  * and the notices that waited in the eager store draw once.
@@ -107,7 +107,7 @@ describe('a failed load of the toast stack', () => {
   test('is named for what failed, stands where the toasts stand, and Retry draws the waiting notices once', async () => {
     const view = render(<LazyNotificationContainer />);
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Unable to load notifications.');
+    expect(alert.textContent).toContain("Couldn't load notifications.");
     expect(alert.textContent).not.toContain('this part of Station');
     expect(alert.parentElement?.className).toBe(
       'notification-container-unavailable',

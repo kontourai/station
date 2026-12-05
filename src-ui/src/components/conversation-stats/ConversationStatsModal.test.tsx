@@ -295,7 +295,7 @@ describe('ConversationStatsModal read failure', () => {
 
     expect(screen.queryByText('No stats available')).toBeNull();
     expect(
-      screen.getByText('Unable to load conversation statistics'),
+      screen.getByText("Couldn't load conversation statistics"),
     ).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('stats read failed')).toBeNull();
@@ -309,7 +309,7 @@ describe('ConversationStatsModal read failure', () => {
 
     expect(screen.getByText('No stats available')).toBeTruthy();
     expect(
-      screen.queryByText('Unable to load conversation statistics'),
+      screen.queryByText("Couldn't load conversation statistics"),
     ).toBeNull();
   });
 
@@ -327,7 +327,7 @@ describe('ConversationStatsModal read failure', () => {
       screen.getByLabelText('Loading conversation statistics'),
     ).toBeTruthy();
     expect(
-      screen.queryByText('Unable to load conversation statistics'),
+      screen.queryByText("Couldn't load conversation statistics"),
     ).toBeNull();
   });
 });

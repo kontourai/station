@@ -95,7 +95,7 @@ export function ProjectRepositorySources({
       {identity.isError && (
         <ErrorState
           variant="compact"
-          title="Could not load repositories"
+          title="Couldn't load repositories"
           description={errorText(identity.error)}
           action={
             <Button onClick={() => void identity.refetch()}>

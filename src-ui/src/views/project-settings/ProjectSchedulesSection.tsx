@@ -94,7 +94,7 @@ export function ProjectSchedulesSection({
       ) : jobsQuery.isError ? (
         <ErrorState
           variant="compact"
-          title="Could not load schedules"
+          title="Couldn't load schedules"
           description={userFacingErrorMessage(jobsQuery.error)}
           action={
             <Button onClick={() => void jobsQuery.refetch()}>Retry</Button>

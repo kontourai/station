@@ -61,7 +61,7 @@ function groupChangeMessage(error: unknown): string {
       case 'invalid_principal':
         return 'This person can’t be placed in a group.';
       case 'groups_unavailable':
-        return 'Groups can’t be changed on this Station right now. Try again in a moment.';
+        return 'Groups can’t be changed on this Station right now.';
     }
   }
   return userFacingErrorMessage(error);

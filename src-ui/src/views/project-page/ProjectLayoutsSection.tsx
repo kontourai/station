@@ -43,7 +43,7 @@ export function ProjectLayoutsSection({
         <SkeletonList count={2} />
       ) : error && layouts.length === 0 ? (
         <ErrorState
-          title="Could not load layouts"
+          title="Couldn't load layouts"
           description="Station could not read this project's layouts."
           action={
             onRetry ? (

@@ -299,9 +299,13 @@ test.each([
         await client.refetchQueries().catch(() => {});
       });
       await waitFor(() => expect(runReads).toBe(2));
-      expect(await screen.findByText("Couldn't refresh run history")).toBeTruthy();
+      expect(
+        await screen.findByText("Couldn't refresh run history"),
+      ).toBeTruthy();
       // One notice, not one from the card and another from the table.
-      expect(screen.getAllByText("Couldn't refresh run history")).toHaveLength(1);
+      expect(screen.getAllByText("Couldn't refresh run history")).toHaveLength(
+        1,
+      );
       expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
       // The cached runs stay, and the notice is above the strip that sits above them.
       const notice = screen.getByText("Couldn't refresh run history");

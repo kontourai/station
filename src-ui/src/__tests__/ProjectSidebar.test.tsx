@@ -241,7 +241,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // instance of the hazard recorded three times above, and the first whose
   // symptom was not a red test — the section is mounted through a
   // LazyBoundary, so a missing export threw inside the lazy chunk and the
-  // boundary rendered its "Unable to load this part of Station." alert INSIDE
+  // boundary rendered its "Couldn't load this part of Station." alert INSIDE
   // the panel while every assertion here still passed. `rendersTheBoardsSection`
   // below is what makes this block load-bearing rather than decorative.
   // The quiet chunk's footer reads the Customize items' signals for its dot.

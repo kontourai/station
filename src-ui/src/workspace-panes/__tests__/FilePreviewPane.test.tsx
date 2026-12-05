@@ -268,13 +268,13 @@ describe('FilePreviewPane', () => {
           }),
         ),
       );
-      await screen.findByText('Unable to load this Project file preview.');
+      await screen.findByText("Couldn't load this Project file preview.");
       expect(marks).not.toContainEqual(failedCommit);
       read.mockResolvedValue(data);
       fireEvent.click(screen.getByRole('button', { name: 'Retry preview' }));
       await waitFor(() =>
         expect(
-          screen.queryByText('Unable to load this Project file preview.'),
+          screen.queryByText("Couldn't load this Project file preview."),
         ).toBeNull(),
       );
       expect(marks).not.toContainEqual(failedCommit);

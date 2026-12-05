@@ -310,7 +310,7 @@ export function ConversationStatsModal({
       ) : error ? (
         <ErrorState
           variant="compact"
-          title="Unable to load conversation statistics"
+          title="Couldn't load conversation statistics"
           description={describeReadFailure(error)}
           action={
             onRetry ? (

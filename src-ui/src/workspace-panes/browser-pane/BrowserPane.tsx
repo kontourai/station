@@ -320,7 +320,7 @@ function BrowserDriverChip({
             {history.isPending ? (
               <SkeletonBlock count={1} label="Loading recent actions" />
             ) : history.isError ? (
-              'Could not load actions.'
+              "Couldn't load actions."
             ) : (
               <ol className="browser-pane__history">
                 {history.data.history.entries

@@ -96,7 +96,7 @@ describe('run output', () => {
     fireEvent.click(outputButton('r1'));
 
     expect(await screen.findByText("Couldn't load output")).toBeTruthy();
-    expect(screen.queryByText('Failed to load output')).toBeNull();
+    expect(document.querySelector('.schedule__output-modal-body')).toBeNull();
     expect(download().hasAttribute('disabled')).toBe(true);
 
     fetchOutput.mockResolvedValueOnce({ content: 'built ok' });

@@ -69,7 +69,7 @@ export function UserDetailModal({
             <div className="user-detail-hero-info">
               <div className="user-detail-name">{alias}</div>
               <div className="user-detail-subtitle user-detail-subtitle--warning">
-                Could not load profile
+                Couldn't load profile
               </div>
             </div>
             <ResponsiveDialogCloseButton

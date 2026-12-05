@@ -898,7 +898,7 @@ describe('ProjectLayoutsSection loading window (#801)', () => {
     );
 
     expect(screen.queryByText('Nothing here yet')).toBeNull();
-    expect(screen.getByText('Could not load layouts')).toBeTruthy();
+    expect(screen.getByText("Couldn't load layouts")).toBeTruthy();
 
     fireEvent.click(screen.getByText('Retry'));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -924,7 +924,7 @@ describe('ProjectLayoutsSection loading window (#801)', () => {
     );
 
     expect(screen.getByText('Coding')).toBeTruthy();
-    expect(screen.queryByText('Could not load layouts')).toBeNull();
+    expect(screen.queryByText("Couldn't load layouts")).toBeNull();
   });
 });
 

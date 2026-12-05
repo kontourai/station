@@ -790,7 +790,7 @@ test('a child reader keeps a failed instruction read and its Retry beside the co
   const region = await screen.findByRole('region', {
     name: 'Subagent instructions',
   });
-  expect(within(region).getByText('Could not load instructions')).toBeTruthy();
+  expect(within(region).getByText("Couldn't load instructions")).toBeTruthy();
   mocks.history.refetch.mockClear();
   fireEvent.click(within(region).getByRole('button', { name: 'Retry' }));
   expect(mocks.history.refetch).toHaveBeenCalledOnce();

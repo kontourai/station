@@ -58,7 +58,7 @@ export function WorkspacePaneBindingUnavailable({
     return (
       <ErrorState
         variant="compact"
-        title={`Could not load ${target}`}
+        title={`Couldn't load ${target}`}
         description={`Station couldn’t read the ${target.toLowerCase()} this pane needs to know where it belongs.`}
       />
     );

@@ -520,7 +520,7 @@ export function NotificationHistory({
           ) : listsError ? (
             <ErrorState
               variant="compact"
-              title="Unable to load notifications"
+              title="Couldn't load notifications"
               description={describeReadFailure(listsError)}
               action={
                 <Button

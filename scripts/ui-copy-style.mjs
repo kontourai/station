@@ -21,6 +21,13 @@
  * - `emoji`: an Extended_Pictographic character. ©, ®, ™, arrows and
  *   geometric shapes are typography, not emoji.
  * - `em-dash`: a string containing " — ". DESIGN.md prefers a full stop.
+ * - `load-variant`: a failed read worded other than "Couldn't load {thing}":
+ *   "Could not load", "Couldn’t load" (curly), "Unable to load" or "Failed to
+ *   load". One phrase per state (CONSISTENCY K); the retry is the Retry
+ *   button, and a refresh that failed over held rows says "Couldn't refresh".
+ * - `retry-filler`: "Try again in a moment", a sentence that tells the reader
+ *   to do what the Retry control already offers. Say "Still starting" for a
+ *   real wait, or nothing.
  * - `title-dup`: a JSX element whose literal `title` equals its own
  *   non-empty literal visible text. The tooltip repeats what is already on
  *   screen. An icon-only control's `title` matching its `aria-label` is not
@@ -108,6 +115,11 @@ const ASCII_ELLIPSIS = /\.\.\./;
 // are Extended_Pictographic but not emoji.
 const EMOJI = /(?![©®™←-⇿■-◿])\p{Extended_Pictographic}/u;
 const EM_DASH = / — /;
+// The one phrase is "Couldn't load" (straight apostrophe); these are the
+// variants it replaces.
+const LOAD_VARIANT =
+  /\b(?:could not|unable to|failed to) load\b|\bcouldn\u2019t load\b/i;
+const RETRY_FILLER = /\btry again in a moment\b/i;
 
 /** Style findings for one piece of copy, one per kind it matches. */
 export function styleKinds(text) {
@@ -120,6 +132,8 @@ export function styleKinds(text) {
   if (ASCII_ELLIPSIS.test(text)) kinds.push('ascii-ellipsis');
   if (EMOJI.test(text)) kinds.push('emoji');
   if (EM_DASH.test(text)) kinds.push('em-dash');
+  if (LOAD_VARIANT.test(text)) kinds.push('load-variant');
+  if (RETRY_FILLER.test(text)) kinds.push('retry-filler');
   return kinds;
 }
 

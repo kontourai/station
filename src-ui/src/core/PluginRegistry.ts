@@ -84,7 +84,7 @@ function prefetchStylesheet(
     timeoutMs: null,
   })
     .then((res) => {
-      if (!res.ok) throw new Error(`Failed to load plugin CSS: ${url}`);
+      if (!res.ok) throw new Error(`Couldn't load plugin CSS: ${url}`);
       return res.text();
     })
     .finally(() => signal.removeEventListener('abort', stop));
@@ -734,7 +734,7 @@ export class PluginRegistry {
       this.disposePlugin(name);
       // Plugin failures can contain provider authorization or signed
       // endpoints. Keep the host log content-free at this trust boundary.
-      log.api(`[PluginRegistry] Failed to load plugin ${name}`);
+      log.api(`[PluginRegistry] Couldn't load plugin ${name}`);
       return false;
     }
   }
@@ -905,7 +905,7 @@ export class PluginRegistry {
             signal,
             timeoutMs: PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS,
           });
-          if (!res.ok) throw new Error(`Failed to load plugin CSS: ${url}`);
+          if (!res.ok) throw new Error(`Couldn't load plugin CSS: ${url}`);
           return res.text();
         })();
     if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)) return;

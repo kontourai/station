@@ -599,7 +599,7 @@ test('All does not read an unanswered session list as "no agent work"', () => {
   const refetch = vi.fn();
   sessionsResult = { data: undefined, isError: true, refetch };
   render(<AgentsWorkspacePane />);
-  expect(screen.getByText('Could not load agent work')).toBeTruthy();
+  expect(screen.getByText("Couldn't load agent work")).toBeTruthy();
   expect(screen.queryByText('No agent work yet')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(refetch).toHaveBeenCalled();

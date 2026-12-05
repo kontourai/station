@@ -648,7 +648,7 @@ export function SkillsView({
         loading={isLoading}
         error={skillsError}
         onRetry={() => void refetchSkills()}
-        listErrorTitle="Unable to load skills"
+        listErrorTitle="Couldn't load skills"
         selectedId={splitPaneSelectedId}
         onSelect={handleSelectSkill}
         onDeselect={handleDeselectSkill}
@@ -846,7 +846,7 @@ export function SkillsView({
 
             {detailFailed ? (
               <ErrorState
-                title="Unable to load skill"
+                title="Couldn't load skill"
                 description={describeStationFailure(detailError).body}
                 action={
                   <Button size="sm" onClick={() => void refetchSkillDetail()}>

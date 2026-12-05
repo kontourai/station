@@ -570,7 +570,7 @@ export function AgentsWorkspacePane({
         variant="compact"
         title={
           readModelFailed
-            ? 'Could not load agent work'
+            ? "Couldn't load agent work"
             : 'Could not refresh agent work'
         }
         description="Delegated tasks come from this Station's session list, which did not answer."

@@ -20,7 +20,7 @@ import { ErrorState } from '../components/ErrorState';
  */
 describe('ErrorState (published primitive)', () => {
   test('pins the rendered contract: root class, alert role, icon class, glyph', () => {
-    const { container } = render(<ErrorState title="Failed to load" />);
+    const { container } = render(<ErrorState title="Couldn't load" />);
 
     const root = container.querySelector('.error-state');
     expect(root).toBeTruthy();

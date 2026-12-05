@@ -637,7 +637,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       client.refetchQueries({ queryKey: ['conversation-inbox'] }),
     );
     expect(
-      await screen.findByText('Couldn’t load inbox entries.'),
+      await screen.findByText("Couldn't load inbox entries."),
     ).toBeTruthy();
     await waitFor(() =>
       expect(screen.queryByText('then summarize')).toBeNull(),

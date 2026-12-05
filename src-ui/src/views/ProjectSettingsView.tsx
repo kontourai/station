@@ -357,7 +357,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
       <div className="page page--full">
         <div className="project-settings__body">
           <ErrorState
-            title="Could not load project settings"
+            title="Couldn't load project settings"
             description={userFacingErrorMessage(loadError)}
             action={<Button onClick={() => refetchProject()}>Retry</Button>}
           />
@@ -798,7 +798,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               {modelConnectionsQuery.isError && (
                 <ErrorState
                   variant="compact"
-                  title="Could not load providers"
+                  title="Couldn't load providers"
                   description={userFacingErrorMessage(
                     modelConnectionsQuery.error,
                   )}

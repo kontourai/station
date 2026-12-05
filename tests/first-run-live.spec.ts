@@ -494,7 +494,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
         viewName: 'The Coding layout view',
         target: chatDock,
         failures: [
-          // "Failed to load layout", with its own Retry.
+          // "Couldn't load layout", with its own Retry.
           page.locator(FULL_SCREEN_ERROR_SELECTOR),
           // "Layout not found", and the settled-but-unrenderable state beside it.
           page.locator(SETTLED_ERROR_STATE_SELECTOR),

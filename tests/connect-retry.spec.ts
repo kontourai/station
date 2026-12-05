@@ -154,7 +154,7 @@ test('the Station menu still offers a real Retry, not only navigation', async ({
   // so open it and wait for its Retry before the clock pauses: a paused clock
   // must not be what decides whether the menu mounts. The locator is the
   // menu's own, because the page has other Retry buttons (the Apps pane's
-  // "Unable to load apps" among them).
+  // "Couldn't load apps" among them).
   await indicator.click();
   const menu = page.locator('.app-toolbar__station-switcher');
   const retry = menu.getByRole('button', { name: 'Retry', exact: true });

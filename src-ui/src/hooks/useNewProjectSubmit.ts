@@ -430,7 +430,7 @@ export function useNewProjectSubmit({
         // saved setup nothing can have been kept; with one, the saved request
         // is what answers whether it was created, so say no more than before.
         if (!attemptedRequestId) {
-          setError('Not created. Try again in a moment.');
+          setError('Not created.');
           return;
         }
       }

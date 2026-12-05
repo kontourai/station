@@ -159,7 +159,7 @@ async function mount(page: Page) {
     // Missing responses are reported by URL below instead.
     if (
       message.type() === 'error' &&
-      !message.text().startsWith('Failed to load resource')
+      !message.text().startsWith("Couldn't load resource")
     )
       problems.push(`console: ${message.text()}`);
   });

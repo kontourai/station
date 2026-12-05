@@ -831,7 +831,7 @@ export function ProjectTasksSection({
             {taskReadFailed ? (
               <ErrorState
                 variant="compact"
-                title="Unable to load tasks"
+                title="Couldn't load tasks"
                 description={describeReadFailure(tasksError)}
                 action={
                   <Button

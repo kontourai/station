@@ -361,7 +361,7 @@ export function NotificationsPage() {
           }
         />
         <ErrorState
-          title="Unable to load notifications"
+          title="Couldn't load notifications"
           description={describeReadFailure(loadError)}
           action={
             <Button size="sm" onClick={() => void inbox.retry()}>

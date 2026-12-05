@@ -46,7 +46,8 @@ describe('agent editor state views', () => {
       }),
     );
 
-    expect(markup).toContain('Couldn’t load agent');
+    // Static markup escapes the apostrophe.
+    expect(markup).toContain('Couldn&#x27;t load agent');
     expect(markup).toContain('Failed to fetch agent');
     expect(markup).toContain('Retry');
     expect(markup).toContain('Back to agents');

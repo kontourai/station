@@ -52,7 +52,7 @@ export function FeaturePreviewsSection() {
           />
         ) : previews.error ? (
           <ErrorState
-            title="Could not load feature previews"
+            title="Couldn't load feature previews"
             description="Station could not determine which previews this instance currently offers."
             action={
               <button type="button" onClick={() => previews.refetch()}>

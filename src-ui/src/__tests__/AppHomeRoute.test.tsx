@@ -615,7 +615,7 @@ describe('App home route resolution', () => {
       .mockRejectedValueOnce(new Error('chunk unavailable'))
       .mockResolvedValue({ default: serverEventsMount });
     render(<App loadServerEvents={load} />);
-    await screen.findByText('Unable to load this part of Station.');
+    await screen.findByText("Couldn't load this part of Station.");
     expect(serverEventsMount).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(serverEventsMount).toHaveBeenCalled());

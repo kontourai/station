@@ -448,7 +448,7 @@ export function describeDeviceToolsFailure(error: unknown): string {
     case 'tool-unavailable':
       return 'The device tools (Xcode’s simctl or Android’s adb) are not installed on the device’s host.';
     case 'device-host-busy':
-      return 'The device’s host is busy. Try again in a moment.';
+      return 'The device’s host is busy.';
     case 'device-host-unavailable':
       return 'The device’s host could not be reached over SSH.';
     case 'device-host-not-enabled':

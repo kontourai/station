@@ -39,7 +39,7 @@ export function PostUpdateChangelog({
       }
       unavailable={(retry) => (
         <Dialog title={title} closeLabel="Close what’s new" onClose={onClose}>
-          <p>Could not load the changelog.</p>
+          <p>Couldn't load the changelog.</p>
           <Button onClick={retry}>Retry changelog</Button>
         </Dialog>
       )}

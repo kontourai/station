@@ -92,7 +92,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
       ) : layoutsQuery.isError ? (
         <ErrorState
           variant="compact"
-          title="Could not load layouts"
+          title="Couldn't load layouts"
           action={
             <Button onClick={() => void layoutsQuery.refetch()}>Retry</Button>
           }

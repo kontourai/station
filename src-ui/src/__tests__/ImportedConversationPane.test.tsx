@@ -322,7 +322,7 @@ test('a failed refresh preserves history and explains that updates are unavailab
     'Could not refresh this conversation',
   );
   expect(screen.getByText('Original conversation')).toBeTruthy();
-  expect(screen.queryByText('Could not load this conversation')).toBeNull();
+  expect(screen.queryByText("Couldn't load this conversation")).toBeNull();
 });
 
 test('the imported reader forwards the consumed evidence intent for the matching Session', () => {

@@ -482,7 +482,7 @@ describe('ChatWorkspacePane engine-override reset gate', () => {
       screen.queryByRole('button', { name: 'Retry recorded skill' }),
     ).toBeNull();
     expect(
-      screen.queryByText('Unable to load this part of Station.'),
+      screen.queryByText("Couldn't load this part of Station."),
     ).toBeNull();
     expect(props?.modelResetOffered).toBe(true);
     expect(props?.modelResetDisabledReason).toBeUndefined();
