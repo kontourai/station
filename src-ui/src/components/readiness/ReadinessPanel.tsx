@@ -6,7 +6,6 @@ import {
   useReadinessQuery,
   useRefreshReadinessMutation,
 } from '@kontourai/station-sdk';
-import { toneClass } from '@kontourai/ui/react';
 import type React from 'react';
 import { useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -215,13 +214,14 @@ function ReadinessBody({
       <div className="readiness-panel__chips">
         {STATUS_ORDER.filter((status) => (counts?.[status] ?? 0) > 0).map(
           (status) => (
-            <span
+            <StatusChip
               key={status}
-              className={`badge ${toneClass(readinessStatusTone(status))} readiness-panel__chip`}
+              tone={readinessStatusTone(status)}
+              className="readiness-panel__chip"
             >
               {STATUS_LABELS[status]}
               <strong>{counts?.[status]}</strong>
-            </span>
+            </StatusChip>
           ),
         )}
       </div>
