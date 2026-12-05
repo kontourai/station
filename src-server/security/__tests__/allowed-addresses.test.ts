@@ -1,5 +1,22 @@
-import { describe, expect, test } from 'vitest';
-import { parseAllowedAddress } from '../allowed-addresses.js';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import {
+  AllowedAddressStore,
+  parseAllowedAddress,
+} from '../allowed-addresses.js';
+
+const makeTemp = trackTempDirs();
+const logged = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock('../../utils/logger.js', () => ({
+  createLogger: () => ({
+    warn: logged.warn,
+    info: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  }),
+}));
 
 describe('parseAllowedAddress', () => {
   test.each([
@@ -69,6 +86,27 @@ describe('parseAllowedAddress', () => {
     expect(parseAllowedAddress(typed)).toBeNull();
   });
 
+  // The dot labels are checked after the host is converted, because an
+  // ideographic, full-width or half-width dot only becomes a dot then.
+  test.each([
+    ['ideographic', 0x3002],
+    ['full-width', 0xff0e],
+    ['half-width ideographic', 0xff61],
+  ])(
+    'refuses a leading, trailing or doubled %s dot in a Unicode host',
+    (_name, dot) => {
+      const d = String.fromCodePoint(dot);
+      const word = `b${String.fromCodePoint(0xfc)}cher`;
+      expect(parseAllowedAddress(`https://${d}${word}.example`)).toBeNull();
+      expect(parseAllowedAddress(`https://${word}.example${d}`)).toBeNull();
+      expect(parseAllowedAddress(`https://${word}${d}${d}example`)).toBeNull();
+      // The same name with one dot of that kind between labels is fine.
+      expect(parseAllowedAddress(`https://${word}${d}example`)).toBe(
+        'https://xn--bcher-kva.example',
+      );
+    },
+  );
+
   // A browser treats `example.com.` as an origin of its own, apart from
   // `example.com`. Neither is guessed from the other.
   test('refuses a host with a trailing dot, and keeps the same host without it', () => {
@@ -100,5 +138,39 @@ describe('parseAllowedAddress', () => {
     expect(
       parseAllowedAddress(`https://${'a'.repeat(250)}.example.test`),
     ).toBeNull();
+  });
+});
+
+describe('a stored list written before the parser got stricter', () => {
+  const dot = String.fromCodePoint(0x3002);
+  test('drops what the parser now refuses, keeps the rest, and says how many once', () => {
+    const dir = makeTemp('station-addr-old-');
+    const kept = 'https://laptop.example.test';
+    writeFileSync(
+      join(dir, 'allowed-addresses.json'),
+      JSON.stringify({
+        version: 1,
+        addresses: [
+          { origin: kept, addedAt: 1 },
+          // A trailing dot stored as the ASCII it serialized to, and a
+          // non-canonical spelling.
+          { origin: 'https://laptop.example.test.', addedAt: 2 },
+          { origin: `https://b${dot}example`, addedAt: 3 },
+          { origin: 'https://Laptop.example.test', addedAt: 4 },
+        ],
+      }),
+      { mode: 0o600 },
+    );
+    logged.warn.mockClear();
+    const store = new AllowedAddressStore({ securityDir: dir });
+    expect(store.origins()).toEqual([kept]);
+    // Read again: the cache answers, and nothing is logged twice. The count is
+    // logged, never a value.
+    expect(store.origins()).toEqual([kept]);
+    expect(logged.warn).toHaveBeenCalledTimes(1);
+    expect(logged.warn.mock.calls[0]).toEqual([
+      expect.any(String),
+      { dropped: 3 },
+    ]);
   });
 });

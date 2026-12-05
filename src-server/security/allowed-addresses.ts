@@ -22,7 +22,9 @@ import {
   readPrivateJsonFile,
   writePrivateJsonFileSync,
 } from '../services/notifications/private-json-file.js';
+import { createLogger } from '../utils/logger.js';
 
+const logger = createLogger({ name: 'allowed-addresses' });
 const ALLOWED_ADDRESSES_FILE = 'allowed-addresses.json';
 /** Stored addresses. Adding one more is refused. */
 export const ALLOWED_ADDRESS_LIMIT = 32;
@@ -67,7 +69,9 @@ const ADDRESS_PORT = /^[1-9]\d{0,4}$/u;
  * refused, since a page there reports the rewritten form. A trailing-dot host
  * (`example.com.`) is refused too: a browser treats it as another origin that
  * nobody types on purpose, and guessing which one was meant could admit the
- * wrong page.
+ * wrong page. Labels are checked on the host as it serializes, because an
+ * ideographic or full-width dot in a Unicode host becomes an ordinary one only
+ * after conversion.
  */
 export function parseAllowedAddress(input: unknown): string | null {
   if (typeof input !== 'string') return null;
@@ -105,6 +109,12 @@ export function parseAllowedAddress(input: unknown): string | null {
   // An ASCII host must come out of the parser as typed, bar case.
   if (/^\p{ASCII}+$/u.test(host) && url.hostname !== host.toLowerCase())
     return null;
+  // The same rule on the serialized host: what a browser sends as `Origin`.
+  if (
+    !url.hostname.startsWith('[') &&
+    url.hostname.split('.').some((label) => label === '')
+  )
+    return null;
   return url.origin;
 }
 
@@ -125,7 +135,11 @@ export class AllowedAddressStore {
         MAX_FILE_BYTES,
         'Allowed addresses',
       ) as Partial<StoredAddresses> | null;
-      if (raw && raw.version === RECORD_VERSION && Array.isArray(raw.addresses))
+      if (
+        raw &&
+        raw.version === RECORD_VERSION &&
+        Array.isArray(raw.addresses)
+      ) {
         loaded = raw.addresses.flatMap((entry) => {
           const origin = parseAllowedAddress(entry?.origin);
           return origin &&
@@ -134,6 +148,15 @@ export class AllowedAddressStore {
             ? [{ origin, addedAt: entry.addedAt }]
             : [];
         });
+        // An entry the parser now refuses stops admitting its page. Say so
+        // once per load, with how many and never what they were.
+        const dropped = raw.addresses.length - loaded.length;
+        if (dropped > 0)
+          logger.warn(
+            'Ignored stored allowed addresses the address parser refuses',
+            { dropped },
+          );
+      }
     } catch {
       // An unreadable or unsafe file admits nobody; the next write replaces it.
       loaded = [];

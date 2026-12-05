@@ -18521,11 +18521,19 @@ export function configureDevicePairingHostRoutes(
           origin,
           kind: 'startup' as const,
         })),
-        ...allowedAddresses.store.list().map((entry) => ({
-          origin: entry.origin,
-          kind: 'added' as const,
-          addedAt: entry.addedAt,
-        })),
+        // An added address that is also one of Station's own is listed once,
+        // under the more specific label.
+        ...allowedAddresses.store
+          .list()
+          .filter(
+            (entry) =>
+              ![...fixed.own, ...fixed.startup].includes(entry.origin),
+          )
+          .map((entry) => ({
+            origin: entry.origin,
+            kind: 'added' as const,
+            addedAt: entry.addedAt,
+          })),
       ],
       limit: ALLOWED_ADDRESS_LIMIT,
       // Whether this caller may add or remove, so the page offers only what
@@ -18591,7 +18599,7 @@ export function configureDevicePairingHostRoutes(
         },
         undefined,
         [{ label: 'Address', detail: origin }],
-        'Pages served from this address can ask this Station to pair. Each device still needs a code from this Station.',
+        "Pages on this address can connect a device to this Station with a code from this Station. That device can then use this Station from there, with the access it was given. Voice isn't available there.",
       );
     }
     try {

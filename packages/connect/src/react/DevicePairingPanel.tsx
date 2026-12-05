@@ -19,7 +19,10 @@ import {
   type StationRoute,
 } from '@kontourai/station-contracts/station-routes';
 import {
+  Fragment,
+  type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -245,18 +248,24 @@ const STATION_ADDRESS_INPUT_PROPS = {
 
 /**
  * What asking the Station about this page's address came back with, under the
- * address field. A blocked address says what is wrong, that the code is
- * unused, and the two ways out; it is never a bare refusal after the code
- * was spent.
+ * address field. A refused or unanswered address says what is wrong, that the
+ * code is unused, and what to do, in one block with one way forward: Check
+ * again. It is never a bare refusal after the code was spent.
+ *
+ * On the connect screen the copyable address is a row in that page's own list
+ * (see `onAddressRefused`); in the dialog it follows this block.
  */
 function AddressCheckNote({
   check,
   pageAddress,
   onCheckAgain,
+  copyBelow,
 }: {
   check: PairingAddressCheck | 'checking' | null;
   pageAddress: string;
   onCheckAgain: () => void;
+  /** Offer copying the page's address under the block (the dialog has no row list). */
+  copyBelow: boolean;
 }) {
   if (check === null || (check !== 'checking' && check.state === 'unchecked'))
     return null;
@@ -283,52 +292,54 @@ function AddressCheckNote({
         >
           <path d="M3 8.5l3.2 3L13 4.5" />
         </svg>{' '}
-        Found the Station, and it accepts this device’s address.
+        Found a Station at this address, and it accepts this page’s address.
       </p>
     );
+  const checkAgain = (
+    <button
+      type="button"
+      onClick={onCheckAgain}
+      className="pairing-address-state__action"
+      style={primaryBtnStyle}
+    >
+      Check again
+    </button>
+  );
   if (check.state === 'unreachable')
     return (
-      <div className="pairing-error" role="alert">
-        <p style={{ margin: 0 }}>
-          No answer from a Station at this address. Your code hasn’t been used.
-          Check the address, that the Station is running, and that it allows
-          this page’s address.
+      <div className="pairing-address-state" role="alert">
+        <p className="pairing-address-state__title">
+          No answer from a Station at this address
         </p>
-        <button type="button" onClick={onCheckAgain} style={secondaryBtnStyle}>
-          Check again
-        </button>
+        <p>
+          Your code hasn’t been used. Check the address, that the Station is
+          running, and that it allows this page’s address.
+        </p>
+        {checkAgain}
       </div>
     );
   return (
-    <div
-      className="pairing-error"
-      role="alert"
-      style={{ display: 'grid', gap: 8 }}
-    >
-      <strong style={{ fontSize: 15 }}>
+    <div className="pairing-address-state" role="alert">
+      <p className="pairing-address-state__title">
         This Station can’t accept this page yet
-      </strong>
-      <p style={{ margin: 0 }}>Your code hasn’t been used.</p>
+      </p>
+      <p>Your code hasn’t been used.</p>
       <div className="pairing-warning">
-        <p style={{ margin: 0 }}>
+        <p>
           <strong>This page’s address isn’t on the Station’s list</strong>
         </p>
-        {pageAddress ? (
-          <code style={{ overflowWrap: 'anywhere' }}>{pageAddress}</code>
-        ) : null}
-        <p style={{ margin: 0 }}>
+        {pageAddress ? <code>{pageAddress}</code> : null}
+        <p>
           <strong>Scan the square code instead.</strong> It opens Station from
           the Station’s own address, so this check passes.
         </p>
-        <p style={{ margin: 0 }}>
+        <p>
           <strong>Or allow this address</strong> on the Station: Station ›
           Devices with access › Allowed addresses.
         </p>
       </div>
-      <button type="button" onClick={onCheckAgain} style={primaryBtnStyle}>
-        Check again
-      </button>
-      {pageAddress ? (
+      {checkAgain}
+      {copyBelow && pageAddress ? (
         <div style={{ display: 'grid', gap: 4 }}>
           <CopyCommandButton
             command={pageAddress}
@@ -340,6 +351,68 @@ function AddressCheckNote({
           </small>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** An arrow leaving a box, 16px, in the text colour: the link opens elsewhere. */
+function ExternalMark() {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" />
+    </svg>
+  );
+}
+
+/**
+ * The typed code as ten cells with a dash after the fifth: filled cells show a
+ * character, empty ones are plain boxes, and there are no words in the field.
+ * One real input, laid over the cells and named "Pairing code", takes what is
+ * typed or pasted; the cells only draw it.
+ */
+function CodeCells({
+  value,
+  inputProps,
+  inputRef,
+}: {
+  value: string;
+  inputProps: InputHTMLAttributes<HTMLInputElement>;
+  inputRef: Ref<HTMLInputElement>;
+}) {
+  return (
+    <div className="pairing-code-field">
+      <div className="pairing-code-field__cells" aria-hidden="true">
+        {Array.from({ length: TYPED_CODE_LENGTH }, (_, index) => (
+          <Fragment key={index}>
+            {index === TYPED_CODE_LENGTH / 2 ? (
+              <span className="pairing-code-field__dash">–</span>
+            ) : null}
+            <span
+              className="pairing-code-field__cell"
+              data-filled={value[index] ? 'true' : undefined}
+              data-current={index === value.length ? 'true' : undefined}
+            >
+              {value[index] ?? ''}
+            </span>
+          </Fragment>
+        ))}
+      </div>
+      <input
+        ref={inputRef}
+        className="pairing-code-field__input"
+        {...inputProps}
+      />
     </div>
   );
 }
@@ -364,6 +437,8 @@ export function JoinDevicePairingPanel({
   ownAddressNotSavedHere = false,
   onCameraUnavailable,
   layout = 'dialog',
+  onAddressChange,
+  onAddressRefused,
 }: {
   onPaired: (result: PairingResult) => void | Promise<void>;
   onCancel: () => void;
@@ -441,6 +516,17 @@ export function JoinDevicePairingPanel({
    * back or paste controls. Only the typed-code form changes.
    */
   layout?: 'dialog' | 'card';
+  /**
+   * The Station address as typed, whenever it changes, so the page around a
+   * card can offer what depends on it (asking for access at that address).
+   */
+  onAddressChange?: (typed: string) => void;
+  /**
+   * Told this page's own address while the Station refuses it, and null again
+   * once it does not. On a card the page lists "Copy this address" as one of
+   * its own rows, so the panel leaves that button out of its block.
+   */
+  onAddressRefused?: (pageAddress: string | null) => void;
 }) {
   const currentRequestScope = useRef('');
   currentRequestScope.current = JSON.stringify([
@@ -945,14 +1031,33 @@ export function JoinDevicePairingPanel({
         : manualEndpoint),
   );
 
+  // Blocked or unanswered: one way forward (Check again), and no Connect.
   const addressRefused =
     addressCheck !== null &&
     addressCheck !== 'checking' &&
+    (addressCheck.state === 'blocked' || addressCheck.state === 'unreachable');
+  const addressBlocked =
+    addressCheck !== null &&
+    addressCheck !== 'checking' &&
     addressCheck.state === 'blocked';
+  const pageAddress =
+    typeof window === 'undefined' ? '' : window.location.origin;
+  useEffect(() => {
+    onAddressChange?.(manualEndpoint);
+  }, [manualEndpoint, onAddressChange]);
+  useEffect(() => {
+    onAddressRefused?.(addressBlocked && pageAddress ? pageAddress : null);
+  }, [addressBlocked, pageAddress, onAddressRefused]);
+  // On the card the code is held normalized, so a complete one is exactly ten
+  // characters; a shorter one would only spend a failed attempt.
+  const codeComplete =
+    layout === 'card'
+      ? manualCode.length === TYPED_CODE_LENGTH
+      : manualCode.trim().length > 0;
   const manualReady =
     httpConsent.allowed &&
     manualEndpoint.trim().length > 0 &&
-    manualCode.trim().length > 0 &&
+    codeComplete &&
     // With the check on, an address it has not cleared is not ready: still
     // being asked, refused, or out of reach. A Station too old to answer is.
     (addressCheck === null ||
@@ -1290,13 +1395,16 @@ export function JoinDevicePairingPanel({
   }
 
   const deviceNameField = (
-    <div style={{ display: 'grid', gap: 6 }}>
-      <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>
-        Name this device
+    <div className="pairing-field-group">
+      <label className="pairing-field-label">
+        <span className={layout === 'card' ? 'pairing-card-label' : undefined}>
+          Name this device
+        </span>
         <input
           value={deviceName}
           maxLength={64}
           aria-describedby={deviceNameHintId}
+          className="pairing-field"
           onFocus={() => {
             deviceNameOwnedByUserRef.current = true;
           }}
@@ -1304,13 +1412,9 @@ export function JoinDevicePairingPanel({
             deviceNameOwnedByUserRef.current = true;
             setDeviceName(event.target.value);
           }}
-          style={inputStyle}
         />
       </label>
-      <small
-        id={deviceNameHintId}
-        style={{ color: 'var(--text-secondary, #999)' }}
-      >
+      <small id={deviceNameHintId} className="pairing-field-hint">
         Shown on the Station so you can tell your devices apart.
       </small>
     </div>
@@ -1318,39 +1422,48 @@ export function JoinDevicePairingPanel({
   // The code the Station shows under its square code. On the card it leads, as
   // the thing most people came to type, drawn in cells; in the dialog it
   // follows the address as it always has.
+  const codeInputProps: InputHTMLAttributes<HTMLInputElement> = {
+    'aria-label': 'Pairing code',
+    'aria-describedby': codeHintId,
+    autoCapitalize: 'characters',
+    autoCorrect: 'off',
+    spellCheck: false,
+    autoComplete: 'one-time-code',
+    enterKeyHint: 'go',
+    value: layout === 'card' ? formatTypedCode(manualCode) : manualCode,
+    onChange: (event) =>
+      setManualCode(
+        layout === 'card'
+          ? normalizeTypedCode(event.target.value)
+          : event.target.value,
+      ),
+  };
   const codeBlock = (
-    <>
+    <div className="pairing-field-group">
       {layout === 'card' && (
         <span className="pairing-card-label" aria-hidden="true">
           Or type the code
         </span>
       )}
-      <input
-        ref={manualCodeRef}
-        aria-label="Pairing code"
-        aria-describedby={codeHintId}
-        autoCapitalize="characters"
-        autoCorrect="off"
-        spellCheck={false}
-        autoComplete="one-time-code"
-        enterKeyHint="go"
-        placeholder="10-character code"
-        className={layout === 'card' ? 'pairing-code-cells' : undefined}
-        value={layout === 'card' ? formatTypedCode(manualCode) : manualCode}
-        onChange={(event) =>
-          setManualCode(
-            layout === 'card'
-              ? normalizeTypedCode(event.target.value)
-              : event.target.value,
-          )
-        }
-        style={layout === 'card' ? undefined : inputStyle}
-      />
-      <small id={codeHintId} style={{ color: 'var(--text-secondary, #999)' }}>
+      {layout === 'card' ? (
+        <CodeCells
+          value={manualCode}
+          inputProps={codeInputProps}
+          inputRef={manualCodeRef}
+        />
+      ) : (
+        <input
+          ref={manualCodeRef}
+          {...codeInputProps}
+          placeholder="10-character code"
+          className="pairing-field"
+        />
+      )}
+      <small id={codeHintId} className="pairing-field-hint">
         Shown under the square code on your computer. It works for{' '}
         {Math.round(DEVICE_PAIRING_OFFER_TTL_MS / 60_000)} minutes.
       </small>
-    </>
+    </div>
   );
   // The name is asked once the Station has said it takes this page (or is too
   // old to be asked): not before an address is typed, while it is still being
@@ -1367,8 +1480,9 @@ export function JoinDevicePairingPanel({
           {notice}
         </p>
       )}
-      {/* Typing a code puts the name after the address check, in the form. */}
-      {mode !== 'manual' && deviceNameField}
+      {/* Typing a code puts the name after the address check, in the form.
+          Asking across addresses sends nothing, so it needs no name. */}
+      {mode !== 'manual' && !ownAddressTarget && deviceNameField}
       {mode !== 'direct' && !cameraUnavailable && layout !== 'card' && (
         <fieldset
           style={{ border: 0, display: 'grid', gap: 6, margin: 0, padding: 0 }}
@@ -1400,28 +1514,30 @@ export function JoinDevicePairingPanel({
       )}
       {mode === 'direct' ? (
         <div style={{ display: 'grid', gap: 10 }}>
-          <p
-            style={{
-              margin: 0,
-              color: 'var(--text-secondary, #999)',
-              fontSize: 13,
-              lineHeight: 1.45,
-            }}
-          >
-            {accountBoundDeviceRequest ? (
-              'Ask the Station owner to approve this browser for shared Projects.'
-            ) : (
-              <>
-                {directLabel
-                  ? `Ask to connect to ${directLabel}. Approve this device on that computer.`
-                  : originIsStation
-                    ? 'Ask to connect. Approve this device on the computer running Station.'
-                    : 'Enter the address of the computer running Station, then request access.'}{' '}
-                It asks for full device access; whoever approves it can limit
-                that.
-              </>
-            )}
-          </p>
+          {!ownAddressTarget && (
+            <p
+              style={{
+                margin: 0,
+                color: 'var(--text-secondary, #999)',
+                fontSize: 13,
+                lineHeight: 1.45,
+              }}
+            >
+              {accountBoundDeviceRequest ? (
+                'Ask the Station owner to approve this browser for shared Projects.'
+              ) : (
+                <>
+                  {directLabel
+                    ? `Ask to connect to ${directLabel}. Approve this device on that computer.`
+                    : originIsStation
+                      ? 'Ask to connect. Approve this device on the computer running Station.'
+                      : 'Enter the address of the computer running Station, then request access.'}{' '}
+                  It asks for full device access; whoever approves it can limit
+                  that.
+                </>
+              )}
+            </p>
+          )}
           {!knowsEndpoint && (
             <input
               aria-label="Station server address"
@@ -1429,11 +1545,11 @@ export function JoinDevicePairingPanel({
               placeholder="https://station.example.ts.net"
               value={manualEndpoint}
               onChange={(event) => setManualEndpoint(event.target.value)}
-              style={inputStyle}
+              className="pairing-field"
             />
           )}
           <HttpConnectionConsent consent={httpConsent} />
-          {directEndpoint && (
+          {directEndpoint && !ownAddressTarget && (
             <details className="pairing-target">
               <summary>Connection details</summary>
               <span className="pairing-target__address">{directEndpoint}</span>
@@ -1456,9 +1572,11 @@ export function JoinDevicePairingPanel({
                 {...(openOwnAddressInSameTab
                   ? {}
                   : { target: '_blank', rel: 'noopener noreferrer' })}
-                style={{ ...primaryBtnStyle, textDecoration: 'none' }}
+                className="pairing-own-address__open"
+                style={secondaryBtnStyle}
               >
                 Open {stationAddressForDisplay(ownAddressTarget)}
+                <ExternalMark />
               </a>
               {ownAddressNotSavedHere && (
                 <p>
@@ -1535,7 +1653,8 @@ export function JoinDevicePairingPanel({
       ) : (
         <form
           noValidate
-          style={{ display: 'grid', gap: 8 }}
+          className={layout === 'card' ? 'pairing-card-form' : undefined}
+          style={layout === 'card' ? undefined : { display: 'grid', gap: 8 }}
           onSubmit={(event) => {
             // Return in either field submits, like Connect.
             event.preventDefault();
@@ -1578,50 +1697,51 @@ export function JoinDevicePairingPanel({
             </button>
           )}
           {layout === 'card' && codeBlock}
-          {layout === 'card' && (
-            <span className="pairing-card-label" aria-hidden="true">
-              Station address
-            </span>
-          )}
-          <input
-            ref={manualEndpointRef}
-            aria-label={
-              layout === 'card' ? 'Station address' : 'Station server address'
-            }
-            {...STATION_ADDRESS_INPUT_PROPS}
-            enterKeyHint="next"
-            placeholder={
-              layout === 'card'
-                ? 'Also shown under the square code'
-                : 'https://station.example.ts.net'
-            }
-            value={manualEndpoint}
-            aria-invalid={addressError ? true : undefined}
-            aria-describedby={addressError ? addressErrorId : undefined}
-            onChange={(event) => {
-              setManualEndpoint(event.target.value);
-              setAddressError(null);
-            }}
-            style={inputStyle}
-          />
-          {addressError && (
-            <p
-              id={addressErrorId}
-              className="pairing-error"
-              role="alert"
-              style={{ margin: 0 }}
-            >
-              {addressError}
-            </p>
-          )}
-          <HttpConnectionConsent consent={httpConsent} />
-          <AddressCheckNote
-            check={addressCheck}
-            pageAddress={
-              typeof window === 'undefined' ? '' : window.location.origin
-            }
-            onCheckAgain={() => setRecheck((count) => count + 1)}
-          />
+          <div className="pairing-field-group">
+            {layout === 'card' && (
+              <span className="pairing-card-label" aria-hidden="true">
+                Station address
+              </span>
+            )}
+            <input
+              ref={manualEndpointRef}
+              aria-label={
+                layout === 'card' ? 'Station address' : 'Station server address'
+              }
+              {...STATION_ADDRESS_INPUT_PROPS}
+              enterKeyHint="next"
+              placeholder={
+                layout === 'card'
+                  ? 'Also shown under the square code'
+                  : 'https://station.example.ts.net'
+              }
+              value={manualEndpoint}
+              aria-invalid={addressError ? true : undefined}
+              aria-describedby={addressError ? addressErrorId : undefined}
+              onChange={(event) => {
+                setManualEndpoint(event.target.value);
+                setAddressError(null);
+              }}
+              className="pairing-field"
+            />
+            {addressError && (
+              <p
+                id={addressErrorId}
+                className="pairing-error"
+                role="alert"
+                style={{ margin: 0 }}
+              >
+                {addressError}
+              </p>
+            )}
+            <HttpConnectionConsent consent={httpConsent} />
+            <AddressCheckNote
+              check={addressCheck}
+              pageAddress={pageAddress}
+              onCheckAgain={() => setRecheck((count) => count + 1)}
+              copyBelow={layout === 'dialog'}
+            />
+          </div>
           {layout === 'dialog' && codeBlock}
           {showDeviceName && deviceNameField}
           {error && (
@@ -1629,7 +1749,8 @@ export function JoinDevicePairingPanel({
               {error}
             </div>
           )}
-          {/* While the address is refused, Check again leads and Connect is not offered. */}
+          {/* While the address is refused or unanswered, Check again is the one
+              way forward and Connect is not offered. */}
           {!addressRefused && (
             <button
               type="submit"
@@ -1641,12 +1762,7 @@ export function JoinDevicePairingPanel({
                   : { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
               }
             >
-              {layout === 'card' &&
-              addressCheck !== null &&
-              addressCheck !== 'checking' &&
-              addressCheck.state === 'accepted'
-                ? 'Connect to the Station'
-                : 'Connect'}
+              Connect
             </button>
           )}
           {layout === 'dialog' && (

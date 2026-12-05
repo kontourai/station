@@ -62,6 +62,36 @@ test.afterAll(async () => {
 
 const CONNECTION_ENTRY_TIMEOUT_MS = 15_000;
 
+/**
+ * A deterministic camera, so the scan option's presence never depends on the
+ * machine running the test: a media API that reports one camera and never
+ * delivers a picture. Without it the scan option is absent, which the
+ * "no camera" variant below pins separately.
+ */
+async function withFixtureCamera(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: () =>
+          Promise.reject(new DOMException('fixture', 'NotAllowedError')),
+        enumerateDevices: async () => [
+          { kind: 'videoinput', deviceId: 'fixture', label: '', groupId: '' },
+        ],
+      },
+    });
+  });
+}
+
+async function withoutCamera(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: undefined,
+    });
+  });
+}
+
 function isDeviceSessionCookie({ name }: { name: string }): boolean {
   return /^(?:__Host-)?station-device(?:-[a-f0-9]{16})?$/.test(name);
 }
@@ -192,6 +222,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
     hasTouch: true,
     extraHTTPHeaders: hostCredentialHeaders(),
   });
+  await withFixtureCamera(context);
   if (!baseURL) throw new Error('Playwright baseURL is required');
   await seedBrowserConnection(context, {
     id: 'e2e-mobile-established',
@@ -225,6 +256,11 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
     .getByRole('button', { name: 'Enter a pairing code', exact: true })
     .click();
 
+  // The device's name follows the address: it shows once the Station has said
+  // it takes this page (the page's own address is taken without asking).
+  await expect(page.getByLabel('Name this device')).toHaveCount(0);
+  await page.getByLabel('Station server address').fill(baseURL);
+  await expect(page.getByText(/^Found a Station/)).toBeVisible();
   const deviceName = page.getByLabel('Name this device');
   await expect(deviceName).toHaveValue(/^[^·]+ · (?:HeadlessChrome|Chrome)$/);
   await expect(page.getByRole('button', { name: 'Scan code' })).toHaveAttribute(
@@ -265,7 +301,7 @@ async function openPhoneAccessRequest(page: Page): Promise<void> {
   // The connect screen offers asking for access as one quiet row, the same on
   // every device and address.
   await page
-    .getByRole('button', { name: /No code? Ask for access/ })
+    .getByRole('button', { name: /No code\? Ask for access/ })
     .click({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
   await expect(page.getByRole('dialog')).toBeVisible();
 }
@@ -362,7 +398,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
     await hostConnections.getByRole('button', { name: 'Back' }).click();
   } else {
     await hostConnections
-      .getByRole('button', { name: 'Paired devices' })
+      .getByRole('button', { name: 'Devices with access' })
       .click();
   }
   await hostConnections
@@ -418,10 +454,15 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   await confirmButton.click();
   await expect(
     host
-      .getByRole('region', { name: 'Paired devices' })
+      .getByRole('region', { name: 'Devices with access' })
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
+  // The phone says what it connected to, and moves on only when told to.
+  await expect(
+    phone.getByRole('heading', { name: /^Connected to / }),
+  ).toBeVisible({ timeout: 20_000 });
+  await phone.getByRole('button', { name: 'Open Station' }).click();
   await expect(
     phone.getByRole('button', {
       name: 'Request access to Default',
@@ -486,21 +527,21 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
 
   await expect(
     host
-      .getByRole('region', { name: 'Paired devices' })
+      .getByRole('region', { name: 'Devices with access' })
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
-  // Revoking takes a deliberate confirmation, and the device then moves out of
+  // Removing takes a deliberate confirmation, and the device then moves out of
   // the with-access group rather than staying in it with a suffix.
   await host
     .getByRole('region', { name: 'Devices with access' })
-    .getByRole('button', { name: 'Revoke Phone E2E' })
+    .getByRole('button', { name: 'Remove Phone E2E' })
     .last()
     .click();
   await host.getByRole('button', { name: 'Confirm' }).last().click();
   await expect(
     host
-      .getByRole('region', { name: 'Revoked devices' })
+      .getByRole('region', { name: 'Removed devices' })
       .getByText('Phone E2E')
       .last(),
   ).toBeVisible();
@@ -513,7 +554,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   await phoneContext.close();
 });
 
-test('unpaired mobile tour and sample shortcuts return to connection setup', async ({
+test('a browser offers no sample workspace, and the code form stays one tap away', async ({
   browser,
   baseURL,
 }) => {
@@ -524,52 +565,69 @@ test('unpaired mobile tour and sample shortcuts return to connection setup', asy
   try {
     const page = await context.newPage();
     await page.goto(baseURL!);
-    await page
-      .getByRole('button', { name: 'Explore a sample workspace' })
-      .click();
-    const sample = page.getByTestId('unpaired-sample-workspace');
-    await expect(sample).toBeVisible();
-    for (let step = 1; step <= 3; step++) {
-      const coachmark = page.getByTestId('first-run-coachmark');
-      await expect(coachmark).toContainText(`Step ${step} of 3`);
-      await expect(
-        sample.locator('[data-first-run-anchor]').first(),
-      ).toBeVisible();
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-      await coachmark
-        .getByRole('button', {
-          name: step === 3 ? 'Done' : 'Next',
-          exact: true,
-        })
-        .click();
-    }
-    const coachmark = page.getByTestId('first-run-coachmark');
-    await expect(coachmark).toHaveCount(0);
-    await sample.getByRole('button', { name: 'Open sample inbox' }).click();
+    const screen = page.getByRole('region', {
+      name: 'Station access required',
+    });
+    await expect(screen).toBeVisible();
+    // The sample lives in the native phone app only: neither its entry nor its
+    // workspace exists in a browser, which instead keeps the inline form.
     await expect(
-      sample.getByRole('heading', { name: 'Review the draft' }),
-    ).toBeFocused();
-
-    await sample.getByRole('button', { name: 'Customize' }).press('Enter');
-    await coachmark
-      .getByRole('button', { name: 'Skip the tour' })
-      .press('Enter');
-    await sample
-      .getByRole('button', { name: 'Open sample Schedule' })
-      .press('Enter');
+      page.getByRole('button', { name: 'Explore a sample workspace' }),
+    ).toHaveCount(0);
+    await expect(page.getByText('look around a sample')).toHaveCount(0);
+    await expect(page.getByTestId('unpaired-sample-workspace')).toHaveCount(0);
     await expect(
-      sample.getByRole('heading', { name: 'Weekly digest' }),
-    ).toBeFocused();
+      screen.getByRole('textbox', { name: 'Pairing code', exact: true }),
+    ).toBeVisible();
+    await expect(
+      screen.getByRole('textbox', { name: 'Station address', exact: true }),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
 
-    await page
-      .getByRole('button', { name: 'Connect your Station', exact: true })
-      .first()
+test('without a camera the manager types the code instead of scanning it', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(60_000);
+  const operatorCredential = hostCredential();
+  if (!operatorCredential) {
+    throw new Error(
+      'STATION_E2E_HOST_CREDENTIAL or STATION_CONTAINER_HOST_CREDENTIAL is required',
+    );
+  }
+  if (!baseURL) throw new Error('Playwright baseURL is required');
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    extraHTTPHeaders: hostCredentialHeaders(),
+  });
+  try {
+    await withoutCamera(context);
+    await seedBrowserConnection(context, {
+      id: 'e2e-mobile-no-camera',
+      url: baseURL,
+      credentialState: 'saved',
+      credential: operatorCredential,
+    });
+    const page = await context.newPage();
+    await page.goto(baseURL);
+    const connections = await openConnections(page, 'overflow');
+    await connections
+      .getByRole('button', { name: 'Enter a pairing code', exact: true })
       .click();
-    await expect(sample).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Enter a pairing code' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Scan code' })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole('textbox', { name: 'Pairing code', exact: true }),
+    ).toBeVisible();
   } finally {
     await context.close();
   }
@@ -617,7 +675,7 @@ for (const width of [320, 1280]) {
         fullPage: true,
       });
       const ask = screen.getByRole('button', {
-        name: /No code? Ask for access/,
+        name: /No code\? Ask for access/,
       });
       expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await ask.click();

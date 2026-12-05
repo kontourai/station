@@ -170,7 +170,7 @@ describe('Allowed addresses', () => {
     expect(channel.request).not.toHaveBeenCalled();
     const dialog = screen.getByRole('alertdialog');
     expect(dialog.textContent).toContain(
-      'Devices on https://notes-box.example.net are refused until you add it again.',
+      'Pages on https://notes-box.example.net can no longer reach Studio Mac. Devices connected from there stop working until you add it again.',
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(channel.request).toHaveBeenCalledTimes(1));
@@ -246,7 +246,9 @@ describe('Allowed addresses', () => {
       }
     });
 
-    it('warns before removing the address this page is on, and only that one', () => {
+    it('asks the same question for every address, the one this page is on included', () => {
+      // Every removal reads one confirm. A page on an added-only address never
+      // sees Remove (it holds no session), so there is no lock-out to warn of.
       state.query.data = {
         ...LIST,
         addresses: [
@@ -264,9 +266,11 @@ describe('Allowed addresses', () => {
           name: `Remove ${window.location.origin}`,
         }),
       );
-      expect(screen.getByRole('alertdialog').textContent).toContain(
-        'You’re on this address now, so this page stops working once it’s removed. Add it back from Studio Mac’s own address.',
+      const confirm = screen.getByRole('alertdialog').textContent;
+      expect(confirm).toContain(
+        `Pages on ${window.location.origin} can no longer reach Studio Mac. Devices connected from there stop working until you add it again.`,
       );
+      expect(confirm).not.toContain('You’re on this address now');
     });
 
     it('answers a typed address with Station’s own error, not the browser’s validation bubble', async () => {
@@ -284,6 +288,25 @@ describe('Allowed addresses', () => {
       );
       // It reached the Station: the browser did not block it first.
       expect(channel.request).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts what went wrong inside the card under the field, and ties it to the field', async () => {
+      renderAddresses(
+        admin(vi.fn(async () => respond(400, { error: 'invalid_address' }))),
+      );
+      const field = screen.getByLabelText('Add an address');
+      expect(field.getAttribute('placeholder')).toBe(
+        'https://laptop.example.net',
+      );
+      fireEvent.change(field, { target: { value: 'laptop' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      const alert = await screen.findByRole('alert');
+      expect(field.getAttribute('aria-describedby')).toBe(alert.id);
+      // Under the field in its own block, not in the slot the note uses.
+      expect(alert.closest('.station-address-field')).toBe(
+        field.closest('.station-address-field'),
+      );
+      expect(alert.closest('.station-address-field')).not.toBeNull();
     });
 
     it('says in plain words that another tab already removed the address, and reads the list again', async () => {

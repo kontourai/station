@@ -81,13 +81,15 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('the address check on the connect screen (first-run-10 and 11)', () => {
-  test('says it found the Station, with no name, and that it accepts this device’s address, before Connect', async () => {
+  test('says it found a Station, with no name, and that it accepts this page’s address, before Connect', async () => {
     stationFetch(() => json({ accepts: true }));
     openManual();
     typeAddressAndCode();
     expect(
-      (await screen.findByText(/Found the Station/)).textContent?.trim(),
-    ).toBe('Found the Station, and it accepts this device’s address.');
+      (await screen.findByText(/Found a Station/)).textContent?.trim(),
+    ).toBe(
+      'Found a Station at this address, and it accepts this page’s address.',
+    );
     expect(
       (screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement)
         .disabled,
@@ -111,8 +113,11 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     expect(
       screen.getByRole('button', { name: 'Copy this address' }),
     ).toBeTruthy();
-    // Check again leads, and Connect is gone while the address is refused.
+    // Check again is the one way forward, and Connect is gone while refused.
     expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    // One block: no red box around an amber one.
+    expect(note.querySelectorAll('.pairing-error')).toHaveLength(0);
+    expect(note.querySelectorAll('.pairing-warning')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
     expect(note.textContent).toContain(
       'This page’s address isn’t on the Station’s list',
@@ -137,7 +142,7 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     await screen.findByText('This Station can’t accept this page yet');
     accepts = true;
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    await screen.findByText(/it accepts this device’s address/);
+    await screen.findByText(/it accepts this page’s address/);
     expect(codeRequests(spy)).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
@@ -153,9 +158,16 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     // An older Station that refuses the page looks exactly like an unreachable
     // one, so the copy covers both.
     expect(note.textContent).toContain(
-      'No answer from a Station at this address. Your code hasn’t been used. Check the address, that the Station is running, and that it allows this page’s address.',
+      'No answer from a Station at this address',
+    );
+    expect(note.textContent).toContain(
+      'Your code hasn’t been used. Check the address, that the Station is running, and that it allows this page’s address.',
     );
     expect(note.textContent).not.toContain('can’t accept this page');
+    // The same block as a refusal: Check again is the one way forward, and
+    // Connect is not offered beside it.
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
     expect(codeRequests(spy)).toHaveLength(0);
   });
 
@@ -179,7 +191,7 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     const spy = stationFetch(() => json({ accepts }));
     openManual();
     typeAddressAndCode();
-    await screen.findByText(/it accepts this device’s address/);
+    await screen.findByText(/it accepts this page’s address/);
     // The Station's list changed between the typed check and the click.
     accepts = false;
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
@@ -240,10 +252,32 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
       ),
     ).toBeTruthy();
     // After the address check, as the render draws it.
-    const note = screen.getByText(/it accepts this device’s address/);
+    const note = screen.getByText(/it accepts this page’s address/);
     expect(
       note.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  test('a blocked card leaves the copyable address to the page’s own row, and says so by callback', async () => {
+    stationFetch(() => json({ accepts: false }));
+    const refused = vi.fn();
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+        onAddressRefused={refused}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Station address'), {
+      target: { value: STATION },
+    });
+    await screen.findByText('This Station can’t accept this page yet');
+    expect(
+      screen.queryByRole('button', { name: 'Copy this address' }),
+    ).toBeNull();
+    expect(refused).toHaveBeenLastCalledWith(window.location.origin);
   });
 
   test('never asks for the name of a device the Station refuses', async () => {
@@ -256,14 +290,54 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
     expect(screen.queryByLabelText('Name this device')).toBeNull();
   });
 
-  test('the Connect button names the Station only once it has accepted this address', async () => {
+  test('the Connect button reads Connect in every state: nothing before pairing names the Station', async () => {
     stationFetch(() => json({ accepts: true }));
     openCard();
     expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
     typeAddressAndCodeIn('Station address');
+    await screen.findByText(/it accepts this page’s address/);
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Connect to / })).toBeNull();
+  });
+
+  test('Connect and Enter need the whole code: nine characters send nothing, ten do', async () => {
+    const spy = stationFetch(() => json({ accepts: true }));
+    openCard();
+    fireEvent.change(screen.getByLabelText('Station address'), {
+      target: { value: STATION },
+    });
+    await screen.findByText(/it accepts this page’s address/);
+    const connect = screen.getByRole('button', {
+      name: 'Connect',
+    }) as HTMLButtonElement;
+    const code = screen.getByLabelText('Pairing code');
+    fireEvent.change(code, { target: { value: 'PAIRME234' } });
+    expect(connect.disabled).toBe(true);
+    // Return in a field submits the form: a partial code still sends nothing.
+    fireEvent.submit(code.closest('form') as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(codeRequests(spy)).toHaveLength(0);
+    fireEvent.change(code, { target: { value: 'PAIRME2345' } });
+    expect(connect.disabled).toBe(false);
+    fireEvent.click(connect);
+    await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
+  });
+
+  test('the code is drawn as ten cells with a dash after the fifth, and no words in the field', () => {
+    openCard();
+    const input = screen.getByLabelText('Pairing code') as HTMLInputElement;
+    expect(input.getAttribute('placeholder')).toBeNull();
+    const field = input.closest('.pairing-code-field') as HTMLElement;
+    expect(field.querySelectorAll('.pairing-code-field__cell')).toHaveLength(
+      10,
+    );
+    expect(field.querySelectorAll('.pairing-code-field__dash')).toHaveLength(1);
+    fireEvent.change(input, { target: { value: 'pairm-e23' } });
     expect(
-      await screen.findByRole('button', { name: 'Connect to the Station' }),
-    ).toBeTruthy();
+      [...field.querySelectorAll('.pairing-code-field__cell')].map(
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(['P', 'A', 'I', 'R', 'M', 'E', '2', '3', '', '']);
   });
 
   test('the code is typed or pasted in any case, with dashes and spaces, and is sent as ten letters and digits', async () => {
@@ -275,9 +349,8 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
     fireEvent.change(screen.getByLabelText('Station address'), {
       target: { value: STATION },
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Connect to the Station' }),
-    );
+    await screen.findByText(/it accepts this page’s address/);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
     expect(JSON.parse(String(codeRequests(spy)[0]?.[1]?.body))).toMatchObject({
       proof: 'PAIRME2345',
@@ -298,7 +371,7 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
     stationFetch(() => json({ accepts: true }));
     openCard();
     typeAddressAndCodeIn('Station address');
-    await screen.findByRole('button', { name: 'Connect to the Station' });
+    await screen.findByText(/it accepts this page’s address/);
     expect(screen.queryByText(/Code works for|more minutes/)).toBeNull();
     expect(screen.queryByText(/Expires in/)).toBeNull();
   });

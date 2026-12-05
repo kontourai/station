@@ -13,22 +13,25 @@
  */
 
 import {
+  accessRequestNeedsOwnAddress,
   ConnectionManagerModal,
   JoinDevicePairingPanel,
+  normalizeHostInput,
   type PairedDeviceSummary,
   type PairingResult,
+  stationAddressForDisplay,
   usePairedDeviceCompletion,
 } from '@kontourai/station-connect';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import { checkServerHealthDetailed } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ConnectedToStation } from './ConnectedToStation';
-import { ExternalLinkGlyph } from './icons/Glyph';
+import { ArrowRightGlyph, CopyGlyph, ExternalLinkGlyph } from './icons/Glyph';
 import './GuidedConnect.css';
 import { triggerHaptic } from '../platform/native/haptics';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
@@ -68,6 +71,20 @@ export function GuidedConnect({
   const [pairingPayload, setPairingPayload] = useState<string>();
   const [pairingError, setPairingError] = useState<string>();
   const [paired, setPaired] = useState<PairedDeviceSummary | null>(null);
+  // What the code form knows that the rows beneath it depend on: the address
+  // typed there, and this page's own address while the Station refuses it.
+  const [typedAddress, setTypedAddress] = useState('');
+  const [refusedAddress, setRefusedAddress] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
   const openBrowserInvitation = useCallback((payload: string) => {
     setPairingPayload(payload);
     setPairingError(undefined);
@@ -88,6 +105,32 @@ export function GuidedConnect({
   // On the computer that runs Station there is no other screen to scan with.
   const onStationComputer = isLocal && !profile.isTauri;
 
+  // An access request goes to the page's own Station. When the address typed
+  // above is another one, the row would ask the wrong Station: a browser page
+  // cannot send it there, so the row points at that Station's own address.
+  const typedOrigin = (() => {
+    try {
+      return typedAddress.trim()
+        ? new URL(normalizeHostInput(typedAddress)).origin
+        : null;
+    } catch {
+      return null;
+    }
+  })();
+  const askElsewhere =
+    typedOrigin !== null &&
+    accessRequestNeedsOwnAddress(typedOrigin, profile.isTauri);
+  const copyPageAddress = () => {
+    if (!refusedAddress) return;
+    void navigator.clipboard
+      ?.writeText(refusedAddress)
+      .then(() => {
+        setCopied(true);
+        if (copiedTimer.current) clearTimeout(copiedTimer.current);
+        copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => undefined);
+  };
   const succeeded = useCallback((summary: PairedDeviceSummary) => {
     triggerHaptic('success');
     setPaired(summary);
@@ -179,23 +222,59 @@ export function GuidedConnect({
             originIsStation={!profile.isTauri}
             onPaired={handlePaired}
             onCancel={() => undefined}
+            onAddressChange={setTypedAddress}
+            onAddressRefused={setRefusedAddress}
           />
         </section>
         <ul className="guided-connect__rows" aria-label="Other ways to start">
+          {refusedAddress ? (
+            <li>
+              <button
+                type="button"
+                className="guided-connect__row"
+                onClick={copyPageAddress}
+              >
+                <span>
+                  <strong>Copy this address</strong>
+                  <small>
+                    {copied
+                      ? 'Copied'
+                      : 'To paste into the Station’s allowed addresses'}
+                  </small>
+                </span>
+                <CopyGlyph className="guided-connect__row-mark" />
+              </button>
+              <span role="status" aria-live="polite" className="sr-only">
+                {copied ? 'Address copied' : ''}
+              </span>
+            </li>
+          ) : null}
           <li>
-            <button
-              type="button"
-              className="guided-connect__row"
-              onClick={() => setOpenPanel('request-access')}
-            >
-              <span>
-                <strong>No code? Ask for access</strong>
-                <small>Someone at the computer approves this device.</small>
-              </span>
-              <span aria-hidden="true" className="guided-connect__chevron">
-                ›
-              </span>
-            </button>
+            {askElsewhere && typedOrigin ? (
+              <a className="guided-connect__row" href={typedOrigin}>
+                <span>
+                  <strong>No code? Ask from the Station’s own address</strong>
+                  <small>
+                    The Station takes access requests only from its own address.
+                    Open {stationAddressForDisplay(typedOrigin)} and ask there,
+                    or use a code.
+                  </small>
+                </span>
+                <ExternalLinkGlyph className="guided-connect__row-mark" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="guided-connect__row"
+                onClick={() => setOpenPanel('request-access')}
+              >
+                <span>
+                  <strong>No code? Ask for access</strong>
+                  <small>Someone at the computer approves this device.</small>
+                </span>
+                <ArrowRightGlyph className="guided-connect__row-mark" />
+              </button>
+            )}
           </li>
           <li>
             <a
@@ -208,7 +287,7 @@ export function GuidedConnect({
                 <strong>Don’t have Station yet?</strong>
                 <small>Install it on the computer you code on.</small>
               </span>
-              <ExternalLinkGlyph />
+              <ExternalLinkGlyph className="guided-connect__row-mark" />
             </a>
           </li>
         </ul>

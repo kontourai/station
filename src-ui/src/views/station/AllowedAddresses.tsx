@@ -4,7 +4,7 @@ import {
   useAllowedAddressesQuery,
 } from '@kontourai/station-sdk';
 import { Input } from '@kontourai/ui/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { GlobeGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -75,8 +75,8 @@ function changeFailure(
  * add and remove. The Station's own addresses and those set when it started are
  * listed so the whole answer is in one place, but only addresses added here
  * can be removed here. Adding one asks for a passkey ("Confirm it's you"),
- * because it lets pages on that address call this Station; removing one only
- * narrows who may.
+ * because it lets a device connect from pages on that address with a code;
+ * removing one only narrows who may.
  */
 export function AllowedAddresses({
   stationName,
@@ -87,6 +87,7 @@ export function AllowedAddresses({
   admin: ReturnType<typeof useDeviceAdmin>;
 }) {
   const query = useAllowedAddressesQuery();
+  const problemId = useId();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -175,39 +176,53 @@ export function AllowedAddresses({
             />
           ))}
           {data.viewerCanChange ? (
-            <form
-              noValidate
-              className="station-address-add"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const origin = draft.trim();
-                if (origin === '' || busy) return;
-                void change('/api/pairing/allowed-addresses', origin).then(
-                  (added) => added && setDraft(''),
-                );
-              }}
-            >
-              <Input
-                type="url"
-                inputMode="url"
-                aria-label="Add an address"
-                placeholder="Add an address, e.g. https://laptop.example.net"
-                value={draft}
-                invalid={problem !== null}
-                disabled={busy}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={busy || draft.trim() === ''}
+            // The field and what went wrong with it share one block inside the
+            // card; the note below keeps its own slot.
+            <div className="station-address-field">
+              <form
+                noValidate
+                className="station-address-add"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const origin = draft.trim();
+                  if (origin === '' || busy) return;
+                  void change('/api/pairing/allowed-addresses', origin).then(
+                    (added) => added && setDraft(''),
+                  );
+                }}
               >
-                Add
-              </Button>
-            </form>
+                <Input
+                  type="url"
+                  inputMode="url"
+                  aria-label="Add an address"
+                  aria-describedby={problem ? problemId : undefined}
+                  placeholder="https://laptop.example.net"
+                  value={draft}
+                  invalid={problem !== null}
+                  disabled={busy}
+                  onChange={(event) => setDraft(event.target.value)}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={busy || draft.trim() === ''}
+                >
+                  Add
+                </Button>
+              </form>
+              {problem ? (
+                <p
+                  id={problemId}
+                  role="alert"
+                  className="station-devices__error"
+                >
+                  {problem}
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </PageGroupList>
-        {problem ? (
+        {problem && !data.viewerCanChange ? (
           <p role="alert" className="station-devices__error">
             {problem}
           </p>
@@ -232,9 +247,7 @@ export function AllowedAddresses({
         title="Stop allowing this address?"
         message={
           confirmRemove
-            ? confirmRemove === window.location.origin
-              ? `You’re on this address now, so this page stops working once it’s removed. Add it back from ${stationName}’s own address.`
-              : `Devices on ${confirmRemove} are refused until you add it again.`
+            ? `Pages on ${confirmRemove} can no longer reach ${stationName}. Devices connected from there stop working until you add it again.`
             : ''
         }
         confirmLabel="Remove"

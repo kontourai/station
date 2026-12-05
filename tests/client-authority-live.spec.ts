@@ -50,17 +50,18 @@ import {
  *      Add carries straight into the request-access panel for the new host
  *      in the SAME open dialog (handleAdd: setRequestAccessTarget +
  *      panel='request-access', pinned by connect-modal.spec.ts Add →
- *      heading Request Access + Back) → the request is issued directly →
- *      the real cross-origin refusal is diagnosed → Back returns to the row
- *      list. An earlier revision of this oracle wrongly expected the row's
+ *      heading Request Access + Back) → the page declines to send a request
+ *      across addresses and links to the Station's own address → Back
+ *      returns to the row list. An earlier revision of this oracle wrongly expected the row's
  *      `Request access to Bravo home` button immediately after Add; the
  *      retained error-context proved the dialog open on the Request Access
  *      panel, so the oracle now asserts that real stage.
  *
  * Diagnostic separation in (4): the browser-initiated CROSS-ORIGIN pairing
- * refusal (HTTP 403 `origin_forbidden` from
+ * refusal (the Station would answer HTTP 403 `origin_forbidden` from
  * `isTrustedBrowserPairingOrigin`, src-server/runtime/routes/runtime-routes.ts)
- * is a REAL transport refusal, never counted as successful browser pairing.
+ * is made client-side before anything is sent, and is never counted as
+ * successful browser pairing.
  * The second home's credential is obtained through the SUPPORTED device
  * handshake (`pairBrowserDevice`: access-request → owner confirm → exchange)
  * and entered through the row's own manual-credential editor — a real DEVICE
@@ -759,12 +760,11 @@ test.describe
       ).toHaveCount(0);
 
       // Repair path: the supported request → owner approval → exchange
-      // flow, entirely through real user-facing controls. The gate's
-      // "Current Station" region offers request access for this browser.
+      // flow, entirely through real user-facing controls. The connect
+      // screen's same-address row offers asking for access.
       await page
         .getByRole('region', { name: 'Station access required' })
-        .getByRole('region', { name: 'Current Station' })
-        .getByRole('button', { name: 'Request access', exact: true })
+        .getByRole('button', { name: /No code\? Ask for access/ })
         .click();
       // The request-access dialog confirms with its own Request access
       // button (device name prefilled from the browser).
@@ -774,8 +774,13 @@ test.describe
         .click();
       await approvePendingPairing(alpha);
 
-      // The pending-exchange poll completes the pairing and the app boots
-      // back into the same home's protected data.
+      // The pending-exchange poll completes the pairing, and the device says
+      // what it connected to; the app opens into the same home's protected
+      // data only when the person opens it.
+      await expect(
+        page.getByRole('heading', { name: /^Connected to / }),
+      ).toBeVisible({ timeout: 45_000 });
+      await page.getByRole('button', { name: 'Open Station' }).click();
       await expectProjectRowVisible(page, PROJECT_NAME_A);
       await expectSettledActiveSurface(page, null);
       await page.screenshot({
@@ -784,7 +789,7 @@ test.describe
       });
     });
 
-    test('two homes with colliding Project slugs: canonical modal continuity, real refusal diagnostic, credential-entry isolation', async ({
+    test('two homes with colliding Project slugs: canonical modal continuity, client-side own-address fallback, credential-entry isolation', async ({
       browser,
     }, testInfo) => {
       const alpha = stations.alpha!;
@@ -849,7 +854,16 @@ test.describe
       // `origin_forbidden`, isTrustedBrowserPairingOrigin,
       // src-server/runtime/routes/runtime-routes.ts), so this page never
       // sends one: the device knows before it asks, offers no Request access
-      // control, and points at the Station's own address instead.
+      // control, and points at the Station's own address instead. This is a
+      // client-side refusal, not a live 403: no request reaches bravo.
+      const accessRequestPosts: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/pairing/access-request')
+        )
+          accessRequestPosts.push(request.url());
+      });
       await expect(
         dialog.getByRole('button', { name: 'Request access', exact: true }),
         'a browser page must not offer Request access to another address',
@@ -858,13 +872,19 @@ test.describe
         page.getByText('No code? Ask from the Station’s own address'),
         'the device points at the Station’s own address',
       ).toBeVisible({ timeout: 30_000 });
+      await expect(
+        dialog.getByRole('link', { name: /^Open / }),
+        'the fallback link targets the Station that was added',
+      ).toHaveAttribute('href', `http://127.0.0.1:${bravo.serverPort}`);
+      expect(
+        accessRequestPosts,
+        'no access request is emitted from this page',
+      ).toEqual([]);
       await page.screenshot({
-        path: testInfo.outputPath(
-          'client-authority-cross-origin-pairing-refused.png',
-        ),
+        path: testInfo.outputPath('client-authority-own-address-fallback.png'),
         fullPage: true,
       });
-      // Back continuity: the refusal view must hand back to the journey.
+      // Back continuity: the fallback view must hand back to the journey.
       await page.getByRole('button', { name: 'Back', exact: true }).click();
       await expect(
         dialog.getByRole('button', { name: 'Request access to Bravo home' }),

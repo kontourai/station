@@ -74,6 +74,7 @@ export type {
   PendingPairingExchange,
 } from './core/devicePairing';
 export {
+  accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
@@ -86,6 +87,7 @@ export {
   retirePendingExchangeAfterReview,
   savePendingExchange,
   setNativePairingExchangeTransport,
+  stationAddressForDisplay,
 } from './core/devicePairing';
 export type {
   EndpointCompatibility,

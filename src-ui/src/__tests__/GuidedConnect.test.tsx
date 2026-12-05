@@ -138,10 +138,14 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
     layout,
     initialMode,
     onPaired,
+    onAddressChange,
+    onAddressRefused,
   }: {
     layout?: string;
     initialMode?: string;
     onPaired: (result: typeof PAIRED) => void;
+    onAddressChange?: (typed: string) => void;
+    onAddressRefused?: (address: string | null) => void;
   }) => (
     <div
       data-testid="inline-code-form"
@@ -150,6 +154,18 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
     >
       <button type="button" onClick={() => onPaired(PAIRED)}>
         Connect with the typed code
+      </button>
+      <button
+        type="button"
+        onClick={() => onAddressChange?.('https://studio.example.test:8443')}
+      >
+        Type another Station’s address
+      </button>
+      <button
+        type="button"
+        onClick={() => onAddressRefused?.('https://this-page.example.test')}
+      >
+        Station refuses this page
       </button>
     </div>
   ),
@@ -392,6 +408,56 @@ describe('GuidedConnect', () => {
         .getByTestId('connection-manager')
         .getAttribute('data-host-app-name'),
     ).toBe('Station Nightly');
+  });
+
+  describe('the rows follow what the form knows', () => {
+    test('while the Station refuses this page, "Copy this address" leads the list and says Copied', async () => {
+      const writeText = vi.fn(async () => undefined);
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      try {
+        render(<GuidedConnect />);
+        const rows = screen.getByRole('list', { name: 'Other ways to start' });
+        expect(within(rows).queryByText('Copy this address')).toBeNull();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Station refuses this page' }),
+        );
+        const first = within(rows).getAllByRole('listitem')[0]!;
+        expect(first.textContent).toContain('Copy this address');
+        expect(first.textContent).toContain(
+          'To paste into the Station’s allowed addresses',
+        );
+        fireEvent.click(within(first).getByRole('button'));
+        expect(writeText).toHaveBeenCalledWith(
+          'https://this-page.example.test',
+        );
+        await within(first).findByText('Copied');
+        expect(within(first).getByRole('status').textContent).toBe(
+          'Address copied',
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    test('an address typed for another Station makes the row point at that Station’s own address', () => {
+      render(<GuidedConnect />);
+      expect(
+        screen.getByRole('button', { name: /No code\? Ask for access/ }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Type another Station’s address' }),
+      );
+      expect(
+        screen.queryByRole('button', { name: /No code\? Ask for access/ }),
+      ).toBeNull();
+      const link = screen.getByRole('link', {
+        name: /No code\? Ask from the Station’s own address/,
+      });
+      expect(link.getAttribute('href')).toBe(
+        'https://studio.example.test:8443',
+      );
+      expect(link.textContent).toContain('Open studio.example.test:8443');
+    });
   });
 
   describe('after a connection (first-run-12)', () => {
