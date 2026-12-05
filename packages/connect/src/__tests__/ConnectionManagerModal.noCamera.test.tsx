@@ -127,11 +127,7 @@ describe('the scanner’s error state', () => {
       },
     });
     render(
-      <QRScanner
-        onScan={vi.fn()}
-        onCancel={vi.fn()}
-        onManualEntry={vi.fn()}
-      />,
+      <QRScanner onScan={vi.fn()} onCancel={vi.fn()} onManualEntry={vi.fn()} />,
     );
     await screen.findByRole('alert');
     for (const name of [
@@ -139,9 +135,8 @@ describe('the scanner’s error state', () => {
       'Enter the pairing code manually',
       'Cancel',
     ])
-      expect(
-        screen.getByRole('button', { name }).style.minHeight,
-        name,
-      ).toBe('44px');
+      expect(screen.getByRole('button', { name }).style.minHeight, name).toBe(
+        '44px',
+      );
   });
 });

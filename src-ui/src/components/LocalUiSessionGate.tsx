@@ -109,6 +109,8 @@ export function LocalUiSessionGate({
     reason: 'launcher' | 'pairing' | 'recovery';
   } | null>(null);
   const [sampleOpen, setSampleOpen] = useState(false);
+  // Whether the sample opens with the coachmark tour, or just to look around.
+  const [sampleTour, setSampleTour] = useState(true);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
   const resolutionRequest = useRef(0);
   const [accessStartedAt] = useState(Date.now);
@@ -366,7 +368,10 @@ export function LocalUiSessionGate({
         <section aria-label="Station sample workspace">
           <LazyBoundary
             load={loadUnpairedSampleWorkspace}
-            componentProps={{ onConnect: () => setSampleOpen(false) }}
+            componentProps={{
+              onConnect: () => setSampleOpen(false),
+              tour: sampleTour,
+            }}
             pending={
               <SkeletonBlock count={2} label="Opening the sample workspace" />
             }
@@ -386,7 +391,10 @@ export function LocalUiSessionGate({
                 ? effectiveResolution.message
                 : undefined,
             onSessionEstablished: handleSessionEstablished,
-            onExploreSample: () => setSampleOpen(true),
+            onExploreSample: (options?: { tour: boolean }) => {
+              setSampleTour(options?.tour ?? true);
+              setSampleOpen(true);
+            },
             onRelayOnboardingChange: setRelayOnboardingOpen,
           }}
           pending={

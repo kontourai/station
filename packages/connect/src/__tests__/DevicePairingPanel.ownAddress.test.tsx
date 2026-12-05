@@ -72,9 +72,7 @@ describe('asking for access from another address (the cross-address fallback)', 
       />,
     );
     expect(
-      screen
-        .getByRole('link', { name: /^Open studio/ })
-        .getAttribute('target'),
+      screen.getByRole('link', { name: /^Open studio/ }).getAttribute('target'),
     ).toBeNull();
     unmount();
     render(
@@ -95,9 +93,9 @@ describe('asking for access from another address (the cross-address fallback)', 
   });
 
   test('the packaged app may ask for access at any address', async () => {
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ error: 'rate_limited' }, 429),
-    );
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(json({ error: 'rate_limited' }, 429));
     render(
       <JoinDevicePairingPanel
         initialMode="direct"
@@ -129,9 +127,9 @@ describe('asking for access from another address (the cross-address fallback)', 
         OTHER_STATION,
       ),
     ).toBe(own);
-    expect(
-      describeAccessRequestFailure({ status: 403 }, OTHER_STATION),
-    ).toBe(own);
+    expect(describeAccessRequestFailure({ status: 403 }, OTHER_STATION)).toBe(
+      own,
+    );
     // A refusal for another reason keeps its own words.
     expect(
       describeAccessRequestFailure({ code: 'insufficient_scope', status: 403 }),

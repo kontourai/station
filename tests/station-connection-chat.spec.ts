@@ -291,7 +291,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
   expect(sourceRevoked.status()).toBe(401);
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'Connect to a Station', exact: true }),
+    page.getByRole('heading', { name: 'Connect to your Station', exact: true }),
   ).toBeVisible();
 });
 

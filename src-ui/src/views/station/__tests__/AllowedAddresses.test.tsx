@@ -270,7 +270,9 @@ describe('Allowed addresses', () => {
     });
 
     it('answers a typed address with Station’s own error, not the browser’s validation bubble', async () => {
-      const channel = renderAddresses(admin(vi.fn(async () => respond(400, { error: 'invalid_address' }))));
+      const channel = renderAddresses(
+        admin(vi.fn(async () => respond(400, { error: 'invalid_address' }))),
+      );
       const form = screen.getByLabelText('Add an address').closest('form');
       expect(form?.hasAttribute('novalidate')).toBe(true);
       fireEvent.change(screen.getByLabelText('Add an address'), {

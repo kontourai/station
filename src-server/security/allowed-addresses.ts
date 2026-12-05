@@ -85,7 +85,10 @@ export function parseAllowedAddress(input: unknown): string | null {
   if (hostEnd <= 0) return null;
   const host = authority.slice(0, hostEnd);
   const rest = authority.slice(hostEnd);
-  if (rest !== '' && !(rest.startsWith(':') && ADDRESS_PORT.test(rest.slice(1))))
+  if (
+    rest !== '' &&
+    !(rest.startsWith(':') && ADDRESS_PORT.test(rest.slice(1)))
+  )
     return null;
   if (rest !== '' && Number(rest.slice(1)) > 65_535) return null;
   if (host.includes(':') !== host.startsWith('[')) return null;

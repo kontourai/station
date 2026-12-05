@@ -55,6 +55,7 @@ import {
 } from './DevicePairingPanel';
 import { completeVerifiedPairing } from './pairingCompletion';
 import { useConnectionCandidates } from './useConnectionCandidates';
+import { usePairedDeviceCompletion } from './usePairedDeviceCompletion';
 import { useResponsiveVisualViewport } from './useResponsiveVisualViewport';
 import './ConnectionManagerModal.css';
 
@@ -760,39 +761,18 @@ export function ConnectionManagerModalContent({
           : undefined,
     });
 
+  const completePairedDevice = usePairedDeviceCompletion({
+    passesCompatibility,
+    onPairingSucceeded,
+  });
   const handlePaired = useCallback(
     async (result: PairingResult) => {
-      // The pairing exchange itself is untouched — this only decides whether
-      // the resulting host is worth saving. A blocked verdict leaves the user
-      // on the manager with the reason on screen instead of dropping them into
-      // a workspace that will misbehave; re-pairing after the update is the
-      // recovery, and it costs one screen.
-      if (!(await passesCompatibility(result.endpoint))) {
-        setPanel('list');
-        return;
-      }
-      const candidate = addConnection('Paired Station', result.endpoint);
-      const connectionId = await completeVerifiedPairing(
-        {
-          commitVerifiedPairing,
-          setActiveConnection,
-          setCredential,
-          markDeviceSession,
-          onPairingSucceeded,
-        },
-        {
-          connectionId: candidate.id,
-          name: candidate.name,
-          endpoint: result.endpoint,
-        },
-        result,
-      );
-      const connection =
-        reconcileHandshake(connectionId, {
-          environmentId: result.environmentId,
-          authentication: { scheme: 'bearer', protocolVersion: 1 },
-        }) ?? candidate;
+      // A blocked verdict leaves the user on the manager with the reason on
+      // screen instead of dropping them into a workspace that will misbehave;
+      // re-pairing after the update is the recovery, and it costs one screen.
+      const connection = await completePairedDevice(result);
       setPanel('list');
+      if (!connection) return;
       // The join panel already detected the confirmed credential (it only
       // calls onPaired once the exchange succeeds) — close the manager so
       // the app lands in the connected workspace instead of idling on the
@@ -800,17 +780,7 @@ export function ConnectionManagerModalContent({
       onCloseRef.current();
       void checkOne(connection);
     },
-    [
-      addConnection,
-      checkOne,
-      commitVerifiedPairing,
-      markDeviceSession,
-      onPairingSucceeded,
-      passesCompatibility,
-      reconcileHandshake,
-      setActiveConnection,
-      setCredential,
-    ],
+    [checkOne, completePairedDevice],
   );
 
   const handleRequestedAccess = useCallback(

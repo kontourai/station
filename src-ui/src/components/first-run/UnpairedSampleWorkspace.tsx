@@ -28,11 +28,14 @@ import './UnpairedSampleWorkspace.css';
 
 export function UnpairedSampleWorkspace({
   onConnect,
+  tour = true,
 }: {
   onConnect: () => void;
+  /** Open with the coachmark tour running. Off, it is a sample to look around. */
+  tour?: boolean;
 }) {
   const [stepIndex, setStepIndex] = useState(0);
-  const [tourActive, setTourActive] = useState(true);
+  const [tourActive, setTourActive] = useState(tour);
   const [approved, setApproved] = useState(false);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const focusInspector = useRef(false);

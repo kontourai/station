@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import {
+  DEVICE_PAIRING_OFFER_TTL_MS,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
 } from '@kontourai/station-contracts/environment-security';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { DEVICE_PAIRING_OFFER_TTL_MS } from '@kontourai/station-contracts/environment-security';
 import { checkPairingAddress } from '../core/devicePairing';
 import { JoinDevicePairingPanel } from '../react/DevicePairingPanel';
 
@@ -114,8 +114,12 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     // Check again leads, and Connect is gone while the address is refused.
     expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
-    expect(note.textContent).toContain('This page’s address isn’t on the Station’s list');
-    expect(screen.getByText('To paste into the Station’s allowed addresses')).toBeTruthy();
+    expect(note.textContent).toContain(
+      'This page’s address isn’t on the Station’s list',
+    );
+    expect(
+      screen.getByText('To paste into the Station’s allowed addresses'),
+    ).toBeTruthy();
     // Submitting the form (Return in the code field) sends nothing either.
     fireEvent.submit(
       screen.getByLabelText('Pairing code').closest('form') as HTMLFormElement,
@@ -227,9 +231,13 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
     // Not while it is still being asked.
     expect(screen.queryByLabelText('Name this device')).toBeNull();
     const name = await screen.findByLabelText('Name this device');
-    expect((name as HTMLInputElement).value).toMatch(/^(This device|This browser|.+ · .+)$/u);
+    expect((name as HTMLInputElement).value).toMatch(
+      /^(This device|This browser|.+ · .+)$/u,
+    );
     expect(
-      screen.getByText('Shown on the Station so you can tell your devices apart.'),
+      screen.getByText(
+        'Shown on the Station so you can tell your devices apart.',
+      ),
     ).toBeTruthy();
     // After the address check, as the render draws it.
     const note = screen.getByText(/it accepts this device’s address/);
@@ -271,9 +279,9 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
       await screen.findByRole('button', { name: 'Connect to the Station' }),
     );
     await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
-    expect(
-      JSON.parse(String(codeRequests(spy)[0]?.[1]?.body)),
-    ).toMatchObject({ proof: 'PAIRME2345' });
+    expect(JSON.parse(String(codeRequests(spy)[0]?.[1]?.body))).toMatchObject({
+      proof: 'PAIRME2345',
+    });
   });
 
   test('says how long a typed code works, from the Station’s own lifetime for it', () => {
@@ -298,7 +306,9 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
   test('a phone gets no Back or Paste: the screen around the form owns leaving', () => {
     openCard();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Paste pairing code' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Paste pairing code' }),
+    ).toBeNull();
   });
 });
 
@@ -324,7 +334,10 @@ describe('checkPairingAddress', () => {
   // read, so there is no name for a Station to push onto this screen.
   test.each([
     ['a name', { accepts: true, stationName: 'Studio Mac' }],
-    ['a name with a control character', { accepts: true, stationName: `Bad${String.fromCharCode(7)}Name` }],
+    [
+      'a name with a control character',
+      { accepts: true, stationName: `Bad${String.fromCharCode(7)}Name` },
+    ],
     ['a source', { accepts: true, source: 'startup' }],
   ])('ignores %s in the answer', async (_label, body) => {
     stationFetch(() => json(body));

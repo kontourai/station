@@ -38,12 +38,11 @@ import {
   type NavigatorUAData,
 } from '../core/deviceLabel';
 import {
+  accessRequestNeedsOwnAddress,
   checkPairingAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
-  accessRequestNeedsOwnAddress,
   describeAccessRequestFailure,
-  stationAddressForDisplay,
   describePairingRequestFailure,
   encodeDevicePairingPayload,
   knownOperatorCli,
@@ -55,6 +54,7 @@ import {
   retirePendingExchangeAfterReview,
   type ScannedPairingOffer,
   savePendingExchange,
+  stationAddressForDisplay,
 } from '../core/devicePairing';
 import { normalizeHostInput } from '../core/hostInput';
 import { MOBILE_APP_DOWNLOADS } from '../core/mobileAppDownloads';

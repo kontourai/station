@@ -3240,30 +3240,35 @@ describe('allowed addresses (first-release 2.5)', () => {
       ['a configured address', APP, true],
       ['a stored address', NEW_APP, true],
       ['an unlisted address', 'https://elsewhere.example.test', false],
-    ])('%s reads it with no credentials, on the read and its preflight', async (_name, origin, accepts) => {
-      const addresses = await store();
-      addresses.add(NEW_APP, 1_700_000_000_000);
-      const h = await build({ allowedAddresses: addresses });
-      const read = await probe(h, origin);
-      expect(await read.json()).toEqual({ accepts });
-      expect(read.headers.get('access-control-allow-origin')).toBe(origin);
-      expect(read.headers.get('access-control-allow-credentials')).toBeNull();
-      const preflight = await h.api.request(
-        PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
-        {
-          method: 'OPTIONS',
-          headers: { origin, 'access-control-request-method': 'GET' },
-        },
-      );
-      expect(preflight.status).toBe(204);
-      expect(preflight.headers.get('access-control-allow-origin')).toBe(origin);
-      expect(
-        preflight.headers.get('access-control-allow-credentials'),
-      ).toBeNull();
-      expect(preflight.headers.get('access-control-allow-methods')).toBe(
-        'GET, OPTIONS',
-      );
-    });
+    ])(
+      '%s reads it with no credentials, on the read and its preflight',
+      async (_name, origin, accepts) => {
+        const addresses = await store();
+        addresses.add(NEW_APP, 1_700_000_000_000);
+        const h = await build({ allowedAddresses: addresses });
+        const read = await probe(h, origin);
+        expect(await read.json()).toEqual({ accepts });
+        expect(read.headers.get('access-control-allow-origin')).toBe(origin);
+        expect(read.headers.get('access-control-allow-credentials')).toBeNull();
+        const preflight = await h.api.request(
+          PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+          {
+            method: 'OPTIONS',
+            headers: { origin, 'access-control-request-method': 'GET' },
+          },
+        );
+        expect(preflight.status).toBe(204);
+        expect(preflight.headers.get('access-control-allow-origin')).toBe(
+          origin,
+        );
+        expect(
+          preflight.headers.get('access-control-allow-credentials'),
+        ).toBeNull();
+        expect(preflight.headers.get('access-control-allow-methods')).toBe(
+          'GET, OPTIONS',
+        );
+      },
+    );
 
     test('a flood from one peer is answered with a fixed refusal before any origin is looked at', async () => {
       const h = await build({ allowedAddresses: await store() });
@@ -3405,9 +3410,7 @@ describe('allowed addresses (first-release 2.5)', () => {
       );
       expect(asked.status).toBe(204);
       expect(asked.headers.get('access-control-allow-origin')).toBe(NEW_APP);
-      expect(
-        asked.headers.get('access-control-allow-credentials'),
-      ).toBeNull();
+      expect(asked.headers.get('access-control-allow-credentials')).toBeNull();
       expect(asked.headers.get('access-control-allow-methods')).toBe(
         'POST, OPTIONS',
       );
@@ -3432,15 +3435,18 @@ describe('allowed addresses (first-release 2.5)', () => {
       h.pairing.confirmRequest(pending.requestId, {
         kind: 'presented-credential',
       });
-      const exchanged = await h.api.request(PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH, {
-        method: 'POST',
-        headers: { origin: NEW_APP, ...json },
-        body: JSON.stringify({
-          offerId: offer.offerId,
-          proof: offer.challenge,
-          requestId: pending.requestId,
-        }),
-      });
+      const exchanged = await h.api.request(
+        PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+        {
+          method: 'POST',
+          headers: { origin: NEW_APP, ...json },
+          body: JSON.stringify({
+            offerId: offer.offerId,
+            proof: offer.challenge,
+            requestId: pending.requestId,
+          }),
+        },
+      );
       expect(exchanged.status).toBe(200);
       expect(exchanged.headers.get('access-control-allow-origin')).toBe(
         NEW_APP,
@@ -3521,7 +3527,11 @@ describe('allowed addresses (first-release 2.5)', () => {
       expect(pairing.headers.get('access-control-allow-credentials')).toBe(
         'true',
       );
-      expect((await preflight(h, APP, PUBLIC_DEVICE_PAIRING_REQUEST_PATH, 'POST')).headers.get('access-control-allow-credentials')).toBe('true');
+      expect(
+        (
+          await preflight(h, APP, PUBLIC_DEVICE_PAIRING_REQUEST_PATH, 'POST')
+        ).headers.get('access-control-allow-credentials'),
+      ).toBe('true');
     });
 
     test('an unlisted address is refused on the API, on the pairing routes and on their preflights', async () => {

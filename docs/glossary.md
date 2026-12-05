@@ -24,7 +24,12 @@ running on a Station distinct.
   read "Connect a device" and "Remove" for what the protocol, the API paths and
   the CLI call pairing and revoking. A Device is named by its browser and
   system when it connects ("Windows · Chrome"), and its operator can rename it.
-  The Station page lists the devices that have access under Devices with access.
+  A device is connected with a code, a scanned square code, or an approved
+  access request, and is listed under Station › Devices with access.
+- **Allowed address** — a web address, other than the Station's own, whose
+  Station pages may pair a device with it using a code. Changed under
+  Station › Devices with access; adding one asks for a passkey. It lets a page
+  ask to pair and nothing more: it never lets that page call the Station.
 - **Broker** — an optional service that helps a Device reach a Station when a
   direct path is unavailable. One broker may serve many Stations and Devices;
   it handles bounded routing/signaling metadata, not Project data or agent work.

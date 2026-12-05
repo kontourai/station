@@ -257,22 +257,15 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
 
 async function openPhoneAccessRequest(page: Page): Promise<void> {
   await expect(
-    page.getByRole('heading', { name: 'Connect your phone', exact: true }),
-  ).toBeVisible({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
-  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(
-    new URL(page.url()).hostname,
-  );
-  if (loopback) {
-    // GuidedConnect offers the loopback request inside the native disclosure.
-    await page
-      .getByText('Other ways to connect', { exact: true })
-      .click({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
-  }
-  await page
-    .getByRole('button', {
-      name: loopback ? 'Request access' : 'Request access to this Station',
+    page.getByRole('heading', {
+      name: 'Connect to your Station',
       exact: true,
-    })
+    }),
+  ).toBeVisible({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
+  // The connect screen offers asking for access as one quiet row, the same on
+  // every device and address.
+  await page
+    .getByRole('button', { name: /No code? Ask for access/ })
     .click({ timeout: CONNECTION_ENTRY_TIMEOUT_MS });
   await expect(page.getByRole('dialog')).toBeVisible();
 }
@@ -594,13 +587,17 @@ for (const width of [320, 1280]) {
     try {
       const page = await context.newPage();
       await page.goto(baseURL!);
-      const local = page.getByRole('region', { name: 'Current Station' });
-      await expect(local).toBeVisible();
-      await expect(local.getByRole('combobox')).toHaveCount(0);
-      await expect(local).not.toContainText('Installed app');
-      await expect(local).not.toContainText('Nightly');
-      const open = local.getByRole('link', {
-        name: 'Open in the Station app',
+      const screen = page.getByRole('region', {
+        name: 'Station access required',
+      });
+      await expect(screen).toBeVisible();
+      await expect(screen.getByRole('combobox')).toHaveCount(0);
+      await expect(screen).not.toContainText('Installed app');
+      await expect(screen).not.toContainText('Nightly');
+      // The Station's own computer cannot scan its own screen, so it gets the
+      // one line that opens the app.
+      const open = screen.getByRole('link', {
+        name: 'Open it in the Station app.',
         exact: true,
       });
       await expect(open).toHaveAttribute(
@@ -608,28 +605,22 @@ for (const width of [320, 1280]) {
         'station-stable://open-browser',
       );
       await expect(
-        local.getByRole('link', { name: 'Get Station' }),
+        screen.getByRole('link', { name: /Don’t have Station yet?/ }),
       ).toHaveAttribute('href', 'https://station.kontourai.io/#start');
-      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      const installHelp = await local
-        .getByText("Don't have the app?")
-        .boundingBox();
-      const requestButton = await local
-        .getByRole('button', { name: 'Request access' })
-        .boundingBox();
-      expect(
-        requestButton!.y - (installHelp!.y + installHelp!.height),
-      ).toBeGreaterThanOrEqual(16);
       await page.screenshot({
         path: testInfo.outputPath(`connect-production-${width}.png`),
         fullPage: true,
       });
-      await local.getByRole('button', { name: 'Request access' }).click();
+      const ask = screen.getByRole('button', {
+        name: /No code? Ask for access/,
+      });
+      expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await ask.click();
       await expect(page.getByRole('dialog')).toBeVisible();
     } finally {
       await context.close();

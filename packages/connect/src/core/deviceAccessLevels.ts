@@ -77,5 +77,8 @@ export function accessLevelCannot(
   level: DeviceAccessLevel,
   stationName?: string,
 ): string {
-  return level.cannot.replace('{Station}', stationName?.trim() || 'the Station');
+  return level.cannot.replace(
+    '{Station}',
+    stationName?.trim() || 'the Station',
+  );
 }

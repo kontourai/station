@@ -249,4 +249,5 @@ export type {
   UseNetworkDiscoveryResult,
 } from './react/useNetworkDiscovery';
 export { useNetworkDiscovery } from './react/useNetworkDiscovery';
+export { usePairedDeviceCompletion } from './react/usePairedDeviceCompletion';
 export { usePendingPairingApproval } from './react/usePendingPairingApproval';

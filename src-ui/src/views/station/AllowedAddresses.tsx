@@ -21,9 +21,13 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
  * who may change the list can be told they added one: another reader sees when
  * it was added, not who by, and a date outside this year carries its year.
  */
-function describeAddress(address: AllowedAddress, viewerCanChange: boolean): string {
+function describeAddress(
+  address: AllowedAddress,
+  viewerCanChange: boolean,
+): string {
   if (address.kind === 'added') {
-    const added = address.addedAt === undefined ? null : new Date(address.addedAt);
+    const added =
+      address.addedAt === undefined ? null : new Date(address.addedAt);
     const when =
       added === null
         ? ''
@@ -34,7 +38,8 @@ function describeAddress(address: AllowedAddress, viewerCanChange: boolean): str
               ? {}
               : { year: 'numeric' }),
           }).format(added);
-    if (viewerCanChange) return when ? `Added by you · ${when}` : 'Added by you';
+    if (viewerCanChange)
+      return when ? `Added by you · ${when}` : 'Added by you';
     return when ? `Added ${when}` : 'Added';
   }
   if (address.kind === 'startup') return 'Set when Station started';

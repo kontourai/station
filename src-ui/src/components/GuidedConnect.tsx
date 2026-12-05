@@ -1,49 +1,55 @@
 /**
- * GuidedConnect — the first-run welcome a mobile Station device shows before it
- * has a real saved host. It is a full-screen welcome (not an error), so it rides
- * the recorded FullScreen* exception to the state-primitives rule rather than
- * the Empty primitive: there is nothing missing to report, only a first
- * connection to make. Each action opens the shared ConnectionManagerModal on the
- * matching panel.
+ * GuidedConnect — the first-run welcome a device shows before it has a real
+ * saved Station. It is a full-screen welcome (not an error), so it rides the
+ * recorded FullScreen* exception to the state-primitives rule rather than the
+ * Empty primitive: there is nothing missing to report, only a first connection
+ * to make.
+ *
+ * One column, one card. The code from the computer is typed (or the square code
+ * scanned) right here, inline, so there is no button between a person and the
+ * field they came to fill. Asking for access, and a first look at a sample, are
+ * quieter rows beneath it. After a code connects, the screen says whose Station
+ * this is now and what the device may do there before it opens it.
  */
 
-import { ConnectionManagerModal } from '@kontourai/station-connect';
+import {
+  ConnectionManagerModal,
+  JoinDevicePairingPanel,
+  type PairedDeviceSummary,
+  type PairingResult,
+  usePairedDeviceCompletion,
+} from '@kontourai/station-connect';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
-import { lazy, Suspense, useCallback, useState } from 'react';
-import { useCoarsePointer } from '../hooks/useCoarsePointer';
-import { useIsMobile } from '../hooks/useIsMobile';
+import { useCallback, useState } from 'react';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import { checkServerHealthDetailed } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
-import { Button } from './Button';
-import { SkeletonBlock } from './state';
+import { ConnectedToStation } from './ConnectedToStation';
+import { ExternalLinkGlyph } from './icons/Glyph';
 import './GuidedConnect.css';
 import { triggerHaptic } from '../platform/native/haptics';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
 
-type GuidedConnectPanel = 'pair-device' | 'request-access' | 'add';
+type GuidedConnectPanel = 'pair-device' | 'request-access';
 
-const BrowserRelayRoutes = lazy(async () => {
-  const module = await import('../views/connections-hub/BrowserRelayRoutes');
-  return { default: module.BrowserRelayRoutes };
-});
-const RelayRouteProfiles = lazy(async () => {
-  const module = await import('../views/connections-hub/RelayRouteProfiles');
-  return { default: module.RelayRouteProfiles };
-});
+const GET_STATION_URL = 'https://station.kontourai.io/#start';
 
 interface GuidedConnectProps {
-  /** Called after a pairing exchange has committed a usable browser session. */
+  /** Called when the person opens Station after a connection has committed a usable session. */
   onSessionEstablished?: () => void;
   /**
    * archive#2652 / archive#1772: open the unpaired sample workspace so a reviewer
-   * can take the receipts tour without a Station host.
+   * can look around without a Station host. `tour: false` opens it without the
+   * coachmark tour.
    */
-  onExploreSample?: () => void;
-  /** Hold the pre-session screen while a relay Device ceremony joins Projects. */
+  onExploreSample?: (options?: { tour: boolean }) => void;
+  /**
+   * Broker routes are hidden for v1, so this screen never opens one; the gate
+   * still offers the callback, and it is accepted so it can be handed over.
+   */
   onRelayOnboardingChange?: (open: boolean) => void;
   /**
    * Why this browser landed here (e.g. a used or replaced sign-in link).
@@ -56,13 +62,12 @@ interface GuidedConnectProps {
 export function GuidedConnect({
   onSessionEstablished,
   onExploreSample,
-  onRelayOnboardingChange,
   notice,
 }: GuidedConnectProps) {
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
-  const [brokerOpen, setBrokerOpen] = useState(false);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const [pairingError, setPairingError] = useState<string>();
+  const [paired, setPaired] = useState<PairedDeviceSummary | null>(null);
   const openBrowserInvitation = useCallback((payload: string) => {
     setPairingPayload(payload);
     setPairingError(undefined);
@@ -74,191 +79,150 @@ export function GuidedConnect({
     onError: setPairingError,
   });
   const profile = usePlatformProfile();
-  const compact = useIsMobile();
-  const coarse = useCoarsePointer();
-  const phone = profile.isMobile || (!profile.isTauri && compact && coarse);
-  const [needsStation, setNeedsStation] = useState(false);
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(
     window.location.hostname,
   );
-  const destination = window.location.host;
   // A web page cannot reliably enumerate installed desktop apps. Open the
   // production app's own workspace without guessing a channel or local port.
   const browserHandoff = `${pairingDeepLinkScheme('stable')}://open-browser`;
+  // On the computer that runs Station there is no other screen to scan with.
+  const onStationComputer = isLocal && !profile.isTauri;
+
+  const succeeded = useCallback((summary: PairedDeviceSummary) => {
+    triggerHaptic('success');
+    setPaired(summary);
+  }, []);
+  const passesCompatibility = useCallback(async (endpoint: string) => {
+    try {
+      const result = await checkHostCompatibility(endpoint);
+      if (!result.blocking && result.verdict === 'compatible') return true;
+      setPairingError(
+        result.verdict === 'unknown'
+          ? result.reason
+          : 'This Station and this app can’t work together until one of them is updated.',
+      );
+    } catch {
+      setPairingError(
+        'Station compatibility could not be verified. Check that this device can reach the Station, then try again.',
+      );
+    }
+    return false;
+  }, []);
+  const completePairing = usePairedDeviceCompletion({
+    passesCompatibility,
+    onPairingSucceeded: succeeded,
+  });
+  const handlePaired = useCallback(
+    async (result: PairingResult) => {
+      setPairingError(undefined);
+      await completePairing(result);
+    },
+    [completePairing],
+  );
+
+  if (paired)
+    return (
+      <div className="guided-connect">
+        <ConnectedToStation
+          paired={paired}
+          onOpen={() => onSessionEstablished?.()}
+        />
+      </div>
+    );
 
   return (
     <div className="guided-connect">
       <div className="guided-connect__inner">
         <img src="/favicon.png" alt="" className="guided-connect__logo" />
-        <h1 className="guided-connect__title">
-          {phone ? 'Connect your phone' : 'Connect to a Station'}
-        </h1>
+        <h1 className="guided-connect__title">Connect to your Station</h1>
         <p className="guided-connect__description">
-          {phone
-            ? 'Use the AI and files on your computer.'
-            : 'Choose the computer where you want to work.'}
+          Station runs on your computer. Connect this device to it to chat and
+          follow your work from here.
         </p>
         {(notice || pairingError) && (
           <p role="alert" className="guided-connect__notice">
             {pairingError ?? notice}
           </p>
         )}
-        {!profile.isTauri && !phone && (
-          <section
-            className="guided-connect__destination"
-            aria-label="Current Station"
+        <section
+          className="guided-connect__card"
+          aria-labelledby="guided-connect-code-title"
+        >
+          <h2
+            id="guided-connect-code-title"
+            className="guided-connect__heading"
           >
-            <h2>{isLocal ? 'On this computer' : 'At this address'}</h2>
-            <code>{destination}</code>
-            <p>
-              {isLocal
-                ? 'Connect your browser through the Station app.'
-                : 'Ask this Station to approve access for your browser. Confirm the request on the computer running it.'}
-            </p>
-            {isLocal && (
-              <>
-                <a
-                  className="guided-connect__action guided-connect__action--primary"
-                  href={browserHandoff}
-                >
-                  Open in the Station app
-                </a>
-                <small>
-                  Don't have the app?{' '}
-                  <a
-                    href="https://station.kontourai.io/#start"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Get Station
-                  </a>
-                </small>
-              </>
-            )}
+            Use the code from your computer
+          </h2>
+          <ol className="guided-connect__steps">
+            <li>
+              On the computer running Station, open the{' '}
+              <strong>Station menu</strong> at the top right and choose{' '}
+              <strong>Connect a device</strong>.
+            </li>
+            <li>
+              Scan the square code with this device’s camera. It opens Station
+              here, already connected.
+            </li>
+          </ol>
+          <JoinDevicePairingPanel
+            layout="card"
+            initialMode="manual"
+            hostAppName={profile.isTauri ? profile.productName : undefined}
+            originIsStation={!profile.isTauri}
+            onPaired={handlePaired}
+            onCancel={() => undefined}
+          />
+        </section>
+        <ul className="guided-connect__rows" aria-label="Other ways to start">
+          <li>
             <button
               type="button"
-              className={
-                isLocal
-                  ? 'guided-connect__action'
-                  : 'guided-connect__action guided-connect__action--primary'
-              }
+              className="guided-connect__row"
               onClick={() => setOpenPanel('request-access')}
             >
-              Request access
+              <span>
+                <strong>No code? Ask for access</strong>
+                <small>Someone at the computer approves this device.</small>
+              </span>
+              <span aria-hidden="true" className="guided-connect__chevron">
+                ›
+              </span>
             </button>
-          </section>
-        )}
-        <section
-          className="guided-connect__destination"
-          aria-label="Another Station"
-        >
-          {!phone && <h2>On another computer</h2>}
-          <p>
-            {phone
-              ? 'On your computer, open Station → Connect a device. Keep it running.'
-              : 'Use a pairing code from the Station running on that computer.'}
+          </li>
+          <li>
+            <a
+              className="guided-connect__row"
+              href={GET_STATION_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>
+                <strong>Don’t have Station yet?</strong>
+                <small>Install it on the computer you code on.</small>
+              </span>
+              <ExternalLinkGlyph />
+            </a>
+          </li>
+        </ul>
+        {onStationComputer && (
+          <p className="guided-connect__footer">
+            On the computer running Station?{' '}
+            <a href={browserHandoff}>Open it in the Station app.</a>
           </p>
-          <Button
-            variant="primary"
-            className="guided-connect__action guided-connect__action--primary"
-            onClick={() => setOpenPanel('pair-device')}
-          >
-            Pair with a code
-          </Button>
-          {phone && !profile.isTauri && !isLocal && (
-            <Button
-              className="guided-connect__action"
-              onClick={() => setOpenPanel('request-access')}
-            >
-              Request access to this Station
-            </Button>
-          )}
-        </section>
-        {phone && (
-          <section className="guided-connect__setup">
-            <Button
-              variant="ghost"
-              aria-expanded={needsStation}
-              onClick={() => setNeedsStation((value) => !value)}
-            >
-              I haven’t set up a Station yet
-            </Button>
-            {needsStation && (
-              <div>
-                <p>
-                  Install Station on a computer, then return with its pairing
-                  code.
-                </p>
-                <a
-                  href="https://station.kontourai.io/#start"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Get Station for your computer
-                </a>
-              </div>
-            )}
-          </section>
         )}
-        <details className="guided-connect__advanced">
-          <summary>Other ways to connect</summary>
-          <div className="guided-connect__alternatives">
-            <Button
-              className="guided-connect__action"
-              onClick={() => setOpenPanel('add')}
-            >
-              Enter Station address
-            </Button>
-            {(profile.isTauri || (phone && isLocal)) && (
-              <Button
-                className="guided-connect__action"
-                onClick={() => setOpenPanel('request-access')}
-              >
-                Request access
-              </Button>
-            )}
-            <Button
-              className="guided-connect__action"
-              aria-expanded={brokerOpen}
-              onClick={() => setBrokerOpen((current) => !current)}
-            >
-              {profile.isTauri
-                ? 'Set up a broker route'
-                : 'Use a broker invitation'}
-            </Button>
-          </div>
-        </details>
-        {brokerOpen && (
-          <section
-            className="guided-connect__broker"
-            aria-label="Broker route setup"
-          >
-            <Suspense
-              fallback={
-                <SkeletonBlock count={1} label="Opening broker route setup" />
-              }
-            >
-              {profile.isTauri ? (
-                <RelayRouteProfiles />
-              ) : (
-                <BrowserRelayRoutes
-                  onEnrollmentOpenChange={onRelayOnboardingChange}
-                />
-              )}
-            </Suspense>
-          </section>
-        )}
-        {onExploreSample && (
-          <div className="guided-connect__footer">
+        {profile.isTauri && profile.isMobile && onExploreSample && (
+          <p className="guided-connect__footer">
+            You can also{' '}
             <button
               type="button"
               className="guided-connect__tour"
-              onClick={onExploreSample}
+              onClick={() => onExploreSample({ tour: false })}
             >
-              Explore a sample workspace
-            </button>
-            <p>Works without a Station</p>
-          </div>
+              look around a sample
+            </button>{' '}
+            before connecting.
+          </p>
         )}
       </div>
       <ConnectionManagerModal
@@ -282,10 +246,7 @@ export function GuidedConnect({
         onReconnectLocalService={
           profile.isDesktop ? reconnectLocalService : undefined
         }
-        onPairingSucceeded={() => {
-          triggerHaptic('success');
-          onSessionEstablished?.();
-        }}
+        onPairingSucceeded={succeeded}
       />
     </div>
   );

@@ -4,11 +4,11 @@ import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordi
 import type { PendingPairingExchange } from '../core/devicePairing';
 import type { SavedConnection } from '../core/types';
 import type { OpenStationChoices } from './connection-manager-modal/OpenStationForm';
-import type { PairedDeviceSummary } from './pairingCompletion';
 import type {
   ConnectionManagerActiveHealth,
   ConnectionManagerPanel,
 } from './connection-manager-modal-utils';
+import type { PairedDeviceSummary } from './pairingCompletion';
 
 // The modal body (discovery, pairing, QR, the connection list) is the largest
 // surface this package contributes, and it is only ever mounted behind a user

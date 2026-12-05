@@ -35,7 +35,10 @@ describe('parseAllowedAddress', () => {
     ['user-info', 'https://user@laptop.example.test'],
     ['user-info with a password', 'https://user:pw@laptop.example.test'],
     ['an empty user-info marker', 'https://@laptop.example.test'],
-    ['a user-info marker that hides the host', 'https://good.example@evil.example'],
+    [
+      'a user-info marker that hides the host',
+      'https://good.example@evil.example',
+    ],
     ['a backslash in place of a slash', 'https://laptop.example.test\\'],
     ['a backslash that hides a host', 'https://good.example\\@evil.example'],
     ['a backslash path', 'https://laptop.example.test\\app'],

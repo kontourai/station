@@ -920,7 +920,7 @@ test('local same-origin startup requires an explicit credential', async ({
 
     await page.goto('/');
     await expect(
-      page.getByRole('heading', { name: 'Connect to a Station' }),
+      page.getByRole('heading', { name: 'Connect to your Station' }),
     ).toBeVisible();
     expect(await context.cookies()).toEqual([]);
     expect(identityRequests).toEqual([{ authorization: null, cookie: null }]);

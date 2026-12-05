@@ -99,7 +99,11 @@
   padding: 10px 12px;
   border: 1px solid var(--status-warning, #d9a441);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--status-warning, #d9a441) 10%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--status-warning, #d9a441) 10%,
+    transparent
+  );
 }
 .pairing-warning code {
   font-family: var(--font-mono, ui-monospace, monospace);
@@ -357,4 +361,39 @@
   font-size: 0.85rem;
   line-height: 1.45;
   color: var(--text-primary, #eee);
+}
+
+/* The connect screen's code form: small-caps labels, the code drawn in ten
+   cells (a dash after the fifth is part of what is shown), and a Connect that
+   stays in reach on a phone while the card scrolls behind it. */
+.pairing-card-label {
+  color: var(--text-secondary, #999);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pairing-code-cells {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-primary, #555);
+  border-radius: 8px;
+  background-color: var(--bg-primary, #111);
+  color: var(--text-primary, #eee);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 20px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+.pairing-code-cells:focus-visible {
+  outline: 2px solid var(--accent-primary, #8b5cf6);
+  outline-offset: 2px;
+}
+.pairing-card-connect {
+  position: sticky;
+  bottom: 0;
+  min-height: 48px;
+  width: 100%;
 }
