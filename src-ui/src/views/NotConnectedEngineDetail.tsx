@@ -1,3 +1,4 @@
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import { useDeleteACPConnectionMutation } from '@kontourai/station-sdk';
 import { useMemo, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
@@ -12,7 +13,9 @@ import {
 import { Button } from '../components/Button';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { EngineSignInDisclosure } from '../components/engine-sign-in/EngineSignInDisclosure';
+import { WarningGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { PageCallout } from '../components/PageCallout';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { StatusPill } from '../components/StatusPill';
@@ -39,11 +42,21 @@ function NotConnectedHeader({
   slow: boolean;
 }) {
   const { id, name, icon } = connection;
+  // A saved registry engine shows the mark it showed while it was being added.
+  const markId = parseEngineId(connection.registryId ?? id);
   const detail = useMemo(
     () => ({
       title: (
         <CustomizeDetailTitle
-          icon={<ConnectionIcon icon={icon} name={name} id={id} size={24} />}
+          icon={
+            <ConnectionIcon
+              icon={icon}
+              name={name}
+              id={id}
+              engineId={markId}
+              size={24}
+            />
+          }
           name={name}
           status={
             <StatusPill tone={slow ? 'caution' : 'negative'}>
@@ -53,7 +66,7 @@ function NotConnectedHeader({
         />
       ),
     }),
-    [id, name, icon, slow],
+    [id, name, icon, markId, slow],
   );
   useCustomizeDetailHeader(detail);
   return null;
@@ -137,33 +150,45 @@ export function NotConnectedEngineDetail({
       </PageFrameActions>
       <div className="page-columns">
         <div className="page-columns__main">
-          <PageSection headingAs="h2">
-            <div className="acp-add-dialog__result" role="status">
-              <span>
-                {slow
-                  ? ACP_SLOW_DETAIL
-                  : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
-              </span>
-              {connection.lastError ? (
-                <span className="acp-add-dialog__result-reason">
-                  {describeEngineProbeFailure(
-                    connection.lastError,
-                    connection.name,
-                  )}
-                </span>
-              ) : null}
-              <span>
-                <TroubleshootAction
-                  size="sm"
-                  request={{
-                    code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
-                    message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
-                  }}
-                />
-              </span>
+          {/* The verdict is the page's filled callout, as on a connected
+              engine that is failing. Retry check is in the header. */}
+          <PageCallout
+            calloutId="engine-not-connected"
+            tone={slow ? 'warning' : 'error'}
+            filled
+            icon={<WarningGlyph />}
+            titleAs="h2"
+            title={slow ? ACP_SLOW_LABEL : 'Not connected'}
+            ariaLabel={`${connection.name} is not connected`}
+            action={
+              <TroubleshootAction
+                size="sm"
+                request={{
+                  code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
+                  message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
+                }}
+              />
+            }
+          >
+            <div>
+              {slow
+                ? ACP_SLOW_DETAIL
+                : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
             </div>
-            {removeError ? <p className="editor-error">{removeError}</p> : null}
-          </PageSection>
+            {connection.lastError ? (
+              <div>
+                {describeEngineProbeFailure(
+                  connection.lastError,
+                  connection.name,
+                )}
+              </div>
+            ) : null}
+          </PageCallout>
+          {removeError ? (
+            <p className="editor-error" role="alert">
+              {removeError}
+            </p>
+          ) : null}
           {connection.installerId ? (
             <PageSection title="Install" headingAs="h2">
               <EngineInstallTerminal
@@ -173,7 +198,7 @@ export function NotConnectedEngineDetail({
               />
             </PageSection>
           ) : null}
-          <PageSection headingAs="h2">
+          <PageSection title="Sign-in" headingAs="h2">
             <EngineSignInDisclosure
               connectionId={connection.id}
               engineName={connection.name}

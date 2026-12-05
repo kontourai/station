@@ -167,6 +167,78 @@ describe('a saved engine that never connected', () => {
     ).toBeNull();
   });
 
+  test('the body is the page’s filled error callout, then titled sections: no untitled card, no outlined notice', () => {
+    const { container } = render(<Page index={0} custom />);
+    const main = container.querySelector('.page-columns__main') as HTMLElement;
+    const callout = main.firstElementChild as HTMLElement;
+    expect(callout.classList.contains('page-callout')).toBe(true);
+    expect(callout.classList.contains('page-callout--error')).toBe(true);
+    expect(callout.classList.contains('page-callout--filled')).toBe(true);
+    // The title matches the header's pill; the words say why, then the cause.
+    expect(
+      within(callout).getByRole('heading', {
+        level: 2,
+        name: 'Not connected',
+      }),
+    ).toBeTruthy();
+    expect(callout.textContent).toContain(
+      "Station saved this engine but couldn't connect.",
+    );
+    expect(callout.textContent).toContain('Try again in a moment.');
+    // Retry check is the header's: the callout offers only Troubleshoot.
+    expect(
+      within(callout).queryByRole('button', { name: 'Retry check' }),
+    ).toBeNull();
+    expect(
+      within(callout).getByRole('button', { name: 'Troubleshoot' }),
+    ).toBeTruthy();
+    expect(container.querySelector('.acp-add-dialog__result')).toBeNull();
+    // Every section on the page is titled; the sign-in one says so.
+    const sections = Array.from(container.querySelectorAll('.page-section'));
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections)
+      expect(section.querySelector('.page-section__title')).not.toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Sign-in' }),
+    ).toBeTruthy();
+  });
+
+  test('an engine that is slow to connect is a warning callout under its own title', () => {
+    const original = unregistered[0];
+    unregistered[0] = { ...unregistered[0], status: 'slow' } as never;
+    try {
+      const { container } = render(<Page index={0} custom />);
+      const callout = container.querySelector('.page-columns__main')
+        ?.firstElementChild as HTMLElement;
+      expect(callout.classList.contains('page-callout--warning')).toBe(true);
+      expect(callout.classList.contains('page-callout--error')).toBe(false);
+      expect(
+        within(callout).getByRole('heading', { level: 2 }).textContent,
+      ).toBe(frameTitle().querySelector('.status-pill')?.textContent);
+    } finally {
+      unregistered[0] = original!;
+    }
+  });
+
+  test('a saved registry engine shows its own mark in the header, not initials', () => {
+    const original = unregistered[1];
+    unregistered[1] = {
+      ...unregistered[1],
+      id: 'goose-2',
+      name: 'Goose',
+      icon: '',
+      registryId: 'goose',
+    } as never;
+    try {
+      render(<Page index={1} custom={false} />);
+      const title = frameTitle();
+      expect(title.querySelector('[data-brand-key="goose"]')).not.toBeNull();
+      expect(title.querySelector('.brand-icon__initials')).toBeNull();
+    } finally {
+      unregistered[1] = original!;
+    }
+  });
+
   test('an engine install older than Station supports says which version and how to update', () => {
     const original = unregistered[0];
     const message =
