@@ -6028,6 +6028,25 @@ function childChatScreens(): Screen[] {
           const json = (data: unknown) => (route: Route) =>
             route.fulfill({ json: { success: true, data } });
           cleanups = [
+            // The gallery's global handshake names no capability, and the SDK
+            // checks it before it asks for a child's instruction history.
+            await withRoute(page, '**/.well-known/station/v1', (route) =>
+              fulfillGalleryStationHandshake(route, false, {
+                childWorkSteering: true,
+              }),
+            ),
+            // This parent and child exist only here, so the real host would
+            // refuse the history read for them. Nobody has instructed it.
+            await withRoute(
+              page,
+              `**/api/orchestration/sessions/${parent}/child-work/${child}/instructions**`,
+              (route) =>
+                route.request().method() === 'GET'
+                  ? route.fulfill({
+                      json: { success: true, data: { entries: [] } },
+                    })
+                  : rejectUnexpectedFixtureRequest(route),
+            ),
             await withRoute(page, '**/api/me/preferences', (route) => {
               if (route.request().method() !== 'GET')
                 return rejectUnexpectedFixtureRequest(route);
@@ -6185,6 +6204,23 @@ function childChatScreens(): Screen[] {
             dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
           ).toContainText(
             'Plan the change across the workspace and review every navigation boundary',
+          );
+          // The child's instruction history was read on this final open (the
+          // document is new, so its resource entries are this open's) and its
+          // empty page was not an error.
+          await page.waitForFunction(
+            (path) =>
+              performance
+                .getEntriesByType('resource')
+                .some((entry) => new URL(entry.name).pathname === path),
+            `/api/orchestration/sessions/${parent}/child-work/${child}/instructions`,
+            { timeout: 15_000 },
+          );
+          await expect(
+            dock.getByText('Could not load instructions'),
+          ).toHaveCount(0);
+          await expect(dock.getByRole('button', { name: 'Retry' })).toHaveCount(
+            0,
           );
           await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
