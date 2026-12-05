@@ -197,7 +197,8 @@ Station's phone apps are not in public app stores yet. Android builds reach
 testers in a Google Play internal testing group and iOS builds reach invited
 TestFlight testers. Without one of those, open the Station's reachable address
 (see below) in your phone's browser instead; the browser offers the same
-**Pair with a code** step and **Request access**.
+connect screen: the code from your computer, typed or scanned, and a quieter
+**No code? Ask for access** row.
 
 A browser opened with the host's one-time sign-in link can create invitations
 and manage paired devices. Choose Read-only, Standard or Full device access
@@ -212,7 +213,9 @@ source checkout). This prints a single-use invitation with Standard access.
 Use `--scope=orchestration:read` for read-only access or `--require-approval`
 to review the recipient before granting access.
 
-A browser that arrives without an invitation can choose **Request access**.
+A browser that arrives without an invitation can choose **No code? Ask for
+access** (a web page asks only from the Station's own address; from another
+address it points you there).
 Approve that request in a trusted session or with the displayed command on the
 Station host. Bare host-approval commands discover the running Station in the
 selected local home before consulting saved Station defaults, so a saved remote

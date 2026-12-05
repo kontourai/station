@@ -770,6 +770,16 @@ Station's native host captures and holds it outside the WebView.
 Expired, denied, cancelled, altered, replayed, and unconfirmed offers are
 rejected.
 
+The typed-code form asks the Station about this page's address before it
+spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
+yes or no with no name). The Name this device field appears once the address is
+accepted; a Station too old to answer is not refused. A browser page asks for
+access only from the Station's own address: from another address the dialog
+offers the way there and sends nothing. After a code, a scanned link or an
+approved request, the connect screen's `onPairingSucceeded` is told the
+device's name, granted scope and address, and the device shows what it may do
+from the one access table (`DEVICE_ACCESS_LEVELS`).
+
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs
 approval, the dialog stays open on a waiting view that names the Station,

@@ -597,7 +597,7 @@ and choose **Set up a broker route** in the list footer. This opens the same
 saved-route setup used by **Add computer**; the address, QR and pairing-code
 actions remain available in the manager.
 
-On iOS, a public setup link opens **Connect to a Station**. Give the Station a
+On iOS, a public setup link opens **Connect to your Station**. Give the Station a
 name with **Save this Station → Save Station**. The address comes from the link
 and is not yet verified; inspect it under **Connection details**. Saving does
 not connect, sign in, approve a Device, or grant Project access.
@@ -811,7 +811,7 @@ In the browser, open Computers (`/connections/computers`), then **Broker routes 
 broker setup**, to start the **Station signing key** step. This disclosure stays
 closed for ordinary direct-address and pairing use; saved route actions remain
 outside it. A fresh browser with no Device cookie can reach the same
-setup from **Connect to a Station → Use a broker invitation**. The operator can run
+setup from the broker invitation entry (hidden from the connect screen for the first release, and reached from the Station page). The operator can run
 `npm run --silent connection:key -- inspect --home=<absolute-home-path>` and
 send its public JSON report through a separate trusted channel. Compare the
 complete SHA-256 JWK thumbprint shown by the browser with the operator before

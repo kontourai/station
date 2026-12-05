@@ -268,6 +268,19 @@ Origin and authentication are independent controls:
 configure proxy attestation, grant network access, or replace the bearer
 credential.
 
+An **allowed address** the operator adds from the Station page is weaker than
+that and is kept apart from it. The origin policy hands it only to the
+credential-free pairing requests (the code request, the bearer exchange and the
+address check), so a page there may ask to pair a device with a code and
+nothing else. Credentialed CORS, the WebSocket listeners, the cookie exchange,
+the access request and every `/api` route read the plain policy and refuse it,
+and it never receives `Access-Control-Allow-Credentials`. The address check
+answers one boolean, is rate limited before any origin is read, and has one CORS
+owner that never allows credentials. A change to the list made with the
+operator session cookie must come from one of Station's own pages. The operator
+approves each device, and a code is single-use, so listing an address grants no
+authority beyond reaching the code request.
+
 Every origin decision reads one policy (`StationOriginPolicy`): the HTTP origin
 gates, the pairing provenance check, the credential-free WebSocket origin
 verifier, and the sign-in origin picker. Configured origins are checked first;
