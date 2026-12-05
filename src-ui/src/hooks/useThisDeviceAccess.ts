@@ -35,8 +35,9 @@ export function useThisDeviceGrant(enabled = true) {
  * invite another device.
  *
  * `level` is `undefined` for the operator credential (which is no device),
- * for a device that may invite, until the Station has answered, and while
- * `enabled` is false.
+ * for a device that may invite, while the Station has not answered, while its
+ * answer is unavailable, and while `enabled` is false. It is stated only for a
+ * device the Station definitively refused.
  *
  * `canInvite` follows the Station's own rule, not the credential's label. The
  * operator credential may invite. A device credential may only when the
@@ -45,8 +46,15 @@ export function useThisDeviceGrant(enabled = true) {
  * `access:manage`, and an owner's own paired device holds the same standing,
  * while a remote phone with the same scope is refused. So the device case asks
  * the pairing route the invitation itself uses (the address suggestions read,
- * which changes nothing) and offers the invitation only on its yes. An
- * unanswered, refused or failed read is not an invitation.
+ * which changes nothing) and offers the invitation only on its yes.
+ *
+ * That yes must be newer than the moment the menu opened: the read is repeated
+ * on every open, and an earlier answer is not shown while it runs, so a
+ * credential the Station has since refused (or cannot be asked about) never
+ * keeps an invitation. Three outcomes stay apart: accepted (the invitation),
+ * denied (403 `insufficient_scope`: no invitation, and the device's level is
+ * stated) and unavailable (pending, a server error or no answer: no invitation
+ * and nothing said about the level, since that is no knowledge of it).
  */
 export function useThisDeviceAccess(enabled: boolean): {
   level: string | undefined;
@@ -62,26 +70,37 @@ export function useThisDeviceAccess(enabled: boolean): {
       scope?.authorityKey,
     ],
     enabled: enabled && isDevice && Boolean(scope?.isCurrent()),
-    staleTime: 60_000,
+    // Asked afresh on every open: a cached answer is evidence of an earlier
+    // moment, and the default of not refetching on mount would keep it.
+    staleTime: 0,
+    refetchOnMount: 'always',
     retry: false,
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }): Promise<'accepted' | 'denied'> => {
       if (!scope?.isCurrent())
         throw new Error('Reconnect to this Station first.');
       const response = await getJson(
         `${scope.apiBase}/api/pairing/endpoint-suggestions`,
         { requestScope: scope, signal },
       );
-      return response.ok;
+      if (response.ok) return 'accepted';
+      // 403 (`insufficient_scope`) is the Station's no. Any other status says
+      // the Station could not be asked, which is not a no.
+      if (response.status === 403) return 'denied';
+      throw new Error(`Pairing authority unavailable (${response.status}).`);
     },
   });
+  // Only an answer that finished after this menu opened counts. A refetch
+  // under way or a failed one leaves the earlier data in place, and neither
+  // is read as an answer.
+  const answer =
+    pairingAuthority.isFetching || pairingAuthority.isError
+      ? undefined
+      : pairingAuthority.data;
   const canInvite =
-    grant?.kind === 'operator' || (isDevice && pairingAuthority.data === true);
+    grant?.kind === 'operator' || (isDevice && answer === 'accepted');
   return {
-    // A device that may invite is the Station's own browser, not a phone with
-    // a level to state; one whose standing is still being asked says nothing
-    // yet rather than a line it then takes back.
     level:
-      isDevice && !pairingAuthority.isPending && !canInvite
+      isDevice && answer === 'denied'
         ? describeDeviceScope(grant.grantedScopes.join(' '))
         : undefined,
     canInvite,

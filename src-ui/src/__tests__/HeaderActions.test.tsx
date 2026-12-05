@@ -69,6 +69,13 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
+// What the Station says this browser may do; the hook's own cases live in
+// StationSwitcherMenu.test.tsx, over the real hook.
+let canInvite = true;
+vi.mock('../hooks/useThisDeviceAccess', () => ({
+  useThisDeviceAccess: () => ({ canInvite, level: undefined }),
+}));
+
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ supervisesBundledServer: true }),
 }));
@@ -169,6 +176,21 @@ test('Connect a device opens the existing host invitation flow directly from the
   } finally {
     window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, opened);
     consumePendingConnectionsModal();
+    cleanup();
+  }
+});
+
+test('the header menu leaves out Connect a device when the Station refuses this browser', async () => {
+  canInvite = false;
+  try {
+    renderHeader();
+    fireEvent.click(screen.getByRole('button', { name: /Station menu$/ }));
+    await screen.findByRole('menuitem', { name: 'Manage Station' });
+    expect(
+      screen.queryByRole('menuitem', { name: 'Connect a device' }),
+    ).toBeNull();
+  } finally {
+    canInvite = true;
     cleanup();
   }
 });

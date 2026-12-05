@@ -100,27 +100,23 @@ type StationMenuProps = {
  * Station. Forgetting a Station, its details and every other action live on
  * the Station page.
  *
- * On a phone the menu asks the Station what this device may do. A phone that
- * is itself a paired device says so under the name and offers no Connect a
- * device, since a paired device cannot invite another. Until the Station has
- * answered, the phone offers no Connect a device either.
+ * At every width the menu asks the Station whether this browser may invite
+ * another device, and offers Connect a device only on a fresh yes: the
+ * operator credential, or a device the Station's pairing authority accepts.
+ * Until the Station has answered, or when it cannot be asked, no invitation is
+ * offered. A phone the Station refused also says its access under the name.
  */
 export function StationSwitcherMenu(props: StationMenuProps) {
-  return useIsMobile() ? (
-    <PhoneStationMenu {...props} />
-  ) : (
-    <StationMenuSurface {...props} />
-  );
-}
-
-/** The level is read from the Station's own answer about this device's credential. */
-function PhoneStationMenu(props: StationMenuProps) {
+  const isMobile = useIsMobile();
+  // The level is read from the Station's own answer about this credential.
   const { level, canInvite } = useThisDeviceAccess(true);
   return (
     <StationMenuSurface
       {...props}
       // A label frame takes every level as the Devices page words it.
-      deviceAccessLine={level ? `This phone’s access: ${level}` : undefined}
+      deviceAccessLine={
+        isMobile && level ? `This phone’s access: ${level}` : undefined
+      }
       onConnectDevice={canInvite ? props.onConnectDevice : undefined}
     />
   );

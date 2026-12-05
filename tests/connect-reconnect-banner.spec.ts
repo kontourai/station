@@ -283,6 +283,10 @@ test.describe('compatibility-aware reconnect', () => {
       maxInFlight: 0,
     };
     await installTransport(page, state);
+    // The page's timers are the automatic retry ladder. Install the fake clock
+    // before the page loads so it can be paused once the menu shows, as the
+    // standalone Retry spec does.
+    await page.clock.install();
     await page.goto('/');
     await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
     state.healthy = false;
@@ -299,14 +303,19 @@ test.describe('compatibility-aware reconnect', () => {
     // Station cannot connect. This fixture has no notice, so there is no
     // "Review N Station notices" row to look for.
     await connection.click();
-    const retry = page.getByRole('button', { name: 'Retry', exact: true });
+    // The menu's own Retry: the page has other Retry buttons.
+    const menu = page.locator('.app-toolbar__station-switcher');
+    const retry = menu.getByRole('button', { name: 'Retry', exact: true });
     await expect(retry).toBeVisible();
     await expect(
-      page.getByRole('button', { name: /^Review \d+ Station notices?$/ }),
+      menu.getByRole('button', { name: /^Review \d+ Station notices?$/ }),
     ).toHaveCount(0);
-    // Opening a failed Station's menu checks it again. Keep the fixture
-    // failing until that probe, and any the ladder fires, has finished, so a
-    // recovery after this point can only be the click's.
+    // The menu is a lazy chunk and is up. Freeze the page's timers so the
+    // automatic ladder cannot probe on its own, then let whatever the jump
+    // fired finish. Opening a failed Station's menu checks it again, so that
+    // probe finishes before Retry is judged: a probe after the click can then
+    // only be Retry's.
+    await page.clock.pauseAt(Date.now() + 60_000);
     let lastCount = -1;
     await expect
       .poll(
@@ -319,19 +328,28 @@ test.describe('compatibility-aware reconnect', () => {
       )
       .toBe(true);
     await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(retry).toBeVisible();
     // The click's own read is held, so it is seen to be the one that recovers.
     const requestsBeforeRetry = state.identityRequests ?? 0;
     let release!: () => void;
     state.gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await retry.click();
-    await expect
-      .poll(() => state.identityRequests ?? 0)
-      .toBeGreaterThan(requestsBeforeRetry);
-    state.healthy = true;
-    state.gate = undefined;
-    release();
+    try {
+      await retry.click();
+      await expect
+        .poll(() => state.identityRequests ?? 0)
+        .toBeGreaterThan(requestsBeforeRetry);
+      state.healthy = true;
+    } finally {
+      // A failed assertion must not leave the held read pending: the route
+      // handler would otherwise outlive the test.
+      state.gate = undefined;
+      release();
+    }
+    // The held read has gone out as the click's own. Let the page's timers run
+    // again so the connected state can settle.
+    await page.clock.resume();
     await expect(connection).toHaveAttribute(
       'aria-label',
       STATION_CHIP_CONNECTED_NAME,
@@ -565,6 +583,11 @@ test.describe('compatibility-aware reconnect', () => {
               }
             } else {
               await toolbar.tap();
+              // The menu is a lazy chunk: wait for its surface, or an absent
+              // notice row would be a count taken before anything mounted.
+              await expect(
+                page.getByRole('menu', { name: 'Choose Station' }),
+              ).toBeVisible();
               await expect(
                 page.getByRole('button', {
                   name: /^Review \d+ Station notices?$/,
@@ -580,14 +603,31 @@ test.describe('compatibility-aware reconnect', () => {
                 : STATION_CHIP_CONNECTED_NAME,
             );
 
+            // Computers is a retained route for relay invites and sits outside
+            // Customize, so it has no Customize eyebrow. A person on it goes
+            // the way the app offers on a phone: the drawer's Customize entry.
+            await page.getByRole('button', { name: 'Toggle menu' }).tap();
+            await page
+              .getByRole('button', { name: 'Customize', exact: true })
+              .tap();
+            await expect(page).toHaveURL(
+              (url) => url.pathname === '/customize',
+            );
+            await expect(toolbar).toHaveAttribute(
+              'aria-label',
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
+            );
+
             // Connections is not a destination: its parts are Customize
             // items. On a phone the Customize list is hidden, so an item is
             // reached the way a person does it there — up to the Customize
             // landing (the page eyebrow, when there is one), then the item.
             const openCustomizeItem = async (title: string) => {
-              // Every page this walk starts an item from carries the eyebrow
-              // (Customize items); a missing eyebrow fails here rather than
-              // being papered over with a reload.
+              // Every Customize item page this walk starts from carries the
+              // eyebrow; a missing eyebrow fails here rather than being
+              // papered over with a reload.
               if (new URL(page.url()).pathname !== '/customize') {
                 await page
                   .locator('.page__label')
