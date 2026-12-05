@@ -142,9 +142,9 @@ describe('a milestone carries ids and times only', () => {
     title: 'Delete the production database',
     description: 'rm -rf of the customer folder',
     toolOutput: 'stdout: password=hunter2',
-    path: '/home/dana/projects/secret/notes.md',
-    person: 'Dana Whitfield',
-    login: 'dana-whitfield',
+    path: 'fixture-folder/secret/notes.md',
+    person: 'Fixture Person Name',
+    login: 'fixture-person-login',
   };
 
   test('nothing an event says in words reaches the serialized milestone', () => {
@@ -159,7 +159,11 @@ describe('a milestone carries ids and times only', () => {
       reason: SECRETS.toolOutput,
       payload: { command: SECRETS.description, cwd: SECRETS.path },
       details: { output: SECRETS.toolOutput, path: SECRETS.path },
-      metadata: { cwd: SECRETS.path, userName: SECRETS.person },
+      metadata: {
+        cwd: SECRETS.path,
+        userName: SECRETS.person,
+        login: SECRETS.login,
+      },
       principal: { id: 'human:local', kind: 'human', display: SECRETS.person },
       clientOrigin: { device: SECRETS.person },
       guardianReason: SECRETS.description,
