@@ -4,6 +4,7 @@ import {
   getBlockingAccessibilityViolations,
 } from './helpers/accessibility';
 import { contrastRatio } from './helpers/color-contrast';
+import { firstRunEngines } from './helpers/first-run-engines-fixture';
 
 const project = {
   id: 'project-a11y',
@@ -17,61 +18,6 @@ const project = {
   createdAt: '2026-07-13T00:00:00.000Z',
   updatedAt: '2026-07-13T00:00:00.000Z',
 };
-
-/**
- * Engine connections as `/api/connections/agents` returns them, for the
- * first-run Home: Claude Code with its sign-in verified, and one engine with no
- * sign-in check. The Home lists them, so the first-run scan reaches real rows.
- */
-const firstRunEngines = [
-  {
-    id: 'claude',
-    kind: 'agent',
-    type: 'claude',
-    name: 'Claude Code',
-    enabled: true,
-    status: 'ready',
-    capabilities: ['agent-runtime'],
-    config: { engineId: 'claude' },
-    prerequisites: [
-      {
-        id: 'claude-cli',
-        name: 'Claude CLI',
-        description: 'Claude CLI',
-        status: 'installed',
-        category: 'required',
-      },
-      {
-        id: 'claude-auth',
-        name: 'Claude sign-in',
-        description: 'Claude sign-in',
-        status: 'installed',
-        category: 'required',
-      },
-    ],
-    setup: { state: 'ready', detected: true, configured: true },
-  },
-  {
-    id: 'opencode',
-    kind: 'agent',
-    type: 'acp',
-    name: 'OpenCode',
-    enabled: true,
-    status: 'ready',
-    capabilities: ['agent-runtime'],
-    config: {},
-    prerequisites: [
-      {
-        id: 'opencode-cli',
-        name: 'OpenCode CLI',
-        description: 'OpenCode CLI',
-        status: 'installed',
-        category: 'required',
-      },
-    ],
-    setup: { state: 'ready', detected: true, configured: true },
-  },
-];
 
 function json(data: unknown) {
   return {

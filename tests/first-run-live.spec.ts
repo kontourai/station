@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
+import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import { waitForLazySurface } from './helpers/lazy-surface-readiness';
 import { waitForLocalUiAccessReadiness } from './helpers/local-ui-access-readiness';
@@ -220,17 +221,11 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => performance.setResourceTimingBufferSize(1500));
 });
 
-/** The two plain links under what Station found, in place of the numbered cards. */
-function addProjectLink(page: Page) {
-  return page
-    .getByRole('navigation', { name: 'Next steps' })
-    .getByRole('button', {
-      name: 'Add a project',
-    });
-}
-
 // archive#1628: a short, dedicated desktop check that a fresh temp-home server
-// boots to Home's zero-project empty state with no dead end — deliberately
+// boots to Home's zero-project empty state with no dead end. This suite's
+// server discovers no engine and has no provider (`STATION_E2E_FIRST_RUN`), so
+// that state is Phase 2's engine choice (`first-run-05`): the cards come first
+// and the composer waits below them, with Start off and its reason beside it — deliberately
 // not a full chat round-trip (no ollama fixture) so the 'first-run' bucket's
 // weight budget is not meaningfully increased. Declared BEFORE the mobile
 // test below: both tests share one real temp-home server for the whole
@@ -264,9 +259,7 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
 
   await recordSurfaceTiming(page, 'desktop-first-home', async () => {
     await page.goto(baseURL);
-    await expect(
-      page.getByRole('heading', { name: 'Start your first conversation' }),
-    ).toBeVisible({ timeout: FIRST_HOME_TIMEOUT_MS });
+    await assertFirstRunEngineChoice(page, { timeout: FIRST_HOME_TIMEOUT_MS });
   });
   const initialProjects = (await (
     await authenticatedRequest.get('/api/projects')
@@ -294,9 +287,7 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
   const recorded = await firstRun();
 
   await page.reload();
-  await expect(
-    page.getByRole('heading', { name: 'Start your first conversation' }),
-  ).toBeVisible({ timeout: FIRST_HOME_TIMEOUT_MS });
+  await assertFirstRunEngineChoice(page, { timeout: FIRST_HOME_TIMEOUT_MS });
   await expectPlainFirstHome();
   expect(await firstRun()).toBe(recorded);
   // Deferring nothing keeps both telemetry disclosure surfaces as they were.
@@ -304,7 +295,8 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
     page.getByTestId('usage-telemetry-disclosure-modal'),
   ).toHaveCount(0);
 
-  // An unfinished optional setup flow does not block entering a goal.
+  // No engine yet does not lock the page: a goal can still be typed, Start
+  // stays off with its reason beside it, and the way out is one click away.
   const goal = page.getByRole('textbox', { name: 'What would you like done?' });
   await expect(goal).toBeVisible();
   await expect(goal).toBeEditable();
@@ -313,9 +305,18 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
     .getByRole('button', { name: 'Start', exact: true });
   await expect(startAgent).toBeDisabled();
   await goal.fill('Help me get started');
-  await expect(startAgent).toBeEnabled();
-  await expect(addProjectLink(page)).toBeVisible();
-  await expect(addProjectLink(page)).toBeEnabled();
+  await expect(goal).toHaveValue('Help me get started');
+  await expect(startAgent).toBeDisabled();
+  await expect(
+    page
+      .getByRole('form', { name: 'Start work' })
+      .getByText('Choose an engine above to start'),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByTestId('home-engine-choice')
+      .getByRole('button', { name: 'Connect a provider', exact: true }),
+  ).toBeEnabled();
 
   await expect(page.getByText(/^Error:/)).toHaveCount(0);
   browserHealth.assertHealthy();
@@ -402,9 +403,9 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await page.setViewportSize({ width: 390, height: 844 });
     await recordSurfaceTiming(page, 'phone-first-home', async () => {
       await page.goto(baseURL);
-      await expect(
-        page.getByRole('heading', { name: 'Start your first conversation' }),
-      ).toBeVisible({ timeout: FIRST_HOME_TIMEOUT_MS });
+      await assertFirstRunEngineChoice(page, {
+        timeout: FIRST_HOME_TIMEOUT_MS,
+      });
     });
     const initialStatus = (await (
       await authenticatedRequest.get('/api/system/status')
@@ -417,8 +418,11 @@ test('phone first run recovers from no provider to a real streamed reply', async
       await authenticatedRequest.get('/api/projects')
     ).json()) as { success: boolean; data: unknown[] };
     expect(initialProjects.data).toEqual([]);
-    await addProjectLink(page).click();
-
+    // First-run Home offers no "Add a project" while the engine choice is open
+    // (the helper above asserts it is absent), so this journey opens New
+    // Project at its own route, as the sidebar's New Project does.
+    await page.goto(`${baseURL}/projects/new`);
+    await waitForLocalUiAccessReadiness(page);
     await expect(
       page.getByRole('heading', { name: 'New Project' }),
     ).toBeVisible();

@@ -28,6 +28,7 @@ import {
 } from './helpers/connection-fixtures';
 import { routeCoreUpdateCheck } from './helpers/core-update-route';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   type AppErrorObservation,
@@ -353,76 +354,17 @@ async function assertNoStrayProjectModal(page: Page, timeoutMs = 10_000) {
 }
 
 /**
- * First-run Home for a Station with no engine installed and none that can run
- * chats (`first-run-05`, `docs/design/first-release-first-run.md`): the one real
- * decision comes first, as three cards and nothing picked, and the composer
- * waits below it and says why. The gallery's Station is that Station: the
- * runner has no Claude Code or Codex and no provider, and
- * `firstRunHomeSettleHooks` pins the same answers for the phone screen.
- *
- * The composer's own "Start your first conversation" heading is not drawn here
- * (the cards hold the page's heading), and the plain ways on shrink to the two
- * that leave this choice: "Add a project" and "Change default" wait until an
- * engine is installed.
+ * First-run Home for the gallery's Station (`first-run-05`): the shared
+ * engine-choice contract (`assertFirstRunEngineChoice`), plus what a fresh
+ * gallery home adds. It has no other Station to run on, and first-run Home
+ * leaves the "Runs on" row out when nothing else can be chosen
+ * (`hideLocation`): neither the plain text naming this Station nor a control
+ * to open it.
  */
 async function assertGalleryEngineChoice(page: Page): Promise<void> {
-  const choice = page.getByTestId('home-engine-choice');
-  await expect(
-    choice.getByRole('heading', {
-      name: 'Pick what will do the work',
-      level: 1,
-    }),
-  ).toBeVisible();
-  await expect(choice).toContainText(/none are on .+ yet/);
-  for (const name of ['Claude Code', 'Codex', /^Station.s own engine$/])
-    await expect(
-      choice.getByRole('heading', { name, level: 2, exact: true }),
-    ).toBeVisible();
-  // Station's own engine needs nothing installed, so its card always has its
-  // one action; the two installable cards' buttons depend on what the host
-  // reports it can install, which is not this screen's subject.
-  await expect(
-    choice.getByRole('button', { name: 'Connect a provider', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Start your first conversation' }),
-  ).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: "What's next?" })).toHaveCount(
-    0,
-  );
-  // The composer is there, disabled, with the reason beside Start.
-  const composer = page.getByRole('form', { name: 'Start work' });
-  await expect(
-    composer.getByText('Choose an engine above to start'),
-  ).toBeVisible();
-  await expect(
-    composer.getByRole('button', { name: 'Start', exact: true }),
-  ).toBeDisabled();
-  // A fresh gallery home has no other Station to run on, and first-run Home
-  // leaves the "Runs on" row out when nothing else can be chosen
-  // (`hideLocation`): neither the plain text naming this Station nor a
-  // control to open it.
+  await assertFirstRunEngineChoice(page);
   await expect(page.getByText(/^Runs on /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(0);
-  // What this state offers instead of the usual three links: look again, or
-  // read about every engine Station supports.
-  const nextSteps = page.getByRole('navigation', { name: 'Next steps' });
-  await expect(
-    nextSteps.getByRole('button', {
-      name: 'Already installed one? Check again',
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    nextSteps.getByRole('button', {
-      name: 'See every engine Station supports',
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    nextSteps.getByRole('button', { name: 'Add a project', exact: true }),
-  ).toHaveCount(0);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */

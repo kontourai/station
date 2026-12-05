@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { RunSummary } from '@kontourai/station-contracts/runs';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { expect, test } from './helpers/authenticated-request';
+import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import {
   closeFixtureServer,
   startOllamaFixture,
@@ -45,9 +46,9 @@ test('fresh Station completes real Work', async ({
     ollamaServer = ollama.server;
 
     await page.goto(baseURL);
-    await expect(
-      page.getByRole('heading', { name: 'Start your first conversation' }),
-    ).toBeVisible({ timeout: 20_000 });
+    // A clean install finds no engine and has no provider, so Home asks for
+    // the one real decision first (`first-run-05`).
+    await assertFirstRunEngineChoice(page, { timeout: 20_000 });
 
     await expect(readData<unknown[]>('/api/projects')).resolves.toEqual([]);
     await expect(readData<unknown[]>('/api/tasks')).resolves.toEqual([]);
@@ -63,20 +64,12 @@ test('fresh Station completes real Work', async ({
     await expect(page.getByTestId('first-run-home-card')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // Home's start composer is the one way to start a chat (#3371); the
-    // Station Agent's own Connect action on its Agent menu leads to setup.
-    const homeDraft = page.getByRole('form', { name: 'Start work' });
-    await (
-      await runSetupControl(homeDraft, (panel) =>
-        panel.getByRole('button', { name: /^Agent:/ }),
-      )
-    ).click();
-    const agentMenu = page.getByRole('dialog', { name: 'Choose agent' });
-    await expect(agentMenu).toBeVisible();
-    await agentMenu.getByRole('button', { name: 'Connect Station' }).click();
-    await expect(agentMenu).toHaveCount(0);
-    await expect(page).toHaveURL(/\/customize\/providers(?:\?|$)/);
-    await page.getByRole('button', { name: 'Add provider' }).click();
+    // The engine choice's Station card leads straight to adding a provider;
+    // the composer's Agent menu is not drawn until an engine is chosen.
+    await page
+      .getByTestId('home-engine-choice')
+      .getByRole('button', { name: 'Connect a provider', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/customize\/providers\/new(?:\?|$)/);
     // The catalogue's Ollama row opens at its address; the check reaches the
     // fixture Ollama before anything is saved.
