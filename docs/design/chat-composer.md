@@ -709,6 +709,11 @@ Inbox without unmounting the conversation. Browser Back also returns a phone
 reader to Inbox, including when a notification or direct link opened the chat.
 Child readers and dialogs keep their own Back step above that reader. A send
 finishing in the background updates its conversation without selecting it again.
+Switching conversations and coming back in the same tab keeps the message the
+reader was on at the same point in the viewport when it is still available.
+That position belongs to the verified Station, account and Project scope. A
+message link takes precedence; returning to the latest message clears the
+remembered reading position so the next visit follows new replies.
 Moving between Inbox and its reader uses a short, interruptible entry transition;
 input and navigation do not wait for it. The existing **Appearance → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.

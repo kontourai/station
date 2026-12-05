@@ -5401,6 +5401,210 @@ for (const destination of ['inbox', 'another chat'] as const) {
   });
 }
 
+for (const history of [
+  'newest window',
+  'older virtualized page',
+  'older page replaced by Inbox prefetch',
+] as const) {
+  test(`switching mobile chats restores the reading row in the ${history}`, async ({
+    page,
+  }) => {
+    const olderPage = history !== 'newest window';
+    const prefetchNewest = history === 'older page replaced by Inbox prefetch';
+    const turnCount = olderPage ? 60 : 30;
+    const olderReads: string[] = [];
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedMobileTaskSwitcher(page);
+    await installMockOrchestrationSse(page, { generalEvents: true });
+    for (const [id, label] of [
+      ['conv-running', 'Running'],
+      ['conv-review', 'Review'],
+    ] as const) {
+      const turns = buildLongSessionTurns({
+        threadId: id,
+        provider: 'codex',
+        turnCount,
+        replyText: (index) =>
+          `${label} answer ${index}. ${'The recorded answer explains how the work arrived at this result. '.repeat(8)}`,
+      });
+      await mockRuntimeConversation(page, {
+        id,
+        agentSlug: 'station',
+        title: 'Station Chat',
+        provider: 'codex',
+        model: 'model-selected',
+        projectSlug: 'default',
+        canContinue: true,
+        turns: () => turns,
+        onWindow: (url) => {
+          if (id === 'conv-running' && new URL(url).searchParams.has('cursor'))
+            olderReads.push(url);
+        },
+      });
+    }
+
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    const position = (stableFrames = 0) =>
+      transcript.evaluate(async (element, frameCount) => {
+        const read = () => {
+          const bounds = element.getBoundingClientRect();
+          const firstVisible = [
+            ...element.querySelectorAll<HTMLElement>('[data-chat-message-key]'),
+          ].find((row) => {
+            const rect = row.getBoundingClientRect();
+            return rect.bottom > bounds.top && rect.top < bounds.bottom;
+          });
+          return {
+            row: firstVisible?.dataset.chatMessageKey,
+            offset: firstVisible
+              ? firstVisible.getBoundingClientRect().top - bounds.top
+              : null,
+            distance:
+              element.scrollHeight - element.clientHeight - element.scrollTop,
+          };
+        };
+        const initial = read();
+        for (let frame = 0; frame < frameCount; frame += 1) {
+          await new Promise<number>((resolve) =>
+            requestAnimationFrame(resolve),
+          );
+          const current = read();
+          if (
+            current.row !== initial.row ||
+            current.offset !== initial.offset ||
+            current.distance !== initial.distance
+          ) {
+            return { ...current, stable: false };
+          }
+        }
+        return { ...initial, stable: true };
+      }, stableFrames);
+    const chatRow = (state: string) =>
+      page
+        .getByRole('region', { name: 'Chats', exact: true })
+        .getByRole('button', { name: /^Station Chat.*Default/i })
+        .filter({ hasText: state });
+    const chooseChat = async (state: string, id: string) => {
+      await chatRow(state).click();
+      await page.waitForURL((url) => url.searchParams.get('chat') === id);
+    };
+    const openChatSwitcher = () =>
+      page.getByRole('button', { name: 'Chats', exact: true }).click();
+    const selectChat = async (state: string, id: string, label: string) => {
+      await openChatSwitcher();
+      await chooseChat(state, id);
+      await expect(
+        transcript.getByText(new RegExp(`^${label} answer \\d+\\.`)).first(),
+      ).toBeAttached();
+    };
+
+    await page.goto('/?dock=open&maximize=true&chat=conv-running');
+    const lastAnswer = (label: string) =>
+      transcript.getByText(new RegExp(`^${label} answer ${turnCount - 1}\\.`));
+    await expect(lastAnswer('Running')).toBeVisible();
+    await expect
+      .poll(async () => (await position()).distance)
+      .toBeLessThanOrEqual(32);
+    const tail = await position();
+    if (olderPage) {
+      const earlier = transcript.getByRole('button', {
+        name: 'Earlier messages',
+      });
+      await expect(earlier).toBeAttached();
+      await earlier.evaluate((button) => button.focus({ preventScroll: true }));
+      await page.keyboard.press('Enter');
+      await expect.poll(() => olderReads.length).toBe(1);
+      await expect(
+        page.getByTestId('virtualized-transcript-spacer'),
+      ).toBeAttached();
+    }
+    await transcript.hover();
+    await page.mouse.wheel(0, olderPage ? -4_300 : -520);
+    await expect
+      .poll(async () => (await position()).distance)
+      .toBeGreaterThan(350);
+    if (olderPage) {
+      await expect
+        .poll(async () => (await position()).row)
+        .toMatch(/turn-(?:3[2-9]|4\d)-/);
+    }
+    let saved = tail;
+    await expect
+      .poll(async () => {
+        saved = await position(8);
+        return saved.stable && Boolean(saved.row) && saved.row !== tail.row;
+      })
+      .toBe(true);
+    await openChatSwitcher();
+
+    await chooseChat('Waiting on you', 'conv-review');
+    await expect(lastAnswer('Review')).toBeVisible();
+    await expect
+      .poll(async () => (await position()).distance)
+      .toBeLessThanOrEqual(32);
+    const readsBeforeReopen = olderReads.length;
+    if (prefetchNewest) {
+      const now = await page.evaluate(() => Date.now());
+      await page.clock.setFixedTime(now + 60_000);
+      await openChatSwitcher();
+      const prefetched = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.pathname ===
+            '/api/orchestration/conversations/conv-running/event-window' &&
+          url.searchParams.get('turnLimit') === '10' &&
+          !url.searchParams.has('cursor')
+        );
+      });
+      await chatRow('Running').hover();
+      const response = await prefetched;
+      expect(response.ok()).toBe(true);
+      expect(await response.finished()).toBeNull();
+      await chooseChat('Running', 'conv-running');
+    } else {
+      await selectChat('Running', 'conv-running', 'Running');
+    }
+    await expect
+      .poll(
+        async () => {
+          const returned = await position();
+          return {
+            row: returned.row,
+            offsetError:
+              returned.offset !== null && saved.offset !== null
+                ? Math.round(Math.abs(returned.offset - saved.offset) * 10) / 10
+                : null,
+            aligned:
+              returned.offset !== null &&
+              saved.offset !== null &&
+              Math.abs(returned.offset - saved.offset) <= 2,
+          };
+        },
+        {
+          message: `Expected to return to ${saved.row} at ${saved.offset}px`,
+        },
+      )
+      .toMatchObject({ row: saved.row, aligned: true });
+    expect(olderReads).toHaveLength(readsBeforeReopen + Number(prefetchNewest));
+    await page.getByRole('button', { name: 'Scroll to bottom' }).click();
+    await expect(lastAnswer('Running')).toBeVisible();
+    await expect
+      .poll(async () => (await position()).distance)
+      .toBeLessThanOrEqual(32);
+    const readsBeforePinnedOpen = olderReads.length;
+    await selectChat('Waiting on you', 'conv-review', 'Review');
+    await selectChat('Running', 'conv-running', 'Running');
+    await expect(lastAnswer('Running')).toBeVisible();
+    await expect
+      .poll(async () => (await position()).distance)
+      .toBeLessThanOrEqual(32);
+    expect(olderReads).toHaveLength(readsBeforePinnedOpen);
+  });
+}
+
 test('profiles switching between authoritative conversations', async ({
   page,
 }, testInfo) => {

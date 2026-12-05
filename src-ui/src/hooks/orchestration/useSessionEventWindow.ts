@@ -31,6 +31,7 @@ import {
 } from './replay/capture-tap';
 import {
   evictTranscriptWindow,
+  readTranscriptReaderPosition,
   readTranscriptWindow,
   type TranscriptWindowSnapshot,
   transcriptWindowCacheGeneration,
@@ -347,6 +348,7 @@ export function useSessionEventWindow(
   reconcileRevision = 0,
   legacySessionId?: string,
   explicitTarget?: ReturnType<typeof useOptionalConversationConnection>,
+  readerPositionKey?: string,
 ): SessionEventWindowReader {
   const contextTarget = useOptionalConversationConnection();
   const target = explicitTarget ?? contextTarget;
@@ -399,6 +401,8 @@ export function useSessionEventWindow(
     : undefined;
   const cacheKeyRef = useRef(cacheKey);
   cacheKeyRef.current = cacheKey;
+  const readerPositionKeyRef = useRef(readerPositionKey);
+  readerPositionKeyRef.current = readerPositionKey;
   // The cache key and cache generation the held window was read under. The
   // reopen copy is written only under that same key: a window read before
   // the authority changed must never be stored as the new authority's.
@@ -779,9 +783,13 @@ export function useSessionEventWindow(
   const readOlder = useCallback(
     async (
       pageCursor: string,
-      options: { adoptCursor: boolean; olderLoaded: boolean },
+      options: {
+        adoptCursor: boolean;
+        olderLoaded: boolean;
+        signal?: AbortSignal;
+      },
     ): Promise<OrchestrationConversationEventWindow | undefined> => {
-      if (!threadId) return undefined;
+      if (!threadId || options.signal?.aborted) return undefined;
       const requestGeneration = generation.current;
       const requestSerial = ++requestSerialRef.current;
       if (unsettledReloadRef.current !== undefined) {
@@ -802,16 +810,20 @@ export function useSessionEventWindow(
       requestControllerRef.current?.abort();
       const controller = new AbortController();
       requestControllerRef.current = controller;
+      const signal = options.signal
+        ? AbortSignal.any([controller.signal, options.signal])
+        : controller.signal;
       setLoading(true);
       try {
         const page = await readConversationWindow(
           threadId,
           apiBase,
           { cursor: pageCursor, turnLimit: 20 },
-          { signal: controller.signal, requestScope },
+          { signal, requestScope },
           legacySessionIdRef.current,
         );
         if (
+          signal.aborted ||
           requestGeneration !== generation.current ||
           requestSerial !== requestSerialRef.current
         )
@@ -853,7 +865,7 @@ export function useSessionEventWindow(
         if (options.adoptCursor) setCursor(page.nextCursor);
         return page;
       } catch (cause) {
-        if (controller.signal.aborted) return undefined;
+        if (signal.aborted) return undefined;
         if (requestGeneration !== generation.current) return undefined;
         read?.failed();
         setError(cause instanceof Error ? cause : new Error(String(cause)));
@@ -915,6 +927,7 @@ export function useSessionEventWindow(
           const page = await readOlder(pageCursor, {
             adoptCursor: true,
             olderLoaded: true,
+            signal,
           });
           if (
             !page ||
@@ -1007,9 +1020,24 @@ export function useSessionEventWindow(
     legacyFallbackOwedRef.current = false;
     // A window this client read recently paints at once, as a settled
     // reading; the read below revalidates and replaces it in place.
-    const cached = readTranscriptWindow(cacheKeyRef.current);
+    const key = cacheKeyRef.current;
+    const cached = readTranscriptWindow(key);
     if (threadId && cached) {
-      setEvents([...cached.events]);
+      const positionKey = readerPositionKeyRef.current;
+      const position =
+        positionKey && !window.location.hash.startsWith('#station-message=')
+          ? readTranscriptReaderPosition(positionKey)
+          : undefined;
+      if (position) {
+        readerPlaceRef.current = { away: true, turnId: position.turnId };
+      }
+      windowStampRef.current = {
+        key,
+        generation: transcriptWindowCacheGeneration(),
+      };
+      const cachedEvents = [...cached.events];
+      eventsRef.current = cachedEvents;
+      setEvents(cachedEvents);
       // Never the cached child: which Session is current is the server's
       // answer now, not the one this window last saw (`/open` may already
       // have bound a newer child, which an adopted stale id would undo).

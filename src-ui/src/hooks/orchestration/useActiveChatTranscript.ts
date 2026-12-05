@@ -386,7 +386,11 @@ function mergeTranscriptMessages(...groups: ChatMessage[][]): ChatMessage[] {
  * unbounded conversation endpoint for a Station-owned thread. The app-wide
  * orchestration stream remains the only live authority.
  */
-export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
+export function useActiveChatTranscript(
+  apiBase: string,
+  session: ChatSession,
+  readerPositionKey?: string,
+) {
   const contextTarget = useOptionalConversationConnection();
   const { connection, unavailable, resolving } = useChatStationConnection(
     session,
@@ -426,6 +430,7 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     session.orchestrationHistoryRevision,
     session.currentSessionId ?? session.id,
     target,
+    readerPositionKey,
   );
   const retryHistory = useCallback(() => {
     invalidateSessionEventWindowCapabilityCache(apiBase);

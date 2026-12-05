@@ -7,9 +7,16 @@ import { useConversationConnection } from './ConversationConnectionContext';
 import { createConversationTransport } from './conversation-transport';
 
 /** The live transcript and turn state are identical for every Station route. */
-export function useConversationController(session: ChatSession) {
+export function useConversationController(
+  session: ChatSession,
+  readerPositionKey?: string,
+) {
   const connection = useConversationConnection();
-  const transcript = useActiveChatTranscript(connection.apiBase, session);
+  const transcript = useActiveChatTranscript(
+    connection.apiBase,
+    session,
+    readerPositionKey,
+  );
   const streamStatus = useChatStreamStatus(connection.apiBase, session.replay);
   const transport = useMemo(
     () =>
