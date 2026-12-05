@@ -65,6 +65,13 @@ export class StationHttpError extends Error {
    * sentences; this keeps the structure for a caller that renders per field.
    */
   readonly details?: unknown;
+
+  /**
+   * The envelope's `data`, exactly as sent, when a refusal carries structured
+   * facts beside its sentence (a taken name's `{ takenSlug, suggestedSlug }`).
+   * Branch on this, never on the words of `message`.
+   */
+  readonly data?: unknown;
   readonly previewId?: string;
   readonly settingsPath?: string;
 
@@ -85,6 +92,7 @@ export class StationHttpError extends Error {
       code?: string;
       persisted?: false;
       details?: unknown;
+      data?: unknown;
       previewId?: string;
       settingsPath?: string;
       kind?: ProviderFailureKind;
@@ -125,6 +133,9 @@ export class StationHttpError extends Error {
     }
     if (options?.details !== undefined) {
       this.details = options.details;
+    }
+    if (options?.data !== undefined) {
+      this.data = options.data;
     }
   }
 }
@@ -167,6 +178,8 @@ export interface EnvelopeFailure {
   code?: string;
   /** The body's `details`, exactly as sent. */
   details?: unknown;
+  /** The body's `data`, exactly as sent. */
+  data?: unknown;
   previewId?: string;
   settingsPath?: string;
   /** `Retry-After` (delta-seconds only), in milliseconds. */
@@ -331,6 +344,8 @@ export function readEnvelopeFailure(
   if (code !== undefined) failure.code = code;
   const details = record(body)?.details;
   if (details !== undefined && details !== null) failure.details = details;
+  const data = record(body)?.data;
+  if (data !== undefined && data !== null) failure.data = data;
   // Test doubles and some native transports hand back a bare object with no
   // `headers`; that is "no Retry-After", not a reason to lose the failure.
   const retryAfter =
@@ -357,7 +372,7 @@ export function envelopeError(
   fallback: string,
   options?: { message?: string },
 ): StationHttpError {
-  const { status, message, details, ...rest } = readEnvelopeFailure(
+  const { status, message, details, data, ...rest } = readEnvelopeFailure(
     response,
     body,
     fallback,
@@ -365,11 +380,11 @@ export function envelopeError(
   if (options?.message !== undefined) {
     return new StationHttpError(status, options.message, rest);
   }
-  return new StationHttpError(
-    status,
-    message,
-    details === undefined ? rest : { ...rest, details },
-  );
+  return new StationHttpError(status, message, {
+    ...rest,
+    ...(details === undefined ? {} : { details }),
+    ...(data === undefined ? {} : { data }),
+  });
 }
 
 /**
