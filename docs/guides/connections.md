@@ -2793,7 +2793,7 @@ Each relationship has one clear home:
   person's account. Save definition changes before managing the account.
   These controls expose the existing remote manual OAuth flow; they do not add
   hosted, unattended or membership-revocation support to personal credentials.
-- **Knowledge** manages Knowledge sources; see the [Knowledge guide](knowledge.md).
+- **Knowledge** is one status page with nothing to add: whether agents can search your files, the search model, what is indexed and when, links to each project's knowledge and to Your knowledge in Settings, and where the index is stored under Advanced; see the [Knowledge guide](knowledge.md).
 - When an agent tool depends on a disconnected tool server, **Repair
   connection** opens that exact server. Station does not label the tool
   available or ask the user to add it first.

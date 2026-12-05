@@ -281,6 +281,8 @@ Knowledge, reasoning from a surveyed knowledge-browser tree+reader pattern. This
   reached from) to wire a new selectable-item affordance — `ConnectionsHub.tsx` is explicitly out
   of scope for this PR (its own separate archive#193 port, mapping row 5 above).
 
+Later amendment (first-release slice 2.17): the view is now one status page inside the Customize frame, using the shared columns, facts and Advanced disclosure; the two fixed cards described above are gone, and the single-page reasoning below still holds.
+
 This is recorded here as an **explicit, evidence-backed deviation**, not a silent scope change —
 flag it at PR review. If a reviewer disagrees, the fallback is a follow-up slice that revisits
 `ConnectionsHub.tsx` together with `KnowledgeConnectionView.tsx`, not a mid-PR scope expansion.

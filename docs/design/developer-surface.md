@@ -8,7 +8,7 @@
 > list, redirects and shortcuts below, this page is their only description.
 
 `/developer` is a lazy-loaded diagnostic workspace with **Logs, System,
-Monitoring, Memory, and Archive** sections. Settings and Developer use the same
+Monitoring, and Archive** sections, with Memory reachable only by its own address (`/developer/memory`) and absent from the section list for the first release. Settings and Developer use the same
 [section navigation](../../src-ui/src/components/SectionNavigation.tsx): a desktop
 rail and a narrow-screen selector. The [route allowlist](../../src-ui/src/app-shell/routing.ts)
 is the contract: unknown tab segments are not-found rather than silently
