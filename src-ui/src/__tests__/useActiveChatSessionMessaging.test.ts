@@ -47,6 +47,7 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
 const accountPreferenceFixture = vi.hoisted(() => ({
   status: 'account',
   saving: false,
+  whenSaved: undefined as undefined | (() => Promise<boolean>),
   requestScope: undefined as
     | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
     | undefined,
@@ -378,6 +379,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
   }
   beforeEach(() => {
     accountPreferenceFixture.requestScope = undefined;
+    accountPreferenceFixture.saving = false;
+    accountPreferenceFixture.whenSaved = undefined;
     authorityFixture.status = 'verified';
     accountPreferenceFixture.data.values.interactiveApprovalModes = {};
     vi.clearAllMocks();
@@ -458,6 +461,54 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       await result.current(sessionId, 'codex', undefined, input);
     });
   }
+
+  describe('a first send while a preference save is still going (CH-06)', () => {
+    async function sendFirst() {
+      // A chat that has not started yet: no conversation, no session.
+      activeChatsStore.updateChat(sessionId, {
+        conversationId: undefined,
+        orchestrationSessionStarted: false,
+      });
+      const { result } = renderHook(
+        () => useSendMessage('http://api.test', undefined, undefined),
+        {
+          wrapper: ({ children }) =>
+            createElement(
+              QueryClientProvider,
+              { client: sessionCache },
+              children,
+            ),
+        },
+      );
+      let sent: unknown;
+      await act(async () => {
+        sent = await result.current(sessionId, 'codex', undefined, 'hello');
+      });
+      return sent;
+    }
+
+    it('waits for the save, then starts the chat with the prompt', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.whenSaved = vi.fn(async () => true);
+      await sendFirst();
+      expect(accountPreferenceFixture.whenSaved).toHaveBeenCalledTimes(1);
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the prompt unsent, and says why, when the save does not settle in time', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.whenSaved = vi.fn(async () => false);
+      expect(await sendFirst()).toBe(false);
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    });
+
+    it('does not wait when nothing is saving', async () => {
+      accountPreferenceFixture.whenSaved = vi.fn(async () => true);
+      await sendFirst();
+      expect(accountPreferenceFixture.whenSaved).not.toHaveBeenCalled();
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it.each([
     [

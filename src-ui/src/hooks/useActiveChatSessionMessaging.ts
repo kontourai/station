@@ -564,19 +564,35 @@ export function useSendMessage(
         !currentState?.conversationId &&
         !currentState?.orchestrationSessionStarted &&
         !options?.dispatch;
+      // A preference save still going when Start is pressed is waited for, not
+      // refused: the prompt starts the chat once the save has settled, and
+      // stays in the composer if it does not settle.
+      const preferencesSaving =
+        accountPreferences.status !== 'loading' &&
+        accountPreferences.status !== 'error' &&
+        accountPreferences.saving;
+      let savedInTime = true;
+      if (firstInteractiveSend && !remote && preferencesSaving) {
+        savedInTime = (await accountPreferences.whenSaved?.()) ?? false;
+        // The chat may have changed while the save settled.
+        currentState =
+          activeChatsStore.getSnapshot()[sessionId] ?? currentState;
+      }
       if (
         firstInteractiveSend &&
         !remote &&
         (accountPreferences.status === 'loading' ||
           accountPreferences.status === 'error' ||
-          accountPreferences.saving)
+          !savedInTime)
       ) {
         addEphemeralMessage(sessionId, {
           role: 'system',
           content:
             accountPreferences.status === 'error'
               ? 'Account preferences could not be loaded. Reload saved preferences in Settings before starting this chat.'
-              : 'Wait for account preferences to finish loading or saving before starting this chat.',
+              : accountPreferences.status === 'loading'
+                ? 'Wait for account preferences to finish loading before starting this chat.'
+                : 'Station couldn’t confirm your preferences were saved yet. Start again once they are.',
         });
         return false;
       }
@@ -2309,6 +2325,7 @@ export function useSendMessage(
       accountPreferences.requestScope,
       accountPreferences.status,
       accountPreferences.saving,
+      accountPreferences.whenSaved,
       managedCeiling,
       experienceNamespace,
       experienceAuthorityStatus,
