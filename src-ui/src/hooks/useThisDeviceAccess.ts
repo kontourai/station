@@ -49,9 +49,9 @@ export function useThisDeviceGrant(enabled = true) {
  * which changes nothing) and offers the invitation only on its yes.
  *
  * That yes must be newer than the moment the menu opened: the read is repeated
- * on every open, and an earlier answer is not shown while it runs, so a
- * credential the Station has since refused (or cannot be asked about) never
- * keeps an invitation. Three outcomes stay apart: accepted (the invitation),
+ * on every open, and an earlier answer is not shown while it runs or while the
+ * browser is offline and cannot run it, so a credential the Station has since
+ * refused (or cannot be asked about) never keeps an invitation. Three outcomes stay apart: accepted (the invitation),
  * denied (403 `insufficient_scope`: no invitation, and the device's level is
  * stated) and unavailable (pending, a server error or no answer: no invitation
  * and nothing said about the level, since that is no knowledge of it).
@@ -89,11 +89,14 @@ export function useThisDeviceAccess(enabled: boolean): {
       throw new Error(`The Station could not be asked (${response.status}).`);
     },
   });
-  // Only an answer that finished after this menu opened counts. A refetch
-  // under way or a failed one leaves the earlier data in place, and neither
-  // is read as an answer.
+  // Only an answer that arrived after this menu opened counts. A refetch under
+  // way, a failed one, or one paused because the browser is offline leaves the
+  // earlier data in place (a paused fetch is neither fetching nor an error), so
+  // the data counts only once this observer has seen a new result.
   const answer =
-    pairingAuthority.isFetching || pairingAuthority.isError
+    pairingAuthority.isFetching ||
+    pairingAuthority.isError ||
+    !pairingAuthority.isFetchedAfterMount
       ? undefined
       : pairingAuthority.data;
   const canInvite =

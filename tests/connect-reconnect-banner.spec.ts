@@ -626,13 +626,23 @@ test.describe('compatibility-aware reconnect', () => {
             // landing (the page eyebrow, when there is one), then the item.
             const openCustomizeItem = async (title: string) => {
               // Every Customize item page this walk starts from carries the
-              // eyebrow; a missing eyebrow fails here rather than being
-              // papered over with a reload.
+              // eyebrow, and Computers is reached by the drawer; a missing
+              // eyebrow fails here rather than being papered over with a
+              // reload.
               if (new URL(page.url()).pathname !== '/customize') {
-                await page
-                  .locator('.page__label')
-                  .getByRole('link', { name: 'Customize', exact: true })
-                  .tap();
+                if (new URL(page.url()).pathname.startsWith('/connections/')) {
+                  // Computers sits outside Customize and has no eyebrow: take
+                  // the drawer's Customize entry, as a person on it would.
+                  await page.getByRole('button', { name: 'Toggle menu' }).tap();
+                  await page
+                    .getByRole('button', { name: 'Customize', exact: true })
+                    .tap();
+                } else {
+                  await page
+                    .locator('.page__label')
+                    .getByRole('link', { name: 'Customize', exact: true })
+                    .tap();
+                }
               }
               await expect(page).toHaveURL(
                 (url) => url.pathname === '/customize',

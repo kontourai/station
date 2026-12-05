@@ -6,7 +6,11 @@ import {
   PAIRING_SCOPES,
 } from '@kontourai/station-contracts';
 import type { ManagedPolicySummary } from '@kontourai/station-contracts/managed-policy-status';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -984,6 +988,65 @@ describe('the answer is fresh each time the menu opens', () => {
     ).toBeTruthy();
     expect(access.pairingAsked).toBe(2);
     expect(screen.queryByText(/This phone’s access/)).toBeNull();
+  });
+
+  describe('while the browser is offline', () => {
+    afterEach(() => onlineManager.setOnline(true));
+
+    test('a cached accept is not shown on reopen, and the paused read says nothing about the level', async () => {
+      stubPhone();
+      const client = appClient();
+      access.grant = deviceGrant(DEVICE_PAIRING_SCOPE.split(' '));
+      access.pairing = 'accepted';
+      openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
+      await screen.findByRole('menuitem', { name: 'Connect a device' });
+      cleanup();
+      onlineManager.setOnline(false);
+      openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
+      await screen.findByRole('menuitem', { name: 'Manage Station' });
+      await act(async () => {});
+      // The refresh is paused: no new request, neither eligibility outcome.
+      expect(access.pairingAsked).toBe(1);
+      expect(connect()).toBeNull();
+      expect(screen.queryByText(/This phone’s access/)).toBeNull();
+    });
+
+    test('a cached refusal does not word the phone’s access on reopen either', async () => {
+      stubPhone();
+      const client = appClient();
+      access.grant = deviceGrant(PAIRING_SCOPES);
+      access.pairing = 'refused';
+      openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
+      await screen.findByText('This phone’s access: Full access');
+      cleanup();
+      onlineManager.setOnline(false);
+      openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
+      await screen.findByRole('menuitem', { name: 'Manage Station' });
+      await act(async () => {});
+      expect(access.pairingAsked).toBe(1);
+      expect(connect()).toBeNull();
+      expect(screen.queryByText(/This phone’s access/)).toBeNull();
+    });
+
+    test('back online, the refresh completes and the action shows', async () => {
+      stubPhone();
+      const client = appClient();
+      access.grant = deviceGrant(DEVICE_PAIRING_SCOPE.split(' '));
+      access.pairing = 'accepted';
+      openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
+      await screen.findByRole('menuitem', { name: 'Connect a device' });
+      cleanup();
+      onlineManager.setOnline(false);
+      openMenu([station, laptop], { onConnectDevice: vi.fn() }, client);
+      await screen.findByRole('menuitem', { name: 'Manage Station' });
+      await act(async () => {});
+      expect(connect()).toBeNull();
+      await act(async () => onlineManager.setOnline(true));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Connect a device' }),
+      ).toBeTruthy();
+      expect(access.pairingAsked).toBe(2);
+    });
   });
 
   test('a Station that cannot be asked is not a refusal: the launcher browser is not called a phone', async () => {
