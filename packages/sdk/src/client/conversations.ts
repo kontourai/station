@@ -12,7 +12,10 @@
  * this `/agents/:slug/conversations[...]` family).
  */
 
-import type { ConversationReadPage } from '@kontourai/station-contracts/orchestration';
+import type {
+  ConversationForkRelation,
+  ConversationReadPage,
+} from '@kontourai/station-contracts/orchestration';
 import { envelopeError } from './api-error-message';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
 import { rethrowDeadline } from './request-deadline';
@@ -143,12 +146,19 @@ export interface ForkConversationResult {
   continuation: 'native' | 'replay-seed';
   disclosure?: string;
   idempotent: boolean;
+  /** Present when the fork was recorded as a side chat of its source. */
+  relation?: ConversationForkRelation;
 }
 
 export interface ForkConversationOptions extends ClientRequestOptions {
   branchPointTurnId?: string;
   targetProjectSlug?: string;
   idempotencyKey?: string;
+  /**
+   * `side-chat` records the fork as a side chat of its source. A host offers
+   * it only while its Side chats preview is on, and refuses it otherwise.
+   */
+  relation?: ConversationForkRelation;
 }
 
 export async function forkConversation(
@@ -171,6 +181,7 @@ export async function forkConversation(
         ? { targetProjectSlug: opts.targetProjectSlug }
         : {}),
       ...(opts?.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : {}),
+      ...(opts?.relation ? { relation: opts.relation } : {}),
     },
   );
   const result =

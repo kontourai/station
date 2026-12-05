@@ -24,6 +24,7 @@ import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ensureStationHomeSchemaSync } from '../../../domain/home-schema-gate.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -119,7 +120,7 @@ describe('station-control fork_conversation', () => {
     for (const close of closers.splice(0)) await close();
   });
 
-  async function setup() {
+  async function setup(options: { realFeaturePreviews?: boolean } = {}) {
     __resetStationServerSelfAttestationForTests();
     // The home-schema gate refuses a home that is not canonical (a macOS
     // temp dir is `/var`, really `/private/var`).
@@ -246,7 +247,16 @@ describe('station-control fork_conversation', () => {
     await awaitSessionAttachmentSettled(orchestration);
 
     const app = new Hono();
+    // The real registry on request, so a preview's own choice gates its
+    // route; otherwise every preview is the inert stub below.
+    const featurePreviews = options.realFeaturePreviews
+      ? new FeaturePreviewRegistry(home, {
+          info() {},
+          error() {},
+        } as never)
+      : undefined;
     const context = deepStub({
+      ...(featurePreviews ? { featurePreviews } : {}),
       projectMembership: undefined,
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -352,8 +362,11 @@ describe('station-control fork_conversation', () => {
     closers.unshift(() => mcp.close());
 
     /** A station-control tool call, as the engine's MCP client makes it. */
-    async function fork(
+    const fork = (caller: Caller, args: Record<string, unknown>) =>
+      callTool(caller, 'fork_conversation', { agent: AGENT, ...args });
+    async function callTool(
       caller: Caller,
+      name: string,
       args: Record<string, unknown>,
     ): Promise<{ isError: boolean; body: any }> {
       const { token } = mintStationControlMcpToken(
@@ -370,11 +383,7 @@ describe('station-control fork_conversation', () => {
         : { sessionId: caller.session, assurance: ASSURANCE[caller.channel] };
       const response = await withStationControlCallerContext(
         { token, resolve: () => verified },
-        () =>
-          rpc('tools/call', {
-            name: 'fork_conversation',
-            arguments: { agent: AGENT, ...args },
-          }),
+        () => rpc('tools/call', { name, arguments: args }),
       );
       const text = response.result?.content?.[0]?.text as string | undefined;
       let body: unknown = text;
@@ -406,7 +415,15 @@ describe('station-control fork_conversation', () => {
     const forksOf = (source: string) =>
       store.readConversationForkProvenance(source).forkedTo.length;
 
-    return { fork, personFork, forksOf };
+    return {
+      fork,
+      personFork,
+      forksOf,
+      callTool,
+      store,
+      featurePreviews,
+      project1: p1,
+    };
   }
 
   test('every caller kind forks a conversation in its own Project, into its own Project', async () => {
@@ -589,5 +606,107 @@ describe('station-control fork_conversation', () => {
     });
     expect(person.status, JSON.stringify(person.body)).toBe(200);
     expect(forksOf('a-other')).toBe(2);
+  });
+
+  // #5865: a side chat is a fork recorded with `relation: 'side-chat'`,
+  // offered behind the Side chats preview. The real registry decides here.
+  test('the Side chats preview gates a side chat at the real route, and the parent’s Agent can read the side chat once it has run', async () => {
+    const {
+      personFork,
+      forksOf,
+      callTool,
+      store,
+      startSession,
+      project1,
+      ...s
+    } = await setup({ realFeaturePreviews: true });
+    const previews = s.featurePreviews!;
+    expect(previews.list()).toContainEqual(
+      expect.objectContaining({
+        id: 'side-chats',
+        label: 'Side chats',
+        enabled: false,
+      }),
+    );
+
+    // Off: the side chat is refused and nothing is recorded. An ordinary
+    // fork of the same chat is unaffected.
+    const refused = await personFork('a-caller', {
+      relation: 'side-chat',
+      idempotencyKey: 'side-1',
+    });
+    expect(refused).toMatchObject({
+      status: 404,
+      body: {
+        success: false,
+        code: 'feature_preview_disabled',
+        previewId: 'side-chats',
+      },
+    });
+    expect(forksOf('a-caller')).toBe(0);
+    const ordinary = await personFork('a-caller', { idempotencyKey: 'plain' });
+    expect(ordinary.status, JSON.stringify(ordinary.body)).toBe(200);
+    expect(ordinary.body.data).not.toHaveProperty('relation');
+
+    // On: the same request is admitted, and recorded as a side chat.
+    await previews.setEnabled('side-chats', true);
+    const made = await personFork('a-caller', {
+      relation: 'side-chat',
+      idempotencyKey: 'side-1',
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    const sideChat = made.body.data.conversationId as string;
+    expect(made.body.data.relation).toBe('side-chat');
+    expect(
+      store.readConversationForkProvenance(sideChat).forkedFrom,
+    ).toMatchObject({
+      sourceConversationId: 'a-caller',
+      relation: 'side-chat',
+    });
+
+    // The side chat's first message starts its Session in the parent's
+    // Project, recorded the way the first-send path records a fork's start.
+    // The parent's Agent then reads it by the id Add to chat puts in the
+    // parent's draft, with no more than its own Project scope.
+    const context = store.conversationForkContextReference(sideChat);
+    if (!context) throw new Error('The side chat has no saved context.');
+    const startedAt = new Date(BASE_TIME + 3_600_000).toISOString();
+    store.appendEvent({
+      eventId: `${sideChat}:start`,
+      threadId: sideChat,
+      sessionId: sideChat,
+      provider: 'codex',
+      method: 'session.started',
+      createdAt: startedAt,
+      metadata: {
+        userId: A,
+        agentSlug: AGENT,
+        [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: project1.id,
+        projectSlug: project1.slug,
+        forkContextOrigin: {
+          contextId: context.forkEventId,
+          contextDigest: context.digest,
+        },
+      },
+    } as never);
+    store.upsertSession({
+      threadId: sideChat,
+      provider: 'codex',
+      status: 'ready',
+      createdAt: startedAt,
+      updatedAt: startedAt,
+    } as never);
+    const read = await callTool(delegated('a-caller'), 'read_conversation', {
+      conversationId: sideChat,
+    });
+    expect(read.isError, JSON.stringify(read.body)).toBe(false);
+    expect(read.body.data).toMatchObject({
+      conversationId: sideChat,
+      access: 'scope',
+    });
+    // What it reads is the side chat: the history it was seeded with.
+    expect(JSON.stringify(read.body.data.messages)).toContain(
+      'Answer in a-caller',
+    );
   });
 });

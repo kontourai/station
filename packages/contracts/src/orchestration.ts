@@ -132,6 +132,17 @@ export const ATTACHED_SOURCE_ACTIVE_WINDOW_MS = 5 * 60_000;
 
 export const EXTERNAL_SESSION_HISTORY_PREVIEW = 'external-session-history';
 
+/** The Feature Preview that offers side chats (`relation: 'side-chat'` forks). */
+export const SIDE_CHATS_PREVIEW = 'side-chats';
+
+/**
+ * What a fork is to its source beyond a copy. `side-chat`: a question asked
+ * beside the source conversation, listed under it instead of as a chat of its
+ * own. Absent (every fork recorded before this, and every ordinary fork): an
+ * ordinary fork.
+ */
+export type ConversationForkRelation = 'side-chat';
+
 export interface ExternalSessionHistoryEntry {
   id: string;
   provider: string;
@@ -2569,6 +2580,8 @@ export interface ConversationForkProvenance {
   targetConversationId: string;
   targetAgent: string;
   forkedAt: string;
+  /** Absent on an ordinary fork and on older hosts. */
+  relation?: ConversationForkRelation;
 }
 
 /** Bounded exact-answer text for user-selected quotation, never evidence standing. */

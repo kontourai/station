@@ -18,6 +18,7 @@ import {
   type ConversationOpenResolution,
   type ConversationReadState,
   type ConversationReadStateUnavailable,
+  SIDE_CHATS_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_IMPORT_DELETED_CODE,
@@ -55,6 +56,7 @@ import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
   type ActionOperationTrackingService,
@@ -147,6 +149,11 @@ const forkConversationSchema = z
     targetProjectSlug: z.string().min(1).optional(),
     /** Replaying a failed request with this key returns the same child. */
     idempotencyKey: z.string().min(1).max(128).optional(),
+    /**
+     * `side-chat` records the fork as a side chat of its source. It is offered
+     * only while the Side chats preview is on; omitted, the fork is ordinary.
+     */
+    relation: z.literal('side-chat').optional(),
   })
   .strict();
 const CONVERSATION_ID_MAX_LENGTH = 256;
@@ -684,6 +691,11 @@ export function createConversationRoutes(
     context: Context,
     expectedUserId?: string,
   ) => boolean,
+  /**
+   * The Side chats preview, read when a fork asks to be a side chat. Absent
+   * (a narrow composition), that request is refused like an off preview.
+   */
+  sideChatsPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -796,6 +808,7 @@ export function createConversationRoutes(
         continuation: 'replay-seed' as const,
         disclosure: FORK_REPLAY_DISCLOSURE,
         idempotent,
+        ...(snapshot.relation ? { relation: snapshot.relation } : {}),
       },
     });
 
@@ -945,6 +958,13 @@ export function createConversationRoutes(
               'Saved fork context is unavailable.',
             );
           guardSavedNativeFork(c, snapshot, authority);
+          // A key that already saved a fork of the other kind names another
+          // request: an ordinary fork is never answered as a side chat.
+          if (snapshot.relation !== proposed.relation)
+            throw new ConversationForkContextError(
+              'The fork key already names another request or a deleted fork. Start the fork again as a new request.',
+              CONVERSATION_FORK_REFUSAL_CODES.idempotencyConflict,
+            );
           if (reference.state === 'ready')
             return { snapshot, idempotent: true };
           const targetAdapter = getAdapter(
@@ -1021,6 +1041,9 @@ export function createConversationRoutes(
               continuation: 'replay-seed',
               contextDigest: snapshot.digest,
               createdAt: snapshot.createdAt,
+              // Last, and only when set: a retry compares this fact with the
+              // stored one field for field, in this order.
+              ...(snapshot.relation ? { relation: snapshot.relation } : {}),
             },
             snapshot.digest,
             authority,
@@ -1103,6 +1126,29 @@ export function createConversationRoutes(
         );
         if (sourceRefused) return sourceRefused;
         const body = getBody(c);
+        const relation =
+          body.relation === 'side-chat' ? ('side-chat' as const) : undefined;
+        // An ordinary fork never reads the preview. A side chat is refused
+        // while it is off, before anything of the source is read or saved.
+        if (
+          relation &&
+          sideChatsPreview?.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) !== true
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'Enable Side chats in Settings → Advanced → Feature previews.',
+              code: 'feature_preview_disabled',
+              previewId: SIDE_CHATS_PREVIEW,
+              settingsPath:
+                '/settings?view=feature-previews&highlight=feature-previews',
+            },
+            404,
+          );
         const requestedBranchPoint =
           typeof body.branchPointTurnId === 'string'
             ? body.branchPointTurnId
@@ -1188,6 +1234,11 @@ export function createConversationRoutes(
             if (!saved)
               throw new ConversationForkContextError(
                 'Saved fork context is unavailable.',
+              );
+            if (saved.relation !== relation)
+              throw new ConversationForkContextError(
+                'The fork key already names another request or a deleted fork. Start the fork again as a new request.',
+                CONVERSATION_FORK_REFUSAL_CODES.idempotencyConflict,
               );
             const replayRefused = refuseOutOfScopeTarget(saved.projectSlug);
             if (replayRefused) return replayRefused;
@@ -1472,6 +1523,7 @@ export function createConversationRoutes(
           ...(slice.sourceSessionId
             ? { sourceSessionId: slice.sourceSessionId }
             : {}),
+          ...(relation ? { relation } : {}),
         });
         return await finishSavedFork(
           c,

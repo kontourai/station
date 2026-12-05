@@ -1948,6 +1948,8 @@ export interface ConversationForkProvenance {
   branchPointTurnId?: string;
   sourceSessionId?: string;
   continuation?: 'native' | 'replay-seed';
+  /** `side-chat`: a side chat of its source. Absent on an ordinary fork. */
+  relation?: 'side-chat';
 }
 
 interface ForkContextReferenceRow {
@@ -7485,7 +7487,8 @@ export class EventStore {
         event.sourceConversationId !== snapshot.sourceConversationId ||
         event.targetAgent !== snapshot.targetAgent ||
         event.branchPointTurnId !== snapshot.branchPointTurnId ||
-        event.sourceSessionId !== snapshot.sourceSessionId
+        event.sourceSessionId !== snapshot.sourceSessionId ||
+        event.relation !== snapshot.relation
       )
         throw new ConversationForkContextError(
           'The fork publication does not match its reserved context.',
@@ -7622,6 +7625,9 @@ export class EventStore {
                   ? { sourceSessionId: event.sourceSessionId }
                   : {}),
                 ...(continuation ? { continuation } : {}),
+                ...(event.relation === 'side-chat'
+                  ? { relation: 'side-chat' as const }
+                  : {}),
               },
             ]
           : [];
