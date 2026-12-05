@@ -1,6 +1,6 @@
 # Milestone feed preview row — issue #5868
 
-Retention: source-pinned visual evidence for this change; retain with its review history.
+Retention: permanent — source-pinned visual evidence for this change.
 
 The only screen this change adds to is Settings → Advanced → Feature previews,
 which lists the new `milestone-feed` preview from the server's catalog. No UI
