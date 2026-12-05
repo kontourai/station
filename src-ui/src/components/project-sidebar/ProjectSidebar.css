@@ -208,6 +208,28 @@
   color: var(--text-primary);
 }
 
+/* A failed read inside the sidebar is one compact row: a small danger mark, the
+   words (two lines at most: cutting them would lose the thing that failed) and
+   Retry. The 32px badge is for a pane; a 216px column has no room for it. */
+.sidebar__body .error-state .empty.empty--compact {
+  padding-block: var(--st-space-label);
+}
+
+.sidebar__body .error-state .empty__icon {
+  width: var(--st-icon);
+  height: var(--st-icon);
+  background: none;
+}
+
+.sidebar__body .error-state .empty__label {
+  font-size: var(--st-body);
+  font-weight: var(--st-w-regular);
+}
+
+.sidebar__body .error-state .empty__description {
+  display: none;
+}
+
 /* A failed Projects read in the icon rail: one warning mark that retries. */
 .sidebar__projects-failed-rail {
   align-self: center;

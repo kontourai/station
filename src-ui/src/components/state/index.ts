@@ -33,6 +33,7 @@ export {
 } from '../Skeleton';
 export {
   describeReadFailure,
+  describeReadFailureDetail,
   READ_FAILURE_FALLBACK,
 } from './describeReadFailure';
 export { Empty, type EmptyProps } from './Empty';

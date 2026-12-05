@@ -17,7 +17,7 @@ import { NotificationSection } from '../components/notifications/NotificationSec
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
-  describeReadFailure,
+  describeReadFailureDetail,
   Empty,
   ErrorState,
   SkeletonList,
@@ -362,12 +362,8 @@ export function NotificationsPage() {
         />
         <ErrorState
           title="Couldn't load notifications"
-          description={describeReadFailure(loadError)}
-          action={
-            <Button size="sm" onClick={() => void inbox.retry()}>
-              Retry
-            </Button>
-          }
+          description={describeReadFailureDetail(loadError)}
+          onRetry={() => void inbox.retry()}
         />
         <RecentAppMessages />
       </div>

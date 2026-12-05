@@ -46,6 +46,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Without a second line the label owns the row and centres on the badge and the
+   action; with one, it sits above it. */
+.empty--compact > .empty__label:not(:has(+ .empty__description)) {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
 .empty--compact > .empty__description {
   grid-area: description;
   align-self: start;

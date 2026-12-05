@@ -758,7 +758,8 @@ describe('NotificationsPage', () => {
     renderPage();
 
     expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    // Station named no cause, so the Retry button says it all.
+    expect(screen.queryByText('Try again in a moment.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(invalidateQueries).toHaveBeenCalledWith({
