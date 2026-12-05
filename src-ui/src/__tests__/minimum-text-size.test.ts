@@ -37,7 +37,7 @@ const ELEVEN_PX_FILES_OWNED_ELSEWHERE = new Set([
 ]);
 
 const METADATA =
-  /(\btime\b|[-_]time\b|stamp|__date\b|__ago\b|elapsed|duration|[-_]count\b|__counts\b|axis\b|__usage\b|__size\b|__bytes\b|notification-badge|more-badge|attachment-btn__badge)/i;
+  /(\btime\b|[-_]time\b|stamp|__date\b|__ago\b|elapsed|duration|[-_]count\b|__counts\b|axis\b|__usage\b|__size\b|__bytes\b|notification-badge|more-badge|attachment-btn__badge|\bcount-pill\b)/i;
 
 function cssFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -51,8 +51,20 @@ function cssFiles(dir: string, out: string[] = []): string[] {
 function tokenSizes(): Record<string, number> {
   const tokens = readFileSync(join(SRC, 'tokens.css'), 'utf8');
   const sizes: Record<string, number> = { '--k-text-xs': 11 };
-  for (const match of tokens.matchAll(/(--text-[a-z0-9]+):\s*(\d+)px/g))
-    sizes[match[1]] = Number(match[2]);
+  // The legacy `--text-*` names alias the Station size roles (`--st-*`), and a
+  // role can be declared more than once (Compact redeclares some), so keep the
+  // smallest size any declaration gives: that is the floor a reader can see.
+  const keep = (name: string, size: number) => {
+    sizes[name] = Math.min(sizes[name] ?? size, size);
+  };
+  for (const match of tokens.matchAll(/(--(?:text|st)-[a-z0-9-]+):\s*(\d+)px/g))
+    keep(match[1], Number(match[2]));
+  for (const match of tokens.matchAll(
+    /(--text-[a-z0-9]+):\s*var\(\s*(--st-[a-z0-9-]+)\s*\)/g,
+  )) {
+    const role = sizes[match[2]];
+    if (role !== undefined) keep(match[1], role);
+  }
   return sizes;
 }
 
