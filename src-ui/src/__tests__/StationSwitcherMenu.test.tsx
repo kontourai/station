@@ -38,6 +38,17 @@ const access = vi.hoisted(() => ({
   hold: false,
   release: undefined as (() => void) | undefined,
   asked: 0,
+  /** The authority read itself fails. */
+  fail: false,
+  /**
+   * What the Station's pairing authority answers this credential: a remote
+   * phone is refused (even holding a device-management scope); the browser the
+   * launcher signed in on the Station's own computer is accepted.
+   */
+  pairing: 'refused' as 'accepted' | 'refused' | 'failed',
+  holdPairing: false,
+  releasePairing: undefined as (() => void) | undefined,
+  pairingAsked: 0,
 }));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
@@ -50,10 +61,35 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk/authority-observation', () => ({
   getAuthorityObservation: () => {
     access.asked += 1;
+    if (access.fail) return Promise.reject(new Error('refused'));
     const answer = { grant: access.grant };
     if (!access.hold) return Promise.resolve(answer);
     return new Promise((resolve) => {
       access.release = () => resolve(answer);
+    });
+  },
+}));
+vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
+  getJson: (url: string) => {
+    if (!url.endsWith('/api/pairing/endpoint-suggestions'))
+      throw new Error(`unexpected read ${url}`);
+    access.pairingAsked += 1;
+    const answer = () => {
+      if (access.pairing === 'failed') throw new TypeError('Failed to fetch');
+      return access.pairing === 'accepted'
+        ? Response.json({ endpoints: [], source: 'tailscale-serve' })
+        : Response.json({ error: 'forbidden' }, { status: 403 });
+    };
+    if (!access.holdPairing) return Promise.resolve().then(answer);
+    return new Promise((resolve, reject) => {
+      access.releasePairing = () => {
+        try {
+          resolve(answer());
+        } catch (error) {
+          reject(error);
+        }
+      };
     });
   },
 }));
@@ -178,6 +214,11 @@ beforeEach(() => {
   access.hold = false;
   access.release = undefined;
   access.asked = 0;
+  access.fail = false;
+  access.pairing = 'refused';
+  access.holdPairing = false;
+  access.releasePairing = undefined;
+  access.pairingAsked = 0;
   clipboard.copy.mockClear();
   clipboard.copy.mockResolvedValue(true);
   bannerStore.reset();
@@ -694,6 +735,79 @@ test('a phone the Station says is its operator keeps the Station line and Connec
   expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
     'Connected · at one.example.test',
   );
+});
+
+test('the browser signed in on the Station’s own computer offers Connect a device at a phone’s width, with no phone access line', async () => {
+  stubPhone();
+  // The launcher's session is a device grant holding device management, and
+  // the Station's pairing authority accepts it.
+  access.grant = deviceGrant(DEVICE_PAIRING_SCOPE.split(' '));
+  access.pairing = 'accepted';
+  openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  expect(
+    await screen.findByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/This phone’s access/)).toBeNull();
+  expect(document.querySelector('.station-switcher__state')?.textContent).toBe(
+    'Connected · at one.example.test',
+  );
+});
+
+test('a remote device holding device management is still refused by the Station, so a phone hides Connect a device and says its access', async () => {
+  stubPhone();
+  access.grant = deviceGrant(PAIRING_SCOPES);
+  access.pairing = 'refused';
+  openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  await screen.findByText('This phone’s access: Full access');
+  expect(access.pairingAsked).toBe(1);
+  expect(
+    screen.queryByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeNull();
+});
+
+test('a phone offers nothing while the Station has not yet said whether it may invite, then follows its answer', async () => {
+  stubPhone();
+  access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
+  access.pairing = 'accepted';
+  access.holdPairing = true;
+  openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  await vi.waitFor(() => expect(access.pairingAsked).toBe(1));
+  expect(
+    screen.queryByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeNull();
+  // Not the phone line either: that would be a guess it then takes back.
+  expect(screen.queryByText(/This phone’s access/)).toBeNull();
+  await act(async () => access.releasePairing?.());
+  expect(
+    await screen.findByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeTruthy();
+});
+
+test('a pairing-authority read that fails offers nothing and does not crash the menu', async () => {
+  stubPhone();
+  access.grant = deviceGrant(PAIRING_SCOPE_PRESETS.standard);
+  access.pairing = 'failed';
+  openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  await screen.findByText('This phone’s access: Standard');
+  expect(access.pairingAsked).toBe(1);
+  expect(
+    screen.queryByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeNull();
+  expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
+});
+
+test('an authority read that fails offers nothing and does not crash the menu', async () => {
+  stubPhone();
+  access.fail = true;
+  openMenu([station, laptop], { onConnectDevice: vi.fn() });
+  await vi.waitFor(() => expect(access.asked).toBeGreaterThan(0));
+  await act(async () => {});
+  expect(access.pairingAsked).toBe(0);
+  expect(
+    screen.queryByRole('menuitem', { name: 'Connect a device' }),
+  ).toBeNull();
+  expect(screen.queryByText(/This phone’s access/)).toBeNull();
+  expect(screen.getByRole('menuitem', { name: 'Manage Station' })).toBeTruthy();
 });
 
 test('a phone offers no Connect a device while the Station has not said what it may do', async () => {
