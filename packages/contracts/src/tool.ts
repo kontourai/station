@@ -840,6 +840,23 @@ export interface ConnectionCheckEvidence {
 }
 
 /**
+ * The request formats Station can route an engine through a server in: OpenAI
+ * Chat Completions (Station's own engine), OpenAI Responses (Codex) and
+ * Anthropic Messages (Claude Code). Station never translates between them.
+ */
+export type ProviderApiFormat =
+  | 'openai-chat'
+  | 'openai-responses'
+  | 'anthropic-messages';
+
+/**
+ * What a format check saw of one format. `unknown` is a check that could not
+ * tell (the server refused the key, was limiting requests, or did not answer),
+ * which is never read as either answer.
+ */
+export type ProviderFormatAnswer = 'answers' | 'does-not-answer' | 'unknown';
+
+/**
  * What checking a provider that is not saved yet observed
  * (`POST /api/connections/check`). Nothing about it is stored: a person keeps
  * the settings only after `passed`, so a refused key never replaces a saved one
@@ -869,6 +886,13 @@ export interface ConnectionPreSaveCheck {
    * with a `reason` saying so, until a model is named.
    */
   modelListHidden?: true;
+  /**
+   * Which request formats the address answers. Present only when the check was
+   * asked to detect them (`config.apiFormat: "detect"`) and the provider
+   * passed. Each answer is an enumerated value read off an HTTP status, never
+   * text the server sent.
+   */
+  formats?: Record<ProviderApiFormat, ProviderFormatAnswer>;
   /**
    * `sent`: one short message was answered. `failed`: it was refused or
    * errored. `not-sent`: there was no model to send it to, or the catalogue

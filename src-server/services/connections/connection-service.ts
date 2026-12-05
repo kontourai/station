@@ -185,6 +185,7 @@ import {
   providerCheckFailureWords,
   providerCheckFlattenedCatalogWords,
 } from './provider-check-words.js';
+import { detectProviderFormats } from './provider-format-check.js';
 import type {
   ProviderLaunchabilitySnapshot,
   ProviderService,
@@ -3641,9 +3642,10 @@ export class ConnectionService {
         ? candidate.config.baseUrl.trim()
         : '';
     if (address) await assertProviderCheckDestination(address);
-    const llmProvider = createLLMProvider(candidate, {
-      fetch: createProviderCheckFetch(),
-    });
+    // One policed `fetch` for every request this check makes, the format probes
+    // included: a custom address cannot reach what the policy refuses.
+    const checkFetch = createProviderCheckFetch();
+    const llmProvider = createLLMProvider(candidate, { fetch: checkFetch });
     if (!llmProvider) {
       return {
         status: 'failed',
@@ -3727,12 +3729,35 @@ export class ConnectionService {
         diagnostic,
       });
     }
+    // Which formats the address answers is asked only of a server that
+    // answered, and only when the caller asked for it (`apiFormat: "detect"`,
+    // which only the custom endpoint form sends). A format the person named is
+    // theirs, and a service preset's key is not sent to routes it never uses.
+    const detectFormats =
+      candidate.type === 'openai-compat' &&
+      address !== '' &&
+      candidate.config.apiFormat === 'detect' &&
+      (status === 'passed' || status === 'catalog-unavailable');
+    const formats = detectFormats
+      ? await detectProviderFormats(
+          {
+            address,
+            ...(typeof candidate.config.apiKey === 'string' &&
+            candidate.config.apiKey.trim()
+              ? { apiKey: candidate.config.apiKey.trim() }
+              : {}),
+            fetch: checkFetch,
+          },
+          signal,
+        )
+      : undefined;
     return {
       status,
       ...(reason ? { reason } : {}),
       checkedAt,
       ...this.boundedPreSaveCatalogue(outcome.models ?? [], candidate),
       ...(modelListHidden ? { modelListHidden: true as const } : {}),
+      ...(formats ? { formats } : {}),
       testMessage: testMessage ?? 'not-sent',
     };
   }

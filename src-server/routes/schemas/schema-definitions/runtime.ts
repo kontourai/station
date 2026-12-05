@@ -706,13 +706,40 @@ function refuseIncompleteBedrockAuth(
   }
 }
 
+const API_FORMAT_CHOICES = ['detect', 'openai', 'anthropic'] as const;
+
+/**
+ * The API format of an OpenAI-compatible address is one of three choices: left
+ * to a check to detect, or named by the person. Nothing else is stored under
+ * the name.
+ */
+function refuseUnknownApiFormat(
+  data: z.infer<typeof connectionFields>,
+  ctx: z.RefinementCtx,
+) {
+  if (data.type !== 'openai-compat') return;
+  const choice = data.config?.apiFormat;
+  if (
+    choice !== undefined &&
+    !API_FORMAT_CHOICES.includes(choice as (typeof API_FORMAT_CHOICES)[number])
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['config', 'apiFormat'],
+      message: `The API format must be one of: ${API_FORMAT_CHOICES.join(', ')}.`,
+    });
+  }
+}
+
 export const connectionSchema = connectionFields
   .superRefine(refuseMissingOpenAICompatAddress)
-  .superRefine(refuseIncompleteBedrockAuth);
+  .superRefine(refuseIncompleteBedrockAuth)
+  .superRefine(refuseUnknownApiFormat);
 
 export const connectionUpdateSchema = connectionFields
   .superRefine(refuseMissingAddressUnlessTurnedOff)
-  .superRefine(refuseIncompleteBedrockAuth);
+  .superRefine(refuseIncompleteBedrockAuth)
+  .superRefine(refuseUnknownApiFormat);
 
 // Conversation context
 export const contextActionSchema = z.object({

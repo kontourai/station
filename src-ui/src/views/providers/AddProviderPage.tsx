@@ -18,6 +18,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '../../components/Button';
+import '../../components/ChoiceTile.css';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
@@ -268,6 +269,39 @@ function ChooseStep({
 
 type BedrockAuth = 'chain' | 'profile' | 'api-key';
 
+/**
+ * What the server speaks, as the person may state it. Detecting is the default:
+ * the check asks the server which formats it answers.
+ */
+type ApiFormatChoice = 'detect' | 'openai' | 'anthropic';
+
+const API_FORMAT_CHOICES: ReadonlyArray<{
+  value: ApiFormatChoice;
+  title: string;
+  description: string;
+}> = [
+  {
+    value: 'detect',
+    title: 'Detect when I check',
+    description: 'Station asks the server which formats it answers.',
+  },
+  {
+    value: 'openai',
+    title: 'OpenAI format',
+    description:
+      "Works for Station's own engine and, with Responses support, Codex.",
+  },
+  {
+    value: 'anthropic',
+    title: 'Anthropic format',
+    description: 'Needed to route Claude Code through it.',
+  },
+];
+
+/** Said under an address left empty, and what to put there. */
+const EMPTY_ADDRESS_WORDS =
+  "Add the server's address. It starts with http:// or https://.";
+
 /** The refusal, and the field it belongs under. */
 interface Refusal {
   field: 'key' | 'address' | 'region';
@@ -294,6 +328,7 @@ function KeyStep({
   const modelId = useId();
   const nameId = useId();
   const regionId = useId();
+  const formatName = useId();
   const authId = useId();
   const profileId = useId();
   const choiceId = useId();
@@ -309,13 +344,18 @@ function KeyStep({
   const [region, setRegion] = useState('');
   const [authMode, setAuthMode] = useState<BedrockAuth>('chain');
   const [profile, setProfile] = useState('');
-  const [name, setName] = useState(
+  // A proxy or custom endpoint is named by the person; the placeholder shows
+  // how, and the name it would otherwise get is used when they leave it empty.
+  const endpoint = Boolean(setup?.askAddress && setup.keyOptional);
+  const fallbackName =
     way.id === 'proxy'
       ? 'Proxy'
       : way.id === 'custom'
         ? 'Custom endpoint'
-        : way.name,
-  );
+        : way.name;
+  const [name, setName] = useState(endpoint ? '' : fallbackName);
+  const [apiFormat, setApiFormat] = useState<ApiFormatChoice>('detect');
+  const [addressTouched, setAddressTouched] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   /** A save whose reply was lost, and the provider found under its id, if any. */
@@ -331,6 +371,8 @@ function KeyStep({
     enabled: bedrock && authMode === 'profile',
   });
   const usesKey = setup?.needs === 'key' || (bedrock && authMode === 'api-key');
+  // A server that needs no key (a local one) is added without one.
+  const keyRequired = usesKey && !endpoint;
   const askAddress = Boolean(setup?.askAddress) || setup?.needs === 'address';
   const keyLabel = way.name.includes('Plan')
     ? 'Plan key'
@@ -343,22 +385,28 @@ function KeyStep({
   );
 
   // Each thing still missing, said once, beside the disabled button.
-  const missing =
-    setup?.type === 'openai-compat' && !address.trim()
-      ? 'Enter the address first.'
-      : usesKey && !key.trim()
-        ? 'Paste the key first.'
-        : setup?.needs === 'region' && !region.trim()
-          ? 'Enter a region first.'
-          : bedrock && authMode === 'profile' && !profile.trim()
-            ? 'Choose an AWS profile first.'
-            : choices && !model.trim()
-              ? 'Choose a model first.'
-              : null;
+  const addressEmpty = setup?.type === 'openai-compat' && !address.trim();
+  const missing = addressEmpty
+    ? 'Add an address to continue.'
+    : keyRequired && !key.trim()
+      ? 'Paste the key first.'
+      : setup?.needs === 'region' && !region.trim()
+        ? 'Enter a region first.'
+        : bedrock && authMode === 'profile' && !profile.trim()
+          ? 'Choose an AWS profile first.'
+          : choices && !model.trim()
+            ? 'Choose a model first.'
+            : null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!setup || missing || busy) return;
+    if (!setup || busy) return;
+    if (missing) {
+      // Enter in a form whose button is disabled still says what is missing.
+      setAddressTouched(true);
+      return;
+    }
+    const hadKey = Boolean(key.trim());
     setRefusal(null);
     setUnconfirmed(null);
     setBusy(true);
@@ -370,12 +418,13 @@ function KeyStep({
       ...(bedrock && authMode !== 'chain' ? { authMode } : {}),
       ...(bedrock && authMode === 'profile' ? { profile: profile.trim() } : {}),
       ...(setup.proxy ? { isProxy: true } : {}),
+      ...(endpoint ? { apiFormat } : {}),
     };
     const candidate: ProviderConnection = {
       id,
       kind: 'model',
       type: setup.type,
-      name: name.trim() || way.name,
+      name: name.trim() || fallbackName,
       enabled: true,
       capabilities: capabilitiesForType(setup.type),
       config,
@@ -413,7 +462,7 @@ function KeyStep({
               name: way.name,
               address: address.trim(),
               hint: setup.refusalHint,
-              keyless: !usesKey,
+              keyless: !usesKey || !hadKey,
             }),
           });
           return;
@@ -464,8 +513,14 @@ function KeyStep({
   if (!setup) return null;
   const where = setup.keyWhere ?? 'Open the service and create an API key';
   const showWhere = usesKey && Boolean(setup.keyUrl || setup.keyWhere);
+  // An address left empty is refused where it is typed, once the person has
+  // been in the field, in words that say what goes there.
   const errorFor = (field: Refusal['field']) =>
-    refusal?.field === field ? refusal.words : undefined;
+    refusal?.field === field
+      ? refusal.words
+      : field === 'address' && endpoint && addressTouched && addressEmpty
+        ? EMPTY_ADDRESS_WORDS
+        : undefined;
   // The refusal is announced and read as the field's description, so a screen
   // reader hears it after a check and again on the field.
   const refusalNote = (field: Refusal['field'], errorId: string) => {
@@ -478,6 +533,19 @@ function KeyStep({
   };
   return (
     <form className="add-provider__key page-measure" onSubmit={submit}>
+      {endpoint && (
+        <Field label="Name" htmlFor={nameId}>
+          <Input
+            id={nameId}
+            type="text"
+            value={name}
+            placeholder={
+              way.id === 'proxy' ? 'e.g. CLIProxy' : 'e.g. Team gateway'
+            }
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+      )}
       {askAddress && (
         <Field
           label="Address"
@@ -488,10 +556,11 @@ function KeyStep({
             id={addressId}
             type="text"
             value={address}
-            placeholder="e.g. http://localhost:8317/v1"
+            placeholder="e.g. http://localhost:8317"
             invalid={Boolean(errorFor('address'))}
             aria-describedby={errorFor('address') ? addressErrorId : undefined}
             onChange={(event) => setAddress(event.target.value)}
+            onBlur={() => setAddressTouched(true)}
           />
         </Field>
       )}
@@ -552,10 +621,14 @@ function KeyStep({
       )}
       {usesKey && (
         <Field
-          label={keyLabel}
+          label={endpoint ? 'Key · if the server needs one' : keyLabel}
           htmlFor={keyId}
           error={refusalNote('key', keyErrorId)}
-          hint="The key stays on this Station. Agents can't read it, and it never appears in chats."
+          hint={
+            endpoint
+              ? "Engines can only be routed through a proxy that has a key. The key stays on this Station. Agents can't read it, and it never appears in chats."
+              : "The key stays on this Station. Agents can't read it, and it never appears in chats."
+          }
         >
           <Input
             id={keyId}
@@ -631,14 +704,38 @@ function KeyStep({
         </DisclosureToggle>
         {advancedOpen && (
           <div className="add-provider__advanced-fields">
-            <Field label="Name" htmlFor={nameId}>
-              <Input
-                id={nameId}
-                type="text"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
+            {endpoint && (
+              <fieldset className="add-provider__format">
+                <legend className="add-provider__format-title">
+                  What the server speaks
+                </legend>
+                {API_FORMAT_CHOICES.map((choice) => (
+                  <label key={choice.value} className="choice-tile">
+                    <input
+                      type="radio"
+                      name={formatName}
+                      value={choice.value}
+                      checked={apiFormat === choice.value}
+                      onChange={() => setApiFormat(choice.value)}
+                    />
+                    <span>
+                      <strong>{choice.title}</strong>
+                      <small>{choice.description}</small>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {!endpoint && (
+              <Field label="Name" htmlFor={nameId}>
+                <Input
+                  id={nameId}
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+            )}
             {!bedrock && !askAddress && (
               <Field label="Address" htmlFor={addressId}>
                 <Input
@@ -692,12 +789,12 @@ function KeyStep({
           >
             {unconfirmed.found
               ? addFoundWords(unconfirmed.found.name)
-              : addUnconfirmedWords(name.trim() || way.name)}
+              : addUnconfirmedWords(name.trim() || fallbackName)}
           </PageCallout>
         </PageCalloutStack>
       )}
       <p className="provider-page__quiet">
-        {usesKey
+        {usesKey && (!endpoint || key.trim())
           ? 'Nothing is saved until the key works.'
           : 'Nothing is saved until Station reaches it.'}{' '}
         {/* A category ("Proxy or gateway") is not a name, so it is not quoted. */}
@@ -743,6 +840,9 @@ function VerifiedStep({
   const listed = check.modelCount ?? check.models.length;
   const names = modelNames(check.models);
   const isProxy = saved.config.isProxy === true;
+  // What the check found of the one format Claude Code needs, when it asked.
+  const anthropicFormat = check.formats?.['anthropic-messages'];
+  const claudeCodeCanRoute = isProxy && anthropicFormat === 'answers';
   useCustomizeDetailHeader(
     useMemo(
       () => ({ title: saved.name, subtitle: way.desc }),
@@ -800,9 +900,23 @@ function VerifiedStep({
           />
           <PageRow
             title="Claude Code"
-            status={<StatusChip tone="neutral">Not offered</StatusChip>}
+            status={
+              claudeCodeCanRoute ? undefined : (
+                <StatusChip tone="neutral">Not offered</StatusChip>
+              )
+            }
             description={
-              isProxy ? (
+              claudeCodeCanRoute ? (
+                <>
+                  It answers Anthropic's format. Route it from{' '}
+                  <InlineLink to="/customize/engines/claude-code">
+                    Claude Code's page
+                  </InlineLink>
+                  .
+                </>
+              ) : anthropicFormat === 'does-not-answer' ? (
+                "It does not answer Anthropic's format, which Claude Code needs. Station does not translate between formats."
+              ) : isProxy ? (
                 <>
                   Route it from{' '}
                   <InlineLink to="/customize/engines/claude-code">
