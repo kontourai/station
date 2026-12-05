@@ -367,7 +367,7 @@ export function usePluginCatalogInstall({
     };
     finishInstall.current = {
       ...callbacks,
-      restart: () => startInstall(tab, item, itemId),
+      restart: () => startInstall('plugins', item, itemId),
     };
     install.reset();
     void install.run({ variables, name: installedPluginName });
