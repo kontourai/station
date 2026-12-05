@@ -156,12 +156,15 @@ describe('LazyBoundary', () => {
   });
 
   test('reopens after a shared import rejects while its last reader is unmounted', async () => {
-    const firstImport = Promise.withResolvers<{
-      default: () => ReactElement;
-    }>();
+    let rejectFirstImport!: (reason: Error) => void;
+    const firstImport = new Promise<{ default: () => ReactElement }>(
+      (_resolve, reject) => {
+        rejectFirstImport = reject;
+      },
+    );
     const load = vi
       .fn()
-      .mockReturnValueOnce(firstImport.promise)
+      .mockReturnValueOnce(firstImport)
       .mockResolvedValueOnce({ default: () => <div>Loaded next reader</div> });
     const surface = (
       <LazyBoundary
@@ -175,7 +178,7 @@ describe('LazyBoundary', () => {
     const first = render(surface);
     expect(screen.getByRole('status').textContent).toBe('Preparing reader');
     first.unmount();
-    await act(async () => firstImport.reject(new Error('chunk unavailable')));
+    await act(async () => rejectFirstImport(new Error('chunk unavailable')));
 
     render(surface);
     expect(await screen.findByText('Loaded next reader')).toBeTruthy();
