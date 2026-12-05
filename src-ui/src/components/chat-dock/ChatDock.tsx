@@ -5885,6 +5885,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             activeSession.conversationOpenPending ? (
               <LazyBoundary
                 load={loadConversationOpenRevalidator}
+                shareAcrossMounts
                 componentProps={{
                   sessionId: activeSession.id,
                   conversationId: activeSession.conversationId,
