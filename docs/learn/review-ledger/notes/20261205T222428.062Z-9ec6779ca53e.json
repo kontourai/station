@@ -1,0 +1,7 @@
+{
+  "revision": "0ee3db4a62e20f011d528047c635eaa880bb849d",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The compiled bundle was regenerated with npm run docs:mcp:generate after the module map's Saved fork context paragraph gained the side chat marker; the one changed line is that architecture topic's text. The claims here about how the bundle is built, checked and served are unchanged, and docs:mcp:check passes on the regenerated file.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
