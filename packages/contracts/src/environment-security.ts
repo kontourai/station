@@ -26,6 +26,15 @@ export const PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH =
 export const PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH =
   '/.well-known/station/v1/pairing/exchange' as const;
 /**
+ * Whether this Station accepts pairing requests from the page asking. A page
+ * on another address cannot read a refusal from the gates (a browser hides a
+ * cross-origin 403), so this is the one route that answers any origin: a bare
+ * `GET` with no credentials, readable cross-origin, saying only `accepts`
+ * (and the Station's name when it does). It spends no code and starts nothing.
+ */
+export const PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH =
+  '/.well-known/station/v1/pairing/address-status' as const;
+/**
  * Same-user local self-authorization (archive#1715). Exchanges a per-boot,
  * owner-only-file grant secret (`<home>/runtime/local-grant.secret`, minted
  * fresh on every server boot) for a normal paired-device credential, by

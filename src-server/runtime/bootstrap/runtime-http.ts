@@ -11,6 +11,7 @@ import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin
 import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contracts/deployment-authentication';
 import {
   CLIENT_PROTOCOL_HEADER,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -504,7 +505,7 @@ export function configureRuntimeRouteClassificationGate(
   const admitsOrigin = runtimeOriginAdmission(security);
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin');
-    if (origin && !(await admitsOrigin(origin))) {
+    if (origin && !isAddressStatusProbe(c) && !(await admitsOrigin(origin))) {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
@@ -901,6 +902,20 @@ async function admitNativeDeviceProofRequest(
   return c.res;
 }
 
+/**
+ * The one request an unlisted page address may make: asking whether it is
+ * listed. The gates would refuse it with a 403 a browser hides from the page,
+ * so it passes them with no CORS headers of their own; its handler answers
+ * with credential-free ones and says only whether the asking address is
+ * accepted.
+ */
+function isAddressStatusProbe(c: Context): boolean {
+  return (
+    c.req.method === 'GET' &&
+    c.req.path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH
+  );
+}
+
 /** Both HTTP origin gates below read the one Station origin policy. */
 function runtimeOriginAdmission(
   security: Pick<RuntimeHttpSecurityOptions, 'allowedOrigins' | 'originPolicy'>,
@@ -935,11 +950,14 @@ function configureRuntimeSecurity(
   app.use('*', async (c, next) => {
     if (outsideProtocolOwnsAdmission(c)) return next();
     const origin = c.req.header('origin');
-    if (origin && !(await admitsOrigin(origin))) {
+    const addressProbe = isAddressStatusProbe(c);
+    if (origin && !addressProbe && !(await admitsOrigin(origin))) {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
-    if (origin) {
+    // The probe's handler sets its own credential-free headers: the ones here
+    // would let any page read credentialed responses.
+    if (origin && !addressProbe) {
       c.header('Access-Control-Allow-Origin', origin);
       c.header(
         'Access-Control-Expose-Headers',

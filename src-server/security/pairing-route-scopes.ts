@@ -76,6 +76,7 @@ import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contract
 import {
   PAIRING_SCOPE_ENGINE_LOGIN,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_API_DOCS_LAUNCH_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
@@ -3312,6 +3313,16 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       match: 'exact',
       capability: 'public',
       reason: 'public pairing offer request',
+    },
+    {
+      id: 'public:pairing-address-status',
+      transport: 'http',
+      method: 'GET',
+      prefix: PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'cross-origin readable check of whether a page address is accepted',
     },
     {
       id: 'public:pairing-exchange',

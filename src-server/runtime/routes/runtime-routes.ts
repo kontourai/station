@@ -366,6 +366,7 @@ import {
   type PairedDevice,
   type PairingScope,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_API_DOCS_LAUNCH_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
@@ -3419,6 +3420,12 @@ export function configureRuntimeRoutes(
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
       originPolicy,
+      stationName: () => {
+        const saved = (
+          context.getLiveAppConfig?.() ?? context.appConfig
+        ).stationName?.trim();
+        return saved ? saved : undefined;
+      },
       localGrant: {
         secretPath: join(
           context.configLoader.getProjectHomeDir(),
@@ -15225,6 +15232,8 @@ export function configureDevicePairingPublicRoutes(
     allowedOrigins?: readonly string[];
     /** The runtime gate's own origin policy (`stationOriginPolicy`). */
     originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+    /** The name this Station shows, told to an accepted address by the address check. */
+    stationName?: () => string | undefined;
     /**
      * Same-user local self-authorization (station#1715). Present in every
      * production boot; omitted only by tests/harnesses that do not exercise
@@ -15788,6 +15797,35 @@ export function configureDevicePairingPublicRoutes(
       );
     }
   });
+  // Whether this Station accepts the asking page's address, so a device can
+  // say so before it spends a code. The gates would answer an unlisted page
+  // with a 403 its browser hides, so this route is exempt from them
+  // (`runtime-http.ts`) and answers every origin itself. It is built to leak
+  // nothing: no credentials are allowed or read, a refused address learns only
+  // `accepts: false`, and the Station's name goes to an accepted address alone.
+  // It reads the address half of the trust decision the pairing requests make
+  // (`pairingOriginAdmission`), which is all a code-pairing request checks, so
+  // "accepted" means a code from that page would not be refused for its address.
+  // (An access request also applies the browser's fetch-site rule; see the
+  // note on `isTrustedBrowserPairingOrigin`.)
+  app.get(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, async (c) => {
+    if (new URL(c.req.url).search) {
+      return c.json({ error: 'invalid_request' }, 400);
+    }
+    const origin = c.req.header('origin');
+    c.header('Cache-Control', 'no-store');
+    c.header('Vary', 'Origin');
+    if (!origin) return c.json({ accepts: false });
+    // Echo the asking origin, never `*` and never with credentials: only the
+    // page that asked can read the answer, and it carries nothing secret.
+    c.header('Access-Control-Allow-Origin', origin);
+    const accepts = (await pairingOriginAdmission(c.req.raw, options)) !== null;
+    return c.json(
+      accepts
+        ? { accepts: true, stationName: options.stationName?.() }
+        : { accepts: false },
+    );
+  });
   app.post(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, async (c) => {
     if (new URL(c.req.url).search) {
       return c.json({ error: 'invalid_request' }, 400);
@@ -16281,11 +16319,42 @@ async function isTrustedBrowserPairingOrigin(
     originPolicy?: Pick<StationOriginPolicy, 'admits'>;
   },
 ): Promise<boolean> {
+  const admission = await pairingOriginAdmission(request, options);
+  if (admission === null) return false;
+  if (admission === 'native-shell') return true;
+  const fetchSite = request.headers.get('sec-fetch-site');
+  // A native shell reaching a REMOTE Station is inherently cross-site: its page
+  // origin is the packaged app's own (tauri.localhost), never the Station's. It
+  // therefore always sent sec-fetch-site: cross-site and was always refused,
+  // which made "Request access" impossible from the desktop and mobile apps —
+  // the one flow that exists precisely for pairing to a remote host.
+  //
+  // The guard's security property is that a browser cannot forge `Origin`, so a
+  // hostile site cannot pose as an allow-listed one. That still holds here: no
+  // web page can present a tauri.localhost origin. Relaxing sec-fetch-site for
+  // exactly those origins restores the native flow without letting any site in,
+  // and the operator still approves every request out of band.
+  return fetchSite === null || fetchSite === 'same-origin';
+}
+
+/**
+ * How the asking page's address is admitted, or null when it is not. This is
+ * the address half of the pairing trust decision: the code-pairing requests
+ * stop here (the runtime's origin gate), while the access request also applies
+ * the browser's fetch-site rule on top.
+ */
+async function pairingOriginAdmission(
+  request: Request,
+  options: {
+    allowedOrigins?: readonly string[];
+    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+  },
+): Promise<'native-shell' | 'admitted' | null> {
   const policy =
     options.originPolicy ??
     createStationOriginPolicy({ configured: options.allowedOrigins ?? [] });
   const origin = request.headers.get('origin');
-  if (!origin) return false;
+  if (!origin) return null;
   // A native shell reaching a REMOTE Station is inherently cross-site and its
   // origin is the packaged app's own (tauri.localhost), so it satisfies neither
   // the allow-list nor the same-origin check below. It was therefore always
@@ -16296,7 +16365,7 @@ async function isTrustedBrowserPairingOrigin(
   // hostile site cannot pose as an allow-listed one. That still holds: no web
   // page can present a tauri origin. Only the packaged app can, and the
   // operator still approves every request out of band.
-  if (isStationNativeShellOrigin(origin)) return true;
+  if (isStationNativeShellOrigin(origin)) return 'native-shell';
   // Trust the origin when it's explicitly allow-listed, OR when it equals the
   // address the requester actually reached us at (the request's own host
   // authority). The latter lets a direct-IP client — a CLI, or a browser/native
@@ -16315,21 +16384,9 @@ async function isTrustedBrowserPairingOrigin(
   // is plain HTTP and can never equal the HTTPS origin a caller addressed; the
   // origin policy's owned-Serve-origin answer is the equivalent proof.
   if (origin !== requestOrigin && !(await policy.admits(origin))) {
-    return false;
+    return null;
   }
-  const fetchSite = request.headers.get('sec-fetch-site');
-  // A native shell reaching a REMOTE Station is inherently cross-site: its page
-  // origin is the packaged app's own (tauri.localhost), never the Station's. It
-  // therefore always sent sec-fetch-site: cross-site and was always refused,
-  // which made "Request access" impossible from the desktop and mobile apps —
-  // the one flow that exists precisely for pairing to a remote host.
-  //
-  // The guard's security property is that a browser cannot forge `Origin`, so a
-  // hostile site cannot pose as an allow-listed one. That still holds here: no
-  // web page can present a tauri.localhost origin. Relaxing sec-fetch-site for
-  // exactly those origins restores the native flow without letting any site in,
-  // and the operator still approves every request out of band.
-  return fetchSite === null || fetchSite === 'same-origin';
+  return 'admitted';
 }
 
 /**

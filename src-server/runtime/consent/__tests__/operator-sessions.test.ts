@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH } from '@kontourai/station-contracts';
+import {
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+} from '@kontourai/station-contracts';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   parsePairingScope,
@@ -272,6 +275,7 @@ async function build(
   if (options.allowedAddresses)
     configureDevicePairingPublicRoutes(api as never, pairing, {
       originPolicy: addressPolicy(options.allowedAddresses),
+      stationName: () => 'Studio Mac',
     });
   installAccountBoundDeviceGate(api as never, {
     identifyDevice: (credential) => security.identifyDevice(credential),
@@ -3165,6 +3169,122 @@ describe('allowed addresses (first-release 2.5)', () => {
         ).status,
       ).toBeGreaterThanOrEqual(401);
     expect(addresses.origins()).toEqual([]);
+  });
+
+  describe('the address check (first-run-10 and 11)', () => {
+    const probe = (h: StepUpHarness, origin?: string) =>
+      h.api.request(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, {
+        headers: origin ? { origin } : {},
+      });
+
+    test('an address not on the list can read that it is refused, and learns nothing else', async () => {
+      const h = await build({ allowedAddresses: await store() });
+      const response = await probe(h, NEW_APP);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ accepts: false });
+      // Readable by exactly the page that asked, with no credentials.
+      expect(response.headers.get('access-control-allow-origin')).toBe(NEW_APP);
+      expect(
+        response.headers.get('access-control-allow-credentials'),
+      ).toBeNull();
+      expect(response.headers.get('vary')).toContain('Origin');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    });
+
+    test('a listed address is told it is accepted, with the Station name, only once it is listed', async () => {
+      const addresses = await store();
+      const h = await build({ allowedAddresses: addresses });
+      expect(await (await probe(h, NEW_APP)).json()).toEqual({
+        accepts: false,
+      });
+      addresses.add(NEW_APP, 1_700_000_000_000);
+      const accepted = await probe(h, NEW_APP);
+      expect(await accepted.json()).toEqual({
+        accepts: true,
+        stationName: 'Studio Mac',
+      });
+      expect(accepted.headers.get('access-control-allow-origin')).toBe(NEW_APP);
+      expect(
+        accepted.headers.get('access-control-allow-credentials'),
+      ).toBeNull();
+    });
+
+    test('it answers for the address alone, which is all a code request checks; an access request also applies the fetch-site rule', async () => {
+      const addresses = await store();
+      addresses.add(NEW_APP, 1_700_000_000_000);
+      const h = await build({ allowedAddresses: addresses });
+      const ask = async (fetchSite: string) =>
+        (
+          await (
+            await h.api.request(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, {
+              headers: { origin: NEW_APP, 'sec-fetch-site': fetchSite },
+            })
+          ).json()
+        ).accepts;
+      const accessRequest = async (fetchSite: string) =>
+        (
+          await h.api.request(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, {
+            method: 'POST',
+            headers: {
+              origin: NEW_APP,
+              'sec-fetch-site': fetchSite,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ deviceName: 'Laptop browser' }),
+          })
+        ).status;
+      expect(await ask('same-origin')).toBe(true);
+      expect(await ask('cross-site')).toBe(true);
+      expect(await accessRequest('same-origin')).toBe(202);
+      // The existing rule still refuses a listed page the browser calls
+      // cross-site. The check says the address is accepted, not that every
+      // route would take the request: see the design question in the report.
+      expect(await accessRequest('cross-site')).toBe(403);
+    });
+
+    test('checking spends nothing: no request, offer or device is created, whatever the answer', async () => {
+      const addresses = await store();
+      addresses.add(NEW_APP, 1_700_000_000_000);
+      const h = await build({ allowedAddresses: addresses });
+      const before = {
+        requests: h.pairing.listRequests().length,
+        devices: h.pairing.listDevices().length,
+      };
+      for (const origin of [NEW_APP, 'https://elsewhere.example.test', APP])
+        expect((await probe(h, origin)).status).toBe(200);
+      expect({
+        requests: h.pairing.listRequests().length,
+        devices: h.pairing.listDevices().length,
+      }).toEqual(before);
+    });
+
+    test('a call with no origin, or a query string, gets no name', async () => {
+      const h = await build({ allowedAddresses: await store() });
+      expect(await (await probe(h)).json()).toEqual({ accepts: false });
+      const withQuery = await h.api.request(
+        `${PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH}?probe=1`,
+        { headers: { origin: APP } },
+      );
+      expect(withQuery.status).toBe(400);
+    });
+
+    test('the exemption is this one read: another path or method from an unlisted address is still refused', async () => {
+      const h = await build({ allowedAddresses: await store() });
+      for (const [method, path] of [
+        ['POST', PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH],
+        ['GET', '/api/pairing/allowed-addresses'],
+        ['GET', '/api/projects'],
+      ] as const) {
+        const response = await h.api.request(path, {
+          method,
+          headers: { origin: NEW_APP },
+        });
+        expect(response.status, `${method} ${path}`).toBe(403);
+        expect(await response.json()).toEqual({
+          error: { code: 'origin_forbidden' },
+        });
+      }
+    });
   });
 
   test('a stored list survives a restart and an unreadable file admits nobody', async () => {
