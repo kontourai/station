@@ -36,7 +36,7 @@ import {
   hasFinished,
   statusRank,
 } from './schedule/automationRow';
-import { DeleteAutomationDialog } from './schedule/DeleteAutomationDialog';
+import { DeleteAutomationFlow } from './schedule/DeleteAutomationFlow';
 import {
   automationRowId,
   OutcomeLegend,
@@ -45,6 +45,7 @@ import {
 } from './schedule/ScheduleAutomationList';
 import { ScheduleEmptyState } from './schedule/ScheduleEmptyState';
 import { NextDaysTitle, ScheduleNextDays } from './schedule/ScheduleNextDays';
+import { runNowFailure } from './schedule/useRunNow';
 import { selectSchedulerFailure } from './schedule/utils';
 import './ScheduleView.css';
 import './page-layout.css';
@@ -221,19 +222,42 @@ export function ScheduleView() {
         },
         onError: (e: Error) => {
           markErrorShown(job.name);
-          const message = errorText(e);
-          setRunError(`Failed to run '${label}': ${message}`);
-          showToast(`Failed to run '${label}': ${message}`);
+          const failure = runNowFailure(e);
+          // A run that started and ended in failure is the run, not a request
+          // to try again: it would start a second paid run.
+          if (failure.kind === 'ran-failed') {
+            showToast(`'${label}' ran · didn't work`, undefined, 8000, [
+              ...(failure.runId
+                ? [
+                    {
+                      label: 'See run',
+                      onClick: () =>
+                        navigate(
+                          `/automations/${encodeURIComponent(job.name)}?run=${encodeURIComponent(failure.runId as string)}`,
+                        ),
+                      variant: 'secondary' as const,
+                    },
+                  ]
+                : []),
+            ]);
+            return;
+          }
+          const message =
+            failure.kind === 'unknown'
+              ? `Station couldn't confirm whether '${label}' ran. Open it to check its runs.`
+              : `Failed to run '${label}': ${errorText(e)}`;
+          setRunError(message);
+          showToast(message);
         },
       });
     },
-    [runJob, showToast, markErrorShown],
+    [runJob, showToast, markErrorShown, navigate],
   );
 
   // Pause, Resume and Delete answer the same way Run now does: a failure is
   // said on the page and in a toast, never left to a silent refetch.
   const changeJob = useCallback(
-    (job: SchedulerJob, action: PendingRowAction['action']) => {
+    (job: SchedulerJob, action: 'pause' | 'resume') => {
       const label = jobLabel(job);
       setRunError(null);
       const onError = (e: Error) => {
@@ -241,14 +265,12 @@ export function ScheduleView() {
         setRunError(message);
         showToast(message);
       };
-      if (action === 'delete') deleteJob.mutate(job.name, { onError });
-      else
-        toggleJob.mutate(
-          { target: job.name, enabled: action === 'resume' },
-          { onError },
-        );
+      toggleJob.mutate(
+        { target: job.name, enabled: action === 'resume' },
+        { onError },
+      );
     },
-    [deleteJob, toggleJob, showToast],
+    [toggleJob, showToast],
   );
   const pendingAction: PendingRowAction | undefined = deleteJob.isPending
     ? { name: String(deleteJob.variables), action: 'delete' }
@@ -474,21 +496,17 @@ export function ScheduleView() {
         </>
       )}
       {deleteTarget && (
-        <DeleteAutomationDialog
-          label={jobLabel(deleteTarget)}
+        <DeleteAutomationFlow
+          job={deleteTarget}
+          deleteJob={deleteJob}
           canPause={
             deleteTarget.enabled && !hasFinished(deleteTarget, Date.now())
           }
-          pending={false}
-          error={null}
           onPause={() => {
             changeJob(deleteTarget, 'pause');
             setDeleteTarget(null);
           }}
-          onDelete={() => {
-            changeJob(deleteTarget, 'delete');
-            setDeleteTarget(null);
-          }}
+          onDeleted={() => setDeleteTarget(null)}
           onCancel={() => {
             setFocusMenuOf(deleteTarget);
             setDeleteTarget(null);

@@ -151,8 +151,11 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
       setState({ kind: 'saving' });
       try {
         const result = await latest.current.write(input);
-        if (!current(generation)) return { ok: true, result };
-        finishSaved(result, input);
+        // A write that landed is reported even when the screen has moved on
+        // (its caller still has to navigate or refresh); only this hook's own
+        // state is left alone then.
+        if (current(generation)) setState({ kind: 'saved' });
+        latest.current.onSaved?.(result, input);
         return { ok: true, result };
       } catch (error) {
         if (!current(generation)) return { ok: false, state: IDLE };
@@ -162,7 +165,13 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
         if (known) {
           const next: WriteState = {
             kind: 'refused',
-            said: known.said ?? errorText(error),
+            // The Station's own sentence when it refused before writing; a
+            // failure it did not word is described, never echoed raw.
+            said:
+              known.said ??
+              (refusedBeforeWriting(error) && error.message
+                ? error.message
+                : errorText(error)),
             retryable: known.retryable ?? !known.fix,
             ...(known.fix ? { fix: known.fix } : {}),
           };

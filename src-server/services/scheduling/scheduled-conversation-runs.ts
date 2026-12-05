@@ -130,7 +130,7 @@ export function automationRunMessage(input: {
 }): string {
   const since = input.lastSuccessAt
     ? `Last successful run: ${input.lastSuccessAt}. Cover what changed since then.`
-    : 'This is its first successful run, or none has succeeded yet.';
+    : 'No earlier run has succeeded.';
   return `[Station] This is a run of the automation "${input.jobLabel}". This message is from Station, not the person. ${since}\n\n${input.prompt}`;
 }
 

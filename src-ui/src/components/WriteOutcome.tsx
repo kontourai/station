@@ -42,6 +42,22 @@ export function OutcomeChip({
   );
 }
 
+/** What a write is called, for the chips of a save, delete, install or run. */
+interface WriteWords {
+  /** The chip of a finished write: Saved, Deleted, Installed. */
+  done: string;
+  /** The chip of a write the Station refused: Not saved, Not deleted. */
+  notDone: string;
+  /** Completes "Station couldn't confirm …" for an unknown outcome. */
+  whether: string;
+}
+
+const SAVE_WORDS: WriteWords = {
+  done: 'Saved',
+  notDone: 'Not saved',
+  whether: 'whether it was saved',
+};
+
 /**
  * How a write ended, beside its control: Saved, Saving…, Couldn't confirm ·
  * Check, Not saved · Retry, or the fix for a refusal a retry cannot change
@@ -55,7 +71,7 @@ export function WriteOutcome({
   onCheck,
   onRetry,
   onFix,
-  saved = 'Saved',
+  words = SAVE_WORDS,
   className,
 }: {
   state: WriteState;
@@ -63,7 +79,7 @@ export function WriteOutcome({
   onRetry?: () => void;
   /** The action a refusal's `fix` names (Rename, Choose another). */
   onFix?: () => void;
-  saved?: string;
+  words?: WriteWords;
   className?: string;
 }) {
   switch (state.kind) {
@@ -79,13 +95,15 @@ export function WriteOutcome({
         />
       );
     case 'saved':
-      return <OutcomeChip tone="positive" chip={saved} className={className} />;
+      return (
+        <OutcomeChip tone="positive" chip={words.done} className={className} />
+      );
     case 'unconfirmed':
       return (
         <OutcomeChip
           tone="caution"
           chip="Couldn't confirm"
-          hover="Station couldn't confirm whether it was saved."
+          hover={`Station couldn't confirm ${words.whether}.`}
           action={onCheck && { label: 'Check', onClick: onCheck }}
           className={className}
         />
@@ -102,7 +120,7 @@ export function WriteOutcome({
       ) : (
         <OutcomeChip
           tone="negative"
-          chip="Not saved"
+          chip={words.notDone}
           hover={`It said: ${state.said}`}
           action={
             state.retryable && onRetry
@@ -114,3 +132,27 @@ export function WriteOutcome({
       );
   }
 }
+
+export const DELETE_WORDS: WriteWords = {
+  done: 'Deleted',
+  notDone: 'Not deleted',
+  whether: 'whether it was deleted',
+};
+
+export const RUN_WORDS: WriteWords = {
+  done: 'Ran',
+  notDone: 'Not run',
+  whether: 'whether it ran',
+};
+
+export const INSTALL_WORDS: WriteWords = {
+  done: 'Installed',
+  notDone: 'Not installed',
+  whether: 'whether it was installed',
+};
+
+export const IMPORT_WORDS: WriteWords = {
+  done: 'Imported',
+  notDone: 'Not imported',
+  whether: 'whether it was imported',
+};

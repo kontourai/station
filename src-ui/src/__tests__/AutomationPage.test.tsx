@@ -44,6 +44,8 @@ const startup = vi.hoisted(() => ({
   active: false,
   listeners: new Set<() => void>(),
 }));
+const refetchJobs = vi.hoisted(() => vi.fn());
+const refetchRuns = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 const openConversation = vi.hoisted(() => vi.fn());
@@ -90,7 +92,7 @@ vi.mock('../hooks/useScheduler', () => ({
     isLoading: false,
     isError: state.jobsError,
     isFetching: false,
-    refetch: vi.fn(),
+    refetch: refetchJobs,
   }),
   useRunsQuery: () => ({
     data: state.runs,
@@ -101,7 +103,7 @@ vi.mock('../hooks/useScheduler', () => ({
     errorUpdatedAt: 0,
     fetchStatus: 'idle',
     isFetchedAfterMount: state.fetched,
-    refetch: vi.fn(),
+    refetch: refetchRuns,
   }),
   usePreviewSchedule: () => ({ data: state.preview }),
   useSchedulerEvents: () => ({
@@ -121,6 +123,10 @@ vi.mock('../hooks/useScheduler', () => ({
   }),
 }));
 
+import {
+  SchedulerRunFailedError,
+  StationHttpError,
+} from '@kontourai/station-sdk';
 import { navigationStore } from '../contexts/navigation-store';
 import { noteLocationCommitted } from '../lib/page-presses';
 import { AutomationPage } from '../views/schedule/AutomationPage';
@@ -211,6 +217,8 @@ beforeEach(() => {
     mutation.isPending = false;
   }
   navigate.mockReset();
+  refetchJobs.mockReset();
+  refetchRuns.mockReset();
   toast.showToast.mockReset();
   openConversation.mockReset().mockResolvedValue(true);
   fetchOutput.mutateAsync.mockReset();
@@ -1472,25 +1480,142 @@ describe('Delete', () => {
     expect(screen.queryByRole('button', { name: 'Pause instead' })).toBeNull();
   });
 
-  test('deleting goes back to the list, and a failure stays in the dialog', async () => {
+  test('deleting goes back to the list, and a refusal stays in the dialog as Not deleted · Retry', async () => {
     render(<AutomationPage name="digest" />);
     openDelete();
     remove.mutate.mockImplementationOnce(
       (_: string, options: { onError: (error: Error) => void }) =>
-        options.onError(new Error('Scheduler storage is unavailable.')),
+        options.onError(
+          new StationHttpError(409, 'Scheduler storage is unavailable.', {
+            persisted: false,
+          }),
+        ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /^Couldn't delete 'Daily repo digest': /,
-    );
+    expect(await screen.findByText('Not deleted')).toBeTruthy();
+    expect(
+      screen.getByTitle('It said: Scheduler storage is unavailable.'),
+    ).toBeTruthy();
+    expect(refetchJobs).not.toHaveBeenCalled();
     remove.mutate.mockImplementationOnce(
       (_: string, options: { onSuccess: () => void }) => options.onSuccess(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/automations'));
     expect(toast.showToast).toHaveBeenCalledWith(
       "Deleted 'Daily repo digest'.",
     );
+  });
+
+  test('a delete that timed out is checked: a list without the automation means it is gone', async () => {
+    refetchJobs.mockResolvedValue({ isError: false, data: [] });
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    remove.mutate.mockImplementationOnce(
+      (_: string, options: { onError: (error: Error) => void }) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/automations'));
+    expect(remove.mutate).toHaveBeenCalledTimes(1);
+    expect(toast.showToast).toHaveBeenCalledWith(
+      "Deleted 'Daily repo digest'.",
+    );
+  });
+
+  test('a delete that timed out and cannot be checked says Couldn’t confirm and offers Check, not Retry', async () => {
+    refetchJobs.mockResolvedValue({ isError: true, data: undefined });
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    remove.mutate.mockImplementationOnce(
+      (_: string, options: { onError: (error: Error) => void }) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, {
+        timeout: 4000,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByTitle("Station couldn't confirm whether it was deleted."),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    refetchJobs.mockResolvedValue({ isError: false, data: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/automations'));
+    expect(remove.mutate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Run now', () => {
+  test('a run that started and ended in failure reads Ran · didn’t work with its run, and offers no retry', async () => {
+    render(<AutomationPage name="digest" />);
+    run.mutate.mockImplementationOnce(
+      (_: string, options: { onError: (error: Error) => void }) =>
+        options.onError(
+          new SchedulerRunFailedError(
+            new StationHttpError(422, 'Scheduler job failed.'),
+            {
+              outcome: 'failed',
+              message: 'Scheduler job failed.',
+              runId: 'schedule:built-in:digest:run-9',
+            },
+          ),
+        ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(await screen.findByText("Ran · didn't work")).toBeTruthy();
+    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See run' }));
+    expect(navigate).toHaveBeenCalledWith(
+      '/automations/digest?run=schedule%3Abuilt-in%3Adigest%3Arun-9',
+    );
+    expect(run.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a Run now that timed out is checked against the run list before anything invites another press', async () => {
+    run.mutate.mockImplementationOnce(
+      (_: string, options: { onError: (error: Error) => void }) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    refetchRuns.mockResolvedValue({
+      isError: false,
+      data: [
+        logRun(
+          'now-1',
+          new Date(Date.now()).toISOString(),
+          {},
+          { manual: true },
+        ),
+      ],
+    });
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(await screen.findByText('Ran')).toBeTruthy();
+    expect(run.mutate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  test('a Run now whose answer never came and whose run is not found says Couldn’t confirm · Check', async () => {
+    run.mutate.mockImplementationOnce(
+      (_: string, options: { onError: (error: Error) => void }) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    refetchRuns.mockResolvedValue({ isError: false, data: [] });
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, {
+        timeout: 4000,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(run.mutate).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -222,7 +222,7 @@ describe('useConfirmedWrite', () => {
     expect(screen.queryByText('Saved')).toBeNull();
   });
 
-  it('does not touch state after the screen is gone', async () => {
+  it('still reports a write that landed after the screen is gone, so its caller can finish', async () => {
     let release!: () => void;
     const write = vi.fn(
       () =>
@@ -237,6 +237,7 @@ describe('useConfirmedWrite', () => {
     await act(async () => {
       release();
     });
-    expect(onSaved).not.toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onSaved).toHaveBeenCalledWith('late', 'Daily');
   });
 });

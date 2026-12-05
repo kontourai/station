@@ -3,15 +3,15 @@ import { useCallback, useState } from 'react';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
-import { useToast } from '../../contexts/ToastContext';
 import {
   useDeleteJob,
   useFetchRunOutputRef,
-  useRunJob,
   useToggleJob,
 } from '../../hooks/useScheduler';
 import { errorText } from '../../utils/errorText';
 import { type AutomationRun, taskIdFromRunOutput } from './automationRuns';
+import { useDeleteAutomation } from './useDeleteAutomation';
+import { useRunNow } from './useRunNow';
 
 /**
  * What a person can do to one automation from its page: run it, pause or
@@ -19,22 +19,18 @@ import { type AutomationRun, taskIdFromRunOutput } from './automationRuns';
  */
 export function useAutomationActions(job: SchedulerJob, running: boolean) {
   const { navigate } = useNavigation();
-  const { showToast } = useToast();
-  const runJob = useRunJob();
+  const runNow = useRunNow(job);
   const toggleJob = useToggleJob();
   const deleteJob = useDeleteJob();
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmPause, setConfirmPause] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const label = jobLabel(job);
+  const remove = useDeleteAutomation(job, deleteJob, () => {
+    setDeleting(false);
+    navigate('/automations');
+  });
 
-  const startRun = () =>
-    runJob.mutate(job.name, {
-      onSuccess: () => showToast(`Started a run of '${label}'.`),
-      onError: (error: Error) =>
-        setNotice(`Failed to run '${label}': ${errorText(error)}`),
-    });
   const changeEnabled = (enabled: boolean) =>
     toggleJob.mutate(
       { target: job.name, enabled },
@@ -45,24 +41,12 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
           ),
       },
     );
-  const confirmDelete = () => {
-    setDeleteError(null);
-    deleteJob.mutate(job.name, {
-      onSuccess: () => {
-        setDeleting(false);
-        showToast(`Deleted '${label}'.`);
-        navigate('/automations');
-      },
-      onError: (error: Error) =>
-        setDeleteError(`Couldn't delete '${label}': ${errorText(error)}`),
-    });
-  };
 
   return {
     notice,
     setNotice,
-    startRun,
-    runPending: runJob.isPending,
+    runNow,
+    runPending: runNow.pending,
     /** Pause asks first while a run is in progress; Resume never does. */
     toggle: () =>
       job.enabled && running
@@ -73,14 +57,15 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
     confirmPause,
     dismissPause: () => setConfirmPause(false),
     deleting,
-    deletePending: deleteJob.isPending,
-    deleteError,
+    deletePending: remove.pending,
+    deleteOutcome: remove.outcome,
+    checkDelete: remove.check,
     openDelete: () => {
-      setDeleteError(null);
+      remove.reset();
       setDeleting(true);
     },
     closeDelete: () => setDeleting(false),
-    confirmDelete,
+    confirmDelete: remove.remove,
   };
 }
 

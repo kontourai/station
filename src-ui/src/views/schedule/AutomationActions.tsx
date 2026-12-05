@@ -4,6 +4,11 @@ import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageFrameActions } from '../../components/page-frame';
 import { jobLabel } from '../../components/scheduler/jobName';
+import {
+  OutcomeChip,
+  RUN_WORDS,
+  WriteOutcome,
+} from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
 import { duplicateAutomationPrefill } from './automationRow';
@@ -34,7 +39,7 @@ export function AutomationActionBar({
     <Button
       size="sm"
       disabled={running || actions.runPending}
-      onClick={actions.startRun}
+      onClick={actions.runNow.start}
     >
       Run now
     </Button>
@@ -85,6 +90,45 @@ export function AutomationActionBar({
   );
 }
 
+/**
+ * How Run now ended, beside its button. A run that started and ended in
+ * failure is not a request to try again (that would start a second paid run):
+ * it reads "Ran · didn't work" with the run to open.
+ */
+export function RunNowOutcome({
+  runNow,
+  onSeeRun,
+}: {
+  runNow: Actions['runNow'];
+  onSeeRun: (runId: string) => void;
+}) {
+  const { ranFailed } = runNow;
+  const runId = ranFailed?.runId;
+  if (ranFailed)
+    return (
+      <OutcomeChip
+        className="automation-page__outcome"
+        tone="negative"
+        chip="Ran · didn't work"
+        hover="The run started and ended in failure."
+        action={
+          runId
+            ? { label: 'See run', onClick: () => onSeeRun(runId) }
+            : undefined
+        }
+      />
+    );
+  return (
+    <WriteOutcome
+      className="automation-page__outcome"
+      state={runNow.state}
+      words={RUN_WORDS}
+      onCheck={runNow.check}
+      onRetry={runNow.retry}
+    />
+  );
+}
+
 /** The two confirmations the actions can open. */
 export function AutomationDialogs({
   job,
@@ -117,7 +161,8 @@ export function AutomationDialogs({
           label={label}
           canPause={job.enabled && !finished}
           pending={actions.deletePending}
-          error={actions.deleteError}
+          outcome={actions.deleteOutcome}
+          onCheck={actions.checkDelete}
           onPause={() => {
             actions.closeDelete();
             actions.changeEnabled(false);

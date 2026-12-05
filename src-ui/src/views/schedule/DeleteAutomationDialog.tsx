@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { DELETE_WORDS, WriteOutcome } from '../../components/WriteOutcome';
+import type { WriteState } from '../../hooks/useConfirmedWrite';
 import './automation-page.css';
 
 /**
@@ -12,7 +14,8 @@ export function DeleteAutomationDialog({
   label,
   canPause,
   pending,
-  error,
+  outcome,
+  onCheck,
   onPause,
   onDelete,
   onCancel,
@@ -21,7 +24,8 @@ export function DeleteAutomationDialog({
   /** Pausing only means something for an automation that is on. */
   canPause: boolean;
   pending: boolean;
-  error: string | null;
+  outcome: WriteState;
+  onCheck: () => void;
   onPause: () => void;
   onDelete: () => void;
   onCancel: () => void;
@@ -73,11 +77,12 @@ export function DeleteAutomationDialog({
           </Button>
         </>
       )}
-      {error && (
-        <p className="editor-error" role="alert">
-          {error}
-        </p>
-      )}
+      <WriteOutcome
+        state={outcome}
+        words={DELETE_WORDS}
+        onCheck={onCheck}
+        onRetry={onDelete}
+      />
     </Dialog>
   );
 }
