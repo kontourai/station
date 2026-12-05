@@ -7051,7 +7051,7 @@ const SCREENS: Screen[] = [
   ...[320, 390].flatMap((width): Screen[] => [
     {
       name: `mobile-http-consent-${width}`,
-      title: `Mobile — explicit HTTP development exception (${width}px)`,
+      title: `Mobile — explicit HTTP development exception, scrolled to the consent (${width}px)`,
       path: '/settings?view=overview',
       viewport: { width, height: 844 },
       waitFor: '[data-testid="app-toolbar-connection"]',
