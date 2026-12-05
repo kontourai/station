@@ -146,7 +146,7 @@ export function PublicRegistrySourceLine({
 }
 
 /** Publisher, version and licence, as the registry states them. */
-export function PublicRegistryFacts({
+function PublicRegistryFacts({
   listing,
 }: {
   listing: ACPPublicRegistryListing;
