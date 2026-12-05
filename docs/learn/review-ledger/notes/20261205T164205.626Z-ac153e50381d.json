@@ -1,0 +1,9 @@
+{
+  "revision": "8b79992670676b448abe1c71218a4d7e128ea5bc",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"The capture shows a selected local model connection on the Models page. The only change to src-ui/src/views/AgentConnectionView.tsx is the error text shown after a refused engine save: a refusal that names a proxy not answering the engine's request format now shows the Station's fixed sentence, and every other failure shows what it showed before. The capture shows no save refusal, no engine route and no Runs through control. Nothing in it changes.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The recording opens model settings and inspects an engine that needs setup. The only change to src-ui/src/views/AgentConnectionView.tsx is the error text after a refused engine save when the refusal says a proxy does not answer the engine's format; no other path in the view changes. The recording makes no engine save and shows no proxy route or save error. Nothing in it changes.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}
