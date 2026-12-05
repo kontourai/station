@@ -146,7 +146,7 @@ export function WorkspacePaneFailure({
               ) : null}
               {context?.back
                 ? `Try again, or ${context.back.label.toLowerCase()} and open something else.`
-                : 'Try again to reload just this pane.'}
+                : null}
             </>
           }
           action={

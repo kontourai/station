@@ -178,8 +178,8 @@ read each card before confirming. The fix is tracked in
 An automation's name in the list is a link to its page, where the **Runs**
 card holds its history. With the keyboard, focus the name and press Enter. While
 Station reads the history, the card shows a loading indicator. If the read
-fails, it says **Run history unavailable**, above any runs it already has;
-choose **Retry**. This retries the history read in place; it does not run the automation again. **Hasn’t run yet**
+fails, it says **Couldn't load run history**, or **Couldn't refresh run history** above
+any runs it already has; choose **Retry**. This retries the history read in place; it does not run the automation again. **Hasn’t run yet**
 means the read succeeded but found no runs.
 
 ## Failures, missed runs and turning off

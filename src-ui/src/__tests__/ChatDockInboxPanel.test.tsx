@@ -1129,7 +1129,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Showing the last known list.',
+        'Couldn’t refresh the chats.',
       );
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(onRefresh).toHaveBeenCalledExactlyOnceWith(true);
@@ -1162,7 +1162,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         },
       });
       expect(screen.getByRole('alert').textContent).toContain(
-        'Showing the last known list.',
+        'Couldn’t refresh the chats.',
       );
       expect(screen.getByRole('button', { name: 'Retrying…' })).toHaveProperty(
         'disabled',
@@ -1219,6 +1219,48 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       });
       expect(screen.getByText(/^Offline · from 4:52/)).toBeTruthy();
       expect(screen.getByText('active title')).toBeTruthy();
+    });
+
+    it('Offline takes precedence over an earlier failure', () => {
+      goOffline();
+      renderPanel({
+        items: [],
+        sync: {
+          failed: true,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+          refresh: { phase: 'idle', recovering: false, run: vi.fn() },
+        },
+      });
+      expect(screen.getByText(/^Offline · from 4:52/)).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(document.querySelector('.empty')).toBeNull();
+    });
+
+    it('a refusal Retry cannot fix shows the failure and no Retry', () => {
+      renderPanel({
+        sync: {
+          failed: true,
+          pending: false,
+          updating: false,
+          retryable: false,
+          refresh: { phase: 'idle', recovering: false, run: vi.fn() },
+        },
+      });
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Couldn’t refresh the chats.',
+      );
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+    });
+
+    it('an empty list says "No chats yet", with no second line', () => {
+      renderPanel({
+        items: [],
+        sync: { failed: false, pending: false, updating: false },
+      });
+      expect(screen.getByText('No chats yet')).toBeTruthy();
+      expect(document.querySelector('.empty__description')).toBeNull();
     });
 
     it('online, an empty list that answered is still an empty state', () => {
