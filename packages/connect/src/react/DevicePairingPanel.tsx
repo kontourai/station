@@ -1366,7 +1366,7 @@ export function JoinDevicePairingPanel({
       )}
       {/* Typing a code puts the name after the address check, in the form. */}
       {mode !== 'manual' && deviceNameField}
-      {mode !== 'direct' && !cameraUnavailable && (
+      {mode !== 'direct' && !cameraUnavailable && layout !== 'card' && (
         <fieldset
           style={{ border: 0, display: 'grid', gap: 6, margin: 0, padding: 0 }}
         >

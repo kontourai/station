@@ -303,6 +303,12 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
     expect(screen.queryByText(/Expires in/)).toBeNull();
   });
 
+  test('the card has no pairing-method switch: scanning is the phone camera, typing is the form', () => {
+    openCard();
+    expect(screen.queryByText('Pairing method')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+  });
+
   test('a phone gets no Back or Paste: the screen around the form owns leaving', () => {
     openCard();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
