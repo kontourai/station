@@ -932,9 +932,7 @@ const PROVIDER_FORMAT_ANSWERS: readonly string[] = [
  * What a format check answers with: three enumerated values per format, and a
  * time. Anything else is not an answer, and none of it is passed on.
  */
-function providerFormatsAnswer(
-  value: unknown,
-):
+function providerFormatsAnswer(value: unknown):
   | {
       formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
       checkedAt: string;
