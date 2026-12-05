@@ -157,6 +157,13 @@ const REDELIVER_METHODS = new Set([
 export interface PullRequestFeedbackRuntimeDeps {
   homeDir: string;
   hosted: boolean;
+  /**
+   * #5868: feedback on a chat's pull request is waiting on a person (delivery
+   * paused, or the agent has stopped). Called with the chat and the pull
+   * request's number, once per pause and once per stop, whether or not a
+   * notification is sent for it.
+   */
+  onFeedbackWaiting?(conversationId: string, ref: string): void;
   coordination?: Pick<
     DelegationResultDelivery,
     'watchPullRequest' | 'watchedPullRequests' | 'observePullRequest'
@@ -719,6 +726,7 @@ export function composePullRequestFeedbackRuntime(
       );
     },
     notify: (notice) => {
+      deps.onFeedbackWaiting?.(notice.conversationId, notice.identity.ref);
       const service = notifier;
       if (!service) return;
       schedulePullRequestFeedbackNotice(

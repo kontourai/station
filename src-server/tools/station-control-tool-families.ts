@@ -52,6 +52,7 @@ export const STATION_TOOL_FAMILY_MEMBERS = {
     'interrupt_session',
     'list_active_work',
     'list_conversations',
+    'list_milestones',
     'list_project_activity',
     'read_conversation',
     'release_claim',

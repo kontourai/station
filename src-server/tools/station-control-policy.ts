@@ -443,6 +443,12 @@ export const STATION_CONTROL_TOOL_POLICY = {
     ...SELF_READ,
     routes: [get('/api/orchestration/session-activity/active-work')],
   },
+  // #5868: the milestone feed. The leaf holds each milestone's Session to
+  // the scope rule and never returns one that runs `host`.
+  list_milestones: {
+    ...SELF_READ,
+    routes: [get('/api/orchestration/session-activity/milestones')],
+  },
 
   // #176: search reads as the session's owner (`POST /api/search` answers
   // with that principal's transcripts and never another Station's). Renaming

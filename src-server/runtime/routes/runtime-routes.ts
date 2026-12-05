@@ -394,7 +394,10 @@ import type { TerminalProcessSummary } from '@kontourai/station-contracts/orches
 import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import {
+  automationTargetConversationId,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
 import {
   capScopeToGroup,
   isStationGroup,
@@ -589,6 +592,10 @@ import {
   createEventStreamProducer,
 } from '../../routes/orchestration/events.js';
 import { createLiveActivityRoutes } from '../../routes/orchestration/live-activity.js';
+import {
+  createMilestoneFeedAgentRoutes,
+  createMilestoneFeedPersonRoutes,
+} from '../../routes/orchestration/milestone-feed.js';
 import { createOperatingStateRoutes } from '../../routes/orchestration/operating-state.js';
 import {
   createOrchestrationRoutes,
@@ -920,6 +927,11 @@ import {
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
+import {
+  MilestoneFeed,
+  observeMilestones,
+  observeScheduledRuns,
+} from '../../services/orchestration/milestone-feed.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import { ProjectTaskRoomRevisionEvidenceBridge } from '../../services/orchestration/project-task-room-revision-evidence-bridge.js';
@@ -1141,6 +1153,7 @@ import {
   refreshPeerDelegationActivity,
   respondToDelegatedTaskRequest,
 } from '../../tools/station-control-delegation.js';
+import { offerStationControlToolWhen } from '../../tools/station-control-mcp-server.js';
 import { stationControlScopeRefusal } from '../../tools/station-control-policy.js';
 import { INTERNAL_CONTROL_CALLER_BINDING_HEADER } from '../../tools/station-control-shared.js';
 import {
@@ -8742,6 +8755,36 @@ export function configureRuntimeRoutes(
     description:
       'Lets a person wait on, digest and list their own Sessions from the station CLI (station sessions wait, station sessions digest, station activity). Read-only.',
   });
+  // #5868: the milestone feed. Bound here, at composition, so the preview is
+  // offered whether or not it is enabled; every read and every published
+  // moment selects it again.
+  const milestoneFeedPreview = context.featurePreviews.bind({
+    id: 'milestone-feed',
+    label: 'Milestone feed',
+    description:
+      'Lets the station CLI, the SDK and agents in Station follow one feed of milestones across chats (a turn ended, a person is needed, a scheduled run settled) instead of polling each chat. Ids and times only. Read-only.',
+  });
+  const milestoneFeedEnabled = () =>
+    milestoneFeedPreview.select({ enabled: () => true, disabled: () => false });
+  const milestoneFeed = new MilestoneFeed({
+    conversationOf: (sessionId) =>
+      context.orchestrationEventStore?.conversationForSession(sessionId)
+        ?.conversationId,
+    projectOf: (sessionId) => {
+      const scope = stationControlDispatchScope.target(
+        { kind: 'thread', threadId: sessionId, remote: false },
+        'view',
+      )?.scope;
+      return scope?.kind === 'project' ? scope.id : undefined;
+    },
+  });
+  const recordMilestone = observeMilestones(milestoneFeed, {
+    enabled: milestoneFeedEnabled,
+    eventBus: context.eventBus,
+  });
+  // An in-Station agent is offered `list_milestones` only while the preview
+  // is on; the route selects it again on every call.
+  offerStationControlToolWhen('list_milestones', milestoneFeedEnabled);
   // One Session wait per Station: the agent leaf and the person leaf share
   // its caps.
   const sessionTurnWaiter = context.orchestrationEventStore
@@ -8840,12 +8883,38 @@ export function configureRuntimeRoutes(
         preview: sessionPersonReadsPreview,
       }),
     );
-    if (sessionTurnWaiter) {
-      const personScope = personSessionScope({
+    const personScope = personSessionScope({
+      stationControlDispatchScope,
+      personMayView,
+      personViewsEveryProject,
+    });
+    // #5868: the milestone feed's two leaves. The agent leaf sits beside the
+    // other agent reads; the person leaf has its own prefix.
+    context.app.route(
+      '/api/orchestration/session-activity',
+      createMilestoneFeedAgentRoutes({
+        feed: milestoneFeed,
+        preview: milestoneFeedPreview,
+        orchestrationService: context.orchestrationService,
         stationControlDispatchScope,
+        resolvePrincipal: resolveOrchestrationRequestPrincipal,
+        hostedTenantRegistry,
+      }),
+    );
+    context.app.route(
+      '/api/orchestration/milestones',
+      createMilestoneFeedPersonRoutes({
+        feed: milestoneFeed,
+        preview: milestoneFeedPreview,
+        orchestrationService: context.orchestrationService,
+        resolvePrincipal: resolveOrchestrationRequestPrincipal,
+        hostedTenantRegistry,
+        personScope,
+        projectIdForSlug,
         personMayView,
-        personViewsEveryProject,
-      });
+      }),
+    );
+    if (sessionTurnWaiter) {
       context.app.route(
         '/api/orchestration/session-reads',
         createSessionPersonWaitRoutes({
@@ -11828,6 +11897,15 @@ export function configureRuntimeRoutes(
     orchestration: context.orchestrationService,
     eventBus: context.eventBus,
     logger: context.logger,
+    onFeedbackWaiting: (conversationId, ref) =>
+      recordMilestone({
+        kind: 'pull-request.feedback-waiting',
+        sessionId:
+          context.orchestrationService.currentConversationSessionId(
+            conversationId,
+          ),
+        pullRequestRef: ref,
+      }),
     links: conversationPullRequestLinks,
     refreshWorkspaceFacts: (now, enabled) =>
       sessionDiffStatSnapshots.refresh(now, enabled),
@@ -13939,6 +14017,22 @@ export function configureRuntimeRoutes(
   });
   roomMentionNotifications = notificationService;
   projectScheduler = schedulerService;
+  // #5868: a scheduled run that targets a chat settles as a milestone of
+  // that chat's current Session.
+  observeScheduledRuns(recordMilestone, {
+    subscribe: (send) => schedulerService.subscribe(send),
+    sessionOfJob: async (jobName) => {
+      const job = (await schedulerService.listJobs()).find(
+        (candidate) => candidate.name === jobName,
+      );
+      const conversationId = automationTargetConversationId(job?.target);
+      return conversationId
+        ? context.orchestrationService.currentConversationSessionId(
+            conversationId,
+          )
+        : undefined;
+    },
+  });
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);

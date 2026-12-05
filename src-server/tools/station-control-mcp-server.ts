@@ -24,6 +24,7 @@ import {
 } from './station-control-disclosure.js';
 import { registerHtmlReplyTools } from './station-control-html-reply-tools.js';
 import { listedForModels } from './station-control-listed-schema.js';
+import { registerMilestoneTools } from './station-control-milestone-tools.js';
 import { registerNotifyTools } from './station-control-notify-tools.js';
 import { registerOperationsTools } from './station-control-operations-tools.js';
 import { registerPersonalBoardTools } from './station-control-personal-board-tools.js';
@@ -135,6 +136,25 @@ interface StationControlAppCatalog {
     _meta: Record<string, unknown>;
   }[];
   resources: Parameters<StationControlToolRegistry['resource']>[2][];
+}
+
+/**
+ * Tools a session is offered only while a condition holds (a Feature
+ * Preview being on). It decides the list alone: the tool's route selects the
+ * preview again on every call, so a list built earlier grants nothing.
+ */
+const offeredWhen = new Map<string, () => boolean>();
+
+/**
+ * Offer `name` to sessions only while `offered` answers true. The static
+ * catalog and a caller-less stdio child (whose calls the route refuses) are
+ * not built for a session and list every tool, as before.
+ */
+export function offerStationControlToolWhen(
+  name: string,
+  offered: () => boolean,
+): void {
+  offeredWhen.set(name, offered);
 }
 
 export class StationControlToolRegistry {
@@ -265,6 +285,7 @@ export class StationControlToolRegistry {
   private offers(name: string): boolean {
     if (this.allowedTools && !this.allowedTools.includes(name)) return false;
     if (this.listableFor === undefined) return true;
+    if (offeredWhen.get(name)?.() === false) return false;
     const policy = stationControlToolPolicy(name);
     return !policy || stationControlToolListable(policy, this.listableFor);
   }
@@ -442,6 +463,7 @@ export function createSelectedStationControlMcpServer(
   registerDeviceTools(registry);
   registerAgentTools(registry);
   registerWorkDiscoveryTools(registry);
+  registerMilestoneTools(registry);
   registerBoardTools(registry);
   registerPersonalBoardTools(registry);
   registerAppearanceTools(registry);

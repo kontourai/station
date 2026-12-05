@@ -24,6 +24,8 @@
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import type { Milestone } from '@kontourai/station-contracts/milestone-feed';
+import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -45,6 +47,7 @@ import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
+  createSelectedStationControlMcpServer,
   createStationControlMcpServer,
   stationControlToolCatalog,
 } from '../../../tools/station-control-mcp-server.js';
@@ -136,6 +139,8 @@ const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 /** Whether the `session-cli-reads` Feature Preview is on (read per request). */
 let personReadsPreviewOn = true;
+/** Whether the `milestone-feed` Feature Preview is on (read per request). */
+let milestoneFeedPreviewOn = true;
 
 describe('station-control Project activity, digest and read anchor (#3413)', () => {
   const closers: Array<() => Promise<void> | void> = [];
@@ -145,6 +150,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     __resetStationControlMcpTokensForTests();
     __resetStationControlStdioEntryForTests();
     personReadsPreviewOn = true;
+    milestoneFeedPreviewOn = true;
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
@@ -545,6 +551,21 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     await awaitSessionAttachmentSettled(orchestration);
 
     const app = new Hono();
+    const runtimeBus = new EventBus();
+    /**
+     * A runtime event on the runtime's bus, in the frame
+     * `OrchestrationService` publishes it in (the event beside its sequence).
+     */
+    const publishRuntimeEvent = (event: Record<string, unknown>) =>
+      runtimeBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
+        event: {
+          eventId: `${String(event.threadId)}:${String(event.method)}:${tick}`,
+          provider: 'codex',
+          createdAt: at(),
+          ...event,
+        },
+        globalSequence: tick,
+      });
     const context = deepStub({
       projectMembership: undefined,
       projectSharedTasks: undefined,
@@ -554,7 +575,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       app,
       port: 4321,
       appConfig: {},
-      eventBus: new EventBus(),
+      eventBus: runtimeBus,
       configLoader: {
         getProjectHomeDir: () => home,
         loadAppConfig: () => ({}),
@@ -573,9 +594,15 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       metricsLog: [],
       monitoringEvents: [],
       featurePreviews: {
-        bind: () => ({
+        bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            personReadsPreviewOn ? branches.enabled() : branches.disabled(),
+            (
+              definition.id === 'milestone-feed'
+                ? milestoneFeedPreviewOn
+                : personReadsPreviewOn
+            )
+              ? branches.enabled()
+              : branches.disabled(),
         }),
       },
       orchestrationEventStore: store,
@@ -770,6 +797,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       startSession,
       at,
       p1,
+      publishRuntimeEvent,
     };
   }
 
@@ -2492,6 +2520,285 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         ]);
         expect(refused.body.previewId).toBe('session-cli-reads');
       }
+    });
+  });
+
+  describe('the milestone feed (#5868)', () => {
+    const PERSON = '/api/orchestration/milestones';
+    /** Text an event carries that a milestone must never repeat. */
+    const WORDS = {
+      outputText: 'MILESTONE-SECRET-ANSWER',
+      title: 'MILESTONE-SECRET-TITLE',
+      description: 'MILESTONE-SECRET-DESCRIPTION',
+    };
+    const sessionsOf = (milestones: Milestone[] | undefined) =>
+      (milestones ?? []).map((milestone) => milestone.sessionId);
+
+    /**
+     * One finished turn in each of these Sessions, an approval in `a-peer`
+     * and a failed turn in `a-failed`, as the runtime publishes them.
+     */
+    const publishMoments = (
+      publishRuntimeEvent: (event: Record<string, unknown>) => void,
+    ) => {
+      for (const threadId of [
+        'a-peer',
+        'a-other-project',
+        'a-global',
+        'a-host',
+        'carol-p1',
+      ])
+        publishRuntimeEvent({
+          threadId,
+          method: 'turn.completed',
+          turnId: `${threadId}-feed-turn`,
+          finishReason: 'stop',
+          outputText: WORDS.outputText,
+        });
+      publishRuntimeEvent({
+        threadId: 'a-peer',
+        method: 'request.opened',
+        requestId: 'feed-request-1',
+        requestType: 'approval',
+        title: WORDS.title,
+        description: WORDS.description,
+      });
+      publishRuntimeEvent({
+        threadId: 'a-failed',
+        method: 'runtime.error',
+        turnId: 'a-failed-feed-turn',
+        severity: 'error',
+        message: WORDS.description,
+      });
+    };
+
+    test('a person receives a finished turn for a chat they can read, and none for another person’s chat', async () => {
+      const { personRequest, publishRuntimeEvent, p1 } = await setup();
+      const start = await personRequest(PERSON);
+      expect([start.status, start.body.data.milestones]).toEqual([200, []]);
+      publishMoments(publishRuntimeEvent);
+      const page = await personRequest(
+        `${PERSON}?after=${start.body.data.cursor}`,
+      );
+      expect(page.status).toBe(200);
+      const milestones = page.body.data.milestones as Milestone[];
+      // The operator owns every one of these but Carol's.
+      expect(sessionsOf(milestones)).toEqual([
+        'a-peer',
+        'a-other-project',
+        'a-global',
+        'a-host',
+        'a-peer',
+        'a-failed',
+      ]);
+      expect(milestones[0]).toEqual({
+        seq: expect.any(Number),
+        kind: 'turn.finished',
+        sessionId: 'a-peer',
+        conversationId: 'a-peer',
+        projectId: p1.id,
+        turnId: 'a-peer-feed-turn',
+        occurredAt: expect.any(String),
+      });
+      expect(milestones.slice(4)).toMatchObject([
+        { kind: 'person.needed', requestId: 'feed-request-1' },
+        { kind: 'turn.failed', turnId: 'a-failed-feed-turn' },
+      ]);
+      // Ids and times only: none of the events' words, and no trace of
+      // Carol's chat.
+      const serialized = JSON.stringify(page.body);
+      for (const word of [...Object.values(WORDS), 'carol'])
+        expect([word, serialized.includes(word)]).toEqual([word, false]);
+      // Narrowed to one Project.
+      expect(
+        sessionsOf(
+          (await personRequest(`${PERSON}?projectSlug=project-2`)).body.data
+            .milestones,
+        ),
+      ).toEqual(['a-other-project']);
+    });
+
+    test('an agent receives a finished turn for a chat in its own Project, and none outside it, in a host Session or of another person', async () => {
+      const { tool, publishRuntimeEvent, routeRequests } = await setup();
+      publishMoments(publishRuntimeEvent);
+      const inProject = await tool(bearer('a-caller'), 'list_milestones', {});
+      expect(inProject.isError, JSON.stringify(inProject.body)).toBe(false);
+      expect(sessionsOf(inProject.body.data.milestones)).toEqual([
+        'a-peer',
+        'a-peer',
+        'a-failed',
+      ]);
+      expect(inProject.body.data.milestones[0]).toMatchObject({
+        kind: 'turn.finished',
+        turnId: 'a-peer-feed-turn',
+      });
+      expect(routeRequests).toContain(
+        '/api/orchestration/session-activity/milestones',
+      );
+      const serialized = JSON.stringify(inProject.body);
+      for (const word of Object.values(WORDS))
+        expect([word, serialized.includes(word)]).toEqual([word, false]);
+      // A caller in the global space reads the global space only.
+      expect(
+        sessionsOf(
+          (await tool(bearer('g-caller'), 'list_milestones', {})).body.data
+            .milestones,
+        ),
+      ).toEqual(['a-global']);
+      // A bound operator keeps the operator's reach, but a Session that runs
+      // `host` is never returned to an agent, and never another person's.
+      const reach = sessionsOf(
+        (await tool(bound('a-caller'), 'list_milestones', {})).body.data
+          .milestones,
+      );
+      expect(reach).toEqual([
+        'a-peer',
+        'a-other-project',
+        'a-global',
+        'a-peer',
+        'a-failed',
+      ]);
+      // The cursor continues, and waitSeconds holds the call open.
+      const cursor = inProject.body.data.cursor as string;
+      const waiting = tool(bearer('a-caller'), 'list_milestones', {
+        after: cursor,
+        waitSeconds: 20,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      publishRuntimeEvent({
+        threadId: 'a-other-project',
+        method: 'turn.completed',
+        turnId: 'a-other-project-feed-turn-2',
+      });
+      publishRuntimeEvent({
+        threadId: 'a-running',
+        method: 'turn.aborted',
+        turnId: 'a-running-feed-turn',
+        reason: 'user-stop',
+      });
+      expect((await waiting).body.data.milestones).toMatchObject([
+        { kind: 'turn.failed', sessionId: 'a-running' },
+      ]);
+    });
+
+    test('a person’s leaf refuses an agent, and the agent’s leaf refuses a person', async () => {
+      const { asTool, personRequest, rawRequest } = await setup();
+      expect(
+        await personRequest('/api/orchestration/session-activity/milestones'),
+      ).toMatchObject({
+        status: 403,
+        body: { code: 'station_control_caller_required' },
+      });
+      expect(await rawRequest(PERSON)).toMatchObject({
+        status: 403,
+        body: { code: expect.any(String) },
+      });
+      const refused = await asTool(bearer('a-caller'), PERSON);
+      expect(refused.success).toBe(false);
+    });
+
+    test('station milestones reads the feed as the person through the authenticated route', async () => {
+      const { base, publishRuntimeEvent } = await setup();
+      publishMoments(publishRuntimeEvent);
+      const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        await runCli([
+          'milestones',
+          '--project=project-1',
+          '--json',
+          `--api-base=${base}`,
+          `--credential=${OPERATOR_CREDENTIAL}`,
+        ]);
+        const printed = JSON.parse(String(output.mock.lastCall?.[0]));
+        expect(
+          printed.milestones.map((milestone: Milestone) => [
+            milestone.kind,
+            milestone.sessionId,
+          ]),
+        ).toEqual([
+          ['turn.finished', 'a-peer'],
+          ['turn.finished', 'a-host'],
+          ['person.needed', 'a-peer'],
+          ['turn.failed', 'a-failed'],
+        ]);
+        expect(printed.cursor).toEqual(expect.any(String));
+      } finally {
+        output.mockRestore();
+      }
+    });
+
+    test('with the preview off the feed does not exist: the routes are absent, nothing is held, the CLI says so and the tool is not offered', async () => {
+      const { base, personRequest, tool, publishRuntimeEvent } = await setup();
+      const listed = (allowed?: readonly string[]) => {
+        const names: string[] = [];
+        createSelectedStationControlMcpServer(
+          allowed,
+          (name) => names.push(name),
+          'station-control',
+          'bound',
+        );
+        return names;
+      };
+      // On: a session's server offers the tool.
+      expect(listed()).toContain('list_milestones');
+      const before = (await personRequest(PERSON)).body.data.cursor as string;
+      milestoneFeedPreviewOn = false;
+      // Published while off: never held.
+      publishMoments(publishRuntimeEvent);
+      for (const path of [PERSON, `${PERSON}/stream`]) {
+        const refused = await personRequest(path);
+        expect([path, refused.status, refused.body.code]).toEqual([
+          path,
+          404,
+          'feature_preview_disabled',
+        ]);
+        expect(refused.body.previewId).toBe('milestone-feed');
+      }
+      // The other preview's leaves are untouched by this one.
+      expect(
+        (await personRequest('/api/orchestration/session-reads/activity'))
+          .status,
+      ).toBe(200);
+      // A session's server no longer offers the tool, and a call made from a
+      // list built earlier is refused by the route.
+      expect(listed()).not.toContain('list_milestones');
+      expect(listed()).toContain('list_active_work');
+      const refusedTool = await tool(bearer('a-caller'), 'list_milestones', {});
+      expect(refusedTool.isError).toBe(true);
+      expect(refusedTool.body).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'milestone-feed',
+      });
+      const error = await runCli([
+        'milestones',
+        `--api-base=${base}`,
+        `--credential=${OPERATOR_CREDENTIAL}`,
+      ]).catch((caught: unknown) => caught);
+      expect(String((error as Error).message)).toMatch(
+        /Enable Milestone feed in Settings → Advanced → Feature previews/,
+      );
+      // Back on: what was published while it was off is not there, and the
+      // reader that was following is told it missed milestones.
+      milestoneFeedPreviewOn = true;
+      publishRuntimeEvent({
+        threadId: 'a-peer',
+        method: 'turn.completed',
+        turnId: 'a-peer-feed-turn-after',
+      });
+      const after = await personRequest(`${PERSON}?after=${before}`);
+      expect(
+        (after.body.data.milestones as Milestone[]).map(
+          (milestone) => milestone.turnId,
+        ),
+      ).toEqual(['a-peer-feed-turn-after']);
+      expect(after.body.data.missed?.reason).toBe('behind');
+    });
+
+    test('the tool is read-only and grouped with Chats', () => {
+      const entry = stationControlToolCatalog().find(
+        (tool) => tool.name === 'list_milestones',
+      );
+      expect([entry?.group, entry?.readOnly]).toEqual(['Chats', true]);
     });
   });
 });
