@@ -30,6 +30,7 @@ import {
   FilteredEmpty,
   SkeletonList,
 } from '../../components/state';
+import { INSTALL_WORDS, WriteOutcome } from '../../components/WriteOutcome';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { RemovePluginModal } from '../plugin-management/RemovePluginModal';
@@ -109,8 +110,13 @@ export function DiscoverView() {
       });
     },
   });
-  const { startInstall, previewMutation, pluginMutation, modal } =
-    usePluginCatalogInstall({ actionCallbacks, setMessage });
+  const {
+    startInstall,
+    previewMutation,
+    pluginMutation,
+    modal,
+    installOutcome,
+  } = usePluginCatalogInstall({ actionCallbacks, setMessage });
 
   const available = catalog.data ?? [];
   const installedIds = useMemo(
@@ -275,6 +281,13 @@ export function DiscoverView() {
               now.
             </p>
           )}
+          <WriteOutcome
+            state={installOutcome.state}
+            words={INSTALL_WORDS}
+            onCheck={installOutcome.check}
+            onRetry={installOutcome.retry}
+            className="discover__outcome"
+          />
           {message && (
             <p className="discover__notice" role="status">
               {message}
