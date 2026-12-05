@@ -1,0 +1,19 @@
+{
+  "revision": "145f08fde253ea1c1ef053bda623065dc4f64e46",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked every page that cites the config route against the final file: it has one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false, worded through the shared errorMessage helper. Settings validation, consent, telemetry, managed-setting and operator handling the pages describe are unchanged, and none of them makes a claim about engine proxy routes beyond what api.md and config.md now say.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked every page that cites the config route against the final file: it has one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false, worded through the shared errorMessage helper. Settings validation, consent, telemetry, managed-setting and operator handling the pages describe are unchanged, and none of them makes a claim about engine proxy routes beyond what api.md and config.md now say.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked every page that cites the config route against the final file: it has one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false, worded through the shared errorMessage helper. Settings validation, consent, telemetry, managed-setting and operator handling the pages describe are unchanged, and none of them makes a claim about engine proxy routes beyond what api.md and config.md now say.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites the config route against the final file: it has one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false, worded through the shared errorMessage helper. Settings validation, consent, telemetry, managed-setting and operator handling the pages describe are unchanged, and none of them makes a claim about engine proxy routes beyond what api.md and config.md now say.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every page that cites the config route against the final file: it has one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false, worded through the shared errorMessage helper. Settings validation, consent, telemetry, managed-setting and operator handling the pages describe are unchanged, and none of them makes a claim about engine proxy routes beyond what api.md and config.md now say.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked every page that cites the config route against the final file: it has one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false, worded through the shared errorMessage helper. Settings validation, consent, telemetry, managed-setting and operator handling the pages describe are unchanged, and none of them makes a claim about engine proxy routes beyond what api.md and config.md now say.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked every page that cites the config route against the final file: it has one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false, worded through the shared errorMessage helper. Settings validation, consent, telemetry, managed-setting and operator handling the pages describe are unchanged, and none of them makes a claim about engine proxy routes beyond what api.md and config.md now say.","inputs":["src-server/routes/system/config.ts"]}
+  ]
+}
