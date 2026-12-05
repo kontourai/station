@@ -280,7 +280,7 @@ function ConnectionRow({
   const pageRequestsAccess =
     pageNeedsAccess && rawMeta?.action === 'request-access';
   // The page drops the failure sentence the state word already says; a line
-  // that carries an action (Request access, Pair again) stays with its button.
+  // that carries an action (Request access, Connect again) stays with its button.
   const meta = onPage && rawMeta && !rawMeta.action ? null : rawMeta;
   const pendingApproval = usePendingPairingApproval(connection.url);
 

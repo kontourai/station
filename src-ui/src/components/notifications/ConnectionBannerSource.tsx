@@ -340,7 +340,7 @@ export function ConnectionBannerSource() {
               // help. It stays as the secondary, because a host that has since
               // been re-approved out of band recovers on a probe.
               {
-                label: 'Pair again',
+                label: 'Connect again',
                 onClick: () => openConnectionsModal({ mode: 'request-access' }),
               },
               {
@@ -362,7 +362,7 @@ export function ConnectionBannerSource() {
               // Identity changes require pairing or an explicit, cancellable removal.
               (() => {
                 const pairAgain = {
-                  label: 'Pair again',
+                  label: 'Connect again',
                   onClick: () =>
                     openConnectionsModal({ mode: 'request-access' }),
                 };

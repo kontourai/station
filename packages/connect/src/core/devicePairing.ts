@@ -434,11 +434,11 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   request_not_confirmed:
     'Nobody has approved this request yet. Approve it on the Station, then try again.',
   approval_requires_operator:
-    'This request has to be approved on the Station itself: in the Station desktop app under Paired devices, or with its CLI’s “environment access approve”.',
+    'This request has to be approved on the Station itself: in the Station desktop app under Station › Devices with access, or with its CLI’s “environment access approve”.',
   identity_credential_quota_reached:
-    'This Station has already granted you as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
+    'This Station has already granted you as many devices as it allows. Remove one under Station › Devices with access, then try again.',
   unattributed_credential_quota_reached:
-    'This Station has already granted as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
+    'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.',
   // #4519: the Station's managed policy allows no remote clients.
   'managed-policy-remote-clients':
     'This Station’s organization allows only its own computer to connect. Ask its administrator for help.',

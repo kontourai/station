@@ -1379,7 +1379,7 @@ describe('device pairing panels', () => {
     ],
     [
       'identity_credential_quota_reached',
-      'This Station has already granted you as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
+      'This Station has already granted you as many devices as it allows. Remove one under Station › Devices with access, then try again.',
     ],
   ])(
     'direct access explains %s without blaming the app address',
@@ -2459,7 +2459,7 @@ describe('device pairing panels', () => {
     view.unmount();
   });
 
-  test('Pair again recovers an unsaved approval with a fresh request, without revoking on the computer', async () => {
+  test('Connect again recovers an unsaved approval with a fresh request, without revoking on the computer', async () => {
     vi.useFakeTimers({
       toFake: [
         'Date',
@@ -2502,7 +2502,7 @@ describe('device pairing panels', () => {
       ([input]) => !String(input).endsWith('/exchange'),
     ).length;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pair again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     await tick(600);
     await tick(600);
 

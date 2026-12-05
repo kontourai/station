@@ -111,25 +111,25 @@
   width: 100%;
   min-width: 0;
   text-align: left;
-  padding: 16px;
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  background: var(--bg-secondary);
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-card);
+  background: var(--k-panel);
 }
 .guided-connect__heading {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--st-heading);
 }
 .guided-connect__steps {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: var(--k-space-5);
   display: grid;
   gap: var(--k-space-2);
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   line-height: 1.5;
 }
 .guided-connect__steps strong {
-  color: var(--text-primary);
+  color: var(--k-text);
 }
 
 /* The quieter ways in: a row each, chevron or external-link mark at the end. */
@@ -139,12 +139,12 @@
   padding: 0;
   list-style: none;
   display: grid;
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-card);
   overflow: hidden;
 }
 .guided-connect__rows li + li {
-  border-top: 1px solid var(--border-primary);
+  border-top: var(--k-border-thin) solid var(--k-line);
 }
 .guided-connect__row {
   display: flex;
@@ -153,7 +153,7 @@
   gap: var(--k-space-3);
   width: 100%;
   min-height: 44px;
-  padding: 12px 16px;
+  padding: var(--k-space-3) var(--k-space-4);
   border: 0;
   background: transparent;
   color: inherit;
@@ -164,7 +164,7 @@
   box-sizing: border-box;
 }
 .guided-connect__row:hover {
-  background: var(--bg-hover, var(--bg-tertiary));
+  background: var(--k-panel-raised);
 }
 .guided-connect__row:focus-visible {
   outline: 2px solid var(--k-focus);
@@ -172,16 +172,16 @@
 }
 .guided-connect__row span {
   display: grid;
-  gap: 2px;
+  gap: var(--k-space-1);
 }
 .guided-connect__row small {
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 .guided-connect__chevron {
-  color: var(--text-secondary);
-  font-size: 20px;
+  color: var(--k-text-muted);
+  font-size: var(--st-heading);
 }
 
 .guided-connect__tour {
@@ -189,7 +189,7 @@
   border: 0;
   padding: 0;
   font: inherit;
-  color: var(--accent-primary);
+  color: var(--k-action);
   text-decoration: underline;
   min-height: 44px;
   cursor: pointer;
@@ -207,8 +207,8 @@
   gap: var(--k-space-3);
 }
 .connected-to-station__facts dt {
-  color: var(--text-secondary);
-  font-size: 12px;
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }

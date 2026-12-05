@@ -8043,7 +8043,7 @@ const SCREENS: Screen[] = [
           });
           await expect(details).toBeVisible({ timeout: 15_000 });
           await expect(
-            details.getByRole('button', { name: 'Pair again' }),
+            details.getByRole('button', { name: 'Connect again' }),
           ).toBeVisible();
           await expect(
             details.getByRole('button', { name: 'Remove connection' }),

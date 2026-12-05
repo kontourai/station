@@ -170,7 +170,7 @@ export function connectionIndicatorLabel(
   state: ConnectionIndicatorState,
 ): string {
   if (state === 'connected') return 'Manage Stations';
-  if (state === 'needs-credential') return 'Pair this device again';
+  if (state === 'needs-credential') return 'Connect this device again';
   return `Manage Stations — ${connectionIndicatorStateLabel(state)}`;
 }
 

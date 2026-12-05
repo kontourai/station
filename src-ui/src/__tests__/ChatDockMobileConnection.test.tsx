@@ -76,7 +76,7 @@ describe('ChatDockMobileConnection', () => {
     expect(button.textContent).toContain('Pair');
     // Channel 2: the accessible name, which also names the action.
     expect(button.getAttribute('aria-label')).toBe(
-      'Pair this device again · Station',
+      'Connect this device again · Station',
     );
     // Channel 3: a different mark, not a recoloured dot.
     expect(button.querySelector('svg path')).not.toBeNull();
@@ -262,7 +262,7 @@ describe('ChatDockMobileConnection', () => {
    * `aria-label` still uses — so today's three pairs hold only by
    * COINCIDENCE: each short word happens to be a case-insensitive
    * substring of its own long form ("Waiting" ⊂ "Awaiting approval",
-   * "Re-pair" ⊂ "Needs re-pairing", "Pair" ⊂ "Pair this device again").
+   * "Re-pair" ⊂ "Needs re-pairing", "Pair" ⊂ "Connect this device again").
    * Renaming a short word alone (e.g. "Waiting" → "Pending") would break
    * this silently without a test naming the contract explicitly.
    */

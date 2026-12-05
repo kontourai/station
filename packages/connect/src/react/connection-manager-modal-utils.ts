@@ -171,7 +171,7 @@ export function connectionCardMeta(
         connection.url,
       ).summary,
       action: 'request-access',
-      actionLabel: 'Pair again',
+      actionLabel: 'Connect again',
       actionAriaLabel: `Pair ${connectionDisplayLabel(connection)} again`,
     };
   }

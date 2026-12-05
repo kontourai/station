@@ -1074,7 +1074,7 @@ export function JoinDevicePairingPanel({
           save that access. It will not be sent again automatically.
         </p>
         <p>
-          Pair again to send a new request. Once it is approved, it replaces the
+          Connect again to send a new request. Once it is approved, it replaces the
           unsaved access; you do not need to revoke anything on the computer
           first.
         </p>
@@ -1105,7 +1105,7 @@ export function JoinDevicePairingPanel({
           }}
           style={primaryBtnStyle}
         >
-          Pair again
+          Connect again
         </button>
         <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
           Close
