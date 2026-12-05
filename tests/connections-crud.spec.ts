@@ -1053,30 +1053,19 @@ test.describe('Connections CRUD', () => {
     await add.click();
     await expect(page).toHaveURL(/\/customize\/engines\/new$/);
 
-    const kiroRow = page
-      .locator('.engine-catalog__row')
-      .filter({ hasText: 'Kiro CLI' });
-    await expect(kiroRow).toContainText(
-      'Found on the computer Station runs on — not yet connected.',
-    );
-    const kiro = kiroRow.getByRole('button', { name: 'Connect Kiro CLI' });
+    // What Station found on this computer comes first, one click from Add.
+    const found = page
+      .getByRole('heading', { name: /^Found on this computer/ })
+      .locator('xpath=ancestor::section[1]');
+    await expect(found.getByText('Kiro CLI')).toBeVisible();
+    const kiro = found.getByRole('button', { name: 'Add Kiro CLI' });
 
-    // Enter proves the catalog choice is a keyboard-reachable action.
+    // Enter proves the found engine's Add is a keyboard-reachable action.
     await kiro.focus();
     await kiro.press('Enter');
 
-    // CI-R8: the choice confirms before writing anything, in place.
-    await expect(page).toHaveURL(/\/customize\/engines\/new$/);
-    const setup = page.getByRole('region', { name: 'Engine setup' });
-    await expect(
-      setup.getByRole('heading', { name: 'Connect Kiro CLI' }),
-    ).toBeVisible();
-    await setup.getByRole('button', { name: 'Connect Kiro CLI' }).click();
-
-    await expect(setup.getByRole('status')).toContainText('Ready');
-    await setup.getByRole('button', { name: 'Done' }).click();
+    // One click adds it, and the engine's own page opens.
     await expect(page).toHaveURL(/\/customize\/engines\/kiro$/);
-    await expect(setup).toBeHidden();
   });
 
   test('custom setup checks in the same pane and failures stay repairable', async ({
@@ -1184,15 +1173,10 @@ test.describe('Connections CRUD', () => {
       await add.click();
       await expect(page).toHaveURL(/\/customize\/engines\/new$/);
 
-      const kiroRow = page
-        .locator('.engine-catalog__row')
-        .filter({ hasText: 'Kiro CLI' });
-      const kiro = kiroRow.getByRole('button', { name: 'Connect Kiro CLI' });
-      const customRow = page
-        .locator('.engine-catalog__row')
-        .filter({ hasText: 'Custom engine' });
-      const custom = customRow.getByRole('button', {
-        name: 'Set up custom engine',
+      const kiro = page.getByRole('button', { name: 'Add Kiro CLI' });
+      const custom = page.getByRole('button', {
+        name: 'Custom engine',
+        exact: true,
       });
       for (const control of [kiro, custom]) {
         expect(
@@ -1226,10 +1210,10 @@ test.describe('Connections CRUD', () => {
           .toBeGreaterThanOrEqual(4.5);
       }
 
-      await kiro.click();
+      await custom.click();
       await expect(page).toHaveURL(/\/customize\/engines\/new$/);
       const setup = page.getByRole('region', { name: 'Engine setup' });
-      const connect = setup.getByRole('button', { name: 'Connect Kiro CLI' });
+      const connect = setup.getByRole('button', { name: 'Check engine' });
       await expect(connect).toBeVisible();
       expect((await connect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
         MIN_TOUCH_TARGET_PX,
@@ -1296,19 +1280,17 @@ test.describe('Connections CRUD', () => {
       .getByRole('button', { name: 'Add engine', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/engines\/new$/);
-    const claudeRow = page.locator('.engine-catalog__row').filter({
-      has: page.locator('.engine-catalog__name', {
-        hasText: 'Claude Code',
-      }),
-    });
-    await expect(claudeRow).toBeVisible();
-    // #592 slice 2: the bespoke Detected/Available chip retired in favor of
-    // the same ProviderReadiness vocabulary the rest of Connections uses —
-    // `setup.state: 'available', detected: false` reads "Setup required"
-    // everywhere else on Connections, not a bespoke "Available".
-    await expect(claudeRow.locator('.plugins__cap')).toHaveText(
-      'Setup required',
-    );
+    // An engine that is not on this computer is one to install, not a
+    // one-click add: it sits under "Install one" and opens its own setup.
+    const install = page
+      .getByRole('heading', { name: /^Install one/ })
+      .locator('xpath=ancestor::section[1]');
+    await expect(
+      install.getByRole('button', { name: 'Claude Code', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Add Claude Code' }),
+    ).toHaveCount(0);
   });
 
   test('model-only first run does not invent an engine connection', async ({
@@ -1513,9 +1495,14 @@ test.describe('Connections CRUD', () => {
     await page
       .getByRole('button', { name: 'Check connection', exact: true })
       .click();
+    // The check sends one short message, so it asks first.
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Check', exact: true })
+      .click();
     expect((await smoke).postDataJSON()).toEqual({ confirmed: true });
     await expect(
-      page.getByText('Connected — your engine answered successfully.'),
+      page.getByText('Connected. Codex Runtime Updated answered.'),
     ).toBeVisible();
   });
 

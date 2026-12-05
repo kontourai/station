@@ -11,12 +11,15 @@ import {
 import { selectChatReadyAgents } from '../../components/agent-selection-policy';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
+import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
 import {
   deriveConnectionHealth,
   engineHealthInput,
 } from '../connections-hub/connection-health';
 import { addedEngines, everyAddedEngineOff } from '../engines/added-engines';
+import { describeEngine } from '../engines/engine-rows';
+import type { ProviderConnection } from '../provider-settings/types';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -63,12 +66,22 @@ function useEngineStates(): {
   stationReady: boolean;
 } | null {
   const { data } = useEngineConnectionsQuery();
+  const providers = useModelConnectionsQuery();
   const agents = useAgents();
   const managedStateFor = useManagedEngineStateFor();
   if (!data) return null;
-  // Station's own engine, by the same decision the ready banner makes: an
-  // Agent that can start a chat now.
-  const station = agents.filter((agent) => agent.slug === STATION_AGENT_ID);
+  // Station's own engine: an Agent that can start a chat now, and, once the
+  // engine has a connection, the rule the Engines list places it by (its own
+  // health is ready and at least one provider passed its check), so the card
+  // and the list never disagree about whether it can run.
+  const station = data.find(
+    (engine) => connectionEngineId(engine) === 'station',
+  );
+  const stationAgentReady =
+    selectChatReadyAgents({
+      agents: agents.filter((agent) => agent.slug === STATION_AGENT_ID),
+      agentConnections: data as ConnectionConfig[],
+    }).length > 0;
   const states = {
     signedIn: [] as string[],
     ready: [] as string[],
@@ -76,10 +89,13 @@ function useEngineStates(): {
     off: [] as string[],
     added: 0,
     stationReady:
-      selectChatReadyAgents({
-        agents: station,
-        agentConnections: data as ConnectionConfig[],
-      }).length > 0,
+      stationAgentReady &&
+      (station === undefined ||
+        describeEngine(
+          station,
+          (providers.data ?? []) as ProviderConnection[],
+          managedStateFor(station)?.disallowed === true,
+        ).group === 'running'),
   };
   // Station's own engine is counted by `stationReady`, not as one the person
   // added or turned off.

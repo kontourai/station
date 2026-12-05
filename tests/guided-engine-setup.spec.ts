@@ -164,24 +164,24 @@ for (const width of [390, 1440]) {
         .click();
       await expect(page).toHaveURL(/\/customize\/engines\/new$/);
       await expect(
-        page.getByRole('heading', { name: 'Choose an engine' }),
+        page.getByRole('searchbox', { name: 'Find an engine' }),
       ).toBeVisible();
       await expect(
         page.getByRole('button', {
-          name: 'Set up Google Antigravity',
+          name: 'Google Antigravity',
           exact: true,
         }),
       ).toBeVisible();
       await page.getByRole('searchbox', { name: 'Find an engine' }).fill('agy');
       await expect(
         page.getByRole('button', {
-          name: 'Set up Google Antigravity',
+          name: 'Google Antigravity',
           exact: true,
         }),
       ).toBeVisible();
       await capture('chooser');
       await page
-        .getByRole('button', { name: 'Set up Google Antigravity', exact: true })
+        .getByRole('button', { name: 'Google Antigravity', exact: true })
         .click();
       await expect(
         page.getByRole('heading', { name: 'Connect Google Antigravity' }),

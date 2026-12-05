@@ -210,6 +210,7 @@ vi.mock('../components/project-sidebar/SidebarAccountControl', () => ({
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
 import { CustomizeNav } from '../views/customize/CustomizeNav';
+import { describeEngine } from '../views/engines/engine-rows';
 
 /** The quiet sidebar's Customize row, real, beside the page. */
 function QuietFooter() {
@@ -281,6 +282,21 @@ function engine(
 }
 
 /** A model connection whose last check the provider refused. */
+/** A provider whose last check passed: Station's own engine can run through it. */
+function passedProvider() {
+  const refused = refusedProvider();
+  return {
+    ...refused,
+    id: 'ollama-1',
+    type: 'ollama',
+    name: 'Ollama',
+    readinessEvidence: {
+      ...refused.readinessEvidence,
+      check: { status: 'passed', checkedAt: CHECKED },
+    },
+  };
+}
+
 function refusedProvider() {
   return {
     id: 'zai-1',
@@ -1146,12 +1162,42 @@ describe('every engine turned off', () => {
         execution: { agentConnectionId: engineConnectionId('station') },
       },
     ];
+    // Station's own engine can run when a provider passed its check.
+    state.models = [passedProvider()];
     render(<CustomizeLanding />);
     expect(
       screen.getByText('Every engine is off · Station ready'),
     ).toBeTruthy();
     expect(screen.queryByText(/Station ready · Station ready/)).toBeNull();
     expect(screen.queryByText(/Station ready ·.*Station ready/)).toBeNull();
+  });
+
+  // The Engines list puts Station's own engine under "What can run now" only
+  // when a provider passed its check. The card reads the same rule, so a
+  // provider that exists but failed does not read as Station ready here while
+  // the list says it needs a provider.
+  test('the Engines card does not say Station ready when every provider failed its check, as the list does not', () => {
+    const station = engine('station', 'Station', {
+      type: 'station-agent',
+      config: { engineId: 'station' },
+    });
+    state.engines = [off('claude', 'Claude Code'), station];
+    state.agents = [
+      engineAgent('claude', 'Claude Code'),
+      {
+        slug: agentId('station'),
+        name: 'Station Assistant',
+        available: true,
+        engineId: engineId('station'),
+        execution: { agentConnectionId: engineConnectionId('station') },
+      },
+    ];
+    state.models = [refusedProvider()];
+    render(<CustomizeLanding />);
+    expect(screen.queryByText(/Station ready/)).toBeNull();
+    expect(
+      describeEngine(station as never, state.models as never, false).group,
+    ).toBe('attention');
   });
 
   test('an engine that is on but not signed in keeps the sign-in words', () => {
