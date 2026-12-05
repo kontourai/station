@@ -274,9 +274,9 @@
       "infinite-animation": 1
     },
     "src-ui/src/components/notifications/NotificationContainer.css": {
-      "radius-literal": 4,
+      "radius-literal": 3,
       "shadow-literal": 3,
-      "font-size-literal": 3,
+      "font-size-literal": 2,
       "heavy-weight": 1
     },
     "src-ui/src/components/notifications/PersonMentionsSection.css": {
@@ -455,9 +455,9 @@
       "heavy-weight": 2
     },
     "src-ui/src/views/ScheduleView.css": {
-      "font-size-literal": 13,
-      "radius-literal": 8,
-      "shadow-literal": 3
+      "font-size-literal": 12,
+      "radius-literal": 6,
+      "shadow-literal": 2
     },
     "src-ui/src/views/SessionsView.css": {
       "font-size-literal": 6,

@@ -147,10 +147,11 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border-primary);
-  border-radius: 0.625rem;
-  background: var(--bg-secondary);
+  padding: var(--k-space-1);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  /* The segmented recipe (components/Segmented.css): a sunken track. */
+  background: var(--st-sunken);
   margin: 0;
   min-width: 0;
 }
@@ -158,10 +159,10 @@
 .schedule-mode-editor__tab {
   min-height: 38px;
   border: 0;
-  border-radius: 0.4375rem;
+  border-radius: var(--st-radius-control);
   background: transparent;
-  color: var(--text-secondary);
-  font: 600 0.8rem var(--font-sans);
+  color: var(--st-text-muted);
+  font: var(--st-w-medium) var(--st-body) var(--font-sans);
   cursor: pointer;
   transition:
     color var(--motion-fast) var(--ease-standard),
@@ -170,15 +171,14 @@
 }
 
 .schedule-mode-editor__tab:hover {
-  color: var(--text-primary);
-  background: var(--bg-tertiary);
+  color: var(--st-text);
 }
 
+/* The chosen mode is the surface thumb, never an accent fill. */
 .schedule-mode-editor__tab[aria-pressed="true"] {
-  color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-primary));
-  box-shadow: 0 0 0 1px
-    color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  color: var(--st-text);
+  background: var(--st-surface);
+  box-shadow: var(--st-elev-1);
 }
 
 .schedule-mode-editor__tab:focus-visible,
