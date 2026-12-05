@@ -75,6 +75,17 @@ beforeAll(async () => {
     if (c.req.path === '/.well-known/station/v1')
       return c.json({ environmentId: 'environment-current' });
     if (c.req.path === '/agents/inbox-test/conversations') {
+      if (c.req.query('source') === 'runtime') {
+        const data =
+          c.req.query('cursor') === 'older'
+            ? { items: [{ id: 'kept' }], hasMore: false }
+            : {
+                items: [{ id: 'finished' }],
+                hasMore: true,
+                nextCursor: 'older',
+              };
+        return c.json({ success: true, data });
+      }
       return c.json({
         success: true,
         data: { items: [{ id: 'kept' }, { id: 'finished' }], hasMore: true },
@@ -486,6 +497,31 @@ describe('the authority table routes are the routes the tools call', () => {
           notice: expect.stringContaining('listing is incomplete'),
         });
       }
+
+      const filters = {
+        agent: 'inbox-test',
+        inboxState: 'open',
+        source: 'runtime',
+      };
+      const first = await request(4, 'tools/call', {
+        name: 'list_conversations',
+        arguments: filters,
+      });
+      expect(JSON.parse(first.result.content[0].text)).toEqual({
+        success: true,
+        data: [],
+        hasMore: true,
+        nextCursor: 'older',
+      });
+      const second = await request(5, 'tools/call', {
+        name: 'list_conversations',
+        arguments: { ...filters, cursor: 'older' },
+      });
+      expect(JSON.parse(second.result.content[0].text)).toEqual({
+        success: true,
+        data: [{ id: 'kept' }],
+        hasMore: false,
+      });
     } finally {
       await instance.close();
     }
