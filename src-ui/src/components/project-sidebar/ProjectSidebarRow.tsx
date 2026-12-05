@@ -451,7 +451,9 @@ function ProjectSidebarViews({
     <LazyBoundary
       load={loadProjectLayoutChips}
       componentProps={{ projectName, chips }}
-      pending={<SkeletonList count={2} withIcon={false} label="Loading views" />}
+      pending={
+        <SkeletonList count={2} withIcon={false} label="Loading views" />
+      }
       shareAcrossMounts
     />
   );

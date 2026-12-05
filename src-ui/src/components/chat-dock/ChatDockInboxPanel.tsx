@@ -5,6 +5,7 @@ import {
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
@@ -12,7 +13,13 @@ import { MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
-import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
+import {
+  Empty,
+  ErrorState,
+  FilteredEmpty,
+  HeldReadNote,
+  SkeletonList,
+} from '../state';
 import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import {
   type CollapsibleInboxSectionId,
@@ -53,6 +60,8 @@ export interface ChatDockInboxPanelProps {
     pending: boolean;
     updating: boolean;
     refresh?: ListRefresh;
+    /** When the held list last answered (`dataUpdatedAt`), for "From 4:52 PM". */
+    heldSince?: number;
   };
   /**
    * station#3309: mounted only to play its exit. The panel is still on screen,
@@ -160,6 +169,9 @@ function ChatDockInboxPanelImpl({
   };
 
   const hasAnyItems = controller.hasVisibleItems;
+  // Offline, an empty list is not "Nothing here yet": it is the last one this
+  // browser saw, and the held-read note above already says so.
+  const online = useOnline();
 
   return (
     <aside
@@ -195,30 +207,30 @@ function ChatDockInboxPanelImpl({
         )}
       </div>
       <div className="chat-dock-inbox__scroll">
-        {sync && (sync.failed || sync.refresh?.recovering) && (
+        {sync && (sync.failed || sync.refresh?.recovering) ? (
           <ErrorState
             variant="compact"
             title="Couldn’t refresh the chats."
             description={
               hasAnyItems ? 'Showing the last known list.' : undefined
             }
-            action={
-              sync.refresh && (
-                <Button
-                  variant="secondary"
-                  disabled={sync.refresh.phase === 'refreshing'}
-                  onClick={() => sync.refresh?.run(true)}
-                >
-                  {sync.refresh.recovering ? 'Retrying…' : 'Retry'}
-                </Button>
-              )
+            onRetry={sync.refresh && (() => sync.refresh?.run(true))}
+            retrying={
+              sync.refresh?.phase === 'refreshing' ||
+              Boolean(sync.refresh?.recovering)
             }
           />
+        ) : (
+          sync && (
+            // Offline with nothing wrong yet: the list is the one this browser
+            // last saw, and the note says so ("Offline · from 4:52 PM").
+            <HeldReadNote since={sync.heldSince ?? 0} />
+          )
         )}
         <ReadStatusNote items={items} />
-        {!hasAnyItems && sync?.pending && !sync.failed ? (
+        {!hasAnyItems && sync?.pending && !sync.failed && online ? (
           <SkeletonList count={3} label="Loading chats and tasks" />
-        ) : !hasAnyItems && sync?.failed ? null : !hasAnyItems &&
+        ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
           query.trim() ? (
           <FilteredEmpty
             query={query}

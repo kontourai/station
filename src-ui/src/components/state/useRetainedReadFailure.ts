@@ -77,7 +77,8 @@ export function useRetainedReadFailure(
       error,
       retrying,
       held,
-      retryable: failure.recovery !== 'reconnect' && failure.retryable !== false,
+      retryable:
+        failure.recovery !== 'reconnect' && failure.retryable !== false,
       detail: failure.unexplained ? undefined : failure.body,
     };
   };

@@ -1,20 +1,19 @@
 // Deep-imported from `/client` on purpose: this boundary is on the eager
 // entry path, and the SDK's root barrel pulls its whole React surface with it.
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { onlineManager } from '@tanstack/react-query';
 import {
   Component,
   type ErrorInfo,
   type ReactNode,
   Suspense,
   useEffect,
-  useSyncExternalStore,
 } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { ErrorState } from '../components/state';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
+import { useOnline } from '../hooks/useOnline';
 import { type LocaleContextValue, useLocale } from '../i18n/LocaleContext';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
@@ -70,14 +69,6 @@ interface RouteErrorBoundaryState {
   error: unknown;
 }
 
-const subscribeOnline = (listener: () => void) =>
-  onlineManager.subscribe(listener);
-// React Query's manager starts online and follows the browser's events;
-// `navigator.onLine` also covers a page that loaded while offline.
-const browserOnline = () =>
-  onlineManager.isOnline() &&
-  (typeof navigator === 'undefined' || navigator.onLine !== false);
-
 /**
  * A view whose code did not download. Reloading fetches the current build,
  * but a reload while offline replaces the whole workspace with the offline
@@ -88,11 +79,7 @@ function RouteChunkFailure({
 }: {
   message: LocaleContextValue['message'];
 }) {
-  const online = useSyncExternalStore(
-    subscribeOnline,
-    browserOnline,
-    () => true,
-  );
+  const online = useOnline();
   if (!online)
     return (
       <ErrorState
@@ -253,11 +240,7 @@ function RouteViewPending({
 }) {
   const { message } = useLocale();
   const pending = useDegradedQueryState({ isPending: true });
-  const online = useSyncExternalStore(
-    subscribeOnline,
-    browserOnline,
-    () => true,
-  );
+  const online = useOnline();
   useEffect(() => {
     if (!surfaceId) return;
     routeTransitionStore.setPending(surfaceId);

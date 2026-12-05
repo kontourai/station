@@ -1185,6 +1185,52 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     });
   });
 
+  describe('offline', () => {
+    const goOffline = () =>
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    afterEach(() => vi.restoreAllMocks());
+
+    it('an empty list says it is offline and from when, not that it is empty', () => {
+      goOffline();
+      renderPanel({
+        items: [],
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+        },
+      });
+      expect(screen.getByRole('status').textContent).toContain(
+        'Offline · from 4:52',
+      );
+      expect(document.querySelector('.empty')).toBeNull();
+    });
+
+    it('a list that has rows keeps them and marks them offline', () => {
+      goOffline();
+      renderPanel({
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+        },
+      });
+      expect(screen.getByText(/^Offline · from 4:52/)).toBeTruthy();
+      expect(screen.getByText('active title')).toBeTruthy();
+    });
+
+    it('online, an empty list that answered is still an empty state', () => {
+      renderPanel({
+        items: [],
+        sync: { failed: false, pending: false, updating: false },
+      });
+      expect(document.querySelector('.empty')).not.toBeNull();
+      expect(screen.queryByText(/Offline/)).toBeNull();
+    });
+  });
+
   describe('toolbar and footer', () => {
     it('search, scope and New chat share one toolbar line, with no Inbox ⋯ menu', () => {
       renderPanel({ onNewChat: vi.fn() });

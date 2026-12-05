@@ -569,11 +569,7 @@ export function ProjectSidebarBoards({
         </Button>
       )}
       {isPending && !failure && (
-        <SkeletonList
-          count={2}
-          iconOnly={collapsed}
-          label="Loading apps"
-        />
+        <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
       )}
       {failure && visibleRows.length === 0 && (
         <ReadFailure
@@ -582,11 +578,14 @@ export function ProjectSidebarBoards({
           onRetry={() => void refetch()}
         />
       )}
-      {!collapsed && Array.isArray(boards) && !failure && visibleRows.length === 0 && (
-        <p className="sidebar__boards-description">
-          Apps you add get their own screen here.
-        </p>
-      )}
+      {!collapsed &&
+        Array.isArray(boards) &&
+        !failure &&
+        visibleRows.length === 0 && (
+          <p className="sidebar__boards-description">
+            Apps you add get their own screen here.
+          </p>
+        )}
       {visibleRows.map((board) => {
         const path = boardPath(board.slug);
         const isActive = activePath === path;

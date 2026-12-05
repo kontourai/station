@@ -8,6 +8,7 @@ import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
+import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { workStatus } from '../../views/home/work-status';
@@ -20,7 +21,13 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
+import {
+  Empty,
+  ErrorState,
+  FilteredEmpty,
+  HeldReadNote,
+  SkeletonList,
+} from '../state';
 import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
 import { MobileInboxSelection } from './MobileInboxSelection';
@@ -60,6 +67,7 @@ function MobileInboxPanelImpl({
   projectIconBySlug,
   pending = false,
   loadError = false,
+  heldSince,
   updating,
   refresh,
 }: {
@@ -102,12 +110,16 @@ function MobileInboxPanelImpl({
   /** True until every read contributing rows has settled. */
   pending?: boolean;
   loadError?: boolean;
+  /** When the held list last answered, for "From 4:52 PM". */
+  heldSince?: number;
   updating?: boolean;
   refresh?: ListRefresh;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const showLoadError = loadError || refresh?.recovering;
+  // Offline, an empty list is the last one this browser saw, not "No chats yet".
+  const online = useOnline();
   const [statusFilter, setStatusFilter] =
     useState<InboxStatusFilter>('All statuses');
   const [selected, setSelected] = useState<Set<string> | null>(null);
@@ -397,19 +409,14 @@ function MobileInboxPanelImpl({
           {showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
-              title="Unable to load chats and tasks"
-              action={
-                refresh && (
-                  <Button
-                    disabled={refresh.phase === 'refreshing'}
-                    onClick={() => void refresh.run(true)}
-                  >
-                    {refresh.recovering ? 'Retrying…' : 'Retry'}
-                  </Button>
-                )
+              title="Couldn't load chats"
+              onRetry={refresh && (() => void refresh.run(true))}
+              retrying={
+                refresh?.phase === 'refreshing' || Boolean(refresh?.recovering)
               }
             />
-          ) : pending && !hasVisibleItems ? (
+          ) : !online && !hasVisibleItems ? null : pending &&
+            !hasVisibleItems ? (
             <div
               role="status"
               aria-busy="true"
@@ -440,20 +447,15 @@ function MobileInboxPanelImpl({
               }
             />
           ) : null}
-          {showLoadError && hasVisibleItems && (
-            <ErrorState
-              variant="compact"
-              title="Showing last known results"
-              action={
-                refresh && (
-                  <Button
-                    disabled={refresh.phase === 'refreshing'}
-                    onClick={() => void refresh.run(true)}
-                  >
-                    {refresh.recovering ? 'Retrying…' : 'Retry'}
-                  </Button>
-                )
-              }
+          {(hasVisibleItems || !showLoadError) && (
+            // The rows stay; this says how old they are, and "Offline" while
+            // the connection is down. With no rows, a failure is the error
+            // row above, so only the offline form shows here.
+            <HeldReadNote
+              since={heldSince ?? 0}
+              failed={hasVisibleItems && Boolean(showLoadError)}
+              retrying={refresh?.phase === 'refreshing'}
+              onRefresh={refresh && (() => void refresh.run(true))}
             />
           )}
           <ReadStatusNote items={tasks} />

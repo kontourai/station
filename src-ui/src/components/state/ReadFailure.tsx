@@ -1,5 +1,4 @@
-import { onlineManager } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useOnline } from '../../hooks/useOnline';
 import { messageTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { ErrorState } from './ErrorState';
@@ -40,12 +39,6 @@ export function ReadFailure({
   );
 }
 
-const subscribeOnline = (listener: () => void) =>
-  onlineManager.subscribe(listener);
-const isOnline = () =>
-  onlineManager.isOnline() &&
-  (typeof navigator === 'undefined' || navigator.onLine !== false);
-
 /**
  * Rows that are held from an earlier answer, one line under their list:
  * "From 4:52 PM · Refresh", or "Offline · from 4:52 PM" while the connection
@@ -67,7 +60,7 @@ export function HeldReadNote({
   onRefresh?: () => void;
   className?: string;
 }) {
-  const online = useSyncExternalStore(subscribeOnline, isOnline, () => true);
+  const online = useOnline();
   const time = since > 0 ? messageTime(since, Date.now()) : '';
   if (online && !failed) return null;
   const text = !online

@@ -464,9 +464,13 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     projectsRead.errorUpdatedAt = 1;
     renderSidebar(<ProjectSidebar />);
 
-    const row = screen.getByText("Couldn't load projects").closest('[role="alert"]');
+    const row = screen
+      .getByText("Couldn't load projects")
+      .closest('[role="alert"]');
     expect(row).not.toBeNull();
-    fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(
+      within(row as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
     expect(projectsRead.refetch).toHaveBeenCalledOnce();
   });
 
@@ -481,7 +485,9 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
 
     expect(screen.getByText('Acme web')).toBeTruthy();
     expect(screen.queryByText("Couldn't load projects")).toBeNull();
-    const note = screen.getByText(/^From 4:52/).closest('[role="status"]') as HTMLElement;
+    const note = screen
+      .getByText(/^From 4:52/)
+      .closest('[role="status"]') as HTMLElement;
     expect(note.textContent).toContain('From 4:52');
     fireEvent.click(within(note).getByRole('button', { name: 'Refresh' }));
     expect(projectsRead.refetch).toHaveBeenCalledOnce();

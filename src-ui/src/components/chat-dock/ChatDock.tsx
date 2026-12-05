@@ -915,14 +915,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inventory.isFetching ||
     durableTasks.isFetching ||
     remoteInboxSessions.isFetching;
+  // The newest answer any of the lists gave: what "From 4:52 PM" says when a
+  // later refresh fails and the rows are the ones already held.
+  const inboxHeldSince = Math.max(
+    inventory.dataUpdatedAt ?? 0,
+    durableTasks.dataUpdatedAt ?? 0,
+  );
   const inboxSync = useMemo(
     () => ({
       failed: taskItemsFailed,
       pending: taskItemsPending,
       updating: inboxUpdating,
       refresh: requestAuthority ? inboxRefresh : undefined,
+      heldSince: inboxHeldSince,
     }),
     [
+      inboxHeldSince,
       taskItemsFailed,
       taskItemsPending,
       inboxUpdating,
@@ -4948,6 +4956,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             authority: requestAuthority,
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
+                            heldSince: inboxHeldSince,
                             updating: inboxUpdating,
                             refresh: inboxSync.refresh,
                             agents,

@@ -44,6 +44,7 @@ import {
 } from '../../views/project-page/project-live-work-model';
 import { useProjectOverviewPreview } from '../../views/project-page/projectOverviewPreview';
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
+import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -53,7 +54,6 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
-import { Button } from '../Button';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
@@ -558,14 +558,16 @@ function ProjectSidebarImpl() {
                 />
               );
             })}
-            {projectsFailure?.held && projects.length > 0 && !effectiveCollapsed && (
-              <HeldReadNote
-                since={projectsRead.dataUpdatedAt}
-                failed
-                retrying={projectsFailure.retrying}
-                onRefresh={() => void projectsRead.refetch()}
-              />
-            )}
+            {projectsFailure?.held &&
+              projects.length > 0 &&
+              !effectiveCollapsed && (
+                <HeldReadNote
+                  since={projectsRead.dataUpdatedAt}
+                  failed
+                  retrying={projectsFailure.retrying}
+                  onRefresh={() => void projectsRead.refetch()}
+                />
+              )}
             {archivedCount > 0 && !effectiveCollapsed && (
               <DisclosureToggle
                 className="sidebar__archived-toggle"
