@@ -30,6 +30,7 @@ import {
 import { HostAction } from '../host-action/HostAction';
 import { WarningGlyph } from '../icons/Glyph';
 import { PageCallout } from '../PageCallout';
+import { InlineCodeText } from './InlineCodeText';
 import './ConnectionReadinessNotice.css';
 
 interface ConnectionReadinessNoticeProps {
@@ -91,7 +92,9 @@ export function ConnectionReadinessNotice({
           {steps.length > 0 && (
             <ol className="provider-detail__notice-steps">
               {steps.map((step) => (
-                <li key={step}>{step}</li>
+                <li key={step}>
+                  <InlineCodeText text={step} />
+                </li>
               ))}
             </ol>
           )}
