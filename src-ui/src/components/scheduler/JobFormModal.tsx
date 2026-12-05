@@ -573,7 +573,6 @@ export function JobFormModal({
   if (hidden) return null;
   return (
     <Dialog
-      eyebrow="Automations"
       title={isEdit ? `Edit: ${jobLabel(job)}` : 'New automation'}
       closeLabel="Close automation editor"
       onClose={onClose}

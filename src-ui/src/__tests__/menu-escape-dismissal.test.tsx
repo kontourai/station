@@ -69,16 +69,28 @@ describe('Escape dismissal', () => {
 
   test('with two menus open Escape closes only the newest, then the next press the older', () => {
     const closeOuter = vi.fn();
-    const closeInner = vi.fn();
-    render(
-      <>
-        <Menu label="Outer" onClose={closeOuter} />
-        <Menu label="Inner" onClose={closeInner} />
-      </>,
-    );
+    function Stack() {
+      const [innerOpen, setInnerOpen] = useState(true);
+      return (
+        <>
+          <Menu label="Outer" onClose={closeOuter} />
+          {innerOpen ? (
+            <Menu label="Inner" onClose={() => setInnerOpen(false)} />
+          ) : null}
+        </>
+      );
+    }
+    render(<Stack />);
+    // Opening the inner menu moved focus out of the outer one; that is the
+    // focusout path, not Escape.
+    closeOuter.mockClear();
+
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(closeInner).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('Inner')).toBeNull();
     expect(closeOuter).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(closeOuter).toHaveBeenCalledTimes(1);
   });
 
   test('a key something nearer already handled does not close the menu', () => {

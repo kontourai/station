@@ -108,7 +108,6 @@ function Library({
       <Dialog
         open={!busy}
         title="Apps"
-        eyebrow="YOUR WORKSPACE"
         closeLabel="Close Apps"
         subtitle="Your personal Boards and plugin layouts, ready to open."
         size="lg"

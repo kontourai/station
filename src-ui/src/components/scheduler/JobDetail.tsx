@@ -443,7 +443,7 @@ export function JobDetail({
         // gets all three, plus the one dialog chrome (SHELL-02).
         <Dialog
           eyebrow="Automations"
-          title={`${thisJob ? jobLabel(thisJob) : name} — Run Output`}
+          title={`${thisJob ? jobLabel(thisJob) : name} — Run output`}
           closeLabel="Close run output"
           onClose={() => setViewIdx(null)}
           size="lg"

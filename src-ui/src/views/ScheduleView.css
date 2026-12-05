@@ -112,7 +112,9 @@
 .schedule__field select {
   padding: 0.625rem 0.75rem;
   font-size: 0.85rem;
-  font-family: var(--font-mono);
+  /* Only the cron fields are monospace (their own rule below): a select value
+     and an instructions placeholder read in the body face. */
+  font-family: inherit;
   background: var(--bg-secondary);
   color: var(--text-primary);
   border: 1px solid var(--border-primary);

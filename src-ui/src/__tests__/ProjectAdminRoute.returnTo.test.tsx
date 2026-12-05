@@ -40,13 +40,13 @@ async function closeNewProject(onReturnToOutlet = vi.fn()) {
 
 describe('closing New project', () => {
   test('returns to the page it was opened from, with its query', async () => {
-    navigationStore.navigate('/schedule?view=runs');
+    navigationStore.navigate('/automations?view=runs');
     navigationStore.navigate('/projects/new');
     expect(window.location.pathname).toBe('/projects/new');
 
     const onReturnToOutlet = await closeNewProject();
 
-    expect(window.location.pathname).toBe('/schedule');
+    expect(window.location.pathname).toBe('/automations');
     expect(window.location.search).toBe('?view=runs');
     expect(onReturnToOutlet).not.toHaveBeenCalled();
   });
