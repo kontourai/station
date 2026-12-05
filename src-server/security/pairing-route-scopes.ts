@@ -146,6 +146,8 @@ export function isDeviceAccessManagementLeaf(request: {
   const path = request.path.split('?')[0] ?? request.path;
   return (
     (method === 'GET' && path === '/api/pairing/devices') ||
+    // Reading the allowed addresses only: changing them stays with the operator.
+    (method === 'GET' && path === '/api/pairing/allowed-addresses') ||
     (method === 'POST' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
         path,

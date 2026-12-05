@@ -1441,11 +1441,16 @@ export {
   useCustomAppearanceMutation,
 } from './query-domains/customAppearanceMutation';
 export {
+  type AllowedAddress,
+  type AllowedAddresses,
+  type AllowedAddressKind,
   confirmDevicePairingRequest,
   DevicePairingRequestActionError,
   denyDevicePairingRequest,
+  fetchAllowedAddresses,
   fetchPairedDevices,
   pairedDeviceQueries,
+  useAllowedAddressesQuery,
   useConfirmDevicePairingRequestMutation,
   useDenyDevicePairingRequestMutation,
   usePairedDevicesQuery,

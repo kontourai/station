@@ -1516,6 +1516,15 @@ Returns a query whose data is the current inbound paired-device registry from
 copy them into session or event records. An authorization or response failure
 is a query error, not an empty device list.
 
+#### `useAllowedAddressesQuery(apiBase?)`
+
+Returns the web addresses a Station accepts requests from, from
+`GET /api/pairing/allowed-addresses`: its own addresses and those set at
+start-up (`own`, `startup`), and the ones its operator added (`added`, with
+`addedAt`). `viewerCanChange` says whether the reader may add or remove one.
+A Station without the list, or one that refuses this reader, is a query
+error, not an empty list.
+
 `confirmDevicePairingRequest` throws `StationStepUpRequiredError` when the
 operator must complete a passkey review. Its transaction has an ID, review URL
 and expiry; a 202 response means approval is pending, not completed. The

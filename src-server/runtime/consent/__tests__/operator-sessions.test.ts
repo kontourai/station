@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH } from '@kontourai/station-contracts';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   parsePairingScope,
@@ -17,12 +18,14 @@ import { fetchPairedDevices } from '../../../../packages/sdk/src/query-domains/d
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenticator.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { AllowedAddressStore } from '../../../security/allowed-addresses.js';
 import * as outsideGuard from '../../../security/outside-agent-release-guard.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundRuntimeLocalOperator,
   isRuntimeRequestPrincipalCurrent,
 } from '../../../security/runtime-request-security.js';
+import { createStationOriginPolicy } from '../../../security/station-browser-origins.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
 import { DeploymentAuthenticationService } from '../../../services/identity/deployment-authentication-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../../services/identity/operator-passkey-enrollment.js';
@@ -42,7 +45,10 @@ import {
 import type { Logger } from '../../../utils/logger.js';
 import { installAccountBoundDeviceGate } from '../../bootstrap/account-bound-device-gate.js';
 import { configureRuntimeHttp } from '../../bootstrap/runtime-http.js';
-import { configureDevicePairingHostRoutes } from '../../routes/runtime-routes.js';
+import {
+  configureDevicePairingHostRoutes,
+  configureDevicePairingPublicRoutes,
+} from '../../routes/runtime-routes.js';
 import { createConsentApp } from '../consent-listener.js';
 
 const ORIGIN = 'https://station.example.test:8443';
@@ -55,6 +61,14 @@ afterEach(() => {
   for (const registry of registries.splice(0)) registry.close();
 });
 
+/** The Station's origin policy as production composes it: start-up origins, then the stored list. */
+function addressPolicy(store: AllowedAddressStore) {
+  return createStationOriginPolicy({
+    configured: [APP],
+    stored: () => store.origins(),
+  });
+}
+
 async function build(
   options: {
     origin?: string | null;
@@ -62,6 +76,8 @@ async function build(
     accountBound?: boolean;
     firstScope?: string;
     resolveOrigin?: () => string | null;
+    /** Mounts the allowed-address routes over this store. */
+    allowedAddresses?: AllowedAddressStore;
   } = {},
 ) {
   const home = makeTemp('station-operator-session-');
@@ -228,6 +244,9 @@ async function build(
       deploymentAuthentication: accountAuthentication,
       operatorSessions: options.hosted ? undefined : sessionService,
       allowedOrigins: [APP],
+      ...(options.allowedAddresses
+        ? { originPolicy: addressPolicy(options.allowedAddresses) }
+        : {}),
       verifyCredential: (credential, request) =>
         request
           ? security.authorizeCredential(credential, request)
@@ -250,6 +269,10 @@ async function build(
         security.resolveGrantedScope(credential),
     },
   });
+  if (options.allowedAddresses)
+    configureDevicePairingPublicRoutes(api as never, pairing, {
+      originPolicy: addressPolicy(options.allowedAddresses),
+    });
   installAccountBoundDeviceGate(api as never, {
     identifyDevice: (credential) => security.identifyDevice(credential),
     identifyIngress: () => null,
@@ -279,6 +302,17 @@ async function build(
     operatorPasskeys: options.hosted ? undefined : enrollment,
     operatorSessions: options.hosted ? undefined : sessionService,
     accountAuthentication,
+    ...(options.allowedAddresses
+      ? {
+          allowedAddresses: {
+            store: options.allowedAddresses,
+            fixed: () => ({
+              own: ['http://localhost:3141'],
+              startup: ['https://start-up.example.test'],
+            }),
+          },
+        }
+      : {}),
   });
   api.get('/api/operator/accounts', (c) =>
     c.json({
@@ -2942,4 +2976,207 @@ describe('S4 authority matrix for the independent host and Device paths', () => 
       expect(remove.status).toBe(authority === 'ui-bootstrap' ? 200 : 401);
     },
   );
+});
+
+describe('allowed addresses (first-release 2.5)', () => {
+  const NEW_APP = 'https://laptop.example.test';
+  const askForAccess = (h: StepUpHarness, origin: string) =>
+    h.api.request(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ deviceName: 'Laptop browser' }),
+    });
+  const asOperator = (path: string, body?: unknown, method = 'POST') =>
+    ({
+      path,
+      init: {
+        method,
+        headers: {
+          origin: APP,
+          'content-type': 'application/json',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      },
+    }) as const;
+  async function store() {
+    return new AllowedAddressStore({ securityDir: makeTemp('station-addr-') });
+  }
+  async function addThroughPasskey(
+    h: StepUpHarness,
+    signed: SignedOperator,
+    origin: string,
+  ) {
+    const transaction = await requestChange(
+      h,
+      signed,
+      'POST',
+      '/api/pairing/allowed-addresses',
+      { origin },
+    );
+    const review = await reviewChange(h, signed, transaction.id);
+    expect(review.html).toContain(origin);
+    return commitChange(h, signed, transaction.id, review);
+  }
+
+  test('an address not on the list is refused, added with a passkey, then accepted, and removing it refuses it again', async () => {
+    const addresses = await store();
+    const h = await build({ allowedAddresses: addresses });
+    const signed = await h.signIn();
+
+    const refused = await askForAccess(h, NEW_APP);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({
+      error: { code: 'origin_forbidden' },
+    });
+
+    const committed = await addThroughPasskey(h, signed, NEW_APP);
+    expect(committed.status).toBe(200);
+    expect(addresses.origins()).toEqual([NEW_APP]);
+
+    const accepted = await askForAccess(h, NEW_APP);
+    expect(accepted.status).toBe(202);
+    expect(await accepted.json()).toMatchObject({
+      deviceName: 'Laptop browser',
+    });
+
+    const removed = await h.api.request(
+      '/api/pairing/allowed-addresses/remove',
+      {
+        method: 'POST',
+        headers: {
+          cookie: signed.cookie,
+          origin: APP,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ origin: NEW_APP }),
+      },
+    );
+    expect(removed.status).toBe(200);
+    expect(addresses.origins()).toEqual([]);
+    expect((await askForAccess(h, NEW_APP)).status).toBe(403);
+  });
+
+  test('an operator session adds nothing until the passkey confirms', async () => {
+    const addresses = await store();
+    const h = await build({ allowedAddresses: addresses });
+    const signed = await h.signIn();
+    await requestChange(h, signed, 'POST', '/api/pairing/allowed-addresses', {
+      origin: NEW_APP,
+    });
+    expect(addresses.origins()).toEqual([]);
+    expect((await askForAccess(h, NEW_APP)).status).toBe(403);
+  });
+
+  test('the host operator credential adds an address directly and the list reports where each came from', async () => {
+    const addresses = await store();
+    const h = await build({ allowedAddresses: addresses });
+    const auth = { authorization: `Bearer ${h.operator.credential}` };
+    const added = await h.api.request('/api/pairing/allowed-addresses', {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ origin: `${NEW_APP}/` }),
+    });
+    expect(added.status).toBe(201);
+    const listed = await h.api.request('/api/pairing/allowed-addresses', {
+      headers: auth,
+    });
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toEqual({
+      addresses: [
+        { origin: 'http://localhost:3141', kind: 'own' },
+        { origin: 'https://start-up.example.test', kind: 'startup' },
+        { origin: NEW_APP, kind: 'added', addedAt: expect.any(Number) },
+      ],
+      limit: 32,
+      viewerCanChange: true,
+    });
+  });
+
+  test.each([
+    ['a path', 'https://laptop.example.test/app'],
+    ['a query', 'https://laptop.example.test/?x=1'],
+    ['credentials', 'https://user:pw@laptop.example.test'],
+    ['a wildcard', 'https://*.example.test'],
+    ['another scheme', 'ftp://laptop.example.test'],
+    ['plain text', 'laptop'],
+  ])('refuses an address with %s', async (_name, origin) => {
+    const addresses = await store();
+    const h = await build({ allowedAddresses: addresses });
+    const response = await h.api.request('/api/pairing/allowed-addresses', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${h.operator.credential}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ origin }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_address' });
+    expect(addresses.origins()).toEqual([]);
+  });
+
+  test('an address already fixed is a duplicate and cannot be removed', async () => {
+    const addresses = await store();
+    const h = await build({ allowedAddresses: addresses });
+    const call = (path: string) =>
+      h.api.request(path, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${h.operator.credential}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ origin: 'https://start-up.example.test' }),
+      });
+    expect((await call('/api/pairing/allowed-addresses')).status).toBe(409);
+    const removal = await call('/api/pairing/allowed-addresses/remove');
+    expect(removal.status).toBe(409);
+    expect(await removal.json()).toEqual({ error: 'address_fixed' });
+  });
+
+  test('a device with device administration may read the list but not change it', async () => {
+    const addresses = await store();
+    const h = await build({ allowedAddresses: addresses });
+    const admin = h.pair('Device administrator');
+    h.pairing.setDeviceScope(
+      admin.device.id,
+      ['orchestration:read', 'access:devices'],
+      { kind: 'presented-credential' },
+    );
+    const headers = {
+      cookie: `__Host-station-device=${admin.credential}`,
+      origin: APP,
+      'content-type': 'application/json',
+    };
+    const read = await h.api.request('/api/pairing/allowed-addresses', {
+      headers,
+    });
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ viewerCanChange: false });
+    for (const request of [
+      asOperator('/api/pairing/allowed-addresses', { origin: NEW_APP }),
+      asOperator('/api/pairing/allowed-addresses/remove', { origin: NEW_APP }),
+    ])
+      expect(
+        (
+          await h.api.request(request.path, {
+            ...request.init,
+            headers: { ...request.init.headers, ...headers },
+          })
+        ).status,
+      ).toBeGreaterThanOrEqual(401);
+    expect(addresses.origins()).toEqual([]);
+  });
+
+  test('a stored list survives a restart and an unreadable file admits nobody', async () => {
+    const dir = makeTemp('station-addr-');
+    const first = new AllowedAddressStore({ securityDir: dir });
+    first.add(NEW_APP, 1_700_000_000_000);
+    expect(new AllowedAddressStore({ securityDir: dir }).list()).toEqual([
+      { origin: NEW_APP, addedAt: 1_700_000_000_000 },
+    ]);
+    writeFileSync(join(dir, 'allowed-addresses.json'), '{not json', {
+      mode: 0o600,
+    });
+    expect(new AllowedAddressStore({ securityDir: dir }).origins()).toEqual([]);
+  });
 });

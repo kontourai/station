@@ -46,6 +46,41 @@ export function resolveStationBrowserOrigins(input: {
 }
 
 /**
+ * The origins the Station page lists as fixed: this Station's own addresses
+ * (its loopback origins and the specific host it is bound to) and the ones its
+ * start-up configuration names. A person can see them but not remove them
+ * there; the packaged shells' origins are not addresses a person types, so
+ * they are not listed.
+ */
+export function describeFixedStationOrigins(input: {
+  port: number;
+  host?: string;
+  allowedOriginsEnv?: string;
+}): { own: string[]; startup: string[] } {
+  const all = resolveStationBrowserOrigins(input);
+  const shells = new Set<string>(STATION_NATIVE_SHELL_ORIGINS);
+  const fromStartup = new Set(
+    (input.allowedOriginsEnv ?? process.env.ALLOWED_ORIGINS ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
+  const bare = resolveStationBrowserOrigins({
+    port: input.port,
+    host: input.host,
+    allowedOriginsEnv: '',
+  });
+  const own = bare.filter((origin) => !shells.has(origin));
+  return {
+    own,
+    startup: all.filter(
+      (origin) =>
+        fromStartup.has(origin) && !own.includes(origin) && !shells.has(origin),
+    ),
+  };
+}
+
+/**
  * The one answer to "is this browser Origin this Station's own?": an exact
  * configured origin ({@link resolveStationBrowserOrigins}), else the HTTPS
  * origin the local Tailscale daemon publishes for this Station's own
@@ -65,6 +100,12 @@ export interface StationOriginPolicy {
 
 export function createStationOriginPolicy(input: {
   configured: readonly string[];
+  /**
+   * Origins the operator added from the Station page. Read on every check, so
+   * an addition or removal applies at once. It only adds to `configured`:
+   * nothing here can take a start-up origin away.
+   */
+  stored?: () => readonly string[];
   isOwnedOrigin?: (origin: string) => Promise<boolean>;
 }): StationOriginPolicy {
   const configured = Object.freeze([...new Set(input.configured)]);
@@ -73,6 +114,7 @@ export function createStationOriginPolicy(input: {
     configured,
     async admits(origin) {
       if (exact.has(origin)) return true;
+      if (input.stored?.().includes(origin)) return true;
       if (!input.isOwnedOrigin) return false;
       return (await input.isOwnedOrigin(origin).catch(() => false)) === true;
     },
@@ -87,12 +129,15 @@ export function createStationOriginPolicy(input: {
 export function stationOriginPolicy(input: {
   port: number;
   host?: string;
+  /** The operator's stored allowed addresses, when this Station keeps them. */
+  stored?: () => readonly string[];
 }): StationOriginPolicy {
   return createStationOriginPolicy({
     configured: resolveStationBrowserOrigins({
       port: input.port,
       host: input.host,
     }),
+    stored: input.stored,
     isOwnedOrigin: publicIngressOriginResolver(input.port).isOwnedOrigin,
   });
 }

@@ -470,6 +470,7 @@ export class ConsentTransactionStore {
     if (
       [
         'device-access-change',
+        'allowed-address-change',
         'device-pairing-approval',
         'person-group-change',
         'person-token-change',

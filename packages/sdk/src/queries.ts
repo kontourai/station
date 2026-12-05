@@ -373,8 +373,10 @@ export {
   useCustomAppearanceMutation,
 } from './query-domains/customAppearanceMutation';
 export {
+  fetchAllowedAddresses,
   fetchPairedDevices,
   pairedDeviceQueries,
+  useAllowedAddressesQuery,
   usePairedDevicesQuery,
 } from './query-domains/devicePairingRequests';
 export {

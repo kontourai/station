@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   thisDeviceId: undefined as string | undefined,
   fetch: vi.fn(),
   isMobile: false,
+  hostLocal: true,
+  managedLimit: undefined as unknown,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -67,6 +69,28 @@ vi.mock('../../../hooks/useAttentionInbox', () => ({
 }));
 vi.mock('../../../components/page-frame', () => ({
   PageFrameActions: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+// Each has its own tests; here they are markers, so these stay about the devices
+// table and still prove the page mounts them, in order, below it.
+vi.mock('../AllowedAddresses', () => ({
+  AllowedAddresses: ({ stationName }: { stationName: string }) => (
+    <div data-testid="allowed-addresses">{stationName}</div>
+  ),
+}));
+vi.mock('../NearbyDiscovery', () => ({
+  NearbyDiscovery: ({ stationName }: { stationName: string }) => (
+    <div data-testid="nearby-discovery">{stationName}</div>
+  ),
+}));
+vi.mock('../../../platform/PlatformProfileContext', () => ({
+  usePlatformProfile: () => ({ isMobile: false, isTauri: false }),
+}));
+vi.mock('../../../platform/client-origin-surface', () => ({
+  hasLocalStationForProfile: () => state.hostLocal,
+}));
+vi.mock('../../../hooks/useManagedRemoteClientsRefusal', () => ({
+  useManagedRemoteClientsLimit: () => state.managedLimit,
 }));
 
 import {
@@ -151,6 +175,8 @@ function startRename(name: string, to: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.isMobile = false;
+  state.hostLocal = true;
+  state.managedLimit = undefined;
   state.peopleReadable = true;
   state.thisDeviceId = undefined;
   state.devices = [
@@ -169,6 +195,35 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
+  it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {
+    renderDevices();
+    const table = screen.getByRole('table');
+    const addresses = screen.getByTestId('allowed-addresses');
+    const nearby = screen.getByTestId('nearby-discovery');
+    expect(addresses.textContent).toBe('Studio Mac');
+    expect(nearby.textContent).toBe('Studio Mac');
+    expect(
+      table.compareDocumentPosition(addresses) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      addresses.compareDocumentPosition(nearby) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('offers nearby discovery only where this device is on the Station’s computer and no policy limits remote clients', () => {
+    state.hostLocal = false;
+    const { unmount } = renderDevices();
+    expect(screen.queryByTestId('nearby-discovery')).toBeNull();
+    expect(screen.getByTestId('allowed-addresses')).toBeTruthy();
+    unmount();
+    state.hostLocal = true;
+    state.managedLimit = { organization: 'Acme' };
+    renderDevices();
+    expect(screen.queryByTestId('nearby-discovery')).toBeNull();
+  });
+
   it('lists each device by name with its person, last use and access as text, and a visible Change access', () => {
     state.people = [person('member', 'd2', READ_ONLY)];
     renderDevices();

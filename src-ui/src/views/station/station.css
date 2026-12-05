@@ -297,3 +297,27 @@
 .station-section__setup p {
   margin: var(--k-space-2) 0;
 }
+
+/* Allowed addresses: an address reads as code, and the add field sits last in the list's panel. */
+.station-address {
+  font-family: var(--k-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.station-address-add {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: center;
+  padding-top: var(--k-space-3);
+}
+
+.station-address-add > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.station-nearby {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}

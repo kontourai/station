@@ -708,6 +708,12 @@ import { createTelemetryProducerRoutes } from '../../routes/telemetry-producers.
 import { createInboundWebhookRoutes } from '../../routes/webhooks/inbound-webhooks.js';
 import { createWebhookTurnStarter } from '../../routes/webhooks/webhook-turn-starter.js';
 import { launchesCommand } from '../../routes/working-directory-authority.js';
+import {
+  ALLOWED_ADDRESS_LIMIT,
+  type AllowedAddressStore,
+  allowedAddressStoreFor,
+  parseAllowedAddress,
+} from '../../security/allowed-addresses.js';
 import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { bindFullAccessRefusalIdentity } from '../../security/full-access-refusal.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
@@ -747,6 +753,7 @@ import {
 } from '../../security/runtime-request-security.js';
 import {
   createStationOriginPolicy,
+  describeFixedStationOrigins,
   type StationOriginPolicy,
   stationOriginPolicy,
 } from '../../security/station-browser-origins.js';
@@ -2046,9 +2053,14 @@ export function configureRuntimeRoutes(
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
   // The one browser-origin policy: configured origins, then this Station's
   // own Tailscale Serve origin (attested by the daemon, not the request).
+  // The operator's stored allowed addresses add to it (never replace it).
+  const allowedAddresses = allowedAddressStoreFor(
+    context.configLoader.getProjectHomeDir(),
+  );
   const originPolicy = stationOriginPolicy({
     port: context.port,
     host: context.host,
+    stored: () => allowedAddresses.origins(),
   });
   const allowedOrigins = originPolicy.configured;
   // #4519: the managed policy allows no remote clients.
@@ -3869,6 +3881,16 @@ export function configureRuntimeRoutes(
       audit: pairingApprovalAudit,
       auditDeviceAccess: (record) =>
         context.logger.warn('Device access changed', { ...record }),
+      allowedAddresses: {
+        store: allowedAddresses,
+        fixed: () =>
+          describeFixedStationOrigins({
+            port: context.port,
+            host: context.host,
+          }),
+      },
+      auditAllowedAddress: (record) =>
+        context.logger.warn('Allowed address changed', { ...record }),
       verifyOperatorCredential: (credential) =>
         context.environmentSecurityService.verifyOperatorCredential(credential),
       isApprovalCurrent: (request) =>
@@ -16358,6 +16380,14 @@ function isPairingAuthenticationFailure(error: unknown): boolean {
   );
 }
 
+/** An allowed-address change. It names no address: only what happened, and who. */
+export interface AllowedAddressAuditRecord {
+  readonly event: 'station.allowed_address.changed';
+  readonly action: 'add' | 'remove';
+  readonly actor: 'operator-credential' | 'operator-passkey';
+  readonly timestamp: number;
+}
+
 export interface DeviceAccessAuditRecord {
   readonly event: 'station.device_access.changed';
   readonly action: 'scope' | 'revoke' | 'remove' | 'rename';
@@ -16432,6 +16462,16 @@ export function configureDevicePairingHostRoutes(
     operatorPasskeys?: OperatorPasskeyEnrollmentService;
     operatorSessions?: OperatorSessionService;
     consentChannel?: ConsentChannelService;
+    /**
+     * The addresses this Station lists as its own and as set at start-up, and
+     * the store of the ones the operator adds. Omitted, the allowed-address
+     * routes answer 404 (a harness that does not exercise them).
+     */
+    allowedAddresses?: {
+      store: AllowedAddressStore;
+      fixed: () => { own: string[]; startup: string[] };
+    };
+    auditAllowedAddress?: (record: AllowedAddressAuditRecord) => void;
   },
 ): void {
   const audit = options.audit;
@@ -18297,6 +18337,157 @@ export function configureDevicePairingHostRoutes(
         pairingErrorStatus(error),
       );
     }
+  });
+
+  // Allowed addresses: the web addresses whose pages may call this Station and
+  // ask it for access. The list widens the one browser-origin policy, so only
+  // the operator may change it: the host's operator credential, or an operator
+  // passkey session, which confirms an addition with the passkey. A device
+  // with device administration may read the list but never change it.
+  const allowedAddresses = options.allowedAddresses;
+  const auditAllowedAddress = (
+    action: AllowedAddressAuditRecord['action'],
+    actor: AllowedAddressAuditRecord['actor'],
+  ): void => {
+    try {
+      options.auditAllowedAddress?.({
+        event: 'station.allowed_address.changed',
+        action,
+        actor,
+        timestamp: Date.now(),
+      });
+    } catch {
+      // A dropped observation cannot undo a committed change.
+    }
+  };
+  const allowedAddressBody = async (request: Request) => {
+    const body = await readPairingOfferJson(request, new Set(['origin']));
+    return body ? parseAllowedAddress(body.origin) : null;
+  };
+  const fixedAllowedAddresses = async () => {
+    const fixed = allowedAddresses!.fixed();
+    const served = await options.resolvePublicIngressOrigin?.().catch(() => []);
+    return {
+      own: [...new Set([...fixed.own, ...(served ?? [])])],
+      startup: fixed.startup,
+    };
+  };
+  app.get('/api/pairing/allowed-addresses', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const request = c.req.raw;
+    if (
+      !currentOperator(c, request) &&
+      !currentDeviceAccessApproval(c, request) &&
+      !operatorSession(request)
+    )
+      return c.json({ error: 'authentication_required' }, 401);
+    const fixed = await fixedAllowedAddresses();
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      addresses: [
+        ...fixed.own.map((origin) => ({ origin, kind: 'own' as const })),
+        ...fixed.startup.map((origin) => ({
+          origin,
+          kind: 'startup' as const,
+        })),
+        ...allowedAddresses.store.list().map((entry) => ({
+          origin: entry.origin,
+          kind: 'added' as const,
+          addedAt: entry.addedAt,
+        })),
+      ],
+      limit: ALLOWED_ADDRESS_LIMIT,
+      // Whether this caller may add or remove, so the page offers only what
+      // would go through.
+      viewerCanChange:
+        currentOperator(c, request) || !!operatorSession(request),
+    });
+  });
+  app.post('/api/pairing/allowed-addresses', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const request = c.req.raw;
+    const session = operatorSession(request);
+    const operator = currentOperator(c, request);
+    if (!operator && !session)
+      return operatorRequired(c, 'operator_session_required');
+    const origin = await allowedAddressBody(request);
+    if (!origin) return c.json({ error: 'invalid_address' }, 400);
+    const fixed = await fixedAllowedAddresses();
+    if (
+      [...fixed.own, ...fixed.startup].includes(origin) ||
+      allowedAddresses.store.origins().includes(origin)
+    )
+      return c.json({ error: 'address_exists' }, 409);
+    if (allowedAddresses.store.list().length >= ALLOWED_ADDRESS_LIMIT)
+      return c.json({ error: 'address_limit_reached' }, 409);
+    const apply = (actor: AllowedAddressAuditRecord['actor']) => {
+      const result = allowedAddresses.store.add(origin, Date.now());
+      if (result.status !== 'added')
+        throw new ConsentCommitRefusedError(
+          result.status === 'exists'
+            ? 'That address is already allowed.'
+            : 'This Station already keeps as many allowed addresses as it allows.',
+          false,
+          'target_changed',
+        );
+      auditAllowedAddress('add', actor);
+      return {
+        status: 'added',
+        origin: result.address.origin,
+        addedAt: result.address.addedAt,
+      };
+    };
+    if (session) {
+      const targetFor = (): ConsentTargetSnapshot => ({
+        kind: 'allowed-address-change',
+        subject: origin,
+        fingerprint: JSON.stringify({ op: 'add', origin }),
+      });
+      return stepUp(
+        c,
+        targetFor(),
+        `Allow access requests from ${origin}.`,
+        () =>
+          allowedAddresses.store.origins().includes(origin) ||
+          allowedAddresses.store.list().length >= ALLOWED_ADDRESS_LIMIT
+            ? null
+            : targetFor(),
+        (_passkeyId, _sessionId, assertCurrent) => {
+          assertCurrent();
+          return Promise.resolve(apply('operator-passkey'));
+        },
+        undefined,
+        [{ label: 'Address', detail: origin }],
+        'Pages served from this address can call this Station and ask it for access. You still approve each request.',
+      );
+    }
+    try {
+      return c.json(apply('operator-credential'), 201);
+    } catch {
+      return c.json({ error: 'address_exists' }, 409);
+    }
+  });
+  // A POST, not a DELETE with a body: a body on DELETE does not survive every
+  // proxy a Station sits behind.
+  app.post('/api/pairing/allowed-addresses/remove', async (c) => {
+    if (!allowedAddresses) return c.json({ error: 'not_found' }, 404);
+    const request = c.req.raw;
+    const session = operatorSession(request);
+    const operator = currentOperator(c, request);
+    if (!operator && !session)
+      return operatorRequired(c, 'operator_session_required');
+    const origin = await allowedAddressBody(request);
+    if (!origin) return c.json({ error: 'invalid_address' }, 400);
+    const fixed = await fixedAllowedAddresses();
+    if ([...fixed.own, ...fixed.startup].includes(origin))
+      return c.json({ error: 'address_fixed' }, 409);
+    if (!allowedAddresses.store.remove(origin))
+      return c.json({ error: 'address_not_found' }, 404);
+    auditAllowedAddress(
+      'remove',
+      operator ? 'operator-credential' : 'operator-passkey',
+    );
+    return c.json({ status: 'removed', origin });
   });
 }
 
