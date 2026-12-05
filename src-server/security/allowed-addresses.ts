@@ -20,13 +20,13 @@ import {
   writePrivateJsonFileSync,
 } from '../services/notifications/private-json-file.js';
 
-export const ALLOWED_ADDRESSES_FILE = 'allowed-addresses.json';
+const ALLOWED_ADDRESSES_FILE = 'allowed-addresses.json';
 /** Stored addresses. Adding one more is refused. */
 export const ALLOWED_ADDRESS_LIMIT = 32;
 const MAX_FILE_BYTES = 64 * 1024;
 const RECORD_VERSION = 1;
 
-export interface StoredAllowedAddress {
+interface StoredAllowedAddress {
   origin: string;
   addedAt: number;
 }
@@ -36,7 +36,7 @@ interface StoredAddresses {
   addresses: StoredAllowedAddress[];
 }
 
-export type AllowedAddressAddResult =
+type AllowedAddressAddResult =
   | { status: 'added'; address: StoredAllowedAddress }
   | { status: 'exists' }
   | { status: 'limit_reached' };

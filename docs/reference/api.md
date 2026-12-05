@@ -8513,6 +8513,20 @@ exact method/path pairs:
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record` (already revoked only)
 
+### Allowed addresses
+
+The web addresses whose pages may call this Station (and so ask it for access)
+are the start-up list (`ALLOWED_ORIGINS` and `--allowed-origin`, read-only and
+always in force) plus a stored list the operator edits. The stored list only
+adds: removing a stored address never removes a start-up one. Every origin gate
+(HTTP, WebSocket, pairing) reads both.
+
+- `GET /api/pairing/allowed-addresses` answers `{ addresses, limit, viewerCanChange }`. Each address is `{ origin, kind: 'own' | 'startup' | 'added', addedAt? }`. The operator credential, an operator session and a Device granted `access:devices` may read it; only the first two have `viewerCanChange: true`.
+- `POST /api/pairing/allowed-addresses` with `{ origin }` adds one. The origin is a bare `http:` or `https:` origin: a path, query, credentials, wildcard or other scheme is 400 `invalid_address`; one already allowed is 409 `address_exists`; more than 32 stored is 409 `address_limit_reached`. The operator credential adds it (201). An operator session answers 202 `step_up_required` and adds it only after the passkey check commits.
+- `POST /api/pairing/allowed-addresses/remove` with `{ origin }` removes a stored one (a start-up or own address is 409 `address_fixed`; an unknown one is 404 `address_not_found`). Removing only narrows access, so an operator session needs no passkey.
+
+A Device with `access:devices` never changes the list: it widens what every page on an address may do. Each change is logged as `station.allowed_address.changed` with its actor and no address.
+
 A person-bound Device also needs the Admin group ceiling. Only the operator can
 add or remove `access:devices`; delegated administrators may change other device
 scopes, including `approval:full-access`. A stale `expectedScope` is 409
