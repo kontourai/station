@@ -144,15 +144,15 @@
  */
 .engine-setup {
   padding: var(--k-space-5);
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--k-line);
   border-radius: 12px;
-  background: var(--bg-secondary);
+  background: var(--k-panel);
 }
 .engine-setup:focus {
   outline: none;
 }
 .engine-setup:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--k-focus);
   outline-offset: 2px;
 }
 .engine-setup .acp-add-dialog__confirm {

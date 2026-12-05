@@ -36,8 +36,7 @@ const MARKUP = `
   <div class="page-columns" id="columns">
     <div class="page-columns__main" id="main">
       <section class="page-section engine-runs-through" id="runs">
-        <div class="page-section__header"><div class="page-section__heading"><h2 class="page-section__title">Runs through</h2></div></div>
-        <div class="page-section__body">
+        <div class="page-section__body"><p class="page-section__title">Runs through</p>
           <div class="engine-runs-through__controls" id="controls">
             <div><label class="editor-label" for="p">Provider</label><select id="p" class="editor-input"><option>Claude Code's own</option></select></div>
             <div><label class="editor-label" for="a">Account</label><select id="a" class="editor-input"><option>Personal Max</option></select></div>
@@ -48,8 +47,7 @@ const MARKUP = `
     </div>
     <aside class="page-columns__aside" id="aside">
       <section class="page-section" id="details">
-        <div class="page-section__header"><div class="page-section__heading"><h2 class="page-section__title">Details</h2></div></div>
-        <div class="page-section__body"><dl class="page-facts"><dt>Sign-in</dt><dd>Claude Code's own, on this computer</dd><dt>Models</dt><dd>3 · live</dd></dl></div>
+        <div class="page-section__body"><p class="page-section__title">Details</p><dl class="page-facts"><dt>Sign-in</dt><dd>Claude Code's own, on this computer</dd><dt>Models</dt><dd>3 · live</dd></dl></div>
       </section>
     </aside>
   </div>

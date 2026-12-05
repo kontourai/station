@@ -2,6 +2,11 @@
   "policy": "Legacy outline suppressions remain keyboard-visible through the global :focus-visible floor. New suppressions require explicit review and inventory.",
   "exceptions": [
     {
+      "path": "src-ui/src/components/acp-connections/ACPConnections.css",
+      "selector": ".engine-setup:focus",
+      "reason": "Programmatic section focus is not a visible control; the panel keeps its keyboard ring."
+    },
+    {
       "path": "src-ui/src/components/chat-start/StartComposer.css",
       "selector": ".start-composer__box .start-composer__input:focus-visible",
       "reason": "The rounded start-composer__box is the visible field and draws the 2px focus ring, as chat-input__capsule does, whenever its input matches :focus-visible, on any pointer. field-focus-ring.browser.test.tsx verifies the input has no second inner outline, the box is ringed, and a chip inside the box keeps its own outline."
