@@ -263,7 +263,7 @@
 
 .transcript-turn-rail-host[data-touch-controls] .transcript-turn-rail__step {
   background: var(--k-panel-raised);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
 }
 
 .transcript-turn-rail-host[data-touch-controls]:has(

@@ -1676,8 +1676,8 @@
   padding: var(--k-space-4);
   background: var(--k-panel-raised);
   border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
-  box-shadow: var(--k-elevation-overlay);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 .task-room-count {
   margin-left: var(--k-space-2);

@@ -279,7 +279,7 @@
   border: var(--k-border-thin, 1px) solid var(--border-primary);
   border-radius: var(--radius-lg);
   background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--st-elev-2);
   color: var(--text-primary);
 }
 

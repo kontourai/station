@@ -11,7 +11,7 @@
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-bg);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
 }
 

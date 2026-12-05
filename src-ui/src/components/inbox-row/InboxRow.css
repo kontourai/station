@@ -451,7 +451,7 @@
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
   background: var(--bg-tertiary);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
   opacity: 0;
   pointer-events: none;
 }

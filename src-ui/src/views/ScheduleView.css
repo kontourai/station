@@ -499,7 +499,7 @@
   border-radius: 0.375rem;
   max-height: 280px;
   overflow: auto;
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--st-elev-2);
 }
 
 .agent-picker__filter-wrap {

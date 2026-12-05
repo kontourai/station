@@ -45,10 +45,6 @@
   margin-left: var(--k-space-3);
 }
 
-.pane-menu__row--danger,
-.pane-menu__row--danger:hover,
-.pane-menu__row--danger:focus-visible {
-  color: var(--k-negative);
-}
+/* The danger ink is the menu family's (index.css `.menu-row.pane-menu__row--danger`). */
 
 /* The 44px touch floor for `.menu-row` is the shared one (chat.css). */

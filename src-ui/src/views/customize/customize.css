@@ -349,7 +349,7 @@
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
   font-size: var(--k-text-sm);
   line-height: var(--k-leading-normal);

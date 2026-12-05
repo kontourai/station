@@ -218,9 +218,9 @@
   max-height: min(480px, calc(100dvh - 24px));
   overflow-y: auto;
   border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-overlay);
+  border-radius: var(--st-radius-card);
   background: var(--k-panel);
-  box-shadow: var(--k-elevation-overlay, var(--k-shadow));
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
 }
 .room-channel-panel--form {

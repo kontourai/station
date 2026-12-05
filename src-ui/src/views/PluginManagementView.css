@@ -338,11 +338,11 @@
 }
 .plugins__modal {
   background: var(--k-bg);
-  border-radius: var(--k-radius-overlay);
+  border-radius: var(--st-radius-card);
   max-width: 600px;
   width: 90%;
   max-height: 80vh;
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
   border: 1px solid var(--border-secondary);
   display: flex;
   flex-direction: column;

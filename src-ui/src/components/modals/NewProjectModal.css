@@ -96,8 +96,8 @@
      contrast below AA in the gallery's axe check. */
   background: var(--bg-primary);
   border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-overlay);
-  box-shadow: var(--k-elevation-overlay);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 
 .new-project-modal__header {

@@ -60,8 +60,8 @@
   padding: 0.5rem;
   background: var(--k-panel-raised);
   border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-overlay);
-  box-shadow: var(--k-elevation-overlay);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
   max-height: min(16rem, calc(100dvh - 7rem));
   overflow-y: auto;
   max-width: 100%;

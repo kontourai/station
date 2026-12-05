@@ -714,7 +714,7 @@
   font-weight: 500;
 }
 .message-delivery__label[data-tone="not-sent"] {
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
   font-weight: 500;
 }
 /* The announcer speaks the received fact or the exception line; the visible
@@ -753,7 +753,7 @@
 }
 .message-delivery__action--danger {
   border-color: var(--k-negative);
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
 }
 .message-delivery__notice {
   color: var(--text-primary);
@@ -873,7 +873,7 @@
   border: 1px solid var(--border-primary);
   border-radius: 10px;
   background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--st-elev-2);
 }
 
 .file-mention-picker__option {
@@ -1553,7 +1553,7 @@
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-lg);
   background: var(--bg-primary);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--st-elev-2);
   color: var(--text-primary);
   overflow: hidden;
 }
@@ -2591,7 +2591,7 @@
   overflow-wrap: anywhere;
 }
 .message-details__menu > .turn-footer__overflow-item--danger {
-  color: var(--error-text, var(--k-negative));
+  color: var(--st-danger-ink);
 }
 
 /* Tools lead; setup and Send share the trailing edge without wrapping. */

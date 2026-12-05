@@ -579,11 +579,11 @@
   max-height: calc(100dvh - var(--k-space-4));
   overflow-y: auto;
   padding: var(--k-space-3);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
-  background: var(--k-panel);
-  color: var(--k-text);
-  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  color: var(--st-text);
+  box-shadow: var(--st-elev-2);
 }
 
 .sidebar__popover-heading {

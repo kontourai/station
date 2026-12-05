@@ -11,7 +11,7 @@
   margin: var(--k-space-4);
   padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--tone-border-error);
-  border-radius: var(--k-radius-overlay);
+  border-radius: var(--st-radius-card);
   background: var(--k-panel-raised);
   color: var(--k-text);
   font-size: var(--k-text-md);
