@@ -217,3 +217,12 @@
 .engine-account-overview__history-table {
   max-height: 24rem;
 }
+
+/* "All accounts" sits beside the small Add account button, at its size, and
+   owns its 44px of height on a phone. */
+.engine-account-card__all {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-sm);
+}

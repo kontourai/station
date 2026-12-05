@@ -91,6 +91,12 @@ function entryFacts(entry: ACPConnectionRegistryEntry): string {
   return entry.description ?? (entry.auth ? 'Its own sign-in' : '');
 }
 
+/** What a found engine says about itself: its version where it reports one, and that it signs in on its own. */
+function foundFacts(entry: ACPConnectionRegistryEntry): string {
+  const version = entry.publicRegistry?.version;
+  return version ? `Version ${version} · its own sign-in` : 'Its own sign-in';
+}
+
 /** How many engines the first view of "Install one" shows before "Show N more". */
 const INSTALL_SHOWN = 6;
 
@@ -386,7 +392,7 @@ function EngineAddCatalog({
                   />
                 }
                 title={entry.name}
-                description={entryFacts(entry) || 'Its own sign-in'}
+                description={foundFacts(entry)}
                 control={
                   <Button
                     size="sm"

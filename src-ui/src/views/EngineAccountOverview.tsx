@@ -246,6 +246,7 @@ function AccountCard({
           )}
           <InlineLink
             to={`/customize/providers/signed-in/${encodeURIComponent(connectionId)}`}
+            className="engine-account-card__all"
           >
             All accounts
           </InlineLink>
