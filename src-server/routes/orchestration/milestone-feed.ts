@@ -53,6 +53,7 @@ import {
   type PrincipalResolutionContext,
   resolveActorPrincipal,
 } from './orchestration.js';
+import { refuseNonPersonRequest } from './session-project-activity.js';
 
 /** The Feature Preview that gates every way of reading the feed. */
 const MILESTONE_FEED_PREVIEW = {
@@ -332,16 +333,8 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedPersonDeps) {
   const app = new Hono();
 
   const reader = (c: Context): Reader | Response => {
-    if (stationControlRequestAuthority(c.req.raw) !== undefined)
-      return c.json(
-        {
-          success: false,
-          code: 'person_credential_required',
-          error:
-            "This read answers a person's own credential. Agents use their Station Control tools.",
-        },
-        403,
-      );
+    const refused = refuseNonPersonRequest(c);
+    if (refused) return refused;
     const userId = resolveActorPrincipal(deps, c).userId;
     const slug = c.req.query('projectSlug');
     let only: string | undefined;
