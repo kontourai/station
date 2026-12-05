@@ -15,12 +15,11 @@ class EngineProxyConfigurationError extends Error {}
  */
 export class EngineProxyFormatError extends Error {
   /** What the page keys its own words on: the answer that was found. */
-  readonly code: 'engine_proxy_format_unanswered' | 'engine_proxy_format_unconfirmed';
+  readonly code:
+    | 'engine_proxy_format_unanswered'
+    | 'engine_proxy_format_unconfirmed';
 
-  constructor(
-    code: EngineProxyFormatError['code'],
-    message: string,
-  ) {
+  constructor(code: EngineProxyFormatError['code'], message: string) {
     super(message);
     this.name = 'EngineProxyFormatError';
     this.code = code;
