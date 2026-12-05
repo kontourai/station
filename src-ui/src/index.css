@@ -861,6 +861,13 @@ button:hover:where(:not(:disabled)) {
   place-items: center;
 }
 
+/* A Button that opts into a tap target keeps it: the button's own size rules
+   load later (the SDK stylesheet) and would otherwise set the smaller height. */
+.button.tap-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .responsive-dialog-close {
   flex: 0 0 auto;
   display: inline-grid;

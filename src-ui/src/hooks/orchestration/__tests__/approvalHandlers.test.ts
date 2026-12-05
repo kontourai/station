@@ -1197,7 +1197,7 @@ describe('docs/design/event-content-spill.md: toasts for requests that need load
     expect(
       toast.actions.map((action) => [action.label, action.variant]),
     ).toEqual([
-      ['Deny', 'danger-outline'],
+      ['Deny', 'danger'],
       ['Review', 'primary'],
     ]);
     // Review opens the chat and answers nothing; Deny declines.

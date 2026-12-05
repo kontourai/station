@@ -810,7 +810,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'account',
     descriptor: { kind: 'enum', values: DENSITY_PREFERENCES },
     label: 'Density',
-    help: 'Comfortable reads at a 13px base; Compact reads at a 12.5px base with 12px detail text.',
+    help: 'Comfortable reads at a 13px base; Compact reads a little smaller, with 12px detail text.',
     description: 'Interface text size and density: Comfortable or Compact.',
     defaultValue: 'comfortable',
   }),
