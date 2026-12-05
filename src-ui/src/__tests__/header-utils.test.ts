@@ -92,7 +92,7 @@ describe('header utils', () => {
       section: 'Customize',
       sectionRoot: { type: 'customize' },
       item: { label: 'Engines', view: { type: 'connections-engines' } },
-      leaf: 'Add engine',
+      leaf: 'Add an engine',
     });
     expect(
       getHeaderBreadcrumb({ type: 'connections-engine-new', providerId: 'x' }),
@@ -100,7 +100,7 @@ describe('header utils', () => {
       section: 'Customize',
       sectionRoot: { type: 'customize' },
       item: { label: 'Engines', view: { type: 'connections-engines' } },
-      leaf: 'Add engine',
+      leaf: 'Add an engine',
     });
     // Computers is not a Customize item.
     expect(getHeaderBreadcrumb({ type: 'connections-computers' })).toEqual({

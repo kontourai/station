@@ -8,6 +8,7 @@ import {
   EngineRecoveryDetails,
 } from '../../components/acp-connections/EngineCapabilitySummary';
 import { CheckGlyph, CloseGlyph } from '../../components/icons/Glyph';
+import { PageSection } from '../../components/PageSection';
 import './EngineAbout.css';
 
 /**
@@ -37,44 +38,49 @@ export function EngineAbout({
       .join(' '),
   ];
   return (
-    <details className="engine-about">
-      <summary>
-        About {connection.name} · {have} of {features.length} features ·{' '}
-        {notes.length} safety {notes.length === 1 ? 'note' : 'notes'}
-      </summary>
-      <ul className="engine-about__features">
-        {features.map((feature) => (
-          <li
-            key={feature.chip}
-            className={
-              feature.supported
-                ? 'engine-about__feature'
-                : 'engine-about__feature engine-about__feature--off'
-            }
-          >
-            {feature.supported ? (
-              <CheckGlyph aria-hidden="true" />
-            ) : (
-              <CloseGlyph aria-hidden="true" />
-            )}
-            <span>
-              {feature.phrase}
-              {feature.supported ? null : (
-                <span className="engine-about__off-word"> · not available</span>
+    <PageSection headingAs="h2">
+      <details className="engine-about">
+        <summary>
+          About {connection.name} · {have} of {features.length} features ·{' '}
+          {notes.length} safety {notes.length === 1 ? 'note' : 'notes'}
+        </summary>
+        <ul className="engine-about__features">
+          {features.map((feature) => (
+            <li
+              key={feature.chip}
+              className={
+                feature.supported
+                  ? 'engine-about__feature'
+                  : 'engine-about__feature engine-about__feature--off'
+              }
+            >
+              {feature.supported ? (
+                <CheckGlyph aria-hidden="true" />
+              ) : (
+                <CloseGlyph aria-hidden="true" />
               )}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <ul className="engine-about__notes">
-        {notes.map((note) => (
-          <li key={note}>{note}</li>
-        ))}
-      </ul>
-      <EngineRecoveryDetails
-        matrix={matrix}
-        label="Recovery after a restart, and other details"
-      />
-    </details>
+              <span>
+                {feature.phrase}
+                {feature.supported ? null : (
+                  <span className="engine-about__off-word">
+                    {' '}
+                    · not available
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <ul className="engine-about__notes">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+        <EngineRecoveryDetails
+          matrix={matrix}
+          label="Recovery after a restart, and other details"
+        />
+      </details>
+    </PageSection>
   );
 }

@@ -71,7 +71,7 @@ describe('EngineDetails', () => {
     expect(screen.queryByText('Default for')).toBeNull();
   });
 
-  test('a failed check reads Failed, and no check reads Not checked', () => {
+  test('a failed check reads Failed, and no check says so in words that do not read as a sign-in state', () => {
     const { unmount } = render(
       <EngineDetails
         connection={engine({
@@ -84,7 +84,8 @@ describe('EngineDetails', () => {
     expect(screen.getByText(/^Failed /)).toBeTruthy();
     unmount();
     render(<EngineDetails connection={engine()} engineOn signInOwner="x" />);
-    expect(screen.getByText('Not checked')).toBeTruthy();
+    expect(screen.getByText('No connection check yet')).toBeTruthy();
+    expect(screen.queryByText('Not checked')).toBeNull();
   });
 
   describe('an ACP engine, as the server projects it', () => {

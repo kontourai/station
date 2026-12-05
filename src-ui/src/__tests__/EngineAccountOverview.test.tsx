@@ -9,6 +9,9 @@ const scope = {
   authorityKey: 'operator-test',
   isCurrent: () => true,
 };
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
@@ -17,7 +20,24 @@ vi.mock('../platform/openExternalLink', () => ({
   openExternalLink: (url: string) => openLink(url),
 }));
 
-import { EngineAccountOverview } from '../views/EngineAccountOverview';
+import {
+  EngineAccountCard,
+  EngineActivity,
+} from '../views/EngineAccountOverview';
+
+/** The account card and the Activity section, as the engine page stacks them. */
+function EngineAccountOverview(props: {
+  connectionId: string;
+  engine: 'claude' | 'codex' | 'muse';
+  engineOn?: boolean;
+}) {
+  return (
+    <>
+      <EngineAccountCard {...props} />
+      <EngineActivity {...props} />
+    </>
+  );
+}
 
 afterEach(() => {
   setClientCredentialResolver(undefined);
@@ -46,6 +66,9 @@ test.each([
     const allowanceNotice = `Station reads this from an undocumented ${allowanceProvider} endpoint using this account's saved sign-in. It identifies as Station. The provider may change or block it.`;
     let mixedCurrencies = false;
     let limitsReported = true;
+    // The account Station's chats use: the card shows this one, and there is no
+    // select to view another.
+    let activeProfileRef: string | null = null;
     let started = false,
       done = false,
       refused = true,
@@ -91,7 +114,7 @@ test.each([
             success: true,
             data: {
               engine,
-              activeProfileRef: null,
+              activeProfileRef,
               accounts: [
                 {
                   ref: null,
@@ -380,37 +403,22 @@ test.each([
       expect((allowanceSwitch as HTMLInputElement).disabled).toBe(true);
     }
     if (management) {
-      await screen.findByText('26.8% left');
-      // The allowance is the shared meter, named like the Providers page's.
-      const meter = document.querySelector(
-        '.engine-account-overview .allowance-meter',
-      );
-      expect(meter?.getAttribute('aria-label')).toMatch(/: 26.8% left$/);
-      expect(screen.getByText('viewer@example.test')).toBeTruthy();
-      fireEvent.click(screen.getByText('Account & credits'));
-      expect(screen.getByText('12.5')).toBeTruthy();
-      if (engine === 'claude') {
-        expect(screen.getByText('$12.34')).toBeTruthy();
-        expect(
-          screen
-            .getByText('Extra usage disabled by user')
-            .parentElement?.querySelector('dd')?.textContent,
-        ).toBe('No');
-        fireEvent.click(screen.getByText('Weekly usage breakdown'));
-        expect(screen.getByText('12.5%')).toBeTruthy();
-        fireEvent.click(screen.getByText('Provider limit details'));
-        expect(screen.getByText('included')).toBeTruthy();
-      }
+      await screen.findByText('27% left');
+      // Every window the account reports is the shared list, with the meter
+      // the Providers page's subscription cards use.
+      const meter = document.querySelector('.account-windows .allowance-meter');
+      expect(meter?.getAttribute('aria-label')).toMatch(/: 27% left$/);
+      // The card names the account and its plan, and how fresh the reading is.
       expect(
-        screen.getByText('Unavailable · Credits would enable'),
+        screen.getByRole('heading', { name: 'Default account' }),
       ).toBeTruthy();
-      fireEvent.click(screen.getByText('Data captured · incomplete'));
-      expect(screen.getByText('future.window')).toBeTruthy();
-      expect(
-        screen.getByText("Fields Station didn't recognize").parentElement
-          ?.textContent,
-      ).toContain('future.window');
-      expect(screen.getByText('Keeps allowance readings only')).toBeTruthy();
+      expect(screen.getByText(/^Team · checked /)).toBeTruthy();
+      // Account facts moved to the subscription's page.
+      expect(screen.queryByText('viewer@example.test')).toBeNull();
+      expect(screen.queryByText('Account & credits')).toBeNull();
+      // The allowance history is folded under Activity.
+      const history = screen.getByText('Allowance history');
+      expect(history.closest('details')?.hasAttribute('open')).toBe(false);
       fireEvent.click(screen.getByText('View observations'));
       expect((await screen.findByRole('table')).textContent).toContain('90%');
       expect(screen.getByRole('table').textContent).toContain('Not reported');
@@ -443,14 +451,6 @@ test.each([
       });
       expect(screen.getByRole('table').textContent).toContain('50%');
       expect(screen.getByRole('table').textContent).not.toContain('90%');
-      fireEvent.change(limit, {
-        target: {
-          value: screen
-            .getByRole('option', { name: '5 hour' })
-            .getAttribute('value'),
-        },
-      });
-
       fireEvent.click(screen.getByText('Token breakdown & capture coverage'));
       expect(screen.getByText('40')).toBeTruthy();
       expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0);
@@ -464,15 +464,14 @@ test.each([
     fireEvent.change(screen.getByRole('combobox', { name: 'Activity for' }), {
       target: { value: 'account' },
     });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), {
-      target: { value: 'work' },
-    });
-    if (management) {
-      await screen.findByText('20% left');
-      fireEvent.click(screen.getByText('View observations'));
-      expect((await screen.findByRole('table')).textContent).toContain('30%');
-      expect(screen.getByRole('table').textContent).not.toContain('90%');
-    }
+    // There is one Account control on the page, under Runs through: the card
+    // has no select of its own.
+    expect(screen.queryByRole('combobox', { name: 'Account' })).toBeNull();
+    // Station's chats move to the Work account, which is signed out.
+    activeProfileRef = 'work';
+    await client.invalidateQueries();
+    expect(await screen.findByRole('heading', { name: 'Work' })).toBeTruthy();
+    expect(screen.queryByText(/% left$/)).toBeNull();
     const signIn = await screen.findByRole('button', { name: 'Sign in' });
     await waitFor(() => expect(signIn).toHaveProperty('disabled', false));
     fireEvent.click(signIn);
@@ -489,9 +488,7 @@ test.each([
         target: { value: 'AUTH#STATE' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Finish sign-in' }));
-      await waitFor(() =>
-        expect(screen.getAllByText('Signed in').length).toBeGreaterThan(0),
-      );
+      await screen.findByText('Signed in.');
       expect(
         calls.some(
           (c) =>
@@ -499,6 +496,7 @@ test.each([
             c.path.includes('profileRef=work'),
         ),
       ).toBe(true);
+      if (management) await screen.findByText('20% left');
       // The sign-in code never reaches browser storage. The device-settings
       // envelope is the only key allowed: every dialog reads that store, and
       // the store writes its own envelope when it loads.
@@ -509,7 +507,6 @@ test.each([
       for (const key of stored)
         expect(window.localStorage.getItem(key)).not.toContain('AUTH#STATE');
     } else expect(await screen.findByText('ABCD-1234')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     if (management) {
       expect(await screen.findByText('$2.00')).toBeTruthy();
       expect(screen.getByTitle('2026-09-25: Not reported')).toBeTruthy();
@@ -519,7 +516,7 @@ test.each([
         ),
       ).toBeTruthy();
       mixedCurrencies = true;
-      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      await client.invalidateQueries();
       await screen.findByText('$2.00 · EUR 3.00');
       fireEvent.change(screen.getByRole('combobox', { name: 'Currency' }), {
         target: { value: 'EUR' },
@@ -552,11 +549,12 @@ test.each([
       expect(await screen.findByText('Some activity is missing.')).toBeTruthy();
     if (management) {
       workExists = false;
-      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-      await screen.findByText('26.8% left');
+      activeProfileRef = null;
+      await client.invalidateQueries();
+      await screen.findByText('27% left');
       limitsReported = false;
-      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-      await screen.findByText(/^Limits unknown/);
+      await client.invalidateQueries();
+      await screen.findByText(/^Not visible to Station/);
       expect(screen.queryByText(/% left$/)).toBeNull();
       manageAccess = false;
       await client.invalidateQueries({
@@ -566,11 +564,8 @@ test.each([
         'Limit access requires credential-management permission.',
       );
       expect(screen.queryByText('viewer@example.test')).toBeNull();
-      expect(screen.queryByText('Account & credits')).toBeNull();
       expect(screen.queryByText('Team')).toBeNull();
-      expect(
-        screen.queryByRole('region', { name: 'Allowance history' }),
-      ).toBeNull();
+      expect(screen.queryByText('Allowance history')).toBeNull();
     }
     mounted.unmount();
     client.clear();
@@ -653,8 +648,9 @@ async function renderOptedInAccount(engineOn: boolean) {
     </QueryClientProvider>
   );
   const mounted = render(tree);
-  await screen.findByRole('combobox', { name: 'Account' });
+  await screen.findByRole('heading', { name: 'Default account' });
   return {
+    client,
     requests,
     remount: () => {
       mounted.unmount();
@@ -666,29 +662,28 @@ async function renderOptedInAccount(engineOn: boolean) {
 const allowanceReads = (requests: string[]) =>
   requests.filter((path) => path.includes('account-usage'));
 
-test('an off engine that opted into its provider allowance is not asked for it on mount, Refresh, choosing an account or coming back', async () => {
+test('an off engine that opted into its provider allowance is not asked for it on mount, on a re-read or coming back', async () => {
   const page = await renderOptedInAccount(false);
   await screen.findByText('Station reads this once the engine is turned on.');
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), {
-    target: { value: 'work' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await page.client.invalidateQueries();
   page.remount();
-  await screen.findByRole('combobox', { name: 'Account' });
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await screen.findByRole('heading', { name: 'Default account' });
+  await page.client.invalidateQueries();
   // The passive account list is still read; the allowance never is.
   await waitFor(() =>
     expect(page.requests.some((path) => path.includes('/accounts'))).toBe(true),
   );
   expect(allowanceReads(page.requests)).toEqual([]);
-  expect(screen.queryByText(/^Limits unknown/)).toBeNull();
+  expect(screen.queryByText(/^Not visible to Station/)).toBeNull();
+  // An off engine shows no meters and no empty history.
+  expect(document.querySelector('.account-windows')).toBeNull();
+  expect(screen.queryByText('Allowance history')).toBeNull();
 });
 
-test('the same account on a turned-on engine is asked for its allowance on mount and on Refresh', async () => {
+test('the same account on a turned-on engine is asked for its allowance on mount and on a re-read', async () => {
   const page = await renderOptedInAccount(true);
   await waitFor(() => expect(allowanceReads(page.requests)).toHaveLength(1));
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await page.client.invalidateQueries();
   await waitFor(() =>
     expect(allowanceReads(page.requests).length).toBeGreaterThan(1),
   );
@@ -947,27 +942,31 @@ test('a caller who may read accounts but whom the read says may not sign in is t
   expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
 });
 
-test('a signed-in account on a device without sign-in access says nothing about sign-in access, while a signed-out one still does', async () => {
+test('a signed-in account on a device without sign-in access says nothing about sign-in access', async () => {
   await renderDefaultAccount({
     defaultAllowed: true,
+    activeProfileRef: 'work',
     profiles: [
       { ref: 'work', signInAllowed: false, authState: 'authenticated' },
-      { ref: 'spare', signInAllowed: false },
     ],
   });
-  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
-  const account = screen.getByRole('combobox', { name: 'Account' });
-  fireEvent.change(account, { target: { value: 'work' } });
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull(),
-  );
+  expect(await screen.findByRole('heading', { name: 'work' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
   expect(
     screen.queryByText('Sign-in access is disabled for this device.'),
   ).toBeNull();
-  fireEvent.change(account, { target: { value: 'spare' } });
+});
+
+test('a signed-out account on a device without sign-in access still says so', async () => {
+  await renderDefaultAccount({
+    defaultAllowed: true,
+    activeProfileRef: 'spare',
+    profiles: [{ ref: 'spare', signInAllowed: false }],
+  });
   expect(
     await screen.findByText('Sign-in access is disabled for this device.'),
   ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
 });
 
 test('an engine too old to sign in with an unreadable status says only to update it, not also to choose Refresh', async () => {
@@ -993,6 +992,8 @@ async function renderDefaultAccount(options: {
     authState?: 'authenticated' | 'unauthenticated';
   }>;
   defaultAllowed?: boolean;
+  /** The account Station's chats use; the card shows it. Absent = the default. */
+  activeProfileRef?: string;
 }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -1032,7 +1033,7 @@ async function renderDefaultAccount(options: {
           success: true,
           data: {
             engine: 'claude',
-            activeProfileRef: null,
+            activeProfileRef: options.activeProfileRef ?? null,
             allowed: { signIn: options.defaultAllowed ?? true },
             accounts: [
               {
@@ -1109,7 +1110,9 @@ async function renderDefaultAccount(options: {
       <EngineAccountOverview connectionId="claude" engine="claude" />
     </QueryClientProvider>,
   );
-  await screen.findByText('Signed out');
+  await screen.findByRole('heading', {
+    name: options.activeProfileRef ?? 'Default account',
+  });
   return { calls };
 }
 
@@ -1183,11 +1186,4 @@ test('each account says its own permission: the default may be signed in while a
     profiles: [{ ref: 'work', signInAllowed: false }],
   });
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), {
-    target: { value: 'work' },
-  });
-  expect(
-    await screen.findByText('Sign-in access is disabled for this device.'),
-  ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
 });

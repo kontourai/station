@@ -60,9 +60,6 @@ vi.mock('../views/connections-hub/AddMachineModal', () => ({
 vi.mock('../views/connections-hub/OutsideClientsSection', () => ({
   OutsideClientsSection: () => <section aria-label="Outside clients" />,
 }));
-vi.mock('../views/connections-hub/IntegrationStatusSection', () => ({
-  IntegrationStatusSection: () => <div data-testid="integration-status-slot" />,
-}));
 vi.mock('../views/connections-hub/ComputersSection', () => ({
   ComputersSection: () => <div data-testid="computers-body" />,
 }));
@@ -90,10 +87,6 @@ describe('CustomizeSectionFrame', () => {
     );
     expect(header.last?.title).toBe('Providers');
     expect(screen.getByTestId('body')).toBeTruthy();
-    // The Integration status strip is a preview, not part of the page: it
-    // is not mounted, so it cannot publish into the header while the page
-    // renders.
-    expect(screen.queryByTestId('integration-status-slot')).toBeNull();
     // The Customize list replaces the old section rail.
     expect(screen.queryByRole('tablist')).toBeNull();
     unmount();
@@ -108,7 +101,7 @@ describe('CustomizeSectionFrame', () => {
         <div />
       </CustomizeSectionFrame>,
     );
-    expect(header.last?.title).toBe('Add engine');
+    expect(header.last?.title).toBe('Add an engine');
     renderEyebrow();
     fireEvent.click(screen.getByRole('button', { name: 'Engines' }));
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
@@ -124,10 +117,8 @@ describe('CustomizeSectionFrame', () => {
     expect(screen.getByTestId('body')).toBeTruthy();
     // No second add action on a page under the list.
     expect(screen.queryByTestId('frame-actions')).toBeNull();
-    // The back link under the header, and the eyebrow's "Engines" segment.
-    fireEvent.click(screen.getByRole('link', { name: /Engines/ }));
-    expect(navigate).toHaveBeenCalledWith('/customize/engines');
-    navigate.mockReset();
+    // The eyebrow is the one way back: no second link sits above the content.
+    expect(screen.queryByRole('link', { name: /Engines/ })).toBeNull();
     renderEyebrow();
     fireEvent.click(screen.getByRole('button', { name: 'Engines' }));
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
@@ -167,7 +158,6 @@ describe('ComputersPage', () => {
   test('keeps one add action, which opens the chooser rather than navigating', () => {
     render(<ComputersPage />);
     expect(screen.getByTestId('computers-body')).toBeTruthy();
-    expect(screen.queryByTestId('integration-status-slot')).toBeNull();
     const actions = screen.getByTestId('frame-actions');
     expect(actions.querySelectorAll('button')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Add computer' }));

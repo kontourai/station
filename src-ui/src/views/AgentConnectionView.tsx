@@ -42,23 +42,24 @@ import {
 import { useEngineSignInCheckMutation } from '@kontourai/station-sdk/engine-sign-in';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
+import { ActionRow } from '../components/ActionRow';
 import { ACPConnectionDetailsField } from '../components/acp-connections/ACPConnectionDetailsField';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
 import { Button } from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import { ConnectionReadinessNotice } from '../components/connections/ConnectionReadinessNotice';
-import { DetailHeader } from '../components/DetailHeader';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { BrandIcon } from '../components/icons/BrandIcon';
+import { RefreshGlyph } from '../components/icons/Glyph';
 import {
   ManagedEngineNotice,
   managedEnvironmentLocked,
 } from '../components/ManagedEngineNotice';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { PageFrameActions } from '../components/page-frame';
 import { StatusPill } from '../components/StatusPill';
 import {
   describeReadFailure,
@@ -91,19 +92,23 @@ import { modelOptionLabel } from '../utils/modelCapabilities';
 import { describeStationFailure } from '../utils/stationFailure';
 import { CredentialProfileEnrolment } from './CredentialProfileEnrolment';
 import { CredentialProfileAccess } from './CredentialProfileLoginProfiles';
+import { useCustomizeDetailHeader } from './CustomizeSectionFrame';
 import {
   deriveConnectionHealth,
   engineHealthInput,
 } from './connections-hub/connection-health';
-import { EngineAccountOverview } from './EngineAccountOverview';
+import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
+import { EngineAccountCard, EngineActivity } from './EngineAccountOverview';
 import { EngineAddFlow, type NotConnectedEngine } from './EngineAddFlow';
 import { EngineAbout } from './engines/EngineAbout';
+import { EngineAccountsRunOut } from './engines/EngineAccountsRunOut';
 import { EngineDetails } from './engines/EngineDetails';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
 import type { ProviderConnection } from './provider-settings/types';
 import './PluginManagementView.css';
+import './engines/EnginePage.css';
 import './page-layout.css';
 import './editor-layout.css';
 
@@ -139,6 +144,20 @@ interface AgentConnectionViewProps {
  */
 function isAddedEngine(connection: AgentConnectionViewData): boolean {
   return connection.setup?.state !== 'available';
+}
+
+/**
+ * Names the engine's page in the Customize frame's header: its mark, name and
+ * state as the one title, and its description under it. Rendered only while an
+ * engine is on screen, so the frame keeps the list's header otherwise.
+ */
+function EngineHeader({
+  detail,
+}: {
+  detail: Parameters<typeof useCustomizeDetailHeader>[0];
+}) {
+  useCustomizeDetailHeader(detail);
+  return null;
 }
 
 export function AgentConnectionView({
@@ -519,6 +538,17 @@ export function AgentConnectionView({
   // view legitimately shows, and its test asserts so. This branch renames the
   // binding and must not reinstate the filter that rename predates.
   const externalEngines = runtimes;
+  const addedEngineNames = useMemo(
+    () =>
+      externalEngines
+        .filter(isAddedEngine)
+        .map((connection) =>
+          connectionEngineId(connection) === 'station'
+            ? "Station's own engine"
+            : connection.name,
+        ),
+    [externalEngines],
+  );
   const availableEngines = useMemo(() => {
     const addedIds = new Set(
       externalEngines.filter(isAddedEngine).map(({ id }) => id),
@@ -619,6 +649,91 @@ export function AgentConnectionView({
     (runtimeCatalog?.source ?? 'none') === 'none' &&
     reportedModelCount === 0;
 
+  const [checkOpen, setCheckOpen] = useState(false);
+  // Claude Code, Codex and Muse have accounts of their own to show, unless the
+  // engine goes through a saved provider's key instead.
+  const accountEngine: 'claude' | 'codex' | 'muse' | undefined =
+    form &&
+    !form.config.proxyConnectionId &&
+    (form.type === 'claude' || form.type === 'codex' || form.type === 'muse')
+      ? form.type
+      : undefined;
+  const engineIdOfForm = form ? connectionEngineId(form) : undefined;
+  const proxyId =
+    typeof form?.config.proxyConnectionId === 'string'
+      ? form.config.proxyConnectionId
+      : '';
+  const proxyName = (providerList as ProviderConnection[]).find(
+    (provider) => provider.id === proxyId,
+  )?.name;
+  // Where the engine's sign-in lives, in the words Details and Runs through
+  // share: a saved provider's key, or the engine's own on this computer.
+  const signInOwner = !form
+    ? ''
+    : proxyId
+      ? proxyName
+        ? `${proxyName}'s key, saved in Station`
+        : "A saved provider's key"
+      : engineIdOfForm === 'station'
+        ? "Station's own"
+        : `${form.name}'s own, on this computer`;
+  const registryEntry = acpRegistryEntries.find(
+    (entry) =>
+      entry.installed &&
+      entry.id === (selectedAcpConnection?.registryId ?? form?.id),
+  );
+  // The listed version is the installed one only while the saved connection
+  // still matches the listing.
+  const reportedVersion =
+    registryEntry?.publicRegistry && !registryEntry.publicRegistry.update
+      ? registryEntry.publicRegistry.version
+      : undefined;
+  const formName = form?.name;
+  const formId = form?.id;
+  const formIcon =
+    typeof form?.config.icon === 'string' ? form.config.icon : undefined;
+  const statusLabel = pageStatus?.label;
+  const statusTone = pageStatus?.tone;
+  const formDescription = form?.description?.trim() || undefined;
+  const notConnectedName = selectedNotConnected?.connection.name;
+  const detailHeader = useMemo(
+    () => ({
+      title:
+        formName && formId ? (
+          <CustomizeDetailTitle
+            icon={
+              <BrandIcon
+                name={formName}
+                id={formId}
+                engineId={engineIdOfForm}
+                icon={formIcon}
+                size={24}
+              />
+            }
+            name={formName}
+            status={
+              statusLabel && statusTone ? (
+                <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
+              ) : undefined
+            }
+          />
+        ) : (
+          (notConnectedName ?? 'Engine')
+        ),
+      subtitle: formName ? formDescription : undefined,
+    }),
+    [
+      formName,
+      formId,
+      engineIdOfForm,
+      formIcon,
+      statusLabel,
+      statusTone,
+      formDescription,
+      notConnectedName,
+    ],
+  );
+
   if (isAddRoute)
     return (
       <div className="engine-setup-flow">
@@ -633,6 +748,7 @@ export function AgentConnectionView({
           notConnected={notConnected}
           connections={availableEngines}
           commandEntries={availableCommandEntries}
+          added={addedEngineNames}
           onDone={(id) =>
             onNavigate(
               id
@@ -650,627 +766,75 @@ export function AgentConnectionView({
   return (
     <div className="engine-page">
       {form && repair?.engine.connection.id !== selectedRuntimeId ? (
-        <div className="editor-layout">
-          <DetailHeader
-            title={form.name}
-            titleAccessory={
-              pageStatus && (
-                <StatusPill tone={pageStatus.tone}>
-                  {pageStatus.label}
-                </StatusPill>
-              )
-            }
-            icon={
-              <BrandIcon
-                name={form.name}
-                id={form.id}
-                engineId={connectionEngineId(form)}
-                icon={
-                  typeof form.config.icon === 'string'
-                    ? form.config.icon
-                    : undefined
-                }
-                size={28}
-              />
-            }
-          >
-            {/* Retry check is the repair for a failed check. A Ready engine
-                is checked with Check connection below, so it gets one
-                check action, not two; a policy refusal has no repair. */}
-            {offersRetryCheck && selectedAcpConnectionId && (
-              <button
-                type="button"
-                className="editor-btn"
-                disabled={reconnectMutation.isPending || signInCheck.isPending}
-                onClick={() => retryEngineCheck(selectedAcpConnectionId)}
-              >
-                {reconnectMutation.isPending || signInCheck.isPending
-                  ? 'Checking…'
-                  : 'Retry check'}
-              </button>
-            )}
-            {selectedAcpConnection &&
-              selectedAcpConnection.source !== 'plugin' &&
-              !selectedManagedState?.pin?.locked && (
-                <ActionOverflowMenu
-                  label={`Manage ${form.name}`}
-                  actions={[
-                    {
-                      key: 'remove-engine',
-                      label: 'Remove engine',
-                      tone: 'danger',
-                      onSelect: () => openRemove(form.id, form.name),
-                    },
-                  ]}
-                />
-              )}
-          </DetailHeader>
-          <div className="agent-editor__section">
-            <EngineDetails
-              connection={form}
-              engineOn={engineOn}
-              signInOwner={
-                form.config.proxyConnectionId
-                  ? 'The provider it goes through'
-                  : `${form.name}'s own`
+        <>
+          <EngineHeader detail={detailHeader} />
+          <PageFrameActions>
+            <ActionRow
+              primary={
+                offersRetryCheck && selectedAcpConnectionId ? (
+                  <Button
+                    onClick={() => retryEngineCheck(selectedAcpConnectionId)}
+                    pending={
+                      reconnectMutation.isPending || signInCheck.isPending
+                    }
+                  >
+                    <RefreshGlyph /> Retry check
+                  </Button>
+                ) : engineOn && health?.verdict !== 'off' ? (
+                  <Button
+                    onClick={() => setCheckOpen(true)}
+                    pending={testMutation.isPending}
+                    disabled={dirty}
+                    aria-describedby={
+                      dirty ? 'engine-check-blocked' : undefined
+                    }
+                  >
+                    <RefreshGlyph /> Check connection
+                  </Button>
+                ) : undefined
               }
+              overflow={
+                selectedAcpConnection &&
+                selectedAcpConnection.source !== 'plugin' &&
+                !selectedManagedState?.pin?.locked
+                  ? [
+                      {
+                        key: 'remove-engine',
+                        label: 'Remove engine',
+                        tone: 'danger',
+                        onSelect: () => openRemove(form.id, form.name),
+                      },
+                    ]
+                  : []
+              }
+              overflowLabel={`Manage ${form.name}`}
             />
-
-            <ManagedEngineNotice state={selectedManagedState} />
-            {(form.type === 'claude' || form.type === 'codex') && (
-              <EngineRunsThrough
-                managedLocked={managedEnvironmentLocked(selectedManagedState)}
-                connection={form}
-                engineName={form.name}
-                engine={form.type}
-                savedProxyId={
-                  typeof runtime?.config.proxyConnectionId === 'string'
-                    ? runtime.config.proxyConnectionId
-                    : ''
-                }
-                saving={saveMutation.isPending}
-                onChange={(config) => setField('config', config)}
-                onSave={saveForm}
-              />
-            )}
-            {!form.config.proxyConnectionId &&
-              (form.type === 'claude' ||
-                form.type === 'codex' ||
-                form.type === 'muse') && (
-                <EngineAccountOverview
-                  connectionId={form.id}
-                  engine={form.type}
-                  engineOn={engineOn}
-                />
-              )}
-            <EngineAbout connection={form} />
-            <PublicRegistryUpdateNotice
-              entry={acpRegistryEntries.find(
-                (entry) =>
-                  entry.installed &&
-                  entry.id === (selectedAcpConnection?.registryId ?? form.id),
-              )}
-            />
-            {selectedAcpConnectionId && (
-              <EngineSignInPanel
-                connectionId={selectedAcpConnectionId}
-                // A turned-off engine's page runs nothing and starts no
-                // sign-in; its "Check again" runs the check.
-                engineOn={engineOn}
-                repairedByPage={offersRetryCheck}
-                onSignedIn={() =>
-                  reconnectMutation.mutate(selectedAcpConnectionId)
-                }
-              />
-            )}
-            {(form.type === 'claude' || form.type === 'codex') &&
-            !form.config.proxyConnectionId ? (
-              <NativeEngineInstall
-                engineId={connectionEngineId(form) ?? form.type}
-                onChecked={() => void refetchRuntimes()}
-              />
-            ) : null}
-            {selectedAcpConnection?.installerId ? (
-              <EngineInstallTerminal
-                id={selectedAcpConnection.installerId}
-                installNeeded={
-                  selectedAcpConnection.installerDetected !== true &&
-                  selectedAcpConnection.status !== 'available'
-                }
-                engineOn={engineOn}
-                onFinished={() => {
-                  void refetchRuntimes();
-                }}
-              />
-            ) : null}
-            {selectedAcpConnectionId ? (
-              <EngineStationTools connectionId={selectedAcpConnectionId} />
-            ) : null}
-            {/* #4520: a policy-disallowed engine is explained by the managed
-                notice; "turn this on" would offer a fix the policy refuses. */}
-            {health?.verdict !== 'ready' &&
-              health?.verdict !== 'off' &&
-              !selectedManagedState?.disallowed && (
-                <ConnectionReadinessNotice
-                  readiness={health?.label ?? ''}
-                  detail={health?.reason ?? ''}
-                  kind="agent"
-                  prerequisites={form.prerequisites}
-                  devicePresentation={devicePresentation}
-                />
-              )}
-
-            <div className="editor-field">
-              <label className="editor-label" htmlFor="agent-default-model">
-                Default model
-              </label>
-              <select
-                id="agent-default-model"
-                className="editor-input"
-                value={String(form.config.defaultModel || '')}
-                onChange={(event) =>
-                  setConfigField('defaultModel', event.target.value)
-                }
-              >
-                <option value="">Let the engine choose</option>
-                {Boolean(form.config.defaultModel) &&
-                  !runtimeCatalogVisibleModels(form).some(
-                    (model) => model.id === form.config.defaultModel,
-                  ) && (
-                    <option value={String(form.config.defaultModel)}>
-                      {String(form.config.defaultModel)} (not currently listed)
-                    </option>
-                  )}
-                {runtimeCatalogVisibleModels(form).map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {modelOptionLabel(model, true)}
-                  </option>
-                ))}
-              </select>
-              {dirty && (
-                <p className="editor-help">Save changes before refreshing.</p>
-              )}
-              {modelsNotListedWhileOff && (
-                <p className="editor-help">
-                  Turn this engine on to list its models.
-                </p>
-              )}
-              <button
-                type="button"
-                className="editor-btn"
-                onClick={() => refreshMutation.mutate(form.id)}
-                disabled={
-                  dirty || refreshMutation.isPending || modelsNotListedWhileOff
-                }
-              >
-                {refreshMutation.isPending ? 'Refreshing…' : 'Refresh models'}
-              </button>
-              {refreshMutation.variables === form.id &&
-                refreshMutation.error && (
-                  <p className="editor-error" role="status">
-                    Couldn’t refresh models.{' '}
-                    {describeStationFailure(refreshMutation.error).body}
-                  </p>
-                )}
-            </div>
-
-            <details className="provider-detail__advanced">
-              <summary>Advanced</summary>
-              <div className="provider-detail__advanced-fields">
-                <div className="editor-field">
-                  <label className="editor-label" htmlFor="agent-provider-name">
-                    Name
-                  </label>
-                  <input
-                    id="agent-provider-name"
-                    className="editor-input"
-                    value={form.name}
-                    onChange={(event) => setField('name', event.target.value)}
-                  />
-                </div>
-
-                <div className="editor-field">
-                  <span className="editor-label">Type</span>
-                  <div className="editor-readonly">
-                    {engineDisplayLabel(
-                      connectionEngineId(form) ?? form.type,
-                    ) ?? form.type}
-                  </div>
-                </div>
-
-                <div className="editor-field">
-                  <span className="editor-label">Status</span>
-                  <div className="editor-readonly">
-                    {/* The effective switch's word, as the pill beside the
-                        name says it, not the raw stored status. */}
-                    {health?.verdict === 'off' && pageStatus
-                      ? pageStatus.label
-                      : connectionStatusLabel(form.status)}
-                  </div>
-                </div>
-
-                <div className="editor-field">
-                  <span className="editor-label">Catalog</span>
-                  <div className="editor-readonly">
-                    {modelsNotListedWhileOff
-                      ? 'Not read while off'
-                      : runtimeCatalogSourceLabel(
-                          runtimeCatalog?.source ?? 'none',
-                        )}
-                  </div>
-                  {runtimeCatalog?.reason && (
-                    <p className="editor-help">{runtimeCatalog.reason}</p>
-                  )}
-                </div>
-
-                <div className="editor-field">
-                  <span className="editor-label">Model backend</span>
-                  <div className="editor-readonly">
-                    {providerLabel || 'Unknown'}
-                  </div>
-                </div>
-
-                <div className="editor-field">
-                  <label className="editor-label" htmlFor="runtime-enabled">
-                    Enabled
-                  </label>
-                  <Checkbox
-                    id="runtime-enabled"
-                    checked={form.enabled}
-                    onChange={(checked) => setField('enabled', checked)}
-                  >
-                    Expose this engine in Customize and agent setup
-                  </Checkbox>
-                </div>
-
-                <div className="editor-field">
-                  <span className="editor-label">Capabilities</span>
-                  <div className="plugins__caps">
-                    {form.capabilities.map((capability) => (
-                      <span key={capability} className="plugins__cap">
-                        {capabilityLabel(capability)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="editor-field">
-                  <span className="editor-label">Description</span>
-                  <p className="editor-help">
-                    {form.description || 'No description available.'}
-                  </p>
-                </div>
-
-                <div className="editor-field">
-                  <span className="editor-label">Continuity</span>
-                  {continuity ? (
-                    // Shares the engine account overview's fact-list layout;
-                    // its stylesheet loads with this view.
-                    <dl className="engine-account-overview__facts editor-help">
-                      <div>
-                        <dt>Resume</dt>
-                        <dd>
-                          {continuity.resume === 'same-session' ? 'Yes' : 'No'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Branch</dt>
-                        <dd>
-                          {continuity.fork === 'native'
-                            ? 'Yes'
-                            : continuity.fork === 'replay-seed'
-                              ? 'Copies the transcript only'
-                              : 'No'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Rewind</dt>
-                        <dd>
-                          {continuity.rewind === 'in-place' ? 'Yes' : 'No'}
-                        </dd>
-                      </div>
-                    </dl>
-                  ) : (
-                    <p className="editor-help">Not reported</p>
-                  )}
-                </div>
-
-                {form.type === 'claude' && (
-                  <ClaudeSkillsMaterializationField
-                    selectedSkillIds={
-                      Array.isArray(form.config.provideSkills)
-                        ? form.config.provideSkills.filter(
-                            (id): id is string => typeof id === 'string',
-                          )
-                        : []
-                    }
-                    onChange={(ids) => setConfigField('provideSkills', ids)}
-                  />
-                )}
-
-                {(form.type === 'claude' ||
-                  form.type === 'codex' ||
-                  form.type === 'muse') && (
-                  <CredentialProfileAccess
-                    connectionId={form.id}
-                    engineOn={engineOn}
-                    managementOnly
-                  >
-                    <AppHomeProfileField
-                      connectionId={form.id}
-                      engineLabel={
-                        engineDisplayLabel(
-                          connectionEngineId(form) ?? form.type,
-                        ) ?? form.name
-                      }
-                      config={form.config}
-                      onToggle={(value) => setConfigField('useAppHome', value)}
-                    />
-                  </CredentialProfileAccess>
-                )}
-
-                {runtimeCatalog && (
-                  <div className="editor-field">
-                    <span className="editor-label">Models</span>
-                    <p className="editor-help">
-                      {visibleModels.length > 0
-                        ? runtimeCatalog.source === 'built-in'
-                          ? `${visibleModels.length} built-in models available.`
-                          : `${visibleModels.length} live or cached models available.`
-                        : modelsNotListedWhileOff
-                          ? 'Not listed while this engine is off.'
-                          : 'No models reported.'}
-                    </p>
-                    <div className="plugins__caps">
-                      {visibleModels.map((model) => (
-                        <span key={model.id} className="plugins__cap">
-                          {modelOptionLabel(model, true)}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {capabilityInventory && (
-                  <div className="editor-field">
-                    <span className="editor-label">Capabilities</span>
-                    <p className="editor-help">
-                      {capabilityInventory.displayName} ·{' '}
-                      {capabilityInventory.freshness} inventory ·{' '}
-                      {capabilityInventory.status}
-                    </p>
-                    {capabilityInventory.message && (
-                      <p className="editor-help">
-                        {capabilityInventory.message}
-                      </p>
-                    )}
-                    {capabilityInventory.models.length > 0 && (
-                      <>
-                        <div className="editor-label">Models</div>
-                        <div className="plugins__caps">
-                          {capabilityInventory.models.map((model) => (
-                            <span key={model.id} className="plugins__cap">
-                              {modelOptionLabel(model, true)}
-                            </span>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                    {capabilityInventory.slashCommands.length > 0 && (
-                      <>
-                        <div className="editor-label">Native commands</div>
-                        <div className="plugins__registry-list">
-                          {capabilityInventory.slashCommands.map((command) => (
-                            <div
-                              key={command.id}
-                              className="plugins__registry-item"
-                            >
-                              <div className="plugins__registry-info">
-                                <div className="plugins__registry-name">
-                                  {command.name}
-                                  <span className="plugins__cap plugins__cap--ref">
-                                    read-only
-                                  </span>
-                                </div>
-                                {command.description && (
-                                  <div className="plugins__registry-desc">
-                                    {command.description}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                <div className="editor-field">
-                  <span className="editor-label">Prerequisites</span>
-                  {form.prerequisites.length > 0 ? (
-                    <div className="plugins__registry-list">
-                      {form.prerequisites.map((item) => {
-                        const chip = prerequisiteChip(item, engineOn);
-                        return (
-                          <div key={item.id} className="plugins__registry-item">
-                            <div className="plugins__registry-info">
-                              <div className="plugins__registry-name">
-                                {item.name}
-                                <span className="plugins__cap plugins__cap--ref">
-                                  {prerequisiteCategoryLabel(item.category)}
-                                </span>
-                                <span
-                                  className={`plugins__cap plugins__cap--ref${chip.tone === 'neutral' ? '' : ` plugins__cap--${chip.tone}`}`}
-                                >
-                                  {chip.label}
-                                </span>
-                              </div>
-                              {item.description && (
-                                <div className="plugins__registry-desc">
-                                  {item.description}
-                                </div>
-                              )}
-                              {item.installGuide && (
-                                <div style={{ marginTop: 8 }}>
-                                  <ol
-                                    style={{
-                                      margin: '4px 0 0',
-                                      paddingLeft: 20,
-                                      fontSize: 12,
-                                      color: 'var(--text-secondary)',
-                                    }}
-                                  >
-                                    {item.installGuide.steps.map((step, i) => (
-                                      <li key={i} style={{ marginBottom: 4 }}>
-                                        {step}
-                                      </li>
-                                    ))}
-                                  </ol>
-                                  {item.installGuide.links?.map((link, i) => (
-                                    <a
-                                      key={i}
-                                      href={link}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      style={{
-                                        display: 'inline-block',
-                                        marginTop: 4,
-                                        marginRight: 12,
-                                        fontSize: 12,
-                                        color: 'var(--accent-primary)',
-                                      }}
-                                    >
-                                      Documentation →
-                                    </a>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="editor-help">None reported.</p>
-                  )}
-                </div>
-                {selectedAcpConnection && (
-                  <>
-                    <ACPConnectionDetailsField
-                      connection={selectedAcpConnection}
-                      agents={agents}
-                    />
-                  </>
-                )}
-                <div className="editor-field">
-                  <button
-                    type="button"
-                    className="editor-btn editor-btn--ghost"
-                    onClick={() => setConfirmResetOpen(true)}
-                    disabled={saveMutation.isPending || resetMutation.isPending}
-                  >
-                    {resetMutation.isPending
-                      ? 'Resetting…'
-                      : 'Reset to defaults'}
-                  </button>
-                </div>
-              </div>
-            </details>
-
-            {/*
-             * "Reset to defaults" is a DELETE. It removes the settings
-             * override and calls `agentRegistry.unregister`, which drops the
-             * engine out of the list entirely -- and it had no confirmation,
-             * while "Clear this app home" five fields away, which is less
-             * destructive, did. The label also said nothing about losing the
-             * connection, so the message says it.
-             */}
-            <ConfirmModal
-              isOpen={confirmResetOpen}
-              title="Reset this engine"
-              message={`Removes ${form.name}'s saved settings and disconnects it. This cannot be undone.`}
-              confirmLabel="Reset"
-              cancelLabel="Cancel"
-              onCancel={() => setConfirmResetOpen(false)}
-              onConfirm={() => {
-                setConfirmResetOpen(false);
-                resetMutation.mutate(engineConnectionId(form.id));
-              }}
-            />
-
-            <div className="editor-field">
-              <span className="editor-label">Actions</span>
-              <div className="editor-row">
-                <button
-                  type="button"
-                  className="editor-btn"
-                  onClick={saveForm}
-                  disabled={
-                    saveMutation.isPending ||
-                    updateAcp.isPending ||
-                    resetMutation.isPending ||
-                    saveOwner === 'unknown'
-                  }
-                  aria-describedby={
-                    saveBlockedReason ? 'agent-save-blocked' : undefined
-                  }
-                >
-                  {saveMutation.isPending || updateAcp.isPending
-                    ? 'Saving…'
-                    : 'Save'}
-                </button>
-                {/* An engine that is off is checked only by the sign-in panel's
-                    Check again: a connection check would start it. A failing
-                    saved connection is checked by the header's Retry check,
-                    so it is offered one check, not two. */}
-                {engineOn && !(offersRetryCheck && selectedAcpConnectionId) && (
-                  <button
-                    type="button"
-                    className="editor-btn"
-                    onClick={() =>
-                      testMutation.mutate({
-                        id: engineConnectionId(form.id),
-                        confirmed: true,
-                      })
-                    }
-                    disabled={testMutation.isPending || dirty}
-                  >
-                    {testMutation.isPending ? 'Checking…' : 'Check connection'}
-                  </button>
-                )}
-              </div>
-              {/*
-               * This used to print "Healthy · <status>" from a boolean the
-               * agent branch derived from the prerequisites already rendered
-               * above -- a restatement presented as a verdict from a check
-               * that never ran. Status and the readiness notice are the live
-               * region; they update from the refetch. All this needs to say is
-               * that the refetch happened.
-               */}
-              {engineOn && !(offersRetryCheck && selectedAcpConnectionId) && (
-                <p className="editor-help">
-                  Sends one short message (uses a little model allowance). Save
-                  changes first.
-                </p>
-              )}
+          </PageFrameActions>
+          <div className="page-columns">
+            <div className="page-columns__main">
+              {/* The one place a check's answer is said. */}
               {testMutation.data &&
                 testMutation.data.smoke.testedAt ===
                   form.readinessEvidence?.smoke.testedAt && (
-                  <p className="editor-help">
+                  <p className="engine-page__status" role="status">
                     {testMutation.data.smoke.status === 'passed'
-                      ? 'Connected — your engine answered successfully.'
-                      : 'Couldn’t connect. Check the connection settings, then try again.'}
+                      ? `Connected. ${form.name} answered.`
+                      : `${form.name} didn't answer. Check its settings under Advanced, then try again.`}
                   </p>
                 )}
               {testMutation.error && (
-                <p className="editor-error">
+                <p className="engine-page__status" role="status">
                   {describeStationFailure(testMutation.error).body}
                 </p>
               )}
-              {saveBlockedReason && (
-                <p className="editor-help" id="agent-save-blocked">
-                  {saveBlockedReason}
+              {dirty && engineOn && (
+                <p className="engine-page__quiet" id="engine-check-blocked">
+                  Save your changes under Advanced first.
+                </p>
+              )}
+              {error && (
+                <p className="editor-error" role="alert">
+                  {error}
                 </p>
               )}
               {routeRefused && (
@@ -1291,10 +855,568 @@ export function AgentConnectionView({
                   }
                 />
               )}
-              {error && <p className="editor-error">{error}</p>}
+              <ManagedEngineNotice state={selectedManagedState} />
+              {/* #4520: a policy-disallowed engine is explained by the managed
+                  notice; "turn this on" would offer a fix the policy refuses. */}
+              {health?.verdict !== 'ready' &&
+                health?.verdict !== 'off' &&
+                !selectedManagedState?.disallowed && (
+                  <ConnectionReadinessNotice
+                    variant="callout"
+                    failing={health?.verdict === 'failing'}
+                    ariaLabel={`${form.name} readiness`}
+                    readiness={health?.label ?? ''}
+                    detail={health?.reason ?? ''}
+                    kind="agent"
+                    prerequisites={form.prerequisites}
+                    devicePresentation={devicePresentation}
+                  />
+                )}
+              <PublicRegistryUpdateNotice entry={registryEntry} />
+              {(form.type === 'claude' || form.type === 'codex') && (
+                <EngineRunsThrough
+                  managedLocked={managedEnvironmentLocked(selectedManagedState)}
+                  connection={form}
+                  engineName={form.name}
+                  engine={form.type}
+                  savedProxyId={
+                    typeof runtime?.config.proxyConnectionId === 'string'
+                      ? runtime.config.proxyConnectionId
+                      : ''
+                  }
+                  saving={saveMutation.isPending}
+                  onChange={(config) => setField('config', config)}
+                  onSave={saveForm}
+                />
+              )}
+              {accountEngine && (
+                <EngineAccountCard
+                  connectionId={form.id}
+                  engine={accountEngine}
+                  engineOn={engineOn}
+                />
+              )}
+              {selectedAcpConnectionId && (
+                <EngineSignInPanel
+                  connectionId={selectedAcpConnectionId}
+                  // A turned-off engine's page runs nothing and starts no
+                  // sign-in; its "Check again" runs the check.
+                  engineOn={engineOn}
+                  repairedByPage={offersRetryCheck}
+                  onSignedIn={() =>
+                    reconnectMutation.mutate(selectedAcpConnectionId)
+                  }
+                />
+              )}
+              {(form.type === 'claude' || form.type === 'codex') &&
+              !form.config.proxyConnectionId ? (
+                <NativeEngineInstall
+                  engineId={connectionEngineId(form) ?? form.type}
+                  onChecked={() => void refetchRuntimes()}
+                />
+              ) : null}
+              {selectedAcpConnection?.installerId ? (
+                <EngineInstallTerminal
+                  id={selectedAcpConnection.installerId}
+                  installNeeded={
+                    selectedAcpConnection.installerDetected !== true &&
+                    selectedAcpConnection.status !== 'available'
+                  }
+                  engineOn={engineOn}
+                  onFinished={() => {
+                    void refetchRuntimes();
+                  }}
+                />
+              ) : null}
+              {selectedAcpConnectionId ? (
+                <EngineStationTools connectionId={selectedAcpConnectionId} />
+              ) : null}
+              <EngineAbout connection={form} />
+              {accountEngine && (
+                <EngineActivity
+                  connectionId={form.id}
+                  engine={accountEngine}
+                  engineOn={engineOn}
+                />
+              )}
+              <details className="provider-detail__advanced">
+                <summary>Advanced</summary>
+                <div className="provider-detail__advanced-fields">
+                  <div className="editor-field">
+                    <label
+                      className="editor-label"
+                      htmlFor="agent-default-model"
+                    >
+                      Default model
+                    </label>
+                    <select
+                      id="agent-default-model"
+                      className="editor-input"
+                      value={String(form.config.defaultModel || '')}
+                      onChange={(event) =>
+                        setConfigField('defaultModel', event.target.value)
+                      }
+                    >
+                      <option value="">Let the engine choose</option>
+                      {Boolean(form.config.defaultModel) &&
+                        !runtimeCatalogVisibleModels(form).some(
+                          (model) => model.id === form.config.defaultModel,
+                        ) && (
+                          <option value={String(form.config.defaultModel)}>
+                            {String(form.config.defaultModel)} (not currently
+                            listed)
+                          </option>
+                        )}
+                      {runtimeCatalogVisibleModels(form).map((model) => (
+                        <option key={model.id} value={model.id}>
+                          {modelOptionLabel(model, true)}
+                        </option>
+                      ))}
+                    </select>
+                    {dirty && (
+                      <p className="editor-help">
+                        Save changes before refreshing.
+                      </p>
+                    )}
+                    {modelsNotListedWhileOff && (
+                      <p className="editor-help">
+                        Turn this engine on to list its models.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="editor-btn"
+                      onClick={() => refreshMutation.mutate(form.id)}
+                      disabled={
+                        dirty ||
+                        refreshMutation.isPending ||
+                        modelsNotListedWhileOff
+                      }
+                    >
+                      {refreshMutation.isPending
+                        ? 'Refreshing…'
+                        : 'Refresh models'}
+                    </button>
+                    {refreshMutation.variables === form.id &&
+                      refreshMutation.error && (
+                        <p className="editor-error" role="status">
+                          Couldn’t refresh models.{' '}
+                          {describeStationFailure(refreshMutation.error).body}
+                        </p>
+                      )}
+                  </div>
+
+                  <div className="editor-field">
+                    <label
+                      className="editor-label"
+                      htmlFor="agent-provider-name"
+                    >
+                      Name
+                    </label>
+                    <input
+                      id="agent-provider-name"
+                      className="editor-input"
+                      value={form.name}
+                      onChange={(event) => setField('name', event.target.value)}
+                    />
+                  </div>
+
+                  <div className="editor-field">
+                    <span className="editor-label">Type</span>
+                    <div className="editor-readonly">
+                      {engineDisplayLabel(
+                        connectionEngineId(form) ?? form.type,
+                      ) ?? form.type}
+                    </div>
+                  </div>
+
+                  <div className="editor-field">
+                    <span className="editor-label">Status</span>
+                    <div className="editor-readonly">
+                      {/* The effective switch's word, as the pill beside the
+                        name says it, not the raw stored status. */}
+                      {health?.verdict === 'off' && pageStatus
+                        ? pageStatus.label
+                        : connectionStatusLabel(form.status)}
+                    </div>
+                  </div>
+
+                  <div className="editor-field">
+                    <span className="editor-label">Catalog</span>
+                    <div className="editor-readonly">
+                      {modelsNotListedWhileOff
+                        ? 'Not read while off'
+                        : runtimeCatalogSourceLabel(
+                            runtimeCatalog?.source ?? 'none',
+                          )}
+                    </div>
+                    {runtimeCatalog?.reason && (
+                      <p className="editor-help">{runtimeCatalog.reason}</p>
+                    )}
+                  </div>
+
+                  <div className="editor-field">
+                    <span className="editor-label">Model backend</span>
+                    <div className="editor-readonly">
+                      {providerLabel || 'Unknown'}
+                    </div>
+                  </div>
+
+                  <div className="editor-field">
+                    <label className="editor-label" htmlFor="runtime-enabled">
+                      Enabled
+                    </label>
+                    <Checkbox
+                      id="runtime-enabled"
+                      checked={form.enabled}
+                      onChange={(checked) => setField('enabled', checked)}
+                    >
+                      Expose this engine in Customize and agent setup
+                    </Checkbox>
+                  </div>
+
+                  <div className="editor-field">
+                    <span className="editor-label">Capabilities</span>
+                    <div className="plugins__caps">
+                      {form.capabilities.map((capability) => (
+                        <span key={capability} className="plugins__cap">
+                          {capabilityLabel(capability)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="editor-field">
+                    <span className="editor-label">Description</span>
+                    <p className="editor-help">
+                      {form.description || 'No description available.'}
+                    </p>
+                  </div>
+
+                  <div className="editor-field">
+                    <span className="editor-label">Continuity</span>
+                    {continuity ? (
+                      // Shares the engine account overview's fact-list layout;
+                      // its stylesheet loads with this view.
+                      <dl className="engine-account-overview__facts editor-help">
+                        <div>
+                          <dt>Resume</dt>
+                          <dd>
+                            {continuity.resume === 'same-session'
+                              ? 'Yes'
+                              : 'No'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Branch</dt>
+                          <dd>
+                            {continuity.fork === 'native'
+                              ? 'Yes'
+                              : continuity.fork === 'replay-seed'
+                                ? 'Copies the transcript only'
+                                : 'No'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Rewind</dt>
+                          <dd>
+                            {continuity.rewind === 'in-place' ? 'Yes' : 'No'}
+                          </dd>
+                        </div>
+                      </dl>
+                    ) : (
+                      <p className="editor-help">Not reported</p>
+                    )}
+                  </div>
+
+                  {form.type === 'claude' && (
+                    <ClaudeSkillsMaterializationField
+                      selectedSkillIds={
+                        Array.isArray(form.config.provideSkills)
+                          ? form.config.provideSkills.filter(
+                              (id): id is string => typeof id === 'string',
+                            )
+                          : []
+                      }
+                      onChange={(ids) => setConfigField('provideSkills', ids)}
+                    />
+                  )}
+
+                  {(form.type === 'claude' ||
+                    form.type === 'codex' ||
+                    form.type === 'muse') && (
+                    <CredentialProfileAccess
+                      connectionId={form.id}
+                      engineOn={engineOn}
+                      managementOnly
+                    >
+                      <AppHomeProfileField
+                        connectionId={form.id}
+                        engineLabel={
+                          engineDisplayLabel(
+                            connectionEngineId(form) ?? form.type,
+                          ) ?? form.name
+                        }
+                        config={form.config}
+                        onToggle={(value) =>
+                          setConfigField('useAppHome', value)
+                        }
+                      />
+                    </CredentialProfileAccess>
+                  )}
+
+                  {runtimeCatalog && (
+                    <div className="editor-field">
+                      <span className="editor-label">Models</span>
+                      <p className="editor-help">
+                        {visibleModels.length > 0
+                          ? runtimeCatalog.source === 'built-in'
+                            ? `${visibleModels.length} built-in models available.`
+                            : `${visibleModels.length} live or cached models available.`
+                          : modelsNotListedWhileOff
+                            ? 'Not listed while this engine is off.'
+                            : 'No models reported.'}
+                      </p>
+                      <div className="plugins__caps">
+                        {visibleModels.map((model) => (
+                          <span key={model.id} className="plugins__cap">
+                            {modelOptionLabel(model, true)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {capabilityInventory && (
+                    <div className="editor-field">
+                      <span className="editor-label">Capabilities</span>
+                      <p className="editor-help">
+                        {capabilityInventory.displayName} ·{' '}
+                        {capabilityInventory.freshness} inventory ·{' '}
+                        {capabilityInventory.status}
+                      </p>
+                      {capabilityInventory.message && (
+                        <p className="editor-help">
+                          {capabilityInventory.message}
+                        </p>
+                      )}
+                      {capabilityInventory.models.length > 0 && (
+                        <>
+                          <div className="editor-label">Models</div>
+                          <div className="plugins__caps">
+                            {capabilityInventory.models.map((model) => (
+                              <span key={model.id} className="plugins__cap">
+                                {modelOptionLabel(model, true)}
+                              </span>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                      {capabilityInventory.slashCommands.length > 0 && (
+                        <>
+                          <div className="editor-label">Native commands</div>
+                          <div className="plugins__registry-list">
+                            {capabilityInventory.slashCommands.map(
+                              (command) => (
+                                <div
+                                  key={command.id}
+                                  className="plugins__registry-item"
+                                >
+                                  <div className="plugins__registry-info">
+                                    <div className="plugins__registry-name">
+                                      {command.name}
+                                      <span className="plugins__cap plugins__cap--ref">
+                                        read-only
+                                      </span>
+                                    </div>
+                                    {command.description && (
+                                      <div className="plugins__registry-desc">
+                                        {command.description}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ),
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="editor-field">
+                    <span className="editor-label">Prerequisites</span>
+                    {form.prerequisites.length > 0 ? (
+                      <div className="plugins__registry-list">
+                        {form.prerequisites.map((item) => {
+                          const chip = prerequisiteChip(item, engineOn);
+                          return (
+                            <div
+                              key={item.id}
+                              className="plugins__registry-item"
+                            >
+                              <div className="plugins__registry-info">
+                                <div className="plugins__registry-name">
+                                  {item.name}
+                                  <span className="plugins__cap plugins__cap--ref">
+                                    {prerequisiteCategoryLabel(item.category)}
+                                  </span>
+                                  <span
+                                    className={`plugins__cap plugins__cap--ref${chip.tone === 'neutral' ? '' : ` plugins__cap--${chip.tone}`}`}
+                                  >
+                                    {chip.label}
+                                  </span>
+                                </div>
+                                {item.description && (
+                                  <div className="plugins__registry-desc">
+                                    {item.description}
+                                  </div>
+                                )}
+                                {item.installGuide && (
+                                  <div style={{ marginTop: 8 }}>
+                                    <ol
+                                      style={{
+                                        margin: '4px 0 0',
+                                        paddingLeft: 20,
+                                        fontSize: 12,
+                                        color: 'var(--text-secondary)',
+                                      }}
+                                    >
+                                      {item.installGuide.steps.map(
+                                        (step, i) => (
+                                          <li
+                                            key={i}
+                                            style={{ marginBottom: 4 }}
+                                          >
+                                            {step}
+                                          </li>
+                                        ),
+                                      )}
+                                    </ol>
+                                    {item.installGuide.links?.map((link, i) => (
+                                      <a
+                                        key={i}
+                                        href={link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{
+                                          display: 'inline-block',
+                                          marginTop: 4,
+                                          marginRight: 12,
+                                          fontSize: 12,
+                                          color: 'var(--accent-primary)',
+                                        }}
+                                      >
+                                        Documentation →
+                                      </a>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="editor-help">None reported.</p>
+                    )}
+                  </div>
+                  {selectedAcpConnection && (
+                    <>
+                      <ACPConnectionDetailsField
+                        connection={selectedAcpConnection}
+                        agents={agents}
+                      />
+                    </>
+                  )}
+                  <div className="editor-field">
+                    <button
+                      type="button"
+                      className="editor-btn editor-btn--ghost"
+                      onClick={() => setConfirmResetOpen(true)}
+                      disabled={
+                        saveMutation.isPending || resetMutation.isPending
+                      }
+                    >
+                      {resetMutation.isPending
+                        ? 'Resetting…'
+                        : 'Reset to defaults'}
+                    </button>
+                  </div>
+                  <div className="editor-field">
+                    {dirty && (
+                      <Button
+                        onClick={saveForm}
+                        pending={saveMutation.isPending || updateAcp.isPending}
+                        disabled={
+                          saveMutation.isPending ||
+                          updateAcp.isPending ||
+                          resetMutation.isPending ||
+                          saveOwner === 'unknown'
+                        }
+                        aria-describedby={
+                          saveBlockedReason ? 'agent-save-blocked' : undefined
+                        }
+                      >
+                        Save
+                      </Button>
+                    )}
+                    {saveBlockedReason && (
+                      <p className="editor-help" id="agent-save-blocked">
+                        {saveBlockedReason}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </details>
             </div>
+            <aside className="page-columns__aside">
+              <EngineDetails
+                connection={form}
+                engineOn={engineOn}
+                signInOwner={signInOwner}
+                version={reportedVersion}
+              />
+              {accountEngine && <EngineAccountsRunOut connectionId={form.id} />}
+            </aside>
           </div>
-        </div>
+          {/*
+           * "Reset to defaults" is a DELETE. It removes the settings
+           * override and calls `agentRegistry.unregister`, which drops the
+           * engine out of the list entirely -- and it had no confirmation,
+           * while "Clear this app home" five fields away, which is less
+           * destructive, did. The label also said nothing about losing the
+           * connection, so the message says it.
+           */}
+          <ConfirmModal
+            isOpen={confirmResetOpen}
+            title="Reset this engine"
+            message={`Removes ${form.name}'s saved settings and disconnects it. This cannot be undone.`}
+            confirmLabel="Reset"
+            cancelLabel="Cancel"
+            onCancel={() => setConfirmResetOpen(false)}
+            onConfirm={() => {
+              setConfirmResetOpen(false);
+              resetMutation.mutate(engineConnectionId(form.id));
+            }}
+          />
+
+          <ConfirmModal
+            isOpen={checkOpen}
+            title={`Check ${form.name}'s connection`}
+            message={`Station sends ${form.name} one short message. It uses a little of the account's allowance.`}
+            confirmLabel="Check"
+            cancelLabel="Cancel"
+            onCancel={() => setCheckOpen(false)}
+            onConfirm={() => {
+              setCheckOpen(false);
+              testMutation.mutate({
+                id: engineConnectionId(form.id),
+                confirmed: true,
+              });
+            }}
+          />
+        </>
       ) : selectedNotConnected ? (
         <NotConnectedEngineDetail
           key={selectedNotConnected.connection.id}

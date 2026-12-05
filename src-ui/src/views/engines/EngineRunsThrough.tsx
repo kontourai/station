@@ -5,11 +5,12 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
-import { Field, Select } from '@kontourai/ui/react';
+import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { PageSection } from '../../components/PageSection';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   deriveConnectionHealth,
@@ -104,15 +105,17 @@ export function EngineRunsThrough({
   }
 
   return (
-    <section className="engine-runs-through" aria-labelledby={`${id}-heading`}>
-      <h3 id={`${id}-heading`} className="engine-runs-through__heading">
-        Runs through
-        <span className="engine-runs-through__description">
-          Which provider and account {engineName} uses on this Station
-        </span>
-      </h3>
+    <PageSection
+      title="Runs through"
+      description={`Which provider and account ${engineName} uses on this Station`}
+      headingAs="h2"
+      className="engine-runs-through"
+    >
       <div className="engine-runs-through__controls">
-        <Field label="Provider" htmlFor={`${id}-provider`}>
+        <div>
+          <label className="editor-label" htmlFor={`${id}-provider`}>
+            Provider
+          </label>
           <Select
             id={`${id}-provider`}
             value={selected || (custom ? 'custom' : '')}
@@ -145,9 +148,12 @@ export function EngineRunsThrough({
               </optgroup>
             )}
           </Select>
-        </Field>
+        </div>
         {showAccount && (
-          <Field label="Account" htmlFor={`${id}-account`}>
+          <div>
+            <label className="editor-label" htmlFor={`${id}-account`}>
+              Account
+            </label>
             <Select
               id={`${id}-account`}
               value={picked ?? ''}
@@ -167,7 +173,7 @@ export function EngineRunsThrough({
                 </option>
               ))}
             </Select>
-          </Field>
+          </div>
         )}
         {(providerChanged || accountChanged) && (
           <Button
@@ -235,6 +241,6 @@ export function EngineRunsThrough({
           );
         }}
       />
-    </section>
+    </PageSection>
   );
 }

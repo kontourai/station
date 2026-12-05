@@ -1,11 +1,11 @@
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { PageSection } from '../../components/PageSection';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
 import {
   runtimeCatalogSourceLabel,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
-import './EngineDetails.css';
 
 /**
  * "Passed 2m ago": the last check Station recorded for this engine, if any.
@@ -19,7 +19,7 @@ function lastCheck(connection: AgentConnectionView): string {
   const check = connection.readinessEvidence?.check;
   const recorded = smoke?.testedAt ?? check?.checkedAt;
   const at = recorded ?? connection.lastCheckedAt;
-  if (!at) return 'Not checked';
+  if (!at) return 'No connection check yet';
   const failed = smoke?.testedAt
     ? smoke.status === 'failed'
     : check?.checkedAt
@@ -29,24 +29,28 @@ function lastCheck(connection: AgentConnectionView): string {
 }
 
 /**
- * What is true of the engine, in one list: who owns its sign-in, its models,
- * its last check and whether new chats start on it. Facts only; the status is
- * the pill beside the name.
+ * What is true of the engine, in one list: its version where it reports one,
+ * who owns its sign-in, its models, its last check and whether new chats start
+ * on it. Facts only; the status is the pill beside the name.
  */
 export function EngineDetails({
   connection,
   engineOn,
   signInOwner,
+  version,
 }: {
   connection: AgentConnectionView;
   engineOn: boolean;
   /** Where the sign-in lives: the engine's own, or the provider it goes through. */
   signInOwner: string;
+  /** The version the engine reports; absent when it reports none. */
+  version?: string | undefined;
 }) {
   const defaultId = useNewChatDefaultEngineId();
   const models = runtimeCatalogVisibleModels(connection).length;
   const source = connection.runtimeCatalog?.source ?? 'none';
   const rows: Array<[string, string]> = [
+    ...(version ? ([['Version', version]] as Array<[string, string]>) : []),
     ['Sign-in', signInOwner],
     [
       'Models',
@@ -62,16 +66,13 @@ export function EngineDetails({
       : []),
   ];
   return (
-    <section className="engine-details" aria-label="Details">
-      <h3 className="engine-details__heading">Details</h3>
-      <dl className="engine-details__list">
-        {rows.map(([term, description]) => (
-          <div key={term}>
-            <dt>{term}</dt>
-            <dd>{description}</dd>
-          </div>
-        ))}
+    <PageSection title="Details" headingAs="h2">
+      <dl className="page-facts">
+        {rows.flatMap(([term, description]) => [
+          <dt key={`${term}-term`}>{term}</dt>,
+          <dd key={`${term}-value`}>{description}</dd>,
+        ])}
       </dl>
-    </section>
+    </PageSection>
   );
 }

@@ -165,7 +165,7 @@ function customizeItem(
               label: 'Engines',
               view: { type: 'connections-engines' },
             },
-            leaf: 'Add engine',
+            leaf: 'Add an engine',
           }
         : {
             item: {
@@ -176,11 +176,12 @@ function customizeItem(
     case 'connections-engine-new':
       return {
         item: { label: 'Engines', view: { type: 'connections-engines' } },
-        leaf: 'Add engine',
+        leaf: 'Add an engine',
       };
     case 'connections-models':
       return { item: { label: 'Providers' } };
     case 'connections-model-edit':
+    case 'connections-subscription':
       return {
         item: { label: 'Providers', view: { type: 'connections-models' } },
       };

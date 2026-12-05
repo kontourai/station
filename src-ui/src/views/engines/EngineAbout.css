@@ -1,9 +1,4 @@
-.engine-about {
-  padding: var(--k-space-4);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-}
+/* About sits in a PageSection with no title: its summary is the heading. */
 .engine-about > summary {
   min-block-size: var(--touch-target-min, 0px);
   align-content: center;

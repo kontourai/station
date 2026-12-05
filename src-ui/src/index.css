@@ -7576,6 +7576,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .provider-detail__advanced summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
   color: var(--text-secondary);
   cursor: pointer;
 }

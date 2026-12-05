@@ -28,6 +28,9 @@ import {
   prerequisiteRemedy,
 } from '../../views/provider-settings/providerCatalog';
 import { HostAction } from '../host-action/HostAction';
+import { WarningGlyph } from '../icons/Glyph';
+import { PageCallout } from '../PageCallout';
+import './ConnectionReadinessNotice.css';
 
 interface ConnectionReadinessNoticeProps {
   /** The resolver's verdict. Never composed here. */
@@ -40,6 +43,16 @@ interface ConnectionReadinessNoticeProps {
   /** The server's own readiness observation, where this connection has one. */
   evidence?: ConnectionReadinessEvidence | undefined;
   devicePresentation: DevicePresentation | undefined;
+  /**
+   * `callout` is the page's filled callout, as a provider's page draws its own
+   * attention (the engine page): the verdict is its title and the tone follows
+   * `failing`. The default is the plain notice every other caller keeps.
+   */
+  variant?: 'notice' | 'callout';
+  /** With `callout`: the verdict is a failure, so the callout is an error. */
+  failing?: boolean;
+  /** With `callout`: names the region. */
+  ariaLabel?: string;
 }
 
 export function ConnectionReadinessNotice({
@@ -49,6 +62,9 @@ export function ConnectionReadinessNotice({
   prerequisites,
   evidence,
   devicePresentation,
+  variant = 'notice',
+  failing = false,
+  ariaLabel = 'Readiness',
 }: ConnectionReadinessNoticeProps) {
   const blocker = blockingPrerequisite(prerequisites);
   const steps = blocker?.installGuide?.steps ?? [];
@@ -57,9 +73,8 @@ export function ConnectionReadinessNotice({
   const summary =
     evidence?.summary && evidence.summary !== detail ? evidence.summary : null;
 
-  return (
-    <div className="provider-detail__notice" role="status">
-      <strong>{readiness}</strong>
+  const body = (
+    <>
       <span>{detail}</span>
       {summary && <span>{summary}</span>}
       {evidence?.action && <span>{evidence.action}</span>}
@@ -82,6 +97,26 @@ export function ConnectionReadinessNotice({
           )}
         </>
       )}
+    </>
+  );
+  if (variant === 'callout')
+    return (
+      <PageCallout
+        calloutId="connection-readiness"
+        tone={failing ? 'error' : 'warning'}
+        filled
+        icon={<WarningGlyph />}
+        titleAs="h2"
+        title={readiness}
+        ariaLabel={ariaLabel}
+      >
+        <div className="connection-readiness-callout">{body}</div>
+      </PageCallout>
+    );
+  return (
+    <div className="provider-detail__notice" role="status">
+      <strong>{readiness}</strong>
+      {body}
     </div>
   );
 }
