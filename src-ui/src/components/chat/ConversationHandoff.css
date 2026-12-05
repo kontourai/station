@@ -27,6 +27,7 @@
   border-radius: var(--st-radius-card);
   background: var(--st-overlay);
   color: var(--k-text);
+  box-shadow: var(--st-elev-2);
 }
 .conversation-handoff-dialog__header,
 .conversation-handoff-dialog__actions,

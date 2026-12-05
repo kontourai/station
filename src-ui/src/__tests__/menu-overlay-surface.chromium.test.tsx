@@ -41,7 +41,11 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 const SOURCES = walk(SRC);
-const CSS = SOURCES.filter((file) => file.endsWith('.css'))
+// `tailwind.css` imports the framework's own layers from node_modules, which
+// the cascade fixture does not resolve; it is not part of the Station cascade.
+const CSS = SOURCES.filter(
+  (file) => file.endsWith('.css') && !file.endsWith('tailwind.css'),
+)
   .map((file) => resolveCssImports(file))
   .join('\n');
 
@@ -69,6 +73,18 @@ function discoverPanels(): Array<{ classes: string; dialog: boolean }> {
 const NOT_A_SURFACE: Readonly<Record<string, string>> = {
   'composer-popover-panel session-model-picker-frame':
     'a frame around SessionModelPicker, which paints the surface itself',
+  'composer-popover-panel chat-input__model-popover-panel':
+    'the same frame, opted out in control-surfaces.css so the picker is not ringed twice',
+  'float-over-chat__browser-dialog':
+    'a full-screen phone page: no radius, edge or shadow because it has no edge to float from',
+  'review-composer':
+    'an inline card in the review layout, not an overlay (the class name is shared with a dialog prop)',
+  'task-outputs__confirmation':
+    'an inline confirmation in the task outputs list, not an overlay',
+  'station-dialog--danger delete-automation':
+    'a destructive confirmation: its danger border is the one intended departure from the line edge',
+  'project-page__modal':
+    'delivery-owned (ProjectPage.css): handed to the delivery lane with the project page',
 };
 
 const MARKUP = `

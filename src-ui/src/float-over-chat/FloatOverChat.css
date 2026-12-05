@@ -401,7 +401,7 @@
   height: 100dvh;
   max-height: 100dvh;
   border-radius: 0;
-  background: var(--k-panel);
+  background: var(--st-overlay);
   color: var(--k-text);
   padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px)
     var(--safe-left, 0px);

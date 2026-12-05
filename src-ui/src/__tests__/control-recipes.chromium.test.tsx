@@ -74,6 +74,7 @@ const MARKUP = `
       <button class="segmented__option schedule-mode-editor__tab" aria-pressed="false">One time</button>
     </fieldset>
   </div>
+  <span id="text" style="color: var(--st-text)">text</span>
   <span id="accent" style="color: var(--st-accent)">accent</span>
   <span id="surface" style="color: var(--st-surface)">surface</span>
 </div>`;

@@ -16,6 +16,7 @@
   color: var(--text-primary);
   border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 .learning-source-body {
   overflow-wrap: anywhere;

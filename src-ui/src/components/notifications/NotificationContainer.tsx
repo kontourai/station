@@ -881,13 +881,13 @@ export function NotificationContainer() {
             size="sm"
             onClick={() => navigate('/notifications')}
           >
-            {transientNotifications.length - stackedTransients.length} more{' '}
+            {`${transientNotifications.length - stackedTransients.length} more `}
             <span className="sr-only">
               {transientNotifications.length - stackedTransients.length === 1
                 ? 'notification'
-                : 'notifications'}{' '}
+                : 'notifications'}
             </span>
-            · View all
+            {' · View all'}
           </Button>
           {transientNotifications.length >= 3 && (
             <Button

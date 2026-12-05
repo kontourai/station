@@ -191,6 +191,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: var(--st-elev-2);
 }
 
 .drill-down-header {
