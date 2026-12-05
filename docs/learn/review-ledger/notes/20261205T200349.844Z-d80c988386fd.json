@@ -1,0 +1,11 @@
+{
+  "revision": "4498d6a1b49ca8c98f6f9aa5c2b3e49ac2dfca4f",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the motion, testing and usage-telemetry pages against the one screen change in tests/screenshots.spec.ts: mobile-onboarding-setup now scrolls Connect a provider clear of the collapsed dock before its photo and asserts it. No page describes that screen's staging; every cited claim (gallery capture, screen selection, settle guards, audit policy, 390px mobile viewport) is unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the motion, testing and usage-telemetry pages against the one screen change in tests/screenshots.spec.ts: mobile-onboarding-setup now scrolls Connect a provider clear of the collapsed dock before its photo and asserts it. No page describes that screen's staging; every cited claim (gallery capture, screen selection, settle guards, audit policy, 390px mobile viewport) is unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the motion, testing and usage-telemetry pages against the one screen change in tests/screenshots.spec.ts: mobile-onboarding-setup now scrolls Connect a provider clear of the collapsed dock before its photo and asserts it. No page describes that screen's staging; every cited claim (gallery capture, screen selection, settle guards, audit policy, 390px mobile viewport) is unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}
