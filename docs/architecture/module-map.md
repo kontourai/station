@@ -2321,6 +2321,10 @@ and cuts it at the branch-point turn. Its size is read from SQL first (event cou
 stored bytes, out-of-line content included), after authorization, and a history
 past the fork read bound is refused before any payload loads. The copy keeps messages whole within its
 2 MB bound and only their text past it.
+A fork request may mark the fork as a side chat of its source
+(`relation: 'side-chat'`, behind the `side-chats` Feature Preview): the saved
+context, the fork fact and the fork provenance carry the marker, and nothing
+else about the fork differs.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion

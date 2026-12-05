@@ -34,6 +34,15 @@ Station command. Use /new for a new chat." and is not passed through, even for
 Claude and Codex. An ACP connection still receives every slash command,
 `/clear` included, as described above.
 
+With the `side-chats` Feature Preview on, `/side <question>` asks the question
+in a side chat ([Ask a side question](../user/getting-started.md#ask-a-side-question)).
+It is read before the parser below, and takes the rest of the line as typed, so
+`/side what's this` is a question and not an unclosed quote. It is offered only
+where the chat can start a side chat; elsewhere, and with the preview off,
+`/side` is not a Station command and follows the rules above. A side chat that
+cannot start says why and leaves the line in the composer. Its one definition is
+[`SIDE_CHAT_COMMAND`](../../src-ui/src/slashCommands/side-chat-command.ts).
+
 This guide describes Station's chat-client path. Sending a slash-prefixed
 string directly through the Session API does not invoke these UI handlers.
 See [the ACP guide](acp.md) for engine discovery and its autocomplete limits.
