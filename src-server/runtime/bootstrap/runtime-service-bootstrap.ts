@@ -488,6 +488,17 @@ export function createRuntimeServiceBundle(
   if (!connectionService) {
     throw new Error('Connection service factory did not return a service.');
   }
+  // Every writer of an engine's proxy route (the connection route, the app
+  // config route behind `station config set` and Station Control's
+  // `update_config`) reaches the config loader, so the proxy is asked for the
+  // engine's format there, once, for whichever writer it was.
+  const routeGuardedService = connectionService;
+  context.configLoader.setAppConfigWriteGuard?.((before, after) =>
+    routeGuardedService.assertEngineRoutesAnswer(
+      before.agentConnections,
+      after.agentConnections,
+    ),
+  );
 
   const feedbackService =
     factories.createFeedbackService?.(context.projectHomeDir) ??

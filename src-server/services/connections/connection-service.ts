@@ -84,8 +84,15 @@ import {
   type EngineProxyRoute,
   engineNeedsProxyFormat,
   proxyFormatRefusal,
+  proxyProviderEditRefusal,
   resolveEngineProxy,
 } from './engine-proxy-routing.js';
+import {
+  buildFormatEvidence,
+  FORMAT_EVIDENCE_FIELD,
+  readFormatEvidence,
+  withoutFormatEvidence,
+} from './provider-format-evidence.js';
 
 type CredentialProfileApplicationSettlement =
   | { kind: 'staged' }
@@ -359,11 +366,38 @@ function connectionFingerprint(connection: ProviderConnectionConfig): string {
           type: connection.type,
           enabled: connection.enabled,
           capabilities: [...connection.capabilities].sort(),
-          config: connection.config,
+          // What a format check saw is a record about the configuration, not
+          // part of it: keeping it would retire every receipt at each check.
+          config: withoutFormatEvidence(connection.config),
         }),
       ),
     )
     .digest('hex');
+}
+
+/**
+ * An address the person named as Anthropic-format, as the Anthropic adapter is
+ * given it: Claude Code adds `/v1/messages` to the address without `/v1`, and
+ * the adapter adds `/v1/models` the same way.
+ */
+function anthropicCheckCandidate(
+  candidate: ProviderConnectionConfig,
+): ProviderConnectionConfig {
+  const text = (value: unknown) =>
+    typeof value === 'string' ? value.trim() : '';
+  return {
+    ...candidate,
+    type: 'anthropic',
+    config: {
+      apiKey: text(candidate.config.apiKey),
+      baseUrl: text(candidate.config.baseUrl)
+        .replace(/\/+$/, '')
+        .replace(/\/v1$/, ''),
+      ...(text(candidate.config.defaultModel)
+        ? { defaultModel: text(candidate.config.defaultModel) }
+        : {}),
+    },
+  };
 }
 
 function connectionSmokeFingerprint(connection: ConnectionConfig): string {
@@ -376,7 +410,7 @@ function connectionSmokeFingerprint(connection: ConnectionConfig): string {
           type: connection.type,
           enabled: connection.enabled,
           capabilities: [...connection.capabilities].sort(),
-          config: connection.config,
+          config: withoutFormatEvidence(connection.config),
         }),
       ),
     )
@@ -577,6 +611,12 @@ const CHAT_PROBE_TIMEOUT_MS = 15_000;
 
 /** The whole of one check before a save: the catalogue and the test message. */
 const CHECK_BEFORE_SAVE_DEADLINE_MS = 30_000;
+/** How long a proxy's yes for an engine is taken again without asking. */
+const RECENT_ROUTE_ANSWER_MS = 10_000;
+/** How long a check before a save is remembered for the save that follows it. */
+const PRE_SAVE_FORMATS_MS = 15 * 60_000;
+/** At most this many unsaved checks are remembered at once. */
+const PRE_SAVE_FORMATS_LIMIT = 16;
 
 /** What a check's answer carries of the provider's catalogue. */
 const PRE_SAVE_MODEL_LIMIT = 50;
@@ -711,12 +751,18 @@ interface ModelCheckObservation {
 
 export class ConnectionService {
   private smokeRunner: ConnectionSmokeRunner | null = null;
-  /** The request formats a saved address was last asked, and what it answered. */
-  private readonly formatObservations = new Map<
+  /**
+   * What a check before a save saw of the formats an address answers, for the
+   * short while between that check and the save it leads to. Kept in this
+   * process only, under a digest of the address, the named format and the key
+   * that were checked, so a save keeps exactly what its own check observed and
+   * a client cannot claim answers it never got. The digest is never stored.
+   */
+  private readonly preSaveFormats = new Map<
     string,
     {
-      configurationFingerprint: string;
       checkedAt: string;
+      expiresAt: number;
       formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
     }
   >();
@@ -1075,13 +1121,16 @@ export class ConnectionService {
     connectionId: string,
     configurationFingerprint: string,
     now = Date.now(),
+    config: Record<string, unknown> = {},
   ): ConnectionCheckEvidence {
     const recorded = this.modelCheckObservations.get(connectionId);
-    const seen = this.formatObservations.get(connectionId);
-    const formats =
-      seen?.configurationFingerprint === configurationFingerprint
-        ? { formats: seen.formats, formatsCheckedAt: seen.checkedAt }
-        : {};
+    // The formats are the stored answers, and only while they still describe
+    // this configuration: an edit to the address, the named format or the key
+    // has already retired them.
+    const seen = readFormatEvidence(config);
+    const formats = seen
+      ? { formats: seen.formats, formatsCheckedAt: seen.checkedAt }
+      : {};
     if (recorded?.configurationFingerprint !== configurationFingerprint) {
       return { status: 'not-checked', ...formats };
     }
@@ -2196,8 +2245,18 @@ export class ConnectionService {
           MODEL_CAPABILITY_SET.has(capability),
         ) as ProviderConnectionConfig['capabilities'],
       });
+      // A provider an engine routes through keeps answering that engine's
+      // format, or the edit is refused before anything is written.
+      await this.assertRoutedProviderEditAnswers(
+        this.providerService
+          .listProviderConnections()
+          .find((candidate) => candidate.id === prepared.id),
+        prepared,
+      );
       options.onWriteBegin?.();
-      await this.providerService.saveProviderConnection(prepared);
+      await this.providerService.saveProviderConnection(
+        this.withCheckedFormats(prepared),
+      );
       this.invalidateUnobservedMutation();
     } else {
       // A create cannot make an adapter-owned engine connection: it can only
@@ -3658,15 +3717,78 @@ export class ConnectionService {
     };
   }
 
+  /** The digest a check and the save it leads to agree on: address, named format, key. */
+  private preSaveFormatsKey(config: Record<string, unknown>): string {
+    const text = (value: unknown) =>
+      typeof value === 'string' ? value.trim() : '';
+    return createHash('sha256')
+      .update(
+        JSON.stringify([
+          text(config.baseUrl).replace(/\/+$/, ''),
+          text(config.apiFormat),
+          text(config.apiKey),
+        ]),
+      )
+      .digest('hex');
+  }
+
+  private rememberPreSaveFormats(
+    config: Record<string, unknown>,
+    formats: Record<ProviderApiFormat, ProviderFormatAnswer>,
+    checkedAt: string,
+  ): void {
+    const now = Date.now();
+    for (const [key, entry] of this.preSaveFormats)
+      if (entry.expiresAt <= now) this.preSaveFormats.delete(key);
+    // Newest last: past the cap the oldest check is the one forgotten.
+    while (this.preSaveFormats.size >= PRE_SAVE_FORMATS_LIMIT) {
+      const oldest = this.preSaveFormats.keys().next().value;
+      if (oldest === undefined) break;
+      this.preSaveFormats.delete(oldest);
+    }
+    this.preSaveFormats.set(this.preSaveFormatsKey(config), {
+      checkedAt,
+      expiresAt: now + PRE_SAVE_FORMATS_MS,
+      formats,
+    });
+  }
+
+  /**
+   * A provider as it is saved, with what its own check just saw of its formats.
+   * Only a check of this exact address, named format and key counts: the answers
+   * come from what this process observed, never from the request.
+   */
+  private withCheckedFormats(
+    connection: ProviderConnectionConfig,
+  ): ProviderConnectionConfig {
+    if (connection.type !== 'openai-compat') return connection;
+    const seen = this.preSaveFormats.get(
+      this.preSaveFormatsKey(connection.config),
+    );
+    if (!seen || seen.expiresAt <= Date.now()) return connection;
+    return {
+      ...connection,
+      config: {
+        ...connection.config,
+        [FORMAT_EVIDENCE_FIELD]: buildFormatEvidence(
+          connection.config,
+          seen.formats,
+          seen.checkedAt,
+        ),
+      },
+    };
+  }
+
   /**
    * Which request formats a saved OpenAI-compatible provider answers, asked
-   * now with the key and address it was saved with, and remembered for this
-   * exact configuration (an edit retires it). Every request goes through the
-   * check's destination policy and never follows a redirect.
+   * now with the key and address it was saved with, and kept with the provider
+   * for this exact configuration: an edit to the address, the named format or
+   * the key retires the answers. Every request goes through the check's
+   * destination policy and never follows a redirect.
    */
   async checkSavedFormats(
     id: string,
-    options: { signal?: AbortSignal } = {},
+    options: { signal?: AbortSignal; forEngineRoute?: boolean } = {},
   ): Promise<{
     formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
     checkedAt: string;
@@ -3681,6 +3803,19 @@ export class ConnectionService {
         : '';
     if (connection.type !== 'openai-compat' || !address) {
       throw new Error('Only a provider with an address has request formats.');
+    }
+    // A person may ask only of a proxy or an address they added themselves: a
+    // service preset's key is never sent to routes the preset does not use.
+    // The gate on saving an engine's route is Station asking for that save, of
+    // the address that save names, and asks of any saved address.
+    if (
+      !options.forEngineRoute &&
+      connection.config.isProxy !== true &&
+      typeof connection.config.apiFormat !== 'string'
+    ) {
+      throw new Error(
+        'Only a provider added by its address, or a proxy, has request formats.',
+      );
     }
     const apiKey =
       typeof connection.config.apiKey === 'string'
@@ -3698,26 +3833,78 @@ export class ConnectionService {
       ]),
     );
     const checkedAt = new Date().toISOString();
-    this.formatObservations.set(id, {
-      configurationFingerprint: connectionFingerprint(connection),
-      checkedAt,
-      formats,
-    });
+    await this.keepFormatEvidence(connection, formats, checkedAt);
     this.invalidateModelInventory();
     return { formats, checkedAt };
   }
 
-  /** A route to an engine is allowed only to a proxy that answers its format. */
+  /**
+   * Keep what a check saw with the provider it was asked of. The answers go to
+   * the provider as it is stored now, and only if that is still the
+   * configuration they were asked of: a provider edited while the check ran
+   * keeps its edit and gets no answers, and a failed write loses only the
+   * stored copy, never the answer the caller is about to read.
+   */
+  private async keepFormatEvidence(
+    asked: ProviderConnectionConfig,
+    formats: Record<ProviderApiFormat, ProviderFormatAnswer>,
+    checkedAt: string,
+  ): Promise<void> {
+    const current = this.providerService
+      .listProviderConnections()
+      .find((candidate) => candidate.id === asked.id);
+    if (!current) return;
+    const evidence = buildFormatEvidence(asked.config, formats, checkedAt);
+    const stillThat = readFormatEvidence({
+      ...current.config,
+      [FORMAT_EVIDENCE_FIELD]: evidence,
+    });
+    if (!stillThat) return;
+    try {
+      await this.providerService.saveProviderConnection({
+        ...current,
+        config: { ...current.config, [FORMAT_EVIDENCE_FIELD]: evidence },
+      });
+    } catch (error) {
+      logger.debug('Station could not keep a provider format check.', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /**
+   * An engine routed through a proxy was last asked at most this long ago. A
+   * write that arrives with the question already settled by a moment-ago answer
+   * for the same proxy configuration does not ask it again.
+   */
+  private readonly recentRouteAnswers = new Map<string, number>();
+
+  /**
+   * A route to an engine is allowed only to a proxy that answers its format.
+   * `reuseRecent` accepts a yes this write's own earlier question just got.
+   */
   private async assertProxyAnswersEngineFormat(
     engine: string,
     proxyId: string,
+    { reuseRecent = false }: { reuseRecent?: boolean } = {},
   ): Promise<void> {
     if (!engineNeedsProxyFormat(engine)) return;
+    const proxy = this.providerService
+      .listProviderConnections()
+      .find((candidate) => candidate.id === proxyId);
+    const key = proxy
+      ? `${engine}|${proxyId}|${connectionFingerprint(proxy)}`
+      : undefined;
+    if (
+      reuseRecent &&
+      key &&
+      (this.recentRouteAnswers.get(key) ?? 0) > Date.now()
+    )
+      return;
     let answer: ProviderFormatAnswer;
     try {
-      answer = (await this.checkSavedFormats(proxyId)).formats[
-        ENGINE_PROXY_FORMAT[engine]
-      ];
+      answer = (await this.checkSavedFormats(proxyId, { forEngineRoute: true }))
+        .formats[ENGINE_PROXY_FORMAT[engine]];
     } catch (error) {
       // A refused destination or a deadline is a check that could not tell.
       if (error instanceof Error && /not found/i.test(error.message))
@@ -3725,6 +3912,84 @@ export class ConnectionService {
       answer = 'unknown';
     }
     if (answer !== 'answers') throw proxyFormatRefusal(engine, answer);
+    if (key) {
+      this.recentRouteAnswers.set(key, Date.now() + RECENT_ROUTE_ANSWER_MS);
+      for (const [stale, until] of this.recentRouteAnswers)
+        if (until <= Date.now()) this.recentRouteAnswers.delete(stale);
+    }
+  }
+
+  /**
+   * The one question every writer of an engine's proxy route has to pass: for
+   * each engine the config writer is about to point at a proxy it was not
+   * pointed at, does that proxy answer the engine's format? A route that does
+   * not change is not asked again, so a rename or a model edit never waits on
+   * the network. Called by the config writer itself (`ConfigLoader`), which is
+   * where the connection route, `PUT /config/app`, `station config set` and
+   * Station Control's `update_config` all converge.
+   */
+  async assertEngineRoutesAnswer(
+    before: AppConfig['agentConnections'],
+    after: AppConfig['agentConnections'],
+  ): Promise<void> {
+    for (const engine of Object.keys(ENGINE_PROXY_FORMAT)) {
+      const next = after?.[engine]?.config?.proxyConnectionId;
+      if (typeof next !== 'string' || !next) continue;
+      if (next === before?.[engine]?.config?.proxyConnectionId) continue;
+      await this.assertProxyAnswersEngineFormat(engine, next, {
+        reuseRecent: true,
+      });
+    }
+  }
+
+  /**
+   * An edit to a provider an engine routes through must leave the proxy
+   * answering that engine's format. The new address and key are asked before
+   * the edit is written, and a proxy that no longer answers refuses the edit in
+   * a fixed sentence that says what to change first.
+   */
+  async assertRoutedProviderEditAnswers(
+    previous: ProviderConnectionConfig | undefined,
+    next: ProviderConnectionConfig,
+  ): Promise<void> {
+    if (!previous || next.type !== 'openai-compat') return;
+    const address = (config: Record<string, unknown>) =>
+      typeof config.baseUrl === 'string'
+        ? config.baseUrl.trim().replace(/\/+$/, '')
+        : '';
+    const key = (config: Record<string, unknown>) =>
+      typeof config.apiKey === 'string' ? config.apiKey.trim() : '';
+    if (
+      address(previous.config) === address(next.config) &&
+      key(previous.config) === key(next.config)
+    )
+      return;
+    const settings = (await this.getAppConfig()).agentConnections ?? {};
+    const routed = Object.keys(ENGINE_PROXY_FORMAT).filter(
+      (engine) => settings[engine]?.config?.proxyConnectionId === next.id,
+    ) as Array<keyof typeof ENGINE_PROXY_FORMAT>;
+    if (routed.length === 0 || !address(next.config)) {
+      if (routed.length > 0)
+        throw proxyProviderEditRefusal(routed[0] as 'claude', 'unknown');
+      return;
+    }
+    let formats: Record<ProviderApiFormat, ProviderFormatAnswer> | undefined;
+    try {
+      formats = await detectProviderFormats(
+        {
+          address: address(next.config),
+          ...(key(next.config) ? { apiKey: key(next.config) } : {}),
+          fetch: createProviderCheckFetch(),
+        },
+        AbortSignal.timeout(CHECK_BEFORE_SAVE_DEADLINE_MS),
+      );
+    } catch {
+      // A refused destination or a deadline is a check that could not tell.
+    }
+    for (const engine of routed) {
+      const answer = formats?.[ENGINE_PROXY_FORMAT[engine]] ?? 'unknown';
+      if (answer !== 'answers') throw proxyProviderEditRefusal(engine, answer);
+    }
   }
 
   /**
@@ -3760,7 +4025,17 @@ export class ConnectionService {
     // One policed `fetch` for every request this check makes, the format probes
     // included: a custom address cannot reach what the policy refuses.
     const checkFetch = createProviderCheckFetch();
-    const llmProvider = createLLMProvider(candidate, { fetch: checkFetch });
+    // A person who named Anthropic's format for an address gets the check
+    // Claude Code's own requests would meet: Anthropic's model list, then its
+    // Messages route. The OpenAI adapter would ask a server that may not
+    // speak OpenAI at all, and so could never add a Messages-only endpoint.
+    const namedAnthropic =
+      candidate.type === 'openai-compat' &&
+      candidate.config.apiFormat === 'anthropic';
+    const llmProvider = createLLMProvider(
+      namedAnthropic ? anthropicCheckCandidate(candidate) : candidate,
+      { fetch: checkFetch },
+    );
     if (!llmProvider) {
       return {
         status: 'failed',
@@ -3851,7 +4126,7 @@ export class ConnectionService {
     const detectFormats =
       candidate.type === 'openai-compat' &&
       address !== '' &&
-      candidate.config.apiFormat === 'detect' &&
+      (candidate.config.apiFormat === 'detect' || namedAnthropic) &&
       (status === 'passed' || status === 'catalog-unavailable');
     const formats = detectFormats
       ? await detectProviderFormats(
@@ -3866,6 +4141,26 @@ export class ConnectionService {
           signal,
         )
       : undefined;
+    if (formats)
+      this.rememberPreSaveFormats(candidate.config, formats, checkedAt);
+    // The named format decides the pass: an address that lists models but does
+    // not answer Anthropic's Messages route is not one Claude Code can use, and
+    // one with no model list that does answer it is.
+    if (namedAnthropic && formats) {
+      const messages = formats['anthropic-messages'];
+      if (messages === 'answers') {
+        if (status === 'catalog-unavailable') {
+          status = 'passed';
+          reason = undefined;
+        }
+      } else {
+        status = messages === 'does-not-answer' ? 'failed' : 'unreachable';
+        reason =
+          messages === 'does-not-answer'
+            ? "This address does not answer Anthropic's format. Check the address, or choose another format."
+            : "Station could not confirm that this address answers Anthropic's format. Check the address and the key.";
+      }
+    }
     return {
       status,
       ...(reason ? { reason } : {}),
@@ -4237,7 +4532,12 @@ export class ConnectionService {
       .listProviderConnections()
       .find((candidate) => candidate.id === id);
     if (!connection) return null;
-    return this.checkEvidenceFor(id, connectionFingerprint(connection));
+    return this.checkEvidenceFor(
+      id,
+      connectionFingerprint(connection),
+      Date.now(),
+      connection.config,
+    );
   }
 
   checkGatedModelConnectionIds(): Map<string, 'failed' | 'unreachable'> {
@@ -4248,6 +4548,7 @@ export class ConnectionService {
         connection.id,
         connectionFingerprint(connection),
         now,
+        connection.config,
       );
       // `connectionCheckGatesReadiness` is the shared predicate, not a local
       // opinion: a refusal always gates, unreachability gates only once it is
@@ -4493,7 +4794,12 @@ export class ConnectionService {
     // stale pass vouch for new credentials.
     const check: ConnectionCheckEvidence | null =
       connection.kind === 'model'
-        ? this.checkEvidenceFor(connection.id, configurationFingerprint)
+        ? this.checkEvidenceFor(
+            connection.id,
+            configurationFingerprint,
+            Date.now(),
+            connection.config,
+          )
         : null;
     return {
       ...connection,

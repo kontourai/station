@@ -2,6 +2,11 @@ import type {
   ConnectionConfig,
   ProviderConnectionConfig,
 } from '@kontourai/station-contracts/tool';
+import {
+  FORMAT_EVIDENCE_FIELD,
+  retainFormatEvidence,
+  withoutFormatEvidence,
+} from '../../services/connections/provider-format-evidence.js';
 
 const API_KEY_CONFIGURED_FIELD = 'apiKeyConfigured';
 const API_KEY_CLEAR_FIELD = 'apiKeyClearRequested';
@@ -18,7 +23,9 @@ type ProviderConfigOwner = {
 function redactProviderSecrets<T extends ProviderConfigOwner>(
   connection: T,
 ): T {
-  const config = connection.config ?? {};
+  // What a format check saw stays on the server: it is read back through the
+  // provider's check evidence, and a client never writes it.
+  const config = withoutFormatEvidence(connection.config ?? {});
   const apiKey = typeof config.apiKey === 'string' ? config.apiKey.trim() : '';
   if (!apiKey) {
     const { [API_KEY_CONFIGURED_FIELD]: _configured, ...safeConfig } = config;
@@ -117,16 +124,22 @@ function restoreProviderSecrets<T extends ProviderConfigOwner>(
     throw new ProviderKeyDestinationError();
   }
 
+  // Stored answers are never taken from a client. The saved record's own are
+  // kept only while they still describe the configuration being saved, so an
+  // edit to the address, the named format or the key retires them.
   return {
     ...incoming,
-    config: {
-      ...persistedConfig,
-      ...(replacement
-        ? { apiKey: replacement }
-        : clearRequested !== true && configured === true && existingApiKey
-          ? { apiKey: existingApiKey }
-          : {}),
-    },
+    config: retainFormatEvidence(
+      {
+        ...persistedConfig,
+        ...(replacement
+          ? { apiKey: replacement }
+          : clearRequested !== true && configured === true && existingApiKey
+            ? { apiKey: existingApiKey }
+            : {}),
+      },
+      existing?.config?.[FORMAT_EVIDENCE_FIELD],
+    ),
   };
 }
 

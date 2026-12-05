@@ -54,6 +54,26 @@ export function proxyFormatRefusal(
   );
 }
 
+/**
+ * An edit to a provider an engine routes through, after which the provider no
+ * longer answers that engine's format. Fixed sentences chosen by the answer and
+ * the engine, so the refusal can say what to change first.
+ */
+export function proxyProviderEditRefusal(
+  engine: keyof typeof ENGINE_PROXY_FORMAT,
+  answer: ProviderFormatAnswer,
+): EngineProxyFormatError {
+  const { engine: name } = ENGINE_FORMAT_WORDS[engine];
+  return new EngineProxyFormatError(
+    answer === 'does-not-answer'
+      ? 'engine_proxy_format_unanswered'
+      : 'engine_proxy_format_unconfirmed',
+    answer === 'does-not-answer'
+      ? `${name} runs through this proxy, and it doesn't answer ${name}'s format at the new address. Change ${name}'s provider first.`
+      : `${name} runs through this proxy, and Station couldn't confirm it still answers ${name}'s format with this change. Change ${name}'s provider first.`,
+  );
+}
+
 export interface EngineProxyRoute {
   connectionId: string;
   label: string;
@@ -99,12 +119,47 @@ export function resolveEngineProxy(
       'Add a key to the selected proxy connection under Providers.',
     );
   }
-  const baseUrl = url.href.replace(/\/$/, '');
   return {
     route: { connectionId: id, label: connection.name, endpoint: url.origin },
-    baseUrl,
+    baseUrl: proxyBaseUrl(url),
     apiKey,
   };
+}
+
+/** A proxy's saved address as the engines are given it: no trailing slash. */
+function proxyBaseUrl(url: URL): string {
+  return url.href.replace(/\/$/, '');
+}
+
+/** What Claude Code is given as its base: the address without `/v1`. */
+function claudeProxyBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/v1$/, '');
+}
+
+/** What Codex is given as its base: the address, with `/v1` added when missing. */
+function codexProxyBaseUrl(baseUrl: string): string {
+  return baseUrl.endsWith('/v1') ? baseUrl : `${baseUrl}/v1`;
+}
+
+/**
+ * The address a request for an engine's format is sent to, built by the same
+ * functions engine launch uses to give the engine its base. Claude Code appends
+ * `/v1/messages` to its base and Codex appends `/responses` to its own, so the
+ * format check asks exactly where the engine will.
+ */
+export function engineFormatRouteUrl(
+  engine: keyof typeof ENGINE_PROXY_FORMAT,
+  address: string,
+): string {
+  let base = address.trim().replace(/\/+$/, '');
+  try {
+    base = proxyBaseUrl(new URL(base));
+  } catch {
+    // An address that is not a URL is asked as typed, and fails as itself.
+  }
+  return engine === 'claude'
+    ? `${claudeProxyBaseUrl(base)}/v1/messages`
+    : `${codexProxyBaseUrl(base)}/responses`;
 }
 
 export function engineProxyLaunch(
@@ -128,7 +183,7 @@ export function engineProxyLaunch(
     return {
       env: {
         ...env,
-        ANTHROPIC_BASE_URL: proxy.baseUrl.replace(/\/v1$/, ''),
+        ANTHROPIC_BASE_URL: claudeProxyBaseUrl(proxy.baseUrl),
         ANTHROPIC_AUTH_TOKEN: proxy.apiKey,
         ANTHROPIC_API_KEY: '',
         CLAUDE_CODE_OAUTH_TOKEN: '',
@@ -138,9 +193,7 @@ export function engineProxyLaunch(
       route: proxy.route,
     };
   }
-  const baseUrl = proxy.baseUrl.endsWith('/v1')
-    ? proxy.baseUrl
-    : `${proxy.baseUrl}/v1`;
+  const baseUrl = codexProxyBaseUrl(proxy.baseUrl);
   // Command overrides preserve the user's home and native resume history.
   // The credential travels only in the child environment, never argv.
   const overrides = {

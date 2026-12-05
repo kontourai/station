@@ -795,6 +795,7 @@ export {
   type ProjectIdentityReadFailure,
   type ProjectReadQueryConfig,
   type ProviderCommandDescriptor,
+  ProviderFormatsUnsupportedError,
   type ProviderWorkItem,
   peerCredentialQueries,
   personNotificationsKey,

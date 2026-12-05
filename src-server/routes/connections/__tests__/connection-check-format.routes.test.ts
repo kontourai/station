@@ -67,6 +67,23 @@ function reply(
   response.end(JSON.stringify(body));
 }
 
+/** What each protocol answers to an empty body on a route it serves. */
+function validation(
+  response: import('node:http').ServerResponse,
+  protocol: 'openai' | 'anthropic' = 'openai',
+) {
+  reply(
+    response,
+    400,
+    protocol === 'anthropic'
+      ? {
+          type: 'error',
+          error: { type: 'invalid_request_error', message: SERVER_WORDS },
+        }
+      : { error: { message: SERVER_WORDS, type: 'invalid_request_error' } },
+  );
+}
+
 /** The models route every OpenAI-compatible server here serves. */
 function modelsReply(response: import('node:http').ServerResponse) {
   reply(response, 200, {
@@ -75,8 +92,25 @@ function modelsReply(response: import('node:http').ServerResponse) {
   });
 }
 
-function buildApp() {
-  const stored: Array<{ id: string; config?: Record<string, unknown> }> = [];
+/** A device that holds `orchestration:operate` without being the operator in person. */
+const OPERATE_ONLY_DEVICE: RuntimeAuthenticatedRequestPrincipal = {
+  kind: 'credential',
+  credential: 'device',
+  authority: 'device-credential',
+  deviceId: 'paired-device',
+  deviceKind: 'device',
+  source: 'bearer',
+};
+
+function buildApp(
+  options: {
+    /** The providers file: pass the same array to a second app to restart. */
+    stored?: Array<{ id: string; config?: Record<string, unknown> }>;
+    operator?: boolean;
+    agentConnections?: Record<string, unknown>;
+  } = {},
+) {
+  const stored = options.stored ?? [];
   const providerService = {
     listProviderConnections: vi.fn(() => stored),
     saveProviderConnection: vi.fn(
@@ -95,17 +129,20 @@ function buildApp() {
     () => [],
     async () => [],
     () => ({ connections: [] }),
-    async () => ({}) as never,
+    async () => ({ agentConnections: options.agentConnections }) as never,
     vi.fn(async (updates: unknown) => updates),
   );
   const app = new Hono();
   app.use('*', async (c, next) => {
-    setRuntimeAuthenticatedRequestPrincipal(c.req.raw, OPERATOR);
-    bindRuntimeLocalOperator(c.req.raw, OPERATOR);
+    const principal =
+      options.operator === false ? OPERATE_ONLY_DEVICE : OPERATOR;
+    setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
+    if (options.operator !== false)
+      bindRuntimeLocalOperator(c.req.raw, principal);
     await next();
   });
   app.route('/', createConnectionRoutes(service));
-  return { app, providerService, stored };
+  return { app, providerService, stored, service };
 }
 
 function check(
@@ -141,10 +178,8 @@ describe('POST /check: a custom endpoint says which formats it answers', () => {
       return;
     }
     if (path === '/v1/models') return modelsReply(response);
-    if (path === '/v1/chat/completions' || path === '/v1/messages') {
-      reply(response, 400);
-      return;
-    }
+    if (path === '/v1/chat/completions') return validation(response);
+    if (path === '/v1/messages') return validation(response, 'anthropic');
     reply(response, 404);
   };
 
@@ -168,10 +203,15 @@ describe('POST /check: a custom endpoint says which formats it answers', () => {
     });
     // Each route got one empty body: no model was named, so none could be run.
     const probes = server.seen.filter((entry) => entry.method === 'POST');
+    // Each format is also asked of a path that cannot exist, to tell a route
+    // that is served from an address that answers everything the same way.
     expect(probes.map((entry) => entry.path).sort()).toEqual([
       '/v1/chat/completions',
+      '/v1/chat/station-probe-7f3c9a1e',
       '/v1/messages',
       '/v1/responses',
+      '/v1/station-probe-7f3c9a1e',
+      '/v1/station-probe-7f3c9a1e',
     ]);
     expect(probes.every((entry) => entry.body === '{}')).toBe(true);
     // The server's own words stay on the server, and nothing was stored.
@@ -187,10 +227,9 @@ describe('POST /check: a custom endpoint says which formats it answers', () => {
         return;
       }
       if (path === '/models') return modelsReply(response);
-      if (path === '/v1/messages' || path === '/responses') {
-        reply(response, 422);
-        return;
-      }
+      if (path === '/v1/messages') return validation(response, 'anthropic');
+      // Codex adds /v1 to an address that lacks it, then /responses.
+      if (path === '/v1/responses') return validation(response);
       reply(response, 404);
     });
     const { app } = buildApp();
@@ -233,7 +272,7 @@ describe('POST /check: a custom endpoint says which formats it answers', () => {
   });
 
   test.each([
-    ['a format the person named', { apiFormat: 'anthropic' }],
+    ['OpenAI format the person named', { apiFormat: 'openai' }],
     ['no choice at all (a service preset)', {}],
   ])('%s is not probed, and no format is reported', async (_label, extra) => {
     server = await startServer(proxy);
@@ -463,7 +502,7 @@ describe('POST /:id/formats: a saved provider is asked which formats it answers'
     server = await startServer((request, response, path) => {
       keys.push(String(request.headers.authorization));
       if (path === '/v1/models') return modelsReply(response);
-      if (path === '/v1/messages') return reply(response, 400);
+      if (path === '/v1/messages') return validation(response, 'anthropic');
       reply(response, 404);
     });
     const { app, stored } = buildApp();
@@ -524,4 +563,399 @@ describe('POST /:id/formats: a saved provider is asked which formats it answers'
       outbound.mockRestore();
     },
   );
+});
+
+describe('POST /:id/formats: who may ask, and of what', () => {
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+  });
+
+  const proxy = (baseUrl: string, extra: Record<string, unknown> = {}) => ({
+    id: 'proxy-1',
+    type: 'openai-compat',
+    name: 'Proxy',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl, apiKey: KEY, ...extra },
+  });
+
+  test('a device that holds orchestration:operate without being the operator is refused, and nothing is asked', async () => {
+    server = await startServer((_request, response) => validation(response));
+    const { app, stored } = buildApp({ operator: false });
+    stored.push(proxy(`${server.origin}/v1`, { isProxy: true }));
+
+    const response = await app.request('/proxy-1/formats', { method: 'POST' });
+
+    expect(response.status).toBe(403);
+    expect((await json(response)).code).toBe('operator_only');
+    expect(server.seen).toEqual([]);
+  });
+
+  test('a service preset is not asked: its key is never sent to routes it does not use', async () => {
+    server = await startServer((_request, response) => validation(response));
+    const { app, stored } = buildApp();
+    // A saved preset has an address and a key, and no proxy marker or format.
+    stored.push(proxy(`${server.origin}/v1`));
+
+    const response = await app.request('/proxy-1/formats', { method: 'POST' });
+
+    expect(response.status).toBe(400);
+    expect(server.seen).toEqual([]);
+  });
+
+  test('a custom endpoint the person named is asked', async () => {
+    server = await startServer((_request, response, path) =>
+      path === '/v1/messages'
+        ? validation(response, 'anthropic')
+        : reply(response, 404),
+    );
+    const { app, stored } = buildApp();
+    stored.push(proxy(`${server.origin}/v1`, { apiFormat: 'detect' }));
+
+    const response = await app.request('/proxy-1/formats', { method: 'POST' });
+
+    expect(response.status).toBe(200);
+    expect((await json(response)).data.formats['anthropic-messages']).toBe(
+      'answers',
+    );
+  });
+
+  test('a provider that does not exist answers with its own code, so a host with no such route can be told apart', async () => {
+    const { app } = buildApp();
+
+    const response = await app.request('/nope/formats', { method: 'POST' });
+
+    expect(response.status).toBe(404);
+    expect((await json(response)).code).toBe('connection_not_found');
+  });
+});
+
+describe('Detect keeps its result', () => {
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+  });
+
+  const detecting = {
+    kind: 'model',
+    type: 'openai-compat',
+    name: 'Proxy',
+    enabled: true,
+    capabilities: ['llm'],
+  };
+  const post = (
+    app: ReturnType<typeof buildApp>['app'],
+    path: string,
+    method: 'POST' | 'PUT',
+    config: Record<string, unknown>,
+  ) =>
+    app.request(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...detecting, id: 'proxy-1', config }),
+    });
+
+  const messagesAndChat: Handler = (request, response, path) => {
+    if (request.headers.authorization !== `Bearer ${KEY}`)
+      return reply(response, 401);
+    if (path === '/v1/models') return modelsReply(response);
+    if (path === '/v1/chat/completions') return validation(response);
+    if (path === '/v1/messages') return validation(response, 'anthropic');
+    return reply(response, 404);
+  };
+
+  test('check, then save, then a read after the service is rebuilt over the same files', async () => {
+    server = await startServer(messagesAndChat);
+    const first = buildApp();
+    const config = {
+      baseUrl: `${server.origin}/v1`,
+      apiKey: KEY,
+      apiFormat: 'detect',
+    };
+
+    const checked = await json(await post(first.app, '/check', 'POST', config));
+    const saved = await post(first.app, '/', 'POST', config);
+    expect(saved.status).toBe(201);
+
+    // A new service object over the same providers file: a restart.
+    const second = buildApp({ stored: first.stored });
+    const read = await json(await second.app.request('/proxy-1'));
+
+    expect(read.data.readinessEvidence.check.formats).toEqual(
+      checked.data.formats,
+    );
+    expect(read.data.readinessEvidence.check.formats).toEqual({
+      'openai-chat': 'answers',
+      'openai-responses': 'does-not-answer',
+      'anthropic-messages': 'answers',
+    });
+    expect(read.data.readinessEvidence.check.formatsCheckedAt).toBe(
+      checked.data.checkedAt,
+    );
+    // The key is never part of what is stored beside the answers, and the
+    // stored record never reaches a reader.
+    const onDisk = JSON.stringify(first.stored);
+    expect(onDisk).toContain('keyMarker');
+    expect(onDisk.split(KEY).length - 1).toBe(1);
+    expect(JSON.stringify(read)).not.toContain('formatEvidence');
+    expect(JSON.stringify(read)).not.toContain(KEY);
+  });
+
+  test('a save with no check of its own keeps no answers, whatever the request claims', async () => {
+    server = await startServer(messagesAndChat);
+    const { app, stored } = buildApp();
+
+    const saved = await post(app, '/', 'POST', {
+      baseUrl: `${server.origin}/v1`,
+      apiKey: KEY,
+      apiFormat: 'detect',
+      // Forged answers a client might try to store.
+      formatEvidence: {
+        formats: {
+          'openai-chat': 'answers',
+          'openai-responses': 'answers',
+          'anthropic-messages': 'answers',
+        },
+        checkedAt: '2026-12-05T00:00:00.000Z',
+        address: `${server.origin}/v1`,
+        apiFormat: 'detect',
+        keySalt: 'aa',
+        keyMarker: 'none',
+      },
+    });
+
+    expect(saved.status).toBe(201);
+    expect(JSON.stringify(stored)).not.toContain('keyMarker');
+    const read = await json(await app.request('/proxy-1'));
+    expect(read.data.readinessEvidence.check.formats).toBeUndefined();
+  });
+
+  test('a change of address retires the stored answers', async () => {
+    server = await startServer(messagesAndChat);
+    const { app, stored } = buildApp();
+    const config = {
+      baseUrl: `${server.origin}/v1`,
+      apiKey: KEY,
+      apiFormat: 'detect',
+    };
+    await post(app, '/check', 'POST', config);
+    await post(app, '/', 'POST', config);
+    expect(
+      (await json(await app.request('/proxy-1'))).data.readinessEvidence.check
+        .formats,
+    ).toBeDefined();
+
+    // The same key, entered again for another address.
+    const moved = await post(app, '/proxy-1', 'PUT', {
+      ...config,
+      baseUrl: `${server.origin}/other/v1`,
+    });
+
+    expect(moved.status).toBe(200);
+    expect(JSON.stringify(stored)).not.toContain('keyMarker');
+    const read = await json(await app.request('/proxy-1'));
+    expect(read.data.readinessEvidence.check.formats).toBeUndefined();
+  });
+
+  test('a change of key retires the stored answers, and the same key keeps them', async () => {
+    server = await startServer(messagesAndChat);
+    const { app, stored } = buildApp();
+    const config = {
+      baseUrl: `${server.origin}/v1`,
+      apiKey: KEY,
+      apiFormat: 'detect',
+    };
+    await post(app, '/check', 'POST', config);
+    await post(app, '/', 'POST', config);
+
+    // A rename that sends the saved key by its marker keeps the answers.
+    const { apiKey: _key, ...withoutKey } = config;
+    await app.request('/proxy-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...detecting,
+        id: 'proxy-1',
+        name: 'Renamed',
+        config: { ...withoutKey, apiKeyConfigured: true },
+      }),
+    });
+    expect(JSON.stringify(stored)).toContain('keyMarker');
+
+    await post(app, '/proxy-1', 'PUT', { ...config, apiKey: 'sk-another-key' });
+
+    expect(JSON.stringify(stored)).not.toContain('keyMarker');
+    const read = await json(await app.request('/proxy-1'));
+    expect(read.data.readinessEvidence.check.formats).toBeUndefined();
+  });
+});
+
+describe('the Anthropic choice checks Anthropic’s format', () => {
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+  });
+
+  /** A server that speaks Anthropic's Messages and nothing of OpenAI's. */
+  const messagesOnly: Handler = (request, response, path) => {
+    if (request.headers['x-api-key'] !== KEY) return reply(response, 401);
+    if (path === '/v1/messages') return validation(response, 'anthropic');
+    return reply(response, 404, {
+      type: 'error',
+      error: { type: 'not_found_error' },
+    });
+  };
+
+  test('a Messages-only endpoint can be added: the check passes and the answers are kept', async () => {
+    server = await startServer(messagesOnly);
+    const { app, stored } = buildApp();
+    const config = {
+      baseUrl: server.origin,
+      apiKey: KEY,
+      apiFormat: 'anthropic',
+    };
+
+    const checked = await json(await check(app, config));
+
+    expect(checked.data.status).toBe('passed');
+    expect(checked.data.formats['anthropic-messages']).toBe('answers');
+    // No OpenAI route was asked: the model list asked is Anthropic's.
+    expect(server.seen.some((entry) => entry.path === '/models')).toBe(false);
+    expect(server.seen.some((entry) => entry.path === '/v1/models')).toBe(true);
+
+    const saved = await app.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: 'proxy-1',
+        kind: 'model',
+        type: 'openai-compat',
+        name: 'Messages only',
+        enabled: true,
+        capabilities: ['llm'],
+        config,
+      }),
+    });
+    expect(saved.status).toBe(201);
+    expect(JSON.stringify(stored)).toContain('keyMarker');
+  });
+
+  test('an endpoint that does not answer Anthropic’s format is not added under that choice', async () => {
+    server = await startServer((request, response, path) => {
+      if (request.headers.authorization !== `Bearer ${KEY}`)
+        return reply(response, 401);
+      if (path === '/v1/models') return modelsReply(response);
+      if (path === '/v1/chat/completions') return validation(response);
+      return reply(response, 404);
+    });
+    const { app } = buildApp();
+
+    const checked = await json(
+      await check(app, {
+        baseUrl: `${server.origin}/v1`,
+        apiKey: KEY,
+        apiFormat: 'anthropic',
+      }),
+    );
+
+    expect(checked.data.status).not.toBe('passed');
+  });
+});
+
+describe('editing a provider an engine routes through', () => {
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
+  let elsewhere: Awaited<ReturnType<typeof startServer>> | undefined;
+  afterEach(async () => {
+    await server?.close();
+    await elsewhere?.close();
+    server = undefined;
+    elsewhere = undefined;
+  });
+
+  const routed = {
+    claude: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+  };
+  const edit = (
+    app: ReturnType<typeof buildApp>['app'],
+    config: Record<string, unknown>,
+  ) =>
+    app.request('/proxy-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'model',
+        type: 'openai-compat',
+        name: 'Proxy',
+        enabled: true,
+        capabilities: ['llm'],
+        id: 'proxy-1',
+        config,
+      }),
+    });
+
+  test('a new address that does not answer the engine’s format refuses the edit, with a fixed sentence, and nothing is saved', async () => {
+    server = await startServer((_request, response, path) =>
+      path === '/v1/messages'
+        ? validation(response, 'anthropic')
+        : reply(response, 404),
+    );
+    elsewhere = await startServer((_request, response, path) =>
+      path === '/v1/chat/completions'
+        ? validation(response)
+        : reply(response, 404),
+    );
+    const { app, stored, providerService } = buildApp({
+      agentConnections: routed,
+    });
+    stored.push({
+      id: 'proxy-1',
+      type: 'openai-compat',
+      name: 'Proxy',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { baseUrl: `${server.origin}/v1`, apiKey: KEY, isProxy: true },
+    } as never);
+
+    const response = await edit(app, {
+      baseUrl: `${elsewhere.origin}/v1`,
+      apiKey: KEY,
+      isProxy: true,
+    });
+
+    expect(response.status).toBe(400);
+    expect(await json(response)).toEqual({
+      success: false,
+      persisted: false,
+      code: 'engine_proxy_format_unanswered',
+      error:
+        "Claude Code runs through this proxy, and it doesn't answer Claude Code's format at the new address. Change Claude Code's provider first.",
+    });
+    expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
+  });
+
+  test('an edit that leaves the address and key as they are never asks the network', async () => {
+    server = await startServer((_request, response) => reply(response, 404));
+    const { app, stored } = buildApp({ agentConnections: routed });
+    stored.push({
+      id: 'proxy-1',
+      type: 'openai-compat',
+      name: 'Proxy',
+      enabled: true,
+      capabilities: ['llm'],
+      config: { baseUrl: `${server.origin}/v1`, apiKey: KEY, isProxy: true },
+    } as never);
+
+    const response = await edit(app, {
+      baseUrl: `${server.origin}/v1`,
+      apiKeyConfigured: true,
+      isProxy: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(server.seen.filter((entry) => entry.method === 'POST')).toEqual([]);
+  });
 });

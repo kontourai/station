@@ -16,6 +16,7 @@ import type {
   ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { _getApiBase } from '../api';
 import { envelopeError, StationHttpError } from '../client/api-error-message';
 import {
@@ -911,12 +912,43 @@ export function useCheckModelConnectionMutation(
 }
 
 /**
+ * This Station does not have the format check. An older host answers the route
+ * with a 404 of its own, which is not a failed check: the person is told to
+ * update Station, and anything that can be read without the check still is.
+ */
+export class ProviderFormatsUnsupportedError extends Error {
+  constructor() {
+    super("This Station can't check formats. Update Station to check them.");
+    this.name = 'ProviderFormatsUnsupportedError';
+  }
+}
+
+/** What a format check answers with: three enumerated values per format, and a time. */
+const providerFormatsAnswer = z.object({
+  formats: z.object({
+    'openai-chat': z.enum(['answers', 'does-not-answer', 'unknown']),
+    'openai-responses': z.enum(['answers', 'does-not-answer', 'unknown']),
+    'anthropic-messages': z.enum(['answers', 'does-not-answer', 'unknown']),
+  }),
+  checkedAt: z.string().max(64),
+});
+
+/** A format answer is a few hundred bytes; anything near this is not one. */
+const PROVIDER_FORMATS_RESPONSE_BYTES = 16 * 1024;
+
+/**
  * Ask a saved OpenAI-compatible provider which request formats its address
  * answers (`POST /api/connections/:id/formats`), with the key it was saved
- * with. Station remembers the answer for that configuration, so the provider's
- * check evidence (`formats`) carries it afterwards; this refetches the lists
- * that read it. The answer is an enumerated value per format, never text the
- * server sent.
+ * with. Station keeps the answer with the provider, so the provider's check
+ * evidence (`formats`) carries it afterwards; this refetches the lists that
+ * read it. The answer is an enumerated value per format, never text the server
+ * sent.
+ *
+ * Three outcomes are told apart: a host that has no such route (an older
+ * Station, `ProviderFormatsUnsupportedError`), a refusal (the host's own
+ * sentence, for example when the caller is not the operator), and an answer.
+ * The body is read through the bounded envelope reader and validated before
+ * anything of it reaches a consumer.
  */
 export function useCheckProviderFormatsMutation(
   options?: MutationOptions<
@@ -931,18 +963,34 @@ export function useCheckProviderFormatsMutation(
   return useMutation({
     mutationFn: async (id: string) => {
       const apiBase = await _getApiBase();
-      const response = await authenticatedFetch(
+      const response = await mutateJson(
         `${apiBase}/api/connections/${encodeURIComponent(id)}/formats`,
-        { method: 'POST' },
+        'POST',
+        { maxResponseBytes: PROVIDER_FORMATS_RESPONSE_BYTES },
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(apiErrorMessage(result, 'Format check failed'));
+      const result = await readJsonBody(response);
+      // The route answers a provider it does not know with its own code. A 404
+      // without it is a host that has no such route at all.
+      if (
+        response.status === 404 &&
+        (result as { code?: unknown } | undefined)?.code !==
+          'connection_not_found'
+      ) {
+        throw new ProviderFormatsUnsupportedError();
       }
-      return result.data as {
-        formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
-        checkedAt: string;
-      };
+      if (!response.ok || !(result as { success?: unknown })?.success) {
+        throw new Error(
+          apiErrorMessage(
+            result as { error?: unknown } | undefined,
+            'Format check failed',
+          ),
+        );
+      }
+      const parsed = providerFormatsAnswer.safeParse(
+        (result as { data?: unknown }).data,
+      );
+      if (!parsed.success) throw new Error('Format check failed');
+      return parsed.data;
     },
     onSuccess: (data, id) => {
       queryClient.invalidateQueries({ queryKey: ['connections'] });
@@ -1426,6 +1474,7 @@ export function useClearAppHomeProfileMutation(
 import { apiErrorMessage } from '../api-core';
 import {
   authenticatedFetch,
+  mutateJson,
   readJsonBody,
   rethrowDeadline,
 } from '../client/http';

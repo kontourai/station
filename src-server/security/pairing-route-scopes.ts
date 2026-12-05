@@ -596,6 +596,22 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
   },
+  // Ask a saved provider which request formats its address answers. It sends the
+  // provider's saved key to its saved address, so it holds the draft check's
+  // authority: the same `orchestration:operate` floor, an explicit row of its
+  // own rather than the connections family's tier, and in the handler the
+  // Station operator in person. A read-only device and a device that only holds
+  // `orchestration:operate` are both refused there. The format gate on saving
+  // an engine's route asks internally under the engine-save authority and does
+  // not come through this route.
+  {
+    id: '/api/connections/:id/formats:operator-probe',
+    method: 'POST',
+    prefix: '/api/connections/:id/formats',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
   {
     id: '/api/connections/agent/:id/account-usage:manage',
     method: '*',
@@ -4588,9 +4604,6 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/api/connections/:id' },
     { method: 'POST', path: '/api/connections/:id/smoke' },
     { method: 'POST', path: '/api/connections/:id/test' },
-    // Asks a saved provider's own address which request formats it answers, with
-    // the key it was saved with: the same authority as its test route.
-    { method: 'POST', path: '/api/connections/:id/formats' },
     { method: 'DELETE', path: '/api/connections/agent/:id/app-home' },
     { method: 'GET', path: '/api/connections/agent/:id/app-home' },
     { method: 'POST', path: '/api/connections/agent/:id/app-home/import' },

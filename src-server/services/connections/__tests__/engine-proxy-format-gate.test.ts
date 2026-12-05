@@ -7,7 +7,16 @@ const KEY = 'sk-proxy-key-for-the-stub';
 /** Text a server might say: it must never reach a refusal. */
 const SERVER_WORDS = 'internal-hostname-db7.corp.example';
 
-type Routes = Partial<Record<string, number>>;
+/** What a path answers: the protocol's own validation error, or a bare status. */
+type Routes = Partial<Record<string, 'openai' | 'anthropic' | number>>;
+
+const OPENAI_ERROR = {
+  error: { message: SERVER_WORDS, type: 'invalid_request_error' },
+};
+const ANTHROPIC_ERROR = {
+  type: 'error',
+  error: { type: 'invalid_request_error', message: SERVER_WORDS },
+};
 
 /** A proxy whose routes answer as the test says, recording what it was asked. */
 async function startProxy(routes: Routes) {
@@ -15,9 +24,14 @@ async function startProxy(routes: Routes) {
   const server: Server = createServer((request, response) => {
     const path = (request.url ?? '').split('?')[0] ?? '';
     seen.push(`${request.method} ${path}`);
-    const status = routes[path] ?? 404;
+    const route = routes[path] ?? 404;
+    const status = typeof route === 'number' ? route : 400;
     response.writeHead(status, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ error: { message: SERVER_WORDS } }));
+    response.end(
+      JSON.stringify(
+        route === 'anthropic' ? ANTHROPIC_ERROR : { ...OPENAI_ERROR },
+      ),
+    );
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
@@ -42,7 +56,14 @@ function build(
   baseUrl: string,
   options: { routedTo?: string } = {},
 ) {
-  const proxy = {
+  const proxy: {
+    id: string;
+    type: string;
+    name: string;
+    enabled: boolean;
+    capabilities: string[];
+    config: Record<string, unknown>;
+  } = {
     id: 'proxy-1',
     type: 'openai-compat',
     name: 'Proxy',
@@ -52,7 +73,10 @@ function build(
   };
   const providerService = {
     listProviderConnections: vi.fn(() => [proxy]),
-    saveProviderConnection: vi.fn(),
+    // What is saved is what is read back, as the real store does.
+    saveProviderConnection: vi.fn(async (saved: typeof proxy) => {
+      proxy.config = saved.config;
+    }),
     deleteProviderConnection: vi.fn(),
     checkHealth: vi.fn().mockResolvedValue(true),
   };
@@ -106,10 +130,10 @@ function build(
 }
 
 const ANTHROPIC_ONLY: Routes = {
-  '/v1/messages': 400,
-  '/v1/chat/completions': 400,
+  '/v1/messages': 'anthropic',
+  '/v1/chat/completions': 'openai',
 };
-const RESPONSES_ONLY: Routes = { '/v1/responses': 422 };
+const RESPONSES_ONLY: Routes = { '/v1/responses': 'openai' };
 
 describe('routing an engine through a proxy asks the proxy for the engine’s format first', () => {
   let proxy: Awaited<ReturnType<typeof startProxy>> | undefined;
@@ -215,11 +239,12 @@ describe('routing an engine through a proxy asks the proxy for the engine’s fo
     await first.route('proxy-1');
     const asked = () =>
       proxy?.seen.filter((entry) => entry.startsWith('POST')).length ?? 0;
-    expect(asked()).toBe(3);
+    // Each format is asked of its route and of a control path.
+    expect(asked()).toBe(6);
 
     // Another look, as a second route to the same proxy would make.
     await first.service.checkSavedFormats('proxy-1');
-    expect(asked()).toBe(6);
+    expect(asked()).toBe(12);
   });
 });
 

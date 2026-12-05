@@ -1077,6 +1077,7 @@ export {
   ProjectIdentityIncarnationMismatchError,
   type ProjectIdentityReadFailure,
   type ProjectReadQueryConfig,
+  ProviderFormatsUnsupportedError,
   projectChatDefaultsQueryKey,
   projectIdentityReadFailure,
   type ReorderProjectsInput,

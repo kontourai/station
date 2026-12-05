@@ -606,6 +606,21 @@ export function createConnectionRoutes(
    * The answer is three enumerated values and a time: nothing the server sent.
    */
   app.post('/:id/formats', async (c) => {
+    // The same authority as the draft check: it sends the saved key to the
+    // saved address, so only the Station operator in person may ask. A device
+    // that merely holds `orchestration:operate` does not. The format gate on
+    // saving an engine's route asks internally and does not come through here.
+    if (!mayCheckProvider(c)) {
+      return c.json(
+        {
+          success: false,
+          code: 'operator_only',
+          error:
+            'Checking a provider’s formats is done from the Station operator’s device.',
+        },
+        403,
+      );
+    }
     try {
       const data = await connectionService.checkSavedFormats(param(c, 'id'), {
         signal: c.req.raw.signal,
@@ -617,7 +632,10 @@ export function createConnectionRoutes(
       }
       const message = errorMessage(error);
       if (/not found/i.test(message)) {
-        return c.json({ success: false, error: message }, 404);
+        return c.json(
+          { success: false, code: 'connection_not_found', error: message },
+          404,
+        );
       }
       // A provider with no address has no formats to ask about; anything else
       // says nothing of its cause, because the request carried a key.
@@ -625,7 +643,7 @@ export function createConnectionRoutes(
         {
           success: false,
           error: /no address|only a provider/i.test(message)
-            ? 'Only a provider with an address has request formats.'
+            ? 'Only a provider added by its address, or a proxy, has request formats.'
             : 'Station could not check this provider’s formats.',
         },
         /no address|only a provider/i.test(message) ? 400 : 500,

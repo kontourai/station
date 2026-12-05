@@ -1371,6 +1371,39 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     ).toBe(true);
   });
 
+  // The saved-provider format check sends the provider's saved key to its saved
+  // address. It has an explicit row of its own, not the connections family's
+  // tier, so a read-only device is refused by the table and a device that only
+  // holds the operate tier is refused by the handler (the operator in person).
+  test('gives the saved-provider format check an explicit row that a read-only device does not satisfy', () => {
+    expect(
+      matchPairingScopeRule('POST', '/api/connections/proxy-1/formats'),
+    ).toMatchObject({
+      id: '/api/connections/:id/formats:operator-probe',
+      origin: 'explicit',
+      exact: true,
+      scope: 'orchestration:operate',
+    });
+    expect(
+      isLeafScopeDeclared('POST', '/api/connections/proxy-1/formats'),
+    ).toBe(true);
+    const request = {
+      method: 'POST',
+      path: '/api/connections/proxy-1/formats',
+    };
+    expect(
+      pairingScopeSatisfiesHttpRoute(
+        pairingScopePresetString('read-only'),
+        'orchestration:operate',
+        request,
+      ),
+    ).toBe(false);
+    // The draft check beside it is held to the same floor.
+    expect(requiredPairingScope('POST', '/api/connections/check')).toBe(
+      'orchestration:operate',
+    );
+  });
+
   // Re-detection runs the host user's login shell, so it is a POST at the
   // operate tier; the catalogue read beside it stays a side-effect-free GET.
   test('gives the engine catalogue re-check the operate tier and keeps the catalogue read at read', () => {
