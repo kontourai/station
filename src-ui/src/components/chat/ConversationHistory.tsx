@@ -1,11 +1,16 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
-import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
+import {
+  EXTERNAL_SESSION_HISTORY_PREVIEW,
+  SIDE_CHATS_PREVIEW,
+} from '@kontourai/station-contracts/orchestration';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useSessionManagementMenu } from '../../hooks/useSessionManagementMenu';
 import { useSessionManagementViewModel } from '../../hooks/useSessionManagementViewModel';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { withoutListedSideChats } from '../../utils/side-chats';
 import { Button } from '../Button';
 import { workGroupLabelText } from '../inbox-row/work-group-label';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -116,13 +121,18 @@ export function ConversationHistory({
   } = useSessionManagementViewModel(agents, true);
   // Preserve project-less legacy history under an explicit Project scope so
   // older conversations never disappear behind a filter they predate.
-  const visibleConversations = projectScope
+  const scopedConversations = projectScope
     ? conversations.filter(
         (conversation) =>
           !conversation.projectSlug ||
           conversation.projectSlug === projectScope.slug,
       )
     : conversations;
+  // A side chat is listed on its parent's row, not as a row of its own.
+  const sideChatsEnabled = useSurfaceVisibilityFlags().has(SIDE_CHATS_PREVIEW);
+  const visibleConversations = sideChatsEnabled
+    ? withoutListedSideChats(scopedConversations)
+    : scopedConversations;
   const mutableConversations = visibleConversations.filter(
     (conversation) => conversation.mutable !== false,
   );
@@ -258,6 +268,7 @@ export function ConversationHistory({
               resolveConversationTitle={(conversationId) =>
                 conversationsById.get(conversationId)?.title
               }
+              sideChats={sideChatsEnabled}
               onTitleChange={menu.setNewTitle}
             />
           ))

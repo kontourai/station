@@ -2104,6 +2104,9 @@ export function InboxGroupList({
       key={item.id}
       root={item}
       members={group.childrenById?.get(item.id)}
+      sideChats={group.childrenById
+        ?.get(item.id)
+        ?.every((child) => workFacts?.get(child.id)?.sideChat)}
       now={now}
       forceExpanded={group.childrenById?.get(item.id)?.some(isCurrent)}
       expanded={expandedFamilies.has(item.id)}

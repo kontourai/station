@@ -53,6 +53,7 @@ interface ForkProvenance {
   branchPointTurnId?: string;
   sourceSessionId?: string;
   continuation?: 'native' | 'replay-seed';
+  relation?: 'side-chat';
 }
 
 interface SessionConversationItemProps {
@@ -73,6 +74,11 @@ interface SessionConversationItemProps {
   onOpenForkSource?: (conversationId: string) => void;
   onOpenForkConversation?: (conversationId: string) => void;
   resolveConversationTitle?: (conversationId: string) => string | undefined;
+  /**
+   * The Side chats preview is on: this row lists its side chats apart from
+   * its forks. Off, a side chat reads as any other fork.
+   */
+  sideChats?: boolean;
   onTitleChange: (value: string) => void;
 }
 
@@ -118,11 +124,23 @@ export function SessionConversationItem({
   onOpenForkSource,
   onOpenForkConversation,
   resolveConversationTitle,
+  sideChats = false,
   onTitleChange,
 }: SessionConversationItemProps) {
   const contextPct = conv.metadata?.stats?.contextWindowPercentage;
   const forkedFrom = conv.forkProvenance?.forkedFrom;
-  const forkedTo = conv.forkProvenance?.forkedTo ?? [];
+  const everyFork = conv.forkProvenance?.forkedTo ?? [];
+  const isSideChat = (fork: ForkProvenance) =>
+    sideChats && fork.relation === 'side-chat';
+  const forkedTo = everyFork.filter((fork) => !isSideChat(fork));
+  // Only the side chats that still exist: one closed before it was sent is
+  // gone, and its recorded fork fact names nothing to open.
+  const openSideChats = everyFork.flatMap((fork) => {
+    const title = isSideChat(fork)
+      ? resolveConversationTitle?.(fork.targetConversationId)
+      : undefined;
+    return title ? [{ id: fork.targetConversationId, title }] : [];
+  });
   const sourceTitle = forkedFrom
     ? resolveConversationTitle?.(forkedFrom.sourceConversationId)
     : undefined;
@@ -269,7 +287,8 @@ export function SessionConversationItem({
                   onOpenForkSource?.(forkedFrom.sourceConversationId);
                 }}
               >
-                Forked from {sourceTitle}
+                {isSideChat(forkedFrom) ? 'Side chat of' : 'Forked from'}{' '}
+                {sourceTitle}
               </button>
             ) : (
               <span>Forked from earlier conversation (unavailable)</span>
@@ -280,6 +299,31 @@ export function SessionConversationItem({
                 ? ` · from turn ${forkedFrom.branchPointTurnId}`
                 : ''}
             </span>
+          </div>
+        )}
+        {openSideChats.length > 0 && (
+          <div className="session-item__provenance">
+            <span>Side chats</span>
+            <ul>
+              {openSideChats.map((sideChat) => (
+                <li key={sideChat.id}>
+                  {onOpenForkConversation ? (
+                    <button
+                      type="button"
+                      className="session-item__provenance-link"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onOpenForkConversation(sideChat.id);
+                      }}
+                    >
+                      {sideChat.title}
+                    </button>
+                  ) : (
+                    sideChat.title
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {forkedTo.length > 0 && (

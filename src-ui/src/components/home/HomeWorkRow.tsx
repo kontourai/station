@@ -92,6 +92,9 @@ export function renderHomeWorkRow({
       <WorkItemFamily
         root={task}
         members={context.childrenById?.get(task.id)}
+        sideChats={context.childrenById
+          ?.get(task.id)
+          ?.every((child) => context.workFacts?.get(child.id)?.sideChat)}
         now={context.now}
         expanded={context.expandedFamilies?.has(task.id)}
         onExpandedChange={

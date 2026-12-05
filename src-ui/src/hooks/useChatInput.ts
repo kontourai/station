@@ -162,6 +162,13 @@ interface UseChatInputOptions {
   onAuthError?: () => void;
   onOpenNewChat?: () => void;
   /**
+   * Side chats preview: the surface's action that opens a side chat of this
+   * conversation, sending `question` when it has one, and answers why it
+   * could not. Present only where a side chat can start; `/side` is offered
+   * and runs only with it.
+   */
+  onStartSideChat?: (question: string) => string | undefined;
+  /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
    * right now — e.g. `ChatDock`'s `isDockOpen`. Defaults to `true` for
@@ -212,6 +219,7 @@ export function useChatInput({
   onSessionMigrate,
   onAuthError,
   onOpenNewChat,
+  onStartSideChat,
   isChatVisible = true,
   attachmentCapabilities = { images: false, files: false },
   workingDirectory,
@@ -283,6 +291,7 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    onStartSideChat !== undefined,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
@@ -307,6 +316,7 @@ export function useChatInput({
         autocomplete: {
           openModel,
           openNewChat: onOpenNewChat,
+          startSideChat: onStartSideChat,
           closeCommand,
           closeAll,
         },
@@ -328,6 +338,7 @@ export function useChatInput({
       connection,
       openModel,
       onOpenNewChat,
+      onStartSideChat,
       closeCommand,
       closeAll,
       onInputCleared,

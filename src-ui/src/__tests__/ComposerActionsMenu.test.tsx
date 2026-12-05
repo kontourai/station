@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ComposerActionsMenu } from '../components/chat-dock/ComposerActionsMenu';
 
@@ -233,5 +239,71 @@ describe('ComposerActionsMenu', () => {
     expect((item as HTMLButtonElement).disabled).toBe(true);
     // Visible text, not a tooltip: a phone has no hover.
     expect(item.textContent).toContain('Wait for the current turn to finish.');
+  });
+});
+
+describe('ComposerActionsMenu side chat row (preview)', () => {
+  const open = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+
+  test('without a side chat action the menu has no side chat row', () => {
+    renderMenu({ onOpenHandoff: vi.fn() });
+    open();
+    expect(screen.queryByRole('menuitem', { name: /side chat/i })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Add to chat/ })).toBeNull();
+  });
+
+  test('the row says what a side chat costs and starts one', () => {
+    const onSelect = vi.fn();
+    renderMenu({ sideChat: { kind: 'start', onSelect } });
+    open();
+    const row = screen.getByRole('menuitem', { name: /Ask in a side chat/ });
+    // Visible text, not a tooltip: a phone has no hover.
+    expect(row.textContent).toContain('Re-reads this chat');
+    fireEvent.click(row);
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('a chat with no completed turn shows the row disabled, with the reason in place of the cost', () => {
+    const onSelect = vi.fn();
+    renderMenu({
+      sideChat: {
+        kind: 'start',
+        onSelect,
+        disabledReason: 'No finished reply yet',
+      },
+    });
+    open();
+    const row = screen.getByRole('menuitem', { name: /Ask in a side chat/ });
+    expect((row as HTMLButtonElement).disabled).toBe(true);
+    expect(row.textContent).toContain('No finished reply yet');
+    expect(row.textContent).not.toContain('Re-reads this chat');
+    fireEvent.click(row);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test('inside a side chat the row is Add to chat, disabled until something was asked', () => {
+    const onSelect = vi.fn();
+    renderMenu({
+      sideChat: {
+        kind: 'add-to-parent',
+        onSelect,
+        disabledReason: 'Ask something first',
+      },
+    });
+    open();
+    const blocked = screen.getByRole('menuitem', { name: /Add to chat/ });
+    expect((blocked as HTMLButtonElement).disabled).toBe(true);
+    expect(blocked.textContent).toContain('Ask something first');
+    expect(screen.queryByRole('menuitem', { name: /side chat/i })).toBeNull();
+    cleanup();
+
+    renderMenu({ sideChat: { kind: 'add-to-parent', onSelect } });
+    open();
+    const row = screen.getByRole('menuitem', { name: /Add to chat/ });
+    expect(row.textContent).toContain('As a reference');
+    fireEvent.click(row);
+    expect(onSelect).toHaveBeenCalledOnce();
   });
 });

@@ -97,6 +97,8 @@ export function useConversationBoundaryDialogs({
      * without the dialog, which appears only if it fails.
      */
     quiet?: boolean;
+    /** Side chats preview: the fork is recorded as a side chat of `id`. */
+    relation?: 'side-chat';
   } | null>(null);
   const [forkOperation, setForkOperation] = useState<{
     pending: boolean;

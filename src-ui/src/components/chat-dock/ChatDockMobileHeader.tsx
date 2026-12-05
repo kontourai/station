@@ -25,6 +25,7 @@ import type { ContextPercentageSource } from '../conversation-stats/ContextPerce
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { MobileSheetPending } from './MobileSheetPending';
+import type { SideChatParentLink } from './SideChatBackLink';
 import { useMobileDockHeaderMotion } from './useMobileDockHeaderMotion';
 
 const chatActionsSurface = { id: 'chat-actions', label: 'Chat actions' };
@@ -59,6 +60,12 @@ export interface ChatDockMobileOverflowActions {
   onOpenProject: (() => void) | null;
   openProjectName: string | null;
   inputOriginLabel?: string;
+  /**
+   * Side chats preview: the chat this side chat was asked from. The sheet
+   * lists the way back to it (`SideChatBackMenuRow`). Absent for every other
+   * chat.
+   */
+  sideChatParent?: SideChatParentLink;
   onOpenProfile: () => void;
   onOpenAppSettings: () => void;
   /**

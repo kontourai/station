@@ -2,6 +2,7 @@ import {
   findPrimaryChatLayout,
   type LayoutMetadataReadView,
 } from '@kontourai/station-contracts/layout';
+import { SIDE_CHATS_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import {
   useAcknowledgeConversationMutation,
   useConversationInventoryQuery,
@@ -40,6 +41,7 @@ import {
   dockFoldsToOneRegion,
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { pagePresses } from '../../lib/page-presses';
 import {
   isRemoteInventoryUnavailable,
@@ -171,9 +173,16 @@ function useHomeWorkData(): HomeWorkData {
     sessions.data,
     tasks.data,
   ]);
+  // Read here, at the fold, so turning the preview off unfolds the rows.
+  const foldSideChats = useSurfaceVisibilityFlags().has(SIDE_CHATS_PREVIEW);
   const factSources = useMemo(
-    () => ({ tasks: tasks.data ?? [], remoteEnvironments, inventoryById }),
-    [remoteEnvironments, tasks.data, inventoryById],
+    () => ({
+      tasks: tasks.data ?? [],
+      remoteEnvironments,
+      inventoryById,
+      foldSideChats,
+    }),
+    [remoteEnvironments, tasks.data, inventoryById, foldSideChats],
   );
   const workFacts = useWorkFacts(workItems, sessions.data ?? [], factSources);
   const workLoading =

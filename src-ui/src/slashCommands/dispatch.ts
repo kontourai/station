@@ -17,6 +17,7 @@ import {
 import { describeStationFailure } from '../utils/stationFailure';
 import { loadSlashCommands } from './load';
 import { getAllCommands, getCommand } from './registry';
+import { SIDE_CHAT_COMMAND } from './side-chat-command';
 
 export type SlashCommandContext = {
   onInputCleared?: () => void;
@@ -30,6 +31,12 @@ export type SlashCommandContext = {
     openModel: () => void;
     /** The surface's New chat action; absent where there is none. */
     openNewChat?: () => void;
+    /**
+     * The surface's side chat action (Side chats preview); absent where a
+     * side chat cannot start, and `/side` is then not a Station command. It
+     * answers why it could not start, or nothing once it has.
+     */
+    startSideChat?: (question: string) => string | undefined;
     closeCommand: () => void;
     closeAll: () => void;
   };
@@ -79,6 +86,26 @@ export async function dispatchSlashCommand(
   if (agent?.engineConnectionType === 'acp') {
     cleanup();
     return command;
+  }
+
+  // /side (`SIDE_CHAT_COMMAND`) is read before the shell-word parse below:
+  // its question is prose. It runs only where the surface passed its action
+  // (the Side chats preview is on); elsewhere the line falls through like any
+  // command Station does not have.
+  const sideQuestion = SIDE_CHAT_COMMAND.question(command);
+  if (sideQuestion !== null && context.autocomplete.startSideChat) {
+    const refused = context.autocomplete.startSideChat(sideQuestion);
+    if (refused) {
+      // Not run: the question stays in the composer.
+      addEphemeralMessage(sessionId, {
+        role: 'system',
+        content: `/side didn’t run. ${refused}.`,
+      });
+      keepLine();
+      return true;
+    }
+    cleanup();
+    return true;
   }
 
   // ONE shell-style parse of the whole line (a whitespace

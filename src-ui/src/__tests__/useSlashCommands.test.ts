@@ -352,3 +352,27 @@ describe('#4405 (A34): MCP prompts are read only for Agents the Station runtime 
     );
   });
 });
+
+describe('useSlashCommands — /side (Side chats preview)', () => {
+  beforeEach(() => {
+    skills = [];
+    agents = [{ slug: 'station', name: 'Station', engineId: 'station' }];
+  });
+  const offersSide = (available?: boolean) =>
+    renderHook(() =>
+      useSlashCommands('station', null, undefined, [], available),
+    ).result.current.commands.some((command) => command.cmd === '/side');
+
+  it('offers /side only where the surface can start a side chat, and says what it costs', () => {
+    expect(offersSide()).toBe(false);
+    expect(offersSide(false)).toBe(false);
+    expect(offersSide(true)).toBe(true);
+    const { result } = renderHook(() =>
+      useSlashCommands('station', null, undefined, [], true),
+    );
+    expect(
+      result.current.commands.find((command) => command.cmd === '/side')
+        ?.description,
+    ).toBe('Ask in a side chat · re-reads this chat');
+  });
+});

@@ -12,6 +12,7 @@ import {
 import { useMemo } from 'react';
 import { useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
+import { SIDE_CHAT_COMMAND } from '../slashCommands/side-chat-command';
 import type { BindingStatus } from '../utils/execution';
 import {
   modelIdentityLabel,
@@ -97,6 +98,12 @@ export function useSlashCommands(
    * one caller withheld an input.
    */
   availableModels: readonly SelectableModel[] = [],
+  /**
+   * This surface can start a side chat (the Side chats preview is on and its
+   * host passed the action), so the menu offers `/side`. Elsewhere the menu
+   * leaves it out, as the command would not run there.
+   */
+  sideChatAvailable = false,
 ) {
   const agents = useAgents();
   const { data: skills } = useSkillsQuery();
@@ -105,7 +112,6 @@ export function useSlashCommands(
     previews?.some(
       (preview) => preview.id === 'context-compaction' && preview.enabled,
     ) === true;
-
   const currentAgent = agentSlug
     ? agents.find((a) => a.slug === agentSlug)
     : null;
@@ -194,6 +200,14 @@ export function useSlashCommands(
         description: 'List the commands available in this chat',
       },
       { cmd: '/new', description: 'Start a new chat' },
+      ...(sideChatAvailable
+        ? [
+            {
+              cmd: SIDE_CHAT_COMMAND.cmd,
+              description: SIDE_CHAT_COMMAND.description,
+            },
+          ]
+        : []),
       { cmd: '/stats', description: 'Show conversation statistics' },
       {
         cmd: '/help',
@@ -342,6 +356,7 @@ export function useSlashCommands(
   }, [
     agentSlug,
     compactionPreview,
+    sideChatAvailable,
     acpCommands,
     availableModels,
     currentAgent,

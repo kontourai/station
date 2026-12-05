@@ -27,6 +27,8 @@ interface ChatDockModalStackProps {
   sessions: ChatSession[];
   showChatSettings: boolean;
   showSessionPicker: boolean;
+  /** The Side chats preview is on; the chat picker leaves listed ones out. */
+  sideChatsEnabled?: boolean;
   chatFontSize: number;
   defaultFontSize: number;
   showReasoning: boolean;
@@ -59,6 +61,7 @@ export function ChatDockModalStack({
   sessions,
   showChatSettings,
   showSessionPicker,
+  sideChatsEnabled = false,
   chatFontSize,
   defaultFontSize,
   showReasoning,
@@ -113,6 +116,7 @@ export function ChatDockModalStack({
               .filter(Boolean) as string[],
             onSelect: onSessionPickerSelect,
             onClose: onCloseSessionPicker,
+            sideChats: sideChatsEnabled,
           }}
           pending={null}
         />
