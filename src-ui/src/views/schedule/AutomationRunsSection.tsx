@@ -17,11 +17,11 @@ import {
   useRetainedReadFailure,
 } from '../../components/state';
 import { useRunsQuery } from '../../hooks/useScheduler';
+import { durationText } from '../../utils/relativeTime';
 import { runMoment } from './AutomationFacts';
 import {
   type AutomationRun,
   automationRuns,
-  durationText,
   findRunTarget,
   runDestination,
   runsSummary,

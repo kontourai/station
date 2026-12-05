@@ -448,6 +448,54 @@ describe('Runs', () => {
   });
 });
 
+describe('opening the Task a project run started', () => {
+  const workedRun = () => [
+    logRun(
+      'r1',
+      '2026-11-20T15:00:00.000Z',
+      {
+        outputRef: {
+          source: 'schedule',
+          providerId: 'built-in',
+          runId: 'x',
+          artifactId: 'r1-1',
+          kind: 'output',
+        },
+      },
+      { runTarget: undefined },
+    ),
+  ];
+  const openTask = async () => {
+    state.jobs = [job({ target: undefined, projectId: 'project-1' })];
+    state.runs = workedRun();
+    render(<AutomationPage name="digest" />);
+    const item = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem')[0]!;
+    fireEvent.click(within(item).getByRole('button', { name: /open task/i }));
+  };
+
+  test('a read that failed says it could not load, not that no Task was recorded', async () => {
+    fetchOutput.mutateAsync.mockRejectedValue(new Error('Runs API error: 503'));
+    await openTask();
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        "Couldn't load that run's output",
+      ),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test('a read that answered with no Task says no Task was recorded', async () => {
+    fetchOutput.mutateAsync.mockResolvedValue({ content: '{}' });
+    await openTask();
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('No Task recorded'),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
 describe('the log and the strip', () => {
   const day = (n: number) =>
     `2026-11-${String(n).padStart(2, '0')}T15:00:00.000Z`;
