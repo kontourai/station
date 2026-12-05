@@ -152,26 +152,8 @@ function rules(
       TEXT,
     );
   }
-  // Status text on its own tint and on a 15% self-tint over the page (index.css).
-  for (const name of ['error', 'success', 'warning'] as const) {
-    const text = v[`--${name}-text`];
-    rate(
-      `--${name}-text`,
-      text,
-      {
-        ...all,
-        [`--${name}-bg`]: v[`--${name}-bg`],
-        '15% self-tint': mix(text, r['--k-bg'], 0.15),
-      },
-      TEXT,
-    );
-  }
   // Fills, bars, chart series and event accents: non-text 3:1.
   for (const property of [
-    '--warning-primary',
-    '--health-success',
-    '--health-error',
-    '--health-warning',
     '--event-agent-start',
     '--event-agent-complete',
     '--event-tool-call',

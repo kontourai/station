@@ -338,18 +338,28 @@ density.
 The legacy aliases for the same jobs point at the roles in `index.css`:
 `--success-*`, `--error-*`, `--warning-*` and `--health-*` at the five tones,
 `--shadow-*` at the two elevations, `--radius-*` at the three radii and
-`--text-*` at the type roles. The one exception is the colour themes: the
-catalog still writes its own `--error-*`, `--success-*`, `--warning-*` and
-`--health-*` values for each flavor (13 properties in
-[color-theme-catalog.ts](../../src-ui/src/lib/color-theme-catalog.ts)), and a
-generated theme sheet loads after `index.css`, so under a named theme a rule
-that still reads an old status name gets the catalog's tuned value while a
-`StatusChip` gets the role tone. Both clear the same contrast rules, but the
-hue can differ a little. The entries go when the last reader of the old names
-does; `npm run lint:component-style` already refuses new readers. New CSS reads
+`--text-*` at the type roles. A colour theme moves them through the kit roles
+it already sets (`--k-positive`, `--k-caution`, `--k-negative`, `--k-active`
+and the text ramp), so a rule that still reads an old status name and a
+`StatusChip` resolve the same tone under every theme. The catalog no longer
+writes a status value of its own. The old names go when the last reader does;
+`npm run lint:component-style` already refuses new readers. New CSS reads
 `--st-*`; that gate and `npm run ui-css-slop:ratchet` count the old names and
 the literal sizes, weights, radii and shadows (also inside a `var()` fallback
 and a `font` shorthand), and neither count may rise.
+
+The text on a tone's soft fill (a callout's title and body) is `--st-on-soft`,
+the page's text pulled toward `CanvasText`. In a low-contrast theme the soft fill
+darkens the page under its own text, so the plain text role fails there (Tokyo
+Night day measured 4.27:1 on the warning fill).
+
+An overlay is one surface: a menu, a popover, a dialog, a sheet or a toast reads
+`--st-overlay` (the panel in a light scheme, the raised panel in a dark one),
+`--st-line`, `--st-radius-card` and `--st-elev-2`. A menu item is 30px, and 44px
+on a touch screen, with a destructive item in `--st-danger-ink`. The segmented
+control is a sunken track with a surface thumb, the switch takes `--st-accent`
+only when on, and a navigation row (the sidebar, Customize and the Settings
+rail) is `NavRow`: 32px, 44px on a touch screen, a soft selected fill.
 
 The state ink is the tone pulled toward the mode's own text colour (`CanvasText`),
 not toward `--k-text`: a theme whose text is only just legible on its page, such
