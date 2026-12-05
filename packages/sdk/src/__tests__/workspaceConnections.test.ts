@@ -45,6 +45,7 @@ import {
   ConnectionCheckUnsupportedError,
   useAgentConnectionQuery,
   useCheckModelConnectionMutation,
+  useCheckProviderFormatsMutation,
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
   useModelPickerCatalogQuery,
@@ -849,5 +850,56 @@ describe('an engine save keeps the refusal it came back with', () => {
     await expect(save({ ok: false, status: 502 })).rejects.toMatchObject({
       status: 502,
     });
+  });
+});
+
+describe('useCheckProviderFormatsMutation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  it('asks the saved provider by its id and refetches what reads the answer', async () => {
+    const answer = {
+      formats: {
+        'openai-chat': 'answers',
+        'openai-responses': 'does-not-answer',
+        'anthropic-messages': 'answers',
+      },
+      checkedAt: '2026-12-05T10:00:00.000Z',
+    };
+    success(answer);
+    useCheckProviderFormatsMutation();
+    const options = lastMutationOptions<string>() as ReturnType<
+      typeof lastMutationOptions<string>
+    > & { onSuccess: (data: unknown, id: string) => void };
+
+    await expect(options.mutationFn('cli proxy')).resolves.toEqual(answer);
+    expect(fetch).toHaveBeenLastCalledWith(
+      'http://example.test/api/connections/cli%20proxy/formats',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    options.onSuccess(answer, 'cli proxy');
+    expect(reactQueryMocks.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['connections', 'cli proxy'],
+    });
+  });
+
+  it('carries a refusal as the host’s own words', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        success: false,
+        error:
+          'Station does not check a provider at a link-local or cloud metadata address.',
+      }),
+    } as Response);
+    useCheckProviderFormatsMutation();
+    const options = lastMutationOptions<string>();
+
+    await expect(options.mutationFn('p')).rejects.toThrow(
+      'Station does not check a provider at a link-local or cloud metadata address.',
+    );
   });
 });

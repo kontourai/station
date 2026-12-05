@@ -88,7 +88,7 @@ function build(
     async () => appConfig as never,
     updateAppConfig as never,
   );
-  const route = (proxyConnectionId: string, name = engine) =>
+  const route = (proxyConnectionId: string, name: string = engine) =>
     service.saveConnection({
       id: engine,
       kind: 'agent',
@@ -126,8 +126,13 @@ describe('routing an engine through a proxy asks the proxy for the engine’s fo
 
     expect(updateAppConfig).toHaveBeenCalled();
     expect(
-      updateAppConfig.mock.calls[0]?.[0].agentConnections.claude.config
-        .proxyConnectionId,
+      (
+        updateAppConfig.mock.calls[0]?.[0] as {
+          agentConnections: {
+            claude: { config: { proxyConnectionId: string } };
+          };
+        }
+      ).agentConnections.claude.config.proxyConnectionId,
     ).toBe('proxy-1');
     // What was found is the provider's own evidence from then on.
     expect(service.getModelConnectionCheck('proxy-1')?.formats).toEqual({

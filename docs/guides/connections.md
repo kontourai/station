@@ -1563,6 +1563,22 @@ alone does not override that result. **Refresh models** refreshes the catalog.
 
 Model requests use the proxy; the engine and its tools still run on this Station.
 
+Station does no translation between request formats, so a proxy can run an engine
+only if it answers that engine's own format: Claude Code speaks Anthropic's
+Messages format and Codex speaks OpenAI's Responses format. Station asks for it
+instead of assuming. A proxy's page lists **Engines that can use it**, each with
+the format it needs and whether the proxy answered it, and offers **Route Claude
+Code here** (or **Route Codex here**) only once it did. OpenCode keeps its own
+provider setup, and its row says Station cannot route it. On the engine's page the
+**Provider** list groups the proxies it can use apart from a disabled **Can't be
+used by Claude Code** group, and each one there says why: the address does not
+answer the format, the format could not be confirmed, it has no key, its last
+check failed, or it is a local Ollama. A proxy not asked yet is asked once, from
+that page. **Check connection** on the proxy asks again. The answer is kept for
+the address, key and settings it was asked of, so editing the proxy retires it.
+The save that routes an engine asks the proxy again first, and a proxy that does
+not answer, or cannot be asked, is refused before anything is written.
+
 A proxy's HTTP 429 or rate-limit cooldown does not mean its key is invalid and
 does not create a retained sign-in failure. Wait for the provider's reset or
 repair the proxy, then retry. If Station has already retained a sign-in failure,

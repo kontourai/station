@@ -3625,7 +3625,14 @@ An ACP row exposes its current `config.acpProbeStatus` when observed and
 Rows can include `runtimeCatalog` model observations and readiness evidence.
 Claude/Codex engine `config.proxyConnectionId` refers to an enabled saved
 OpenAI-compatible provider; its current address/key are resolved at
-launch. `config.modelRoute` is a secret-free discovery projection, not an
+launch. A save that newly routes Claude Code (which needs the Anthropic Messages
+format) or Codex (which needs OpenAI Responses) to a provider first asks that
+provider with `POST /api/connections/:id/formats`'s own check, and is refused with
+400, `persisted: false` and `code: "engine_proxy_format_unanswered"` (the
+provider's address does not answer the format) or
+`"engine_proxy_format_unconfirmed"` (it could not be asked: the key was refused,
+it was limiting requests, or it did not answer), each with one fixed sentence.
+An engine saved again on the provider it already uses is not asked. `config.modelRoute` is a secret-free discovery projection, not an
 editable credential. Selecting a missing/disabled proxy refuses launch.
 
 A cached catalog, built-in selector, prerequisite check, and successful smoke
@@ -3790,6 +3797,26 @@ scheme and host are compared without regard to case (and a default port or a
 trailing slash does not count as a change), but the path and query are
 case-sensitive, so a path that differs only in case is another address. The
 same holds on `PUT /api/providers/:id`.
+
+### Check a Saved Provider's Request Formats
+
+```http
+POST /api/connections/:id/formats
+```
+
+Asks a saved OpenAI-compatible provider which request formats its own address
+answers, with the key it was saved with, and remembers the answer for that
+exact configuration. `data` is `{ formats, checkedAt }`, where `formats` has an
+answer for each of `openai-chat`, `openai-responses` and `anthropic-messages`:
+`answers`, `does-not-answer` or `unknown`. The provider's check evidence
+(`readinessEvidence.check`) then carries `formats` and `formatsCheckedAt`, and an
+edit to the provider's address, key or settings retires them. The request
+format check is the one described under [Check a Provider Before
+Saving](#check-a-provider-before-saving): one empty-bodied request per format
+route, only the HTTP status read, the same destination policy, no redirect
+followed. A provider that is not saved is 404, one with no address is 400, and a
+refused destination is 400 with its fixed sentence. The pairing-scope floor is
+the one `POST /api/connections/:id/test` has.
 
 ### Check a Provider Before Saving
 
