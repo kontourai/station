@@ -1412,11 +1412,24 @@ test.describe('compatibility-aware reconnect', () => {
                 ? /Station changed/
                 : STATION_CHIP_CONNECTED_NAME,
             );
-            const db = page.locator('#section-vector-database');
-            const directory = db.getByRole('textbox', {
-              name: 'Data Directory',
+            // The store sits behind Advanced, which is closed on every load.
+            // The field is found by its label, not by an id the page generates.
+            const advanced = page.getByRole('button', { name: /^Advanced\b/ });
+            const openAdvanced = async () => {
+              await expect(advanced).toBeVisible();
+              if ((await advanced.getAttribute('aria-expanded')) !== 'true')
+                await advanced.tap();
+              await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+            };
+            const directory = page.getByRole('textbox', {
+              name: 'Data directory',
+              exact: true,
             });
-            const save = db.getByRole('button', { name: 'Save', exact: true });
+            const save = page.getByRole('button', {
+              name: 'Save',
+              exact: true,
+            });
+            await openAdvanced();
             await expect(directory).toHaveValue(originalDirectory);
             await expect(save).toBeDisabled();
             const newDirectory = join(
@@ -1436,6 +1449,7 @@ test.describe('compatibility-aware reconnect', () => {
               expect((await saved).ok()).toBe(true);
               expect(await readDataDirectory()).toBe(nextDirectory);
               await page.reload();
+              await openAdvanced();
               await expect(directory).toHaveValue(nextDirectory);
               await expect(save).toBeDisabled();
             }
@@ -1445,12 +1459,12 @@ test.describe('compatibility-aware reconnect', () => {
                 new URL(response.url()).pathname ===
                   '/api/providers/lancedb-builtin/test-vectordb',
             );
-            await db
+            await page
               .getByRole('button', { name: 'Test connection', exact: true })
               .tap();
             expect((await tested).ok()).toBe(true);
             await expect(
-              db.getByText('Healthy', { exact: true }),
+              page.getByText('Healthy', { exact: true }),
             ).toBeVisible();
           });
 
