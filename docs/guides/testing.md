@@ -1782,9 +1782,12 @@ committing a new baseline until the change is intentional.
 #### Where the gate runs, and which renderer the baseline is bound to
 
 The gallery-wide system-status handler preserves the live status response and
-replaces only the displayed hostname with `Gallery host`. This keeps a Docker
-container's random name out of exact-pixel references without changing readiness
-or device locality. Screen-specific status fixtures retain their declared scenarios. The conversation
+replaces only the displayed names: the hostname with `Gallery host`, and the
+Station's reported `stationName` with the seeded connection's name, `Station E2E`.
+The Station chip, the Station page and the Connect dialog show the reported name
+ahead of the label the browser saved, so leaving it alone would show the
+container's hostname. This keeps a Docker container's random name out of
+exact-pixel references without changing readiness or device locality. Screen-specific status fixtures retain their declared scenarios. The conversation
 resync scenarios retain their route fixtures through the screenshot and recovery
 checks, then release them in per-screen cleanup. Unregistering those routes in
 `afterGoto` lets live polling replace the asserted state before it is photographed.

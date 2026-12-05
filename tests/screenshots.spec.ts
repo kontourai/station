@@ -249,6 +249,14 @@ async function fulfillGallerySystemStatus(route: Route): Promise<void> {
       devicePresentation: {
         ...status.devicePresentation,
         hostName: 'Gallery host',
+        // The name a Station reports for itself is what the chip, the Station
+        // page and the Connect dialog show, ahead of the label this browser
+        // saved for the entry (`useActiveStationName`: `stationName` is the
+        // operator's saved name, else `hostName`). Left alone it is the runner
+        // container's own hostname, which differs on every run. Pin it to the
+        // seeded connection's name so the saved label and the reported name
+        // are one name, as they are for a real saved Station.
+        stationName: GALLERY_CONNECTION_NAME,
       },
     },
   });
@@ -342,6 +350,79 @@ function newProjectOverlay(page: Page) {
  * screen that's actually fine a moment later. */
 async function assertNoStrayProjectModal(page: Page, timeoutMs = 10_000) {
   await expect(newProjectOverlay(page)).toHaveCount(0, { timeout: timeoutMs });
+}
+
+/**
+ * First-run Home for a Station with no engine installed and none that can run
+ * chats (`first-run-05`, `docs/design/first-release-first-run.md`): the one real
+ * decision comes first, as three cards and nothing picked, and the composer
+ * waits below it and says why. The gallery's Station is that Station: the
+ * runner has no Claude Code or Codex and no provider, and
+ * `firstRunHomeSettleHooks` pins the same answers for the phone screen.
+ *
+ * The composer's own "Start your first conversation" heading is not drawn here
+ * (the cards hold the page's heading), and the plain ways on shrink to the two
+ * that leave this choice: "Add a project" and "Change default" wait until an
+ * engine is installed.
+ */
+async function assertGalleryEngineChoice(page: Page): Promise<void> {
+  const choice = page.getByTestId('home-engine-choice');
+  await expect(
+    choice.getByRole('heading', {
+      name: 'Pick what will do the work',
+      level: 1,
+    }),
+  ).toBeVisible();
+  await expect(choice).toContainText(/none are on .+ yet/);
+  for (const name of ['Claude Code', 'Codex', /^Station.s own engine$/])
+    await expect(
+      choice.getByRole('heading', { name, level: 2, exact: true }),
+    ).toBeVisible();
+  // Station's own engine needs nothing installed, so its card always has its
+  // one action; the two installable cards' buttons depend on what the host
+  // reports it can install, which is not this screen's subject.
+  await expect(
+    choice.getByRole('button', { name: 'Connect a provider', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Start your first conversation' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: "What's next?" })).toHaveCount(
+    0,
+  );
+  // The composer is there, disabled, with the reason beside Start.
+  const composer = page.getByRole('form', { name: 'Start work' });
+  await expect(
+    composer.getByText('Choose an engine above to start'),
+  ).toBeVisible();
+  await expect(
+    composer.getByRole('button', { name: 'Start', exact: true }),
+  ).toBeDisabled();
+  // A fresh gallery home has no other Station to run on, and first-run Home
+  // leaves the "Runs on" row out when nothing else can be chosen
+  // (`hideLocation`): neither the plain text naming this Station nor a
+  // control to open it.
+  await expect(page.getByText(/^Runs on /)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(0);
+  // What this state offers instead of the usual three links: look again, or
+  // read about every engine Station supports.
+  const nextSteps = page.getByRole('navigation', { name: 'Next steps' });
+  await expect(
+    nextSteps.getByRole('button', {
+      name: 'Already installed one? Check again',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    nextSteps.getByRole('button', {
+      name: 'See every engine Station supports',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    nextSteps.getByRole('button', { name: 'Add a project', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /** How long a full navigation may wait for the app shell past the splash. */
@@ -794,8 +875,8 @@ async function _fulfillSessionsFilteredEmptyFixture(
 
 /**
  * Stages the first-run Home for the mobile-onboarding-setup screen: a Station
- * with no projects and no engine Station found, so Home shows its first
- * conversation and the two plain links. The ambient answers on this suite's
+ * with no projects and no engine Station found, so Home leads with the engine
+ * choice (`first-run-05`) and its two plain links. The ambient answers on this suite's
  * real host would not (a real dev machine has projects and engines), so the
  * system status, the project list and the engine connections are pinned for
  * this one screen.
@@ -7015,26 +7096,15 @@ const SCREENS: Screen[] = [
     viewport: DESKTOP,
     afterGoto: async (page) => {
       await assertNoStrayProjectModal(page);
+      // The gallery's Station has no engine, so Home is the first-run choice
+      // (`first-run-05`), not the composed Home an installed engine gives.
+      // Both reads that decide it (the connections and the status) answer
+      // after the page first paints, so give them the budget the staged
+      // first-run screen has.
       await expect(
-        page.getByRole('heading', { name: 'Start your first conversation' }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: "What's next?" }),
-      ).toHaveCount(0);
-      // A fresh gallery home has no other Station to run on, and first-run
-      // Home leaves the "Runs on" row out when nothing else can be chosen
-      // (`hideLocation`): neither the plain text naming this Station nor a
-      // control to open it.
-      await expect(page.getByText(/^Runs on /)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Runs on / })).toHaveCount(
-        0,
-      );
-      // What first-run Home offers instead: the plain ways on, under the composer.
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Next steps' })
-          .getByRole('button', { name: 'Add a project', exact: true }),
-      ).toBeVisible();
+        page.getByRole('heading', { name: 'Pick what will do the work' }),
+      ).toBeVisible({ timeout: 15_000 });
+      await assertGalleryEngineChoice(page);
     },
   },
   { name: 'agents', title: 'Agents', path: '/agents', viewport: DESKTOP },
@@ -7223,19 +7293,30 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
     afterGoto: async (page) => {
       await assertNoStrayProjectModal(page);
+      // The gallery's Station has no engine, so first-run Home is the engine
+      // choice (`first-run-05`); its heading is the page's h1.
+      await expect(
+        page.getByRole('heading', { name: 'Pick what will do the work' }),
+      ).toBeVisible({ timeout: 15_000 });
+      await assertGalleryEngineChoice(page);
       // Exercise the two-line heading seen with the hosted runner's fonts.
       const style = await page.addStyleTag({
-        content: '.home-view__welcome h1 { max-width: 250px !important; }',
+        content: '.engine-choice__heading { max-width: 250px !important; }',
       });
       try {
-        const heading = page.locator('.home-view__welcome h1');
-        // First-run Home's last control under the composer is its row of
-        // plain ways on ("Connect something else"); it replaced the action cards.
+        const heading = page.locator('.engine-choice__heading');
+        // The choice and the composer make this Home taller than a phone, so
+        // its last control is below the fold: scroll the row of plain ways on
+        // ("Check again", "See every engine") to the end of its scroller and
+        // prove it stops above the collapsed chat dock rather than under it.
         const nextSteps = page.getByRole('navigation', { name: 'Next steps' });
         const dock = page.locator('.chat-dock.is-collapsed');
         await expect(heading).toBeVisible();
         await expect(nextSteps).toBeVisible();
         await expect(dock).toBeVisible();
+        await nextSteps.evaluate((element) =>
+          element.scrollIntoView({ block: 'end' }),
+        );
         const headingBox = await heading.boundingBox();
         const nextStepsBox = await nextSteps.boundingBox();
         const dockBox = await dock.boundingBox();
@@ -7246,6 +7327,16 @@ const SCREENS: Screen[] = [
       } finally {
         await style.evaluate((element) => {
           element.parentNode?.removeChild(element);
+        });
+        // The capture is of the top of Home, not of where the dock check
+        // scrolled to: put every scroller above the heading back at its start.
+        await page.locator('.engine-choice__heading').evaluate((element) => {
+          for (
+            let node: Element | null = element;
+            node;
+            node = node.parentElement
+          )
+            node.scrollTop = 0;
         });
       }
     },
@@ -8632,13 +8723,13 @@ const SCREENS: Screen[] = [
         try {
           await waitSettled();
           await assertNoStrayProjectModal(page);
+          // No engine Station found: first-run Home is the engine choice
+          // (`first-run-05`), with the composer waiting below it.
           await expect(
-            page.getByRole('heading', {
-              name: 'Start your first conversation',
-            }),
+            page.getByRole('heading', { name: 'Pick what will do the work' }),
           ).toBeVisible({ timeout: 15_000 });
           await expect(page.getByTestId('home-found-engines')).toBeVisible();
-          await expect(page.getByRole('dialog')).toHaveCount(0);
+          await assertGalleryEngineChoice(page);
         } finally {
           // See `withRoute`'s doc comment: the routes registered in
           // `beforeGoto` must be unregistered here or the staged Station
