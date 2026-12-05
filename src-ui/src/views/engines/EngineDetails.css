@@ -7,7 +7,7 @@
 .engine-details__heading {
   margin: 0 0 var(--k-space-3);
   font-size: var(--k-text-md);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 
 /* Term and value share a row and wrap whole when the card is narrow. */

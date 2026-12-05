@@ -19,7 +19,7 @@ import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { PageFrameActions } from '../../components/page-frame';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { modelProviderDisplayLabel } from '../../utils/modelProviderDisplay';
@@ -135,7 +135,7 @@ function UseRow({ use, failing }: { use: ProviderUse; failing: boolean }) {
       title={use.name}
       description={use.detail}
       status={
-        failing ? <StatusPill tone="negative">Will fail</StatusPill> : undefined
+        failing ? <StatusChip tone="negative">Will fail</StatusChip> : undefined
       }
     />
   );
@@ -251,7 +251,7 @@ function ProviderConnectionFacts({
                   ? 'Saved'
                   : 'None'}
               {' · '}
-              <Button size="sm" variant="link" onClick={onReplace}>
+              <Button size="sm" variant="ghost" tone="link" onClick={onReplace}>
                 {keyState === 'none' ? 'Add' : 'Replace'}
               </Button>
             </dd>
@@ -371,7 +371,7 @@ export function ProviderPage({
             />
           }
           name={name}
-          pill={<StatusPill tone={tone}>{health.label}</StatusPill>}
+          pill={<StatusChip tone={tone}>{health.label}</StatusChip>}
           tag={tag && <Tag>{tag}</Tag>}
         />
       ),

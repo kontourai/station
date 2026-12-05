@@ -25,7 +25,7 @@ import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout, PageCalloutStack } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -122,9 +122,9 @@ function SubscriptionStatus({ engineId }: { engineId: string }) {
     ).length ?? 0;
   // Colour is for health. "Added" says only that it is here.
   return (
-    <StatusPill tone="neutral">
+    <StatusChip tone="neutral">
       {signedIn > 1 ? `Added · ${signedIn} accounts` : 'Added'}
-    </StatusPill>
+    </StatusChip>
   );
 }
 
@@ -176,7 +176,7 @@ function ChooseStep({
         }
         status={
           existing ? (
-            <StatusPill tone="neutral">Added</StatusPill>
+            <StatusChip tone="neutral">Added</StatusChip>
           ) : engineId && signedInEngines.has(engineId) ? (
             <SubscriptionStatus engineId={engineId} />
           ) : undefined
@@ -226,7 +226,8 @@ function ChooseStep({
                   <div className="add-provider__more">
                     <Button
                       size="sm"
-                      variant="link"
+                      variant="ghost"
+                      tone="link"
                       onClick={() => setShowMore(true)}
                     >
                       {`${group.more.length} more`}
@@ -249,7 +250,8 @@ function ChooseStep({
           Something else?{' '}
           <Button
             size="sm"
-            variant="link"
+            variant="ghost"
+            tone="link"
             onClick={() => onPick(CUSTOM_ENDPOINT)}
           >
             Add a custom endpoint
@@ -798,7 +800,7 @@ function VerifiedStep({
           />
           <PageRow
             title="Claude Code"
-            status={<StatusPill tone="neutral">Not offered</StatusPill>}
+            status={<StatusChip tone="neutral">Not offered</StatusChip>}
             description={
               isProxy ? (
                 <>
@@ -815,7 +817,7 @@ function VerifiedStep({
           />
           <PageRow
             title="OpenCode"
-            status={<StatusPill tone="neutral">Not offered</StatusPill>}
+            status={<StatusChip tone="neutral">Not offered</StatusChip>}
             description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
           />
         </PageGroupList>

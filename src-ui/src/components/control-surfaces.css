@@ -1996,7 +1996,7 @@
   align-items: center;
   gap: var(--k-space-2);
   min-width: 0;
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .station-switcher__state {
   font-size: var(--k-text-sm);

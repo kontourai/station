@@ -17,7 +17,7 @@ import { InlineLink } from '../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup } from '../../components/PageGroup';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import {
@@ -216,9 +216,9 @@ function CustomizeCard({
         <h3 className="customize-card__title">
           <InlineLink to={item.route}>{item.label}</InlineLink>
           {item.needsAttention ? (
-            <StatusPill tone="caution">
+            <StatusChip tone="caution">
               {item.problems.length} needs you
-            </StatusPill>
+            </StatusChip>
           ) : null}
         </h3>
         {summary ? <p className="customize-card__summary">{summary}</p> : null}

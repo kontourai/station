@@ -108,7 +108,7 @@
 .station-devices__table th {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-  font-weight: 500;
+  font-weight: var(--st-w-medium);
 }
 
 .station-devices__table tr:last-child td {
@@ -219,7 +219,7 @@
 .station-device-name__label {
   color: var(--k-text);
   font-size: var(--k-text-sm);
-  font-weight: 500;
+  font-weight: var(--st-w-medium);
 }
 
 .station-device-name__field {

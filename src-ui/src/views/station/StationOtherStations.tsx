@@ -5,7 +5,7 @@ import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { copyToClipboard } from '../../lib/clipboard';
 import { PEER_CREDENTIAL_COMMAND } from '../connections-hub/peer-credential-command';
@@ -50,7 +50,7 @@ export function StationOtherStations() {
               key={peer.environmentId}
               label={peer.label ?? peer.environmentId}
               description={peer.apiBase}
-              status={<StatusPill tone="neutral">Can send work</StatusPill>}
+              status={<StatusChip tone="neutral">Can send work</StatusChip>}
             />
           ))}
         </PageGroupList>

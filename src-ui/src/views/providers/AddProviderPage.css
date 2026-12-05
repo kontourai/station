@@ -24,7 +24,7 @@
 }
 .add-provider__step[aria-current="step"] {
   color: var(--k-text);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .add-provider__dot {
   display: inline-flex;
@@ -68,7 +68,7 @@
 .add-provider__where-title {
   margin: 0;
   font-size: var(--k-text-md);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .add-provider__where {
   margin: 0;
@@ -86,7 +86,7 @@
 .add-provider__advanced > .disclosure-toggle {
   min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-md);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 
 /* The primary action stays in reach: on a phone it sits above the chat dock. */

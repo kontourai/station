@@ -91,7 +91,7 @@
 .provider-page__technical-summary {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-  font-weight: 400;
+  font-weight: var(--st-w-regular);
 }
 .provider-page__raw {
   margin: 0;
@@ -120,7 +120,7 @@
 .provider-page__advanced > .disclosure-toggle {
   min-block-size: var(--touch-target-min, 0px);
   font-size: var(--k-text-md);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .provider-page__technical .disclosure-toggle__label {
   white-space: normal;
@@ -156,7 +156,7 @@
 .provider-page__lead {
   display: block;
   color: var(--k-text);
-  font-weight: 500;
+  font-weight: var(--st-w-medium);
 }
 .provider-page__local-models {
   display: flex;
@@ -184,8 +184,8 @@
 
 /* Inside the filled attention callout, the hint and the refusal read on the
    tone's soft fill. Faint ink and plain --k-negative do not hold 4.5:1 there
-   (3.68 and 3.74 in light). The refusal takes the status pill's negative text
-   ink (StatusPill.css), which holds 7.6:1 light and 9.6:1 dark. */
+   (3.68 and 3.74 in light). The refusal takes the status chip's negative text
+   ink (StatusChip.css), which holds 7.6:1 light and 9.6:1 dark. */
 .provider-key-fix .field__hint {
   color: var(--k-text);
 }

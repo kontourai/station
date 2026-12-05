@@ -19,7 +19,7 @@ import { BrandIcon } from '../../components/icons/BrandIcon';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import {
   Empty,
   ErrorState,
@@ -145,7 +145,7 @@ function SubscriptionRow({
       }
       title={provider.name}
       description={`Signed in through ${provider.through}${switching ? ' · Station switches accounts when one runs out' : ''}`}
-      status={<StatusPill tone="positive">Signed in</StatusPill>}
+      status={<StatusChip tone="positive">Signed in</StatusChip>}
     >
       {accounts.isLoading ? (
         <SkeletonList count={1} withIcon={false} label="Reading accounts" />
@@ -219,9 +219,9 @@ function KeyProviderRow({
       tag={tag && <Tag>{tag}</Tag>}
       description={keyFacts(provider)}
       status={
-        <StatusPill tone={providerPillTone(provider)}>
+        <StatusChip tone={providerPillTone(provider)}>
           {health.label}
-        </StatusPill>
+        </StatusChip>
       }
       control={
         fix ? (

@@ -7,7 +7,7 @@ import {
 import { Button } from '../../components/Button';
 import { useStationConditions } from '../../components/notifications/StationConditions';
 import { openStationDetails } from '../../components/notifications/stationDetailsEvents';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { reachPhrase } from '../../lib/stationReach';
 import { isManagedLock } from '../settings/SettingRowStatus';
@@ -45,19 +45,19 @@ export function StationIdentityLine({
   const hasNotices = useStationConditions().length > 0;
   return (
     <span className="station-identity__line">
-      <StatusPill tone={status.isError ? 'negative' : 'positive'}>
+      <StatusChip tone={status.isError ? 'negative' : 'positive'}>
         {status.isError ? 'Can’t connect' : 'Connected'}
-      </StatusPill>{' '}
+      </StatusChip>{' '}
       <span className="station-identity__reach">
         The Station you are using now. Reached {reachPhrase(activeConnection)}.
       </span>{' '}
       {canRename && !renaming ? (
-        <Button variant="link" onClick={onRename}>
+        <Button variant="ghost" tone="link" onClick={onRename}>
           Rename
         </Button>
       ) : null}{' '}
       {hasNotices ? (
-        <Button variant="link" onClick={openStationDetails}>
+        <Button variant="ghost" tone="link" onClick={openStationDetails}>
           Review Station
         </Button>
       ) : null}

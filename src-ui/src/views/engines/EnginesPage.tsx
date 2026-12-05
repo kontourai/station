@@ -16,7 +16,7 @@ import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import {
   Empty,
   ErrorState,
@@ -257,7 +257,7 @@ function EngineRow({
       description={facts || undefined}
       status={
         row.group === 'attention' || found ? undefined : (
-          <StatusPill tone={row.status.tone}>{row.status.label}</StatusPill>
+          <StatusChip tone={row.status.tone}>{row.status.label}</StatusChip>
         )
       }
       control={

@@ -18,11 +18,11 @@
   gap: var(--k-space-1) var(--k-space-3);
   margin: 0;
   font-size: var(--k-text-md);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .engine-runs-through__description {
   color: var(--k-text-muted);
-  font-weight: 400;
+  font-weight: var(--st-w-regular);
 }
 
 /* The two selects and Save share a row and wrap whole when it is narrow. */

@@ -64,7 +64,8 @@ export function DeviceName({
               {' '}
               ·{' '}
               <Button
-                variant="link"
+                variant="ghost"
+                tone="link"
                 aria-label={`Rename ${device.name}`}
                 disabled={busy}
                 onClick={() => {

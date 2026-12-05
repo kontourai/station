@@ -8,7 +8,7 @@
   min-block-size: var(--touch-target-min, 0px);
   align-content: center;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 
 /* The checklist: whole phrases, three to a row on a wide card, one on a phone. */

@@ -5,7 +5,7 @@ import { Button } from '../Button';
 import { ProjectIcon } from '../icons/ProjectIcon';
 import { PathAutocomplete } from '../PathAutocomplete';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
-import { StatusPill } from '../StatusPill';
+import { StatusChip } from '../StatusChip';
 
 export { EnvironmentPicker as NewProjectEnvironmentPicker } from '../EnvironmentPicker';
 
@@ -167,7 +167,7 @@ export function NewProjectIdentityField({
           id="new-project-name-error"
         >
           <span role="alert">
-            <StatusPill tone="caution">Name taken</StatusPill>
+            <StatusChip tone="caution">Name taken</StatusChip>
           </span>
           <Button
             variant="secondary"

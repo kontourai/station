@@ -20,7 +20,7 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { PageFrameActions } from '../../components/page-frame';
-import { StatusPill } from '../../components/StatusPill';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty, Skeleton, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -185,7 +185,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
             />
           }
           name={subscription.name}
-          pill={<StatusPill tone="positive">Signed in</StatusPill>}
+          pill={<StatusChip tone="positive">Signed in</StatusChip>}
         />
       ) : (
         'Subscription'
@@ -250,7 +250,8 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
                 {accountsReadWords(accounts.error)}{' '}
                 <Button
                   size="sm"
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   onClick={() => void accounts.refetch()}
                 >
                   Retry

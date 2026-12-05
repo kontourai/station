@@ -59,7 +59,7 @@ import {
   managedEnvironmentLocked,
 } from '../components/ManagedEngineNotice';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { StatusPill } from '../components/StatusPill';
+import { StatusChip } from '../components/StatusChip';
 import {
   describeReadFailure,
   Empty,
@@ -655,9 +655,9 @@ export function AgentConnectionView({
             title={form.name}
             titleAccessory={
               pageStatus && (
-                <StatusPill tone={pageStatus.tone}>
+                <StatusChip tone={pageStatus.tone}>
                   {pageStatus.label}
-                </StatusPill>
+                </StatusChip>
               )
             }
             icon={

@@ -89,7 +89,7 @@
 .subscription-account__name {
   color: var(--k-text);
   font-size: var(--k-text-md);
-  font-weight: 500;
+  font-weight: var(--st-w-medium);
   overflow-wrap: anywhere;
 }
 .subscription-account__plan,
@@ -129,7 +129,7 @@
 }
 .subscription-account__left {
   color: var(--k-text);
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
 }
 .subscription-account__windows .allowance-meter,
 .subscription-account__reset {

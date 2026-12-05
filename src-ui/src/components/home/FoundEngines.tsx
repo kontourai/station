@@ -24,7 +24,7 @@ import {
   useNewChatDefaultChoices,
   useNewChatDefaultSentence,
 } from '../NewChatDefaultChooser';
-import { StatusPill } from '../StatusPill';
+import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonList } from '../state';
 import { Tag } from '../Tag';
 import { installedButNoneSignedIn } from './first-run-sign-in';
@@ -153,7 +153,7 @@ function FoundEngineRow({
       </div>
       <div className="home-found__state">
         {row.step === 'signed-in' && (
-          <StatusPill tone="positive">Signed in</StatusPill>
+          <StatusChip tone="positive">Signed in</StatusChip>
         )}
         {row.step === 'sign-in-not-checked' &&
           (onUse ? (
@@ -166,9 +166,9 @@ function FoundEngineRow({
               Use {row.name}
             </Button>
           ) : (
-            <StatusPill tone="neutral">Sign-in not checked</StatusPill>
+            <StatusChip tone="neutral">Sign-in not checked</StatusChip>
           ))}
-        {row.step === 'off' && <StatusPill tone="neutral">Off</StatusPill>}
+        {row.step === 'off' && <StatusChip tone="neutral">Off</StatusChip>}
         {row.step === 'sign-in-needed' && row.signIn && (
           <Button
             size="sm"

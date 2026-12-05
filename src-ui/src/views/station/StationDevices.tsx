@@ -210,12 +210,7 @@ function AccessEditor({
         </p>
       ) : null}
       <div className="station-access-editor__actions">
-        <Button
-          size="sm"
-          variant="danger-outline"
-          disabled={busy}
-          onClick={onRemove}
-        >
+        <Button size="sm" variant="danger" disabled={busy} onClick={onRemove}>
           Remove device
         </Button>
         <Button
