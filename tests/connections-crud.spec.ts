@@ -1729,11 +1729,13 @@ test.describe('Connections CRUD', () => {
     await page.goto('/customize/knowledge');
     // The view renders inside `CustomizeSectionFrame`'s own
     // `PageHeaderScope`, so the frame's header wins: eyebrow `Customize`,
-    // H1 `Knowledge`. Nothing on the page says "Knowledge infrastructure".
+    // H1 `Knowledge`. The page is named Knowledge, never "Knowledge infrastructure".
     await expect(
       page.getByRole('heading', { name: 'Knowledge', level: 1, exact: true }),
     ).toBeVisible();
 
+    // Where the index is stored sits behind Advanced.
+    await page.getByRole('button', { name: /^Advanced/ }).click();
     const dataDirInput = page.locator(
       '.knowledge-view__field input.editor-input',
     );

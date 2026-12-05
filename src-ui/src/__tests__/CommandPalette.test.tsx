@@ -606,15 +606,15 @@ describe('CommandPalette', () => {
     });
   });
 
-  test('identifies My knowledge store as personal and opens its Settings row', async () => {
+  test('identifies Your knowledge as personal and opens its Settings row', async () => {
     await renderCommandPalette();
     open();
     fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'my knowledge store' },
+      target: { value: 'your knowledge' },
     });
 
     const command = await screen.findByRole('option', {
-      name: /Settings: My knowledge store/i,
+      name: /Settings: Your knowledge/i,
     });
     expect(command.textContent).toContain('Managed by the Station operator.');
     fireEvent.click(command);

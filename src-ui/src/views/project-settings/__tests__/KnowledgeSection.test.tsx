@@ -179,14 +179,14 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
 
   // archive#settings-revamp 1.
   describe('unsaved-guard wiring for the cross-links', () => {
-    it('"Open Settings → My knowledge store" navigates with the section param when the page is not dirty', () => {
+    it('"Open Settings → Your knowledge" navigates with the section param when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
 
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Open Settings → My knowledge store',
+          name: 'Open Settings → Your knowledge',
         }),
       );
 
@@ -198,14 +198,12 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       expect(screen.queryByText('Unsaved Changes')).toBeNull();
     });
 
-    it('"Open Knowledge infrastructure" navigates to /customize/knowledge when the page is not dirty', () => {
+    it('"Open Knowledge" navigates to /customize/knowledge when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(navigateMock).toHaveBeenCalledWith('/customize/knowledge');
       expect(window.location.pathname).toBe('/customize/knowledge');
@@ -226,7 +224,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
 
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Open Settings → My knowledge store',
+          name: 'Open Settings → Your knowledge',
         }),
       );
 
@@ -239,9 +237,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       navigateMock.mockClear();
       render(<GuardedHarness dirty />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(window.location.pathname).toBe('/guard-origin');
       expect(screen.getByText('Unsaved Changes')).toBeTruthy();

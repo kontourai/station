@@ -221,11 +221,11 @@ export function KnowledgeSection({ slug }: { slug: string }) {
             })
           }
         >
-          Open Settings → My knowledge store
+          Open Settings → Your knowledge
         </Button>
         . Managing the vector database or embedding model?{' '}
         <Button variant="link" onClick={() => navigate('/customize/knowledge')}>
-          Open Knowledge infrastructure
+          Open Knowledge
         </Button>
       </p>
       <KnowledgeStoreSubsection slug={slug} />

@@ -33,10 +33,24 @@ export function createCrossProjectKnowledgeRoutes(
       const projects = storageAdapter.listProjects();
       let totalDocuments = 0;
       let totalChunks = 0;
+      // Projects that hold at least one indexed file, and the most recent
+      // change to any file, so the page can say "From 3 projects" and "Last
+      // updated … Acme Web" without counting projects that index nothing.
+      let indexedProjectCount = 0;
+      let lastIndexed: { at: number; at_iso: string; name: string } | null =
+        null;
       for (const project of projects) {
         const docs = await knowledgeService.listDocuments(project.slug);
         totalDocuments += docs.length;
         totalChunks += docs.reduce((sum, doc) => sum + doc.chunkCount, 0);
+        if (docs.length > 0) indexedProjectCount += 1;
+        for (const doc of docs) {
+          const stamp = doc.updatedAt ?? doc.createdAt;
+          const at = Date.parse(stamp);
+          if (Number.isFinite(at) && (!lastIndexed || at > lastIndexed.at)) {
+            lastIndexed = { at, at_iso: stamp, name: project.name };
+          }
+        }
       }
 
       return c.json({
@@ -58,7 +72,14 @@ export function createCrossProjectKnowledgeRoutes(
                 enabled: embeddingConn.enabled,
               }
             : null,
-          stats: { totalDocuments, totalChunks, projectCount: projects.length },
+          stats: {
+            totalDocuments,
+            totalChunks,
+            projectCount: projects.length,
+            indexedProjectCount,
+            lastIndexedAt: lastIndexed?.at_iso ?? null,
+            lastIndexedProjectName: lastIndexed?.name ?? null,
+          },
         },
       });
     } catch (error: unknown) {

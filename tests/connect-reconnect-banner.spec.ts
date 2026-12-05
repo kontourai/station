@@ -673,10 +673,9 @@ test.describe('compatibility-aware reconnect', () => {
                 target: '/customize/tools/new',
               },
               {
+                // A status page: there is nothing to add.
                 title: 'Knowledge',
                 path: '/customize/knowledge',
-                add: 'Add knowledge source',
-                target: '/settings?view=knowledge',
               },
             ];
             for (const section of sections) {
@@ -697,6 +696,12 @@ test.describe('compatibility-aware reconnect', () => {
                   await expect(
                     toolbar.getByRole('img', { name: /Station notices/ }),
                   ).toBeVisible();
+                }
+                if (!section.add) {
+                  await expect(
+                    page.getByRole('button', { name: /^Add\b/ }),
+                  ).toHaveCount(0);
+                  return;
                 }
                 await page
                   .getByRole('button', { name: section.add, exact: true })
@@ -1235,27 +1240,13 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(page).toHaveURL(/\/customize\/engines$/);
 
               await openCustomizeItem('Knowledge');
-              const sections = page.getByRole('navigation', {
-                name: 'Knowledge sections',
-              });
-              for (const [label, section] of [
-                ['Embedding model', 'embedding-model'],
-                ['Vector database', 'vector-database'],
-                ['Usage', 'usage'],
-              ]) {
-                await sections.getByRole('link', { name: label }).tap();
-                await expect(page).toHaveURL(
-                  (url) => url.searchParams.get('section') === section,
-                );
-                await expect(
-                  page.getByRole('heading', { name: label, exact: true }),
-                ).toBeVisible();
-              }
-
+              await expect(
+                page.getByRole('heading', {
+                  name: 'Agents can search your files',
+                }),
+              ).toBeVisible();
               await page
-                .getByRole('button', {
-                  name: 'Open Settings → My knowledge store',
-                })
+                .getByRole('link', { name: 'Open in Settings', exact: true })
                 .tap();
               await expect(page).toHaveURL(
                 (url) =>

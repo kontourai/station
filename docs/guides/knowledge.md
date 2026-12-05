@@ -178,7 +178,7 @@ Proposals submitted through this route are attributed to the operator; Corpus
 refuses that same person as an approver. Corpus permits the proposer to reject a
 proposal, but rejection retains its content. Proposal content remains in the
 store until erased through a separately authorized flow.
-With the preview enabled, **My knowledge store** lists proposals for lookup and
+With the preview enabled, **Your knowledge** lists proposals for lookup and
 can look up a record or proposal by ID. The preview identifies the target; affected claims are
 unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
 Corpus provides a cascade preview, but Station does not show it yet.
@@ -187,7 +187,7 @@ Erasure remains unavailable until index cleanup and recovery are fenced
 
 ### Review, recall and brief
 
-With the preview on, **Settings → My knowledge → My knowledge store → Your
+With the preview on, **Settings → Your knowledge → Your
 saved memories** does three things with what your agents have
 learned about you and your work:
 
@@ -502,7 +502,7 @@ only results.
 Station's own conversation history — everything under `station runs`/the chat history, both
 native-SDK (Claude/Codex) sessions and managed-runtime chats — is itself registered as a read-only
 knowledge store root, `root:conversations`, when the `knowledgeStores` setting is on in a personal-host runtime. Hosted
-tenant runtimes suppress this root. Turn it on in **Settings → My knowledge store → Past conversations in
+tenant runtimes suppress this root. Turn it on in **Settings → Your knowledge → Past conversations in
 Knowledge** (off by default) and restart Station. Then run a reindex (below), which needs an embedding
 connection and the Station operator. Turning the setting off does not remove the root, and it cannot be
 deleted. This means
@@ -528,9 +528,9 @@ this differs from a Kit-format file-tree adapter).
 Everything above describes the store/index model once it exists. This section covers how a new
 Station user actually gets a knowledge store in the first place, without reading any of it.
 
-### Settings: My knowledge store
+### Settings: Your knowledge
 
-**My knowledge store** in Settings is an operator-managed personal store on
+**Your knowledge** in Settings is an operator-managed personal store on
 the connected Station. Settings search and the published registry identify
 this row as personal. The card displays the first ordinary personal root
 returned by the server. It skips author-private memory roots and the read-only
@@ -810,7 +810,7 @@ npm run build --prefix examples/meeting-notes
 
 Once installed, open the **Meeting Notes** layout in a project (or your personal workspace). It
 needs at least one registered knowledge store — create your personal one first via
-**My knowledge store** in Settings if you haven't already (see
+**Your knowledge** in Settings if you haven't already (see
 ["Optional setup in Settings"](#optional-setup-in-settings) above). The layout has
 three tabs: **Capture**, **Library**, and **Ask**.
 

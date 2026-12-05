@@ -14,7 +14,6 @@ const TAB_LABELS_TO_PATH: ReadonlyArray<[string, string]> = [
   ['Logs', '/developer/logs'],
   ['System', '/developer/system'],
   ['Monitoring', '/developer/telemetry'],
-  ['Memory', '/developer/memory'],
   ['Archive', '/developer/archive'],
 ];
 
@@ -30,6 +29,19 @@ describe('DeveloperView', () => {
       ).toBe(path);
     }
     expect(screen.queryByRole('tablist')).toBeNull();
+  });
+
+  // Developer › Memory is hidden for the first release: no section link leads
+  // to it, though its own address still opens it and shows where you are.
+  test('offers no Memory section, and still shows it on its own address', () => {
+    const { unmount } = render(<DeveloperView apiBase="http://test" />);
+    expect(screen.queryByRole('link', { name: 'Memory' })).toBeNull();
+    unmount();
+
+    render(<DeveloperView tab="memory" apiBase="http://test" />);
+    expect(
+      screen.getByRole('link', { name: 'Memory' }).getAttribute('href'),
+    ).toBe('/developer/memory');
   });
 
   test('every section click round-trips to its /developer/<tab> route', () => {

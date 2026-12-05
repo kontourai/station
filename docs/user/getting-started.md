@@ -1911,7 +1911,8 @@ directory for manual review.
 
 ## Inspect a learning source
 
-Open **Developer → Memory** and select a record from a personal Default File
+Open the Memory page at `/developer/memory` (it has no entry in Developer's
+list) and select a record from a personal Default File
 Store, then choose **Inspect learning source**. If Developer is hidden, enable
 developer tools in Settings. The inspector requires local access to the Station
 that owns the store; remote pairing or an operator API credential alone is not

@@ -89,7 +89,7 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'terminalHistoryMaxAgeDays',
   'terminalHistoryMaxTerminalMiB',
   'terminalHistoryMaxTotalMiB',
-  // Past conversations in Knowledge, in the My knowledge store card; it was
+  // Past conversations in Knowledge, in the Your knowledge card; it was
   // a hidden setting until then.
   'knowledgeStores',
 ] as const;

@@ -303,7 +303,9 @@ test.describe('Settings', () => {
     await expect(
       page.getByText('Saved to this device.', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('link', { name: 'My knowledge', exact: true }).click();
+    await page
+      .getByRole('link', { name: 'Your knowledge', exact: true })
+      .click();
     await expect(
       page.getByText(
         'Saved to this Station — available from every device that connects to it.',
@@ -892,9 +894,9 @@ test.describe('Settings scope and provenance', () => {
 
       await page.getByRole('button', { name: /Search or jump to/ }).click();
       const palette = page.getByRole('dialog', { name: 'Command palette' });
-      await palette.getByRole('combobox').fill('my knowledge store');
+      await palette.getByRole('combobox').fill('your knowledge');
       const target = palette.getByRole('option', {
-        name: /Settings: My knowledge store/,
+        name: /Settings: Your knowledge/,
       });
       await expect(target).toBeVisible();
       await page.screenshot({

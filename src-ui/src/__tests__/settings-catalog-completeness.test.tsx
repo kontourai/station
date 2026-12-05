@@ -1508,7 +1508,7 @@ describe('settings catalog completeness', () => {
   });
 
   describe('Past conversations in Knowledge (knowledgeStores)', () => {
-    test('renders in the My knowledge store card, off by default, and saving writes knowledgeStores', async () => {
+    test('renders in the Your knowledge card, off by default, and saving writes knowledgeStores', async () => {
       window.history.replaceState(
         {},
         '',
@@ -1518,7 +1518,7 @@ describe('settings catalog completeness', () => {
       const { container } = await renderSettings();
 
       const card = container.querySelector('#section-knowledge');
-      if (!card) throw new Error('Missing the My knowledge store card');
+      if (!card) throw new Error('Missing the Your knowledge card');
       const row = card.querySelector(
         '[data-catalog-id="knowledge-conversation-history"]',
       );

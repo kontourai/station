@@ -29,7 +29,7 @@ export const SETTINGS_PAGES = [
     title: 'Privacy & sharing',
     sections: ['telemetry', 'answer-shares', 'plugin-visibility'],
   },
-  { id: 'knowledge', title: 'My knowledge', sections: ['knowledge'] },
+  { id: 'knowledge', title: 'Your knowledge', sections: ['knowledge'] },
   {
     id: 'advanced',
     title: 'Advanced',

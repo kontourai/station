@@ -35,7 +35,19 @@ export interface GlobalKnowledgeStatus {
     type: string;
     enabled: boolean;
   } | null;
-  stats: { totalDocuments: number; totalChunks: number; projectCount: number };
+  stats: {
+    totalDocuments: number;
+    totalChunks: number;
+    projectCount: number;
+    /**
+     * Projects that hold at least one indexed file, the most recent change to
+     * any indexed file and the project it was in. Absent from a Station that
+     * predates them.
+     */
+    indexedProjectCount?: number;
+    lastIndexedAt?: string | null;
+    lastIndexedProjectName?: string | null;
+  };
 }
 
 export interface ModelConnectionMutationInput {

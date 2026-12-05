@@ -22,7 +22,7 @@ test('Settings offers topic links that stay within Settings', () => {
     'Keyboard shortcuts',
     'Devices',
     'Privacy & sharing',
-    'My knowledge',
+    'Your knowledge',
     'Advanced',
     'About',
   ]);
