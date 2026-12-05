@@ -53,10 +53,10 @@ const MARKUP = `
         <div class="page-section__header"><div class="page-section__heading"><p class="page-section__title">Sign-in</p></div></div>
         <div class="page-section__body"><div class="engine-sign-in engine-sign-in--section" id="signin-body"><small>Engine refused a chat because it needs a sign-in.</small></div></div>
       </section>
+      <div class="engine-install-output page-disclosure" id="installer"><button type="button" class="disclosure-toggle" aria-expanded="false" id="installer-toggle"><span class="disclosure-toggle__label">What the installer printed</span></button></div>
       <section class="page-section" id="about">
         <div class="page-section__body"><div class="engine-about"><p class="page-section__title engine-about__title"><button type="button" class="disclosure-toggle" aria-expanded="false" id="about-toggle"><span class="disclosure-toggle__label">About Cursor · 4 of 6 features · 2 safety notes</span></button></p></div></div>
       </section>
-      <div class="engine-install-output page-disclosure" id="installer"><button type="button" class="disclosure-toggle" aria-expanded="false" id="installer-toggle"><span class="disclosure-toggle__label">What the installer printed</span></button></div>
       <div class="page-disclosure" id="advanced"><button type="button" class="disclosure-toggle" aria-expanded="false" id="summary"><span class="disclosure-toggle__label">Advanced</span></button></div>
       <div class="page-disclosure provider-page__technical" id="technical"><button type="button" class="disclosure-toggle" aria-expanded="true" id="technical-toggle"><span class="disclosure-toggle__label">Technical detail</span></button><pre class="provider-page__raw" id="technical-body">Check: failed</pre></div>
     </div>
@@ -121,12 +121,12 @@ async function measure(width: number, height: number) {
           getComputedStyle(document.querySelector('#main') as Element).rowGap,
         ),
         // The vertical gaps between the cards of a failing engine: callout,
-        // Sign-in and About, in reading order.
+        // Sign-in, the install steps, About and Advanced, in reading order.
         cardGaps: [
           box('#signin').top - box('#runs').bottom,
-          box('#about').top - box('#signin').bottom,
-          box('#installer').top - box('#about').bottom,
-          box('#advanced').top - box('#installer').bottom,
+          box('#installer').top - box('#signin').bottom,
+          box('#about').top - box('#installer').bottom,
+          box('#advanced').top - box('#about').bottom,
         ],
         signInCard: (() => {
           const style = getComputedStyle(

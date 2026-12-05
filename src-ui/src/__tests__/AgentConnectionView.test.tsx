@@ -4550,13 +4550,15 @@ test.each(['claude', 'codex'] as const)(
     );
     const installer = screen.getByTestId('native-engine-install');
     expect(installer.textContent).toBe(type);
-    // The installer's folded output is one of the page's disclosures, so it
-    // sits with them at the end of the column, just before Advanced.
+    // Install sits under Sign-in: while the program is missing it holds the
+    // page's fix, so it comes before About, not after Activity.
     expect(installer.getAttribute('data-page-level')).toBe('true');
-    const advanced = screen
-      .getByRole('button', { name: 'Advanced' })
-      .closest('.page-disclosure');
-    expect(installer.nextElementSibling).toBe(advanced);
+    const about = document.querySelector('.engine-about');
+    expect(about).not.toBeNull();
+    expect(
+      installer.compareDocumentPosition(about as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   },
 );
 

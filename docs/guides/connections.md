@@ -1197,7 +1197,7 @@ opens on that entry's first step.
 
 An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
 It has two columns: Runs through, the account in use with every limit it reports, **Sign-in** and **Station tools**
-as sections of their own, **About**, **Activity**, the install steps and **Advanced** on the left; **Details**
+as sections of their own with the install steps between them, **About**, **Activity** and **Advanced** on the left; **Details**
 and what happens when an account runs out on the right. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle, closed until pressed. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that

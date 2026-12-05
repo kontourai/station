@@ -925,22 +925,7 @@ export function AgentConnectionView({
                   }
                 />
               )}
-              {selectedAcpConnectionId ? (
-                <EngineStationTools
-                  variant="section"
-                  connectionId={selectedAcpConnectionId}
-                />
-              ) : null}
-              <EngineAbout connection={form} />
-              {accountEngine && (
-                <EngineActivity
-                  connectionId={form.id}
-                  engine={accountEngine}
-                  engineOn={engineOn}
-                />
-              )}
-              {/* The page's disclosures sit together at the end of the column:
-                  the installer's output, then Advanced. */}
+              {/* Install sits under Sign-in: while the program is missing it holds the page's fix. Once installed it folds to "What the installer printed". */}
               {(form.type === 'claude' || form.type === 'codex') &&
               !form.config.proxyConnectionId ? (
                 <NativeEngineInstall
@@ -963,6 +948,20 @@ export function AgentConnectionView({
                   }}
                 />
               ) : null}
+              {selectedAcpConnectionId ? (
+                <EngineStationTools
+                  variant="section"
+                  connectionId={selectedAcpConnectionId}
+                />
+              ) : null}
+              <EngineAbout connection={form} />
+              {accountEngine && (
+                <EngineActivity
+                  connectionId={form.id}
+                  engine={accountEngine}
+                  engineOn={engineOn}
+                />
+              )}
               <div className="page-disclosure">
                 <DisclosureToggle
                   expanded={advancedOpen}
