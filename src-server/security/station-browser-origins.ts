@@ -95,28 +95,44 @@ export function describeFixedStationOrigins(input: {
 export interface StationOriginPolicy {
   /** Exact configured origins, in configured order. */
   readonly configured: readonly string[];
+  /**
+   * Whether this origin is one of Station's own: the credentialed HTTP API,
+   * the credential-free WebSocket listeners and every cookie-backed route read
+   * this. An address the operator added never passes it.
+   */
   admits(origin: string): Promise<boolean>;
+  /**
+   * {@link admits}, or an address the operator added for pairing. Only the
+   * pairing requests that carry no credential read this (the code request,
+   * the bearer exchange and the address check): an added address lets a page
+   * ask to pair, and is no wider trust than that.
+   */
+  admitsForPairing(origin: string): Promise<boolean>;
 }
 
 export function createStationOriginPolicy(input: {
   configured: readonly string[];
   /**
-   * Origins the operator added from the Station page. Read on every check, so
-   * an addition or removal applies at once. It only adds to `configured`:
-   * nothing here can take a start-up origin away.
+   * Origins the operator added from the Station page, for pairing only. Read
+   * on every check, so an addition or removal applies at once. It never
+   * widens {@link StationOriginPolicy.admits}.
    */
-  stored?: () => readonly string[];
+  pairingOnly?: () => readonly string[];
   isOwnedOrigin?: (origin: string) => Promise<boolean>;
 }): StationOriginPolicy {
   const configured = Object.freeze([...new Set(input.configured)]);
   const exact = new Set(configured);
+  const admits = async (origin: string): Promise<boolean> => {
+    if (exact.has(origin)) return true;
+    if (!input.isOwnedOrigin) return false;
+    return (await input.isOwnedOrigin(origin).catch(() => false)) === true;
+  };
   return {
     configured,
-    async admits(origin) {
-      if (exact.has(origin)) return true;
-      if (input.stored?.().includes(origin)) return true;
-      if (!input.isOwnedOrigin) return false;
-      return (await input.isOwnedOrigin(origin).catch(() => false)) === true;
+    admits,
+    async admitsForPairing(origin) {
+      if (input.pairingOnly?.().includes(origin)) return true;
+      return admits(origin);
     },
   };
 }
@@ -129,15 +145,15 @@ export function createStationOriginPolicy(input: {
 export function stationOriginPolicy(input: {
   port: number;
   host?: string;
-  /** The operator's stored allowed addresses, when this Station keeps them. */
-  stored?: () => readonly string[];
+  /** The operator's added addresses, admitted for pairing requests alone. */
+  pairingOnly?: () => readonly string[];
 }): StationOriginPolicy {
   return createStationOriginPolicy({
     configured: resolveStationBrowserOrigins({
       port: input.port,
       host: input.host,
     }),
-    stored: input.stored,
+    pairingOnly: input.pairingOnly,
     isOwnedOrigin: publicIngressOriginResolver(input.port).isOwnedOrigin,
   });
 }

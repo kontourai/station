@@ -2054,14 +2054,16 @@ export function configureRuntimeRoutes(
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
   // The one browser-origin policy: configured origins, then this Station's
   // own Tailscale Serve origin (attested by the daemon, not the request).
-  // The operator's stored allowed addresses add to it (never replace it).
+  // The operator's allowed addresses are pairing-only: the policy hands them
+  // to the code request, the bearer exchange and the address check, and to
+  // nothing that reads `admits` (credentialed CORS, the WebSocket listeners).
   const allowedAddresses = allowedAddressStoreFor(
     context.configLoader.getProjectHomeDir(),
   );
   const originPolicy = stationOriginPolicy({
     port: context.port,
     host: context.host,
-    stored: () => allowedAddresses.origins(),
+    pairingOnly: () => allowedAddresses.origins(),
   });
   const allowedOrigins = originPolicy.configured;
   // #4519: the managed policy allows no remote clients.
@@ -3365,15 +3367,7 @@ export function configureRuntimeRoutes(
   // the pairing handshake and the ongoing reachability probe. Echo the trusted
   // origin onto every public /.well-known/station/v1 response so these
   // cross-origin discovery/pairing calls actually resolve.
-  const publicOrigins = new Set(allowedOrigins);
-  context.app.use('/.well-known/station/v1/*', async (c, next) => {
-    await next();
-    applyPublicCorsHeaders(c, publicOrigins);
-  });
-  context.app.use('/.well-known/station/v1', async (c, next) => {
-    await next();
-    applyPublicCorsHeaders(c, publicOrigins);
-  });
+  configurePublicDiscoveryCors(context.app, new Set(allowedOrigins));
   // These are the only unauthenticated HTTP routes. Register them before the
   // fail-closed middleware so a future business mount cannot accidentally
   // inherit public access from a broad path prefix.
@@ -3420,12 +3414,6 @@ export function configureRuntimeRoutes(
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
       originPolicy,
-      stationName: () => {
-        const saved = (
-          context.getLiveAppConfig?.() ?? context.appConfig
-        ).stationName?.trim();
-        return saved ? saved : undefined;
-      },
       localGrant: {
         secretPath: join(
           context.configLoader.getProjectHomeDir(),
@@ -3895,6 +3883,7 @@ export function configureRuntimeRoutes(
             port: context.port,
             host: context.host,
           }),
+        isStationPage: (origin) => originPolicy.admits(origin),
       },
       auditAllowedAddress: (record) =>
         context.logger.warn('Allowed address changed', { ...record }),
@@ -14926,6 +14915,7 @@ function consumePairingAttempt(
   peer: string,
   bucket:
     | 'access-request'
+    | 'address-status'
     | 'local-grant'
     | 'ui-bootstrap-mint'
     | 'request'
@@ -15047,6 +15037,25 @@ function pairingErrorStatus(error: unknown): 400 | 403 | 404 | 409 | 410 | 429 {
 
 function pairingErrorCode(error: unknown): string {
   return error instanceof DevicePairingError ? error.code : 'invalid_request';
+}
+
+/**
+ * Echoes a configured origin onto every public `/.well-known/station/v1`
+ * response, after its handler ran. The address check is the one exception: it
+ * answers every page, never carries credentials, and sets its own headers, so
+ * nothing here may touch it.
+ */
+export function configurePublicDiscoveryCors(
+  app: HonoApp,
+  allowedOrigins: ReadonlySet<string>,
+): void {
+  const echo = async (c: Context, next: () => Promise<void>) => {
+    await next();
+    if (c.req.path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH) return;
+    applyPublicCorsHeaders(c, allowedOrigins);
+  };
+  app.use('/.well-known/station/v1/*', echo);
+  app.use('/.well-known/station/v1', echo);
 }
 
 function applyPublicCorsHeaders(
@@ -15231,9 +15240,8 @@ export function configureDevicePairingPublicRoutes(
     /** Shorthand for a configured-only origin policy; ignored with `originPolicy`. */
     allowedOrigins?: readonly string[];
     /** The runtime gate's own origin policy (`stationOriginPolicy`). */
-    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
-    /** The name this Station shows, told to an accepted address by the address check. */
-    stationName?: () => string | undefined;
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
     /**
      * Same-user local self-authorization (station#1715). Present in every
      * production boot; omitted only by tests/harnesses that do not exercise
@@ -15797,34 +15805,44 @@ export function configureDevicePairingPublicRoutes(
       );
     }
   });
-  // Whether this Station accepts the asking page's address, so a device can
-  // say so before it spends a code. The gates would answer an unlisted page
-  // with a 403 its browser hides, so this route is exempt from them
-  // (`runtime-http.ts`) and answers every origin itself. It is built to leak
-  // nothing: no credentials are allowed or read, a refused address learns only
-  // `accepts: false`, and the Station's name goes to an accepted address alone.
-  // It reads the address half of the trust decision the pairing requests make
-  // (`pairingOriginAdmission`), which is all a code-pairing request checks, so
-  // "accepted" means a code from that page would not be refused for its address.
-  // (An access request also applies the browser's fetch-site rule; see the
-  // note on `isTrustedBrowserPairingOrigin`.)
+  // Whether this Station takes a code from the asking page's address, so a
+  // device can say so before it spends one. The gates would answer an unlisted
+  // page with a 403 its browser hides, so this route is exempt from them
+  // (`runtime-http.ts`, which is also its one CORS owner: the asking Origin
+  // echoed, never credentials, for every origin alike). It is built to leak
+  // nothing: one fixed answer, `{ accepts: boolean }`, with no name and no
+  // list; a peer-keyed budget runs before any origin is looked at; no
+  // credential is read. It asks the pairing half of the origin policy, which
+  // is the one a code request and a bearer exchange apply, so "accepted"
+  // means a code from that page would not be refused for its address. (An
+  // access request also applies the browser's fetch-site rule; see the note
+  // on `isTrustedBrowserPairingOrigin`.)
   app.get(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (
+      !consumePairingAttempt(
+        attemptBudget,
+        pairingRateLimitSource(c),
+        'address-status',
+        60,
+        60_000,
+        options.now?.(),
+      )
+    ) {
+      return c.json({ error: 'rate_limited' }, 429);
+    }
     if (new URL(c.req.url).search) {
       return c.json({ error: 'invalid_request' }, 400);
     }
     const origin = c.req.header('origin');
-    c.header('Cache-Control', 'no-store');
-    c.header('Vary', 'Origin');
     if (!origin) return c.json({ accepts: false });
-    // Echo the asking origin, never `*` and never with credentials: only the
-    // page that asked can read the answer, and it carries nothing secret.
-    c.header('Access-Control-Allow-Origin', origin);
-    const accepts = (await pairingOriginAdmission(c.req.raw, options)) !== null;
-    return c.json(
-      accepts
-        ? { accepts: true, stationName: options.stationName?.() }
-        : { accepts: false },
-    );
+    const policy =
+      options.originPolicy ??
+      createStationOriginPolicy({ configured: options.allowedOrigins ?? [] });
+    const accepts = await (policy.admitsForPairing ?? policy.admits)(
+      origin,
+    ).catch(() => false);
+    return c.json({ accepts });
   });
   app.post(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, async (c) => {
     if (new URL(c.req.url).search) {
@@ -16527,6 +16545,12 @@ export function configureDevicePairingHostRoutes(
     allowedAddresses?: {
       store: AllowedAddressStore;
       fixed: () => { own: string[]; startup: string[] };
+      /**
+       * Whether a browser Origin is one of Station's own pages (the origin
+       * policy's `admits`, which never includes an added address). A change
+       * that rides on the operator's session cookie must come from one.
+       */
+      isStationPage: (origin: string) => Promise<boolean>;
     };
     auditAllowedAddress?: (record: AllowedAddressAuditRecord) => void;
   },
@@ -18421,6 +18445,16 @@ export function configureDevicePairingHostRoutes(
     const body = await readPairingOfferJson(request, new Set(['origin']));
     return body ? parseAllowedAddress(body.origin) : null;
   };
+  // The operator's session cookie rides on every request a browser sends, so a
+  // change made with it must name one of Station's own pages as its Origin: a
+  // page on any other address cannot add or remove, whatever else admits it.
+  const fromStationPage = async (request: Request): Promise<boolean> => {
+    const origin = request.headers.get('origin');
+    return (
+      origin !== null &&
+      (await allowedAddresses!.isStationPage(origin).catch(() => false))
+    );
+  };
   const fixedAllowedAddresses = async () => {
     const fixed = allowedAddresses!.fixed();
     const served = await options.resolvePublicIngressOrigin?.().catch(() => []);
@@ -18467,6 +18501,8 @@ export function configureDevicePairingHostRoutes(
     const operator = currentOperator(c, request);
     if (!operator && !session)
       return operatorRequired(c, 'operator_session_required');
+    if (session && !(await fromStationPage(request)))
+      return c.json({ error: 'origin_forbidden' }, 403);
     const origin = await allowedAddressBody(request);
     if (!origin) return c.json({ error: 'invalid_address' }, 400);
     const fixed = await fixedAllowedAddresses();
@@ -18533,6 +18569,8 @@ export function configureDevicePairingHostRoutes(
     const operator = currentOperator(c, request);
     if (!operator && !session)
       return operatorRequired(c, 'operator_session_required');
+    if (session && !(await fromStationPage(request)))
+      return c.json({ error: 'origin_forbidden' }, 403);
     const origin = await allowedAddressBody(request);
     if (!origin) return c.json({ error: 'invalid_address' }, 400);
     const fixed = await fixedAllowedAddresses();

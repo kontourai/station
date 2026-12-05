@@ -12,6 +12,8 @@ import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contract
 import {
   CLIENT_PROTOCOL_HEADER,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+  PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -502,10 +504,14 @@ export function configureRuntimeRouteClassificationGate(
   >,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const admitsOrigin = runtimeOriginAdmission(security);
+  const judgeOrigin = runtimeOriginAdmission(security);
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin');
-    if (origin && !isAddressStatusProbe(c) && !(await admitsOrigin(origin))) {
+    if (
+      origin &&
+      !isAddressStatusProbe(c) &&
+      (await judgeOrigin(c, origin)) === 'refused'
+    ) {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
@@ -902,28 +908,93 @@ async function admitNativeDeviceProofRequest(
   return c.res;
 }
 
+/** The method a request is for: its own, or the one a preflight asks about. */
+function requestedMethodOf(c: Context): string {
+  return (
+    c.req.method === 'OPTIONS'
+      ? (c.req.header('access-control-request-method') ?? '')
+      : c.req.method
+  ).toUpperCase();
+}
+
 /**
  * The one request an unlisted page address may make: asking whether it is
  * listed. The gates would refuse it with a 403 a browser hides from the page,
- * so it passes them with no CORS headers of their own; its handler answers
- * with credential-free ones and says only whether the asking address is
- * accepted.
+ * so it passes them. {@link applyAddressStatusCors} is its one CORS owner,
+ * for every Origin, with no credentials, and the handler says only whether
+ * the asking address is accepted.
  */
 function isAddressStatusProbe(c: Context): boolean {
   return (
-    c.req.method === 'GET' &&
+    requestedMethodOf(c) === 'GET' &&
     c.req.path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH
   );
 }
 
-/** Both HTTP origin gates below read the one Station origin policy. */
+/**
+ * Lets the page that asked read the answer, and nothing else: its own Origin
+ * echoed (never `*`), no credentials, this one method. A configured origin
+ * gets exactly what an unlisted one does.
+ */
+function applyAddressStatusCors(c: Context, origin: string): void {
+  c.header('Access-Control-Allow-Origin', origin);
+  c.header('Vary', 'Origin');
+  if (c.req.method === 'OPTIONS') {
+    c.header('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    c.header('Access-Control-Max-Age', '600');
+  }
+}
+
+/**
+ * The two requests a page on an address the operator added may make besides
+ * the address check: asking to pair with a code, and trading an approved
+ * request for a credential. Neither reads a cookie. (The cookie-delivering
+ * exchange is refused by its handler for such a page.) For a preflight, the
+ * method it asks about is the one that counts.
+ */
+function isPairingOnlyRequest(c: Context): boolean {
+  return (
+    requestedMethodOf(c) === 'POST' &&
+    (c.req.path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH ||
+      c.req.path === PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH)
+  );
+}
+
+/**
+ * How a browser Origin is admitted. `configured` is one of Station's own
+ * origins, with credentialed CORS. `pairing-only` is an address the operator
+ * added, and only on the pairing requests above, with credential-free CORS.
+ * Both HTTP origin gates below share this one decision.
+ */
+type OriginVerdict = 'configured' | 'pairing-only' | 'refused';
+
 function runtimeOriginAdmission(
   security: Pick<RuntimeHttpSecurityOptions, 'allowedOrigins' | 'originPolicy'>,
-): (origin: string) => Promise<boolean> {
+): (c: Context, origin: string) => Promise<OriginVerdict> {
   const policy =
     security.originPolicy ??
     createStationOriginPolicy({ configured: security.allowedOrigins ?? [] });
-  return (origin) => policy.admits(origin);
+  return async (c, origin) => {
+    if (await policy.admits(origin)) return 'configured';
+    return isPairingOnlyRequest(c) &&
+      (await (policy.admitsForPairing ?? policy.admits)(origin))
+      ? 'pairing-only'
+      : 'refused';
+  };
+}
+
+/** The headers a page on an added address reads a pairing request's answer with: no credentials, and only what pairing sends. */
+function applyPairingOnlyCors(c: Context, origin: string): void {
+  c.header('Access-Control-Allow-Origin', origin);
+  c.header('Vary', 'Origin');
+  if (c.req.method === 'OPTIONS') {
+    c.header('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    c.header(
+      'Access-Control-Allow-Headers',
+      `Content-Type, ${CLIENT_PROTOCOL_HEADER}`,
+    );
+    c.header('Access-Control-Max-Age', '600');
+  }
 }
 
 /** Exact declared leaves own their Origin, preflight, bearer and budgets after the compiled refusal. */
@@ -940,7 +1011,7 @@ function configureRuntimeSecurity(
   security: RuntimeHttpSecurityOptions,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const admitsOrigin = runtimeOriginAdmission(security);
+  const judgeOrigin = runtimeOriginAdmission(security);
   const limiter = new RuntimeAuthFailureLimiter(security);
   const protocolAuditLimiter = new RuntimeAuthFailureLimiter(security);
   const budget = new RuntimeMutationBudget(security);
@@ -951,13 +1022,25 @@ function configureRuntimeSecurity(
     if (outsideProtocolOwnsAdmission(c)) return next();
     const origin = c.req.header('origin');
     const addressProbe = isAddressStatusProbe(c);
-    if (origin && !addressProbe && !(await admitsOrigin(origin))) {
+    const verdict: OriginVerdict | 'none' =
+      origin && !addressProbe ? await judgeOrigin(c, origin) : 'none';
+    if (verdict === 'refused') {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
-    // The probe's handler sets its own credential-free headers: the ones here
-    // would let any page read credentialed responses.
-    if (origin && !addressProbe) {
+    // An address added for pairing reads its answer with credential-free
+    // headers, and a preflight for it is answered here, narrowed to pairing.
+    if (origin && verdict === 'pairing-only') {
+      applyPairingOnlyCors(c, origin);
+      if (c.req.method === 'OPTIONS') return c.body(null, 204);
+    }
+    // The address check answers every page with credential-free headers: the
+    // credentialed ones below would let any page read credentialed responses.
+    if (origin && addressProbe) {
+      applyAddressStatusCors(c, origin);
+      if (c.req.method === 'OPTIONS') return c.body(null, 204);
+    }
+    if (origin && verdict === 'configured') {
       c.header('Access-Control-Allow-Origin', origin);
       c.header(
         'Access-Control-Expose-Headers',

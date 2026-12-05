@@ -41,25 +41,64 @@ type AllowedAddressAddResult =
   | { status: 'exists' }
   | { status: 'limit_reached' };
 
+/** `http(s)://authority`, then at most one slash: nothing the URL parser would have to discard. */
+const ADDRESS_SHAPE = /^(https?):\/\/([^/?#\\@%*\p{C}\p{Z}]+)\/?$/iu;
+/** A decimal port with no leading zero. A bare `:` after the host is not one. */
+const ADDRESS_PORT = /^[1-9]\d{0,4}$/u;
+
 /**
- * The bare origin an operator's text names, or null when it is not one: only
- * `http:` and `https:`, a host, an optional port, and nothing after them.
+ * The bare origin an operator's text names, exactly as a browser serializes the
+ * `Origin` of a page there, or null when the text is anything else.
+ *
+ * The text is checked as typed, before the URL parser sees it, because the
+ * parser quietly discards what it finds unfit: an empty `?` or `#`, user-info,
+ * a backslash read as a slash, a percent-encoded host. Each of those is
+ * refused here instead of being normalised into an origin the operator did
+ * not write. What remains is `http` or `https`, a host, an optional port, and
+ * at most one trailing slash.
+ *
+ * Case and the default port are the only things normalised, as a browser does
+ * (`HTTPS://Laptop.Example:443` is the origin `https://laptop.example`), and a
+ * non-ASCII host becomes its ASCII form. A host the parser would rewrite into
+ * a different one (`1.2.3` read as an IPv4 address, an IPv6 written long) is
+ * refused, since a page there reports the rewritten form. A trailing-dot host
+ * (`example.com.`) is refused too: a browser treats it as another origin that
+ * nobody types on purpose, and guessing which one was meant could admit the
+ * wrong page.
  */
 export function parseAllowedAddress(input: unknown): string | null {
   if (typeof input !== 'string') return null;
   const text = input.trim();
-  if (text.length === 0 || text.length > 255 || /[\s*]/u.test(text))
+  if (text.length === 0 || text.length > 255) return null;
+  const shape = ADDRESS_SHAPE.exec(text);
+  if (!shape) return null;
+  const authority = shape[2];
+  // A bracketed IPv6 literal holds colons of its own: the port follows `]`.
+  const hostEnd = authority.startsWith('[')
+    ? authority.indexOf(']') + 1
+    : authority.lastIndexOf(':') < 0
+      ? authority.length
+      : authority.lastIndexOf(':');
+  if (hostEnd <= 0) return null;
+  const host = authority.slice(0, hostEnd);
+  const rest = authority.slice(hostEnd);
+  if (rest !== '' && !(rest.startsWith(':') && ADDRESS_PORT.test(rest.slice(1))))
+    return null;
+  if (rest !== '' && Number(rest.slice(1)) > 65_535) return null;
+  if (host.includes(':') !== host.startsWith('[')) return null;
+  // A name has no empty label: that rules out a leading or trailing dot and a
+  // doubled one. (A bracketed IPv6 literal has no dots to split.)
+  if (!host.startsWith('[') && host.split('.').some((label) => label === ''))
     return null;
   let url: URL;
   try {
-    url = new URL(text);
+    url = new URL(`${shape[1].toLowerCase()}://${authority}`);
   } catch {
     return null;
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  if (url.username || url.password || url.search || url.hash) return null;
-  // The origin alone: after the scheme, at most one trailing slash.
-  if (url.pathname !== '/' || /^https?:\/\/[^/]*\/.+/iu.test(text)) return null;
+  // An ASCII host must come out of the parser as typed, bar case.
+  if (/^\p{ASCII}+$/u.test(host) && url.hostname !== host.toLowerCase())
+    return null;
   return url.origin;
 }
 
