@@ -588,7 +588,9 @@ export function useAgentConnectionQuery(
       // A failed read keeps the status it came back with: a caller shows an
       // engine as absent only on a 404, and any other failure (a timeout, a
       // 5xx, a page that is not JSON) is a read that failed, not an absence.
-      const result = await response.json().catch(() => undefined);
+      const result = (await readJsonBody(response)) as
+        | { success?: boolean; data?: unknown }
+        | undefined;
       if (!response.ok || !result?.success) {
         throw envelopeError(
           response,
@@ -682,7 +684,9 @@ export function useSaveAgentConnectionMutation(
       // A refusal keeps its status and machine `code` (`use_engine_route`
       // names a user ACP connection saved through the wrong route), so a
       // caller can send it to the right one instead of reading a sentence.
-      const result = await response.json().catch(() => undefined);
+      const result = (await readJsonBody(response)) as
+        | { success?: boolean; data?: unknown }
+        | undefined;
       if (!response.ok || !result?.success) {
         throw envelopeError(
           response,
@@ -871,7 +875,10 @@ export function useCheckModelConnectionMutation(
       let result: { success?: boolean; data?: unknown; error?: unknown };
       try {
         result = await response.json();
-      } catch {
+      } catch (error) {
+        // A request deadline that fired mid-body is a timeout, not a host that
+        // lacks the route; only an unreadable body means "unsupported".
+        rethrowDeadline(error);
         if (signal?.aborted)
           throw signal.reason ?? new DOMException('Aborted', 'AbortError');
         throw new ConnectionCheckUnsupportedError();
@@ -1354,7 +1361,11 @@ export function useClearAppHomeProfileMutation(
 }
 
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import {
+  authenticatedFetch,
+  readJsonBody,
+  rethrowDeadline,
+} from '../client/http';
 
 function isCanonicalModelIdentity(
   value: unknown,
