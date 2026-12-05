@@ -1,0 +1,9 @@
+/* A state chip and its one action, side by side beside the control that was
+   used. The chip and its colours are StatusChip's; this only lays them out. */
+.write-outcome {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
