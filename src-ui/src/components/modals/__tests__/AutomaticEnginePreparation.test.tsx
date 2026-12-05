@@ -212,6 +212,6 @@ test('a failed candidate with a recorded start failure names the cause', async (
   await waitFor(() => expect(done).toHaveBeenCalledOnce());
   const [, failure] = done.mock.calls[0]!;
   expect(failure).toBe(
-    "Station couldn't start Goose. Check that it's installed on this computer.",
+    "Station couldn't start Goose. Check that it's installed on the computer Station runs on.",
   );
 });
