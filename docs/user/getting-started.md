@@ -776,6 +776,33 @@ of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
 
+### Ask a side question
+
+With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
+can ask about the work in a chat without adding to that chat. Type
+`/side <question>`, or choose **Ask in a side chat** in the composer's **+**
+menu. Station opens a side chat with the same Agent and Project and sends your
+question there. `/side` alone, and the menu row, open the side chat with an
+empty composer.
+
+A side chat is a fork of the chat at its last finished reply, so it knows what
+that chat said up to then. It does not see a reply still being written, and it
+needs one finished reply to start from: until then the menu row is disabled and
+says **No finished reply yet**. Its first message re-reads the whole chat, which
+costs about as much as that chat's history. The chat you asked from keeps
+running and gains nothing.
+
+The side chat takes the chat's place on screen. **Back to …** in its header
+returns to the chat it was asked from (on a phone, **Back to parent chat** in
+the chat's **⋯** sheet). In the side chat's **+** menu, **Add to chat** puts a
+reference to the side chat into that chat's draft and returns you to it; you
+read it and send, and the Agent there can then read the side chat.
+
+Side chats are listed under their chat: as its rows in Home and the Inbox, and
+under **Side chats** on its row in History. They are left out of the top level
+of History and **Open chat**. Closing a side chat you never sent a message in
+removes it. Going back from one with nothing typed removes it too.
+
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind
 conversation to here**. After you confirm, the agent no longer sees that message

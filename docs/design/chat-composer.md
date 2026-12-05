@@ -1237,6 +1237,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    Terminal pane binds to the dock's Project). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
+   The `side-chats` Feature Preview adds one row at the head of **This
+   conversation**: **Ask in a side chat**, with its cost ("Re-reads this chat") as
+   the row's hint, or, inside a side chat, **Add to chat** ("As a reference"). It
+   also adds `/side` to the slash menu and a **Back to …** link ahead of the agent
+   in a side chat's header (a **Back to parent chat** row of the phone's Actions
+   sheet). Each is one definition: `SIDE_CHAT_COMMAND`, `SideChatMenuRow` and
+   `SideChatBackLink`. With the preview off none of them renders.
    Send stays a labeled primary button. Every item: real `button` role, accessible name,
    44px target (the ResponsiveDialogSurface/actions floor already owns this on mobile).
    A disabled row states why in its own text, since a touch screen has no tooltip.
