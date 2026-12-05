@@ -1521,7 +1521,9 @@ is a query error, not an empty device list.
 Returns the web addresses a Station accepts requests from, from
 `GET /api/pairing/allowed-addresses`: its own addresses and those set at
 start-up (`own`, `startup`), and the ones its operator added (`added`, with
-`addedAt`). `viewerCanChange` says whether the reader may add or remove one.
+`addedAt`). An added address that is also one of the Station's own is listed
+once, as `own` or `startup`. `viewerCanChange` says whether the reader may add
+or remove one.
 A Station without the list, or one that refuses this reader, is a query
 error, not an empty list.
 

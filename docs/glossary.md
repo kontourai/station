@@ -27,9 +27,9 @@ running on a Station distinct.
   A device is connected with a code, a scanned square code, or an approved
   access request, and is listed under Station › Devices with access.
 - **Allowed address** — a web address, other than the Station's own, whose
-  Station pages may pair a device with it using a code. Changed under
-  Station › Devices with access; adding one asks for a passkey. It lets a page
-  ask to pair and nothing more: it never lets that page call the Station.
+  Station pages may connect to it with a code. A device connected there uses
+  only its own access, and voice isn't available there. Changed under
+  Station › Devices with access; adding one asks for a passkey.
 - **Broker** — an optional service that helps a Device reach a Station when a
   direct path is unavailable. One broker may serve many Stations and Devices;
   it handles bounded routing/signaling metadata, not Project data or agent work.

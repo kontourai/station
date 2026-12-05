@@ -269,17 +269,23 @@ configure proxy attestation, grant network access, or replace the bearer
 credential.
 
 An **allowed address** the operator adds from the Station page is weaker than
-that and is kept apart from it. The origin policy hands it only to the
-credential-free pairing requests (the code request, the bearer exchange and the
-address check), so a page there may ask to pair a device with a code and
-nothing else. Credentialed CORS, the WebSocket listeners, the cookie exchange,
-the access request and every `/api` route read the plain policy and refuse it,
-and it never receives `Access-Control-Allow-Credentials`. The address check
-answers one boolean, is rate limited before any origin is read, and has one CORS
-owner that never allows credentials. A change to the list made with the
-operator session cookie must come from one of Station's own pages. The operator
-approves each device, and a code is single-use, so listing an address grants no
-authority beyond reaching the code request.
+that and is kept apart from it: it is **bearer-only**. The origin policy hands
+it to the credential-free pairing requests (the code request, the bearer
+exchange and the address check) and to any other request that carries an
+`Authorization` bearer. A bearer is never ambient: only script that already
+holds a device's own token can send it, so a page on a listed address gains
+nothing the device did not already have. The `Cookie` header is removed from
+such a request before any reader sees it, deployment-account authentication
+never runs for it, and its CORS answer never carries
+`Access-Control-Allow-Credentials`. The WebSocket listeners (voice included),
+the cookie exchange, the access request and every change to the list read the
+plain policy and refuse it, even when the page is on the very address the
+request reached. A change to the list made with the operator session cookie
+must come from one of Station's own pages. The address check answers one
+boolean, is rate limited before any origin is read, skips account
+authentication, and has one CORS owner that never allows credentials. The
+operator approves each device, and a code is single-use, so listing an address
+grants a page no authority a device holding the token did not have.
 
 Every origin decision reads one policy (`StationOriginPolicy`): the HTTP origin
 gates, the pairing provenance check, the credential-free WebSocket origin

@@ -472,8 +472,8 @@ export function PairedDevicesPanel({
     <div className="station-connect-panel">
       {presentation === 'dialog' && (
         <p className="station-connect-panel__intro">
-          Devices that have been granted access to this Station. Revoking one
-          ends its access immediately; it can pair again later.
+          Devices that have been granted access to this Station. Removing one
+          ends its access immediately; it can connect again later.
         </p>
       )}
 

@@ -862,7 +862,10 @@ export function ConnectStationDialog({
               </section>
             ) : null}
             {deviceRequestOpen && !deviceSaved && !stale ? (
-              <section aria-label="Device access">
+              <section
+                aria-label="Device access"
+                className="connect-station-device"
+              >
                 <h3>This device → {destination.label}</h3>
                 <JoinDevicePairingPanel
                   ownAddressNotSavedHere

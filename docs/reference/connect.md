@@ -766,7 +766,12 @@ device/environment metadata and stores that credential in a host-only,
 persistent `HttpOnly` `SameSite=Strict` cookie. Closing and reopening the phone
 browser can therefore retain the pairing while that cookie remains present,
 valid and unrevoked. Cross-origin and native exchanges support bearer delivery;
-Station's native host captures and holds it outside the WebView.
+Station's native host captures and holds it outside the WebView. A page on an
+address the operator only added to the Station's allowed list is always given
+the bearer in the response, never a cookie: the Station refuses cookie delivery
+there, and the client asks again for the bearer. The exchange also tells the
+device what it may use now (`access`: the grant capped by its person's group,
+and whether it holds owner-device standing) and the Station's name.
 Expired, denied, cancelled, altered, replayed, and unconfirmed offers are
 rejected.
 
@@ -777,8 +782,11 @@ accepted; a Station too old to answer is not refused. A browser page asks for
 access only from the Station's own address: from another address the dialog
 offers the way there and sends nothing. After a code, a scanned link or an
 approved request, the connect screen's `onPairingSucceeded` is told the
-device's name, granted scope and address, and the device shows what it may do
-from the one access table (`DEVICE_ACCESS_LEVELS`).
+device's name, granted scope, address and that `access` receipt, and
+`describeConnectedAccess` says what the device may do from them: only what the
+known scope proves, so a device with just its grant is told no more than the
+grant bounds. The compatibility handshake that follows carries the device's own
+bearer, because a Station answers a page on an added address only with it.
 
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs

@@ -156,7 +156,7 @@ function DeviceRow({
                 aria-label={`Remove ${device.name}`}
                 className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
               >
-                Revoke
+                Remove
               </button>
             </>
           )}
