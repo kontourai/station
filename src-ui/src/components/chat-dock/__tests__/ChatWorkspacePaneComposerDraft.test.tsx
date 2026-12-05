@@ -90,6 +90,8 @@ const {
   sideChats: {
     enabled: false,
     fork: vi.fn(),
+    /** The transcript the body read from Station, when a test loads one. */
+    transcript: undefined as Record<string, unknown>[] | undefined,
     /** What the dock asked Station to delete. */
     deleted: [] as { agentSlug: string; conversationId: string }[],
     authority: undefined as
@@ -281,7 +283,12 @@ vi.mock('../ChatDockBody', async () => {
     ChatDockBody: ({
       onComposerEnabledChange,
       secondaryActions,
+      transcriptSnapshotRef,
+      activeSession,
     }: {
+      /** Where the real body publishes the transcript it shows. */
+      transcriptSnapshotRef?: { current: unknown };
+      activeSession?: { id: string; conversationId?: string };
       onComposerEnabledChange?: (el: HTMLTextAreaElement | null) => void;
       secondaryActions?: {
         onOpenCodingLayout?: () => void;
@@ -300,6 +307,17 @@ vi.mock('../ChatDockBody', async () => {
         onComposerEnabledChange?.(composer.current);
         return () => onComposerEnabledChange?.(null);
       }, [onComposerEnabledChange]);
+      // The transcript a test loaded, published the way the real body
+      // publishes the one it read from Station.
+      useEffect(() => {
+        if (!transcriptSnapshotRef || !sideChats.transcript || !activeSession)
+          return;
+        transcriptSnapshotRef.current = {
+          chatId: activeSession.id,
+          conversationId: activeSession.conversationId,
+          messages: sideChats.transcript,
+        };
+      });
       return (
         <div data-testid="active-chat-body">
           <p data-testid="answer-selection">Ready for review.</p>
@@ -440,6 +458,7 @@ afterEach(async () => {
   sideChats.evidence = null;
   sideChats.fork.mockReset();
   sideChats.deleted.length = 0;
+  sideChats.transcript = undefined;
   updateChat.mockReset();
   activeChatsStore.removeChat('side-tab');
   showSurface = undefined;
@@ -3277,6 +3296,108 @@ describe('side chats', () => {
     });
     await screen.findByRole('button', { name: 'Back to Pulse chat' });
     expect(activeChatsStore.getSnapshot()['side-tab']?.input ?? '').toBe('');
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  test('a chat whose engine records no turn identities forks at the turn Station picks: no branch point is sent', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    openParentChat();
+    dockProbe.sessions = [
+      {
+        ...chatSession('chat-a'),
+        conversationId: PARENT,
+        // A stored conversation's rows, as the built-in engine lists them.
+        messages: [
+          { role: 'user', content: 'Add the flag' },
+          { role: 'assistant', content: 'Added --dry-run.' },
+        ],
+      },
+    ];
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    await act(async () => {});
+
+    const row = screen.getByRole('button', { name: 'Ask in a side chat' });
+    expect((row as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(row);
+    await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+    const options = sideChats.fork.mock.calls[0]?.[3] as Record<
+      string,
+      unknown
+    >;
+    expect(options.relation).toBe('side-chat');
+    expect(options.branchPointTurnId).toBeUndefined();
+  });
+
+  // A reopened chat: its tab holds no rows, and the transcript on screen is
+  // the one its body read from Station.
+  test('a reopened chat starts its side chat from the transcript on screen, not from its empty tab', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    openParentChat();
+    dockProbe.sessions = [
+      { ...chatSession('chat-a'), conversationId: PARENT, messages: [] },
+    ];
+    sideChats.transcript = [
+      { role: 'user', content: 'Add the flag', turnId: 'turn-9' },
+      {
+        role: 'assistant',
+        content: 'Added --dry-run.',
+        turnId: 'turn-9',
+        answerEligible: true,
+        agentSlug: 'assistant',
+        sessionId: 'session-parent',
+      },
+    ];
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    await act(async () => {});
+
+    const row = screen.getByRole('button', { name: 'Ask in a side chat' });
+    expect((row as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(row);
+    await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+    expect(sideChats.fork.mock.calls[0]?.[3]).toMatchObject({
+      relation: 'side-chat',
+      branchPointTurnId: 'turn-9',
+    });
+  });
+
+  test('when Station finds no finished reply the side chat says so and opens nothing', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    sideChats.fork.mockRejectedValue(
+      Object.assign(new Error('Fork from a completed assistant turn.'), {
+        code: 'conversation_fork_turn_incomplete',
+      }),
+    );
+    openParentChat();
+    // Nothing loaded yet: the tab holds no rows and no transcript is settled.
+    dockProbe.sessions = [
+      { ...chatSession('chat-a'), conversationId: PARENT, messages: [] },
+    ];
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask in a side chat' }));
+    await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+    // Station picks the turn: none was named.
+    expect(sideChats.fork.mock.calls[0]?.[3]).toMatchObject({
+      relation: 'side-chat',
+    });
+    expect(sideChats.fork.mock.calls[0]?.[3]).not.toHaveProperty(
+      'branchPointTurnId',
+      expect.anything(),
+    );
+    await waitFor(() =>
+      expect(toastStore.getSnapshot().map((toast) => toast.message)).toContain(
+        'No finished reply yet',
+      ),
+    );
+    expect(openConversationAction).not.toHaveBeenCalled();
+    expect(navigationStore.getSnapshot().activeChat).toBe('chat-a');
     expect(sendMessage).not.toHaveBeenCalled();
   });
 

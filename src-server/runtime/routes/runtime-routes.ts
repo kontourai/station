@@ -13515,7 +13515,7 @@ export function configureRuntimeRoutes(
     id: 'side-chats',
     label: 'Side chats',
     description:
-      'Ask a side question from a chat. It opens beside the chat, listed under it, and re-reads that chat on its first message.',
+      'Ask a side question from a chat. It opens as its own chat, listed under the first, and re-reads that chat on its first message.',
   });
   context.app.route(
     '/agents',

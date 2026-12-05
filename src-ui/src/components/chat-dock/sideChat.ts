@@ -13,18 +13,38 @@ export const SIDE_CHAT_NEEDS_REPLY = 'No finished reply yet';
 export const SIDE_CHAT_ASK_FIRST = 'Ask something first';
 
 /**
- * The completed turn a side chat starts from: the newest answer the chat
- * holds that a fork may keep. A turn still running is not one, so a side chat
- * never sees it; `null` when no reply has finished yet.
+ * Where a side chat starts: the chat's newest finished reply. `turnId` is the
+ * empty string when the chat's engine records no turn identities (a stored
+ * conversation, as on the built-in engine): Station then picks the latest
+ * completed turn itself, which is what the fork route does when no branch
+ * point is named.
+ */
+export type SideChatSource = ForkTurnSource;
+
+/**
+ * The newest reply a side chat may start from, or `null` when the chat has
+ * no finished reply yet. A reply still being written is not one, so a side
+ * chat never sees it. This mirrors the fork route's own choice: a reply with
+ * a turn identity must be marked complete, and one without (a stored
+ * conversation) counts unless it is marked incomplete.
  */
 export function latestSideChatSource(
   chat: Pick<ChatSession, 'id' | 'agentSlug' | 'conversationId'> & {
     messages: readonly ChatMessage[];
   },
-): ForkTurnSource | null {
+): SideChatSource | null {
   for (let index = chat.messages.length - 1; index >= 0; index -= 1) {
     const message = chat.messages[index];
-    if (message?.role !== 'assistant') continue;
+    if (message?.role !== 'assistant' || message.ephemeral) continue;
+    if (message.turnId === undefined) {
+      if (message.answerEligible === false) continue;
+      return {
+        turnId: '',
+        agentSlug: message.agentSlug ?? chat.agentSlug,
+        sessionId: message.sessionId,
+        model: message.model,
+      };
+    }
     // The same row rule the answer's own Fork action applies.
     const source = forkTurnSource(
       message,

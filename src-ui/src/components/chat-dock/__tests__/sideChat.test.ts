@@ -86,6 +86,40 @@ describe('where a side chat starts', () => {
     ).toBeNull();
   });
 
+  // A stored conversation (the built-in engine's) records no turn identities,
+  // so none can be named: Station forks it at its latest completed turn.
+  test('a chat whose replies carry no turn identity starts from its newest reply, with no turn named', () => {
+    const stored = (overrides: Partial<ChatMessage> = {}): ChatMessage =>
+      ({ role: 'assistant', content: 'Done.', ...overrides }) as ChatMessage;
+    expect(
+      latestSideChatSource(
+        chat({
+          messages: [
+            { role: 'user', content: 'Add the flag' } as ChatMessage,
+            stored({ model: 'scripted-echo' }),
+          ],
+        }),
+      ),
+    ).toEqual({
+      turnId: '',
+      agentSlug: 'assistant',
+      sessionId: undefined,
+      model: 'scripted-echo',
+    });
+    // Nothing answered yet, a notice, or a reply marked incomplete: no start.
+    expect(
+      latestSideChatSource(
+        chat({
+          messages: [
+            { role: 'user', content: 'Add the flag' } as ChatMessage,
+            stored({ ephemeral: true }),
+            stored({ answerEligible: false }),
+          ],
+        }),
+      ),
+    ).toBeNull();
+  });
+
   test('a question is sent as the first message, and none leaves the composer empty', () => {
     expect(sideChatFollowUp("  what's this flag?  ")).toEqual({
       mode: 'regenerate',

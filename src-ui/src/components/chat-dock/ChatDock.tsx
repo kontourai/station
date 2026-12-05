@@ -2669,9 +2669,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               const refused = sideChatActionsRef.current.start('');
               if (refused) showToast(refused, 'error');
             },
-            disabledReason: latestSideChatSource(activeSession)
-              ? undefined
-              : SIDE_CHAT_NEEDS_REPLY,
+            // What this tab knows now. A reopened chat's rows are read by its
+            // transcript, not held here; the action reads those when it runs.
+            disabledReason:
+              !activeSession.conversationId ||
+              (activeSession.messages.length > 0 &&
+                !latestSideChatSource(activeSession))
+                ? SIDE_CHAT_NEEDS_REPLY
+                : undefined,
           }
         : sideChatParent
           ? {
@@ -4325,7 +4330,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           // A side chat is its own request: it never replays, or is replayed
           // by, an ordinary fork of the same turn to the same Agent.
           turnId: source.relation
-            ? `${source.relation}:${source.turnId}`
+            ? `${source.relation}:${source.turnId || 'latest'}`
             : source.turnId,
           targetAgentId: agent.slug,
         },
@@ -4335,7 +4340,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             source.id,
             agent.slug,
             {
-              branchPointTurnId: source.turnId,
+              // No turn named (a side chat of a chat whose engine records
+              // none): Station forks at the latest completed turn.
+              branchPointTurnId: source.turnId || undefined,
               targetProjectSlug,
               idempotencyKey,
               signal: controller.signal,
@@ -4412,6 +4419,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     } catch (error) {
       if (generation !== forkGenerationRef.current || controller.signal.aborted)
         return;
+      // A side chat with no finished reply to start from says so, in the
+      // words its menu row uses, and opens nothing.
+      if (
+        source.relation === 'side-chat' &&
+        (error as { code?: unknown } | null)?.code ===
+          CONVERSATION_FORK_REFUSAL_CODES.turnIncomplete
+      ) {
+        cancelFork();
+        showToast(SIDE_CHAT_NEEDS_REPLY, 'error');
+        return;
+      }
       // A quiet fork (Regenerate / Edit and resend) that failed now shows its
       // dialog, and keeps showing it through a retry from there.
       if (source.quiet) setForkSource({ ...source, quiet: false });
@@ -4527,8 +4545,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return 'Side chats are off';
     if (sideChatParentOf(activeSession.conversationId))
       return 'Already a side chat';
-    const turn = latestSideChatSource(activeSession);
-    if (!turn) return SIDE_CHAT_NEEDS_REPLY;
+    if (!activeSession.conversationId) return SIDE_CHAT_NEEDS_REPLY;
+    // The chat's rows as its transcript shows them, else the tab's own. A
+    // reopened chat holds none in its tab until its transcript has loaded.
+    const snapshot = transcriptSnapshotRef.current;
+    const rows =
+      snapshot?.chatId === activeSession.id &&
+      snapshot.conversationId === activeSession.conversationId
+        ? snapshot.messages
+        : activeSession.messages;
+    const known = latestSideChatSource({ ...activeSession, messages: rows });
+    if (rows.length > 0 && !known) return SIDE_CHAT_NEEDS_REPLY;
+    // No rows to read yet: Station picks the latest completed turn, and
+    // refuses when there is none (`runFork` then says so).
+    const turn = known ?? { turnId: '', agentSlug: activeSession.agentSlug };
     const intent = beginCurrentForkIntent();
     if (!intent) return 'Unavailable right now';
     const agent = agents.find(
@@ -4611,7 +4641,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       parentConversationId: sideChatParent.conversationId,
       sideChat: {
         conversationId: sideChat.conversationId,
-        title: sideChat.title,
+        // Station's title for it. A tab opened from a fork keeps the
+        // placeholder title until its own transcript names it.
+        title:
+          inventoryById.get(sideChat.conversationId)?.title ||
+          (sideChat.title === 'New chat' ? '' : sideChat.title),
         projectSlug: sideChat.projectSlug,
       },
       authority: mentionAuthority,
@@ -5718,7 +5752,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   }
                                   connection={conversationConnection}
                                   transcriptSnapshotRef={
-                                    continueInProjectEnabled && hostConversation
+                                    (continueInProjectEnabled ||
+                                      sideChatsEnabled) &&
+                                    hostConversation
                                       ? transcriptSnapshotRef
                                       : undefined
                                   }
