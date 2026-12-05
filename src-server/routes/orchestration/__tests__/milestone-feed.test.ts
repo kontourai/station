@@ -24,7 +24,11 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test } from 'vitest';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { MilestoneFeed } from '../../../services/orchestration/milestone-feed.js';
-import type { StationControlScope } from '../../../tools/station-control-policy.js';
+import {
+  STATION_CONTROL_OPERATOR_PRINCIPAL_ID,
+  type StationControlScope,
+} from '../../../tools/station-control-policy.js';
+import { stationControlCallerPrincipal } from '../../../tools/station-control-shared.js';
 import {
   createMilestoneFeedAgentRoutes,
   createMilestoneFeedPersonRoutes,
@@ -32,7 +36,7 @@ import {
 import { personSessionScope } from '../session-project-activity.js';
 
 const DANA = 'human:deployment:dana';
-const OPERATOR = 'operator-principal';
+const OPERATOR = STATION_CONTROL_OPERATOR_PRINCIPAL_ID;
 const SCOPES: Record<string, StationControlScope> = {
   'in-viewable': { kind: 'project', id: 'p-viewable' },
   'in-hidden': { kind: 'project', id: 'p-hidden' },
@@ -42,12 +46,22 @@ const SCOPES: Record<string, StationControlScope> = {
 };
 const SESSIONS = Object.keys(SCOPES);
 
+/** Sessions that run `host`, and who owns each Session, for the agent rule. */
+const HOST = new Set(['in-viewable-host']);
+const OWNER_OF = (sessionId: string) =>
+  sessionId === 'not-owned' ? 'someone-else' : OPERATOR;
 const dispatchScope = {
   target: (ref: { threadId?: string }) =>
     ({
-      scope: SCOPES[ref.threadId ?? ''],
-      host: false,
+      ownerId: OWNER_OF(ref.threadId ?? ''),
+      scope:
+        SCOPES[ref.threadId ?? ''] ??
+        (HOST.has(ref.threadId ?? '')
+          ? { kind: 'project', id: 'p-viewable' }
+          : undefined),
+      host: HOST.has(ref.threadId ?? ''),
       remote: false,
+      ownerHoldsAction: true,
     }) as never,
   conversationExists: () => true,
   ownProjectSlug: () => undefined,
@@ -66,10 +80,18 @@ interface Harness {
   publishAll(): void;
 }
 
+/** An agent's verified caller: its Session, credential and recorded Project. */
+interface AgentCaller {
+  sessionId: string;
+  assurance: 'bound' | 'bearer-exposed';
+  localProjectId?: string;
+}
+
 function harness(
   options: {
     principalId?: string;
     internal?: 'caller-less' | 'server';
+    agent?: AgentCaller;
     capacity?: number;
   } = {},
 ): Harness {
@@ -83,6 +105,26 @@ function harness(
   root.use('*', async (c, next) => {
     if (options.internal)
       bindStationControlRequestAuthority(c.req.raw, { kind: options.internal });
+    if (options.agent)
+      bindStationControlRequestAuthority(c.req.raw, {
+        kind: 'caller',
+        boundOperator: options.agent.assurance === 'bound',
+        caller: {
+          sessionId: options.agent.sessionId,
+          assurance: options.agent.assurance,
+          // The session acts for the Station operator, as its record says.
+          principal: stationControlCallerPrincipal(
+            STATION_CONTROL_OPERATOR_PRINCIPAL_ID,
+            'session-owner',
+          ),
+          ...(options.agent.localProjectId
+            ? {
+                localProjectId: options.agent.localProjectId,
+                projectIdSource: 'session-record' as const,
+              }
+            : {}),
+        },
+      });
     await next();
   });
   const shared = {
@@ -286,6 +328,68 @@ describe('a person reads the milestones of the chats they may read', () => {
       }
     },
   );
+});
+
+describe('an agent reads the milestones of the chats in its scope', () => {
+  const publishWithHost = ({ feed, tick, publishAll }: Harness) => {
+    publishAll();
+    feed.publish({
+      kind: 'turn.finished',
+      sessionId: 'in-viewable-host',
+      turnId: 'turn-1',
+    });
+    tick();
+  };
+
+  test('a caller in a Project receives a finished turn there, and none in another Project, the global space, a host Session or another person’s', async () => {
+    const h = harness({
+      agent: {
+        sessionId: 'caller',
+        assurance: 'bearer-exposed',
+        localProjectId: 'p-viewable',
+      },
+    });
+    publishWithHost(h);
+    const page = await read(h.root, AGENT);
+    expect(page.status).toBe(200);
+    expect(sessionsOf(page.body)).toEqual(['in-viewable']);
+  });
+
+  test('a caller in the global space receives the global space only', async () => {
+    const h = harness({
+      agent: { sessionId: 'caller', assurance: 'bearer-exposed' },
+    });
+    publishWithHost(h);
+    expect(sessionsOf((await read(h.root, AGENT)).body)).toEqual(['global']);
+  });
+
+  test('a bound operator caller keeps the operator’s reach, but never a host Session or another person’s', async () => {
+    const h = harness({
+      agent: {
+        sessionId: 'caller',
+        assurance: 'bound',
+        localProjectId: 'p-viewable',
+      },
+    });
+    publishWithHost(h);
+    expect(sessionsOf((await read(h.root, AGENT)).body)).toEqual([
+      'in-viewable',
+      'in-hidden',
+      'global',
+      'unreadable',
+    ]);
+  });
+
+  test('the person leaves refuse an agent caller', async () => {
+    const h = harness({
+      agent: { sessionId: 'caller', assurance: 'bound' },
+    });
+    const refused = await read(h.root, PERSON);
+    expect([refused.status, refused.body.code]).toEqual([
+      403,
+      'person_credential_required',
+    ]);
+  });
 });
 
 describe('with the preview off the feed does not exist', () => {
