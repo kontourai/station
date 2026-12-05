@@ -28,6 +28,7 @@ const CSS = [
   '../components/Toggle.css',
   '../components/NavRow.css',
   '../components/Count.css',
+  '../components/editor-controls.css',
   '../components/project-sidebar/ProjectSidebar.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
@@ -50,6 +51,9 @@ const MARKUP = `
       <button class="sidebar__project-btn sidebar__project-btn--active" id="parent">Project</button>
     </div></div>
   </nav>
+  <input class="editor-input" id="field" value="Audit Alpha" />
+  <input class="editor-input" id="field-bad" value="Audit Alpha" aria-invalid="true" />
+  <span id="danger" style="color: var(--st-danger)">danger</span>
   <span id="accent" style="color: var(--st-accent)">accent</span>
   <span id="surface" style="color: var(--st-surface)">surface</span>
 </div>`;
@@ -100,6 +104,10 @@ describe.skipIf(!chromiumAvailable)(
               navPlainBg: get('#nav-plain').backgroundColor,
               parentBg: get('#parent').backgroundColor,
               parentWeight: get('#parent').fontWeight,
+              fieldBorder: get('#field').borderTopColor,
+              fieldBadBorder: get('#field-bad').borderTopColor,
+              fieldHeight: box('#field'),
+              danger: get('#danger').color,
               controlH: Number.parseFloat(
                 getComputedStyle(document.documentElement).getPropertyValue(
                   '--st-control-h',
@@ -107,6 +115,11 @@ describe.skipIf(!chromiumAvailable)(
               ),
             };
           });
+          // A fixable blocking error is the danger tone on the field's border,
+          // for every form that uses the shared field style.
+          expect(m.fieldBadBorder).toBe(m.danger);
+          expect(m.fieldBorder).not.toBe(m.danger);
+          expect(m.fieldHeight).toBeGreaterThanOrEqual(m.controlH);
           // Select trigger: the control height, the 6px radius, a strong line.
           expect(m.selectHeight).toBe(m.controlH);
           expect(m.selectRadius).toBe(6);

@@ -1312,6 +1312,10 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     // the free name to take instead — no slug, and no POST.
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Name taken');
+    // A fixable blocking error is the danger tone, the same as the field's
+    // border (editor-controls.css): not an amber chip beside a red border.
+    expect(alert.querySelector('.status-pill--negative')).not.toBeNull();
+    expect(alert.querySelector('.status-pill--caution')).toBeNull();
     const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
     expect(document.body.textContent).not.toMatch(/slug|audit-alpha-3/i);
     expect(
