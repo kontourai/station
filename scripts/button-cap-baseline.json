@@ -1,5 +1,5 @@
 {
-  "description": "Rows that showed more than two labelled actions when #3045 introduced the cap, keyed by file :: component :: element (never a line). An entry without a reason is debt: fold its extra actions into ActionRow's overflow menu. An entry with a reason is one the scan misreads. Lower with: node scripts/button-cap-ratchet.mjs --record",
+  "description": "Rows that showed more than two labelled actions when #3045 introduced the cap, keyed by file :: component :: element (never a line). An entry without a reason is debt: fold its extra actions into ActionRow's overflow menu. An entry with a reason is one the scan misreads. Lower with: node scripts/button-cap-ratchet.mjs --record `primaryViews` records route views that showed more than one primary button when the one-primary-per-view cap arrived (file: count); it only goes down.",
   "rows": [
     {
       "row": "src-ui/src/components/GuidedConnect.tsx :: GuidedConnect :: div.guided-connect__alternatives",
@@ -98,5 +98,13 @@
       "row": "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx :: BrowserSessionPane :: div.browser-pane__bar",
       "labelledActions": 4
     }
-  ]
+  ],
+  "primaryViews": {
+    "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx": 2,
+    "src-ui/src/views/connections-hub/NativeRelayEnrollmentWizard.tsx": 6,
+    "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx": 3,
+    "src-ui/src/views/integrations/IntegrationEditorPanel.tsx": 2,
+    "src-ui/src/views/plugin-management/PluginDetailPanel.tsx": 2,
+    "src-ui/src/views/project-page/ProjectTasksSection.tsx": 2
+  }
 }

@@ -206,4 +206,34 @@ describe('UI copy style policy', () => {
       ),
     ).toHaveLength(1);
   });
+
+  it('flags a status word prefix, an HTTP status and a shown slug', () => {
+    expect(kinds('<p>{"Error: the engine stopped"}</p>')).toContain(
+      'status-prefix',
+    );
+    expect(kinds("const note = showToast('Warning: low disk');")).toEqual([]);
+    expect(kinds('<p>Error: {code}</p>')).toContain('status-prefix');
+    expect(
+      kinds('<p>Station answered HTTP 503 for this request.</p>'),
+    ).toContain('http-status');
+    expect(kinds('<span>built-in-coding</span>')).toContain('slug');
+    expect(kinds('<Row title="github-token-binding" />')).toContain('slug');
+  });
+
+  it('leaves examples, ordinary hyphenated words and sentences alone', () => {
+    for (const source of [
+      '<input placeholder="my-agent-name" />',
+      '<p>Read-only access</p>',
+      '<p>A built-in layout</p>',
+      '<p>The Errors tab lists Warnings</p>',
+      '<p>Station answered with a server error.</p>',
+    ]) {
+      expect(
+        kinds(source).filter((kind) =>
+          ['status-prefix', 'http-status', 'slug'].includes(kind),
+        ),
+        source,
+      ).toEqual([]);
+    }
+  });
 });
