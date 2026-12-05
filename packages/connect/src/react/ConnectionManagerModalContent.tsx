@@ -616,7 +616,7 @@ export function ConnectionManagerModalContent({
 
   /** Resolves to false whenever compatibility cannot be affirmatively proved. */
   const passesCompatibility = useCallback(
-    async (url: string): Promise<boolean> => {
+    async (url: string, credential?: string): Promise<boolean> => {
       if (!checkCompatibility) {
         setCompatBlock(null);
         setSelectionError(
@@ -626,7 +626,7 @@ export function ConnectionManagerModalContent({
       }
       setCompatChecking(true);
       try {
-        const result = await checkCompatibility(url);
+        const result = await checkCompatibility(url, undefined, credential);
         if (result.blocking || result.verdict !== 'compatible') {
           if (result.verdict === 'unknown') {
             setCompatBlock(null);
@@ -792,7 +792,7 @@ export function ConnectionManagerModalContent({
       // lifecycle: on this path the connection was already saved+activated by
       // handleAdd, so a failure here only withholds the credential commit (the
       // CompatibilityNotice banner explains the still-saved connection).
-      if (!(await passesCompatibility(target.url))) {
+      if (!(await passesCompatibility(target.url, result.credential))) {
         setRequestAccessTarget(null);
         setPanel('list');
         return;

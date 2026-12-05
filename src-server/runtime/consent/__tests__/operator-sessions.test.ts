@@ -10,6 +10,8 @@ import {
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  pairingScopePresetString,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
 import * as fileLocks from '@kontourai/station-shared/lifecycle-events';
@@ -95,7 +97,12 @@ async function build(
   });
   const operator = await security.initialize();
   const pairing = security.devicePairing;
-  const account = { disabled: false, subject: 'operator' };
+  // `authenticateCalls` counts how often account authentication actually ran.
+  const account = {
+    disabled: false,
+    subject: 'operator',
+    authenticateCalls: 0,
+  };
   const issuer = 'urn:station:operator-session-test';
   pairing.setAccountDirectory({
     issuer,
@@ -196,8 +203,9 @@ async function build(
       displayName: 'Fixture account',
       sessionCookies: ['fixture_account'],
       endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
-      authenticate: async () =>
-        account.disabled
+      authenticate: async () => {
+        account.authenticateCalls += 1;
+        return account.disabled
           ? { kind: 'invalid', reason: 'revoked' }
           : {
               kind: 'authenticated',
@@ -209,7 +217,8 @@ async function build(
                 expiresAt: new Date(clock.now + 60_000).toISOString(),
                 contacts: [],
               },
-            },
+            };
+      },
       sessionReferences: {
         verify: async (sessionId) =>
           account.disabled || sessionId !== 'account-session'
@@ -333,6 +342,18 @@ async function build(
     }),
   );
   api.get('/api/projects', (c) =>
+    c.json({
+      authority: getRuntimeAuthenticatedRequestPrincipal(c.req.raw)?.authority,
+      // What a handler could see of the request's cookies.
+      cookie: c.req.header('cookie') ?? null,
+    }),
+  );
+  // The two reads a device makes to finish connecting: the public handshake
+  // (compatibility) and the authority read.
+  api.get(PUBLIC_STATION_HANDSHAKE_PATH, (c) =>
+    c.json({ compatibility: { serverVersion: 'fixture' } }),
+  );
+  api.get('/api/auth/authority', (c) =>
     c.json({
       authority: getRuntimeAuthenticatedRequestPrincipal(c.req.raw)?.authority,
     }),
@@ -3456,8 +3477,142 @@ describe('allowed addresses (first-release 2.5)', () => {
       ).toBeNull();
     });
 
-    test('an added address is refused everywhere else: the cookie exchange, an access request, and the whole API with its preflight', async () => {
+    /** An approved request, traded for a read-only bearer from `origin`. */
+    async function connectFrom(
+      h: StepUpHarness,
+      origin: string,
+      scope = 'orchestration:read',
+    ) {
+      const offer = h.pairing.createOffer({ endpoint: APP, scope });
+      const pending = h.pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Laptop browser',
+        source: 'pairing-code',
+        requesterPosition: 'unproven',
+      });
+      h.pairing.confirmRequest(pending.requestId, {
+        kind: 'presented-credential',
+      });
+      const exchanged = await h.api.request(
+        PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+        {
+          method: 'POST',
+          headers: { origin, ...json },
+          body: JSON.stringify({
+            offerId: offer.offerId,
+            proof: offer.challenge,
+            requestId: pending.requestId,
+          }),
+        },
+      );
+      const body = (await exchanged.clone().json()) as {
+        credential?: string;
+        access?: { effectiveScope: string; ownerStanding: boolean };
+      };
+      return { exchanged, credential: body.credential, access: body.access };
+    }
+    const noCredentials = (response: Response, origin: string) => {
+      expect(response.headers.get('access-control-allow-origin')).toBe(origin);
+      expect(
+        response.headers.get('access-control-allow-credentials'),
+      ).toBeNull();
+    };
+
+    test('a device on an added address connects end to end: the code exchange, the handshake, the authority read and the API, all by its bearer', async () => {
       const h = await composed();
+      const { exchanged, credential } = await connectFrom(h, NEW_APP);
+      expect(exchanged.status).toBe(200);
+      noCredentials(exchanged, NEW_APP);
+      expect(credential).toBeTruthy();
+      const bearer = { origin: NEW_APP, authorization: `Bearer ${credential}` };
+      for (const path of [
+        PUBLIC_STATION_HANDSHAKE_PATH,
+        '/api/auth/authority',
+        '/api/projects',
+      ]) {
+        const read = await h.api.request(path, { headers: bearer });
+        expect(read.status, path).toBe(200);
+        noCredentials(read, NEW_APP);
+        // The page reads the envelope marker the client checks for.
+        expect(read.headers.get('access-control-expose-headers'), path).toMatch(
+          /x-station-envelope/iu,
+        );
+      }
+      // Its preflight allows the bearer, and offers no credentials.
+      const asked = await preflight(h, NEW_APP, '/api/projects', 'GET');
+      expect(asked.status).toBe(204);
+      noCredentials(asked, NEW_APP);
+      expect(asked.headers.get('access-control-allow-headers')).toMatch(
+        /authorization/iu,
+      );
+    });
+
+    test('the exchange receipt tells a device what it may use now, and whether it acts as an owner device', async () => {
+      const h = await composed();
+      const standard = pairingScopePresetString('standard');
+      const owner = await connectFrom(h, NEW_APP, standard);
+      expect(owner.access).toEqual({
+        effectiveScope: standard,
+        ownerStanding: true,
+      });
+      // A read-only device has no host shell, so no owner standing.
+      const reader = await connectFrom(h, NEW_APP);
+      expect(reader.access).toEqual({
+        effectiveScope: 'orchestration:read',
+        ownerStanding: false,
+      });
+    });
+
+    test('an added address is never honoured with a cookie: a cookie without a bearer is refused with no credentialed CORS, and one beside a bearer is never seen', async () => {
+      const h = await composed();
+      const { credential } = await connectFrom(h, NEW_APP);
+      for (const path of [
+        PUBLIC_STATION_HANDSHAKE_PATH,
+        '/api/auth/authority',
+        '/api/projects',
+      ]) {
+        // The device's own session cookie, and the operator's, are both
+        // worthless here without the bearer.
+        for (const secret of [credential, h.operator.credential]) {
+          const refused = await h.api.request(path, {
+            headers: {
+              origin: NEW_APP,
+              cookie: `__Host-station-device=${secret}`,
+            },
+          });
+          expect(refused.status, path).toBe(403);
+          expect(refused.headers.get('access-control-allow-origin')).toBeNull();
+          expect(
+            refused.headers.get('access-control-allow-credentials'),
+          ).toBeNull();
+        }
+      }
+      const bare = await h.api.request('/api/projects', {
+        headers: { origin: NEW_APP },
+      });
+      expect(bare.status).toBe(403);
+      // Beside a bearer the cookie is dropped before any handler reads it,
+      // while the same request from a configured origin keeps it.
+      const bearer = `Bearer ${credential}`;
+      const stored = await h.api.request('/api/projects', {
+        headers: {
+          origin: NEW_APP,
+          authorization: bearer,
+          cookie: 'unrelated=1',
+        },
+      });
+      expect(stored.status).toBe(200);
+      expect(await stored.json()).toMatchObject({ cookie: null });
+      const configured = await h.api.request('/api/projects', {
+        headers: { origin: APP, authorization: bearer, cookie: 'unrelated=1' },
+      });
+      expect(await configured.json()).toMatchObject({ cookie: 'unrelated=1' });
+    });
+
+    test('an added address is refused where a bearer is not enough: the cookie exchange and an access request', async () => {
+      const h = await composed();
+      const { credential } = await connectFrom(h, NEW_APP);
       const cookieExchange = await h.api.request(
         PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
         {
@@ -3476,43 +3631,82 @@ describe('allowed addresses (first-release 2.5)', () => {
         error: 'origin_forbidden',
       });
       expect((await askForAccess(h, NEW_APP)).status).toBe(403);
-      for (const [method, path] of [
-        ['GET', '/api/projects'],
-        ['POST', '/api/pairing/allowed-addresses'],
-        ['GET', '/api/pairing/allowed-addresses'],
-      ] as const) {
-        const refused = await h.api.request(path, {
-          method,
+      // Even with a bearer, Request access is a Station-page act.
+      const withBearer = await h.api.request(
+        PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+        {
+          method: 'POST',
           headers: {
             origin: NEW_APP,
-            authorization: `Bearer ${h.operator.credential}`,
+            authorization: `Bearer ${credential}`,
             ...json,
           },
+          body: JSON.stringify({ deviceName: 'Laptop browser' }),
+        },
+      );
+      expect(withBearer.status).toBe(403);
+    });
+
+    test('a page on an added address that is also the address it reached is still given a bearer, never a cookie', async () => {
+      const h = await composed();
+      const offer = h.pairing.createOffer({
+        endpoint: APP,
+        scope: 'orchestration:read',
+      });
+      const pending = h.pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Laptop browser',
+        source: 'pairing-code',
+        requesterPosition: 'unproven',
+      });
+      h.pairing.confirmRequest(pending.requestId, {
+        kind: 'presented-credential',
+      });
+      // The request URL's own origin is the page's origin: the shape a page
+      // served from the added address itself makes.
+      const same = (delivery?: string) =>
+        h.api.request(`${NEW_APP}${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}`, {
+          method: 'POST',
+          headers: {
+            origin: NEW_APP,
+            'sec-fetch-site': 'same-origin',
+            ...json,
+          },
+          body: JSON.stringify({
+            offerId: offer.offerId,
+            proof: offer.challenge,
+            requestId: pending.requestId,
+            ...(delivery ? { delivery } : {}),
+          }),
         });
-        expect(refused.status, `${method} ${path}`).toBe(403);
-        expect(refused.headers.get('access-control-allow-origin')).toBeNull();
-        expect(
-          refused.headers.get('access-control-allow-credentials'),
-        ).toBeNull();
-        const asked = await preflight(h, NEW_APP, path, method);
-        expect(asked.status, `OPTIONS ${path}`).toBe(403);
-        expect(asked.headers.get('access-control-allow-origin')).toBeNull();
-        expect(
-          asked.headers.get('access-control-allow-credentials'),
-        ).toBeNull();
-      }
-      // The pairing exemption is the POST code request and exchange: a
-      // preflight that asks for any other method on them is refused too.
+      const cookie = await same(DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY);
+      expect(cookie.status).toBe(403);
+      expect(cookie.headers.get('set-cookie')).toBeNull();
+      // The refusal spent nothing: the same offer still trades for a bearer.
+      const bearer = await same();
+      expect(bearer.status).toBe(200);
+      expect(bearer.headers.get('set-cookie')).toBeNull();
       expect(
-        (
-          await preflight(
-            h,
-            NEW_APP,
-            PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
-            'DELETE',
-          )
-        ).status,
-      ).toBe(403);
+        ((await bearer.json()) as { credential?: string }).credential,
+      ).toBeTruthy();
+    });
+
+    test('a bearer from an added address gets only what its own grant allows', async () => {
+      const h = await composed();
+      const { credential } = await connectFrom(h, NEW_APP);
+      // A read-only device may not change the list, from any address.
+      const change = await h.api.request('/api/pairing/allowed-addresses', {
+        method: 'POST',
+        headers: {
+          origin: NEW_APP,
+          authorization: `Bearer ${credential}`,
+          ...json,
+        },
+        body: JSON.stringify({ origin: 'https://another.example.test' }),
+      });
+      expect(change.status).toBe(403);
+      noCredentials(change, NEW_APP);
     });
 
     test('a configured address is unchanged: credentialed on the API and on the pairing routes', async () => {
@@ -3534,10 +3728,104 @@ describe('allowed addresses (first-release 2.5)', () => {
       ).toBe('true');
     });
 
+    // Finding 2: pairing-only routes never reach deployment-account
+    // authentication. The fixture's provider counts every time it runs.
+    describe('deployment-account authentication', () => {
+      const withAccountCookie = { cookie: 'fixture_account=presented' };
+      test('never runs for the address check, even when an account credential is presented', async () => {
+        const h = await composed();
+        for (const origin of [NEW_APP, APP, STRANGER]) {
+          const answered = await h.api.request(
+            PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+            { headers: { origin, ...withAccountCookie } },
+          );
+          expect(answered.status).toBe(200);
+        }
+        expect(h.account.authenticateCalls).toBe(0);
+      });
+
+      test('never runs for a code request or an exchange from an added address, and the request names no account', async () => {
+        const h = await composed();
+        const offer = h.pairing.createOffer({
+          endpoint: APP,
+          scope: 'orchestration:read',
+        });
+        const asked = await h.api.request(PUBLIC_DEVICE_PAIRING_REQUEST_PATH, {
+          method: 'POST',
+          headers: { origin: NEW_APP, ...json, ...withAccountCookie },
+          body: JSON.stringify({
+            deviceName: 'Laptop browser',
+            offerId: offer.offerId,
+            proof: offer.challenge,
+          }),
+        });
+        expect(asked.status).toBe(202);
+        const body = (await asked.json()) as { accountCandidate?: unknown };
+        expect(body.accountCandidate).toBeUndefined();
+        const exchanged = await h.api.request(
+          PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+          {
+            method: 'POST',
+            headers: { origin: NEW_APP, ...json, ...withAccountCookie },
+            body: JSON.stringify({
+              offerId: offer.offerId,
+              proof: offer.challenge,
+              requestId: 'missing',
+            }),
+          },
+        );
+        // Refused for what it is (nothing to exchange), not for an account.
+        expect(exchanged.status).not.toBe(401);
+        expect(h.account.authenticateCalls).toBe(0);
+      });
+
+      test('never runs for a bearer request from an added address', async () => {
+        const h = await composed();
+        const { credential } = await connectFrom(h, NEW_APP);
+        const read = await h.api.request('/api/projects', {
+          headers: {
+            origin: NEW_APP,
+            authorization: `Bearer ${credential}`,
+            ...withAccountCookie,
+          },
+        });
+        expect(read.status).toBe(200);
+        expect(h.account.authenticateCalls).toBe(0);
+      });
+
+      test('still runs for a configured address, where account pairing is required', async () => {
+        const h = await composed();
+        const offer = h.pairing.createOffer({
+          endpoint: APP,
+          scope: 'orchestration:read',
+        });
+        const asked = await h.api.request(PUBLIC_DEVICE_PAIRING_REQUEST_PATH, {
+          method: 'POST',
+          headers: { origin: APP, ...json, ...withAccountCookie },
+          body: JSON.stringify({
+            deviceName: 'Laptop browser',
+            offerId: offer.offerId,
+            proof: offer.challenge,
+          }),
+        });
+        expect(asked.status).toBe(202);
+        expect(h.account.authenticateCalls).toBeGreaterThan(0);
+      });
+    });
+
     test('an unlisted address is refused on the API, on the pairing routes and on their preflights', async () => {
       const h = await composed();
       expect((await askToPair(h, STRANGER)).status).toBe(403);
       expect((await askForAccess(h, STRANGER)).status).toBe(403);
+      // A bearer opens nothing for an address nobody added.
+      const bearer = await h.api.request('/api/projects', {
+        headers: {
+          origin: STRANGER,
+          authorization: `Bearer ${h.operator.credential}`,
+        },
+      });
+      expect(bearer.status).toBe(403);
+      expect(bearer.headers.get('access-control-allow-origin')).toBeNull();
       for (const [method, path] of [
         ['POST', PUBLIC_DEVICE_PAIRING_REQUEST_PATH],
         ['POST', PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH],

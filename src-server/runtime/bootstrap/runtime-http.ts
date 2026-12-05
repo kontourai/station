@@ -962,11 +962,21 @@ function isPairingOnlyRequest(c: Context): boolean {
 
 /**
  * How a browser Origin is admitted. `configured` is one of Station's own
- * origins, with credentialed CORS. `pairing-only` is an address the operator
- * added, and only on the pairing requests above, with credential-free CORS.
+ * origins, with credentialed CORS. The other two are an address the operator
+ * added, and they never see a cookie, a credentialed response or an account
+ * session:
+ *
+ * - `pairing-only`: the code request and the bearer exchange, which carry no
+ *   credential of their own, with credential-free CORS.
+ * - `bearer-only`: any other request, but only one that carries an
+ *   `Authorization` bearer and no `Cookie`. A bearer is never ambient: only
+ *   script that already holds the device's own token can send it, so a page
+ *   on an added address gains nothing it did not already have. Its CORS is
+ *   credential-free too.
+ *
  * Both HTTP origin gates below share this one decision.
  */
-type OriginVerdict = 'configured' | 'pairing-only' | 'refused';
+type OriginVerdict = 'configured' | 'pairing-only' | 'bearer-only' | 'refused';
 
 function runtimeOriginAdmission(
   security: Pick<RuntimeHttpSecurityOptions, 'allowedOrigins' | 'originPolicy'>,
@@ -976,11 +986,30 @@ function runtimeOriginAdmission(
     createStationOriginPolicy({ configured: security.allowedOrigins ?? [] });
   return async (c, origin) => {
     if (await policy.admits(origin)) return 'configured';
-    return isPairingOnlyRequest(c) &&
-      (await (policy.admitsForPairing ?? policy.admits)(origin))
-      ? 'pairing-only'
+    if (!(await (policy.admitsForPairing ?? policy.admits)(origin)))
+      return 'refused';
+    // The pairing requests read no cookie: account authentication is skipped
+    // for them, and a cookie exchange is refused for such a page by its handler.
+    if (isPairingOnlyRequest(c)) return 'pairing-only';
+    // Everything else is the device's own bearer or nothing. (A cookie is
+    // dropped before anything reads it; see `dropAmbientCookies`.)
+    // A preflight carries no Authorization; the request it asks about does.
+    return c.req.method === 'OPTIONS' ||
+      parseStrictBearer(c.req.header('authorization')) !== undefined
+      ? 'bearer-only'
       : 'refused';
   };
+}
+
+/**
+ * A page on an added address is never answered from a cookie. The cookie
+ * header is removed from the request before any later gate, session lookup or
+ * handler can read it, and a request whose header cannot be removed is
+ * refused, so the guarantee does not rest on every reader remembering it.
+ */
+function dropAmbientCookies(c: Context): boolean {
+  c.req.raw.headers.delete('cookie');
+  return !c.req.raw.headers.has('cookie');
 }
 
 /** The headers a page on an added address reads a pairing request's answer with: no credentials, and only what pairing sends. */
@@ -1028,6 +1057,12 @@ function configureRuntimeSecurity(
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
+    if (
+      (verdict === 'pairing-only' || verdict === 'bearer-only') &&
+      !dropAmbientCookies(c)
+    ) {
+      return c.json({ error: { code: 'origin_forbidden' } }, 403);
+    }
     // An address added for pairing reads its answer with credential-free
     // headers, and a preflight for it is answered here, narrowed to pairing.
     if (origin && verdict === 'pairing-only') {
@@ -1040,14 +1075,17 @@ function configureRuntimeSecurity(
       applyAddressStatusCors(c, origin);
       if (c.req.method === 'OPTIONS') return c.body(null, 204);
     }
-    if (origin && verdict === 'configured') {
+    if (origin && (verdict === 'configured' || verdict === 'bearer-only')) {
       c.header('Access-Control-Allow-Origin', origin);
       c.header(
         'Access-Control-Expose-Headers',
         `${ACCOUNT_AUTHENTICATION_FAILURE_HEADER}, Retry-After, ${STATION_ENVELOPE_HEADER}, X-Station-General-Stream, X-Station-Client-Turn-Id`,
       );
       c.header('Vary', 'Origin');
-      c.header('Access-Control-Allow-Credentials', 'true');
+      // An added address is answered without credentials: nothing it reads
+      // came from a cookie, and no cookie of this Station is offered to it.
+      if (verdict === 'configured')
+        c.header('Access-Control-Allow-Credentials', 'true');
     }
     if (c.req.method === 'OPTIONS') {
       if (!origin) {
@@ -1209,7 +1247,17 @@ function configureRuntimeSecurity(
         next,
       });
     }
-    if (security.deploymentAuthentication && !accountOperation) {
+    // The address check and the requests of a page on an added address never
+    // reach account authentication: no account credential is read, so none can
+    // answer them with an account-specific refusal or name an account on the
+    // pairing candidate. Configured origins keep account pairing as it was.
+    const ambientAccountAuthentication =
+      !addressProbe && verdict !== 'pairing-only' && verdict !== 'bearer-only';
+    if (
+      security.deploymentAuthentication &&
+      !accountOperation &&
+      ambientAccountAuthentication
+    ) {
       const hasAccount = security.deploymentAuthentication.hasCredential(
         c.req.raw,
       );

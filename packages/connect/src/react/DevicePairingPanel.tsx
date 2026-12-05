@@ -2,6 +2,7 @@ import { restoreHeldPairingExchanges } from '../core/pendingPairingExchangeJourn
 import './DevicePairingPanel.css';
 import {
   DEFAULT_PAIRING_SCOPE_PRESET,
+  type DevicePairingExchangeAccess,
   type DevicePairingOffer,
   type DevicePairingRequest,
   type PairedDevice,
@@ -113,6 +114,8 @@ export interface PairingResult {
   /** Native host-allocated target keyring reference. */
   credentialRef?: StationProfileCredentialRef;
   browserSession: boolean;
+  /** What the Station resolved for the issued credential, when it said. */
+  access?: DevicePairingExchangeAccess;
   /** Expected account receipt for immutable guest onboarding intent. */
   requiredAccountBinding?: DevicePairingRequest['accountCandidate'];
 }

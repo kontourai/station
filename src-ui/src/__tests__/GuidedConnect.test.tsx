@@ -7,8 +7,15 @@ import {
   encodeDevicePairingPayload,
 } from '@kontourai/station-connect/device-pairing';
 import { encodeBrowserPairingLink } from '@kontourai/station-connect/pairing-deep-link';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { FULL_DEVICE_ACCESS_SCOPE } from '../../../packages/connect/src/core/deviceActivity';
 
 const native = vi.hoisted(() => ({
   isTauri: false,
@@ -38,6 +45,9 @@ vi.mock('../lib/compatibilityLoader', () => ({
   })),
 }));
 
+const STANDARD_SCOPE =
+  'orchestration:read orchestration:operate terminal:operate';
+
 /** What a Station reports about a device it just connected. */
 const PAIRED = {
   environmentId: 'environment-1',
@@ -47,11 +57,39 @@ const PAIRED = {
   device: {
     id: 'device-1',
     name: 'Phone · Safari',
-    scope: 'orchestration:read orchestration:operate terminal:operate',
+    scope: STANDARD_SCOPE,
     createdAt: 1,
     revokedAt: null,
   },
+  // What the Station resolved for the issued credential.
+  access: { effectiveScope: STANDARD_SCOPE, ownerStanding: false },
+} as {
+  environmentId: string;
+  endpoint: string;
+  clientInstanceId: string;
+  browserSession: boolean;
+  device: {
+    id: string;
+    name: string;
+    scope: string;
+    createdAt: number;
+    revokedAt: null;
+  };
+  access?: {
+    effectiveScope: string;
+    ownerStanding: boolean;
+    stationName?: string;
+  };
 };
+
+/** The receipt `PAIRED` carries, replaced by a test that needs another. */
+const receipt = vi.hoisted(() => ({
+  current: undefined as
+    | { effectiveScope: string; ownerStanding: boolean; stationName?: string }
+    | undefined
+    | 'default',
+  grant: undefined as string | undefined,
+}));
 
 vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
@@ -128,8 +166,15 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
     async (result: typeof PAIRED) => {
       onPairingSucceeded?.({
         deviceName: result.device.name,
-        scope: result.device.scope,
+        scope: receipt.grant ?? result.device.scope,
         endpoint: result.endpoint,
+        ...(receipt.current === 'default'
+          ? result.access
+            ? { access: result.access }
+            : {}
+          : receipt.current
+            ? { access: receipt.current }
+            : {}),
       });
       return { id: 'connection-1' };
     },
@@ -144,6 +189,8 @@ describe('GuidedConnect', () => {
     native.isMobile = false;
     native.isDesktop = false;
     native.productName = 'Station';
+    receipt.current = 'default';
+    receipt.grant = undefined;
   });
 
   test.each([
@@ -371,7 +418,7 @@ describe('GuidedConnect', () => {
       expect(facts('Access')).toBe('Standard');
       expect(facts('Can')).toBe('Chat, start and follow work, open a terminal');
       expect(facts('Can’t')).toBe(
-        'Change the Station’s settings or add devices',
+        'Skip approval prompts, or connect and remove devices',
       );
       expect(facts('Reaches it via')).toBe('studio.example.test:8443');
       expect(
@@ -384,6 +431,124 @@ describe('GuidedConnect', () => {
       expect(screen.queryByTestId('inline-code-form')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Open Station' }));
       expect(onSessionEstablished).toHaveBeenCalledTimes(1);
+    });
+
+    describe('claims only what the known scope proves', () => {
+      const facts = (term: string) =>
+        screen.queryByText(term, { selector: 'dt' })?.nextElementSibling
+          ?.textContent ?? null;
+      const connect = () => {
+        render(<GuidedConnect />);
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Connect with the typed code' }),
+        );
+      };
+
+      test('Standard on a personal Station with owner standing may connect and remove devices', () => {
+        receipt.current = {
+          effectiveScope: STANDARD_SCOPE,
+          ownerStanding: true,
+        };
+        connect();
+        expect(facts('Can')).toBe(
+          'Chat, start and follow work, open a terminal, and connect and remove devices',
+        );
+        expect(facts('Can’t')).toBe('Skip approval prompts');
+      });
+
+      test('Standard with no owner standing is told it cannot connect or remove devices', () => {
+        connect();
+        expect(facts('Can’t')).toBe(
+          'Skip approval prompts, or connect and remove devices',
+        );
+      });
+
+      test('Full device access with owner standing has no Can’t row', () => {
+        receipt.grant = FULL_DEVICE_ACCESS_SCOPE;
+        receipt.current = {
+          effectiveScope: FULL_DEVICE_ACCESS_SCOPE,
+          ownerStanding: true,
+        };
+        connect();
+        expect(facts('Access')).toBe('Full device access');
+        expect(facts('Can')).toBe(
+          'Everything Standard can, run one-off commands, skip approval prompts, and connect and remove devices',
+        );
+        expect(facts('Can’t')).toBeNull();
+      });
+
+      test('a Full grant narrowed by the Member ceiling shows what it can use, and what it asked for', () => {
+        receipt.grant = FULL_DEVICE_ACCESS_SCOPE;
+        receipt.current = {
+          effectiveScope: STANDARD_SCOPE,
+          ownerStanding: false,
+        };
+        connect();
+        expect(facts('Access')).toContain('Standard');
+        expect(facts('Access')).toContain(
+          'Limited by its person’s group (asked for Full device access).',
+        );
+        // The rows follow the effective level, never the grant.
+        expect(facts('Can')).toBe(
+          'Chat, start and follow work, open a terminal',
+        );
+        expect(document.body.textContent).not.toMatch(
+          /one-off commands|skip approval prompts,? and/i,
+        );
+        expect(facts('Can’t')).toBe(
+          'Skip approval prompts, or connect and remove devices',
+        );
+      });
+
+      test('with only the grant known, a Full grant promises no more than a Standard device does', () => {
+        receipt.grant = FULL_DEVICE_ACCESS_SCOPE;
+        receipt.current = undefined;
+        connect();
+        expect(facts('Access')).toBe('Full device access');
+        expect(facts('Can')).toBe(
+          'Chat, start and follow work, open a terminal',
+        );
+        expect(facts('Can’t')).toBeNull();
+        expect(facts('May also')).toBe(
+          'Run one-off commands and skip approval prompts, if its person’s group allows it',
+        );
+      });
+
+      test('with only the grant known, Standard and Read-only claim what the grant itself bounds', () => {
+        receipt.current = undefined;
+        connect();
+        expect(facts('Can’t')).toBe('Skip approval prompts');
+        cleanup();
+        receipt.grant = 'orchestration:read';
+        connect();
+        expect(facts('Can’t')).toBe('Change anything');
+      });
+
+      test('a level the table does not describe shows its name alone', () => {
+        receipt.grant = 'orchestration:read terminal:observe';
+        receipt.current = undefined;
+        connect();
+        expect(facts('Access')).toBe('Custom access');
+        expect(facts('Can')).toBeNull();
+        expect(facts('Can’t')).toBeNull();
+      });
+
+      test('the Station’s own name, when it told the device, titles the screen', () => {
+        receipt.current = {
+          effectiveScope: STANDARD_SCOPE,
+          ownerStanding: false,
+          stationName: 'Studio',
+        };
+        connect();
+        expect(
+          screen.getByRole('heading', { name: 'Connected to Studio' }),
+        ).toBeTruthy();
+        expect(
+          screen.getByText(
+            'This device stays signed in until you remove it from Studio.',
+          ),
+        ).toBeTruthy();
+      });
     });
 
     test('an approved access request, or a scanned link, ends on the same screen', () => {

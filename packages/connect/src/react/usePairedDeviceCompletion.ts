@@ -14,14 +14,19 @@ import {
  * The dialog uses the same function, so the two cannot drift apart.
  *
  * `passesCompatibility` answers whether this build may talk to the Station at
- * that address, and says why not on its own screen when it may not. The
+ * that address, and says why not on its own screen when it may not. It is given
+ * the bearer the exchange just issued, so a Station that answers a page on an
+ * added address only when it carries one can be asked. The
  * result is the saved connection, or null when the Station was refused.
  */
 export function usePairedDeviceCompletion({
   passesCompatibility,
   onPairingSucceeded,
 }: {
-  passesCompatibility: (endpoint: string) => Promise<boolean>;
+  passesCompatibility: (
+    endpoint: string,
+    credential?: string,
+  ) => Promise<boolean>;
   onPairingSucceeded?: (paired: PairedDeviceSummary) => void;
 }): (result: PairingResult) => Promise<SavedConnection | null> {
   const {
@@ -36,7 +41,8 @@ export function usePairedDeviceCompletion({
     async (result) => {
       // The pairing exchange itself is untouched: this only decides whether
       // the resulting Station is worth saving.
-      if (!(await passesCompatibility(result.endpoint))) return null;
+      if (!(await passesCompatibility(result.endpoint, result.credential)))
+        return null;
       const candidate = addConnection('Paired Station', result.endpoint);
       const connectionId = await completeVerifiedPairing(
         {

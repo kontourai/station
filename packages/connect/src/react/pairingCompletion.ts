@@ -1,4 +1,7 @@
-import type { StationProfileCredentialRef } from '@kontourai/station-contracts';
+import type {
+  DevicePairingExchangeAccess,
+  StationProfileCredentialRef,
+} from '@kontourai/station-contracts';
 import type { SavedConnection, StationHandshakeIdentity } from '../core/types';
 import type { PairingResult } from './DevicePairingPanel';
 
@@ -10,6 +13,12 @@ export interface PairedDeviceSummary {
   scope: string;
   /** The Station address the device now reaches it at. */
   endpoint: string;
+  /**
+   * What the Station resolved for the issued credential: the scope the device
+   * may use now (the grant, capped by its person's group) and whether it holds
+   * owner-device standing. Absent when the Station did not say.
+   */
+  access?: DevicePairingExchangeAccess;
 }
 
 /**
@@ -158,6 +167,7 @@ export async function completeVerifiedPairing(
     deviceName: result.device.name,
     scope: result.device.scope,
     endpoint: result.endpoint,
+    ...(result.access ? { access: result.access } : {}),
   });
   return connectionId;
 }

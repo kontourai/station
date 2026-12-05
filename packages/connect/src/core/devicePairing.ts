@@ -4,6 +4,7 @@ import {
   DEVICE_PAIRING_PROTOCOL_VERSION,
   type DeviceAccountBindingCandidate,
   type DevicePairingAccessRequestResponse,
+  type DevicePairingExchangeAccess,
   type DevicePairingExchangeResponse,
   type DevicePairingOffer,
   type DevicePairingRequest,
@@ -266,8 +267,7 @@ export async function checkPairingAddress(
   } catch {
     return { state: 'unreachable' };
   }
-  if (url.origin === pageOrigin())
-    return { state: 'accepted' };
+  if (url.origin === pageOrigin()) return { state: 'accepted' };
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ADDRESS_CHECK_TIMEOUT_MS);
   const abortFromCaller = () => abort.abort();
@@ -1025,6 +1025,8 @@ export function exchangeDevicePairing(input: {
   credentialHandle?: string;
   credentialRef?: StationProfileCredentialRef;
   browserSession: boolean;
+  /** What the Station resolved for the issued credential; absent when it did not say. */
+  access?: DevicePairingExchangeAccess;
 }> {
   const exchangeInput = {
     ...input,
@@ -1033,24 +1035,39 @@ export function exchangeDevicePairing(input: {
       pairingClientInstanceIdForOrigin(input.endpoint),
     operationId: input.operationId ?? randomCorrelationId(),
   };
+  const send = (browserSession: boolean | undefined) =>
+    pairingFetch<DevicePairingExchangeResponse>(
+      input.endpoint,
+      PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+      {
+        ...(browserSession
+          ? { delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY }
+          : {}),
+        clientInstanceId: exchangeInput.clientInstanceId,
+        offerId: input.offerId,
+        proof: input.proof,
+        requestId: input.requestId,
+      },
+      browserSession ? 'same-origin' : undefined,
+      undefined,
+      input.signal,
+    );
   const exchange = nativePairingExchangeTransport
     ? nativePairingExchangeTransport(exchangeInput)
-    : pairingFetch<DevicePairingExchangeResponse>(
-        input.endpoint,
-        PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
-        {
-          ...(input.browserSession
-            ? { delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY }
-            : {}),
-          clientInstanceId: exchangeInput.clientInstanceId,
-          offerId: input.offerId,
-          proof: input.proof,
-          requestId: input.requestId,
-        },
-        input.browserSession ? 'same-origin' : undefined,
-        undefined,
-        input.signal,
-      );
+    : send(input.browserSession).catch((error: unknown) => {
+        // A page on an address the Station only added is never given a
+        // cookie: it refuses that delivery before spending the offer, and
+        // this page takes the credential in the response instead, as a page
+        // on another address always does.
+        const refused = error as { code?: unknown; status?: unknown } | null;
+        if (
+          input.browserSession &&
+          refused?.status === 403 &&
+          refused.code === 'origin_forbidden'
+        )
+          return send(false);
+        throw error;
+      });
   return exchange.then((result) => ({
     environmentId: result.environmentId,
     // This is the exact UUID sent to the host and bound into its device grant.
@@ -1071,5 +1088,35 @@ export function exchangeDevicePairing(input: {
     browserSession:
       'delivery' in result &&
       result.delivery === DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+    ...readExchangeAccess(result),
   }));
+}
+
+/**
+ * The receipt a Station attached to an exchange, or nothing. It came from a
+ * Station this device has not yet established trust in, so only the two exact
+ * fields, of the exact types, with a bounded scope string, are kept.
+ */
+function readExchangeAccess(
+  result: unknown,
+): { access: DevicePairingExchangeAccess } | Record<string, never> {
+  const access = (result as { access?: unknown } | null)?.access as
+    | Partial<DevicePairingExchangeAccess>
+    | undefined;
+  return access &&
+    typeof access.effectiveScope === 'string' &&
+    access.effectiveScope.length <= 512 &&
+    typeof access.ownerStanding === 'boolean'
+    ? {
+        access: {
+          effectiveScope: access.effectiveScope,
+          ownerStanding: access.ownerStanding,
+          ...(typeof access.stationName === 'string' &&
+          access.stationName.trim().length > 0 &&
+          access.stationName.length <= 80
+            ? { stationName: access.stationName.trim() }
+            : {}),
+        },
+      }
+    : {};
 }

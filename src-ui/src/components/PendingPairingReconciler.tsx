@@ -110,6 +110,9 @@ export function PendingPairingReconciler({
             const compatibility = await checkHostCompatibility(
               pending.endpoint,
               signal,
+              // The bearer the approval just issued: a Station answers a page
+              // on an address it only added to its list solely with it.
+              result.credential,
             );
             if (signal.aborted) {
               return failed(

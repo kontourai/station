@@ -59,11 +59,9 @@ export {
   connectionRouteKind,
   connectionRouteRemovable,
 } from './core/connectionRoutes';
-export type { DeviceAccessLevel } from './core/deviceAccessLevels';
 export {
-  accessLevelCannot,
   DEVICE_ACCESS_LEVELS,
-  describeAccessLevel,
+  describeConnectedAccess,
 } from './core/deviceAccessLevels';
 export {
   describeDeviceAccountBinding,

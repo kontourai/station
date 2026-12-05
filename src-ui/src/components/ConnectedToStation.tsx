@@ -6,14 +6,14 @@
  * showing nothing.
  *
  * What the device may do comes from the one access table in
- * `@kontourai/station-connect`; a level that table does not describe shows its
- * name alone.
+ * `@kontourai/station-connect`, read for what the Station resolved for this
+ * device (its effective scope and owner standing), not for the raw grant. A
+ * level that table does not describe shows its name alone, and a Station that
+ * did not say gets only what the grant itself bounds.
  */
 
 import {
-  accessLevelCannot,
-  describeAccessLevel,
-  describeDeviceScope,
+  describeConnectedAccess,
   type PairedDeviceSummary,
 } from '@kontourai/station-connect';
 import { Button } from './Button';
@@ -28,8 +28,13 @@ export function ConnectedToStation({
   stationName?: string;
   onOpen: () => void;
 }) {
-  const station = stationName?.trim() || 'the Station';
-  const level = describeAccessLevel(paired.scope);
+  const station =
+    stationName?.trim() || paired.access?.stationName?.trim() || 'the Station';
+  const access = describeConnectedAccess({
+    grantedScope: paired.scope,
+    effectiveScope: paired.access?.effectiveScope,
+    ownerStanding: paired.access?.ownerStanding,
+  });
   let reachedVia = paired.endpoint;
   try {
     reachedVia = new URL(paired.endpoint).host;
@@ -51,19 +56,33 @@ export function ConnectedToStation({
           </div>
           <div>
             <dt>Access</dt>
-            <dd>{level?.label ?? describeDeviceScope(paired.scope)}</dd>
+            <dd>
+              {access.level}
+              {access.limitedFrom ? (
+                <small className="connected-to-station__limit">
+                  Limited by its person’s group (asked for {access.limitedFrom}
+                  ).
+                </small>
+              ) : null}
+            </dd>
           </div>
-          {level ? (
-            <>
-              <div>
-                <dt>Can</dt>
-                <dd>{level.can}</dd>
-              </div>
-              <div>
-                <dt>Can’t</dt>
-                <dd>{accessLevelCannot(level, stationName)}</dd>
-              </div>
-            </>
+          {access.can ? (
+            <div>
+              <dt>Can</dt>
+              <dd>{access.can}</dd>
+            </div>
+          ) : null}
+          {access.cannot ? (
+            <div>
+              <dt>Can’t</dt>
+              <dd>{access.cannot}</dd>
+            </div>
+          ) : null}
+          {access.mayAlso ? (
+            <div>
+              <dt>May also</dt>
+              <dd>{access.mayAlso}</dd>
+            </div>
           ) : null}
           <div>
             <dt>Reaches it via</dt>

@@ -92,22 +92,29 @@ export function GuidedConnect({
     triggerHaptic('success');
     setPaired(summary);
   }, []);
-  const passesCompatibility = useCallback(async (endpoint: string) => {
-    try {
-      const result = await checkHostCompatibility(endpoint);
-      if (!result.blocking && result.verdict === 'compatible') return true;
-      setPairingError(
-        result.verdict === 'unknown'
-          ? result.reason
-          : 'This Station and this app can’t work together until one of them is updated.',
-      );
-    } catch {
-      setPairingError(
-        'Station compatibility could not be verified. Check that this device can reach the Station, then try again.',
-      );
-    }
-    return false;
-  }, []);
+  const passesCompatibility = useCallback(
+    async (endpoint: string, credential?: string) => {
+      try {
+        const result = await checkHostCompatibility(
+          endpoint,
+          undefined,
+          credential,
+        );
+        if (!result.blocking && result.verdict === 'compatible') return true;
+        setPairingError(
+          result.verdict === 'unknown'
+            ? result.reason
+            : 'This Station and this app can’t work together until one of them is updated.',
+        );
+      } catch {
+        setPairingError(
+          'Station compatibility could not be verified. Check that this device can reach the Station, then try again.',
+        );
+      }
+      return false;
+    },
+    [],
+  );
   const completePairing = usePairedDeviceCompletion({
     passesCompatibility,
     onPairingSucceeded: succeeded,

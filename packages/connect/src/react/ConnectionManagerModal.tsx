@@ -54,6 +54,8 @@ export interface ConnectionManagerModalProps {
   checkCompatibility?: (
     url: string,
     signal?: AbortSignal,
+    /** The device's own bearer for this Station, once it holds one. */
+    credential?: string,
   ) => Promise<StationCompatibilityResult>;
   initialPanel?: ConnectionManagerPanel;
   /** Optional host-owned connection route content in the Stations list footer. */

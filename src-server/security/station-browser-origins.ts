@@ -102,10 +102,12 @@ export interface StationOriginPolicy {
    */
   admits(origin: string): Promise<boolean>;
   /**
-   * {@link admits}, or an address the operator added for pairing. Only the
-   * pairing requests that carry no credential read this (the code request,
-   * the bearer exchange and the address check): an added address lets a page
-   * ask to pair, and is no wider trust than that.
+   * {@link admits}, or an address the operator added. Only two things read
+   * this: the pairing requests that carry no credential (the code request, the
+   * bearer exchange and the address check), and the HTTP gate for a request
+   * that carries the device's own `Authorization` bearer and no cookie. An
+   * added address is never credentialed: no cookie, no credentialed CORS, no
+   * account session, and no WebSocket.
    */
   admitsForPairing(origin: string): Promise<boolean>;
 }
@@ -113,7 +115,7 @@ export interface StationOriginPolicy {
 export function createStationOriginPolicy(input: {
   configured: readonly string[];
   /**
-   * Origins the operator added from the Station page, for pairing only. Read
+   * Origins the operator added from the Station page, bearer-only. Read
    * on every check, so an addition or removal applies at once. It never
    * widens {@link StationOriginPolicy.admits}.
    */

@@ -1193,16 +1193,37 @@ export interface DevicePairingExchangeRequest {
   delivery?: typeof DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY;
 }
 
+/**
+ * What the Station resolved for the credential an exchange just issued, as the
+ * device's own receipt. `device.scope` is what was granted; this is what the
+ * device may use now (the grant capped by its person's Station group) and
+ * whether it holds owner-device standing on a personal Station. Absent from an
+ * older Station: a client reads that as unknown and claims nothing beyond the
+ * grant.
+ */
+export interface DevicePairingExchangeAccess {
+  effectiveScope: string;
+  ownerStanding: boolean;
+  /**
+   * The name this Station goes by (the one its operator saved, else its
+   * computer's name), so the device can say whose Station it joined without
+   * a second read.
+   */
+  stationName?: string;
+}
+
 export interface DevicePairingBearerExchangeResponse {
   environmentId: string;
   device: PairedDevice;
   credential: string;
+  access?: DevicePairingExchangeAccess;
 }
 
 export interface DevicePairingBrowserExchangeResponse {
   environmentId: string;
   device: PairedDevice;
   delivery: typeof DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY;
+  access?: DevicePairingExchangeAccess;
 }
 
 export type DevicePairingExchangeResponse =

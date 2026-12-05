@@ -75,6 +75,7 @@ import { createAccountSharingRoutes } from '../../routes/system/account-sharing-
 import { createApplicationSessionRoutes } from '../../routes/system/application-session-routes.js';
 import { createDelegationGrantRoutes } from '../../routes/system/delegation-grants.js';
 import { createDeploymentAuthenticationRoutes } from '../../routes/system/deployment-authentication-routes.js';
+import { resolveStationName } from '../../routes/system/device-presentation.js';
 import { createLocalAccountAdministrationRoutes } from '../../routes/system/local-account-administration-routes.js';
 import {
   createNativeRelayEnrollmentOperatorRoutes,
@@ -356,6 +357,7 @@ import {
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+  type DevicePairingExchangeAccess,
   deviceRequestedExtraScopes,
   type FullAccessRevocationReport,
   isDeviceRequestableScope,
@@ -3413,6 +3415,13 @@ export function configureRuntimeRoutes(
     {
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
+      stationName: () => {
+        const name = resolveStationName(
+          context.configLoader.loadAppConfig().stationName,
+        );
+        // "the host" is the resolver's no-name answer, not a name.
+        return name === 'the host' ? undefined : name;
+      },
       originPolicy,
       localGrant: {
         secretPath: join(
@@ -15237,6 +15246,8 @@ export function configureDevicePairingPublicRoutes(
      * that tells a person what to run there. `station` when omitted.
      */
     operatorCli?: () => string;
+    /** The name this Station goes by, told to a device that has just connected. */
+    stationName?: () => string | undefined;
     /** Shorthand for a configured-only origin policy; ignored with `originPolicy`. */
     allowedOrigins?: readonly string[];
     /** The runtime gate's own origin policy (`stationOriginPolicy`). */
@@ -16272,7 +16283,22 @@ export function configureDevicePairingPublicRoutes(
         replacement,
       });
       failureLimiter.finalize(admission.admission, 'success');
-      if (!browserCookieDelivery) return c.json(result);
+      // The device's own receipt: what it may use now, which is the grant
+      // capped by its person's group, and whether it acts as an owner device.
+      // A device must not have to guess either from the scope it was given.
+      const effectiveScope = pairing.effectiveScope(result.credential);
+      const stationName = options.stationName?.();
+      const access: DevicePairingExchangeAccess | undefined = effectiveScope
+        ? {
+            effectiveScope,
+            ownerStanding: pairing.credentialHasOwnerStanding(
+              result.credential,
+            ),
+            ...(stationName ? { stationName } : {}),
+          }
+        : undefined;
+      if (!browserCookieDelivery)
+        return c.json(access ? { ...result, access } : result);
 
       const origin = new URL(c.req.header('origin')!);
       setCookie(
@@ -16294,6 +16320,7 @@ export function configureDevicePairingPublicRoutes(
         environmentId: result.environmentId,
         device: result.device,
         delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
+        ...(access ? { access } : {}),
       });
     } catch (error) {
       if (isPairingAuthenticationFailure(error)) {
@@ -16334,7 +16361,8 @@ async function isTrustedBrowserPairingOrigin(
   request: Request,
   options: {
     allowedOrigins?: readonly string[];
-    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
   },
 ): Promise<boolean> {
   const admission = await pairingOriginAdmission(request, options);
@@ -16365,7 +16393,8 @@ async function pairingOriginAdmission(
   request: Request,
   options: {
     allowedOrigins?: readonly string[];
-    originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+    originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+      Partial<Pick<StationOriginPolicy, 'admitsForPairing'>>;
   },
 ): Promise<'native-shell' | 'admitted' | null> {
   const policy =
@@ -16402,6 +16431,17 @@ async function pairingOriginAdmission(
   // is plain HTTP and can never equal the HTTPS origin a caller addressed; the
   // origin policy's owned-Serve-origin answer is the equivalent proof.
   if (origin !== requestOrigin && !(await policy.admits(origin))) {
+    return null;
+  }
+  // An address the operator only added is bearer-only, even when it is the
+  // very address this request reached: such a page is not one of Station's
+  // own, so it is never handed a cookie, never asked for an access request and
+  // never given a launcher session. Its pairing is by bearer delivery.
+  if (
+    policy.admitsForPairing &&
+    !(await policy.admits(origin).catch(() => false)) &&
+    (await policy.admitsForPairing(origin).catch(() => false))
+  ) {
     return null;
   }
   return 'admitted';
