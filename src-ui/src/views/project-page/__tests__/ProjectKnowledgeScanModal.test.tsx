@@ -26,7 +26,7 @@ describe('ProjectKnowledgeScanModal', () => {
 
     const warning = document.querySelector('.project-page__scan-warning');
     expect(warning?.textContent).toContain(
-      "It leaves out hidden files and folders, build folders and what your .gitignore names, and reads a file again only when it has changed since it was indexed. Folders whose .gitignore Station can't use are left out.",
+      "It leaves out hidden files and folders, build folders, what your .gitignore names and any folder whose .gitignore it can't use, and reads a file again only when it has changed since it was indexed.",
     );
   });
 

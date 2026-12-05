@@ -48,9 +48,9 @@ export function ProjectKnowledgeScanModal({
       <div className="project-page__scan-warning">
         <WarningGlyph /> Station reads the files in your working directory and
         adds them to this project&apos;s knowledge. It leaves out hidden files
-        and folders, build folders and what your .gitignore names, and reads a
-        file again only when it has changed since it was indexed. Folders whose
-        .gitignore Station can&apos;t use are left out.{' '}
+        and folders, build folders, what your .gitignore names and any folder
+        whose .gitignore it can&apos;t use, and reads a file again only when it
+        has changed since it was indexed.{' '}
         {searchOn
           ? 'Agents can then search what it adds.'
           : 'Search is off, so agents cannot search these files until you turn it on in Customize.'}

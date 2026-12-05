@@ -259,7 +259,8 @@ export function KnowledgeConnectionView() {
                     {hiddenProjectCount > 0 && (
                       <li>
                         <Button
-                          variant="link"
+                          variant="ghost"
+                          tone="link"
                           className="knowledge-status__link"
                           onClick={() => setAllProjectsShown(true)}
                         >

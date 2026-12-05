@@ -32,25 +32,33 @@ does not open while another dialog is open, and you can rebind it under
 in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
-With nothing typed, the palette starts with **Suggestions** (such as New chat
-and New Board), then **Recent** (up to five items you ran on this device,
-newest first), then **Places** to go. Every other command follows under its
-usual group. Rows with a shortcut show it.
+With nothing typed, the palette is short. **Go to** lists Home, Automations,
+each Project, each app, Customize and its items (Agents, Skills, Engines,
+Providers, Tools and Knowledge), the Station page by the Station's own name,
+Discover apps and Settings, in two columns on a wide screen and one on a phone.
+**Actions** lists New chat, New project, Connect a device and Add a provider,
+and your open chats follow under **Chats**. Rows with a shortcut show it, and
+the others say what they open ("Project", "App", "Customize", "Station").
 
-Type to search. Results are grouped into commands, actions (such as opening the
-chat dock, a new Board, the tour, **Troubleshoot an issue** or **Report a problem**), places to go,
-plugins, Settings rows, open chats, Projects, workspace panes, Agents and
-skills. After two characters it also searches chat messages.
-Among close matches, items you use often rank higher; **Reset command history**
-clears that. Choose
-**Search Tasks and messages** at the top to switch to workspace search.
+Type to search the rest. Results are grouped into places to go, actions (such as
+opening the chat dock, **Troubleshoot an issue** or **Report a problem**),
+commands, plugins, Settings rows, open chats, workspace panes, Agents and
+skills, and the last row is **Ask Station about …**, which opens a new chat with
+what you typed as its draft. Nothing is sent until you send it. Start the
+search with **>** to see only actions. After two characters it also searches
+chat messages. Among close matches, items you use often rank higher; **Reset
+command history** clears that. Choose **Search Tasks and messages** at the top to
+switch to workspace search.
 
 A command row shows its current shortcut, if it has one, so the palette doubles
 as a way to learn them.
 
-Use the arrow keys to move, Return to run the highlighted item, and Escape or a
-click outside to close; a key legend at the bottom repeats this unless the
-device's main pointer is touch. Running an item usually closes the palette and returns
+Use the arrow keys to move, Enter to run the highlighted item, **⌘Enter** (or
+**Ctrl+Enter**) to open it beside the page where it can be (an app opens in a
+dock region; any other row opens as Enter does), and Escape or a click outside
+to close. A footer repeats the keys and the **>** shortcut unless the device's
+main pointer is touch. On a phone the palette is a bottom sheet with one column,
+44px rows and no footer. Running an item usually closes the palette and returns
 focus to where you were, including to the header entry if you opened it there. Some items keep it open, such as
 **Reset command history**, which shows whether the reset worked, and a message
 found on another Station, which explains that it cannot be opened here.

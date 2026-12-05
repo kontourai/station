@@ -172,10 +172,12 @@ test.describe('Command palette', () => {
     const input = page.getByRole('combobox', { name: 'Search commands' });
     await expect(input).toBeVisible();
 
-    // Default list shows navigation entries.
-    await expect(
-      page.getByRole('option', { name: /Monitoring/ }),
-    ).toBeVisible();
+    // The empty palette is Go to and the common Actions; the rest of the
+    // index, Monitoring among it, appears as you type.
+    await expect(page.getByRole('option', { name: /^Home/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /Monitoring/ })).toHaveCount(
+      0,
+    );
 
     // Typing filters to the Monitoring nav command.
     await input.fill('monitoring');
@@ -266,8 +268,10 @@ test.describe('Command palette', () => {
             (text) => text.startsWith('Agents') || text.startsWith('Activity'),
           ),
       );
-    expect(preferredOrder.indexOf('ActivityNavigation')).toBeLessThan(
-      preferredOrder.indexOf('AgentsNavigation'),
+    const at = (texts: string[], prefix: string) =>
+      texts.findIndex((text) => text.startsWith(prefix));
+    expect(at(preferredOrder, 'Activity')).toBeLessThan(
+      at(preferredOrder, 'Agents'),
     );
 
     await reloadedInput.fill('reset command history');
@@ -286,9 +290,7 @@ test.describe('Command palette', () => {
             (text) => text.startsWith('Agents') || text.startsWith('Activity'),
           ),
       );
-    expect(resetOrder.indexOf('AgentsNavigation')).toBeLessThan(
-      resetOrder.indexOf('ActivityNavigation'),
-    );
+    expect(at(resetOrder, 'Agents')).toBeLessThan(at(resetOrder, 'Activity'));
   });
 });
 
@@ -300,8 +302,8 @@ async function expectGuidedEmptyState(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Command palette' });
   await expect(dialog).toBeVisible();
   const sections = dialog.locator('.command-palette__group-label');
-  await expect(sections.nth(0)).toHaveText('Suggestions');
-  await expect(dialog.getByText('Places', { exact: true })).toBeVisible();
+  await expect(sections.nth(0)).toHaveText('Go to');
+  await expect(dialog.getByText('Actions', { exact: true })).toBeVisible();
 }
 
 test.describe('Command palette entry — touch', () => {
@@ -366,7 +368,7 @@ test.describe('Command palette entry — desktop', () => {
 
     await expect(
       page.getByRole('list', { name: 'Palette keys' }),
-    ).toContainText('Esc');
+    ).toContainText('Open beside');
 
     await input.press('Escape');
     await expect(
