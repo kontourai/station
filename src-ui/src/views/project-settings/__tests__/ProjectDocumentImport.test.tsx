@@ -140,6 +140,23 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   expect(state.resume).not.toHaveBeenCalled();
 });
 
+test('a permission still being read is a wait, never the sentence that says it is missing (PR-04)', () => {
+  saved();
+  const view = render(
+    <ProjectDocumentImport {...props} canManage={false} permissionPending />,
+  );
+  expect(
+    screen.getByRole('status', { name: 'Checking permission' }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/operator permission is required/i)).toBeNull();
+
+  view.rerender(<ProjectDocumentImport {...props} canManage={false} />);
+  expect(screen.getByText(/operator permission is required/i)).toBeTruthy();
+  expect(
+    screen.queryByRole('status', { name: 'Checking permission' }),
+  ).toBeNull();
+});
+
 test('uncertain retry needs explicit confirmation and cannot dispatch after permission loss', async () => {
   saved();
   const view = render(<ProjectDocumentImport {...props} />);

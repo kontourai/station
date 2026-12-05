@@ -69,12 +69,18 @@ export function ProjectDocumentImport({
   roots,
   authority,
   canManage,
+  permissionPending = false,
   sourcesAvailable = true,
 }: {
   projectId: string;
   roots: KnowledgeStoreRoot[];
   authority: ApiRequestScope & { draftRecoveryKey?: string };
   canManage: boolean;
+  /**
+   * The permission has not been read yet (or is being read again). That is a
+   * wait, not a refusal: the refusal is said only once it is confirmed.
+   */
+  permissionPending?: boolean;
   sourcesAvailable?: boolean;
 }) {
   const [saved, setSaved] = useState<Pointer | undefined>(() => {
@@ -302,7 +308,9 @@ export function ProjectDocumentImport({
           <p>
             Saved import: <code>{saved.requestId}</code>
           </p>
-          {!canManage ? (
+          {permissionPending && !canManage ? (
+            <SkeletonBlock count={1} label="Checking permission" />
+          ) : !canManage ? (
             <p>
               Current operator permission is required to check or continue this
               import.
