@@ -22,7 +22,7 @@ function json(body: unknown, status = 200) {
     headers: { 'Content-Type': 'application/json' },
   });
 }
-const accessRequests = (spy: ReturnType<typeof vi.spyOn>) =>
+const accessRequests = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.filter(([input]) =>
     String(input).endsWith(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH),
   );

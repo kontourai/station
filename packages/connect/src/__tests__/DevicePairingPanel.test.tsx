@@ -913,7 +913,7 @@ describe('device pairing panels', () => {
       '/.well-known/station/v1/pairing/access-request',
     );
     expect(JSON.parse(String(requestCall?.[1]?.body))).toMatchObject({
-      deviceName: 'This browser',
+      deviceName: 'This device',
       clientInstanceId: expect.any(String),
     });
     expect(requestCall?.[1]).toMatchObject({ credentials: 'same-origin' });
@@ -953,7 +953,7 @@ describe('device pairing panels', () => {
       />,
     );
 
-    fireEvent.change(await screen.findByLabelText('Device name'), {
+    fireEvent.change(await screen.findByLabelText('Name this device'), {
       target: { value: 'Station local UI' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
@@ -995,11 +995,12 @@ describe('device pairing panels', () => {
       />,
     );
 
-    fireEvent.change(await screen.findByLabelText('Device name'), {
-      target: { value: 'Phone' },
-    });
+    // The name is asked once the address has been checked.
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'https://remote.example.test' },
+    });
+    fireEvent.change(await screen.findByLabelText('Name this device'), {
+      target: { value: 'Phone' },
     });
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
@@ -1195,7 +1196,7 @@ describe('device pairing panels', () => {
       '/.well-known/station/v1/pairing/access-request',
     );
     expect(JSON.parse(String(requestCall?.[1]?.body))).toMatchObject({
-      deviceName: 'This browser',
+      deviceName: 'This device',
       clientInstanceId: expect.any(String),
     });
     expect(onPaired).toHaveBeenCalledWith(
@@ -1461,7 +1462,7 @@ describe('device pairing panels', () => {
       );
 
       const input = (await screen.findByLabelText(
-        'Device name',
+        'Name this device',
       )) as HTMLInputElement;
       await waitFor(() => expect(input.value).toBe('Mac · Chrome'));
 
@@ -1497,7 +1498,7 @@ describe('device pairing panels', () => {
       );
 
       const input = (await screen.findByLabelText(
-        'Device name',
+        'Name this device',
       )) as HTMLInputElement;
       fireEvent.change(input, { target: { value: 'Typed before detection' } });
 
@@ -1542,7 +1543,7 @@ describe('device pairing panels', () => {
       );
 
       const input = (await screen.findByLabelText(
-        'Device name',
+        'Name this device',
       )) as HTMLInputElement;
       fireEvent.focus(input);
 
@@ -1556,7 +1557,7 @@ describe('device pairing panels', () => {
         await Promise.resolve();
       });
 
-      expect(input.value).toBe('This browser');
+      expect(input.value).toBe('This device');
       fireEvent.change(input, { target: { value: 'Phone E2E' } });
       expect(input.value).toBe('Phone E2E');
     } finally {

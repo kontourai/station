@@ -6,6 +6,7 @@ import {
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { DEVICE_PAIRING_OFFER_TTL_MS } from '@kontourai/station-contracts/environment-security';
 import { checkPairingAddress } from '../core/devicePairing';
 import { JoinDevicePairingPanel } from '../react/DevicePairingPanel';
 
@@ -58,6 +59,15 @@ function openManual() {
 }
 function typeAddressAndCode() {
   fireEvent.change(screen.getByLabelText('Station server address'), {
+    target: { value: STATION },
+  });
+  fireEvent.change(screen.getByLabelText('Pairing code'), {
+    target: { value: 'PAIRME2345' },
+  });
+}
+
+function typeAddressAndCodeIn(addressLabel: string) {
+  fireEvent.change(screen.getByLabelText(addressLabel), {
     target: { value: STATION },
   });
   fireEvent.change(screen.getByLabelText('Pairing code'), {
@@ -192,6 +202,103 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
       ).length,
     ).toBeGreaterThan(0);
     expect(codeRequests(spy)).toHaveLength(0);
+  });
+});
+
+describe('the connect screen’s form (first-run-09 and 10)', () => {
+  function openCard() {
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+  }
+
+  test('asks for the name only once the address is accepted, below the check, with its helper', async () => {
+    stationFetch(() => json({ accepts: true }));
+    openCard();
+    expect(screen.queryByLabelText('Name this device')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Station address'), {
+      target: { value: STATION },
+    });
+    // Not while it is still being asked.
+    expect(screen.queryByLabelText('Name this device')).toBeNull();
+    const name = await screen.findByLabelText('Name this device');
+    expect((name as HTMLInputElement).value).toMatch(/^(This device|This browser|.+ · .+)$/u);
+    expect(
+      screen.getByText('Shown on the Station so you can tell your devices apart.'),
+    ).toBeTruthy();
+    // After the address check, as the render draws it.
+    const note = screen.getByText(/it accepts this device’s address/);
+    expect(
+      note.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test('never asks for the name of a device the Station refuses', async () => {
+    stationFetch(() => json({ accepts: false }));
+    openCard();
+    fireEvent.change(screen.getByLabelText('Station address'), {
+      target: { value: STATION },
+    });
+    await screen.findByText('This Station can’t accept this page yet');
+    expect(screen.queryByLabelText('Name this device')).toBeNull();
+  });
+
+  test('the Connect button names the Station only once it has accepted this address', async () => {
+    stationFetch(() => json({ accepts: true }));
+    openCard();
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
+    typeAddressAndCodeIn('Station address');
+    expect(
+      await screen.findByRole('button', { name: 'Connect to the Station' }),
+    ).toBeTruthy();
+  });
+
+  test('the code is typed or pasted in any case, with dashes and spaces, and is sent as ten letters and digits', async () => {
+    const spy = stationFetch(() => json({ accepts: true }));
+    openCard();
+    const code = screen.getByLabelText('Pairing code') as HTMLInputElement;
+    fireEvent.change(code, { target: { value: ' pairm-e2345 99 ' } });
+    expect(code.value).toBe('PAIRM-E2345');
+    fireEvent.change(screen.getByLabelText('Station address'), {
+      target: { value: STATION },
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect to the Station' }),
+    );
+    await waitFor(() => expect(codeRequests(spy)).toHaveLength(1));
+    expect(
+      JSON.parse(String(codeRequests(spy)[0]?.[1]?.body)),
+    ).toMatchObject({ proof: 'PAIRME2345' });
+  });
+
+  test('says how long a typed code works, from the Station’s own lifetime for it', () => {
+    openCard();
+    expect(
+      screen.getByText(
+        'Shown under the square code on your computer. It works for 5 minutes.',
+      ),
+    ).toBeTruthy();
+    expect(DEVICE_PAIRING_OFFER_TTL_MS).toBe(5 * 60_000);
+  });
+
+  test('shows no countdown for a typed code: it carries no expiry to count', async () => {
+    stationFetch(() => json({ accepts: true }));
+    openCard();
+    typeAddressAndCodeIn('Station address');
+    await screen.findByRole('button', { name: 'Connect to the Station' });
+    expect(screen.queryByText(/Code works for|more minutes/)).toBeNull();
+    expect(screen.queryByText(/Expires in/)).toBeNull();
+  });
+
+  test('a phone gets no Back or Paste: the screen around the form owns leaving', () => {
+    openCard();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Paste pairing code' })).toBeNull();
   });
 });
 

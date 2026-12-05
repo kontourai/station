@@ -1,6 +1,7 @@
 import {
   COLLABORATOR_MANAGEMENT_CHOICE,
   closestBasePreset,
+  DEVICE_ACCESS_LEVELS,
   describeDeviceAccountBinding,
   describeDeviceActivity,
   describeDeviceScope,
@@ -45,26 +46,12 @@ const ACCESS_OPTIONS: ReadonlyArray<{
   label: string;
   detail: string;
 }> = [
-  {
-    choice: 'read-only',
-    label: 'Read-only',
-    detail: 'Can view and stream state. Cannot change anything.',
-  },
-  {
-    choice: 'delegation',
-    label: 'Delegation',
-    detail: 'Can read and operate. No terminal.',
-  },
-  {
-    choice: 'standard',
-    label: 'Standard',
-    detail: 'Can read, operate, and open a terminal.',
-  },
+  { choice: 'read-only', ...DEVICE_ACCESS_LEVELS['read-only'] },
+  { choice: 'delegation', ...DEVICE_ACCESS_LEVELS.delegation },
+  { choice: 'standard', ...DEVICE_ACCESS_LEVELS.standard },
   {
     choice: COLLABORATOR_MANAGEMENT_CHOICE,
-    label: 'Participate in shared Projects',
-    detail:
-      'Lets this browser send replies and take actions its person’s Project role allows.',
+    ...DEVICE_ACCESS_LEVELS['collaborator-management'],
   },
 ];
 

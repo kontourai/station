@@ -59,6 +59,12 @@ export {
   connectionRouteKind,
   connectionRouteRemovable,
 } from './core/connectionRoutes';
+export type { DeviceAccessLevel } from './core/deviceAccessLevels';
+export {
+  accessLevelCannot,
+  DEVICE_ACCESS_LEVELS,
+  describeAccessLevel,
+} from './core/deviceAccessLevels';
 export {
   describeDeviceAccountBinding,
   describeDeviceActivity,
@@ -207,6 +213,7 @@ export {
 } from './react/DevicePairingPanel';
 export { HttpsPreferenceHint } from './react/HttpsPreferenceHint';
 export type {
+  PairedDeviceSummary,
   PairingCompletionDeps,
   PairingCompletionTarget,
 } from './react/pairingCompletion';

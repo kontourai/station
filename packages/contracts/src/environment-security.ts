@@ -26,11 +26,18 @@ export const PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH =
 export const PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH =
   '/.well-known/station/v1/pairing/exchange' as const;
 /**
- * Whether this Station accepts pairing requests from the page asking. A page
- * on another address cannot read a refusal from the gates (a browser hides a
+ * How long a pairing offer, and so the code shown with it, works. The Station
+ * enforces it and a device that asks a person to type the code says it, from
+ * this one value.
+ */
+export const DEVICE_PAIRING_OFFER_TTL_MS = 5 * 60_000;
+/**
+ * Whether this Station takes a pairing code from the page asking. A page on
+ * another address cannot read a refusal from the gates (a browser hides a
  * cross-origin 403), so this is the one route that answers any origin: a bare
- * `GET` with no credentials, readable cross-origin, saying only `accepts`
- * (and the Station's name when it does). It spends no code and starts nothing.
+ * `GET` with no credentials, readable cross-origin, saying only
+ * `{ accepts: boolean }`: no name, no list. It spends no code and starts
+ * nothing.
  */
 export const PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH =
   '/.well-known/station/v1/pairing/address-status' as const;

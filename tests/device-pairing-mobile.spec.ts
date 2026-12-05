@@ -225,7 +225,7 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
     .getByRole('button', { name: 'Enter a pairing code', exact: true })
     .click();
 
-  const deviceName = page.getByLabel('Device name');
+  const deviceName = page.getByLabel('Name this device');
   await expect(deviceName).toHaveValue(/^[^·]+ · (?:HeadlessChrome|Chrome)$/);
   await expect(page.getByRole('button', { name: 'Scan code' })).toHaveAttribute(
     'aria-pressed',
@@ -385,7 +385,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
     'the phone must reach this Station with no device session at all — see the note at the top of this test',
   ).toEqual([]);
   await openPhoneAccessRequest(phone);
-  await phone.getByLabel('Device name').fill('Phone E2E');
+  await phone.getByLabel('Name this device').fill('Phone E2E');
   const deniedPairingRequestResponse = phone.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith('/pairing/access-request'),
   );
@@ -406,7 +406,7 @@ test('pairs once, survives a phone browser restart, and revokes independently', 
   ).toEqual(phoneSessionCookiesBeforeRequest);
 
   await expectPhoneCanRequestAgain(phone);
-  await phone.getByLabel('Device name').fill('Phone E2E');
+  await phone.getByLabel('Name this device').fill('Phone E2E');
   const pairingRequestResponse = phone.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith('/pairing/access-request'),
   );

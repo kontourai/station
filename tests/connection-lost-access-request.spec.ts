@@ -399,7 +399,7 @@ async function requestAccessFromPanel(
   page: Page,
   deviceName: string,
 ): Promise<{ requestId: string }> {
-  const nameField = page.getByLabel('Device name');
+  const nameField = page.getByLabel('Name this device');
   await expect(nameField).toBeVisible({ timeout: 15_000 });
   await nameField.fill(deviceName);
   const response = page.waitForResponse((candidate) =>

@@ -10,6 +10,7 @@ import {
   pairingScopePresetString,
   type StationProfileCredentialRef,
 } from '@kontourai/station-contracts';
+import { DEVICE_PAIRING_OFFER_TTL_MS } from '@kontourai/station-contracts/environment-security';
 import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   parseStationRoutesResponse,
@@ -30,6 +31,7 @@ import {
   hasCameraApi,
 } from '../core/cameraSupport';
 import { isLoopbackUrl } from '../core/connectionProfile';
+import { DEVICE_ACCESS_LEVELS } from '../core/deviceAccessLevels';
 import { describeDeviceScope, deviceRevokeError } from '../core/deviceActivity';
 import {
   deriveDefaultDeviceName,
@@ -209,6 +211,21 @@ function CopyCommandButton({
   );
 }
 
+const TYPED_CODE_LENGTH = 10;
+
+/** What a person typed or pasted, as a code: upper case, no dash or spaces. */
+function normalizeTypedCode(input: string): string {
+  return input
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/gu, '')
+    .slice(0, TYPED_CODE_LENGTH);
+}
+
+/** A code as it is drawn: two groups of five, as the Station shows it. */
+function formatTypedCode(code: string): string {
+  return code.length > 5 ? `${code.slice(0, 5)}-${code.slice(5)}` : code;
+}
+
 /** A Station address is a URL: URL keyboard, no autocapitalize or autocorrect. */
 /** The inline button styles carry no disabled look; a disabled action must read as one. */
 const DISABLED_BTN_STYLE = { opacity: 0.45, cursor: 'not-allowed' } as const;
@@ -343,6 +360,7 @@ export function JoinDevicePairingPanel({
   openOwnAddressInSameTab = false,
   ownAddressNotSavedHere = false,
   onCameraUnavailable,
+  layout = 'dialog',
 }: {
   onPaired: (result: PairingResult) => void | Promise<void>;
   onCancel: () => void;
@@ -414,6 +432,12 @@ export function JoinDevicePairingPanel({
   ownAddressNotSavedHere?: boolean;
   /** A scan attempt found no camera: the dialog around this panel retitles itself. */
   onCameraUnavailable?: () => void;
+  /**
+   * `card`: the code form as the connect screen draws it inline in a page: the
+   * code first in cells, the address after it, one full-width Connect, and no
+   * back or paste controls. Only the typed-code form changes.
+   */
+  layout?: 'dialog' | 'card';
 }) {
   const currentRequestScope = useRef('');
   currentRequestScope.current = JSON.stringify([
@@ -446,9 +470,8 @@ export function JoinDevicePairingPanel({
     setMode((current) => (current === 'scan' ? 'manual' : current));
     onCameraUnavailable?.();
   }, [onCameraUnavailable]);
-  const [deviceName, setDeviceName] = useState(
-    hostAppName ? 'This device' : 'This browser',
-  );
+  // Until detection names this device, the neutral "This device".
+  const [deviceName, setDeviceName] = useState('This device');
   // Device detection is only allowed to own this value until the user begins
   // interacting with the field. Claim ownership on focus, before a browser's
   // multi-step fill/edit sequence starts: the async Client Hints promise can
@@ -528,6 +551,8 @@ export function JoinDevicePairingPanel({
   // An address the panel itself refused, shown on that field.
   const [addressError, setAddressError] = useState<string | null>(null);
   const addressErrorId = useId();
+  const codeHintId = useId();
+  const deviceNameHintId = useId();
   const manualEndpointRef = useRef<HTMLInputElement>(null);
   const manualCodeRef = useRef<HTMLInputElement>(null);
   // Code entry is the whole point of the manual form, so put the cursor in the
@@ -1261,18 +1286,14 @@ export function JoinDevicePairingPanel({
     );
   }
 
-  return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      {notice && (
-        <p role="status" style={{ margin: 0, fontSize: 13, lineHeight: 1.45 }}>
-          {notice}
-        </p>
-      )}
+  const deviceNameField = (
+    <div style={{ display: 'grid', gap: 6 }}>
       <label style={{ display: 'grid', gap: 6, fontSize: 12 }}>
-        Device name
+        Name this device
         <input
           value={deviceName}
           maxLength={64}
+          aria-describedby={deviceNameHintId}
           onFocus={() => {
             deviceNameOwnedByUserRef.current = true;
           }}
@@ -1283,6 +1304,68 @@ export function JoinDevicePairingPanel({
           style={inputStyle}
         />
       </label>
+      <small
+        id={deviceNameHintId}
+        style={{ color: 'var(--text-secondary, #999)' }}
+      >
+        Shown on the Station so you can tell your devices apart.
+      </small>
+    </div>
+  );
+  // The code the Station shows under its square code. On the card it leads, as
+  // the thing most people came to type, drawn in cells; in the dialog it
+  // follows the address as it always has.
+  const codeBlock = (
+    <>
+      {layout === 'card' && (
+        <span className="pairing-card-label" aria-hidden="true">
+          Or type the code
+        </span>
+      )}
+      <input
+        ref={manualCodeRef}
+        aria-label="Pairing code"
+        aria-describedby={codeHintId}
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellCheck={false}
+        autoComplete="one-time-code"
+        enterKeyHint="go"
+        placeholder="10-character code"
+        className={layout === 'card' ? 'pairing-code-cells' : undefined}
+        value={layout === 'card' ? formatTypedCode(manualCode) : manualCode}
+        onChange={(event) =>
+          setManualCode(
+            layout === 'card'
+              ? normalizeTypedCode(event.target.value)
+              : event.target.value,
+          )
+        }
+        style={layout === 'card' ? undefined : inputStyle}
+      />
+      <small id={codeHintId} style={{ color: 'var(--text-secondary, #999)' }}>
+        Shown under the square code on your computer. It works for{' '}
+        {Math.round(DEVICE_PAIRING_OFFER_TTL_MS / 60_000)} minutes.
+      </small>
+    </>
+  );
+  // The name is asked once the Station has said it takes this page (or is too
+  // old to be asked): not before an address is typed, while it is still being
+  // asked, or when it is refused or out of reach.
+  const showDeviceName =
+    addressCheck !== null &&
+    addressCheck !== 'checking' &&
+    (addressCheck.state === 'accepted' || addressCheck.state === 'unchecked');
+
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {notice && (
+        <p role="status" style={{ margin: 0, fontSize: 13, lineHeight: 1.45 }}>
+          {notice}
+        </p>
+      )}
+      {/* Typing a code puts the name after the address check, in the form. */}
+      {mode !== 'manual' && deviceNameField}
       {mode !== 'direct' && !cameraUnavailable && (
         <fieldset
           style={{ border: 0, display: 'grid', gap: 6, margin: 0, padding: 0 }}
@@ -1482,19 +1565,33 @@ export function JoinDevicePairingPanel({
               No camera here. Type the code instead.
             </p>
           )}
-          <button
-            type="button"
-            onClick={pastePairingPayload}
-            style={secondaryBtnStyle}
-          >
-            Paste pairing code
-          </button>
+          {layout === 'dialog' && (
+            <button
+              type="button"
+              onClick={pastePairingPayload}
+              style={secondaryBtnStyle}
+            >
+              Paste pairing code
+            </button>
+          )}
+          {layout === 'card' && codeBlock}
+          {layout === 'card' && (
+            <span className="pairing-card-label" aria-hidden="true">
+              Station address
+            </span>
+          )}
           <input
             ref={manualEndpointRef}
-            aria-label="Station server address"
+            aria-label={
+              layout === 'card' ? 'Station address' : 'Station server address'
+            }
             {...STATION_ADDRESS_INPUT_PROPS}
             enterKeyHint="next"
-            placeholder="https://station.example.ts.net"
+            placeholder={
+              layout === 'card'
+                ? 'Also shown under the square code'
+                : 'https://station.example.ts.net'
+            }
             value={manualEndpoint}
             aria-invalid={addressError ? true : undefined}
             aria-describedby={addressError ? addressErrorId : undefined}
@@ -1522,19 +1619,8 @@ export function JoinDevicePairingPanel({
             }
             onCheckAgain={() => setRecheck((count) => count + 1)}
           />
-          <input
-            ref={manualCodeRef}
-            aria-label="Pairing code"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            autoComplete="one-time-code"
-            enterKeyHint="go"
-            placeholder="10-character code"
-            value={manualCode}
-            onChange={(event) => setManualCode(event.target.value)}
-            style={inputStyle}
-          />
+          {layout === 'dialog' && codeBlock}
+          {showDeviceName && deviceNameField}
           {error && (
             <div className="pairing-error" role="alert">
               {error}
@@ -1545,18 +1631,26 @@ export function JoinDevicePairingPanel({
             <button
               type="submit"
               disabled={!manualReady}
+              className={layout === 'card' ? 'pairing-card-connect' : undefined}
               style={
                 manualReady
                   ? primaryBtnStyle
                   : { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
               }
             >
-              Connect
+              {layout === 'card' &&
+              addressCheck !== null &&
+              addressCheck !== 'checking' &&
+              addressCheck.state === 'accepted'
+                ? 'Connect to the Station'
+                : 'Connect'}
             </button>
           )}
-          <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
-            Back
-          </button>
+          {layout === 'dialog' && (
+            <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
+              Back
+            </button>
+          )}
         </form>
       )}
       {error && mode === 'scan' && (
@@ -1694,17 +1788,16 @@ const SCOPE_PRESET_COPY: Record<
   { label: string; description: string }
 > = {
   'full-device': {
-    label: 'Full device access',
-    description:
-      'Can run commands and use full access without approval prompts.',
+    label: DEVICE_ACCESS_LEVELS['full-device'].label,
+    description: DEVICE_ACCESS_LEVELS['full-device'].detail,
   },
   standard: {
-    label: 'Standard',
-    description: 'Can use chats, files, and the terminal.',
+    label: DEVICE_ACCESS_LEVELS.standard.label,
+    description: DEVICE_ACCESS_LEVELS.standard.detail,
   },
   'read-only': {
-    label: 'Read-only',
-    description: 'Can view conversations and activity. Cannot make changes.',
+    label: DEVICE_ACCESS_LEVELS['read-only'].label,
+    description: DEVICE_ACCESS_LEVELS['read-only'].detail,
   },
 };
 
