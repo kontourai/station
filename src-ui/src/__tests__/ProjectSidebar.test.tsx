@@ -10,9 +10,9 @@
  * `ProjectSidebarReturnFocus.test.tsx`'s mock shape).
  */
 import {
-  onlineManager,onlineManager, 
+  onlineManager,
   QueryClient,
-  QueryClientProvider
+  QueryClientProvider,
 } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -527,7 +527,9 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     projectsRead.errorUpdatedAt = 1;
     renderSidebar(<ProjectSidebar />);
     expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
-    expect(screen.getByRole('img', { name: "Couldn't load projects" })).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: "Couldn't load projects" }),
+    ).toBeTruthy();
   });
 
   test('the rail keeps its Retry for a failure Retry can fix', () => {
@@ -556,9 +558,9 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     resetState();
     projectsRead.confirmedEmpty = true;
     renderSidebar(<ProjectSidebar />);
-    expect(document.querySelector('.sidebar__body .empty')?.textContent).toContain(
-      'Nothing here yet',
-    );
+    expect(
+      document.querySelector('.sidebar__body .empty')?.textContent,
+    ).toContain('Nothing here yet');
   });
 
   test('a read that has not answered is not an empty row', () => {

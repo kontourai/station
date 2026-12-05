@@ -192,4 +192,42 @@ describe('AutoSelectModal', () => {
     fireEvent.keyDown(search, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(cancel);
   });
+
+  test('an empty source keeps its own message', () => {
+    installKeyboardViewport();
+    render(
+      <AutoSelectModal
+        isOpen
+        title="Open Conversation"
+        items={[]}
+        emptyMessage="No saved conversations"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('No saved conversations')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+  });
+
+  test('a search that matches nothing says so and clears back to the list', () => {
+    installKeyboardViewport();
+    render(
+      <AutoSelectModal
+        isOpen
+        title="Open Conversation"
+        items={[{ id: 'one', title: 'First session' }]}
+        emptyMessage="No saved conversations"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText('Search...'), {
+      target: { value: 'zzz' },
+    });
+    // Not the source's message: the source has items.
+    expect(screen.queryByText('No saved conversations')).toBeNull();
+    expect(screen.getByText('Nothing matches this search')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('First session')).toBeTruthy();
+  });
 });

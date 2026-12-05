@@ -31,6 +31,8 @@ let sessions: OrchestrationSessionSummary[] = [];
 // The person's own feed (#4799), at the SDK boundary.
 let personFeed: Notification[] = [];
 let personFeedPending = false;
+let personFeedFailed = false;
+const refetchPersonFeed = vi.fn();
 let hostScope = true;
 const markPersonRead = vi.fn(async () => 'read');
 
@@ -131,19 +133,27 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     }),
     acknowledgeAttentionItem: sdkMocks.acknowledgeAttentionItem,
     usePersonNotificationsQuery: () =>
-      personFeedPending
+      personFeedFailed
         ? {
             data: undefined,
-            isError: false,
+            isError: true,
             isSuccess: false,
-            refetch: vi.fn(),
+            isFetching: false,
+            refetch: refetchPersonFeed,
           }
-        : {
-            data: personFeed,
-            isError: false,
-            isSuccess: true,
-            refetch: vi.fn(),
-          },
+        : personFeedPending
+          ? {
+              data: undefined,
+              isError: false,
+              isSuccess: false,
+              refetch: vi.fn(),
+            }
+          : {
+              data: personFeed,
+              isError: false,
+              isSuccess: true,
+              refetch: vi.fn(),
+            },
     useMarkPersonNotificationReadMutation: () => ({
       mutateAsync: markPersonRead,
     }),
@@ -256,6 +266,8 @@ describe('NotificationsPage', () => {
     sessions = [];
     personFeed = [];
     personFeedPending = false;
+    personFeedFailed = false;
+    refetchPersonFeed.mockClear();
     hostScope = true;
     markPersonRead.mockClear();
     clearActivity.mockReset();
@@ -750,6 +762,22 @@ describe('NotificationsPage', () => {
     expect(navigate).toHaveBeenCalledWith('/settings', {
       view: 'notifications',
     });
+  });
+
+  test('a failed For you feed says it could not load mentions, with the one Retry', () => {
+    personFeedFailed = true;
+
+    renderPage();
+
+    const forYou = screen
+      .getByRole('heading', { name: 'For you' })
+      .closest('section');
+    expect(forYou?.textContent).toContain("Couldn't load mentions");
+    expect(forYou?.textContent).not.toContain('could not be loaded');
+    fireEvent.click(
+      within(forYou as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+    expect(refetchPersonFeed).toHaveBeenCalledOnce();
   });
 
   test('reports notification loading failures and retries both sources', () => {
