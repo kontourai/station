@@ -173,10 +173,6 @@
       "count": 1,
       "reason": "The Form / Raw JSON toggle becomes full-width equal halves; desktop keeps the compact pill."
     },
-    "src-ui/src/views/KnowledgeConnectionView.css": {
-      "count": 1,
-      "reason": "Field and action widths for this page's two fixed cards; the 44px floors themselves already come from the editor primitive."
-    },
     "src-ui/src/views/MonitoringWidgets.css": {
       "count": 1,
       "reason": "The monitoring dashboard's own vertical budget \u2014 an agents-list cap, a log-feed floor, a metrics cap \u2014 so the feed stays the dominant scroll region on a phone. Nothing above this page knows those proportions."

@@ -138,7 +138,7 @@ export function KnowledgeConnectionView() {
 
   return (
     <>
-      <div className="knowledge-page page-columns">
+      <div className="knowledge-status page-columns">
         <div className="page-columns__main">
           {loading ? (
             <Skeleton variant="block" />
@@ -161,10 +161,10 @@ export function KnowledgeConnectionView() {
             />
           ) : (
             <PageSection
-              className="knowledge-page__status"
+              className="knowledge-status__status"
               headingAs="h2"
               title={
-                <span className="knowledge-page__title">
+                <span className="knowledge-status__title">
                   Agents can search your files
                   <StatusChip tone={searchOn ? 'positive' : 'neutral'}>
                     {searchOn ? 'On' : 'Off'}
@@ -182,14 +182,14 @@ export function KnowledgeConnectionView() {
                 </Button>
               }
             >
-              <dl className="page-facts knowledge-page__facts">
+              <dl className="page-facts knowledge-status__facts">
                 <dt>Search model</dt>
                 <dd>
                   {searchModel ? (
                     <>
                       {searchModel}
                       {embeddingProvider && (
-                        <span className="knowledge-page__quiet">
+                        <span className="knowledge-status__quiet">
                           {' · '}
                           {modelProviderDisplayLabel(embeddingProvider.type)}
                         </span>
@@ -203,7 +203,7 @@ export function KnowledgeConnectionView() {
                 <dd>
                   {`${(stats?.totalChunks ?? 0).toLocaleString()} ${stats?.totalChunks === 1 ? 'piece' : 'pieces'}`}
                   {stats?.indexedProjectCount !== undefined && (
-                    <span className="knowledge-page__quiet">
+                    <span className="knowledge-status__quiet">
                       {' · from '}
                       {plural(stats.indexedProjectCount, 'project')}
                     </span>
@@ -215,7 +215,7 @@ export function KnowledgeConnectionView() {
                     <>
                       {relativeTimeAgoFromIso(stats.lastIndexedAt)}
                       {stats.lastIndexedProjectName && (
-                        <span className="knowledge-page__quiet">
+                        <span className="knowledge-status__quiet">
                           {' · '}
                           {stats.lastIndexedProjectName}
                         </span>
@@ -237,19 +237,19 @@ export function KnowledgeConnectionView() {
                 description="Files and rules each project chooses · set in each project"
               >
                 {projects.length > 0 ? (
-                  <ul className="knowledge-page__projects">
+                  <ul className="knowledge-status__projects">
                     {projects.map((project) => (
                       <li key={project.slug}>
                         <InlineLink
                           to={projectKnowledgePath(project.slug)}
-                          className="knowledge-page__link"
+                          className="knowledge-status__link"
                         >
                           {project.name}
                         </InlineLink>
                       </li>
                     ))}
                     {hiddenProjectCount > 0 && (
-                      <li className="knowledge-page__quiet">
+                      <li className="knowledge-status__quiet">
                         {`${hiddenProjectCount} more`}
                       </li>
                     )}
@@ -263,7 +263,7 @@ export function KnowledgeConnectionView() {
                 control={
                   <InlineLink
                     to={YOUR_KNOWLEDGE_PATH}
-                    className="knowledge-page__link"
+                    className="knowledge-status__link"
                   >
                     Open in Settings
                   </InlineLink>
@@ -279,7 +279,7 @@ export function KnowledgeConnectionView() {
               controls={advancedId}
             >
               Advanced
-              <span className="knowledge-page__quiet">
+              <span className="knowledge-status__quiet">
                 {' · where the index is stored'}
                 {vectorDb || status?.vectorDb
                   ? ` (${vectorDb?.name ?? status?.vectorDb?.name})`
@@ -395,10 +395,9 @@ export function KnowledgeConnectionView() {
         </div>
         <aside className="page-columns__aside">
           <PageSection title="If search is off" headingAs="h2">
-            <p className="knowledge-page__quiet-block">
-              Agents still work, they just can't look things up. Turning it on
-              needs one model that makes search embeddings, such as one from
-              Ollama or OpenAI.
+            <p className="knowledge-status__quiet-block">
+              Agents still work but cannot look things up. Turning it on needs a
+              model that makes embeddings, such as Ollama or OpenAI.
             </p>
           </PageSection>
         </aside>

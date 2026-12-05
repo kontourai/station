@@ -2,30 +2,30 @@
 /* The page frame, columns, facts, groups and rows are the shared ones
    (page-layout.css, PageGroup, PageRow); only what none of them draw is here. */
 
-.knowledge-page__title {
+.knowledge-status__title {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
 }
 
-.knowledge-page__facts {
+.knowledge-status__facts {
   margin-block-start: var(--k-space-3);
 }
 
 /* A link in a row reads at the row's own size, and is a 44px target. */
-.knowledge-page__link {
+.knowledge-status__link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   font-size: var(--k-text-sm);
 }
 
-.knowledge-page__quiet {
+.knowledge-status__quiet {
   color: var(--k-text-muted);
 }
 
-.knowledge-page__quiet-block {
+.knowledge-status__quiet-block {
   margin: 0;
   color: var(--k-text-muted);
   line-height: 1.5;
@@ -33,7 +33,7 @@
 
 /* Each project's name is a link to that project's knowledge, one after the
    other and wrapping. */
-.knowledge-page__projects {
+.knowledge-status__projects {
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-4);
