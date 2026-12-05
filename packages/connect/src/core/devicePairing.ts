@@ -216,6 +216,17 @@ export function decodeDevicePairingPayload(
   }
 }
 
+/**
+ * The origin of the page this code runs in, or undefined outside a browser
+ * page. Read through `globalThis` because this module also type-checks under
+ * a Node `lib`, where `window` is not a name.
+ */
+function pageOrigin(): string | undefined {
+  const origin = (globalThis as { location?: { origin?: unknown } }).location
+    ?.origin;
+  return typeof origin === 'string' ? origin : undefined;
+}
+
 /** Long enough for a slow tailnet hop, short enough to retry within the offer. */
 const PAIRING_REQUEST_TIMEOUT_MS = 20_000;
 
@@ -255,7 +266,7 @@ export async function checkPairingAddress(
   } catch {
     return { state: 'unreachable' };
   }
-  if (typeof window !== 'undefined' && url.origin === window.location.origin)
+  if (url.origin === pageOrigin())
     return { state: 'accepted' };
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ADDRESS_CHECK_TIMEOUT_MS);
@@ -474,14 +485,13 @@ export function accessRequestNeedsOwnAddress(
   endpoint: string,
   packagedApp = false,
 ): boolean {
-  if (packagedApp || typeof window === 'undefined') return false;
+  const page = pageOrigin();
+  if (packagedApp || page === undefined) return false;
   try {
     const target = new URL(endpoint).origin;
     return (
-      target !== window.location.origin &&
-      !(STATION_NATIVE_SHELL_ORIGINS as readonly string[]).includes(
-        window.location.origin,
-      )
+      target !== page &&
+      !(STATION_NATIVE_SHELL_ORIGINS as readonly string[]).includes(page)
     );
   } catch {
     return false;

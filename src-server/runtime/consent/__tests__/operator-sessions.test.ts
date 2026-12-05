@@ -3289,11 +3289,11 @@ describe('allowed addresses (first-release 2.5)', () => {
       const h = await build({ allowedAddresses: addresses });
       const ask = async (fetchSite: string) =>
         (
-          await (
+          (await (
             await h.api.request(PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH, {
               headers: { origin: NEW_APP, 'sec-fetch-site': fetchSite },
             })
-          ).json()
+          ).json()) as { accepts: boolean }
         ).accepts;
       const accessRequest = async (fetchSite: string) =>
         (
