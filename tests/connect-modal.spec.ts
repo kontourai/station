@@ -241,6 +241,24 @@ async function receiverFixture(
       // connections the test declares).
       return route.fulfill({ json: { success: true, data: [] } });
     }
+    if (
+      request.method() === 'GET' &&
+      /^\/acp\/registry\/[^/]+\/install-terminal$/.test(path)
+    ) {
+      // Home reads each engine's installer to decide what its card offers. The
+      // installer belongs to the Station operator; this receiver is a paired
+      // Device, not the operator in person, so the route refuses it exactly
+      // as `engine-setup-actions.ts` does, and the card reads that as "not
+      // yours to install".
+      return route.fulfill({
+        status: 403,
+        json: {
+          success: false,
+          code: 'operator_only',
+          error: 'Complete this step from the Station operator’s device.',
+        },
+      });
+    }
     if (request.method() === 'GET' && path === '/api/setup-imports/sources') {
       // Home asks which setup imports this Station can offer. The receiver has
       // no Codex prompts folder, so the one source is there but unavailable,
