@@ -111,6 +111,7 @@ names what the module owns. Read the module before depending on it.
 - `/work-reference`: correlation-only identities for work owned elsewhere.
 - `/work-item-provider`: the provider-neutral work-item listing seam.
 - `/work-claims`: a Session's work claim as Station's routes answer it (information, not a lock), its parser and labels.
+- `/milestone-feed`: the milestone feed's wire shapes (ids and times only), kinds, limits and parsers.
 - `/pull-request-provider`: provider-neutral pull request capabilities and merge methods.
 - `/conversation-pull-request-links`: pull requests linked to a conversation and how each link was found.
 - `/pull-request-feedback`: pull request agent feedback: switches, the forge observation, status and delivery history.
