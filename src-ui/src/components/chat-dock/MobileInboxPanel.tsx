@@ -254,6 +254,10 @@ function MobileInboxPanelImpl({
       const previous = returnFocusRef.current;
       returnFocusRef.current = [];
       const panel = panelRef.current;
+      const committedTrigger = triggerRef.current;
+      if (committedTrigger && panel?.contains(document.activeElement)) {
+        applyReturnFocus([committedTrigger], panel);
+      }
       const frame = requestAnimationFrame(() => {
         const trigger = triggerRef.current;
         // Closing Inbox also removes its portalled menu trigger. Its own focus

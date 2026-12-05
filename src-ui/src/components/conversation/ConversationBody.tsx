@@ -2278,6 +2278,7 @@ function LiveConversationBody({
           <LazyBoundary
             load={loadChatMessageList}
             pending={CHAT_MESSAGE_LIST_PENDING}
+            shareAcrossMounts
             componentProps={{
               activeSession: renderedSession,
               recordAgents: agents,
