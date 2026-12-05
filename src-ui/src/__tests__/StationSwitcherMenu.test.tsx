@@ -621,6 +621,31 @@ describe('Copy diagnostics', () => {
   });
 });
 
+test('a failed Station’s Retry is the one inside the menu surface, not any Retry on the page', () => {
+  // `tests/connect-retry.spec.ts` scopes its Retry to this surface, because
+  // another pane's "Unable to load" Retry shares the page with the menu.
+  const decoy = document.createElement('button');
+  decoy.textContent = 'Retry';
+  document.body.append(decoy);
+  unregister.push(() => decoy.remove());
+  const onRetry = vi.fn();
+  openMenu([station, laptop], {
+    activeStatus: 'error',
+    activeStatusLabel: "Can't connect",
+    onRetry,
+  });
+  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
+  const surface = document.querySelector<HTMLElement>(
+    '.app-toolbar__station-switcher',
+  );
+  expect(surface).not.toBeNull();
+  const retry = within(surface as HTMLElement).getByRole('button', {
+    name: 'Retry',
+  });
+  fireEvent.click(retry);
+  expect(onRetry).toHaveBeenCalledOnce();
+});
+
 describe('Station notices', () => {
   const present = (id: string) =>
     bannerStore.present({
