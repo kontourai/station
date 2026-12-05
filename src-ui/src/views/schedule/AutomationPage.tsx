@@ -54,7 +54,10 @@ export function AutomationPage({ name }: { name: string }) {
   );
 
   if (isLoading) return <SkeletonBlock count={4} label="Loading automation" />;
-  if (isError)
+  // A read that fails while the automation is already held keeps showing it:
+  // a check after a delete or a run reads the list again, and that failing
+  // must not take the page, and the answer on it, away.
+  if (isError && !job)
     return (
       <ErrorState
         title="Station couldn't read this automation"

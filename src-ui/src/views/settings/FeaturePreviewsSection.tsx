@@ -109,7 +109,7 @@ export function FeaturePreviewsSection() {
             withIcon={false}
             label="Loading feature previews"
           />
-        ) : previews.error ? (
+        ) : previews.error && (previews.data ?? []).length === 0 ? (
           <ErrorState
             title="Could not load feature previews"
             description="Station could not determine which previews this instance currently offers."

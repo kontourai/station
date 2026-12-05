@@ -130,6 +130,24 @@ describe('FeaturePreviewsSection', () => {
     expect(screen.getByText('Coordinator working picture')).toBeTruthy();
   });
 
+  test('a failed re-read keeps the rows already held, so a check cannot take the switches away', () => {
+    state.query.error = new Error('read failed');
+    state.query.data = [
+      {
+        id: 'fleet-consumer-probes',
+        label: 'Fleet consumer probes',
+        description: 'Consumes a real branch.',
+        enabled: true,
+      },
+    ];
+    render(<FeaturePreviewsSection />);
+    expect(
+      screen.getByRole('switch', { name: 'Enable Fleet consumer probes' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Could not load feature previews')).toBeNull();
+    state.query.error = null;
+  });
+
   describe('a save whose answer never came (IS-07)', () => {
     const memberPasskeys = (enabled: boolean) => ({
       id: 'member-passkeys',

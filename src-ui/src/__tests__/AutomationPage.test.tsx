@@ -1549,6 +1549,26 @@ describe('Delete', () => {
   });
 });
 
+describe('a read that fails while the automation is held', () => {
+  test('keeps the page and what it shows, and says nothing is unreadable', () => {
+    state.jobsError = true;
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText('What it does')).toBeTruthy();
+    expect(
+      screen.queryByText("Station couldn't read this automation"),
+    ).toBeNull();
+  });
+
+  test('is the page-level error only when the automation was never read', () => {
+    state.jobsError = true;
+    state.jobs = [];
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText("Station couldn't read this automation"),
+    ).toBeTruthy();
+  });
+});
+
 describe('Run now', () => {
   test('a run that started and ended in failure reads Ran · didn’t work with its run, and offers no retry', async () => {
     render(<AutomationPage name="digest" />);
