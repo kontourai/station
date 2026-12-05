@@ -31,6 +31,7 @@ import {
   useUnregisteredACPConnections,
 } from '../../hooks/useACPConnections';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
@@ -50,6 +51,7 @@ import {
   ENGINE_GROUP_ORDER,
   type EngineGroupId,
   type EngineRowModel,
+  nothingCanStartWords,
   type RunsThrough,
   rowsInGroup,
 } from './engine-rows';
@@ -335,6 +337,7 @@ export function EnginesPage() {
   const { data: unregistered = [] } = useUnregisteredACPConnections();
   const managedStateFor = useManagedEngineStateFor();
   const defaultEngineId = useNewChatDefaultEngineId();
+  const hostName = useDevicePresentation()?.hostName;
   const add = useConnectAndMaterializeEngineMutation();
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
@@ -380,7 +383,7 @@ export function EnginesPage() {
       },
       onError: (error) =>
         setAddError(
-          `${entry?.name ?? row.name} couldn't be added. ${describeEngineSetupFailure(error)}`,
+          `${entry?.name ?? row.name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
         ),
       onSettled: () => setAddingId(null),
     });
@@ -447,9 +450,10 @@ export function EnginesPage() {
                     everyOff ? 'Every engine is off' : 'Nothing can run yet'
                   }
                   description={
-                    everyOff
-                      ? "Turn an engine on, or add a provider so Station's own engine can run."
-                      : "Sign in to an engine, or add a provider so Station's own engine can run."
+                    nothingCanStartWords({
+                      everyEngineOff: everyOff,
+                      providersAdded: (providers.data?.length ?? 0) > 0,
+                    }).sentence
                   }
                 />
               ) : (

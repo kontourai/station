@@ -8,11 +8,16 @@
  * so nine engines no longer read READY because their program was found.
  */
 
+import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
-import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import type {
+  AgentConnectionView,
+  ConnectionConfig,
+} from '@kontourai/station-contracts/tool';
 import { deriveFeatures } from '../../components/acp-connections/EngineCapabilitySummary';
 import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
+import { selectChatReadyAgents } from '../../components/agent-selection-policy';
 import { engineSignInVerified } from '../../components/home/found-engines';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
@@ -141,12 +146,42 @@ function featureCount(connection: AgentConnectionView) {
 function stationProviders(providers: readonly ProviderConnection[]) {
   const ready: string[] = [];
   const failing: string[] = [];
+  const unchecked: string[] = [];
   for (const provider of providers) {
     const health = deriveConnectionHealth(modelHealthInput(provider));
     if (health.verdict === 'ready') ready.push(provider.name);
     else if (health.needsAttention) failing.push(provider.name);
+    else unchecked.push(provider.name);
   }
-  return { ready, failing };
+  return { ready, failing, unchecked };
+}
+
+/**
+ * What to do when nothing can start a chat: the engines' own way forward, then
+ * Station's own engine. Once a provider is added the engine is waiting on its
+ * check, not on one more provider, so the sentence says that and the link goes
+ * to Providers.
+ */
+export function nothingCanStartWords({
+  everyEngineOff,
+  providersAdded,
+}: {
+  everyEngineOff: boolean;
+  providersAdded: boolean;
+}): { sentence: string; providerLink: { label: string; to: string } } {
+  const first = everyEngineOff ? 'Turn an engine on' : 'Sign in to an engine';
+  return providersAdded
+    ? {
+        sentence: `${first}. Station's own engine runs once a provider passes its check.`,
+        providerLink: { label: 'Open Providers', to: '/customize/providers' },
+      }
+    : {
+        sentence: `${first}, or add a provider so Station's own engine can run.`,
+        providerLink: {
+          label: 'Add a provider',
+          to: '/customize/providers/new',
+        },
+      };
 }
 
 function lastTried(connection: AgentConnectionView): string | undefined {
@@ -192,7 +227,7 @@ function savedEngineRow(
     };
 
   if (builtIn) {
-    const { ready, failing } = stationProviders(providers);
+    const { ready, failing, unchecked } = stationProviders(providers);
     if (health.verdict === 'ready' && ready.length > 0)
       return {
         ...base,
@@ -225,9 +260,11 @@ function savedEngineRow(
       reason:
         failing.length > 0
           ? `${joinNames(failing)} ${failing.length === 1 ? 'failed its last check' : 'failed their last checks'}.`
-          : "Add a provider so Station's own engine can run.",
+          : unchecked.length > 0
+            ? `${joinNames(unchecked)} ${unchecked.length === 1 ? "hasn't" : "haven't"} passed a check yet.`
+            : "Add a provider so Station's own engine can run.",
       attention:
-        failing.length > 0
+        failing.length > 0 || unchecked.length > 0
           ? {
               retry: null,
               fix: { label: 'Open Providers', to: '/customize/providers' },
@@ -295,6 +332,45 @@ export function describeEngine(
     policyDisallowed,
   });
   return savedEngineRow(connection, health, providers, policyDisallowed);
+}
+
+/**
+ * Whether Station's own engine can run now: its Agent can start a chat and,
+ * once the engine has a connection, the rule the Engines list places it by
+ * (its own health is ready and at least one provider passed its check). The
+ * Customize card, its ready banner and the list all read this one answer, so
+ * they never disagree about it.
+ */
+export function stationEngineCanRun({
+  engines,
+  providers,
+  agents,
+  managedStateFor,
+}: {
+  engines: readonly AgentConnectionView[];
+  providers: readonly ProviderConnection[];
+  agents: Parameters<typeof selectChatReadyAgents>[0]['agents'];
+  managedStateFor: (
+    connection: AgentConnectionView,
+  ) => { disallowed?: boolean } | null | undefined;
+}): boolean {
+  const station = engines.find(
+    (engine) => connectionEngineId(engine) === 'station',
+  );
+  const agentReady =
+    selectChatReadyAgents({
+      agents: agents.filter((agent) => agent.slug === STATION_AGENT_ID),
+      agentConnections: [...engines] as ConnectionConfig[],
+    }).length > 0;
+  return (
+    agentReady &&
+    (station === undefined ||
+      describeEngine(
+        station,
+        providers,
+        managedStateFor(station)?.disallowed === true,
+      ).group === 'running')
+  );
 }
 
 /**

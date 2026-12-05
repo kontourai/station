@@ -6,7 +6,6 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { PageBackLink } from '../components/PageBackLink';
 import { PageCreateAction } from '../components/PageCreateAction';
 import {
   PageEyebrowTrail,
@@ -93,7 +92,7 @@ export function CustomizeSectionFrame({
   sectionId: ConnectionSectionId;
   children: ReactNode;
   creating?: boolean;
-  /** One item's page under the list, which shows the link back to the list. */
+  /** One item's page under the list, which names the list in the eyebrow. */
   detail?: boolean;
   /** Where the add action sits on a phone: floating, or inline above the page. */
   phoneAdd?: 'floating' | 'inline';
@@ -153,32 +152,27 @@ function CustomizeSectionFrameInner({
     title: published
       ? published.title
       : creating
-        ? 'Add engine'
+        ? 'Add an engine'
         : section.title,
     subtitle: published
       ? published.subtitle
-      : creating || detail
-        ? undefined
-        : section.subtitle,
+      : creating
+        ? 'An engine is the app that runs your agent. Station starts it and shows its work here.'
+        : detail
+          ? undefined
+          : section.subtitle,
   });
   const add = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (sectionId === 'knowledge') return navigate('/settings?view=knowledge');
     mobileReturnFocus?.captureExternalReturnFocus(event.currentTarget);
     navigate(`${section.path}/new`);
   };
-  if (creating || detail)
-    return (
-      <div className="customize-section-frame">
-        <PageBackLink to={section.path} label={section.title} />
-        <PageHeaderScope>{children}</PageHeaderScope>
-      </div>
-    );
   return (
     <DetailHeaderContext.Provider value={setPublished}>
       <div className="pane-host customize-section-frame">
         {/* The same shared primary scale as every other page action on
           desktop; on a phone it floats instead of taking a row. */}
-        {!published && (
+        {!published && !creating && !detail && (
           <PageCreateAction
             label={section.addLabel}
             onClick={add}

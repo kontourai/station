@@ -446,7 +446,8 @@ destination after an action disappears.
 Write a row with [`ActionRow`](../../src-ui/src/components/ActionRow.tsx). It
 takes a `primary` action, a `secondary` action and `overflow` items, so there
 is no slot for a third labelled button. `overflowLabel` names the `⋯` trigger
-and its menu. An overflow item marked `tone: 'danger'` is painted as
+and its menu. A page's own steps (Add provider, Add engine) pass `primaryFirst`, which
+puts the primary action before the secondary one. An overflow item marked `tone: 'danger'` is painted as
 destructive and moved last, behind a separator. An item with `checked` is a
 toggle row (`menuitemcheckbox`); adding `exclusive` makes it one of a set
 (`menuitemradio`), such as a merge method. `separatorBefore` draws a separator

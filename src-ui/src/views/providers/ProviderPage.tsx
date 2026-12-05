@@ -29,8 +29,8 @@ import {
   modelHealthInput,
 } from '../connections-hub/connection-health';
 import { connectionProblem } from '../connections-hub/connection-problems';
+import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import type { ProviderConnection } from '../provider-settings/types';
-import { ProviderHeading } from './ProviderHeading';
 import { ProviderKeyFix } from './ProviderKeyFix';
 import { ProviderUsage } from './ProviderUsage';
 import {
@@ -101,7 +101,7 @@ function TechnicalDetail({
     check.reason ? `The provider said: ${check.reason}` : null,
   ].filter((line): line is string => line !== null);
   return (
-    <div className="provider-page__technical">
+    <div className="page-disclosure provider-page__technical">
       <DisclosureToggle
         expanded={open}
         onToggle={() => setOpen((value) => !value)}
@@ -232,7 +232,7 @@ function ProviderConnectionFacts({
       : undefined;
   return (
     <PageSection title="Connection" headingAs="h2">
-      <dl className="provider-page__facts">
+      <dl className="page-facts">
         <dt>Service</dt>
         <dd>{modelProviderDisplayLabel(provider.type)}</dd>
         {address && (
@@ -361,7 +361,7 @@ export function ProviderPage({
   const detail = useMemo(
     () => ({
       title: (
-        <ProviderHeading
+        <CustomizeDetailTitle
           icon={
             <BrandIcon
               name={name}
@@ -371,7 +371,7 @@ export function ProviderPage({
             />
           }
           name={name}
-          pill={<StatusChip tone={tone}>{health.label}</StatusChip>}
+          status={<StatusChip tone={tone}>{health.label}</StatusChip>}
           tag={tag && <Tag>{tag}</Tag>}
         />
       ),
@@ -402,8 +402,8 @@ export function ProviderPage({
           overflowLabel="More provider actions"
         />
       </PageFrameActions>
-      <div className="provider-page__columns">
-        <div className="provider-page__main">
+      <div className="page-columns">
+        <div className="page-columns__main">
           {!attention && kept && (
             <PageCallout
               calloutId={`provider-key-kept-${provider.id}`}
@@ -462,7 +462,7 @@ export function ProviderPage({
             check.status !== 'not-checked' && (
               <TechnicalDetail check={check} address={address} />
             )}
-          <div className="provider-page__advanced">
+          <div className="page-disclosure">
             <DisclosureToggle
               expanded={advancedOpen}
               onToggle={() => setAdvancedOpen((value) => !value)}
@@ -473,7 +473,7 @@ export function ProviderPage({
             {advancedOpen && <div id={advancedId}>{advanced}</div>}
           </div>
         </div>
-        <aside className="provider-page__aside">
+        <aside className="page-columns__aside">
           {kind === 'local' ? (
             <LocalModels provider={provider} agents={agents} />
           ) : (

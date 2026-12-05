@@ -1,4 +1,3 @@
-import { STATION_AGENT_ID } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   useAgentsQuery,
@@ -8,7 +7,6 @@ import {
   useModelConnectionsQuery,
   useSkillsQuery,
 } from '@kontourai/station-sdk';
-import { selectChatReadyAgents } from '../../components/agent-selection-policy';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { joinNames } from '../../utils/joinNames';
@@ -17,6 +15,8 @@ import {
   engineHealthInput,
 } from '../connections-hub/connection-health';
 import { addedEngines, everyAddedEngineOff } from '../engines/added-engines';
+import { stationEngineCanRun } from '../engines/engine-rows';
+import type { ProviderConnection } from '../provider-settings/types';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -63,23 +63,22 @@ function useEngineStates(): {
   stationReady: boolean;
 } | null {
   const { data } = useEngineConnectionsQuery();
+  const providers = useModelConnectionsQuery();
   const agents = useAgents();
   const managedStateFor = useManagedEngineStateFor();
   if (!data) return null;
-  // Station's own engine, by the same decision the ready banner makes: an
-  // Agent that can start a chat now.
-  const station = agents.filter((agent) => agent.slug === STATION_AGENT_ID);
   const states = {
     signedIn: [] as string[],
     ready: [] as string[],
     notChecked: [] as string[],
     off: [] as string[],
     added: 0,
-    stationReady:
-      selectChatReadyAgents({
-        agents: station,
-        agentConnections: data as ConnectionConfig[],
-      }).length > 0,
+    stationReady: stationEngineCanRun({
+      engines: data,
+      providers: (providers.data ?? []) as ProviderConnection[],
+      agents,
+      managedStateFor,
+    }),
   };
   // Station's own engine is counted by `stationReady`, not as one the person
   // added or turned off.

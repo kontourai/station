@@ -38,6 +38,15 @@ const state: {
   accountsError: false,
 };
 
+const device = vi.hoisted(() => ({
+  presentation: undefined as
+    | { deviceClass: 'host' | 'paired'; hostName: string }
+    | undefined,
+}));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => device.presentation,
+}));
+
 const applyMutate = vi.fn();
 const policyMutate = vi.fn();
 
@@ -125,6 +134,7 @@ const weekly = {
 };
 
 beforeEach(() => {
+  device.presentation = { deviceClass: 'host', hostName: 'Studio Mac' };
   applyMutate.mockReset();
   policyMutate.mockReset();
   state.accounts = [
@@ -183,6 +193,18 @@ describe('a subscription provider’s page', () => {
     expect(personal.getByText('90% left')).toBeTruthy();
     // The other account is read on its own and keeps its two.
     expect(within(account('Work')).getAllByRole('meter')).toHaveLength(2);
+  });
+
+  test("Details names the computer the sign-in is on, as the engine's page does", () => {
+    render(<SubscriptionPage engineId="claude" />);
+    expect(screen.getByText(/, on Studio Mac$/)).toBeTruthy();
+  });
+
+  test('without a name, a paired device does not call the host "this computer"', () => {
+    device.presentation = { deviceClass: 'paired', hostName: '' };
+    render(<SubscriptionPage engineId="claude" />);
+    expect(screen.getByText(/, on the computer Station runs on$/)).toBeTruthy();
+    expect(screen.queryByText(/on this computer/)).toBeNull();
   });
 
   test('Add account is a button in the header, like Retry check on a key provider', () => {

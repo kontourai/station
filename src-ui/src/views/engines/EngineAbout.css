@@ -1,14 +1,11 @@
-.engine-about {
-  padding: var(--k-space-4);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-}
-.engine-about > summary {
+/* About sits in a PageSection with no title: its toggle is the heading, at
+   the size of the other sections' titles. A phone shows the whole line. */
+.engine-about__title .disclosure-toggle {
   min-block-size: var(--touch-target-min, 0px);
-  align-content: center;
-  cursor: pointer;
-  font-weight: var(--st-w-strong);
+  font: inherit;
+}
+.engine-about__title .disclosure-toggle__label {
+  white-space: normal;
 }
 
 /* The checklist: whole phrases, three to a row on a wide card, one on a phone. */

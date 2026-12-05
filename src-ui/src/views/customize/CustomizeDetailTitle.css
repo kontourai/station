@@ -1,12 +1,12 @@
 /* The page title: the mark, the name, then its state and tag on the same line. */
-.provider-heading {
+.customize-detail-title {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2) var(--k-space-3);
 }
 
-.provider-heading__tile {
+.customize-detail-title__tile {
   display: inline-flex;
   align-items: center;
   justify-content: center;

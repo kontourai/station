@@ -10,7 +10,7 @@ import {
   useEngineSignInMutation,
   useEngineSignInQuery,
 } from '@kontourai/station-sdk/engine-sign-in';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
@@ -19,7 +19,9 @@ import { openExternalLink } from '../../platform/openExternalLink';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
-import { hostActionCopy } from '../host-action/host-action-copy';
+import { hostActionCopy, hostLabel } from '../host-action/host-action-copy';
+import { PageSection } from '../PageSection';
+import { StatusPill } from '../StatusPill';
 import { SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
 import './EngineSignInPanel.css';
@@ -28,6 +30,16 @@ const STATE_LABEL: Record<EngineSignInView['status']['state'], string> = {
   authenticated: 'Signed in',
   unauthenticated: 'Not signed in',
   unknown: 'Not checked',
+};
+
+/** The pill's tone: green only for a sign-in that is there; the rest is neither good nor bad. */
+const STATE_TONE: Record<
+  EngineSignInView['status']['state'],
+  'positive' | 'neutral'
+> = {
+  authenticated: 'positive',
+  unauthenticated: 'neutral',
+  unknown: 'neutral',
 };
 
 /**
@@ -246,10 +258,17 @@ export function EngineSignInPanel({
   onSignedIn,
   engineOn = true,
   repairedByPage = false,
+  variant = 'card',
 }: {
   connectionId: string;
   /** After a sign-in finishes, e.g. to check the engine again. */
   onSignedIn?: () => void;
+  /**
+   * `card` is the panel's own bordered card (Home's first run, a setup
+   * result). `section` is a page's own titled section: no border, padding or
+   * margin of its own, with the state as a pill in the section's header.
+   */
+  variant?: 'card' | 'section';
   /**
    * False for an engine that is turned off. A check runs the engine's
    * program, so nothing here runs it on its own then (not on open, not for an
@@ -273,6 +292,7 @@ export function EngineSignInPanel({
       onSignedIn={onSignedIn}
       engineOn={engineOn}
       repairedByPage={repairedByPage}
+      variant={variant}
     />
   );
 }
@@ -283,12 +303,14 @@ function ScopedEngineSignInPanel({
   onSignedIn,
   engineOn,
   repairedByPage,
+  variant,
 }: {
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onSignedIn?: () => void;
   engineOn: boolean;
   repairedByPage: boolean;
+  variant: 'card' | 'section';
 }) {
   const presentation = useDevicePresentation();
   const { navigate } = useNavigationActions();
@@ -297,10 +319,13 @@ function ScopedEngineSignInPanel({
   // Starting a sign-in or saving a key needs the engine on and the device
   // allowed; a device that is not allowed still gets its own explanation.
   const canStart = signInAllowed && engineOn;
+  // An engine that is off keeps the one read of an earlier attempt and never
+  // polls it; "Check again" is how a person asks for its status then.
   const attempt = useEngineSignInAttemptQuery(
     connectionId,
     scope,
     signInAllowed,
+    engineOn,
   );
   const check = useEngineSignInCheckMutation(connectionId, scope);
   const signIn = useEngineSignInMutation(connectionId, scope);
@@ -361,22 +386,27 @@ function ScopedEngineSignInPanel({
     },
   });
 
-  if (view.isLoading)
-    return (
+  // The panel's frame: its own card, or a titled section of the page.
+  const frame = (children: ReactNode, actions?: ReactNode) =>
+    variant === 'section' ? (
+      <PageSection title="Sign-in" headingAs="h2" actions={actions}>
+        <div className="engine-sign-in engine-sign-in--section">{children}</div>
+      </PageSection>
+    ) : (
       <section className="engine-sign-in" aria-label="Sign-in">
-        <SkeletonBlock count={2} label="Loading sign-in" />
+        {children}
       </section>
     );
+  if (view.isLoading)
+    return frame(<SkeletonBlock count={2} label="Loading sign-in" />);
   if (view.isError || !view.data)
-    return (
-      <section className="engine-sign-in" aria-label="Sign-in">
-        <p role="alert">
-          Sign-in could not be read.{' '}
-          <Button size="sm" onClick={() => void view.refetch()}>
-            Retry
-          </Button>
-        </p>
-      </section>
+    return frame(
+      <p role="alert">
+        Sign-in could not be read.{' '}
+        <Button size="sm" onClick={() => void view.refetch()}>
+          Retry
+        </Button>
+      </p>,
     );
 
   const data = view.data;
@@ -385,23 +415,31 @@ function ScopedEngineSignInPanel({
   const methods = data.methods ?? [];
   const paired = presentation?.deviceClass === 'paired';
 
-  return (
-    <section className="engine-sign-in" aria-label="Sign-in">
-      <div className="engine-sign-in__status">
-        <h3>Sign-in</h3>
-        <strong data-state={data.status.state}>
-          {STATE_LABEL[data.status.state]}
-        </strong>
-        {!repairedByPage && (
-          <Button
-            size="sm"
-            pending={check.isPending}
-            onClick={() => check.mutate()}
-          >
-            Check again
-          </Button>
-        )}
-      </div>
+  const checkAgain = repairedByPage ? null : (
+    <Button size="sm" pending={check.isPending} onClick={() => check.mutate()}>
+      Check again
+    </Button>
+  );
+  const sectionActions = (
+    <>
+      <StatusPill tone={STATE_TONE[data.status.state]}>
+        {STATE_LABEL[data.status.state]}
+      </StatusPill>
+      {checkAgain}
+    </>
+  );
+
+  return frame(
+    <>
+      {variant === 'card' && (
+        <div className="engine-sign-in__status">
+          <h3>Sign-in</h3>
+          <strong data-state={data.status.state}>
+            {STATE_LABEL[data.status.state]}
+          </strong>
+          {checkAgain}
+        </div>
+      )}
       <small>{statusDetail(data, !engineOn)}</small>
       {/* Where the engine keeps its sign-in; not said when Station keeps it. */}
       {presentation && data.status.source !== 'station-vault' && (
@@ -477,7 +515,7 @@ function ScopedEngineSignInPanel({
                     <small>
                       {paired && presentation
                         ? hostActionCopy('connection-sign-in', presentation)
-                        : 'This sign-in runs a command on the computer Station runs on, which this device is not allowed to do.'}
+                        : `This sign-in runs a command on ${hostLabel(presentation)}, which this device is not allowed to do.`}
                     </small>
                   )}
                   {method.termsNotice && (
@@ -547,6 +585,7 @@ function ScopedEngineSignInPanel({
           {describeStationFailure(error).body}
         </p>
       )}
-    </section>
+    </>,
+    sectionActions,
   );
 }

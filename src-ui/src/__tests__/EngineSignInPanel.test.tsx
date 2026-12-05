@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -402,6 +403,89 @@ test('a sign-in that finished earlier runs no check and no reconnect while the e
     ).toHaveLength(1),
   );
   expect(onSignedIn).toHaveBeenCalledTimes(1);
+});
+
+test('an off engine with a running sign-in attempt reads it once and never polls it; turning it on polls', async () => {
+  const running = {
+    id: 'live',
+    methodId: 'pi_terminal_login',
+    kind: 'agent',
+    state: 'running',
+    startedAt: '2026-10-21T10:00:01.000Z',
+  };
+  const calls = serve(baseView, (call) =>
+    call.path.endsWith('/sign-in/attempt') && call.method === 'GET'
+      ? { attempt: running }
+      : undefined,
+  );
+  const attemptReads = () =>
+    calls.filter(
+      (call) => call.path.endsWith('/sign-in/attempt') && call.method === 'GET',
+    ).length;
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const tree = (engineOn: boolean) => (
+    <QueryClientProvider client={client}>
+      <EngineSignInPanel connectionId="pi" engineOn={engineOn} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tree(false));
+  // The running attempt is on screen from its one read.
+  expect(await screen.findByText(/Waiting for pi to finish/)).toBeTruthy();
+  expect(attemptReads()).toBe(1);
+  // Longer than the two-second poll: an off engine asks no more.
+  await new Promise((resolve) => setTimeout(resolve, 2_400));
+  expect(attemptReads()).toBe(1);
+  // The explicit status action still works by hand.
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() =>
+    expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+      true,
+    ),
+  );
+  expect(attemptReads()).toBe(1);
+
+  // Turned on, the same attempt is followed.
+  rerender(tree(true));
+  await waitFor(() => expect(attemptReads()).toBeGreaterThan(1), {
+    timeout: 5_000,
+  });
+}, 15_000);
+
+test('on a page the panel is a titled section: the state is a pill in its header, and it draws no card or h3 of its own', async () => {
+  serve(recorded('2026-10-21T10:00:00.000Z'));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <EngineSignInPanel connectionId="pi" variant="section" />
+    </QueryClientProvider>,
+  );
+  const heading = await screen.findByRole('heading', {
+    level: 2,
+    name: 'Sign-in',
+  });
+  expect(heading.closest('section.page-section')).toBeTruthy();
+  // The state is a pill in the section's header, beside Check again.
+  const header = heading.closest('.page-section__header') as HTMLElement;
+  await within(header).findByText('Signed in');
+  expect(header.querySelector('.status-pill--positive')?.textContent).toBe(
+    'Signed in',
+  );
+  expect(
+    header.querySelector('.page-section__actions button')?.textContent,
+  ).toBe('Check again');
+  expect(container.querySelector('h3')).toBeNull();
+  expect(container.querySelector('.engine-sign-in--section')).toBeTruthy();
+  // Its other callers keep the card.
+  cleanup();
+  serve(baseView);
+  const card = renderPanel();
+  expect(
+    await card.findByRole('heading', { level: 3, name: 'Sign-in' }),
+  ).toBeTruthy();
 });
 
 const recorded = (observedAt: string) => ({

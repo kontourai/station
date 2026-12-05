@@ -76,11 +76,15 @@ A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
 
 The Customize landing shows one card per item with what is there (the Engines card names what can
-run, Station's own engine as "Station ready" among them), and a banner on top.
+run, Station's own engine as "Station ready" among them once a provider passed its check), and a banner on top.
 The banner is "N things need you", naming each problem and saying the sidebar
 dot clears when it is fixed (one problem) or when these are fixed (several); or "Ready to go. Nothing needs you." with
 **Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
-can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**.
+can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**
+(once a provider is added it says Station's own engine runs once a provider passes its check, and the
+link is **Open Providers**).
+Station's own engine counts as a place to chat only when it can run, by the same rule the card and the
+Engines list use, so a provider that was added but never checked does not turn the banner to "Ready to go".
 That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows
 that with **Retry** beside whatever is already known. A line under it reads
 "New chats start on …" with the Agent Station recorded as the default for new chats (and its model when
@@ -1152,16 +1156,23 @@ catalogue sets them, and only engine-scoped names; they never carry
 credentials. A custom connection running the same program, even by full path,
 gets the same settings.
 
-Add engine opens a focused page with a searchable catalogue: saved engines that are **Not connected yet**, the native apps
-Station supports, the built-in command engines (**Found, not connected** or
-**Not installed**), and a custom command. Search by name or command (for example, **Antigravity** or `agy`).
-Setup stays on this page; **Done** returns to Engines with the new engine selected.
+Add an engine opens a focused page with one search field and these groups: saved engines that are **Not connected yet**;
+**Found on this computer**, the engines Station detected, each one click from **Add** (the engine's own page opens
+once it is added); **Install one**, six engines Station can install, with **Show N more** for the rest and, folded in
+with them, **From the public registry** (the count says how many of them cannot run here, and each says why);
+and **Your own**, a custom command. Search by name or command (for example, **Antigravity** or `agy`).
+A line at the foot names the engines already added, with a link back to Engines. Setup stays on this page, at the same width as Add provider, and each step names the engine
+once, in the page header, with its one sentence under it; **Done** returns to Engines with the new engine selected.
 A deep link to one entry (`/customize/engines/new/<id>`, or `custom`)
 opens on that entry's first step.
 
-1. Choose an engine. An engine that is **Not installed** offers only its
-   install command and **Check again**; it can be connected once Station finds
-   it, or through the custom option.
+1. Choose an engine to install. An engine that is **Not installed** shows the same step
+   whether it is a command engine or a native app such as Claude Code: **Install on** the
+   computer Station runs on, which asks first and shows the exact command, then **Check again**
+   for an engine installed another way. Where Station cannot run the installer from this
+   device, the step says to install it yourself and check again. Nothing is saved until Station
+   finds the engine, and it can be connected once it does, or through the custom option. A public
+   registry listing is reviewed first: Station shows exactly what it would run.
 2. Confirm a new catalogue engine with **Connect** (or **Add** for a native
    app) after reviewing what connecting changes. Choosing a saved engine that
    is **Not connected yet** starts its retry directly. For custom setup, enter
@@ -1184,13 +1195,21 @@ opens on that entry's first step.
    New chat uses the dock's current Project, or no Project when none is open.
    Choose **Done** to finish without opening a chat.
 
-A configured command-backed engine that is not ready offers **Retry check** on its
-engine page, except one the managed policy refuses (**Not allowed**), which has
-no repair; a Ready engine offers **Check connection** instead.
+An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
+It has two columns: Runs through, the account in use with every limit it reports, **Sign-in** and **Station tools**
+as sections of their own, **About**, **Activity**, the install steps and **Advanced** on the left; **Details**
+and what happens when an account runs out on the right. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
+the recovery details open and close with one toggle, closed until pressed. **Details** names the computer the
+sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
+is off adds no account and polls no sign-in.
+A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
+policy refuses (**Not allowed**), which has no repair; a Ready engine offers **Check connection** there instead, which
+asks first because it sends one short message. Its answer is one line at the top of the page.
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
-yet**, and its page offers **Retry check**, **Remove**, and, for a custom
-engine, **Edit setup**. It is not counted as one of your engines until a check
+yet**, and its page names it with a **Not connected** state beside its name, says why in a callout above a titled
+**Sign-in** section, and offers **Retry check**,
+**Remove engine** under **Manage**, and, for a custom engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what
 it reported when it connected and the tool servers Station passes to it. Its
 **Default model** is saved with **Save**, together with a new name or the

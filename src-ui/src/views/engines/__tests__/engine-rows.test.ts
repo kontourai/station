@@ -1,3 +1,8 @@
+import {
+  agentId,
+  engineConnectionId,
+  engineId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import type {
   AgentConnectionView,
@@ -9,6 +14,7 @@ import {
   buildEngineRows,
   type EngineRowModel,
   rowsInGroup,
+  stationEngineCanRun,
 } from '../engine-rows';
 
 function prerequisite(
@@ -171,6 +177,32 @@ describe('what can run now', () => {
     expect(row.reason).toBe('Z.AI and Groq failed their last checks.');
   });
 
+  test('a provider added but not yet checked is named as waiting, and the fix is Providers', () => {
+    const unchecked = provider({
+      id: 'zai',
+      name: 'Z.AI',
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'prerequisite-ready',
+        observedAt: '2026-12-02T09:00:00.000Z',
+        freshness: 'fresh',
+        summary: 'Saved, not verified.',
+        smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        check: { status: 'not-checked' },
+      },
+    } as Partial<ProviderConnection> & { id: string; name: string });
+    const [row] = build([STATION], { providers: [unchecked] });
+    expect(row.group).toBe('attention');
+    expect(row.reason).toBe("Z.AI hasn't passed a check yet.");
+    expect(row.attention).toEqual({
+      retry: null,
+      fix: { label: 'Open Providers', to: '/customize/providers' },
+    });
+    const second = { ...unchecked, id: 'groq', name: 'Groq' };
+    const [plural] = build([STATION], { providers: [unchecked, second] });
+    expect(plural.reason).toBe("Z.AI and Groq haven't passed a check yet.");
+  });
+
   test("Station's own engine with no provider offers to add one", () => {
     const [row] = build([STATION], { providers: [] });
     expect(row.reason).toBe("Add a provider so Station's own engine can run.");
@@ -210,6 +242,57 @@ describe('what can run now', () => {
     expect(rows[0].group).toBe('running');
     expect(rows[0].status.label).toBe('Ready');
     expect(rows[0].runsThrough).toEqual({ kind: 'proxy', name: 'Ollama' });
+  });
+});
+
+describe("one rule decides whether Station's own engine can run", () => {
+  const stationAgent = {
+    slug: agentId('station'),
+    name: 'Station Assistant',
+    available: true,
+    engineId: engineId('station'),
+    execution: { agentConnectionId: engineConnectionId('station') },
+  };
+  const run = (providers: ProviderConnection[], agents = [stationAgent]) =>
+    stationEngineCanRun({
+      engines: [STATION],
+      providers,
+      agents: agents as never,
+      managedStateFor: () => undefined,
+    });
+
+  test('it can run once a provider passed its check, and the list places it as running', () => {
+    expect(run([PASSED])).toBe(true);
+    expect(groupOf(build([STATION], { providers: [PASSED] }), 'station')).toBe(
+      'running',
+    );
+  });
+
+  test('a provider that was added but never checked does not make it run, and the list agrees', () => {
+    // Saved with its readiness read, but its check never ran.
+    const unchecked = provider({
+      id: 'zai',
+      name: 'Z.AI',
+      readinessEvidence: {
+        ...PASSED.readinessEvidence,
+        check: { status: 'not-checked' },
+      },
+    } as Partial<ProviderConnection> & { id: string; name: string });
+    expect(run([unchecked])).toBe(false);
+    expect(
+      groupOf(build([STATION], { providers: [unchecked] }), 'station'),
+    ).toBe('attention');
+  });
+
+  test('a provider that failed its check does not make it run, and the list agrees', () => {
+    expect(run([FAILED])).toBe(false);
+    expect(groupOf(build([STATION], { providers: [FAILED] }), 'station')).toBe(
+      'attention',
+    );
+  });
+
+  test('without a runnable Agent for it, it cannot run whatever providers passed', () => {
+    expect(run([PASSED], [])).toBe(false);
   });
 });
 

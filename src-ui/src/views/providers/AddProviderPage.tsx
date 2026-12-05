@@ -187,7 +187,7 @@ function ChooseStep({
   };
 
   return (
-    <div className="add-provider__choose">
+    <div className="add-provider__choose page-measure">
       <Field label="Find a provider" htmlFor={searchId}>
         <Input
           id={searchId}
@@ -477,7 +477,7 @@ function KeyStep({
     ) : undefined;
   };
   return (
-    <form className="add-provider__key" onSubmit={submit}>
+    <form className="add-provider__key page-measure" onSubmit={submit}>
       {askAddress && (
         <Field
           label="Address"
@@ -622,7 +622,7 @@ function KeyStep({
         </Field>
       )}
 
-      <div className="add-provider__advanced">
+      <div className="page-disclosure">
         <DisclosureToggle
           expanded={advancedOpen}
           onToggle={() => setAdvancedOpen((open) => !open)}
@@ -750,7 +750,7 @@ function VerifiedStep({
     ),
   );
   return (
-    <div className="add-provider__verified">
+    <div className="add-provider__verified page-measure">
       {recheck.state === 'passed' ? (
         <PageCallout
           calloutId="provider-verified"

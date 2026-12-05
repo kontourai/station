@@ -210,6 +210,7 @@ vi.mock('../components/project-sidebar/SidebarAccountControl', () => ({
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
 import { CustomizeNav } from '../views/customize/CustomizeNav';
+import { describeEngine } from '../views/engines/engine-rows';
 
 /** The quiet sidebar's Customize row, real, beside the page. */
 function QuietFooter() {
@@ -281,6 +282,21 @@ function engine(
 }
 
 /** A model connection whose last check the provider refused. */
+/** A provider whose last check passed: Station's own engine can run through it. */
+function passedProvider() {
+  const refused = refusedProvider();
+  return {
+    ...refused,
+    id: 'ollama-1',
+    type: 'ollama',
+    name: 'Ollama',
+    readinessEvidence: {
+      ...refused.readinessEvidence,
+      check: { status: 'passed', checkedAt: CHECKED },
+    },
+  };
+}
+
 function refusedProvider() {
   return {
     id: 'zai-1',
@@ -1146,12 +1162,100 @@ describe('every engine turned off', () => {
         execution: { agentConnectionId: engineConnectionId('station') },
       },
     ];
+    // Station's own engine can run when a provider passed its check.
+    state.models = [passedProvider()];
     render(<CustomizeLanding />);
     expect(
       screen.getByText('Every engine is off · Station ready'),
     ).toBeTruthy();
     expect(screen.queryByText(/Station ready · Station ready/)).toBeNull();
     expect(screen.queryByText(/Station ready ·.*Station ready/)).toBeNull();
+  });
+
+  // The Engines list puts Station's own engine under "What can run now" only
+  // when a provider passed its check. The card reads the same rule, so a
+  // provider that exists but failed does not read as Station ready here while
+  // the list says it needs a provider.
+  test('the Engines card does not say Station ready when every provider failed its check, as the list does not', () => {
+    const station = engine('station', 'Station', {
+      type: 'station-agent',
+      config: { engineId: 'station' },
+    });
+    state.engines = [off('claude', 'Claude Code'), station];
+    state.agents = [
+      engineAgent('claude', 'Claude Code'),
+      {
+        slug: agentId('station'),
+        name: 'Station Assistant',
+        available: true,
+        engineId: engineId('station'),
+        execution: { agentConnectionId: engineConnectionId('station') },
+      },
+    ];
+    state.models = [refusedProvider()];
+    render(<CustomizeLanding />);
+    expect(screen.queryByText(/Station ready/)).toBeNull();
+    expect(
+      describeEngine(station as never, state.models as never, false).group,
+    ).toBe('attention');
+  });
+
+  // The ready banner reads the same rule as the card and the list: a provider
+  // that was added but never checked leaves Station's own engine unable to run.
+  test('a provider added but never checked: the card does not say Station ready, the banner is not Ready to go, and the list needs a provider', () => {
+    const station = engine('station', 'Station', {
+      type: 'station-agent',
+      config: { engineId: 'station' },
+    });
+    state.engines = [off('claude', 'Claude Code'), station];
+    state.agents = [
+      engineAgent('claude', 'Claude Code'),
+      {
+        slug: agentId('station'),
+        name: 'Station Assistant',
+        available: true,
+        engineId: engineId('station'),
+        execution: { agentConnectionId: engineConnectionId('station') },
+      },
+    ];
+    // Saved with its readiness read, but its check never ran.
+    const saved = refusedProvider();
+    state.models = [
+      {
+        ...saved,
+        readinessEvidence: {
+          ...saved.readinessEvidence,
+          check: { status: 'not-checked' },
+        },
+      },
+    ];
+    render(<CustomizeLanding />);
+    expect(screen.queryByText(/Station ready/)).toBeNull();
+    expect(screen.queryByText('Ready to go. Nothing needs you.')).toBeNull();
+    const row = describeEngine(station as never, state.models as never, false);
+    expect(row.group).toBe('attention');
+    expect(row.status.label).toBe('Needs a provider');
+    // A provider is added, so nothing here asks for another: the engine waits
+    // on its check, and the way forward is the Providers page.
+    expect(row.reason).toBe("Z.AI hasn't passed a check yet.");
+    const banner = screen.getByRole('region', {
+      name: 'Nothing can start a chat yet.',
+    });
+    expect(
+      within(banner).getByText(
+        "Turn an engine on. Station's own engine runs once a provider passes its check.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(banner)
+        .getByRole('link', { name: 'Open Providers' })
+        .getAttribute('href'),
+    ).toBe('/customize/providers');
+    // Neither the banner nor the Station row asks for another provider. (The
+    // Providers card keeps its own standing "Add a provider" link, as every
+    // card keeps its add link; it is not part of this state's words.)
+    expect(banner.textContent).not.toMatch(/add a provider/i);
+    expect(row.reason).not.toMatch(/add a provider/i);
   });
 
   test('an engine that is on but not signed in keeps the sign-in words', () => {

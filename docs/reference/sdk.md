@@ -6876,7 +6876,9 @@ for scope and limits.
 The additive `@kontourai/station-sdk/engine-sign-in` entry reads and drives
 sign-in for an engine run as a command (`/acp/connections/:id/sign-in*`):
 `useEngineSignInQuery`, `useEngineSignInCheckMutation`,
-`useEngineSignInAttemptQuery` (polls every 2 seconds while a sign-in runs),
+`useEngineSignInAttemptQuery` (polls every 2 seconds while a sign-in runs; its optional
+fourth argument, `poll`, turns the polling off and keeps the one read, as the engine page
+does for an engine that is turned off),
 `useEngineSignInMutation` (start by method id, or cancel) and
 `useEngineCredentialMutation` (set a key value or clear it; the value is never
 read back). For an engine Station signs in itself, the view carries

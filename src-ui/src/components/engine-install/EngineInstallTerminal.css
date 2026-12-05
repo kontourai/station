@@ -47,3 +47,36 @@
 .engine-install__host {
   white-space: nowrap;
 }
+
+/* "Check again" and the line that says when to use it, under the installer. */
+.engine-install-recheck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2) var(--k-space-3);
+}
+.engine-install-recheck__line {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* The not-installed step of Add engine: the installer, the host instruction
+   and Check again read as one column. */
+.engine-install-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+.engine-install-step > * {
+  max-width: 100%;
+}
+.engine-install-step > .editor-field {
+  align-self: stretch;
+}
+.engine-install-step > .engine-install-hint__command {
+  flex: none;
+  align-self: stretch;
+}

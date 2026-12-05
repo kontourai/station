@@ -226,7 +226,13 @@ export function useMaterializeEngineAgentMutation(
   });
 }
 
-/** Connect a detected local Engine registry entry, then return its Agent receipt. */
+/**
+ * Connect a detected local Engine registry entry, then return its Agent
+ * receipt. The route saves the connection before it probes the engine, so a
+ * failed probe still leaves a saved record without an Agent: the same reads a
+ * success refreshes are refreshed on failure too, or the catalogue would not
+ * know the saved record is there.
+ */
 export function useConnectAndMaterializeEngineMutation(
   options?: MutationOptions<
     { data: unknown; created: boolean; warnings?: string[] },
@@ -234,16 +240,26 @@ export function useConnectAndMaterializeEngineMutation(
   >,
 ) {
   const queryClient = useQueryClient();
+  const refreshInventory = () => {
+    for (const key of [
+      'agents',
+      'acp-connections',
+      'acp-unregistered-connections',
+      'acp-connection-registry',
+      'system-status',
+    ])
+      void queryClient.invalidateQueries({ queryKey: [key] });
+  };
   return useMutation({
     mutationFn: connectAndMaterializeACPRegistryEngine,
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({ queryKey: ['system-status'] });
+      refreshInventory();
       options?.onSuccess?.(data, variables);
     },
-    onError: (error, variables) =>
-      options?.onError?.(error as Error, variables),
+    onError: (error, variables) => {
+      refreshInventory();
+      options?.onError?.(error as Error, variables);
+    },
   });
 }
 

@@ -50,7 +50,6 @@
   flex-direction: column;
   gap: var(--k-space-4);
   min-width: 0;
-  max-inline-size: 44rem;
 }
 .add-provider__more {
   display: flex;
@@ -77,16 +76,10 @@
   font-size: var(--k-text-sm);
   line-height: 1.6;
 }
-.add-provider__advanced,
 .add-provider__advanced-fields {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
-}
-.add-provider__advanced > .disclosure-toggle {
-  min-block-size: var(--touch-target-min, 0px);
-  font-size: var(--k-text-md);
-  font-weight: var(--st-w-strong);
 }
 
 /* The primary action stays in reach: on a phone it sits above the chat dock. */

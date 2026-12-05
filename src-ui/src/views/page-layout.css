@@ -1061,3 +1061,73 @@
   line-height: 20px;
   text-align: center;
 }
+
+/* The two columns of a Customize item's own page (a provider, a subscription,
+   an engine). They wrap on their own, so a phone gets one column in reading
+   order with no breakpoint. Details and the like sit in the aside. */
+.page-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--k-space-6);
+}
+.page-columns__main {
+  display: flex;
+  flex: 1 1 28rem;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+.page-columns__aside {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  max-inline-size: 24rem;
+  min-width: 0;
+}
+
+/* A term and its value, one row each: the Details list of such a page. */
+.page-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+.page-facts dt {
+  color: var(--k-text-muted);
+}
+.page-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* No block margin on a column's children: the column gap is the only spacing,
+   so every card on these pages sits one rhythm apart. */
+.page-columns__main > * {
+  margin-block: 0;
+}
+
+/* The one folded section of a Customize page (Advanced, Technical detail): a
+   disclosure toggle at the page's section-title size, with its body below. */
+.page-disclosure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+.page-disclosure > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.page-disclosure > :not(.disclosure-toggle) {
+  margin-block: 0;
+}
+
+/* The reading width of a page that is one column of steps or choices (Add
+   provider, Add engine). */
+.page-measure {
+  max-inline-size: 44rem;
+}
