@@ -3075,7 +3075,15 @@ for a JSON body within the size limit carries a `code` from
 (`@kontourai/station-contracts/orchestration`), a Station Control scope code,
 `conversation_lineage_too_long`, or `conversation-context-unavailable` for a
 saved fork context that needs reconciling. A body that is not JSON (400) or is
-too large (413) gets the shared validation envelope without a code. A
+too large (413) gets the shared validation envelope without a code. A fork
+body may carry `relation: "side-chat"` to record the fork as a side chat of its
+source: the saved context, the `conversation.forked` fact and the
+`forkProvenance` on inventory rows then carry it, and the answer repeats it.
+The marker is offered only while the `side-chats` Feature Preview is on; off,
+that request is refused 404 with `feature_preview_disabled` before anything is
+read or saved, and a fork without the marker is unaffected. One
+`idempotencyKey` names either an ordinary fork or a side chat, never both
+(`conversation_fork_idempotency_conflict`). A
 successor's own record
 is never listed as a conversation of its own, and conversation message search
 reports its hits under the conversation it continues. A conversation whose

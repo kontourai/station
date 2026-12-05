@@ -138,6 +138,10 @@ completion. Later native transcript reads include both the copied parent rows
 and new runtime turns. This is an independent Conversation, with explicit parent
 provenance, rather than another child Session in the parent's lineage.
 
+A fork may be recorded as a side chat of its source (`relation: 'side-chat'`,
+behind the `side-chats` Feature Preview). The marker changes how clients list
+the fork; its saved context, first send and delivery are those of any fork.
+
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;
 opening alone does not. The engine replay is text-only; non-text entries stay
