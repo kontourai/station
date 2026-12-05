@@ -941,6 +941,13 @@ test.describe('Connection Manager Modal', () => {
     });
     await page.reload();
     await expect(page.locator('body')).toBeVisible({ timeout: 15_000 });
+    // The shell is up when the chip is: the startup screen and the recovery
+    // status both hold the page until then, and the second would pass at once
+    // while the first is still on screen. The seeded Dev Server is gone, so the
+    // chip names the app's own connection instead.
+    const chip = page.getByTestId('app-toolbar-connection');
+    await expect(chip).toBeVisible({ timeout: 15_000 });
+    await expect(chip).not.toHaveAccessibleName(/Dev Server/);
     await expect(
       page.getByRole('status').filter({
         hasText: 'Loading connection recovery…',

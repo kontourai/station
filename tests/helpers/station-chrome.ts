@@ -41,6 +41,12 @@ async function dispatchUntilDialog(
  * It is a seam for specs about what happens after the dialog opens, never a
  * way to prove a person can open it: on a phone that is More actions →
  * Connections, and a spec whose subject is the Station page drives that page.
+ *
+ * It waits for the dialog named "Stations", not for any dialog. While the app
+ * starts, a "Starting Station" `<dialog>` covers the page and is also a
+ * dialog; a loop that stopped at the first dialog it saw stopped on that one
+ * after a reload, before the shell's listener existed, and never sent the event
+ * again.
  */
 export async function openStationsDialog(page: Page): Promise<void> {
   await dispatchUntilDialog(
@@ -52,7 +58,7 @@ export async function openStationsDialog(page: Page): Promise<void> {
         }),
       );
     },
-    page.getByRole('dialog'),
+    page.getByRole('dialog', { name: 'Stations', exact: true }),
   );
 }
 
