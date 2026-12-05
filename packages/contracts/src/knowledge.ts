@@ -158,6 +158,13 @@ export interface KnowledgeDocumentMeta {
   chunkCount: number;
   /** SHA-256 of the body represented by derived vector chunks. */
   contentHash?: string;
+  /**
+   * SHA-256 of the raw bytes of the file a directory scan read, front matter
+   * included. A rescan compares it to tell an edited file from an unchanged
+   * one, which `contentHash` cannot do for an edit to the front matter alone.
+   * Set only on documents a scan wrote.
+   */
+  sourceHash?: string;
   createdAt: string;
   updatedAt?: string;
   metadata?: Record<string, any>;

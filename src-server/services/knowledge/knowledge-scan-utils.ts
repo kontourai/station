@@ -1,5 +1,5 @@
-import { type Dirent, existsSync } from 'node:fs';
-import { lstat, readdir, readFile } from 'node:fs/promises';
+import { type Dir, type Dirent, existsSync } from 'node:fs';
+import { lstat, opendir, realpath } from 'node:fs/promises';
 import {
   extname,
   join,
@@ -20,6 +20,13 @@ import {
   type ProjectWorkspacePathOptions,
   resolveProjectWorkspaceOutcome,
 } from '../projects/project-workspace-path.js';
+import {
+  isInsideScanRoot,
+  readScanFile,
+  type ScanFileIdentity,
+  type ScanReadHooks,
+  scanFileIdentity,
+} from './knowledge-scan-reader.js';
 
 const logger = createLogger({ name: 'knowledge-scan' });
 
@@ -282,16 +289,63 @@ export function applyKnowledgeScanPatterns(
   });
 }
 
-/** A directory's entries, or none when it cannot be read. */
-async function readScanDirectory(path: string): Promise<Dirent[]> {
+/**
+ * Reads at most `budget` entries of a directory, charging each as it is read
+ * rather than listing the whole directory first, so a folder of millions of
+ * names costs `budget` reads and no more. `truncated` says there was at least
+ * one more. The batch is sorted by name, so a tree that fits the budget is
+ * visited in the same order every time.
+ *
+ * The directory is held by the open handle and checked before any entry is
+ * read: it must still be the directory the walk saw (not a link or junction put
+ * in its place), and its real path must lie inside `root`. A directory that
+ * fails either check, cannot be opened or cannot be read through returns
+ * `null`: half a listing is not trusted.
+ */
+async function readBoundedEntries(
+  path: string,
+  budget: number,
+  root: string,
+  hooks: ScanReadHooks,
+): Promise<{ entries: Dirent[]; truncated: boolean } | null> {
+  let dir: Dir | undefined;
   try {
-    return await readdir(path, { withFileTypes: true });
+    const before = await lstat(path, { bigint: true });
+    if (before.isSymbolicLink() || !before.isDirectory()) return null;
+    await hooks.beforeOpenDirectory?.(path);
+    dir = await opendir(path);
+    const [after, real] = await Promise.all([
+      lstat(path, { bigint: true }),
+      realpath(path),
+    ]);
+    if (
+      after.isSymbolicLink() ||
+      !after.isDirectory() ||
+      after.dev !== before.dev ||
+      after.ino !== before.ino ||
+      !isInsideScanRoot(root, real)
+    ) {
+      return null;
+    }
+    const entries: Dirent[] = [];
+    let truncated = false;
+    for await (const entry of dir) {
+      if (entries.length >= budget) {
+        truncated = true;
+        break;
+      }
+      entries.push(entry);
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    return { entries, truncated };
   } catch (error) {
     logger.debug('Failed to read directory during knowledge scan', {
       path,
       error,
     });
-    return [];
+    return null;
+  } finally {
+    await dir?.close().catch(() => undefined);
   }
 }
 
@@ -316,15 +370,24 @@ interface IgnoreRule {
 
 const GLOB_METACHARACTERS = /[*?[]/;
 
+/** A rule whose syntax Station does not interpret. */
+const UNSUPPORTED_IGNORE_RULE = Symbol('unsupported-ignore-rule');
+
 /**
  * The `.gitignore` language Station honours: blank lines and `#` comments,
  * `!` to bring a path back, a trailing `/` for folders only, a leading or
- * inner `/` to anchor a pattern to the file's own folder, and `*`, `?` and
- * `**`. Character classes (`[abc]`) and escapes other than a leading `\#` or
- * `\!` are not interpreted: such a pattern matches only itself, so it leaves
- * out less than git would, never more. Case matters.
+ * inner `/` to anchor a pattern to the file's own folder, `*`, `?` and `**`,
+ * and the escapes `\#`, `\!` and `\ ` (a literal `#`, `!` or space). Case
+ * matters.
+ *
+ * A rule that uses anything else (a character class such as `[abc]`, or any
+ * other backslash escape) is `UNSUPPORTED_IGNORE_RULE`, not a literal name:
+ * Station cannot tell what Git would leave out, so the caller leaves the whole
+ * folder out rather than index a file the rule may have named.
  */
-function parseIgnoreRule(rawLine: string): IgnoreRule | null {
+function parseIgnoreRule(
+  rawLine: string,
+): IgnoreRule | null | typeof UNSUPPORTED_IGNORE_RULE {
   let line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
   // Trailing spaces are dropped unless escaped; leading ones are part of it.
   line = line.replace(/(?<!\\)\s+$/, '');
@@ -333,9 +396,23 @@ function parseIgnoreRule(rawLine: string): IgnoreRule | null {
   if (line.startsWith('!')) {
     negated = true;
     line = line.slice(1);
-  } else if (line.startsWith('\\#') || line.startsWith('\\!')) {
-    line = line.slice(1);
   }
+  let unescaped = '';
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index]!;
+    if (character === '[') return UNSUPPORTED_IGNORE_RULE;
+    if (character !== '\\') {
+      unescaped += character;
+      continue;
+    }
+    const escaped = line[index + 1];
+    if (escaped !== '#' && escaped !== '!' && escaped !== ' ') {
+      return UNSUPPORTED_IGNORE_RULE;
+    }
+    unescaped += escaped;
+    index += 1;
+  }
+  line = unescaped;
   const directoryOnly = line.endsWith('/');
   if (directoryOnly) line = line.slice(0, -1);
   if (line === '') return null;
@@ -367,10 +444,9 @@ function parseIgnoreRule(rawLine: string): IgnoreRule | null {
   }
   const glob = anchored ? body : `**/${body}`;
   // `globMatch` reads a leading `!` as negation, which a rule has already
-  // taken off; a path that really starts with one matches nothing here.
-  if (glob.startsWith('!')) {
-    return { negated, directoryOnly, matches: () => false };
-  }
+  // taken off. A glob that really starts with one cannot be matched here, and
+  // a rule that matches nothing would index what Git leaves out.
+  if (glob.startsWith('!')) return UNSUPPORTED_IGNORE_RULE;
   return {
     negated,
     directoryOnly,
@@ -380,39 +456,48 @@ function parseIgnoreRule(rawLine: string): IgnoreRule | null {
 
 /**
  * The rules of the `.gitignore` in `directory`, or `null` when it has none.
- * `unreadable` says there is one that could not be trusted (a link, too large,
- * or unreadable): the caller leaves the folder out rather than index files
- * the file may have meant to exclude.
+ * `unreadable` says there is one that could not be trusted: a link, too large,
+ * read through a path that left the scanned folder, unreadable for any reason
+ * other than not existing, or using syntax Station does not interpret. The
+ * caller leaves the folder out rather than index files the file may have meant
+ * to exclude. Only a file that is not there at all means "no rules".
  */
 async function readIgnoreRules(
   directory: string,
+  root: string,
+  hooks: ScanReadHooks,
 ): Promise<{ rules: IgnoreRule[] } | { unreadable: true } | null> {
   const path = join(directory, '.gitignore');
   let info: Awaited<ReturnType<typeof lstat>>;
   try {
-    info = await lstat(path);
-  } catch {
-    return null;
-  }
-  if (!info.isFile() || info.size > MAX_IGNORE_FILE_BYTES) {
-    return { unreadable: true };
-  }
-  try {
-    const rules: IgnoreRule[] = [];
-    for (const line of (await readFile(path, 'utf-8')).split('\n')) {
-      const rule = parseIgnoreRule(line);
-      if (!rule) continue;
-      if (rules.length >= MAX_IGNORE_RULES_PER_FILE)
-        return { unreadable: true };
-      rules.push(rule);
-    }
-    return { rules };
+    info = await lstat(path, { bigint: true });
   } catch (error) {
-    logger.debug('Failed to read a .gitignore during knowledge scan', {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    logger.debug('Failed to look at a .gitignore during knowledge scan', {
       error,
     });
     return { unreadable: true };
   }
+  if (!info.isFile() || info.size > BigInt(MAX_IGNORE_FILE_BYTES)) {
+    return { unreadable: true };
+  }
+  const read = await readScanFile(
+    path,
+    { dev: info.dev, ino: info.ino },
+    root,
+    MAX_IGNORE_FILE_BYTES,
+    hooks,
+  );
+  if (read.status !== 'read') return { unreadable: true };
+  const rules: IgnoreRule[] = [];
+  for (const line of read.bytes.toString('utf-8').split('\n')) {
+    const rule = parseIgnoreRule(line);
+    if (rule === UNSUPPORTED_IGNORE_RULE) return { unreadable: true };
+    if (!rule) continue;
+    if (rules.length >= MAX_IGNORE_RULES_PER_FILE) return { unreadable: true };
+    rules.push(rule);
+  }
+  return { rules };
 }
 
 /** The `.gitignore` files in force for a folder, outermost first. */
@@ -441,6 +526,9 @@ function isIgnoredByLayers(
   return ignored;
 }
 
+/** Deepest folder, counting the scanned folder as 0, the walk reads. */
+const MAX_KNOWLEDGE_SCAN_DEPTH = 8;
+
 /**
  * Walks `dirPath` for files to index: regular files with an allowed extension
  * that `accept` keeps, at most `maxFiles` of them.
@@ -450,23 +538,29 @@ function isIgnoredByLayers(
  * filtering afterwards indexed nothing whenever the first `maxFiles`
  * extension matches happened to sit outside the included paths.
  *
- * Symbolic links are never followed, to a file or to a directory. A link
- * inside a project tree (a cloned repository can carry one) may point
- * anywhere on the host, and following it would index files from outside the
- * directory the operator asked to scan. `readdir` reports the entry's own
- * type without resolving it, so nothing is read through a link. This matches
- * the project file tree, which skips links for the same reason.
+ * Symbolic links, and on Windows junctions, are never followed, to a file or to
+ * a directory. A link inside a project tree (a cloned repository can carry
+ * one) may point anywhere on the host, and following it would index files from
+ * outside the directory the operator asked to scan. The directory listing
+ * reports each entry's own type without resolving it, and every directory is
+ * checked again once it is open (`readBoundedEntries`), so a folder swapped for
+ * a link after the walk saw it is not entered. The real path of the scanned
+ * folder is resolved once, here, and every directory and every file read after
+ * it must still lie inside that path. Each file the walk keeps is returned with
+ * the identity its own directory entry had, for the read to hold it to.
  *
- * Left out, and counted in `ignored`: folders whose name starts with a dot,
- * the fixed list of build and dependency folders, and every path a
+ * Left out, and counted in `ignored`: files and folders whose name starts with
+ * a dot, the fixed list of build and dependency folders, and every path a
  * `.gitignore` inside the scanned folder covers. Only `.gitignore` files at or
  * below the scanned folder apply: Station does not read a parent repository's,
  * `.git/info/exclude` or a global ignore file. Entries are visited in name
- * order, so the files a capped scan reaches are the same each time.
+ * order within each directory's bounded batch, so the files a capped scan
+ * reaches are the same each time.
  *
- * `limited` says the walk stopped at a cap (files, or entries examined)
+ * `limited` says the walk stopped at a cap (files, entries read, or depth)
  * before it had seen everything. `unreadable` counts folders left out because
- * their `.gitignore` could not be trusted.
+ * their `.gitignore` could not be trusted, and `tooDeep` folders left unread
+ * because they sit below the depth cap.
  */
 export async function collectKnowledgeFiles(
   dirPath: string,
@@ -474,17 +568,40 @@ export async function collectKnowledgeFiles(
   accept: (filePath: string) => boolean = () => true,
   maxFiles = MAX_KNOWLEDGE_SCAN_FILES,
   maxEntries = MAX_KNOWLEDGE_SCAN_ENTRIES,
+  hooks: ScanReadHooks = {},
 ): Promise<{
   files: string[];
+  /** What each returned file was when the walk saw it. */
+  identities: Map<string, ScanFileIdentity>;
+  /** The real path of the scanned folder, which every read must stay inside. */
+  root: string;
   ignored: number;
   unreadable: number;
+  tooDeep: number;
   limited: boolean;
 }> {
   const files: string[] = [];
+  const identities = new Map<string, ScanFileIdentity>();
   let ignored = 0;
   let unreadable = 0;
+  let tooDeep = 0;
   let examined = 0;
   let limited = false;
+  let root: string;
+  try {
+    root = await realpath(dirPath);
+  } catch (error) {
+    logger.debug('Failed to resolve the scanned folder', { error });
+    return {
+      files,
+      identities,
+      root: dirPath,
+      ignored,
+      unreadable,
+      tooDeep,
+      limited,
+    };
+  }
   const isWantedFile = (entry: Dirent): boolean =>
     entry.isFile() && allowedExtensions.has(extname(entry.name).toLowerCase());
 
@@ -493,27 +610,36 @@ export async function collectKnowledgeFiles(
     depth: number,
     layers: readonly IgnoreLayer[],
   ): Promise<void> => {
-    if (depth > 8) return;
-    const entries = (await readScanDirectory(currentPath)).sort((a, b) =>
-      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-    );
-    let inForce = layers;
-    if (entries.some((entry) => entry.name === '.gitignore')) {
-      const read = await readIgnoreRules(currentPath);
-      if (read && 'unreadable' in read) {
-        unreadable += 1;
-        return;
-      }
-      if (read)
-        inForce = [...layers, { directory: currentPath, rules: read.rules }];
+    if (depth > MAX_KNOWLEDGE_SCAN_DEPTH) {
+      tooDeep += 1;
+      limited = true;
+      return;
     }
+    const listing = await readBoundedEntries(
+      currentPath,
+      Math.max(0, maxEntries - examined),
+      root,
+      hooks,
+    );
+    if (!listing) return;
+    examined += listing.entries.length;
+    if (listing.truncated) limited = true;
+    // Looked for by name, not found in the listing: a folder bigger than the
+    // entry bound is only partly listed, and its rules must still apply.
+    let inForce = layers;
+    const read = await readIgnoreRules(currentPath, root, hooks);
+    if (read && 'unreadable' in read) {
+      unreadable += 1;
+      return;
+    }
+    if (read)
+      inForce = [...layers, { directory: currentPath, rules: read.rules }];
 
-    for (const entry of entries) {
-      if (files.length >= maxFiles || examined >= maxEntries) {
+    for (const entry of listing.entries) {
+      if (files.length >= maxFiles) {
         limited = true;
         return;
       }
-      examined += 1;
       if (entry.isSymbolicLink()) continue;
       const fullPath = join(currentPath, entry.name);
       if (entry.isDirectory()) {
@@ -526,19 +652,26 @@ export async function collectKnowledgeFiles(
           continue;
         }
         await walk(fullPath, depth + 1, inForce);
-        if (limited) return;
+        // Out of entries to read: nothing further down can be looked at.
+        if (limited && examined >= maxEntries) return;
       } else if (isWantedFile(entry)) {
-        if (isIgnoredByLayers(inForce, fullPath, entry.name, false)) {
+        if (
+          entry.name.startsWith('.') ||
+          isIgnoredByLayers(inForce, fullPath, entry.name, false)
+        ) {
           ignored += 1;
         } else if (accept(fullPath)) {
+          const identity = await scanFileIdentity(fullPath);
+          if (!identity) continue;
           files.push(fullPath);
+          identities.set(fullPath, identity);
         }
       }
     }
   };
 
   await walk(dirPath, 0, []);
-  return { files, ignored, unreadable, limited };
+  return { files, identities, root, ignored, unreadable, tooDeep, limited };
 }
 
 export { DEFAULT_EXTENSIONS };

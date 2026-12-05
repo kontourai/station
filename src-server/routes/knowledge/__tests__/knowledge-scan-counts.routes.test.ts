@@ -44,6 +44,7 @@ type ScanResult = {
   skipped: number;
   ignored: number;
   unreadableFolders: number;
+  tooDeepFolders: number;
   limited: boolean;
 };
 
@@ -56,6 +57,7 @@ function counts(partial: Partial<ScanResult>): ScanResult {
     skipped: 0,
     ignored: 0,
     unreadableFolders: 0,
+    tooDeepFolders: 0,
     limited: false,
     ...partial,
   };
@@ -76,13 +78,18 @@ async function station(workingDirectory?: string) {
     ...(workingDirectory ? { workingDirectory } : {}),
   });
   const vectors = vectorStore();
+  // Every text the embedding provider was asked to embed, a batch per call.
+  const embedded: string[][] = [];
   const service = new KnowledgeService(
     () => vectors as never,
     () => ({
       id: 'test-embedding',
       displayName: 'Test embedding',
       dimensions: () => 3,
-      embed: async (texts: string[]) => texts.map(() => [0, 0, 0]),
+      embed: async (texts: string[]) => {
+        embedded.push(texts);
+        return texts.map(() => [0, 0, 0]);
+      },
     }),
     home,
     storage,
@@ -113,9 +120,21 @@ async function station(workingDirectory?: string) {
   const listed = async () =>
     (
       await readJson<{
-        data: Array<{ id: string; path: string; chunkCount: number }>;
+        data: Array<{
+          id: string;
+          path: string;
+          chunkCount: number;
+          source: string;
+          metadata?: Record<string, unknown>;
+        }>;
       }>(await request(''))
     ).data;
+  const upload = (filename: string, content: string) =>
+    request('/ns/code/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename, content }),
+    });
   const namespaceIds = async () =>
     (
       await readJson<{ data: Array<{ id: string }> }>(
@@ -128,7 +147,15 @@ async function station(workingDirectory?: string) {
         await request(`/${encodeURIComponent(docId)}/content`),
       )
     ).data.content;
-  return { scan, status, listed, namespaceIds, documentContent };
+  return {
+    scan,
+    status,
+    listed,
+    namespaceIds,
+    documentContent,
+    embedded,
+    upload,
+  };
 }
 
 function workspace() {
@@ -287,5 +314,99 @@ test('a .gitignore Station cannot trust leaves its folder out, and says so', asy
   );
   expect((await s.listed()).map((doc) => doc.path)).not.toContain(
     join('docs', 'guide.md'),
+  );
+});
+
+test('a scan does not overwrite a document uploaded at the same path', async () => {
+  const workingDirectory = workspace();
+  const s = await station(workingDirectory);
+  const uploaded = await s.upload('notes.md', '# Mine\n\nUploaded by hand.\n');
+  expect(uploaded.status).toBe(201);
+
+  const scanned = await s.scan();
+
+  // The file in the checkout has the same name and other text; the upload is
+  // somebody's own document and is left exactly as it was.
+  expect(scanned.body.data).toEqual(counts({ indexed: 2, alreadyIndexed: 1 }));
+  const notes = (await s.listed()).find((doc) => doc.path === 'notes.md')!;
+  expect(notes.source).toBe('upload');
+  expect(await s.documentContent(notes.id)).toContain('Uploaded by hand');
+  expect(await s.documentContent(notes.id)).not.toContain('Hello.');
+});
+
+const withTopic = (topic: string, body = 'Same body.') =>
+  `---\ntopic: ${topic}\n---\n# Page\n\n${body}\n`;
+
+test('an edit to a file’s front matter alone refreshes what is stored and embeds nothing again', async () => {
+  const workingDirectory = workspace();
+  writeFileSync(join(workingDirectory, 'page.md'), withTopic('first'));
+  const s = await station(workingDirectory);
+  await s.scan();
+  const before = (await s.listed()).find((doc) => doc.path === 'page.md')!;
+  expect(before.metadata).toMatchObject({ topic: 'first' });
+  const embeddedBefore = s.embedded.length;
+
+  writeFileSync(join(workingDirectory, 'page.md'), withTopic('second'));
+  const again = await s.scan();
+
+  expect(again.body.data).toEqual(counts({ updated: 1, alreadyIndexed: 3 }));
+  const after = (await s.listed()).find((doc) => doc.path === 'page.md')!;
+  expect(after.id).toBe(before.id);
+  expect(after.metadata).toMatchObject({ topic: 'second' });
+  // The body did not change, so its vectors are the ones already stored.
+  expect(s.embedded.length).toBe(embeddedBefore);
+  expect((await s.scan()).body.data).toEqual(counts({ alreadyIndexed: 4 }));
+});
+
+test('an edit to a file’s body embeds the new text', async () => {
+  const workingDirectory = workspace();
+  writeFileSync(join(workingDirectory, 'page.md'), withTopic('first'));
+  const s = await station(workingDirectory);
+  await s.scan();
+  const embeddedBefore = s.embedded.length;
+
+  writeFileSync(
+    join(workingDirectory, 'page.md'),
+    withTopic('first', 'A different body.'),
+  );
+  const again = await s.scan();
+
+  expect(again.body.data).toEqual(counts({ updated: 1, alreadyIndexed: 3 }));
+  expect(s.embedded.length).toBe(embeddedBefore + 1);
+  expect(s.embedded.at(-1)?.join(' ')).toContain('A different body.');
+});
+
+test('a .gitignore Station cannot interpret leaves its folder out, and says so', async () => {
+  const workingDirectory = workspace();
+  mkdirSync(join(workingDirectory, 'docs'), { recursive: true });
+  writeFileSync(join(workingDirectory, 'docs', 'guide1.md'), '# guide\n');
+  // A character class: Git may leave guide1.md out, and Station cannot tell.
+  writeFileSync(
+    join(workingDirectory, 'docs', '.gitignore'),
+    'guide[0-9].md\n',
+  );
+  const s = await station(workingDirectory);
+
+  const scanned = await s.scan();
+
+  expect(scanned.body.data).toEqual(
+    counts({ indexed: 3, unreadableFolders: 1 }),
+  );
+  expect((await s.listed()).map((doc) => doc.path)).not.toContain(
+    join('docs', 'guide1.md'),
+  );
+});
+
+test('a folder nested deeper than the walk reads is counted and the scan says it stopped', async () => {
+  const workingDirectory = workspace();
+  const deep = join(workingDirectory, ...'abcdefghij'.split(''));
+  mkdirSync(deep, { recursive: true });
+  writeFileSync(join(deep, 'deep.md'), '# deep\n');
+  const s = await station(workingDirectory);
+
+  const scanned = await s.scan();
+
+  expect(scanned.body.data).toEqual(
+    counts({ indexed: 3, tooDeepFolders: 1, limited: true }),
   );
 });

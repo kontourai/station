@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import { lstat, readFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import type {
   KnowledgeDocumentMeta,
@@ -13,7 +12,13 @@ import type { ProjectWorkspacePathOptions } from '../projects/project-workspace-
 import {
   KnowledgeDocumentExistsError,
   knowledgeBodyHash,
+  knowledgeSourceHash,
 } from './knowledge-documents.js';
+import {
+  readScanFile,
+  type ScanFileIdentity,
+  type ScanReadHooks,
+} from './knowledge-scan-reader.js';
 import {
   applyKnowledgeScanPatterns,
   collectKnowledgeFiles,
@@ -22,7 +27,10 @@ import {
   normalizeKnowledgeExtension,
   resolveKnowledgeScanPath,
 } from './knowledge-scan-utils.js';
-import { readKnowledgeDocuments } from './knowledge-storage.js';
+import {
+  parseKnowledgeFrontmatter,
+  readKnowledgeDocuments,
+} from './knowledge-storage.js';
 
 const logger = createLogger({ name: 'knowledge-filesystem' });
 
@@ -153,8 +161,13 @@ export interface KnowledgeScanCounts {
    * dependency folders, and what a `.gitignore` in the scanned folder covers.
    */
   ignored: number;
-  /** Folders left out because their `.gitignore` could not be trusted. */
+  /**
+   * Folders left out because their `.gitignore` could not be trusted: a link,
+   * too large, unreadable, or written in syntax Station does not interpret.
+   */
   unreadableFolders: number;
+  /** Folders left unread because they sit below the walk's depth cap. */
+  tooDeepFolders: number;
   /** The walk stopped at a cap before it had looked at everything. */
   limited: boolean;
 }
@@ -172,6 +185,7 @@ export async function scanKnowledgeDirectories({
   updateDocument,
   prepareNamespace,
   workspacePathOptions,
+  readHooks,
 }: {
   projectSlug: string;
   namespace?: string;
@@ -195,6 +209,7 @@ export async function scanKnowledgeDirectories({
     content: string,
     source: 'directory-scan',
     namespace: string,
+    sourceHash: string,
   ): Promise<unknown>;
   /** The documents the namespace already holds, to tell edited files from unchanged ones. */
   listDocuments(
@@ -205,11 +220,13 @@ export async function scanKnowledgeDirectories({
   updateDocument(
     projectSlug: string,
     docId: string,
-    updates: { content: string },
+    updates: { content: string; sourceHash: string },
     namespace: string,
   ): Promise<unknown>;
   /** Runs once, before the first write, and only when there is a file to write. */
   prepareNamespace?(): Promise<void>;
+  /** Lets a test change the tree between the walk and a read. Production passes none. */
+  readHooks?: ScanReadHooks;
 }): Promise<KnowledgeScanCounts> {
   const counts: KnowledgeScanCounts = {
     indexed: 0,
@@ -218,6 +235,7 @@ export async function scanKnowledgeDirectories({
     skipped: 0,
     ignored: 0,
     unreadableFolders: 0,
+    tooDeepFolders: 0,
     limited: false,
   };
   const scanPath = await resolveKnowledgeScanPath(
@@ -246,9 +264,13 @@ export async function scanKnowledgeDirectories({
         includePatterns,
         excludePatterns,
       ).length > 0,
+    undefined,
+    undefined,
+    readHooks,
   );
   counts.ignored = walk.ignored;
   counts.unreadableFolders = walk.unreadable;
+  counts.tooDeepFolders = walk.tooDeep;
   counts.limited = walk.limited;
   const files = walk.files;
 
@@ -264,51 +286,117 @@ export async function scanKnowledgeDirectories({
   );
   for (const filePath of files) {
     const path = relative(scanPath, filePath);
-    const outcome = await indexScannedFile(filePath, held.get(path), {
-      upload: (content) =>
-        uploadDocument(projectSlug, path, content, 'directory-scan', namespace),
-      update: (docId, content) =>
-        updateDocument(projectSlug, docId, { content }, namespace),
-    });
+    const identity = walk.identities.get(filePath);
+    if (!identity) {
+      counts.skipped += 1;
+      continue;
+    }
+    const outcome = await indexScannedFile(
+      filePath,
+      identity,
+      walk.root,
+      held.get(path),
+      {
+        upload: (content, sourceHash) =>
+          uploadDocument(
+            projectSlug,
+            path,
+            content,
+            'directory-scan',
+            namespace,
+            sourceHash,
+          ),
+        update: (docId, content, sourceHash) =>
+          updateDocument(
+            projectSlug,
+            docId,
+            { content, sourceHash },
+            namespace,
+          ),
+      },
+      readHooks,
+    );
     counts[outcome] += 1;
   }
   return counts;
 }
 
+/** Whether two front matter metadata objects say the same thing. */
+function sameMetadata(
+  left: Record<string, unknown> | undefined,
+  right: Record<string, unknown> | undefined,
+): boolean {
+  const normalise = (metadata: Record<string, unknown> | undefined) =>
+    JSON.stringify(
+      Object.entries(metadata ?? {}).sort(([a], [b]) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      ),
+    );
+  return normalise(left) === normalise(right);
+}
+
 /**
- * One file of a directory scan. A path the namespace does not hold is added.
- * One it holds is read again only when its content changed since it was
- * indexed: its stored hash is compared with the file's, so an unchanged file
- * costs a read and no embedding.
+ * One file of a directory scan.
+ *
+ * A path the namespace does not hold is added. A path a PREVIOUS SCAN added is
+ * read again only when the file changed since: its stored `sourceHash`, the
+ * hash of the file's raw bytes, is compared with the file's now, so an edit to
+ * the front matter alone is a change too (the body hash would miss it) and an
+ * unchanged file costs a read and no embedding. A document from before that
+ * field existed is compared by body and front matter instead.
+ *
+ * A path held by something other than a scan (an upload, a sync) is somebody's
+ * own document: the scan never overwrites it, and counts it as already there.
+ *
+ * The file is read through a handle, held to the identity the walk saw and to
+ * the scanned folder, and cut off at the size bound (`readScanFile`).
  */
 async function indexScannedFile(
   filePath: string,
+  identity: ScanFileIdentity,
+  root: string,
   held: KnowledgeDocumentMeta | undefined,
   writes: {
-    upload: (content: string) => Promise<unknown>;
-    update: (docId: string, content: string) => Promise<unknown>;
+    upload: (content: string, sourceHash: string) => Promise<unknown>;
+    update: (
+      docId: string,
+      content: string,
+      sourceHash: string,
+    ) => Promise<unknown>;
   },
+  hooks: ScanReadHooks | undefined,
 ): Promise<'indexed' | 'updated' | 'alreadyIndexed' | 'skipped'> {
   try {
-    // Size first: an empty or oversized file is skipped without its bytes
-    // ever being read into memory. `lstat`, so a file swapped for a link
-    // since the walk is not read through either.
-    const info = await lstat(filePath);
-    if (!info.isFile() || info.size === 0 || info.size > MAX_SCANNED_FILE_BYTES)
-      return 'skipped';
-    const content = await readFile(filePath, 'utf-8');
+    if (held && held.source !== 'directory-scan') return 'alreadyIndexed';
+    const read = await readScanFile(
+      filePath,
+      identity,
+      root,
+      MAX_SCANNED_FILE_BYTES,
+      hooks,
+    );
+    if (read.status !== 'read' || read.bytes.length === 0) return 'skipped';
+    const content = read.bytes.toString('utf-8');
     if (
       content.length === 0 ||
       content.length > MAX_SCANNED_DOCUMENT_CHARACTERS
     )
       return 'skipped';
+    const sourceHash = knowledgeSourceHash(read.bytes);
     if (held) {
-      if (held.contentHash === knowledgeBodyHash(content))
-        return 'alreadyIndexed';
-      await writes.update(held.id, content);
+      const unchanged =
+        held.sourceHash !== undefined
+          ? held.sourceHash === sourceHash
+          : held.contentHash === knowledgeBodyHash(content) &&
+            sameMetadata(
+              held.metadata,
+              parseKnowledgeFrontmatter(content).metadata,
+            );
+      if (unchanged) return 'alreadyIndexed';
+      await writes.update(held.id, content, sourceHash);
       return 'updated';
     }
-    await writes.upload(content);
+    await writes.upload(content, sourceHash);
     return 'indexed';
   } catch (error) {
     // Added by another request since the namespace was read: nothing to do.

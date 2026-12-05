@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -15,6 +18,7 @@ import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import type { CheckoutRemoteReader } from '../../projects/checkout-remote-reader.js';
 import { ProjectBindingsStore } from '../../projects/project-binding-store.js';
+import type { ScanReadHooks } from '../knowledge-scan-reader.js';
 import {
   applyKnowledgeScanPatterns,
   collectKnowledgeFiles,
@@ -537,7 +541,12 @@ describe('collectKnowledgeFiles — what a scan leaves out', () => {
   /** Writes `files` (relative paths, with `/`) under a fresh folder and walks it. */
   async function walkTree(
     files: Record<string, string>,
-    options: { maxFiles?: number; maxEntries?: number } = {},
+    options: {
+      maxFiles?: number;
+      maxEntries?: number;
+      extensions?: Set<string>;
+      hooks?: ScanReadHooks;
+    } = {},
   ) {
     const root = tempDir('knowledge-collect-');
     for (const [path, content] of Object.entries(files)) {
@@ -547,13 +556,15 @@ describe('collectKnowledgeFiles — what a scan leaves out', () => {
     }
     const walk = await collectKnowledgeFiles(
       root,
-      markdown,
+      options.extensions ?? markdown,
       () => true,
       options.maxFiles,
       options.maxEntries,
+      options.hooks,
     );
     return {
       ...walk,
+      root,
       names: walk.files
         .map((file) =>
           file
@@ -691,5 +702,157 @@ describe('collectKnowledgeFiles — what a scan leaves out', () => {
     const walked = await walkTree({ 'a.md': '# a' });
 
     expect(walked.limited).toBe(false);
+  });
+
+  test('leaves out files whose name starts with a dot, and counts only the ones it would have read', async () => {
+    const walked = await walkTree(
+      {
+        'readme.md': '# r',
+        '.env.json': '{"token":"x"}',
+        'config/.secrets.yaml': 'token: x',
+        // No extension Station reads, so it is not a file the scan would have
+        // taken: it is not counted either.
+        '.DS_Store': 'binary',
+        'config/app.json': '{}',
+      },
+      { extensions: new Set(['.md', '.json', '.yaml']) },
+    );
+
+    expect(walked.names).toEqual(['config/app.json', 'readme.md']);
+    expect(walked.ignored).toBe(2);
+  });
+
+  test('a .gitignore that cannot be opened when it is read leaves its folder out', async () => {
+    // The file is there when the walk looks for it and gone when it is read.
+    // Treating that as "no .gitignore" would index what the file may have named.
+    const walked = await walkTree(
+      { '.gitignore': '*.md\n', 'a.md': '# a', 'docs/b.md': '# b' },
+      {
+        hooks: {
+          beforeOpen: (path) => {
+            if (path.endsWith('.gitignore')) unlinkSync(path);
+          },
+        },
+      },
+    );
+
+    // The root folder is left out; the unreadable count is what says so.
+    expect(walked.names).toEqual([]);
+    expect(walked.unreadable).toBe(1);
+  });
+
+  test('a .gitignore that is not readable by this user leaves its folder out', async () => {
+    const root = tempDir('knowledge-collect-private-');
+    writeFileSync(join(root, '.gitignore'), '*.md\n');
+    writeFileSync(join(root, 'a.md'), '# a');
+    chmodSync(join(root, '.gitignore'), 0o000);
+    try {
+      const walk = await collectKnowledgeFiles(root, markdown);
+      // A host (Windows, or running as the superuser) where the mode does not
+      // stop the read has nothing to assert here: the rules were read and
+      // `*.md` left the file out.
+      if (walk.unreadable === 0 && walk.ignored === 1) return;
+      expect(walk.unreadable).toBe(1);
+      expect(walk.files).toEqual([]);
+    } finally {
+      chmodSync(join(root, '.gitignore'), 0o600);
+    }
+  });
+
+  test.each([
+    ['a character class', 'config[0-9].md\n'],
+    ['an escaped star', 'a\\*b.md\n'],
+    ['an escape Station does not read', '\\a.md\n'],
+  ])(
+    'a .gitignore with %s leaves its folder out instead of guessing',
+    async (_label, rules) => {
+      const walked = await walkTree({
+        '.gitignore': rules,
+        'readme.md': '# r',
+        'config1.md': '# the rule may have named this',
+      });
+
+      expect(walked.names).toEqual([]);
+      expect(walked.unreadable).toBe(1);
+    },
+  );
+
+  test('the escapes Station reads still apply: a literal # and !, and an escaped space', async () => {
+    const walked = await walkTree({
+      '.gitignore': '\\#notes.md\n\\!bang.md\nspace\\ name.md\n',
+      '#notes.md': '# out',
+      '!bang.md': '# out',
+      'space name.md': '# out',
+      'kept.md': '# kept',
+    });
+
+    expect(walked.unreadable).toBe(0);
+    expect(walked.names).toEqual(['kept.md']);
+  });
+
+  test('a folder deeper than the walk reads is counted, and the walk says it stopped', async () => {
+    const deep = `${'d/'.repeat(10)}deep.md`;
+    const walked = await walkTree({ 'a.md': '# a', [deep]: '# too deep' });
+
+    expect(walked.names).toEqual(['a.md']);
+    expect(walked.tooDeep).toBe(1);
+    expect(walked.limited).toBe(true);
+  });
+
+  test('reads no more of one folder than its entry bound, however many names it holds', async () => {
+    const files: Record<string, string> = {};
+    for (let index = 0; index < 60; index += 1)
+      files[`n${String(index).padStart(2, '0')}.md`] = '# n';
+
+    const walked = await walkTree(files, { maxEntries: 5 });
+
+    // Five entries were read of sixty, so five at most were considered. The
+    // old walk listed and sorted all sixty before it counted any.
+    expect(walked.files.length).toBeLessThanOrEqual(5);
+    expect(walked.limited).toBe(true);
+  });
+
+  test('a folder swapped for a link after the walk saw it is not entered', async () => {
+    const outside = tempDir('knowledge-collect-outside-');
+    writeFileSync(join(outside, 'secret.md'), '# outside');
+    const walked = await walkTree(
+      { 'a.md': '# a', 'docs/b.md': '# b' },
+      {
+        hooks: {
+          beforeOpenDirectory: (path) => {
+            if (!path.endsWith('docs')) return;
+            rmSync(path, { recursive: true, force: true });
+            // A junction needs no privilege on Windows; elsewhere the type is
+            // ignored and this is an ordinary symbolic link.
+            symlinkSync(outside, path, 'junction');
+          },
+        },
+      },
+    );
+
+    expect(walked.names).toEqual(['a.md']);
+    expect(walked.files.some((file) => file.includes('secret'))).toBe(false);
+  });
+
+  test('a folder whose parent is swapped for a link is refused by where it really is', async () => {
+    const outside = tempDir('knowledge-collect-moved-');
+    mkdirSync(join(outside, 'inner'), { recursive: true });
+    writeFileSync(join(outside, 'inner', 'secret.md'), '# outside');
+    const walked = await walkTree(
+      { 'a.md': '# a', 'docs/inner/b.md': '# b' },
+      {
+        hooks: {
+          beforeOpenDirectory: (path) => {
+            // `docs` is read, then `docs/inner` is replaced by a link to a
+            // folder outside the scanned one.
+            if (!path.endsWith(join('docs', 'inner'))) return;
+            renameSync(path, `${path}-moved`);
+            symlinkSync(join(outside, 'inner'), path, 'junction');
+          },
+        },
+      },
+    );
+
+    expect(walked.files.some((file) => file.includes('secret'))).toBe(false);
   });
 });

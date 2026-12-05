@@ -135,6 +135,7 @@ export class KnowledgeService {
     source: 'upload' | 'directory-scan' | 'sync' = 'upload',
     namespace: string = DEFAULT_NS,
     extraMeta?: Record<string, any>,
+    sourceHash?: string,
   ): Promise<KnowledgeDocumentMeta> {
     const meta = await uploadKnowledgeDocument(
       {
@@ -153,6 +154,7 @@ export class KnowledgeService {
       source,
       namespace,
       extraMeta,
+      sourceHash,
     );
     observeKnowledgeOperation('index');
     return meta;
@@ -254,7 +256,11 @@ export class KnowledgeService {
   async updateDocument(
     projectSlug: string,
     docId: string,
-    updates: { content?: string; metadata?: Record<string, any> },
+    updates: {
+      content?: string;
+      metadata?: Record<string, any>;
+      sourceHash?: string;
+    },
     namespace?: string,
   ): Promise<KnowledgeDocumentMeta> {
     const updatedMeta = await updateKnowledgeDocument(
@@ -391,8 +397,17 @@ export class KnowledgeService {
         content,
         source,
         targetNamespace,
+        sourceHash,
       ) =>
-        this.uploadDocument(slug, filename, content, source, targetNamespace),
+        this.uploadDocument(
+          slug,
+          filename,
+          content,
+          source,
+          targetNamespace,
+          undefined,
+          sourceHash,
+        ),
       listDocuments: (slug, targetNamespace) =>
         this.listDocuments(slug, targetNamespace),
       updateDocument: (slug, docId, updates, targetNamespace) =>
