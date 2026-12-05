@@ -194,7 +194,7 @@ export function registerAgentTools(server: StationControlToolRegistry) {
 
   server.tool(
     'list_conversations',
-    'List an Agent’s conversations. inboxState filters the returned page using saved inbox state (preview required). Use source: runtime to page indexed history on a personal Station. Follow nextCursor with the same source and inboxState, even when the filtered page is empty.',
+    'List Agent conversations. Filter by inboxState (preview). Page with source: runtime and nextCursor.',
     {
       agent: z.string().describe('Agent slug'),
       inboxState: z.enum(['open', 'settled']).optional(),
