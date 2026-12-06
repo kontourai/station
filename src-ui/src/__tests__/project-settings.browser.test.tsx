@@ -720,13 +720,12 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
         // The settings section re-focuses its own heading when history moves;
         // a dialog closing is not a section change, so focus stays on the opener.
         expect(
-          await page.evaluate(
-            () =>
-              document.activeElement?.textContent?.trim() === 'Add layout' &&
-              document.activeElement.tagName === 'BUTTON',
-          ),
+          await page.evaluate(() => {
+            const el = document.activeElement;
+            return `${el?.tagName}:${el?.id || el?.textContent?.trim().slice(0, 30)}`;
+          }),
           `${width}px, closed by ${close}`,
-        ).toBe(true);
+        ).toBe('BUTTON:Add layout');
         await opener.focus();
         await page.keyboard.press('Enter');
         await dialog.waitFor();

@@ -193,6 +193,7 @@ export function useSectionNavigation(
         setActiveSection(section);
         cancelFocusRef.current?.();
         cancelFocusRef.current = focusSection(section, scrollOnNavigate);
+        focusedSectionRef.current = section;
       }
     },
     [
