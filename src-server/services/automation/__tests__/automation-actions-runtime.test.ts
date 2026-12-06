@@ -1,15 +1,17 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  AutomationActionIntent,
-  AutomationRule,
-  AutomationStep,
+import {
+  AUTOMATION_EXECUTION_LIMITS,
+  type AutomationActionIntent,
+  type AutomationRule,
+  type AutomationStep,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
+import { TASK_MEMORY_LIMITS } from '@kontourai/station-contracts/task-memory';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -25,7 +27,10 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { createAutomationRoutes } from '../../../routes/operations/automations.js';
-import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
+import {
+  createOrchestrationRoutes,
+  isForegroundIndeterminateShape,
+} from '../../../routes/orchestration/orchestration.js';
 import { currentUnattendedPrincipal } from '../../../runtime/agents/unattended-principal-context.js';
 import { createAutomationActionsRuntime } from '../../../runtime/automation-actions-runtime.js';
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
@@ -52,6 +57,7 @@ import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
 import { ACTIVE_TURN_FOLD_METHODS } from '../../orchestration/session-lifecycle-service.js';
 import { UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION } from '../../orchestration/session-owner-attribution.js';
+import { TURN_DEDUP_MAX_ENTRIES } from '../../orchestration/station-turn-dedup-bindings.js';
 import {
   createTaskLeadReader,
   TaskQuestionWake,
@@ -349,210 +355,315 @@ async function world(
       now: Date.now(),
     });
   intake();
-  const bus = new EventBus();
-  const eventStore = new EventStore(join(home, 'events.sqlite'));
-  const adapter = new RecordingAdapter();
-  const controller = createRuntimeResourcePostureController();
-  const service = new OrchestrationService({
-    resourcePosture: controller,
-    adapterRegistry: createGateTestRegistry(adapter),
-    eventBus: bus,
-    eventStore,
-    resolveSessionAgent: fixtureTaskAgentSessionResolver,
-    logger: { debug: vi.fn(), warn: vi.fn() },
-  });
   const graphHome = join(home, 'graph');
   mkdirSync(graphHome);
-  const graph = new TaskGraphService(graphHome, {
-    projectService: real?.service ?? {
-      getProject: (slug) => ({
-        id: slug,
-        slug,
-        name: slug,
-        workingDirectory: home,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      }),
-    },
-  });
-  const dispatcher = composeTaskDispatcher(graph, {
-    orchestrationService: service,
-    resolveAgentStart: (input) => {
-      // The real resolver reads `GET /projects/<projectSlug>`, which answers
-      // only a slug: the same lookup, through the real ProjectService.
-      if (real) {
-        real.service.getProject(input.projectSlug);
-        agentStarts.push(input.projectSlug);
-      }
-      // The start resolution's own settings check, for the engine it
-      // resolves the Agent to now.
-      const refusal = modelOptionsRefusal(
-        options.startEngine ?? options.agentEngine ?? 'claude',
-        input.modelOptions,
-        input.agentId,
-        options.acpControl,
-      );
-      if (refusal) throw new UnsupportedModelOptionsError(refusal);
-      return fixtureAgentStartResolver('claude')({ ...input, cwd: home });
-    },
-    resolveProjectWorkspace: () => home,
-    ...(options.turnPreparation
-      ? {
-          taskBrief: createTaskBriefSource({
-            readTask: (id) => graph.readTaskView(id),
-            listTaskSessions: (id) => graph.listTaskDispatchSessions(id),
-            readDocument: async () => ({
-              kind: 'unavailable',
-              reason: 'No fixture document',
-            }),
-            memory: eventStore.taskMemoryStore(),
-            readBinding: (id) =>
-              eventStore.readProjectTaskRoomExecutionBinding(id),
-            workItemObserver: new GitHubWorkItemObserver(),
-          }),
-        }
-      : {}),
-  });
-  if (options.turnPreparation)
-    service.bindMandatoryTaskContextVerifier(async () => {
-      options.turnPreparation!.entered();
-      await options.turnPreparation!.wait;
-    });
   const previews = new FeaturePreviewRegistry(home, {
     info: vi.fn(),
     error: vi.fn(),
   } as never);
-  let inbox: ThreadInboxDelivery | undefined;
   const projectIds = new Set(
     projects.listProjects().map((project) => project.id),
   );
   const warnings = vi.fn();
   const ledgerReads = vi.fn(() => ledger);
-  const makeRuntime = () =>
-    createAutomationActionsRuntime({
-      hosted: false,
-      projects: real?.service ?? {
-        listProjects: () => [...projectIds].map((id) => ({ id, slug: id })),
+  /** Successor Sessions the continuation resolver reserved and placement started. */
+  const successorStarts: string[] = [];
+  let births = 0;
+  /**
+   * One Station process over the same files. Each has its own birth, so what
+   * the process before it left in flight reads as a dead owner's.
+   */
+  const boot = () => {
+    births += 1;
+    const identity = { pid: process.pid, start: `automation-world-${births}` };
+    const bus = new EventBus();
+    const adapter = new RecordingAdapter();
+    const eventStore = new EventStore(
+      join(home, 'events.sqlite'),
+      TURN_DEDUP_MAX_ENTRIES,
+      {
+        exact: () => identity,
+        probe: () => ({ state: 'exact', identity }),
       },
-      featurePreviews: previews,
-      checkAgentStart: async (input) => {
+    );
+    const controller = createRuntimeResourcePostureController();
+    const service = new OrchestrationService({
+      resourcePosture: controller,
+      adapterRegistry: createGateTestRegistry(adapter),
+      eventBus: bus,
+      eventStore,
+      resolveSessionAgent: fixtureTaskAgentSessionResolver,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const graph = new TaskGraphService(graphHome, {
+      projectService: real?.service ?? {
+        getProject: (slug) => ({
+          id: slug,
+          slug,
+          name: slug,
+          workingDirectory: home,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }),
+      },
+    });
+    const dispatcher = composeTaskDispatcher(graph, {
+      orchestrationService: service,
+      resolveAgentStart: (input) => {
+        // The real resolver reads `GET /projects/<projectSlug>`, which answers
+        // only a slug: the same lookup, through the real ProjectService.
+        if (real) {
+          real.service.getProject(input.projectSlug);
+          agentStarts.push(input.projectSlug);
+        }
+        // The start resolution's own settings check, for the engine it
+        // resolves the Agent to now.
         const refusal = modelOptionsRefusal(
-          options.agentEngine ?? 'claude',
+          options.startEngine ?? options.agentEngine ?? 'claude',
           input.modelOptions,
           input.agentId,
           options.acpControl,
         );
         if (refusal) throw new UnsupportedModelOptionsError(refusal);
+        return fixtureAgentStartResolver('claude')({ ...input, cwd: home });
       },
-      store,
-      ledger: ledgerReads,
-      existingLedger: () => ledger,
-      taskGraph: graph,
-      taskDispatcher: dispatcher,
-      orchestration: service,
-      eventStore,
-      eventBus: bus,
-      inbox: () => inbox,
-      logger: { warn: warnings } as never,
+      resolveProjectWorkspace: () => home,
+      ...(options.turnPreparation
+        ? {
+            taskBrief: createTaskBriefSource({
+              readTask: (id) => graph.readTaskView(id),
+              listTaskSessions: (id) => graph.listTaskDispatchSessions(id),
+              readDocument: async () => ({
+                kind: 'unavailable',
+                reason: 'No fixture document',
+              }),
+              memory: eventStore.taskMemoryStore(),
+              readBinding: (id) =>
+                eventStore.readProjectTaskRoomExecutionBinding(id),
+              workItemObserver: new GitHubWorkItemObserver(),
+            }),
+          }
+        : {}),
     });
-  let runtime = makeRuntime();
-  inbox = new ThreadInboxDelivery({
-    store: eventStore.threadInboxStore(),
-    get automation() {
-      return runtime;
-    },
-    foldEvents: (threadId) =>
-      eventStore
-        .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
-        .map((row) => ({ sequence: row.sequence, event: row.payload })),
-    headSequence: (threadId) =>
-      eventStore.readSessionInventoryHighWater(threadId),
-    coordinatorBusy: (threadId) => service.hasActiveTurn(threadId),
-    hasPossibleEffect: (threadId) =>
-      eventStore.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
-    readInvocationTerminal: (threadId, invocationId, turnId) =>
-      eventStore.readInvocationTerminal(threadId, invocationId, turnId),
-    readInputlessTurnDisposition: (threadId) =>
-      eventStore.readInputlessTurnDisposition(threadId),
-    conversationOf: (threadId) =>
-      eventStore.conversationForSession(threadId)?.conversationId ?? threadId,
-    currentSessionId: (conversationId) =>
-      service.currentConversationSessionId(conversationId),
-    mayContinue: () => true,
-    inspectDelivery: (conversationId, key) =>
-      service.inspectTurnDelivery(
-        conversationId,
-        key,
-        INTERNAL_SESSION_READ_SCOPE,
-      ),
-    start: async ({ threadId, conversationId, payload, clientTurnId }) => {
-      const result = (await service.dispatch(
-        {
-          type: 'sendTurn',
-          input: {
-            threadId,
-            input: payload.message,
-            clientTurnId,
-          },
+    if (options.turnPreparation)
+      service.bindMandatoryTaskContextVerifier(async () => {
+        options.turnPreparation!.entered();
+        await options.turnPreparation!.wait;
+      });
+    if (options.turnPreparation)
+      service.bindMandatoryTaskContextVerifier(async () => {
+        options.turnPreparation!.entered();
+        await options.turnPreparation!.wait;
+      });
+    const makeRuntime = () =>
+      createAutomationActionsRuntime({
+        hosted: false,
+        projects: real?.service ?? {
+          listProjects: () => [...projectIds].map((id) => ({ id, slug: id })),
         },
-        { clientOrigin: payload.clientOrigin },
-      )) as ProviderTurnStartResult;
-      return {
-        outcome: 'started',
+        featurePreviews: previews,
+        checkAgentStart: async (input) => {
+          const refusal = modelOptionsRefusal(
+            options.agentEngine ?? 'claude',
+            input.modelOptions,
+            input.agentId,
+            options.acpControl,
+          );
+          if (refusal) throw new UnsupportedModelOptionsError(refusal);
+        },
+        store,
+        ledger: ledgerReads,
+        existingLedger: () => ledger,
+        taskGraph: graph,
+        taskDispatcher: dispatcher,
+        orchestration: service,
+        eventStore,
+        eventBus: bus,
+        inbox: () => live.inbox,
+        logger: { warn: warnings } as never,
+      });
+    const inbox = new ThreadInboxDelivery({
+      store: eventStore.threadInboxStore(),
+      get automation() {
+        return live.runtime;
+      },
+      foldEvents: (threadId) =>
+        eventStore
+          .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
+          .map((row) => ({ sequence: row.sequence, event: row.payload })),
+      headSequence: (threadId) =>
+        eventStore.readSessionInventoryHighWater(threadId),
+      coordinatorBusy: (threadId) => service.hasActiveTurn(threadId),
+      hasPossibleEffect: (threadId) =>
+        eventStore.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
+      readInvocationTerminal: (threadId, invocationId, turnId) =>
+        eventStore.readInvocationTerminal(threadId, invocationId, turnId),
+      readInputlessTurnDisposition: (threadId) =>
+        eventStore.readInputlessTurnDisposition(threadId),
+      conversationOf: (threadId) =>
+        eventStore.conversationForSession(threadId)?.conversationId ?? threadId,
+      currentSessionId: (conversationId) =>
+        service.currentConversationSessionId(conversationId),
+      mayContinue: () => true,
+      inspectDelivery: (conversationId, key) =>
+        service.inspectTurnDelivery(
+          conversationId,
+          key,
+          INTERNAL_SESSION_READ_SCOPE,
+        ),
+      // As production places an entry: the continuation resolver decides
+      // which Session takes the turn, and a successor it reserves is started
+      // before the turn is sent into it.
+      start: async ({
         conversationId,
-        sessionId: threadId,
-        turnId: result.turnId,
-      };
-    },
-    subscribe: (listener) =>
-      bus.subscribe((message) => {
-        if (
-          message.event === SERVER_EVENTS.ORCHESTRATION_EVENT &&
-          message.data
-        ) {
-          const event = message.data.event as CanonicalRuntimeEvent;
-          listener({ threadId: event.threadId, method: event.method });
+        payload,
+        clientTurnId,
+        sameSessionOnly,
+      }) => {
+        const continuation = await service.resolveConversationContinuation(
+          conversationId,
+          INTERNAL_SESSION_READ_SCOPE,
+          {
+            provider: adapter.provider,
+            ...(payload.expectedInboxSessionId
+              ? { expectedInboxSessionId: payload.expectedInboxSessionId }
+              : {}),
+            ...(sameSessionOnly ? { sameSessionOnly: true } : {}),
+          },
+        );
+        if (continuation.startRequired) {
+          successorStarts.push(continuation.sessionId);
+          await service.dispatch({
+            type: 'startSession',
+            input: {
+              threadId: continuation.sessionId,
+              provider: adapter.provider,
+              cwd: home,
+            },
+          });
         }
-      }),
-    logger: { warn: vi.fn() },
-    retryDelaysMs: [5, 10],
-  });
-  inbox.start();
+        try {
+          const result = (await service.dispatch(
+            {
+              type: 'sendTurn',
+              input: {
+                threadId: continuation.sessionId,
+                input: payload.message,
+                clientTurnId,
+              },
+            },
+            { clientOrigin: payload.clientOrigin },
+          )) as ProviderTurnStartResult;
+          return {
+            outcome: 'started',
+            conversationId,
+            sessionId: continuation.sessionId,
+            turnId: result.turnId,
+          };
+        } catch (error) {
+          if (isForegroundIndeterminateShape(error))
+            return { outcome: 'indeterminate' };
+          throw error;
+        }
+      },
+      subscribe: (listener) =>
+        bus.subscribe((message) => {
+          if (
+            message.event === SERVER_EVENTS.ORCHESTRATION_EVENT &&
+            message.data
+          ) {
+            const event = message.data.event as CanonicalRuntimeEvent;
+            listener({ threadId: event.threadId, method: event.method });
+          }
+        }),
+      logger: { warn: vi.fn() },
+      retryDelaysMs: [5, 10],
+    });
+    const live: {
+      runtime: ReturnType<typeof makeRuntime>;
+      inbox: ThreadInboxDelivery;
+    } = { runtime: undefined as never, inbox };
+    live.runtime = makeRuntime();
+    inbox.start();
+    return {
+      bus,
+      adapter,
+      eventStore,
+      controller,
+      service,
+      graph,
+      dispatcher,
+      inbox,
+      makeRuntime,
+      live,
+      async stop() {
+        live.runtime.close();
+        await inbox.stop();
+        await service.shutdown();
+        eventStore.close();
+      },
+    };
+  };
+  let station = boot();
   cleanup.push(async () => {
-    runtime.close();
-    await inbox?.stop();
-    await service.shutdown();
-    eventStore.close();
+    await station.stop();
     ledger.close();
   });
   return {
-    controller,
+    get controller() {
+      return station.controller;
+    },
     projectIds,
     real,
     agentStarts,
+    successorStarts,
     ledgerReads,
-    dispatcher,
+    get dispatcher() {
+      return station.dispatcher;
+    },
     ledger,
     get runtime() {
-      return runtime;
+      return station.live.runtime;
     },
     rebootController() {
-      runtime.close();
-      runtime = makeRuntime();
+      station.live.runtime.close();
+      station.live.runtime = station.makeRuntime();
+    },
+    /**
+     * The process dies with whatever it had in flight, and a new one starts
+     * over the same files. Nothing the dead one was awaiting ever settles.
+     */
+    async crashAndRestart() {
+      station.live.runtime.close();
+      void station.inbox.stop();
+      station.eventStore.close();
+      station = boot();
+      // As boot does: entries left mid-handoff are looked at again.
+      await station.inbox.reconcile();
     },
     intake,
     firstEvent: normalized.event,
     rules,
     store,
     previews,
-    adapter,
+    get adapter() {
+      return station.adapter;
+    },
     rule,
     source,
-    graph,
+    get graph() {
+      return station.graph;
+    },
     warnings,
-    service,
-    eventStore,
-    inbox,
+    get service() {
+      return station.service;
+    },
+    get eventStore() {
+      return station.eventStore;
+    },
+    get inbox() {
+      return station.inbox;
+    },
   };
 }
 
@@ -3189,7 +3300,8 @@ const TWO_STEPS: AutomationStep[] = [
   },
   { id: 'act', instructions: 'Open the pull request.' },
 ];
-const STEP_KEY = 'automation-step-1';
+/** A wait's own question key: its step number, then part of its wait id. */
+const STEP_KEY = /^automation-step-1-[0-9a-f]{12}$/;
 
 /** A stepped world with both previews on. */
 async function steppedWorld(options: Parameters<typeof world>[0] = {}) {
@@ -3239,20 +3351,53 @@ async function waitingAfterStepOne(w: World) {
   return intent;
 }
 
-const stepQuestions = (w: World, intent: AutomationActionIntent) =>
-  w.eventStore.taskMemoryStore().listRecordVersions({
+/**
+ * Every version of the run's own question on its Task: the one the runtime
+ * wrote and marked as its own. Empty when the run asked nothing.
+ */
+const stepQuestions = (w: World, intent: AutomationActionIntent) => {
+  const memory = w.eventStore.taskMemoryStore();
+  const incarnation = {
     taskId: intent.taskId!,
     taskCreatedAt: intent.taskCreatedAt!,
-    kind: 'question',
-    key: STEP_KEY,
-  });
+  };
+  const own = memory.listRecords(incarnation).find(
+    (record) =>
+      record.kind === 'question' &&
+      (record.automation?.runId === intent.intentId ||
+        // RED-RUN ONLY: before the mark existed the key was fixed.
+        record.key === 'automation-step-1'),
+  );
+  return own
+    ? memory.listRecordVersions({
+        ...incarnation,
+        kind: 'question',
+        key: own.key,
+      })
+    : [];
+};
 
+/** Answers the wait `intent` was read at, as the answer route does. */
 const answer = (w: World, intent: AutomationActionIntent, choiceId: string) =>
   w.runtime.answerStep({
     intentId: intent.intentId,
+    waitId: intent.wait?.id ?? '0'.repeat(32),
     choiceId,
     principalId: 'operator-1',
   });
+
+/** Records an answer in the ledger alone: nothing has applied it yet. */
+const ledgerAnswer = (
+  w: World,
+  intent: AutomationActionIntent,
+  choiceId: string,
+  principalId = 'operator-1',
+) =>
+  w.ledger.answerStep(
+    intent.intentId,
+    { waitId: intent.wait!.id, choiceId, principalId },
+    Date.now(),
+  );
 
 test('a two-step rule stops after step one with one open question and sends nothing more', async () => {
   const w = await steppedWorld();
@@ -3263,7 +3408,12 @@ test('a two-step rule stops after step one with one open question and sends noth
     '[Station Automation step 1 of 2]\nFind the cause and report it.',
   );
   expect(w.adapter.sends[0]?.input).not.toContain('Open the pull request.');
-  expect(intent.wait).toMatchObject({ stepIndex: 0, questionKey: STEP_KEY });
+  expect(intent.wait).toMatchObject({
+    stepIndex: 0,
+    id: expect.stringMatching(/^[0-9a-f]{32}$/),
+    questionKey: expect.stringMatching(STEP_KEY),
+  });
+  expect(intent.wait!.questionKey).toContain(intent.wait!.id.slice(0, 12));
   expect(intent.firstTurnId).toBe(intent.turnId);
   // One open question, in the rule's own words, asked by the run's Session.
   expect(stepQuestions(w, intent)).toEqual([
@@ -3292,6 +3442,7 @@ test('a two-step rule stops after step one with one open question and sends noth
     stepIndex: 0,
     stepCount: 2,
     question: {
+      waitId: intent.wait!.id,
       text: 'Open a pull request with the fix?',
       choices: TWO_STEPS[0]!.ask!.choices,
       expiresAt: new Date(
@@ -3343,7 +3494,14 @@ test('answering continue sends step two once, however often the answer or the ti
     state: 'running',
     stepIndex: 1,
     firstTurnId: intent.firstTurnId,
-    stepAnswers: [{ stepIndex: 0, choiceId: 'yes', principalId: 'operator-1' }],
+    stepAnswers: [
+      {
+        stepIndex: 0,
+        waitId: intent.wait!.id,
+        choiceId: 'yes',
+        principalId: 'operator-1',
+      },
+    ],
   });
   expect(second.turnId).not.toBe(intent.turnId);
   // The last step's end ends the action.
@@ -3358,34 +3516,15 @@ test('a repeated answer while the first is being applied is the same answer, and
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
   // The ledger alone holds the answer: nothing has applied it yet.
-  expect(
-    w.ledger.answerStep(
-      intent.intentId,
-      { choiceId: 'yes', principalId: 'operator-1' },
-      Date.now(),
-    ).kind,
-  ).toBe('answered');
-  expect(
-    w.ledger.answerStep(
-      intent.intentId,
-      { choiceId: 'yes', principalId: 'operator-2' },
-      Date.now(),
-    ),
-  ).toMatchObject({ kind: 'answered', repeated: true });
-  expect(
-    w.ledger.answerStep(
-      intent.intentId,
-      { choiceId: 'no', principalId: 'operator-2' },
-      Date.now(),
-    ).kind,
-  ).toBe('already-answered');
-  expect(
-    w.ledger.answerStep(
-      intent.intentId,
-      { choiceId: 'maybe', principalId: 'operator-1' },
-      Date.now(),
-    ).kind,
-  ).toBe('unknown-choice');
+  expect(ledgerAnswer(w, intent, 'yes').kind).toBe('answered');
+  expect(ledgerAnswer(w, intent, 'yes', 'operator-2')).toMatchObject({
+    kind: 'answered',
+    repeated: true,
+  });
+  expect(ledgerAnswer(w, intent, 'no', 'operator-2').kind).toBe(
+    'already-answered',
+  );
+  expect(ledgerAnswer(w, intent, 'maybe').kind).toBe('unknown-choice');
   expect(w.ledger.readIntent(intent.intentId)?.wait?.answer).toMatchObject({
     choiceId: 'yes',
     principalId: 'operator-1',
@@ -3476,11 +3615,7 @@ test('an answer recorded before Task memory was updated is applied by the next t
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
   // The crash point: the ledger holds the answer, nothing else happened.
-  w.ledger.answerStep(
-    intent.intentId,
-    { choiceId: 'yes', principalId: 'operator-1' },
-    Date.now(),
-  );
+  ledgerAnswer(w, intent, 'yes');
   w.rebootController();
   expect(stepQuestions(w, intent).at(-1)?.state).toBe('open');
   expect(
@@ -3502,11 +3637,7 @@ test('an answer recorded before Task memory was updated is applied by the next t
 test('a run resumed before its step was submitted submits it once under the step’s own key', async () => {
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
-  w.ledger.answerStep(
-    intent.intentId,
-    { choiceId: 'yes', principalId: 'operator-1' },
-    Date.now(),
-  );
+  ledgerAnswer(w, intent, 'yes');
   // The crash point: resumed in the ledger, nothing submitted.
   expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('resumed');
   w.rebootController();
@@ -3570,11 +3701,7 @@ test('a step-two turn is refused at placement unless the ledger holds a person�
   );
   expect(w.adapter.sends).toHaveLength(1);
   // A stop answer admits nothing.
-  w.ledger.answerStep(
-    intent.intentId,
-    { choiceId: 'no', principalId: 'operator-1' },
-    Date.now(),
-  );
+  ledgerAnswer(w, intent, 'no');
   expect(refusal()?.reasonCode).toBe('automation_policy_unavailable');
   expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('stale');
 });
@@ -3582,11 +3709,7 @@ test('a step-two turn is refused at placement unless the ledger holds a person�
 test('a step placement that the engine did not confirm is indeterminate and is never sent again', async () => {
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
-  w.ledger.answerStep(
-    intent.intentId,
-    { choiceId: 'yes', principalId: 'operator-1' },
-    Date.now(),
-  );
+  ledgerAnswer(w, intent, 'yes');
   const resumed = w.ledger.resumeStep(intent.intentId, Date.now());
   if (resumed.kind !== 'resumed') throw new Error(resumed.kind);
   const stepTwo =
@@ -3636,7 +3759,7 @@ function ordinaryRecordWrite(
     taskId: intent.taskId!,
     taskCreatedAt: intent.taskCreatedAt!,
     author,
-    write: { kind: 'question', key: STEP_KEY, ...write },
+    write: { kind: 'question', key: intent.wait!.questionKey, ...write },
   });
 }
 
@@ -3653,7 +3776,7 @@ test('a Session cannot answer, retire or re-ask the step question, and neither c
     ])
       expect(ordinaryRecordWrite(w, intent, author, write)).toEqual({
         kind: 'refused',
-        refusal: { kind: 'key-reserved' },
+        refusal: { kind: 'automation-question' },
       });
   expect(stepQuestions(w, intent)).toEqual([
     expect.objectContaining({ state: 'open' }),
@@ -3666,21 +3789,17 @@ test('a Session cannot answer, retire or re-ask the step question, and neither c
 test('an answer that exists only in Task memory never continues the run', async () => {
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
-  // Even a record written past the reserved-key refusal admits nothing:
-  // only the ledger's answer does.
+  // Even the runtime's own write path answering the question admits
+  // nothing: only the ledger's answer does.
   expect(
-    w.eventStore.taskMemoryStore().writeRecord({
+    w.eventStore.taskMemoryStore().writeAutomationQuestion({
       projectId: 'project',
       taskId: intent.taskId!,
       taskCreatedAt: intent.taskCreatedAt!,
-      author: { kind: 'session', sessionId: intent.sessionId! },
-      reservedKey: true,
-      write: {
-        kind: 'question',
-        key: STEP_KEY,
-        action: 'answer',
-        text: 'Open it',
-      },
+      author: { kind: 'person', principalId: 'operator-1' },
+      key: intent.wait!.questionKey,
+      mark: { runId: intent.intentId, waitId: intent.wait!.id },
+      write: { action: 'answer', text: 'Open it' },
     }).kind,
   ).toBe('recorded');
   await w.runtime.tick();
@@ -3727,7 +3846,7 @@ test('answering a step question does not wake the lead Session with an extra tur
       },
       record: stepQuestions(w, intent).at(-1)!,
     }),
-  ).toEqual({ kind: 'skipped', reason: 'reserved' });
+  ).toEqual({ kind: 'skipped', reason: 'automation-question' });
   await w.runtime.tick();
   expect(w.adapter.sends).toHaveLength(2);
   expect(
@@ -4230,6 +4349,7 @@ test('the answer route records the operator’s choice and continues the run; a 
   const intent = await waitingAfterStepOne(w);
   const { post } = stepRoutes(w);
   const response = await post(`/automations/runs/${intent.intentId}/answer`, {
+    waitId: intent.wait!.id,
     choiceId: 'yes',
   });
   expect(response.status, await response.clone().text()).toBe(200);
@@ -4247,6 +4367,7 @@ test('the answer route records the operator’s choice and continues the run; a 
     expect.objectContaining({ choiceId: 'yes', principalId: 'operator-1' }),
   ]);
   const again = await post(`/automations/runs/${intent.intentId}/answer`, {
+    waitId: intent.wait!.id,
     choiceId: 'yes',
   });
   expect(again.status).toBe(409);
@@ -4259,7 +4380,7 @@ test('the answer route refuses anyone who is not the operator in person, and rec
   const intent = await waitingAfterStepOne(w);
   const refused = await stepRoutes(w, { operator: false }).post(
     `/automations/runs/${intent.intentId}/answer`,
-    { choiceId: 'yes' },
+    { waitId: intent.wait!.id, choiceId: 'yes' },
   );
   expect(refused.status).toBe(403);
   expect(await refused.json()).toMatchObject({ code: 'operator_required' });
@@ -4273,21 +4394,29 @@ test('the answer route names each refusal: an unknown run, an unknown choice, a 
   const intent = await waitingAfterStepOne(w);
   const { post } = stepRoutes(w);
   const unknownRun = await post(`/automations/runs/${'0'.repeat(64)}/answer`, {
+    waitId: intent.wait!.id,
     choiceId: 'yes',
   });
   expect(unknownRun.status).toBe(404);
   const unknownChoice = await post(
     `/automations/runs/${intent.intentId}/answer`,
-    { choiceId: 'maybe' },
+    { waitId: intent.wait!.id, choiceId: 'maybe' },
   );
   expect(unknownChoice.status).toBe(400);
   expect(await unknownChoice.json()).toMatchObject({ code: 'unknown-choice' });
   for (const [path, body] of [
-    ['/automations/runs/not-a-run/answer', { choiceId: 'yes' }],
+    [
+      '/automations/runs/not-a-run/answer',
+      { waitId: intent.wait!.id, choiceId: 'yes' },
+    ],
     [`/automations/runs/${intent.intentId}/answer`, {}],
     [
       `/automations/runs/${intent.intentId}/answer`,
-      { choiceId: 'yes', next: 'continue' },
+      { waitId: intent.wait!.id, choiceId: 'yes', next: 'continue' },
+    ],
+    [
+      `/automations/runs/${intent.intentId}/answer`,
+      { waitId: 'not-a-wait', choiceId: 'yes' },
     ],
   ] as const)
     expect((await post(path, body)).status).toBe(400);
@@ -4605,4 +4734,575 @@ test('the steps preview turned off while the Task is being created cancels that 
   await w.runtime.tick();
   expect(w.graph.listTasks().map((task) => task.status)).toEqual(['canceled']);
   expect(w.adapter.sends).toEqual([]);
+});
+
+// ── #5869 review round 1 ───────────────────────────────────────────────────
+
+/** Three steps whose two questions use the same choice ids. */
+const THREE_STEPS: AutomationStep[] = [
+  {
+    id: 'look',
+    instructions: 'Find the cause and report it.',
+    ask: {
+      question: 'Write the fix?',
+      choices: [
+        { id: 'yes', label: 'Write it', next: 'continue' },
+        { id: 'no', label: 'Leave it', next: 'stop' },
+      ],
+    },
+  },
+  {
+    id: 'fix',
+    instructions: 'Write the fix on a branch.',
+    ask: {
+      question: 'Open a pull request with it?',
+      choices: [
+        { id: 'yes', label: 'Open it', next: 'continue' },
+        { id: 'no', label: 'Leave it', next: 'stop' },
+      ],
+    },
+  },
+  { id: 'ship', instructions: 'Open the pull request.' },
+];
+
+const runAnswerPath = (intent: AutomationActionIntent) =>
+  `/automations/runs/${intent.intentId}/answer`;
+
+test('an answer names the wait it answers: a replay of answer one cannot approve question two', async () => {
+  const w = await steppedWorld({ steps: THREE_STEPS });
+  const first = await waitingAfterStepOne(w);
+  expect((await answer(w, first, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+  await w.runtime.tick();
+  await endTurn(w, first.intentId);
+  await w.runtime.tick();
+  // Question two is open, with the same choice ids as question one.
+  const second = w.ledger.readIntent(first.intentId)!;
+  expect(second).toMatchObject({ state: 'waiting', wait: { stepIndex: 1 } });
+  // The delayed retry, or a stale click, of answer one.
+  expect(await answer(w, first, 'yes')).toEqual({ kind: 'stale-wait' });
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(2);
+  expect(w.ledger.readIntent(first.intentId)?.wait).toEqual(second.wait);
+  // Each wait has its own opaque id.
+  expect(second.wait!.id).toMatch(/^[0-9a-f]{32}$/);
+  expect(second.wait!.id).not.toBe(first.wait!.id);
+  // The same through the route, with a fixed code each.
+  const { post } = stepRoutes(w);
+  const replay = await post(runAnswerPath(first), {
+    waitId: first.wait!.id,
+    choiceId: 'yes',
+  });
+  expect(replay.status).toBe(409);
+  expect(await replay.json()).toMatchObject({
+    code: 'automation_step_wait_stale',
+  });
+  // An answer that names no wait is refused too.
+  const unnamed = await post(runAnswerPath(first), { choiceId: 'yes' });
+  expect(unnamed.status).toBe(400);
+  expect(await unnamed.json()).toMatchObject({
+    code: 'automation_step_wait_required',
+  });
+  // Nothing changed: no answer on the open wait, and step three was not sent.
+  expect(w.ledger.readIntent(first.intentId)?.wait).toEqual(second.wait);
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(2);
+  // The Task read names the open wait, and that id is what answers it.
+  expect(
+    readAutomationTaskProjection(w.ledger, w.graph.readTaskView(first.taskId!)!)
+      ?.steps?.question?.waitId,
+  ).toBe(second.wait!.id);
+  const answered = await post(runAnswerPath(first), {
+    waitId: second.wait!.id,
+    choiceId: 'yes',
+  });
+  expect(answered.status, await answered.clone().text()).toBe(200);
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(3));
+  expect(w.adapter.sends[2]?.input).toContain('Open the pull request.');
+});
+
+/**
+ * Records an approval decision on the run's Session through the Session's
+ * standalone approval command: it sends no turn.
+ */
+const setApproval = (
+  w: World,
+  intent: AutomationActionIntent,
+  approvalMode: 'ask' | 'auto' | 'never',
+) =>
+  w.service.dispatch(
+    {
+      type: 'setApprovalMode',
+      threadId: intent.sessionId!,
+      approvalMode,
+      basedOnSequence: null,
+    },
+    { clientOrigin: PERSON_ORIGIN },
+  );
+
+const POSTURE_MESSAGE =
+  'Stopped: this chat’s approval setting changed while the automation waited.';
+
+test.each([
+  ['Auto recorded while the run waits', 'auto'],
+  ['a Full Access decision while the run waits', 'never'],
+] as const)(
+  'the approval posture cannot change between steps: %s fails the run and sends nothing',
+  async (_name, mode) => {
+    const w = await steppedWorld();
+    const intent = await waitingAfterStepOne(w);
+    expect(await setApproval(w, intent, mode)).toMatchObject({
+      recorded: true,
+    });
+    // The command sent no turn and is not a takeover: the run still waits.
+    expect(w.adapter.sends).toHaveLength(1);
+    const still = w.ledger.readIntent(intent.intentId)!;
+    expect(still.state).toBe('waiting');
+    expect(still.personTakeoverAt).toBeUndefined();
+    expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+    await w.runtime.tick();
+    expect(settled(w, intent)).toMatchObject({
+      state: 'failed',
+      reason: 'step_posture_changed',
+      delivery: 'failed',
+    });
+    expect(w.adapter.sends).toHaveLength(1);
+    // The question is retired with the reason, and the Session says why.
+    expect(stepQuestions(w, intent).at(-1)).toMatchObject({
+      state: 'retired',
+      reason: POSTURE_MESSAGE,
+    });
+    const blocked = w.eventStore
+      .listEvents(intent.sessionId!)
+      .map((event) => event.payload)
+      .filter((event) => event.method === 'session.state-changed')
+      .at(-1) as { sessionState?: string; reason?: string } | undefined;
+    expect(blocked).toMatchObject({
+      sessionState: 'blocked',
+      reason: POSTURE_MESSAGE,
+    });
+    // Nothing "restores" the posture: the decision the person recorded stands.
+    expect(
+      w.eventStore
+        .listEvents(intent.sessionId!)
+        .map((event) => event.payload)
+        .filter((event) => event.method === 'session.approval-mode-set'),
+    ).toHaveLength(1);
+    await w.runtime.tick();
+    expect(w.adapter.sends).toHaveLength(1);
+    // What it was compared with: the posture captured at the first turn.
+    expect(intent.posture).toEqual({
+      approvalMode: 'ask',
+      confinement: 'workspace',
+    });
+  },
+);
+
+test('an unchanged approval posture continues: Ask recorded on an Ask run changes nothing', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  expect(await setApproval(w, intent, 'ask')).toMatchObject({ recorded: true });
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+  expect(w.ledger.readIntent(intent.intentId)?.state).toMatch(/queued|running/);
+});
+
+test('a posture changed after the answer was applied is refused at turn admission and fails the run', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  // The window after the continue was applied in the ledger and before the
+  // step's turn reaches the engine.
+  ledgerAnswer(w, intent, 'yes');
+  expect(w.ledger.resumeStep(intent.intentId, Date.now()).kind).toBe('resumed');
+  await setApproval(w, intent, 'auto');
+  await expect(
+    w.service.dispatch(
+      {
+        type: 'sendTurn',
+        input: {
+          threadId: intent.sessionId!,
+          input: 'Open the pull request.',
+          clientTurnId: `automation:${intent.intentId}:step:2`,
+        },
+      },
+      { clientOrigin: INTERNAL_ORIGIN },
+    ),
+  ).rejects.toThrow(/approval setting changed/);
+  expect(settled(w, intent)).toMatchObject({
+    state: 'failed',
+    reason: 'step_posture_changed',
+  });
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('a step is placed only in its own Session: one that stopped while the run waited starts no successor', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  await w.service.dispatch({
+    type: 'stopSession',
+    threadId: intent.sessionId!,
+  });
+  // The stopped Session is still the conversation's current one, so every
+  // id comparison passes; only the continuation resolver knows it cannot
+  // take a turn as itself.
+  expect(w.service.currentConversationSessionId(intent.conversationId!)).toBe(
+    intent.sessionId,
+  );
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() =>
+    expect(w.ledger.readIntent(intent.intentId)?.state).not.toMatch(
+      /waiting|queued/,
+    ),
+  );
+  // Decided before any successor was reserved or started.
+  expect(w.successorStarts).toEqual([]);
+  expect(
+    w.eventStore.conversationSessions(intent.conversationId!),
+  ).toHaveLength(1);
+  expect(w.adapter.starts).toHaveLength(1);
+  expect(w.adapter.sends).toHaveLength(1);
+  expect(settled(w, intent)).toMatchObject({
+    state: 'failed',
+    reason: 'step_session_ended',
+  });
+  await w.runtime.tick();
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('the turn cap holds without token telemetry: after two turns no third is sent', async () => {
+  // Two steps, so a budget of two turns; no turn reports a token count.
+  const w = await steppedWorld();
+  const started = await running(w);
+  await editRule(w, (rule) => ({
+    action: {
+      ...(rule.action as NativeAction),
+      instructions: 'Investigate the failure, briefly.',
+    },
+  }));
+  await w.runtime.tick();
+  // Step one ends; the amendment notice is the Session's second turn.
+  await endTurn(w, started.intentId);
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+  await w.runtime.tick();
+  await endTurn(w, started.intentId);
+  await w.runtime.tick();
+  // Both turns are used, so nobody is asked and step two is never sent.
+  expect(settled(w, started)).toMatchObject({
+    state: 'failed',
+    reason: 'step_budget_exhausted',
+  });
+  expect(stepQuestions(w, started)).toEqual([]);
+  await w.runtime.tick();
+  expect(w.adapter.sends).toHaveLength(2);
+});
+
+test('an unstepped action’s turn cap holds without token telemetry too', async () => {
+  const w = await world();
+  const intent = await running(w);
+  await endTurn(w, intent.intentId);
+  // The action's one turn completed and reported no token count. Before any
+  // tick settles it, another automation turn asks to be admitted.
+  await expect(
+    w.service.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId: intent.sessionId!, input: 'one more turn' },
+      },
+      { clientOrigin: INTERNAL_ORIGIN },
+    ),
+  ).rejects.toThrow('External monitor execution limit reached');
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('an ordinary question whose key starts like a step question is answered, retired and woken as before, with the preview off and on', async () => {
+  for (const preview of [false, true]) {
+    const w = await world();
+    await w.previews.setEnabled('automation-steps', preview);
+    const intent = await running(w);
+    const memory = w.eventStore.taskMemoryStore();
+    const base = {
+      projectId: 'project',
+      taskId: intent.taskId!,
+      taskCreatedAt: intent.taskCreatedAt!,
+    };
+    const session = { kind: 'session' as const, sessionId: 'another-session' };
+    const person = { kind: 'person' as const, principalId: 'operator-1' };
+    const write = (
+      key: string,
+      author: typeof session | typeof person,
+      body:
+        | { text: string }
+        | { action: 'answer'; text: string }
+        | { action: 'retire'; reason: string },
+    ) =>
+      memory.writeRecord({
+        ...base,
+        author,
+        write: { kind: 'question', key, ...body },
+      });
+    // A Session's own question under such a key is an ordinary question.
+    expect(
+      write('automation-step-1', session, { text: 'Which one?' }).kind,
+    ).toBe('recorded');
+    expect(
+      memory.listOpenQuestions(base).map(({ record }) => record.key),
+    ).toContain('automation-step-1');
+    expect(memory.listRecords(base)[0]?.automation).toBeUndefined();
+    // A person answers it, and the lead Session is woken as for any answer.
+    expect(
+      write('automation-step-1', person, { action: 'answer', text: 'This one' })
+        .kind,
+    ).toBe('recorded');
+    const outcomes = await leadWake(w).reconcile();
+    expect(outcomes.map(({ kind }) => kind)).toContain('queued');
+    // A second one is retired as usual.
+    expect(
+      write('automation-step-2', session, { text: 'And this?' }).kind,
+    ).toBe('recorded');
+    expect(
+      write('automation-step-2', session, {
+        action: 'retire',
+        reason: 'No longer needed.',
+      }).kind,
+    ).toBe('recorded');
+  }
+});
+
+test('a Task whose open-question slots are full still shows the run’s question', async () => {
+  const w = await steppedWorld();
+  const started = await running(w);
+  const memory = w.eventStore.taskMemoryStore();
+  const base = {
+    projectId: 'project',
+    taskId: started.taskId!,
+    taskCreatedAt: started.taskCreatedAt!,
+  };
+  // Every ordinary open-question slot is taken before step one ends.
+  for (
+    let index = 0;
+    index < TASK_MEMORY_LIMITS.liveRecords.question;
+    index += 1
+  )
+    expect(
+      memory.writeRecord({
+        ...base,
+        author: { kind: 'session', sessionId: started.sessionId! },
+        write: {
+          kind: 'question',
+          key: `q-${index}`,
+          text: `Question ${index}?`,
+        },
+      }).kind,
+    ).toBe('recorded');
+  await endTurn(w, started.intentId);
+  await w.runtime.tick();
+  const intent = w.ledger.readIntent(started.intentId)!;
+  expect(intent.state).toBe('waiting');
+  expect(stepQuestions(w, intent)).toEqual([
+    expect.objectContaining({
+      state: 'open',
+      text: 'Open a pull request with the fix?',
+      automation: { runId: intent.intentId, waitId: intent.wait!.id },
+    }),
+  ]);
+  // The ordinary cap is unchanged for everyone else.
+  expect(
+    memory.writeRecord({
+      ...base,
+      author: { kind: 'session', sessionId: started.sessionId! },
+      write: { kind: 'question', key: 'one-more', text: 'One more?' },
+    }),
+  ).toMatchObject({ kind: 'refused', refusal: { kind: 'live-cap' } });
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+});
+
+test('a Stop is kept with the settled run even when Task memory could not be written', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  const memory = w.eventStore.taskMemoryStore();
+  // Task memory fails the write that would show the answer, then works again.
+  const answered = vi.fn();
+  for (const method of ['writeAutomationQuestion', 'writeRecord'] as const) {
+    if (typeof memory[method] !== 'function') continue;
+    const real = memory[method].bind(memory) as (input: never) => unknown;
+    vi.spyOn(memory, method).mockImplementation(((input: {
+      write: { action?: string };
+    }) => {
+      if (input.write.action !== 'answer') return real(input as never);
+      answered();
+      throw new Error('Task memory is unavailable');
+    }) as never);
+  }
+  const before = Date.now();
+  expect((await answer(w, intent, 'no')).kind).toBe('answered');
+  await w.runtime.tick();
+  expect(answered).toHaveBeenCalled();
+  const ended = w.ledger.readIntent(intent.intentId)!;
+  expect(ended).toMatchObject({
+    state: 'completed',
+    reason: 'step_stop_chosen',
+    stepAnswers: [
+      {
+        stepIndex: 0,
+        waitId: intent.wait!.id,
+        choiceId: 'no',
+        principalId: 'operator-1',
+      },
+    ],
+  });
+  expect(Date.parse(ended.stepAnswers![0]!.at)).toBeGreaterThanOrEqual(before);
+  expect(ended.wait).toBeUndefined();
+  // The Task read shows who chose what, and when.
+  expect(
+    readAutomationTaskProjection(
+      w.ledger,
+      w.graph.readTaskView(intent.taskId!)!,
+    )?.steps?.answers,
+  ).toEqual([
+    {
+      stepIndex: 0,
+      choiceId: 'no',
+      label: 'Leave it',
+      next: 'stop',
+      principalId: 'operator-1',
+      at: ended.stepAnswers![0]!.at,
+    },
+  ]);
+});
+
+test('a Continue on the last question is kept when the run ends before its step is sent', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  await setApproval(w, intent, 'auto');
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+    state: 'failed',
+    reason: 'step_posture_changed',
+    stepAnswers: [{ stepIndex: 0, waitId: intent.wait!.id, choiceId: 'yes' }],
+  });
+});
+
+/** Inserts a retained intent for another episode of `ruleId`, as intake does. */
+function insertIntent(
+  w: World,
+  template: AutomationActionIntent,
+  name: string,
+  ruleId = template.ruleId,
+) {
+  const episodeKey = `${name}-key`;
+  const intentId = automationIntentId(ruleId, episodeKey, name);
+  w.ledger.recordIntake({
+    delivery: {
+      sourceId: w.source.id,
+      transportId: `transport-${name}`,
+      semanticKey: `semantic-${name}`,
+      eventType: 'github.workflow_run.completed',
+      receivedAt: Date.now(),
+      outcome: 'matched',
+      ruleId,
+    },
+    openings: [
+      { ruleId, episodeKey, episodeId: name, maxAttempts: 1, now: Date.now() },
+    ],
+    closings: [],
+    intents: [
+      {
+        intentId,
+        sourceId: template.sourceId,
+        ruleId,
+        episodeKey,
+        episodeId: name,
+        policyFingerprint: template.policyFingerprint,
+        ...(template.authorityFingerprint
+          ? { authorityFingerprint: template.authorityFingerprint }
+          : {}),
+        event: template.event,
+        action: template.action,
+      },
+    ],
+    now: Date.now(),
+  });
+  return w.ledger.readIntent(intentId)!;
+}
+
+/** Puts a retained stepped intent straight into its first wait. */
+function parkWaiting(w: World, intent: AutomationActionIntent) {
+  w.ledger.updateIntent(
+    intent.intentId,
+    { state: 'running', deadlineAt: Date.now() + 60 * MINUTE },
+    Date.now(),
+  );
+  const waiting = w.ledger.enterStepWait(intent.intentId, 0, Date.now());
+  expect(waiting?.state).toBe('waiting');
+  return waiting!;
+}
+
+test('a new stepped run is refused at start once its rule already has the most runs it may have open', async () => {
+  const w = await steppedWorld();
+  await w.previews.setEnabled('github-automation-actions', true);
+  const pending = w.ledger.listActionIntents()[0]!;
+  for (
+    let index = 0;
+    index < AUTOMATION_EXECUTION_LIMITS.maxWaitingRunsPerRule;
+    index += 1
+  )
+    parkWaiting(w, insertIntent(w, pending, `waiting-${index}`));
+  await w.runtime.tick();
+  expect(settled(w, pending)).toMatchObject({
+    state: 'refused',
+    reason: 'step-wait-limit',
+    delivery: 'suppressed',
+  });
+  // The operator surface names it on the delivery.
+  expect(
+    w.ledger
+      .listDeliveries()
+      .find(({ deliveryKey }) => deliveryKey === pending.deliveryKey)?.reason,
+  ).toBe('step-wait-limit');
+  expect(w.graph.listTasks()).toEqual([]);
+  expect(w.adapter.sends).toEqual([]);
+});
+
+test('a crash while a step’s turn is being handed to the engine is indeterminate and the step is never sent again', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  const dying = w.adapter;
+  // The engine takes step two's turn and the process dies before it answers.
+  const handed = vi.fn();
+  const send = dying.sendTurn.bind(dying);
+  vi.spyOn(dying, 'sendTurn').mockImplementation(async (input) => {
+    if (!input.input.includes('Open the pull request.')) return send(input);
+    handed(input.input);
+    return new Promise(() => {});
+  });
+  expect((await answer(w, intent, 'yes')).kind).toBe('answered');
+  await vi.waitFor(() => expect(handed).toHaveBeenCalledTimes(1));
+  const key = `automation:${intent.intentId}:step:2`;
+  expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+    state: 'queued',
+    stepIndex: 1,
+  });
+  await w.crashAndRestart();
+  // The new process finds the entry mid-handoff and the turn key's owner dead.
+  await w.runtime.tick();
+  await vi.waitFor(() =>
+    expect(w.inbox.entry(intent.conversationId!, key)?.state).toBe(
+      'unconfirmed',
+    ),
+  );
+  await w.runtime.tick();
+  expect(settled(w, intent)).toMatchObject({
+    state: 'indeterminate',
+    reason: 'turn_start_unconfirmed',
+  });
+  await w.runtime.tick();
+  await w.runtime.tick();
+  // Neither process sent it again.
+  expect(handed).toHaveBeenCalledTimes(1);
+  expect(w.adapter.sends).toEqual([]);
+  expect(w.ledger.readIntent(intent.intentId)?.stepIndex).toBe(1);
 });

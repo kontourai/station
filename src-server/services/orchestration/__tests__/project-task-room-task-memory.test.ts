@@ -262,47 +262,52 @@ describe('Task memory authority through the Task room', () => {
     });
   });
 
-  test('neither the lead Session nor a person may write an automation’s own step question (#5869)', async () => {
+  test('neither the lead Session nor a person may write an automation run’s own question; a question that only looks like one is theirs (#5869)', async () => {
     const room = await setup();
     await room.bind(LEAD);
     const request = new Request('http://station');
-    const key = 'automation-step-1';
+    const key = 'automation-step-1-bbbbbbbbbbbb';
     const refused = {
       kind: 'refused',
-      refusal: { kind: 'key-reserved' },
+      refusal: { kind: 'automation-question' },
     };
-    // Asking it, as either: refused, nothing written.
+    // A question under such a key that no run wrote is an ordinary question.
     expect(
       await room.runtime.writeTaskRecordForSession({
         sessionId: LEAD,
-        write: { kind: 'question', key, text: 'Continue?' },
+        write: { kind: 'question', key: 'automation-step-1', text: 'Which?' },
       }),
-    ).toEqual(refused);
+    ).toMatchObject({ kind: 'recorded' });
     expect(
       await room.runtime.writeTaskRecordForPerson({
         taskId: 'task-1',
         request,
-        write: { kind: 'question', key, text: 'Continue?' },
+        write: {
+          kind: 'question',
+          key: 'automation-step-1',
+          action: 'answer',
+          text: 'This.',
+        },
       }),
-    ).toEqual(refused);
-    expect(room.memory().records).toEqual([]);
+    ).toMatchObject({ kind: 'recorded', record: { state: 'answered' } });
     // The automation runtime's own question exists and is open.
     expect(
-      room.memoryStore.writeRecord({
+      room.memoryStore.writeAutomationQuestion({
         projectId: room.task.projectId,
         taskId: 'task-1',
         taskCreatedAt: room.task.createdAt,
         author: { kind: 'session', sessionId: LEAD },
-        reservedKey: true,
-        write: { kind: 'question', key, text: 'Continue?' },
+        key,
+        mark: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+        write: { text: 'Continue?' },
       }).kind,
     ).toBe('recorded');
-    // Answering or retiring it through the ordinary paths is refused too,
-    // for every record kind under the reserved prefix.
+    // Answering, retiring or re-asking it through the ordinary paths is
+    // refused for both.
     for (const write of [
       { kind: 'question', key, action: 'answer', text: 'Yes.' },
       { kind: 'question', key, action: 'retire', reason: 'Not needed.' },
-      { kind: 'decision', key, text: 'Continue.' },
+      { kind: 'question', key, text: 'Continue now?' },
     ] as const) {
       expect(
         await room.runtime.writeTaskRecordForSession({
@@ -318,9 +323,27 @@ describe('Task memory authority through the Task room', () => {
         }),
       ).toEqual(refused);
     }
-    expect(room.memory().records).toEqual([
-      expect.objectContaining({ key, state: 'open', version: 1 }),
-    ]);
+    // A write that carries the mark itself is an ordinary write: the field
+    // is not read, and the record is not marked.
+    expect(
+      await room.runtime.writeTaskRecordForSession({
+        sessionId: LEAD,
+        write: {
+          kind: 'question',
+          key: 'forged',
+          text: 'Mine?',
+          ...({
+            automation: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+          } as object),
+        },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    expect(
+      room.memory().records.find((record) => record.key === 'forged'),
+    ).not.toHaveProperty('automation');
+    expect(
+      room.memory().records.find((record) => record.key === key),
+    ).toMatchObject({ state: 'open', version: 1 });
   });
 });
 
