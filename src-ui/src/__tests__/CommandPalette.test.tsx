@@ -12,7 +12,7 @@ import {
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
@@ -2053,7 +2053,10 @@ test('Mod+K opens global find and a command prefix runs the registered shortcut 
       .getAttribute('aria-pressed'),
   ).toBe('true');
   expect(
-    screen.queryByRole('option', { name: /Run registered Project/ }),
+    within(screen.getByRole('listbox', { name: 'Search results' })).queryByRole(
+      'option',
+      { name: /Run registered Project/ },
+    ),
   ).toBeNull();
   expect(field.getAttribute('aria-activedescendant')).toBe(command.id);
   fireEvent.keyDown(field, { key: 'Enter' });
