@@ -12632,7 +12632,9 @@ export class EventStore {
     }>;
   } {
     if (!Number.isSafeInteger(after) || after < 0)
-      throw new Error('A milestone read position must be a non-negative integer');
+      throw new Error(
+        'A milestone read position must be a non-negative integer',
+      );
     if (!Number.isSafeInteger(examine) || examine < 1 || examine > 10_000)
       throw new Error('A milestone read examines from 1 to 10000 events');
     const window = this.readStatement(

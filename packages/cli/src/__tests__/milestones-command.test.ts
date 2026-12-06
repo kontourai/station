@@ -198,9 +198,9 @@ describe('station milestones', () => {
     await expect(run(['--project=a', '--interval=2'])).rejects.toThrow(
       '--interval applies to --follow.',
     );
-    await expect(
-      run(['--project=a', '--follow', '--limit=5']),
-    ).rejects.toThrow('--limit applies to one page; --follow prints every one.');
+    await expect(run(['--project=a', '--follow', '--limit=5'])).rejects.toThrow(
+      '--limit applies to one page; --follow prints every one.',
+    );
     expect(requests).toEqual([]);
   });
 
@@ -243,7 +243,12 @@ describe('station milestones', () => {
       page([milestone({ sessionId: 'session-b' })], 'cursor-4'),
       page([], 'cursor-5'),
     ];
-    const following = run(['--project=a', '--follow', '--interval=1', '--json']);
+    const following = run([
+      '--project=a',
+      '--follow',
+      '--interval=1',
+      '--json',
+    ]);
     await expect
       .poll(() => requests.length, { timeout: 15_000 })
       .toBeGreaterThanOrEqual(5);
@@ -266,9 +271,7 @@ describe('station milestones', () => {
     for (const n of [1, 2, 3, 4])
       expect(requests[n]!.at - requests[n - 1]!.at).toBeGreaterThanOrEqual(950);
     expect(
-      requests.every(
-        (r) => r.pathname === '/api/orchestration/milestones/a',
-      ),
+      requests.every((r) => r.pathname === '/api/orchestration/milestones/a'),
     ).toBe(true);
     expect(process.listenerCount('SIGINT')).toBe(sigintListeners);
   });
@@ -285,10 +288,7 @@ describe('station milestones', () => {
         page([milestone()], 'cursor-1', true),
         {
           status,
-          body:
-            status === 404
-              ? PREVIEW_OFF
-              : { error: { code } },
+          body: status === 404 ? PREVIEW_OFF : { error: { code } },
         },
       ];
       // The command fails, which is how the CLI exits non-zero, with one line.

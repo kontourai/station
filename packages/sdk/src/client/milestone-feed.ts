@@ -160,7 +160,10 @@ export function followMilestones(
   opts: MilestoneFollowOptions,
 ): AsyncGenerator<MilestonePage, void, void> {
   const { intervalMs } = opts;
-  if (!Number.isFinite(intervalMs) || intervalMs < MILESTONE_FOLLOW_MIN_INTERVAL_MS)
+  if (
+    !Number.isFinite(intervalMs) ||
+    intervalMs < MILESTONE_FOLLOW_MIN_INTERVAL_MS
+  )
     throw new RangeError(
       `followMilestones needs intervalMs of at least ${MILESTONE_FOLLOW_MIN_INTERVAL_MS}, because Station answers each read at once and holds nothing open.`,
     );

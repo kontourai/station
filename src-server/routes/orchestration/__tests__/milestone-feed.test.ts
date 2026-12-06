@@ -62,9 +62,9 @@ const stores: EventStore[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   for (const store of stores.splice(0))
-    await expect.poll(() => store.close().kind, { timeout: 15_000 }).toBe(
-      'closed',
-    );
+    await expect
+      .poll(() => store.close().kind, { timeout: 15_000 })
+      .toBe('closed');
 });
 
 function harness(options: { hosted?: boolean } = {}) {
@@ -141,7 +141,9 @@ function harness(options: { hosted?: boolean } = {}) {
     },
   });
 
-  const transport = (who: Who): RuntimeAuthenticatedRequestPrincipal | undefined => {
+  const transport = (
+    who: Who,
+  ): RuntimeAuthenticatedRequestPrincipal | undefined => {
     switch (who) {
       case 'operator-credential':
         return {
@@ -189,9 +191,11 @@ function harness(options: { hosted?: boolean } = {}) {
   let who: Who = 'operator-device';
   root.use('*', async (c, next) => {
     const principal = transport(who);
-    if (principal) setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
+    if (principal)
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
     bindRuntimeLocalOperator(c.req.raw);
-    deployment.account = who === 'operator-device-and-account' || who === 'account';
+    deployment.account =
+      who === 'operator-device-and-account' || who === 'account';
     if (who === 'agent-tool')
       bindStationControlRequestAuthority(c.req.raw, {
         kind: 'caller',
@@ -251,7 +255,15 @@ function harness(options: { hosted?: boolean } = {}) {
       cache: response.headers.get('cache-control'),
     };
   };
-  return { root, store, world, finish, get, standing, setWho: (w: Who) => (who = w) };
+  return {
+    root,
+    store,
+    world,
+    finish,
+    get,
+    standing,
+    setWho: (w: Who) => (who = w),
+  };
 }
 
 const start = async (h: ReturnType<typeof harness>) =>
@@ -276,38 +288,44 @@ describe('only the Station’s operator is admitted', () => {
     ['a paired device without owner standing', 'paired-device'],
     ['a deployment account', 'account'],
     ['an agent credential and its Station Control tool call', 'agent-tool'],
-    ['an internal request without a calling Session', 'internal-without-caller'],
+    [
+      'an internal request without a calling Session',
+      'internal-without-caller',
+    ],
     ['no credential', 'nobody'],
     [
       'an owner-standing device credential presented with a deployment account’s session',
       'operator-device-and-account',
     ],
-  ])('%s is refused alike, whatever the Project, the cursor or the limit', async (_name, who) => {
-    const h = harness();
-    const cursor = await start(h);
-    h.finish('mine', 1);
-    h.world.asked.project = 0;
-    const answers = [];
-    for (const path of [
-      `${FEED}/alpha?after=${cursor}`,
-      `${FEED}/alpha`,
-      `${FEED}/no-such-project`,
-      `${FEED}/no-such-project?after=not-a-cursor&limit=0&other=1`,
-      `${FEED}/alpha?limit=100000`,
-    ])
-      answers.push(await h.get(path, who));
-    // One status, one body, one header, nothing about the Project or cursor.
-    expect(answers.map((a) => [a.status, a.body, a.cache])).toEqual(
-      Array(answers.length).fill([
-        403,
-        { error: { code: 'insufficient_scope' } },
-        'no-store',
-      ]),
-    );
-    // And before anything about the Project was looked up.
-    expect(h.world.asked.project).toBe(0);
-    expect(JSON.stringify(answers)).not.toContain('mine');
-  });
+  ])(
+    '%s is refused alike, whatever the Project, the cursor or the limit',
+    async (_name, who) => {
+      const h = harness();
+      const cursor = await start(h);
+      h.finish('mine', 1);
+      h.world.asked.project = 0;
+      const answers = [];
+      for (const path of [
+        `${FEED}/alpha?after=${cursor}`,
+        `${FEED}/alpha`,
+        `${FEED}/no-such-project`,
+        `${FEED}/no-such-project?after=not-a-cursor&limit=0&other=1`,
+        `${FEED}/alpha?limit=100000`,
+      ])
+        answers.push(await h.get(path, who));
+      // One status, one body, one header, nothing about the Project or cursor.
+      expect(answers.map((a) => [a.status, a.body, a.cache])).toEqual(
+        Array(answers.length).fill([
+          403,
+          { error: { code: 'insufficient_scope' } },
+          'no-store',
+        ]),
+      );
+      // And before anything about the Project was looked up.
+      expect(h.world.asked.project).toBe(0);
+      expect(JSON.stringify(answers)).not.toContain('mine');
+    },
+  );
 
   test('owner standing from one credential never admits a request that resolves to someone else', async () => {
     const h = harness();
@@ -405,7 +423,10 @@ describe('with the preview off, or on a hosted Station, the route does not exist
     const h = harness();
     h.world.preview = false;
     h.world.asked.principal = 0;
-    const answer = await h.get(`${FEED}/alpha?after=garbage&limit=0`, 'paired-device');
+    const answer = await h.get(
+      `${FEED}/alpha?after=garbage&limit=0`,
+      'paired-device',
+    );
     expect([answer.status, answer.cache]).toEqual([404, 'no-store']);
     expect(answer.body).toMatchObject({
       code: 'feature_preview_disabled',
@@ -508,8 +529,9 @@ describe('the SDK over the real route', () => {
     const seen: string[] = [];
     for (let n = 0; n < 3; n += 1)
       seen.push(
-        ...((await following.next()).value?.milestones.map((m) => m.sessionId) ??
-          []),
+        ...((await following.next()).value?.milestones.map(
+          (m) => m.sessionId,
+        ) ?? []),
       );
     expect(seen).toEqual(['mine', 'mine', 'mine']);
     // Pages of one with more after them: no interval was waited.
@@ -563,11 +585,22 @@ describe('followMilestones, against a Station that answers by script', () => {
     at: '2027-01-15T08:00:00.000Z',
   };
 
-  test.each([0, -1, 999, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+  test.each([
+    0,
+    -1,
+    999,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+  ])(
     'an interval of %s is a RangeError at the call, before anything is asked',
     (intervalMs) => {
       expect(() =>
-        followMilestones('http://127.0.0.1:1', { projectSlug: 'a' }, { intervalMs }),
+        followMilestones(
+          'http://127.0.0.1:1',
+          { projectSlug: 'a' },
+          { intervalMs },
+        ),
       ).toThrow(RangeError);
     },
   );
@@ -598,23 +631,34 @@ describe('followMilestones, against a Station that answers by script', () => {
     [401, { error: { code: 'authentication_required' } }],
     [403, { error: { code: 'insufficient_scope' } }],
     [503, { error: { code: 'authentication_unavailable' } }],
-    [404, { success: false, code: 'feature_preview_disabled', error: 'Off', previewId: 'milestone-feed' }],
+    [
+      404,
+      {
+        success: false,
+        code: 'feature_preview_disabled',
+        error: 'Off',
+        previewId: 'milestone-feed',
+      },
+    ],
     [404, { success: false, code: 'project_not_found', error: 'No' }],
     [400, { success: false, code: 'invalid_cursor', error: 'No' }],
-  ])('it ends with the refusal, and never asks again, on %s %j', async (status, body) => {
-    const { origin, times } = await scripted((n) =>
-      n === 1 ? page(true, [row]) : { status, body },
-    );
-    const following = followMilestones(
-      origin,
-      { projectSlug: 'a' },
-      { intervalMs: 1000 },
-    );
-    expect((await following.next()).value?.milestones).toHaveLength(1);
-    await expect(following.next()).rejects.toMatchObject({ status });
-    expect(await following.next()).toEqual({ done: true, value: undefined });
-    expect(times).toHaveLength(2);
-  });
+  ])(
+    'it ends with the refusal, and never asks again, on %s %j',
+    async (status, body) => {
+      const { origin, times } = await scripted((n) =>
+        n === 1 ? page(true, [row]) : { status, body },
+      );
+      const following = followMilestones(
+        origin,
+        { projectSlug: 'a' },
+        { intervalMs: 1000 },
+      );
+      expect((await following.next()).value?.milestones).toHaveLength(1);
+      await expect(following.next()).rejects.toMatchObject({ status });
+      expect(await following.next()).toEqual({ done: true, value: undefined });
+      expect(times).toHaveLength(2);
+    },
+  );
 
   test('a read that fails in transit is tried again after the interval', async () => {
     const retries: unknown[] = [];

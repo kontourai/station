@@ -2556,11 +2556,11 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       const world = await setup({ closeRooms: true });
       const { personRequest, p1 } = world;
       const start = await personRequest(`${FEED}/project-1`);
-      expect([start.status, start.body.data.milestones, start.body.data.more]).toEqual([
-        200,
-        [],
-        false,
-      ]);
+      expect([
+        start.status,
+        start.body.data.milestones,
+        start.body.data.more,
+      ]).toEqual([200, [], false]);
       happen(world);
       const page = await personRequest(
         `${FEED}/project-1?after=${start.body.data.cursor}`,
@@ -2649,7 +2649,11 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         `${FEED}/project-1?after=${start.body.data.cursor}`,
       );
       expect(page.body.data.milestones).toEqual([
-        { kind: 'turn.finished', sessionId: 'feed-root', at: expect.any(String) },
+        {
+          kind: 'turn.finished',
+          sessionId: 'feed-root',
+          at: expect.any(String),
+        },
         {
           kind: 'turn.finished',
           sessionId: 'a-peer',
@@ -2663,7 +2667,10 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       const { base, asTool, rawRequest, personRequest } = await setup({
         closeRooms: true,
       });
-      const ask = async (path: string, headers: Record<string, string> = {}) => {
+      const ask = async (
+        path: string,
+        headers: Record<string, string> = {},
+      ) => {
         const response = await fetch(`${base}${path}`, { headers });
         return {
           status: response.status,
@@ -2704,7 +2711,10 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(JSON.stringify(tool)).not.toContain('a-peer');
       // No credential and a wrong credential never reach the route: the
       // auth boundary answers 401.
-      for (const headers of [{}, { authorization: 'Bearer wrong-credential' }]) {
+      for (const headers of [
+        {},
+        { authorization: 'Bearer wrong-credential' },
+      ]) {
         const refused = await ask(`${FEED}/project-1`, headers);
         expect([refused.status, refused.type]).toEqual([
           401,
@@ -2727,16 +2737,25 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         '/api/orchestration/milestones-stream',
       ]) {
         const answer = await ask(path, accept);
-        expect([path, answer.status >= 400, answer.type.includes('event-stream')]).toEqual([
+        expect([
           path,
-          true,
-          false,
-        ]);
+          answer.status >= 400,
+          answer.type.includes('event-stream'),
+        ]).toEqual([path, true, false]);
       }
       // Bad queries are answered 400 with the same header.
-      for (const query of ['limit=0', 'limit=101', 'after=garbage', 'waitMs=5']) {
+      for (const query of [
+        'limit=0',
+        'limit=101',
+        'after=garbage',
+        'waitMs=5',
+      ]) {
         const bad = await ask(`${FEED}/project-1?${query}`, operator);
-        expect([query, bad.status, bad.cache]).toEqual([query, 400, 'no-store']);
+        expect([query, bad.status, bad.cache]).toEqual([
+          query,
+          400,
+          'no-store',
+        ]);
       }
       expect((await personRequest(`${FEED}/no-such-project`)).status).toBe(404);
     });
@@ -2786,14 +2805,20 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         ]);
         // A follower started at that cursor sees what happens next, once.
         output.mockClear();
-        const following = run('--follow', '--interval=1', `--after=${printed.cursor}`);
+        const following = run(
+          '--follow',
+          '--interval=1',
+          `--after=${printed.cursor}`,
+        );
         world.appendTurn('a-peer', 20, { end: 'completed' });
         await vi.waitFor(() => expect(output).toHaveBeenCalledTimes(1), {
           timeout: 15_000,
         });
         process.emit('SIGINT');
         await following;
-        expect(String(output.mock.calls[0]?.[0])).toMatch(/turn\.finished +a-peer$/u);
+        expect(String(output.mock.calls[0]?.[0])).toMatch(
+          /turn\.finished +a-peer$/u,
+        );
         expect(output).toHaveBeenCalledTimes(1);
       } finally {
         process.exitCode = undefined;
@@ -2809,14 +2834,15 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       milestoneFeedPreviewOn = false;
       happen(world);
       const refused = await personRequest(`${FEED}/project-1`);
-      expect([refused.status, refused.body.code, refused.body.previewId]).toEqual([
-        404,
-        'feature_preview_disabled',
-        'milestone-feed',
-      ]);
+      expect([
+        refused.status,
+        refused.body.code,
+        refused.body.previewId,
+      ]).toEqual([404, 'feature_preview_disabled', 'milestone-feed']);
       // The other preview's leaves are untouched by this one.
       expect(
-        (await personRequest('/api/orchestration/session-reads/activity')).status,
+        (await personRequest('/api/orchestration/session-reads/activity'))
+          .status,
       ).toBe(200);
       const error = await runCli([
         'milestones',

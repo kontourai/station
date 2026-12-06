@@ -23,9 +23,9 @@ const stores: EventStore[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   for (const store of stores.splice(0))
-    await expect.poll(() => store.close().kind, { timeout: 15_000 }).toBe(
-      'closed',
-    );
+    await expect
+      .poll(() => store.close().kind, { timeout: 15_000 })
+      .toBe('closed');
 });
 
 function world(options: { examineMax?: number; dir?: string } = {}) {
@@ -250,13 +250,7 @@ describe('what a milestone is, from the stored events', () => {
       },
     ]);
     const text = JSON.stringify(page);
-    for (const secret of [
-      'SECRET',
-      'turn-1',
-      'request-',
-      'codex',
-      'Bash',
-    ])
+    for (const secret of ['SECRET', 'turn-1', 'request-', 'codex', 'Bash'])
       expect([secret, text.includes(secret)]).toEqual([secret, false]);
   });
 });
@@ -270,7 +264,13 @@ describe('whose Sessions, in which Project', () => {
     w.session('theirs', OTHER, 'p1');
     w.session('nobody', undefined, 'p1');
     const start = w.head();
-    for (const id of ['mine', 'mine-elsewhere', 'mine-global', 'theirs', 'nobody'])
+    for (const id of [
+      'mine',
+      'mine-elsewhere',
+      'mine-global',
+      'theirs',
+      'nobody',
+    ])
       w.turn(id, 1, 'completed');
     expect(w.read(start)!.milestones.map((m) => m.sessionId)).toEqual(['mine']);
     expect(
@@ -377,16 +377,24 @@ describe('across a restart', () => {
       .poll(() => first.store.close().kind, { timeout: 15_000 })
       .toBe('closed');
     const second = world({ dir });
-    const again = second.read(seen.cursor, 50, second.reads({
-      sessionOwnerId: () => OPERATOR,
-      projectIdOf: () => 'p1',
-    }))!;
-    expect(again.milestones.map((m) => m.kind)).toEqual(['turn.failed']);
-    expect(
-      second.read(again.cursor, 50, second.reads({
+    const again = second.read(
+      seen.cursor,
+      50,
+      second.reads({
         sessionOwnerId: () => OPERATOR,
         projectIdOf: () => 'p1',
-      }))!.milestones,
+      }),
+    )!;
+    expect(again.milestones.map((m) => m.kind)).toEqual(['turn.failed']);
+    expect(
+      second.read(
+        again.cursor,
+        50,
+        second.reads({
+          sessionOwnerId: () => OPERATOR,
+          projectIdOf: () => 'p1',
+        }),
+      )!.milestones,
     ).toEqual([]);
   });
 });
@@ -427,7 +435,9 @@ describe('bounded work', () => {
     const start = w.head();
     w.scans.length = 0;
     expect(w.read(start)).toMatchObject({ milestones: [], more: false });
-    expect(w.scans).toEqual([{ after: expect.any(Number), examined: 0, last: expect.any(Number) }]);
+    expect(w.scans).toEqual([
+      { after: expect.any(Number), examined: 0, last: expect.any(Number) },
+    ]);
   });
 
   test('both statements are index range seeks on the store’s own position, never a scan of the table', () => {
@@ -446,7 +456,9 @@ describe('bounded work', () => {
     ).db;
     const prepare = vi.spyOn(database, 'prepare');
     // A fresh statement cache: the milestone statements are prepared now.
-    (w.store as unknown as { readStatements: Map<string, unknown> }).readStatements.clear();
+    (
+      w.store as unknown as { readStatements: Map<string, unknown> }
+    ).readStatements.clear();
     w.read(start);
     const statements = prepare.mock.calls
       .map(([sql]) => String(sql))
@@ -460,7 +472,9 @@ describe('bounded work', () => {
         .all(...values)
         .map((row) => row.detail)
         .join(' | ');
-      expect(plan).toMatch(/USING (COVERING )?INDEX idx_events_global_sequence/u);
+      expect(plan).toMatch(
+        /USING (COVERING )?INDEX idx_events_global_sequence/u,
+      );
       expect(plan).not.toMatch(/SCAN orchestration_events(?! USING)/u);
     }
   });

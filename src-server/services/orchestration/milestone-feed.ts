@@ -76,7 +76,9 @@ export interface MilestoneFeedReads {
 /** The tag a cursor carries for this store: not the identity itself. */
 const storeTag = (reads: MilestoneFeedReads): string =>
   createHash('sha256')
-    .update(`station-milestone-cursor/v1\n${reads.eventStore.eventStreamEpoch()}`)
+    .update(
+      `station-milestone-cursor/v1\n${reads.eventStore.eventStreamEpoch()}`,
+    )
     .digest('hex')
     .slice(0, 12);
 
@@ -146,8 +148,9 @@ export function readMilestonePage(
     if (projectOf(event.threadId) !== query.projectId) continue;
     const kind = kindOf(reads, event);
     if (!kind) continue;
-    const conversationId =
-      eventStore.conversationForSession(event.threadId)?.conversationId;
+    const conversationId = eventStore.conversationForSession(
+      event.threadId,
+    )?.conversationId;
     milestones.push({
       kind,
       sessionId: event.threadId,
