@@ -377,7 +377,7 @@ export function LayoutView({
     return (
       <ErrorState
         className="layout-view-state"
-        title="This layout could not be loaded"
+        title="Couldn't load this layout"
         description="Station received an answer for this layout but could not read it."
         action={
           <ResponsiveSurfaceActions>

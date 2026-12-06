@@ -278,7 +278,7 @@ const STATUS_COPY: Record<
       'Remote MCP UI resources are unsupported until Station has a trusted host security model.',
   },
   error: {
-    title: 'MCP UI failed to load',
+    title: "Couldn't load the MCP UI",
     description: 'The resolver returned an unexpected error.',
   },
 };

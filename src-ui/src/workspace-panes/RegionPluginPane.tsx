@@ -153,7 +153,7 @@ function PluginOccurrence({
   if (catalog.isError && catalog.data === undefined)
     return (
       <Placeholder
-        label="Station could not load this Project’s panes"
+        label="Couldn't load this Project's panes"
         description="The plugin pane stays here and loads when Station answers again."
       />
     );

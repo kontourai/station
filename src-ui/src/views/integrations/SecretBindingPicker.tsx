@@ -148,7 +148,7 @@ export function SecretBindingPicker({
       ) : error ? (
         <div role="alert">
           <p>
-            Linked secrets couldn’t be loaded: {userFacingErrorMessage(error)}
+            Couldn't load the linked secrets: {userFacingErrorMessage(error)}
           </p>
           <Button size="sm" onClick={() => void retryQueries()}>
             Retry loading

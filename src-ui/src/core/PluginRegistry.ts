@@ -837,7 +837,7 @@ export class PluginRegistry {
         // in for it.
         const handleLoad = () => settle(undefined, readRegistration());
         const handleError = () =>
-          settle(new Error('Plugin bundle failed to load.'));
+          settle(new Error("Couldn't load the plugin bundle."));
         const handleAbort = () =>
           settle(new Error('Plugin bundle loading was aborted.'));
         // A script element that never fires either event would leave plugin

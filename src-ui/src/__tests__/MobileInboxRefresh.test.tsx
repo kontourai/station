@@ -14,28 +14,37 @@ import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
  * asking again cannot change offers none of them, and a transport failure
  * offers all three.
  */
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
-function render(retryable: boolean) {
+function render(
+  retryable: boolean,
+  options: { tasks?: never[]; heldSince?: number } = {},
+) {
   const run = vi.fn();
   const refresh = { run, phase: 'idle', recovering: false } as ListRefresh;
   renderWithIsolatedConnections(
     <QueryClientProvider client={new QueryClient()}>
       <MobileInboxPanel
         open
-        tasks={[
-          {
-            id: 'chat:one',
-            kind: 'chat',
-            kindLabel: 'Direct chat',
-            title: 'A chat',
-            projectLabel: 'Project',
-            agentLabel: 'Agent',
-            status: 'idle',
-            chatSessionId: 'one',
-            updatedAt: Date.parse('2026-08-18T11:00:00Z'),
-          } as never,
-        ]}
+        heldSince={options.heldSince}
+        tasks={
+          options.tasks ?? [
+            {
+              id: 'chat:one',
+              kind: 'chat',
+              kindLabel: 'Direct chat',
+              title: 'A chat',
+              projectLabel: 'Project',
+              agentLabel: 'Agent',
+              status: 'idle',
+              chatSessionId: 'one',
+              updatedAt: Date.parse('2026-08-18T11:00:00Z'),
+            } as never,
+          ]
+        }
         activeChatSessionId={null}
         triggerRef={createRef<HTMLButtonElement>()}
         onClose={vi.fn()}
@@ -76,5 +85,21 @@ describe('the phone inbox asks again only when that can help', () => {
     );
     expect(document.querySelector('.list-refresh__pull')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  it('offline with nothing on screen says exactly "Offline", with no time', () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    render(true, { tasks: [], heldSince: Date.parse('2026-08-17T16:52:00Z') });
+    expect(document.querySelector('.held-read-note')?.textContent).toBe(
+      'Offline',
+    );
+  });
+
+  it('offline with rows held says Offline with the time they are from', () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    render(true, { heldSince: Date.parse('2026-08-17T16:52:00Z') });
+    expect(document.querySelector('.held-read-note')?.textContent).toMatch(
+      /^Offline · from /,
+    );
   });
 });

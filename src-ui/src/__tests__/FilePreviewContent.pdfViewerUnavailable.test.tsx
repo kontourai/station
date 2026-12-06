@@ -41,7 +41,7 @@ test('keeps Download, and offers a retry, when the PDF viewer cannot load', asyn
 
   expect(
     await screen.findByText(
-      'Station could not load the PDF viewer. Download the file, or try again.',
+      "Couldn't load the PDF viewer. Download the file, or try again.",
     ),
   ).toBeTruthy();
   expect(

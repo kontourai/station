@@ -716,7 +716,7 @@ describe('protected Settings disclosure decisions (real SDK)', () => {
       client.getQueryState(['usage-telemetry-disclosure', home.url])?.error,
     ).toMatchObject({
       name: 'Error',
-      message: 'Usage telemetry disclosure could not be loaded.',
+      message: "Couldn't load the usage telemetry disclosure.",
     });
     expect(
       localStorage.getItem('station.usage-telemetry-disclosure.dnt-decisions'),

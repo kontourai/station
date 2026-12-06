@@ -331,7 +331,7 @@ describe('a granted Home whose renderer is unavailable', () => {
       />,
     );
     expect(screen.getByRole('status').textContent).toContain(
-      'code failed to load',
+      "Couldn't load its plugin's code.",
     );
   });
 
@@ -393,7 +393,7 @@ describe('a granted Home whose renderer is unavailable', () => {
     expect(screen.getByTestId('builtin-home')).toBeTruthy();
     expect(screen.queryByText('Recent work summary')).toBeNull();
     expect(screen.getByRole('status').textContent).toContain(
-      'code failed to load',
+      "Couldn't load its plugin's code.",
     );
     expect(
       screen.getByRole('button', { name: 'Keep the built-in Home' }),

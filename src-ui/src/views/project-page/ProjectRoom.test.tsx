@@ -1458,7 +1458,7 @@ test('a failed history read never moves the read marker', async () => {
     Response.json({ success: false, error: 'Unavailable' }, { status: 503 }),
   );
   mount();
-  await screen.findByText('History could not be loaded.');
+  await screen.findByText("Couldn't load history");
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.queryByText('Never shown')).toBeNull();
   expect(marks).toEqual([]);
@@ -2247,7 +2247,7 @@ test('the unloaded notice stays when Load earlier fails, since nothing came back
   fireEvent.click(
     screen.getByRole('button', { name: 'Load earlier messages' }),
   );
-  await screen.findByText('History could not be loaded.');
+  await screen.findByText("Couldn't load history");
   expect(screen.queryByText('Notice 1')).toBeNull();
   expect(
     screen.getByText(

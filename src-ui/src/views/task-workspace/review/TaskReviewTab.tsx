@@ -316,7 +316,7 @@ function CapturePicker({
             (projects.isSuccess && !projectSlug)) && (
             <ErrorState
               variant="compact"
-              title="Some capture sessions could not be loaded."
+              title="Couldn't load some capture sessions."
             />
           )}
           <Button

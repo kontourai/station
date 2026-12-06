@@ -287,7 +287,7 @@ export function ReviewLayout({
         searchPlaceholder="Search reviews…"
         listEmptyTitle={
           sourceNotices.length > 0
-            ? 'Some reviews could not load'
+            ? "Couldn't load some reviews"
             : 'Nothing to review'
         }
         listEmptyDescription={

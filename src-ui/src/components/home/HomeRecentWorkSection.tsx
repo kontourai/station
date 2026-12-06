@@ -329,7 +329,7 @@ function RecentWorkError({ onRetry }: { onRetry: () => void }) {
     <ErrorState
       variant="compact"
       title="Recent work unavailable"
-      description="Station could not load recent work."
+      description="Couldn't load recent work."
       action={
         <button type="button" onClick={onRetry}>
           Retry

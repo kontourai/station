@@ -194,7 +194,7 @@ export function MemberProjectPage({
                     'status' in sharedWork.error &&
                     [401, 403, 404].includes(Number(sharedWork.error.status))
                       ? 'Your access may have changed. Refresh the Project to check again.'
-                      : 'Station could not load the work shared with this account.'
+                      : "Couldn't load the work shared with this account."
                   }
                   action={
                     <Button

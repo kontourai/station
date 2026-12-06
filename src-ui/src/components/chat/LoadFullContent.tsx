@@ -101,7 +101,7 @@ function ResolvedValueLoader<T>({
     return (
       <ErrorState
         variant="compact"
-        title="The full content could not be loaded"
+        title="Couldn't load the full content"
         action={<Button onClick={() => void refetch()}>Retry</Button>}
       />
     );

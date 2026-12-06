@@ -726,7 +726,7 @@ export function JobFormModal({
         {!agentsSettled && <SkeletonList count={1} label="Loading agents" />}
         {agentsFailed && (
           <span className="schedule__field-error" id={AGENT_CATALOG_ERROR_ID}>
-            Station could not load the Agent catalog.{' '}
+            Couldn't load the Agent catalog.{' '}
             {/* #1536 D7: a retry that looks idle while it is in flight invites a
                 second click at the one moment a second request helps least. */}
             <button

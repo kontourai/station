@@ -207,7 +207,7 @@ function AccountCard({
     return (
       <ErrorState
         variant="compact"
-        title="Accounts couldn't be loaded"
+        title="Couldn't load accounts"
         action={
           <Button size="sm" onClick={() => void accounts.refetch()}>
             Retry

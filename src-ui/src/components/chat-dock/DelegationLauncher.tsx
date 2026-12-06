@@ -105,7 +105,7 @@ const PORTABLE_IDENTITY_DENIED_NOTICE =
 const PORTABLE_IDENTITY_DENIED_GUIDANCE =
   'Nothing was sent. Check access and retry.';
 const PORTABLE_IDENTITY_UNAVAILABLE_NOTICE =
-  'This Project\u2019s placement details couldn\u2019t be loaded.';
+  "Couldn't load this Project's placement details.";
 const PORTABLE_IDENTITY_UNAVAILABLE_GUIDANCE =
   'Nothing was sent. Retry when ready.';
 const PORTABLE_OFFER_UNVERIFIED_NOTICE =
@@ -803,7 +803,7 @@ export function DelegationLauncher({
                   ? 'Project details could not be verified. Retry before placing this task.'
                   : 'Checking Project details before placing this task.'
                 : projectFailed
-                  ? 'Project execution defaults could not be loaded.'
+                  ? "Couldn't load the Project's execution defaults."
                   : 'Checking Project execution defaults before choosing a Station.'}
               {(projectFailed || portableProjectInvalid) && (
                 <Button

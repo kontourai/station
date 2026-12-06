@@ -317,7 +317,7 @@ function unavailableReason(
     pluginId !== undefined &&
     loadStatus.failedPluginNames.includes(pluginId)
   ) {
-    return 'Its plugin’s code failed to load.';
+    return "Couldn't load its plugin's code.";
   }
   return 'Its plugin is not installed, or its installed version no longer matches what was approved.';
 }

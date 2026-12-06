@@ -19,7 +19,7 @@
  *  3. Bundled-content smoke — installs every plugin in the bundled registry
  *     manifest (examples/registry/default.json), applies each plugin layout to
  *     a project, opens every declared tab, and asserts none renders
- *     "Unsupported layout tab", "Extensions could not load" or
+ *     "Unsupported layout tab", "Couldn't load extensions" or
  *     "Temporarily unavailable".
  *
  * Run with `npm run walkthrough:fresh-home` (executed through tsx so the
@@ -498,7 +498,7 @@ async function bundledContentSmoke(page) {
         }
         for (const forbidden of [
           'Unsupported layout tab',
-          'Extensions could not load',
+          "Couldn't load extensions",
           'Temporarily unavailable',
         ]) {
           if ((await page.getByText(forbidden).count()) > 0) {

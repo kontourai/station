@@ -89,7 +89,7 @@ in the panel that reported the error.
 
 | Message | Next step |
 | --- | --- |
-| **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **This thread could not be loaded.**, **History could not be loaded.** | Select **Retry** in the search, channel, room or history panel. |
+| **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
 | **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load stores**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
 | **Couldn't load document categories** | Select **Retry categories**. |
@@ -116,7 +116,7 @@ in the panel that reported the error.
 | **Chat selection unavailable.** | Select **Retry selection** to reload the recent chat choices. |
 | **Chat link unavailable. Select a chat and try again.** | Select a chat again before retrying the link. |
 | **Couldn't load Task outputs:** | Select **Retry outputs**. |
-| **Some results could not be loaded.** | Select **Retry results** in **Ready to review**. |
+| **Couldn't load some results.** | Select **Retry results** in **Ready to review**. |
 | **Couldn’t refresh Timeline.** | Select **Retry Timeline**. |
 | **Some Screens are unavailable.** | Select **Retry unavailable Screens**. |
 | **Couldn’t refresh Review.** | Select **Retry Review**. |
@@ -143,7 +143,7 @@ in the panel that reported the error.
 | **Couldn’t keep “TITLE” as an output:** or **Couldn’t delete “TITLE”:** | Reopen the Task's outputs and check whether the file is present before attempting the change again. The message includes the actual title. |
 | **Output content is unavailable:** | Check the error and reopen the output. Keep the existing output while checking access and content availability. |
 | **Feedback could not be confirmed. Retry the same statement.** | Use **Retry same statement** to resend the same review text. |
-| **Couldn't load capture sessions.** or **Some capture sessions could not be loaded.** | Select **Refresh sessions** in the capture dialog. |
+| **Couldn't load capture sessions.** or **Couldn't load some capture sessions.** | Select **Refresh sessions** in the capture dialog. |
 | **Still couldn’t link it. Your task is safe; try again later and it won’t create a second task.** | Use **Link it now** later on that Task. |
 
 For more on recovery and access boundaries, see

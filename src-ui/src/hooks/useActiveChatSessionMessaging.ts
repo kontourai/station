@@ -575,7 +575,7 @@ export function useSendMessage(
           role: 'system',
           content:
             accountPreferences.status === 'error'
-              ? 'Account preferences could not be loaded. Reload saved preferences in Settings before starting this chat.'
+              ? "Couldn't load your account preferences. Reload saved preferences in Settings before starting this chat."
               : 'Wait for account preferences to finish loading or saving before starting this chat.',
         });
         return false;

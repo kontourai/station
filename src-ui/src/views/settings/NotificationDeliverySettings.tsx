@@ -66,7 +66,7 @@ export default function NotificationDeliverySettings() {
       'preferences_unreadable';
     return (
       <ErrorState
-        title="Notification delivery settings could not be loaded"
+        title="Couldn't load the notification delivery settings"
         description={describeStationFailure(preferences.error).body}
         action={
           unreadable ? (

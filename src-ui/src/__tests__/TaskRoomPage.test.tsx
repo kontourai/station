@@ -326,13 +326,13 @@ test('Results retries a failed read in place and preserves the kept content', as
     },
   ];
   mount(<TaskRoomResults task={task} />);
-  await screen.findByText(/Some results could not be loaded/);
+  await screen.findByText(/Couldn't load some results/);
   expect(
     screen.getByRole('button', { name: 'Kept investigation' }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry results' }));
   await waitFor(() =>
-    expect(screen.queryByText(/Some results could not be loaded/)).toBeNull(),
+    expect(screen.queryByText(/Couldn't load some results/)).toBeNull(),
   );
   expect(mocks.get).toHaveBeenCalledTimes(2);
   expect(

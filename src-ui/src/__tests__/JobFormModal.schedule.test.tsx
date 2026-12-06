@@ -892,9 +892,7 @@ describe('JobFormModal schedule compatibility', () => {
 
       render(<JobFormModal onClose={vi.fn()} />);
 
-      const error = screen.getByText(
-        /Station could not load the Agent catalog/,
-      );
+      const error = screen.getByText(/Couldn't load the Agent catalog/);
       expect(error).toBeTruthy();
       // #1536 R5: the picker's disabled trigger describes itself by this id, so
       // the id has to be here — a dangling `aria-describedby` announces nothing.
@@ -1141,7 +1139,7 @@ describe('a failed Agent catalog is reported once, for whichever field is shown'
     failedCatalog();
     render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
 
-    const error = screen.getByText(/Station could not load the Agent catalog/);
+    const error = screen.getByText(/Couldn't load the Agent catalog/);
     expect(error.getAttribute('id')).toBe('schedule-agent-catalog-error');
     // Both sides of the reference, in the branch that had neither.
     const trigger = screen.getByRole('button', {
@@ -1162,9 +1160,9 @@ describe('a failed Agent catalog is reported once, for whichever field is shown'
     failedCatalog();
     render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
 
-    expect(
-      screen.getAllByText(/Station could not load the Agent catalog/),
-    ).toHaveLength(1);
+    expect(screen.getAllByText(/Couldn't load the Agent catalog/)).toHaveLength(
+      1,
+    );
   });
 
   test('describes nothing when the catalog did not fail', () => {
@@ -1181,9 +1179,7 @@ describe('a failed Agent catalog is reported once, for whichever field is shown'
 
     render(<JobFormModal job={monitorJob} onClose={vi.fn()} />);
 
-    expect(
-      screen.queryByText(/Station could not load the Agent catalog/),
-    ).toBeNull();
+    expect(screen.queryByText(/Couldn't load the Agent catalog/)).toBeNull();
     expect(
       document.querySelector(
         '[aria-describedby="schedule-agent-catalog-error"]',

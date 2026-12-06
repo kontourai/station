@@ -233,7 +233,7 @@ export function ProjectConversationList({
         ) : index.channels.isError ? (
           <ErrorState
             variant="compact"
-            title="Channels could not be loaded."
+            title="Couldn't load channels"
             action={
               <Button size="sm" onClick={index.channels.retry}>
                 Retry
@@ -258,7 +258,7 @@ export function ProjectConversationList({
             {index.channels.unreadError && (
               <ErrorState
                 variant="compact"
-                title="Unread state could not be loaded."
+                title="Couldn't load unread state"
                 action={
                   <Button
                     size="sm"
@@ -286,7 +286,7 @@ export function ProjectConversationList({
           ) : index.tasks.isError ? (
             <ErrorState
               variant="compact"
-              title="Task rooms could not be loaded."
+              title="Couldn't load task rooms"
               action={
                 <Button size="sm" onClick={index.tasks.retry}>
                   Retry

@@ -624,7 +624,7 @@ test('All does not read an unanswered session list as "no agent work"', () => {
   });
   render(<AgentsWorkspacePane />);
   expect(screen.getByText('Still here')).toBeTruthy();
-  expect(screen.getByText(/Delegated tasks could not be loaded/)).toBeTruthy();
+  expect(screen.getByText(/Couldn't load delegated tasks/)).toBeTruthy();
 });
 
 test('All shows only this Station’s subagents — another Station’s stream feeds its own partition', () => {

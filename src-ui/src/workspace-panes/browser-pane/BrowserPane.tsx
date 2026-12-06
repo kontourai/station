@@ -944,7 +944,7 @@ function BrowserSessionPane({
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
           : result.errorText
-            ? `The page could not load (${result.errorText}).`
+            ? `Couldn't load the page (${result.errorText}).`
             : null,
       );
     },

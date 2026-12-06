@@ -607,7 +607,7 @@ export function AgentsWorkspacePane({
         )}
         {readModelFailed && (
           <p className="agents-pane__note" role="status">
-            Delegated tasks could not be loaded.{' '}
+            Couldn't load delegated tasks.{' '}
             <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>
