@@ -244,6 +244,7 @@ describe('Run now from the automation list', () => {
     const [first, second] = runMutation.mutate.mock.calls.map(
       (call) => call[0],
     );
+    expect(first.requestKey).toEqual(expect.any(String));
     expect(second).toEqual(first);
     expect(await screen.findByText("Ran · didn't work")).toBeTruthy();
   });
