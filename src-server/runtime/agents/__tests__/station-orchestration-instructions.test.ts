@@ -342,15 +342,15 @@ describe('composition', () => {
     ).toEqual(['replies']);
   });
 
-  test('visual replies route through html_preview then html_render by default, with the Artifact refusal fallback', () => {
+  test('visual replies route through html_preview then html_render by default, with the preview refusal fallback', () => {
     const text = compose(caps()).text;
     // The default route for a chart or visual, before any Artifact skill.
     expect(text).toContain(
       'reach for `html_preview` then `html_render` by default',
     );
-    // A refused Artifact tool must not strand the visual as a local file.
+    // Preview failure still permits publication.
     expect(text).toContain(
-      'On Artifact auth-token refusal, use `html_render` for the same page; no local-file-only result or server',
+      'If preview is refused, including browser WebRTC policy or Artifact auth-token refusal, use `html_render` for the same page; publishing does not need preview or Chromium',
     );
     // Neither line exists when the visual tools are not offered.
     const without = compose(

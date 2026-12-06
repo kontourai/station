@@ -10,6 +10,8 @@ import { createGateTestRegistry } from '../../__test-utils__/orchestration-gate-
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FakeAcpProcess } from '../../providers/__tests__/fake-acp-process.js';
 import { AcpAdapter } from '../../providers/adapters/acp-adapter.js';
+import { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
+import { emit, FakeCodexProcess } from '../../providers/__tests__/codex-adapter-wire-harness.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
 import type { ACPProcess } from '../acp/acp-process.js';
@@ -121,13 +123,16 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
   }
 });
 
-test('the ACP render route records the page with its transcript event before any engine result', async () => {
-  const cwd = makeTempDir('html-acp-publish-');
+test.each(['acp', 'codex'] as const)('the %s render route records the page with its transcript event before any engine result', async (provider) => {
+  const cwd = makeTempDir(`html-${provider}-publish-`);
   const dbPath = join(cwd, 'events.sqlite');
   const store = new EventStore(dbPath);
   const db = new DatabaseSync(dbPath);
   const eventBus = new EventBus();
-  const adapter = new AcpAdapter({
+  const child = new FakeCodexProcess();
+  const adapter = provider === 'codex'
+    ? new CodexAdapter({ processFactory: () => child as never })
+    : new AcpAdapter({
     getConnections: async () => [
       {
         id: 'fixture-acp',
@@ -152,10 +157,19 @@ test('the ACP render route records the page with its transcript event before any
       agent: { slug: 'fixture-acp' },
     }),
   });
-  const threadId = 'agy:visual';
+  const threadId = `${provider}:visual`;
+  const reply = async (method: string, result: unknown) => {
+    let request: { id: string | number } | undefined;
+    await vi.waitFor(() => {
+      request = child.stdin.lines.map((line) => JSON.parse(line)).find((line) => line.method === method && 'id' in line);
+      expect(request).toBeDefined();
+    });
+    if (!request) throw new Error(`No ${method} request`);
+    await emit(child, { id: request.id, result });
+  };
   const app = createHtmlReplyRoutes({
     pages: store.htmlReplyPages(),
-    capturePublisher: (id) => service.captureAcpHtmlReplyPublisher(id),
+    capturePublisher: (id) => service.captureHtmlReplyPublisher(id),
     isInternalRequest: () => true,
     resolveCaller: () => ({
       sessionId: threadId,
@@ -173,20 +187,27 @@ test('the ACP render route records the page with its transcript event before any
       body: JSON.stringify({ html: `<p>${'x'.repeat(8874)}</p>`, height: 450 }),
     });
   try {
-    await service.dispatch({
+    const started = service.dispatch({
       type: 'startSession',
       input: {
         threadId,
-        provider: 'acp',
+        provider,
         cwd,
         metadata: { connectionId: 'fixture-acp', agentSlug: 'fixture-acp' },
       },
     });
+    if (provider === 'codex') {
+      await reply('initialize', { userAgent: 'fixture' });
+      await reply('thread/start', { thread: { id: 'native-visual' } });
+    }
+    await started;
     expect((await publish()).status).toBe(409);
-    await service.dispatch({
+    const sent = service.dispatch({
       type: 'sendTurn',
       input: { threadId, input: 'Publish a page' },
     });
+    if (provider === 'codex') await reply('turn/start', { turn: { id: 'turn-visual' } });
+    await sent;
     await vi.waitFor(() =>
       expect(service.stationControlCallingTurn(threadId).kind).toBe('turn'),
     );
@@ -223,9 +244,18 @@ test('the ACP render route records the page with its transcript event before any
       expect(retry.status).toBe(200);
       expect(await retry.json()).toEqual({ success: true, htmlReply });
       expect(received).toEqual([htmlReply.pageId]);
+      if (provider === 'codex') {
+        store.appendEvent({
+          eventId: 'wrapped-result', provider, method: 'tool.completed',
+          threadId, turnId: 'turn-visual', itemId: 'wrapper', toolCallId: 'wrapper',
+          toolName: 'functions.exec', status: 'success',
+          output: JSON.stringify({ success: true, htmlReply }),
+          createdAt: new Date().toISOString(),
+        });
+      }
       store.appendEvent({
         eventId: 'provider-echo',
-        provider: 'acp',
+        provider,
         method: 'tool.completed',
         threadId,
         itemId: 'render',
@@ -248,6 +278,19 @@ test('the ACP render route records the page with its transcript event before any
       expect(store.htmlReplyPages().read(htmlReply)).toMatchObject({
         height: 450,
       });
+      const reloaded = new EventStore(dbPath);
+      try {
+        const messages = projectRuntimeEventsToMessages(
+          reloaded.listEventWindowByTurn(threadId, { turnLimit: 1 }).events.map(({ payload }) => payload),
+          { stableIds: true },
+        );
+        expect(messages.flatMap((message) => message.parts).flatMap((part) =>
+          part.type === 'tool-call' && part.htmlReply ? [part.htmlReply] : [],
+        )).toEqual([htmlReply]);
+        expect(reloaded.htmlReplyPages().read(htmlReply)?.height).toBe(450);
+      } finally {
+        reloaded.close();
+      }
     } finally {
       unsub();
     }
