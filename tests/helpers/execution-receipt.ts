@@ -4,6 +4,10 @@ import {
   type ExecutionResolutionReceipt,
   environmentId,
 } from '@kontourai/station-contracts/execution-target';
+import type {
+  ConversationInboxEntry,
+  ConversationInboxQueuedReceipt,
+} from '@kontourai/station-contracts/orchestration';
 import type { ForegroundMessageReceipt } from '@kontourai/station-sdk/client';
 
 /**
@@ -74,4 +78,19 @@ export function foregroundMessageReceiptEnvelope(
   input: ForegroundMessageReceiptInput,
 ): { success: true; data: ForegroundMessageReceipt } {
   return { success: true, data: foregroundMessageReceipt(input) };
+}
+
+export function conversationInboxQueuedReceiptEnvelope(
+  entry: ConversationInboxEntry,
+  clientTurnId: string,
+): { success: true; data: ConversationInboxQueuedReceipt } {
+  return {
+    success: true,
+    data: {
+      outcome: 'queued',
+      conversationId: entry.conversationId,
+      clientTurnId,
+      entry,
+    },
+  };
 }

@@ -322,7 +322,377 @@ async function expectStartedChatRuns(
   ).toBeVisible();
 }
 
+async function mockEmptyHome(page: Page) {
+  await page.route(
+    (url) =>
+      url.pathname === '/api/projects' ||
+      url.pathname === '/api/orchestration/sessions/read-model',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json([]))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route('**/api/setup-imports/sources', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json([{ id: 'codex-prompts', available: false }]))
+      : rejectUnexpectedFixtureRequest(route),
+  );
+}
+
+async function holdHomeHistory(page: Page) {
+  let releaseHistory!: () => void;
+  const historyReleased = new Promise<void>((resolve) => {
+    releaseHistory = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/orchestration/sessions/read-model',
+    async (route) => {
+      await historyReleased;
+      await route.fallback();
+    },
+  );
+  return releaseHistory;
+}
+
+async function mockNoHomeAgents(page: Page) {
+  await page.route(
+    (url) =>
+      ['/api/agents', '/api/connections', '/api/connections/agents'].includes(
+        url.pathname,
+      ),
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json([]))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+}
+
 test.describe('Task-first Home (#332, mocked)', () => {
+  for (const { width, firstRun } of [
+    { width: 1440, firstRun: false },
+    { width: 390, firstRun: false },
+    { width: 1440, firstRun: true },
+    { width: 390, firstRun: true },
+  ]) {
+    test(`starts the draft on pointer release when ${firstRun ? 'empty history settles' : 'history arrives'} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const commands: Record<string, unknown>[] = [];
+      await mockTaskFirstHome(page, { commands, historyCount: 1000 });
+      if (firstRun) await mockEmptyHome(page);
+      const releaseHistory = await holdHomeHistory(page);
+      try {
+        await page.goto('/');
+        const draft = 'Keep this draft as work loads';
+        const form = page.getByRole('form', { name: 'Start work' });
+        const start = form.getByRole('button', { name: 'Start', exact: true });
+        const loading = page.getByRole('status', {
+          name: 'Loading recent work',
+        });
+        const history = page
+          .getByText('History session 0', { exact: true })
+          .first();
+        const composer = form.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await composer.click();
+        await page.keyboard.type(draft);
+        await start.click({ trial: true });
+        await expect(composer).toHaveValue(draft);
+        await expect(loading).toHaveCount(1);
+        await expect(history).toHaveCount(0);
+        const bounds = await start.boundingBox();
+        if (!bounds) throw new Error('Start has no hit target');
+        const point = {
+          x: bounds.x + bounds.width / 2,
+          y: bounds.y + bounds.height / 2,
+        };
+        const press = await start.evaluateHandle((button) => {
+          const observation = { trusted: false };
+          button.addEventListener(
+            'pointerdown',
+            (event) => {
+              observation.trusted = event.isTrusted;
+            },
+            { once: true },
+          );
+          return observation;
+        });
+        await page.mouse.move(point.x, point.y);
+        await page.mouse.down();
+        try {
+          expect((await press.jsonValue()).trusted).toBe(true);
+          releaseHistory();
+          await expect(loading).toHaveCount(0);
+          if (firstRun) {
+            await expect(
+              page.getByText('Nothing here yet', { exact: true }).or(
+                page.getByRole('heading', {
+                  name: 'Start your first conversation',
+                }),
+              ),
+            ).toBeVisible();
+          } else {
+            await expect(history).toBeVisible();
+          }
+          expect(
+            await start.evaluate(
+              (button, point) =>
+                button.contains(document.elementFromPoint(point.x, point.y)),
+              point,
+            ),
+            'Start must remain under the pressed pointer after history settles',
+          ).toBe(true);
+        } finally {
+          await page.mouse.up();
+        }
+        await expect
+          .poll(() =>
+            commands.filter(
+              (command) => command.type === 'sendExecutionMessage',
+            ),
+          )
+          .toMatchObject([{ input: { message: draft } }]);
+      } finally {
+        releaseHistory();
+      }
+    });
+  }
+
+  test('shows the first-run welcome when empty Home loads before anyone uses the composer', async ({
+    page,
+  }) => {
+    await mockTaskFirstHome(page);
+    await mockEmptyHome(page);
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible();
+  });
+
+  test('keeps the draft editable but waits for first-run setup before allowing Start without an agent', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockTaskFirstHome(page);
+    await mockEmptyHome(page);
+    await mockNoHomeAgents(page);
+    const releaseHistory = await holdHomeHistory(page);
+    try {
+      await page.goto('/');
+      const form = page.getByRole('form', { name: 'Start work' });
+      const composer = form.getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      const start = form.getByRole('button', { name: 'Start', exact: true });
+      const draft = 'Keep this draft until setup is ready';
+      await composer.fill(draft);
+      await expect(
+        form.getByRole('button', { name: 'Choose agent' }),
+      ).toBeEnabled();
+      await expect(
+        page.getByRole('status', { name: 'Loading recent work' }),
+      ).toBeVisible();
+      await expect(start).toBeDisabled();
+      releaseHistory();
+      await expect(start).toHaveAccessibleDescription(
+        /Choose an engine above to start/,
+      );
+      await expect(start).toBeDisabled();
+      await expect(composer).toHaveValue(draft);
+      await expect(composer).toBeFocused();
+    } finally {
+      releaseHistory();
+    }
+  });
+
+  test('does not offer Start from a restored engine row before live detection checks it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockTaskFirstHome(page);
+    await mockEmptyHome(page);
+    await mockNoHomeAgents(page);
+    const engineName = 'Codex detected on the previous visit';
+    let liveStatusPending = false;
+    let releaseStatus!: () => void;
+    const statusReleased = new Promise<void>((resolve) => {
+      releaseStatus = resolve;
+    });
+    await page.route('**/api/system/status', async (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      const isReload = liveStatusPending;
+      if (isReload) await statusReleased;
+      return route.fulfill(
+        rawJson({
+          ready: true,
+          acp: { connected: false, connections: [] },
+          clis: {},
+          prerequisites: [],
+          providers: {
+            configuredChatReady: true,
+            configured: [],
+            detected: {},
+          },
+          capabilities: { chat: { ready: true, source: 'codex' } },
+          externalEngines: isReload
+            ? []
+            : [
+                {
+                  engineId: 'codex',
+                  name: engineName,
+                  detected: true,
+                  ready: false,
+                  source: 'cli',
+                  reason: 'sign_in_required',
+                },
+              ],
+        }),
+      );
+    });
+    try {
+      await page.goto('/');
+      const foundEngine = page.getByRole('button', {
+        name: `Add ${engineName}`,
+      });
+      await expect(foundEngine).toBeVisible();
+      await expect
+        .poll(async () =>
+          JSON.stringify(
+            await page.context().storageState({ indexedDB: true }),
+          ),
+        )
+        .toContain(engineName);
+      liveStatusPending = true;
+      const reloadStatus = page.waitForRequest(
+        (request) => new URL(request.url()).pathname === '/api/system/status',
+      );
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await reloadStatus;
+      await expect(foundEngine).toBeVisible();
+      const form = page.getByRole('form', { name: 'Start work' });
+      const composer = form.getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      const start = form.getByRole('button', { name: 'Start', exact: true });
+      const draft = 'Keep this while Station checks which engine is installed';
+      await composer.fill(draft);
+      await expect(
+        form.getByRole('button', { name: 'Choose agent' }),
+      ).toBeEnabled();
+      await expect(start).toBeDisabled();
+      releaseStatus();
+      await expect(start).toHaveAccessibleDescription(
+        /Choose an engine above to start/,
+      );
+      await expect(composer).toHaveValue(draft);
+    } finally {
+      releaseStatus();
+    }
+  });
+
+  test('offers sign-in for the agent picked before first-run Home settles', async ({
+    page,
+  }) => {
+    await mockTaskFirstHome(page);
+    await mockEmptyHome(page);
+    const agents = [
+      {
+        slug: 'codex-agent',
+        name: 'Codex',
+        model: 'gpt-5.3-codex',
+        available: true,
+        execution: { agentConnectionId: 'codex' },
+      },
+      {
+        slug: 'claude',
+        name: 'Claude Code',
+        model: 'opus',
+        available: false,
+        unavailableReason: 'Sign in to Claude Code.',
+        execution: { agentConnectionId: 'claude' },
+      },
+    ];
+    const connections = [
+      agentConnectionFixture({
+        id: 'codex',
+        type: 'codex',
+        name: 'Codex Runtime',
+      }),
+      agentConnectionFixture({
+        id: 'claude',
+        name: 'Claude Code',
+        status: 'error',
+        prerequisites: [
+          {
+            id: 'claude-cli',
+            name: 'Claude Code',
+            description: 'Claude Code is installed.',
+            status: 'installed',
+            category: 'required',
+          },
+          {
+            id: 'claude-auth',
+            name: 'Claude sign-in',
+            description: 'Sign in to Claude Code.',
+            status: 'missing',
+            category: 'required',
+          },
+        ],
+      }),
+    ];
+    await page.route(
+      (url) =>
+        ['/api/agents', '/api/connections', '/api/connections/agents'].includes(
+          url.pathname,
+        ),
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json(
+                new URL(route.request().url()).pathname === '/api/agents'
+                  ? agents
+                  : connections,
+              ),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    const releaseHistory = await holdHomeHistory(page);
+    try {
+      await page.goto('/');
+      const form = page.getByRole('form', { name: 'Start work' });
+      const composer = form.getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      const draft = 'Start this with the agent I picked';
+      await composer.fill(draft);
+      const agentControl = await runSetupControl(form, (panel) =>
+        panel.getByRole('button', { name: /^Agent: Codex/ }),
+      );
+      await agentControl.click();
+      const picker = page.getByRole('dialog', { name: 'Choose agent' });
+      await picker.getByRole('button', { name: /^Claude Code/ }).click();
+      await expect(picker).toHaveCount(0);
+      await closeRunSetup(page);
+      const loading = page.getByRole('status', { name: 'Loading recent work' });
+      await expect(loading).toBeVisible();
+      await expect(
+        form.getByRole('button', { name: 'Start', exact: true }),
+      ).toBeDisabled();
+      releaseHistory();
+      await expect(loading).toHaveCount(0);
+      await expect(
+        form.getByRole('button', { name: 'Sign in and start' }),
+      ).toBeEnabled();
+      await expect(composer).toHaveValue(draft);
+    } finally {
+      releaseHistory();
+    }
+  });
+
   test('starts a written goal with working defaults and no configuration choices', async ({
     page,
   }) => {

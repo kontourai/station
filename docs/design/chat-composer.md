@@ -212,7 +212,14 @@ of its own (no heading, no lede, no Agent or model choice). Its Start is disable
 and says why beside itself ("Choose an engine above to start", tied to Start by
 `aria-describedby`); the text field stays editable and keeps what is typed.
 Other drafts put the selected Project in **What would you like to do?**
-and keep **No project** available. Compact Home drafts shorten the message box.
+and keep **No project** available. The message box starts compact while recent
+work loads, then stays that size on established Home. If someone starts using
+the composer before Home confirms there is no prior work, Home keeps the
+composer in place when an engine is already ready. Without a runnable Agent,
+the draft stays editable while Home checks whether first-run setup is needed.
+The first-run welcome still appears when needed and stays in place through
+sign-in. An Agent explicitly chosen before the compact composer settles can
+still offer **Sign in and start** without opening the welcome.
 
 On the current Station, **Create project** in the Project picker opens the
 standard Project form with **Start empty** selected. After creation, the draft

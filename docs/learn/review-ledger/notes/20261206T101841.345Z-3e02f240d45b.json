@@ -1,0 +1,7 @@
+{
+  "revision": "fbc7b45a3426c6373c920b6b0c6cf99cb552fdb2",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed the indexed last-group check after hosted SDK typechecking rejected Array.at at the supported target. Cursor validation keeps the previous empty-page and final-group behavior. SDK typecheck and all three focused list client tests passed.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/cli-session-groups.ts"]}
+  ]
+}

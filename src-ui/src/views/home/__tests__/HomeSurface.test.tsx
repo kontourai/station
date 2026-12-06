@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -355,18 +354,41 @@ describe('HomeSurface composition', () => {
     },
   );
 
-  test('the start composer is compact above a page of work, full on an empty one', () => {
-    renderHome({ workItems: [] });
-    expect(
-      screen.getByRole('form', { name: 'Start work' }).dataset.compact,
-    ).toBe('false');
-    cleanup();
-    renderHome({
-      workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
-    });
+  test('the start composer is compact on established Home even without recent work', () => {
+    renderHome({ firstSession: false, workItems: [] });
     expect(
       screen.getByRole('form', { name: 'Start work' }).dataset.compact,
     ).toBe('true');
+  });
+
+  test('the first-run welcome keeps the roomy start composer', () => {
+    renderHome({ firstSession: true, projects: [], workItems: [] });
+    expect(
+      screen.getByRole('form', { name: 'Start work' }).dataset.compact,
+    ).toBe('false');
+  });
+
+  test('keeps the welcome once it opens while a first-run engine becomes ready', () => {
+    const home = (firstSession: boolean, available: boolean) => (
+      <HomeSurface
+        model={model({
+          firstSession,
+          projects: [],
+          agents: [{ slug: 'codex-agent', name: 'Codex', available }],
+        })}
+        continuation={null}
+        onNavigate={vi.fn()}
+      />
+    );
+    const welcome = () =>
+      screen.queryByRole('region', { name: 'What Station found' });
+    const view = render(home(false, false));
+    expect(welcome()).toBeNull();
+    fireEvent.focus(screen.getByRole('form', { name: 'Start work' }));
+    view.rerender(home(true, false));
+    expect(welcome()).not.toBeNull();
+    view.rerender(home(true, true));
+    expect(welcome()).not.toBeNull();
   });
 
   // The Continue and Last project cards read like the inbox rows (owner,
