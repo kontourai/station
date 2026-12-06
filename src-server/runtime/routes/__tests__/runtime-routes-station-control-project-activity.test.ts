@@ -71,11 +71,37 @@ import {
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
+/**
+ * The scheduler stand-in's records, for the one case that needs a settled
+ * run (#5868). Empty, it answers as the inert stub always did.
+ */
+const scheduler = vi.hoisted(() => ({
+  broadcast: undefined as ((data: string) => void) | undefined,
+  jobs: undefined as unknown[] | undefined,
+  logs: undefined as unknown[] | undefined,
+}));
+
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
+  const schedulerService = new Proxy(
+    {
+      subscribe: (send: (data: string) => void) => {
+        scheduler.broadcast = send;
+        return () => {
+          scheduler.broadcast = undefined;
+        };
+      },
+      listJobs: () => scheduler.jobs,
+      getJobLogs: () => scheduler.logs,
+    } as Record<string | symbol, unknown>,
+    {
+      get: (target, property) =>
+        property in target ? target[property] : () => undefined,
+    },
+  );
   return {
     configureRuntimeSupportServices: () => ({
-      schedulerService: stub,
+      schedulerService,
       notificationService: stub,
       attentionProjection: stub,
       webPushService: stub,
@@ -152,6 +178,8 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     __resetStationControlStdioEntryForTests();
     personReadsPreviewOn = true;
     milestoneFeedPreviewOn = true;
+    scheduler.jobs = undefined;
+    scheduler.logs = undefined;
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
@@ -702,6 +730,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
 
     const OWNER: Record<string, string | undefined> = {
       'a-caller': A,
+      'a-peer': A,
       'g-caller': A,
       'u-caller': A,
       'a-host': A,
@@ -2798,6 +2827,75 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         ),
       ).toEqual([feedTurn('a-peer-after')]);
       expect(after.body.data.missed).toEqual({ reason: 'restarted' });
+    });
+
+    test('a scheduled run reaches the chat its own record names, and an agent only when that chat is its own', async () => {
+      const { personRequest, tool } = await setup();
+      // The job targets `a-caller` now; run-1 was claimed while it still
+      // targeted `a-peer`, which is what the run's own record says.
+      const job = {
+        name: 'nightly',
+        provider: 'built-in',
+        prompt: 'p',
+        enabled: true,
+        createdBy: { userId: A },
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
+        target: { kind: 'conversation', conversationId: 'a-caller' },
+      };
+      scheduler.jobs = [job];
+      scheduler.logs = [
+        {
+          id: 'run-1',
+          job: 'nightly',
+          jobId: 'job-1',
+          runTarget: { kind: 'conversation', conversationId: 'a-peer' },
+          startedAt: new Date(BASE_TIME).toISOString(),
+          success: true,
+        },
+      ];
+      scheduler.broadcast!(
+        JSON.stringify({ event: 'job.completed', job: 'nightly', id: 'run-1' }),
+      );
+      const runs = (milestones: Milestone[]) =>
+        milestones
+          .filter((milestone) => milestone.kind.startsWith('run.'))
+          .map(({ kind, sessionId, conversationId, runId }) => ({
+            kind,
+            sessionId,
+            conversationId,
+            runId,
+          }));
+      // The person who owns both chats receives it, on `a-peer`.
+      await vi.waitFor(async () =>
+        expect(
+          runs((await personRequest(PERSON)).body.data.milestones),
+        ).toEqual([
+          {
+            kind: 'run.finished',
+            sessionId: 'a-peer',
+            conversationId: 'a-peer',
+            runId: 'run-1',
+          },
+        ]),
+      );
+      // An agent in `a-caller`, the same Project and owner: the chat rule
+      // admits `a-peer`, the scheduler's rule does not.
+      const other = await tool(bearer('a-caller'), 'list_milestones', {});
+      expect(other.isError, JSON.stringify(other.body)).toBe(false);
+      expect(runs(other.body.data.milestones)).toEqual([]);
+      // The agent whose own chat the run belongs to receives it.
+      const own = await tool(bearer('a-peer'), 'list_milestones', {});
+      expect(runs(own.body.data.milestones)).toEqual([
+        {
+          kind: 'run.finished',
+          sessionId: 'a-peer',
+          conversationId: 'a-peer',
+          runId: 'run-1',
+        },
+      ]);
+      // Nothing of the job reaches either reader.
+      for (const body of [own.body, other.body])
+        expect(JSON.stringify(body)).not.toContain('nightly');
     });
 
     test('the tool is read-only and grouped with Chats', () => {
