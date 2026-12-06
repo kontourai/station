@@ -873,9 +873,7 @@ describe('RegistryView', () => {
     expect(
       within(preview).queryByRole('button', { name: 'Review and enable' }),
     ).toBeNull();
-    fireEvent.click(
-      within(preview).getByRole('button', { name: 'Install' }),
-    );
+    fireEvent.click(within(preview).getByRole('button', { name: 'Install' }));
     expect(mutationCalls).toHaveLength(1);
   });
 

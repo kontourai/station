@@ -798,9 +798,7 @@ describe('JobFormModal schedule compatibility', () => {
       agentCatalog.agents = [];
       render(<JobFormModal onClose={vi.fn()} onSetupAgent={vi.fn()} />);
       expect(
-        screen.getByText(
-          'Automations need an agent that is set up and ready.',
-        ),
+        screen.getByText('Automations need an agent that is set up and ready.'),
       ).toBeTruthy();
       expect(screen.queryByText(/Station's engine/)).toBeNull();
     } finally {

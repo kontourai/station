@@ -200,8 +200,6 @@ describe('#2323 S4 reinstall delta', () => {
     expect(
       screen.getByRole('heading', { name: 'Install preview' }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Install' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy();
   });
 });
