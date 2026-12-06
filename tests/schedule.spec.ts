@@ -393,9 +393,7 @@ test.describe('Schedule Page', () => {
     // Station-engine wording against it.
     await expect(dialog.getByLabel('Run in')).toHaveValue('dedicated');
     await expect(
-      dialog.getByText(
-        'Scheduled jobs need an agent that is set up and ready.',
-      ),
+      dialog.getByText('Automations need an agent that is set up and ready.'),
     ).toBeVisible();
     await expect(
       dialog.getByRole('button', { name: 'Create automation', exact: true }),

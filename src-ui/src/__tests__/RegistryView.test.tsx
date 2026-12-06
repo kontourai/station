@@ -869,13 +869,11 @@ describe('RegistryView', () => {
     });
     renderPluginInstall();
     reviewPluginInstall();
-    const preview = screen.getByRole('dialog', { name: 'Install Preview' });
+    const preview = screen.getByRole('dialog', { name: 'Install preview' });
     expect(
       within(preview).queryByRole('button', { name: 'Review and enable' }),
     ).toBeNull();
-    fireEvent.click(
-      within(preview).getByRole('button', { name: 'Confirm Install' }),
-    );
+    fireEvent.click(within(preview).getByRole('button', { name: 'Install' }));
     expect(mutationCalls).toHaveLength(1);
   });
 
@@ -897,14 +895,14 @@ describe('RegistryView', () => {
         /You can install this plugin now. Its custom extension code stays off/,
       ),
     ).toBeTruthy();
-    const preview = screen.getByRole('dialog', { name: 'Install Preview' });
+    const preview = screen.getByRole('dialog', { name: 'Install preview' });
     fireEvent.click(
       within(preview).getByRole('button', { name: 'Review and enable' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(mutationCalls).toEqual([]);
     expect(
-      screen.getByRole('dialog', { name: 'Install Preview' }),
+      screen.getByRole('dialog', { name: 'Install preview' }),
     ).toBeTruthy();
     expect(navigateMock).not.toHaveBeenCalled();
     fireEvent.click(
@@ -913,9 +911,9 @@ describe('RegistryView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Allow extensions' }));
     expect(mutationCalls).toEqual([]);
     expect(
-      screen.getByRole('dialog', { name: 'Install Preview' }),
+      screen.getByRole('dialog', { name: 'Install preview' }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     expect(mutationCalls).toHaveLength(1);
   });
 
@@ -1004,7 +1002,7 @@ describe('RegistryView', () => {
     };
     renderPluginInstall();
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     await waitFor(() => expect(showToastMock).toHaveBeenCalled());
     const [text, , , actions, tone] = showToastMock.mock.calls.at(-1) as [
@@ -1036,7 +1034,7 @@ describe('RegistryView', () => {
     ];
     renderPluginInstall();
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     await waitFor(() => expect(showToastMock).toHaveBeenCalled());
     const [text, , , actions, tone] = showToastMock.mock.calls.at(-1) as [
@@ -1069,7 +1067,7 @@ describe('RegistryView', () => {
     renderPluginInstall();
 
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     // The action is derived from what the preview actually reviewed, so an
     // "Add to project" that could not lead anywhere is not offered.
@@ -1105,9 +1103,9 @@ describe('RegistryView', () => {
 
     // Nothing mutated yet: the preview modal is the decision point.
     expect(mutationCalls).toEqual([]);
-    expect(screen.getByText('Install Preview')).toBeTruthy();
+    expect(screen.getByText('Install preview')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     expect(mutationCalls).toEqual([
       {
@@ -1163,7 +1161,7 @@ describe('RegistryView', () => {
       requestConsent.mockClear();
       renderPluginInstall();
       reviewPluginInstall();
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
       await waitFor(() => expect(mutationCalls).toHaveLength(1));
       if (state === 'pending') {
         await waitFor(() =>
@@ -1200,7 +1198,7 @@ describe('RegistryView', () => {
     renderPluginInstall();
 
     reviewPluginInstall();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
     await waitFor(() =>
       expect(screen.getByText(/Install declined for Demo Layout/)).toBeTruthy(),
@@ -1239,6 +1237,6 @@ describe('RegistryView', () => {
 
     expect(previewMutationCalls).toEqual(['demo-layout', 'demo-layout']);
     expect(previewMutationResets).toBe(2);
-    expect(screen.getByText('Install Preview')).toBeTruthy();
+    expect(screen.getByText('Install preview')).toBeTruthy();
   });
 });

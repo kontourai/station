@@ -601,7 +601,7 @@ describe('JobFormModal schedule compatibility', () => {
       />,
     );
     expect(
-      screen.getByRole('dialog', { name: 'Edit: Repo digest' }),
+      screen.getByRole('dialog', { name: 'Edit Repo digest' }),
     ).toBeTruthy();
     const name = screen.getByLabelText('Name') as HTMLInputElement;
     expect(name.value).toBe('Repo digest');

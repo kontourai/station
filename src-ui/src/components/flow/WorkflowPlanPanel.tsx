@@ -9,6 +9,7 @@ import {
   type PlanArtifact,
 } from '../../utils/planArtifacts';
 import { ActionRow } from '../ActionRow';
+import { Button } from '../Button';
 import { LazyMarkdown } from '../chat/LazyMarkdown';
 import { LoadFullContent } from '../chat/LoadFullContent';
 import { Empty } from '../state';
@@ -482,11 +483,10 @@ function WorkflowPlanPanelView({
           className="workflow-plan-panel__actions"
           overflowLabel="More plan actions"
           primary={
-            <button
-              type="button"
-              className={`workflow-plan-panel__action${
-                copyState === 'failed' ? ' copy-affordance--failed' : ''
-              }`}
+            <Button
+              className={
+                copyState === 'failed' ? 'copy-affordance--failed' : ''
+              }
               title={
                 copyState === 'failed'
                   ? 'This browser refused clipboard access — use Save to write the plan to a file instead.'
@@ -502,7 +502,7 @@ function WorkflowPlanPanelView({
                 : copyState === 'failed'
                   ? "Can't copy"
                   : 'Copy'}
-            </button>
+            </Button>
           }
           overflow={[
             {

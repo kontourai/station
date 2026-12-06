@@ -207,6 +207,58 @@ describe('UI copy style policy', () => {
       ),
     ).toHaveLength(1);
   });
+
+  it('flags a status word prefix, an HTTP status and a shown slug', () => {
+    expect(kinds('<p>{"Error: the engine stopped"}</p>')).toContain(
+      'status-prefix',
+    );
+    expect(kinds("showToast('Warning: low disk');")).toContain('status-prefix');
+    expect(kinds('<p>Error: {code}</p>')).toContain('status-prefix');
+    expect(
+      kinds('<p>Station answered HTTP 503 for this request.</p>'),
+    ).toContain('http-status');
+    expect(kinds('<span>built-in-coding</span>')).toContain('slug');
+    expect(kinds('<Row title="github-token-binding" />')).toContain('slug');
+  });
+
+  it('leaves examples, ordinary hyphenated words and sentences alone', () => {
+    for (const source of [
+      '<input placeholder="my-agent-name" />',
+      '<p>Read-only access</p>',
+      '<p>A built-in layout</p>',
+      '<p>The Errors tab lists Warnings</p>',
+      '<p>Station answered with a server error.</p>',
+    ]) {
+      expect(
+        kinds(source).filter((kind) =>
+          ['status-prefix', 'http-status', 'slug'].includes(kind),
+        ),
+        source,
+      ).toEqual([]);
+    }
+  });
+
+  it('flags a two-part id on its own and a three-part id inside a sentence', () => {
+    expect(kinds('<span>built-in</span>')).toContain('slug');
+    expect(kinds('<p>Failure for built-in-coding</p>')).toContain('slug');
+    expect(
+      kinds('<p>Couldn’t load layouts for my-project-name.</p>'),
+    ).toContain('slug');
+  });
+
+  it('leaves two-part compounds, paths and addresses inside a sentence alone', () => {
+    for (const source of [
+      '<p>A built-in layout needs no setup.</p>',
+      '<p>Open the read-only view.</p>',
+      '<p>See docs/getting-started-guide-intro for more.</p>',
+      '<p>Write to owner@my-long-host-name.</p>',
+    ]) {
+      expect(
+        kinds(source).filter((kind) => kind === 'slug'),
+        source,
+      ).toEqual([]);
+    }
+  });
 });
 
 describe('one phrase per read state (CONSISTENCY K)', () => {

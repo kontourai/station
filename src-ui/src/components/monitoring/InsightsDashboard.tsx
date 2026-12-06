@@ -10,6 +10,7 @@ import {
   useInsightsQuery,
 } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
+import { Button } from '../Button';
 import {
   CheckGlyph,
   CloseGlyph,
@@ -160,11 +161,7 @@ function UsageTab() {
     return (
       <ErrorState
         title="Could not refresh insights"
-        action={
-          <button type="button" onClick={() => void refetch()}>
-            Retry
-          </button>
-        }
+        action={<Button onClick={() => void refetch()}>Retry</Button>}
       />
     );
   if (!data) return <SkeletonBlock count={3} label="Loading insights" />;

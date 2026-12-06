@@ -156,47 +156,49 @@ describe('CommandLauncher', () => {
     trigger.remove();
   });
 
-  test('backdrop closes once for pointer and native button activation', () => {
-    const onPointerClose = vi.fn();
-    const pointerView = render(
+  test('closes on a press on the backdrop and on Escape, not on a press inside the dialog', () => {
+    const onClose = vi.fn();
+    render(
       <CommandLauncher
         context={context}
-        onClose={onPointerClose}
+        onClose={onClose}
         onConfirm={vi.fn()}
       />,
     );
-    const pointerDismiss = screen.getByRole('button', {
-      name: 'Dismiss command launcher',
-    }) as HTMLButtonElement;
-    // A semantic button that never submits an enclosing form.
-    expect(pointerDismiss.type).toBe('button');
-    // Pointer dismissal happens on press, before the click arrives...
-    fireEvent.mouseDown(pointerDismiss);
-    expect(onPointerClose).toHaveBeenCalledOnce();
-    // ...and the click that follows the same press does not close again.
-    fireEvent.click(pointerDismiss);
-    expect(onPointerClose).toHaveBeenCalledOnce();
-    pointerView.unmount();
+    const dialog = screen.getByRole('dialog', { name: 'Command launcher' });
+    fireEvent.pointerDown(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(dialog.closest('.responsive-surface-overlay')!);
+    expect(onClose).toHaveBeenCalledOnce();
 
-    for (const key of ['Enter', ' ']) {
-      const onKeyboardClose = vi.fn();
-      const keyboardView = render(
-        <CommandLauncher
-          context={context}
-          onClose={onKeyboardClose}
-          onConfirm={vi.fn()}
-        />,
-      );
-      const keyboardDismiss = screen.getByRole('button', {
-        name: 'Dismiss command launcher',
-      });
-      keyboardDismiss.focus();
-      fireEvent.keyDown(keyboardDismiss, { key });
-      // Browsers dispatch click for Enter and Space on native buttons.
-      fireEvent.click(keyboardDismiss);
-      expect(onKeyboardClose).toHaveBeenCalledOnce();
-      keyboardView.unmount();
-    }
+    fireEvent.keyDown(screen.getByLabelText('What should the agent do?'), {
+      key: 'Escape',
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  test('Tab stays inside the dialog: the last control wraps to the first', () => {
+    render(
+      <CommandLauncher
+        context={context}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Command launcher' });
+    const close = screen.getByRole('button', {
+      name: 'Close command launcher',
+    });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const confirm = screen.getByRole('button', { name: 'Confirm and send' });
+    expect(dialog.contains(close)).toBe(true);
+    // Confirm is disabled until an intent is typed, so Cancel is the last stop.
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: 'Tab' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(cancel);
+    expect(confirm).toHaveProperty('disabled', true);
   });
 
   /**
@@ -216,7 +218,7 @@ describe('CommandLauncher', () => {
     document.body.append(list);
     trigger.focus();
 
-    render(
+    const view = render(
       <CommandLauncher
         context={context}
         onClose={vi.fn()}
@@ -225,7 +227,10 @@ describe('CommandLauncher', () => {
     );
     row.remove();
 
+    // The parent closes the dialog by unmounting it; focus then goes to the
+    // nearest surviving ancestor of the trigger.
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    view.unmount();
 
     await waitFor(() => expect(document.activeElement).toBe(list));
     expect(document.activeElement).not.toBe(document.body);

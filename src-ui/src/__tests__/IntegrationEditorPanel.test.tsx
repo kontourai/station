@@ -175,7 +175,12 @@ describe('IntegrationEditorPanel', () => {
     expect(
       screen.getByText('Saved. Not yet live — restart required.').className,
     ).toContain('plugins__message--warning');
-    expect(screen.getByRole('button', { name: 'Enable' })).toBeTruthy();
+    // Enable and Disable live in the header's overflow menu, not beside Save.
+    expect(screen.queryByRole('button', { name: 'Enable' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More tool server actions' }),
+    );
+    expect(screen.getByRole('menuitem', { name: 'Enable' })).toBeTruthy();
     expect(screen.getByText('Disabled')).toBeTruthy();
   });
   test('shows failed health verbatim and stages tool changes behind Apply', () => {
@@ -422,8 +427,11 @@ describe('IntegrationEditorPanel', () => {
     );
 
     expect(screen.getByText('Built in')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Disable' })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More tool server actions' }),
+    );
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Disable' })).toBeTruthy();
     expect(
       screen.getByText(
         /Built into Station and re-created every time it starts/,
@@ -454,7 +462,10 @@ describe('IntegrationEditorPanel', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More tool server actions' }),
+    );
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     expect(screen.queryByText('Built in')).toBeNull();
   });
 

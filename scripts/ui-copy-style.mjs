@@ -28,6 +28,17 @@
  * - `retry-filler`: "Try again in a moment", a sentence that tells the reader
  *   to do what the Retry control already offers. Say "Still starting" for a
  *   real wait, or nothing.
+ * - `status-prefix`: a string that opens with "Error:" or "Warning:". The
+ *   icon and tone carry severity; a toast, notice or card does not repeat it
+ *   as a word.
+ * - `http-status`: "HTTP 503" in rendered text. Say what happened to the
+ *   person's work; the code belongs in a details disclosure or a log.
+ * - `slug`: visible text (an element's text, a `title` or `label`) that is
+ *   nothing but a kebab-case id ("built-in", "built-in-coding"), or holds one
+ *   of three or more parts in a sentence ("Failure for built-in-coding"). Show
+ *   the name the person gave it, not the id behind it. Placeholders and
+ *   other attribute values are examples or identifiers, not shown names, and
+ *   are not read.
  * - `title-dup`: a JSX element whose literal `title` equals its own
  *   non-empty literal visible text. The tooltip repeats what is already on
  *   screen. An icon-only control's `title` matching its `aria-label` is not
@@ -120,6 +131,19 @@ const EM_DASH = / — /;
 const LOAD_VARIANT =
   /\b(?:could not|unable to|failed to) load\b|\bcouldn\u2019t load\b|\bcould not be loaded\b|\bcouldn(?:'|\u2019)t be loaded\b/i;
 const RETRY_FILLER = /\btry again in a moment\b/i;
+const STATUS_PREFIX = /^(?:Error|Warning):(?:\s|$)/;
+const HTTP_STATUS = /\bHTTP \d{3}\b/;
+// A whole string that is an id ("built-in", "built-in-coding"), or three or
+// more kebab parts inside a sentence ("Failure for built-in-coding"). Two parts
+// inside a sentence are ordinary compounds ("read-only"), so they pass.
+const SLUG_ALONE = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
+const SLUG_IN_TEXT =
+  /(?<![\w./@:-])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![\w/@:-]|\.\w)/;
+const SLUG = {
+  test: (text) => SLUG_ALONE.test(text) || SLUG_IN_TEXT.test(text),
+};
+const VISIBLE_NAME_KEY =
+  /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
 
 /** Style findings for one piece of copy, one per kind it matches. */
 export function styleKinds(text) {
@@ -134,6 +158,8 @@ export function styleKinds(text) {
   if (EM_DASH.test(text)) kinds.push('em-dash');
   if (LOAD_VARIANT.test(text)) kinds.push('load-variant');
   if (RETRY_FILLER.test(text)) kinds.push('retry-filler');
+  if (STATUS_PREFIX.test(text)) kinds.push('status-prefix');
+  if (HTTP_STATUS.test(text)) kinds.push('http-status');
   return kinds;
 }
 
@@ -195,12 +221,15 @@ export function titleDuplicates(
 export function inspectUiCopyStyle(file, source) {
   const findings = [];
   const ast = parseUiSource(file, source);
-  for (const { text } of collectUiCopy(file, source, {
+  for (const { key, text } of collectUiCopy(file, source, {
     words: true,
     accessibleNames: true,
     ast,
-  }))
+  })) {
     for (const kind of styleKinds(text)) findings.push({ kind, text });
+    if (VISIBLE_NAME_KEY.test(key) && SLUG.test(text))
+      findings.push({ kind: 'slug', text });
+  }
   for (const text of titleDuplicates(file, source, ast))
     findings.push({ kind: 'title-dup', text });
   return findings;

@@ -1914,7 +1914,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.getByLabelText('Name')).toBeTruthy();
     expect(
       screen.getByText(
-        'Click the badge to pick an icon. You can rename the project any time.',
+        'Pick an icon from the badge. You can rename the project any time.',
       ),
     ).toBeTruthy();
     // No layout is chosen at creation, so there is nothing to browse.

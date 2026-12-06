@@ -42,7 +42,7 @@ export function LayoutAssignmentModal({
       panelClassName="plugins__confirm plugins__confirm--wide"
     >
       <h3 id="layout-assignment-title" className="plugins__assign-heading">
-        Add Layout to Project
+        Add layout to project
       </h3>
       <p className="plugins__assign-desc">
         <strong>{assignment.displayName}</strong> includes a layout. Add it to a

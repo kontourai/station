@@ -274,7 +274,8 @@ export function NotificationHistory({
       notification?.source === 'scheduler' &&
       actionId === 'view-scheduler' &&
       (notification.category === 'job-failure' ||
-        notification.category === 'external-monitor');
+        notification.category === 'external-monitor' ||
+        notification.category === 'scheduler-unhealthy');
     const ownLink =
       (ownApproval || schedulerAction) && typeof metadata?.link === 'string'
         ? metadata.link

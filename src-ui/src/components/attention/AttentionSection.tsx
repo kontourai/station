@@ -5,6 +5,7 @@ import type {
 import { attentionCountLabel } from '../../utils/attention';
 import { useInboxContext } from '../notifications/inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from '../notifications/snooze';
+import { PageSection } from '../PageSection';
 import { Empty } from '../state';
 import { AttentionCard } from './AttentionCard';
 
@@ -71,18 +72,10 @@ export function AttentionSection({
     pendingVisible,
   });
   return (
-    <section
-      aria-labelledby="attention-heading"
-      className="notifications-page__section"
+    <PageSection
+      region
+      title={`Needs attention${countLabel ? ` (${countLabel})` : ''}`}
     >
-      <div className="notifications-page__section-heading">
-        <h2
-          id="attention-heading"
-          className="notifications-page__section-title"
-        >
-          Needs attention {countLabel ? `(${countLabel})` : ''}
-        </h2>
-      </div>
       {unavailableSources.length > 0 ? (
         <p role="alert">{unavailableSourcesNotice(unavailableSources)}</p>
       ) : null}
@@ -124,6 +117,6 @@ export function AttentionSection({
           ))}
         </div>
       )}
-    </section>
+    </PageSection>
   );
 }

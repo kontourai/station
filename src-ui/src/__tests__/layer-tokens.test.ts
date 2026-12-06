@@ -17,14 +17,26 @@ import { describe, expect, it } from 'vitest';
  */
 
 const UI_SRC = join(__dirname, '..');
+// The SDK ships its own stylesheets into the shell and into plugins; its
+// overlays stack on the same scale (its fallbacks keep a host without Station's
+// tokens working).
+const SDK_SRC = join(__dirname, '../../../packages/sdk/src');
 
 const BASELINE: ReadonlyArray<{ file: string; value: number }> = [];
 
 function chromeScaleRawSites(): Array<{ file: string; value: number }> {
-  const files = glob.sync('**/*.css', { cwd: UI_SRC, nodir: true });
+  const roots = [
+    { root: UI_SRC, prefix: '' },
+    { root: SDK_SRC, prefix: 'sdk:' },
+  ];
+  const files = roots.flatMap(({ root, prefix }) =>
+    glob
+      .sync('**/*.css', { cwd: root, nodir: true })
+      .map((file) => ({ file: `${prefix}${file}`, path: join(root, file) })),
+  );
   const sites: Array<{ file: string; value: number }> = [];
-  for (const file of files) {
-    const source = readFileSync(join(UI_SRC, file), 'utf8');
+  for (const { file, path } of files) {
+    const source = readFileSync(path, 'utf8');
     // Declarations only — comments discussing z-index are prose, not layers.
     const stripped = source.replace(/\/\*[\s\S]*?\*\//g, '');
     for (const match of stripped.matchAll(

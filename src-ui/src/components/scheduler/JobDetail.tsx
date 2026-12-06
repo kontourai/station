@@ -21,6 +21,7 @@ import {
   TimeGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { PageSection } from '../PageSection';
 import {
   Empty,
   ErrorState,
@@ -192,8 +193,12 @@ export function JobDetail({
   };
 
   const monitorDetail = monitor ? (
-    <section className="schedule__detail-monitor" aria-label="Monitor">
-      <h3>Monitor</h3>
+    <PageSection
+      region
+      className="schedule__detail-monitor"
+      title="Monitor"
+      headingAs="h3"
+    >
       <p>
         {monitor.kind} · {monitor.objective}
       </p>
@@ -269,7 +274,7 @@ export function JobDetail({
           Restart monitor
         </Button>
       ) : null}
-    </section>
+    </PageSection>
   ) : null;
 
   const historyNotice = historyFailure ? (
@@ -386,8 +391,7 @@ export function JobDetail({
         // restoration — a dialog in appearance only. On the shared `Dialog` it
         // gets all three, plus the one dialog chrome (SHELL-02).
         <Dialog
-          eyebrow="Automations"
-          title={`${thisJob ? jobLabel(thisJob) : name} — Run Output`}
+          title={`${thisJob ? jobLabel(thisJob) : name} — Run output`}
           closeLabel="Close run output"
           onClose={output.close}
           size="lg"

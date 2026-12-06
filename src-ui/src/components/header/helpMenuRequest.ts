@@ -5,12 +5,19 @@
  * than mounting a second, context-free copy. Returns false when no header is
  * mounted to answer.
  */
-type HelpMenuRequestListener = () => void;
+/**
+ * The listener receives the control focus goes back to when the menu closes. A
+ * phone's drawer is gone by then, so the caller names what is still on screen
+ * (the drawer's toggle). The header keeps it with the menu's open state, so a
+ * lazy menu that renders twice (a Suspense retry) still has it when it commits.
+ */
+type HelpMenuRequestListener = (opener: HTMLElement | null) => void;
 const helpMenuRequestListeners = new Set<HelpMenuRequestListener>();
 
-export function requestHelpMenu(): boolean {
+export function requestHelpMenu(opener?: HTMLElement | null): boolean {
   if (helpMenuRequestListeners.size === 0) return false;
-  for (const listener of [...helpMenuRequestListeners]) listener();
+  for (const listener of [...helpMenuRequestListeners])
+    listener(opener ?? null);
   return true;
 }
 

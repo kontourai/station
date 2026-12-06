@@ -166,7 +166,7 @@ export function UsageStatsPanel() {
           <WarningGlyph />
         </div>
         <div className="usage-stats-error-message">
-          Error: {describeStationFailure(error).body}
+          {describeStationFailure(error).body}
         </div>
         <button
           type="button"

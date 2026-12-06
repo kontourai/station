@@ -6,11 +6,8 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
-import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../ResponsiveDialogSurface';
+import { Dialog } from '../Dialog';
+import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
   ErrorState,
   ReadFailure,
@@ -294,18 +291,21 @@ export function RequestInspectionDialog({
   // needs a sign-in offers none (describeStationFailure decides).
   const failure = useRetainedReadFailure(query);
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
-      ariaLabel="Inspect request"
+    <Dialog
+      title="Inspect request"
+      closeLabel="Close request inspection"
       onClose={onClose}
-      overlayClassName="request-inspection-overlay"
-      panelClassName="request-inspection-dialog"
+      footer={
+        <>
+          {openHref ? (
+            <a className="request-inspection-session" href={openHref}>
+              Open chat
+            </a>
+          ) : null}
+          <Button onClick={onClose}>Close</Button>
+        </>
+      }
     >
-      <ResponsiveDialogHeader
-        title="Inspect request"
-        closeLabel="Close request inspection"
-        onClose={onClose}
-      />
       <div className="request-inspection-body">
         {!current ? (
           <p role="alert">
@@ -400,16 +400,6 @@ export function RequestInspectionDialog({
           />
         ) : null}
       </div>
-      <ResponsiveSurfaceActions className="request-inspection-actions">
-        {openHref ? (
-          <a className="request-inspection-session" href={openHref}>
-            Open chat
-          </a>
-        ) : null}
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

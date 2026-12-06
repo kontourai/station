@@ -151,7 +151,8 @@ export function WorkspacePaneFailure({
           }
           action={
             <ActionRow
-              overflowLabel="More pane actions"
+              overflowLabel={`More ${paneName} actions`}
+              primaryFirst
               primary={
                 <Button variant="primary" onClick={onRetry}>
                   Retry

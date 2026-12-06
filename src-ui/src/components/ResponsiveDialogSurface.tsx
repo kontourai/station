@@ -1,5 +1,6 @@
 import {
   captureReturnFocus,
+  enterDismissLayer,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
@@ -19,7 +20,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
-import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../utils/focusable';
+import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
@@ -436,9 +437,27 @@ export function ResponsiveDialogSurface({
     };
   }, [open]);
 
+  // While open, this surface is a layer: a menu opened inside it is newer, and
+  // Escape goes to the newest layer first. A layout effect, so the surface is
+  // registered before a menu that mounts open in the same commit registers its
+  // own layer in a passive effect.
+  const dismissLayerRef = useRef<ReturnType<typeof enterDismissLayer> | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    if (!open || !dismissible) return;
+    const layer = enterDismissLayer();
+    dismissLayerRef.current = layer;
+    return () => {
+      layer.leave();
+      dismissLayerRef.current = null;
+    };
+  }, [open, dismissible]);
+
   const containFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape' && dismissible) {
+      if (dismissLayerRef.current && !dismissLayerRef.current.isTop()) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -451,9 +470,7 @@ export function ResponsiveDialogSurface({
     // Escape above still dismisses from a portaled child that leaves it
     // unhandled, as it did before Tab containment learned about portals.
     if (!panel?.contains(event.target as Node)) return;
-    const controls = Array.from(
-      panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((element) => !element.hasAttribute('disabled'));
+    const controls = tabStops(panel);
     if (!controls.length) {
       event.preventDefault();
       panel.focus();

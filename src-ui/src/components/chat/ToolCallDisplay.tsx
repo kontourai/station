@@ -1286,7 +1286,7 @@ function ToolCallDetails({
       )}
       {error && (
         <div className="tool-call__section tool-call__section--error">
-          <strong>Error:</strong>
+          <strong>Tool error</strong>
           <pre className="tool-call__code tool-call__code--error">{error}</pre>
         </div>
       )}

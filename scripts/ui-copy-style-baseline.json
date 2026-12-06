@@ -10,9 +10,6 @@
     "src-ui/src/components/EnginePicker.tsx": {
       "em-dash": 1
     },
-    "src-ui/src/components/LocalUiSessionGate.tsx": {
-      "em-dash": 1
-    },
     "src-ui/src/components/TelemetryFeedbackPrompt.tsx": {
       "em-dash": 1
     },
@@ -75,6 +72,9 @@
     },
     "src-ui/src/components/chat/TurnProvenanceCard.tsx": {
       "jargon:receipt": 1
+    },
+    "src-ui/src/components/chat/transcriptLayoutTracer.ts": {
+      "slug": 1
     },
     "src-ui/src/components/coding-layout/BranchToolbar.tsx": {
       "em-dash": 2
@@ -271,6 +271,7 @@
       "jargon:binding": 1
     },
     "src-ui/src/platform/native/tauri.ts": {
+      "slug": 1,
       "jargon:lease": 1
     },
     "src-ui/src/platform/native/web.ts": {
@@ -305,6 +306,9 @@
     "src-ui/src/utils/stationFailure.ts": {
       "retry-filler": 1
     },
+    "src-ui/src/views/AgentConnectionView.tsx": {
+      "slug": 1
+    },
     "src-ui/src/views/CredentialProfileEnrolment.tsx": {
       "em-dash": 1
     },
@@ -336,6 +340,9 @@
     "src-ui/src/views/TaskWorkspaceView.tsx": {
       "jargon:binding": 1,
       "jargon:receipt": 2
+    },
+    "src-ui/src/views/account/GuestProjectAccessView.tsx": {
+      "slug": 1
     },
     "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx": {
       "em-dash": 1
@@ -441,6 +448,9 @@
       "jargon:legacy": 2,
       "jargon:durable": 1
     },
+    "src-ui/src/views/project-settings/ProjectOperatorSetup.tsx": {
+      "slug": 1
+    },
     "src-ui/src/views/project-settings/ProjectRepositoryAttachment.tsx": {
       "jargon:binding": 1
     },
@@ -492,11 +502,15 @@
     "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
       "em-dash": 3
     },
+    "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
+      "slug": 2
+    },
     "src-ui/src/views/settings/about-you-writes.ts": {
       "retry-filler": 1
     },
     "src-ui/src/views/settings/settings-catalog.ts": {
-      "jargon:binding": 3
+      "jargon:binding": 3,
+      "slug": 1
     },
     "src-ui/src/views/share/SharedAnswerBoundary.tsx": {
       "em-dash": 1
@@ -527,6 +541,9 @@
     },
     "src-ui/src/workspace-panes/browser-pane/browserArtifactContent.ts": {
       "em-dash": 1
+    },
+    "src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx": {
+      "slug": 1
     }
   }
 }

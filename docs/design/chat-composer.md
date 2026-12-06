@@ -714,6 +714,26 @@ Inbox without unmounting the conversation. Browser Back also returns a phone
 reader to Inbox, including when a notification or direct link opened the chat.
 Child readers and dialogs keep their own Back step above that reader. A send
 finishing in the background updates its conversation without selecting it again.
+Switching conversations and coming back in the same tab keeps the message the
+reader was on at the same point in the viewport when it is still available.
+That position belongs to the verified Station, account and Project scope. A
+message link takes precedence without adding a Back step to the mobile reader.
+Leaving before that link can show its message keeps the reader's previous place.
+If a pending message arrives while the Inbox covers the reader, **Back to chat**
+reveals that message once the transcript is visible again.
+Opening Inbox while reading keeps the saved row even if a reply completes
+behind it and the reader switches to another chat. Opening Inbox also pauses
+automatic paging to recover an older reading position; it resumes when the
+reader returns.
+If the live session exits, the transcript keeps the row in place when the same
+message remains available, including on **Back to chat**. If that row is not
+in the retained messages and history cannot be read, the transcript shows the
+retained replies instead of waiting indefinitely.
+If earlier history is temporarily unavailable, the reader can use the newest
+messages and try again by reopening the conversation; the failed read does not
+erase their saved place.
+Returning to the latest message clears the remembered position so the next
+visit follows new replies.
 Moving between Inbox and its reader uses a short, interruptible entry transition;
 input and navigation do not wait for it. The existing **Appearance → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.

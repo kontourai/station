@@ -1077,3 +1077,14 @@
 .inbox-row__question-link {
   padding: 0 var(--k-space-3) var(--k-space-2);
 }
+
+/* A chat that runs in a folder, not a project: a folder mark before the name,
+   so a folder never reads as a project. */
+.inbox-row__folder-glyph {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: var(--k-space-1);
+  color: var(--st-text-muted);
+  vertical-align: -2px;
+}

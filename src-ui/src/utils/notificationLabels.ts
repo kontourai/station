@@ -33,13 +33,17 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   // pull request feedback paused, or its chat's agent stopped with it
   // waiting.
   'pull-request-feedback': 'Agent feedback',
+  // The scheduler's own notices speak of automations, never the scheduler.
+  'scheduler-unhealthy': 'Automations',
+  'job-failure': 'Automation failed',
 };
 
 export function notificationCategoryLabel(category: string): string {
+  // An unknown kind reads as a sentence ("Some new kind"), never a slug or a
+  // string of capitalised words ("Scheduler Unhealthy").
+  const words = category.replaceAll(/[-_]+/g, ' ').trim().toLowerCase();
   return (
     NOTIFICATION_LABELS[category] ??
-    category
-      .replaceAll(/[-_]+/g, ' ')
-      .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    `${words.charAt(0).toUpperCase()}${words.slice(1)}`
   );
 }

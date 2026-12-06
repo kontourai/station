@@ -40,11 +40,6 @@ const ADOPTERS: ReadonlyArray<{
     stylesheet: 'components/coding-layout/CodingInspectorPanel.css',
   },
   {
-    component: 'WorkflowPlanPanel',
-    buttonClass: 'workflow-plan-panel__action',
-    stylesheet: 'components/coding-layout/CodingLayout.css',
-  },
-  {
     // The Connections hub page (and its stylesheet) is gone; its copy
     // affordance moved to the Computers section, which uses the SHARED
     // Button primitive — so the paired rule now lives beside `.button` in
@@ -133,6 +128,7 @@ describe('copy affordance failed-state cascade (station#3341)', () => {
     // pairing covers it: its own class (a row above) or the shared `.button`.
     const sharedButtonAdopters = [
       'components/engine-install/EngineInstallHint.tsx',
+      'components/flow/WorkflowPlanPanel.tsx',
       'components/host-action/HostAction.tsx',
       'views/connections-hub/ComputersSection.tsx',
       'views/connections-hub/SshComputerCreatorDialog.tsx',
@@ -140,7 +136,6 @@ describe('copy affordance failed-state cascade (station#3341)', () => {
     const ownClassAdopters = [
       'components/coding-layout/CodingInspectorPanel.tsx',
       'components/flow/FlowRunConsole.tsx',
-      'components/flow/WorkflowPlanPanel.tsx',
       'components/session/SessionConversationItem.tsx',
     ];
     expect(componentsRenderingTheMarker()).toEqual(

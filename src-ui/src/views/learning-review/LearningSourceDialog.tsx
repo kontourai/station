@@ -1,11 +1,7 @@
 import { useLearningSourceObservationQuery } from '@kontourai/station-sdk';
 import type { LearningSourceReference } from '@kontourai/station-sdk/client';
 import { Button } from '../../components/Button';
-import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../../components/ResponsiveDialogSurface';
+import { Dialog } from '../../components/Dialog';
 import {
   ErrorState,
   ReadFailure,
@@ -46,18 +42,27 @@ export function LearningSourceDialog({
   const observed =
     current && query.data?.state === 'observed' ? query.data : undefined;
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
-      ariaLabel="Learning source"
+    <Dialog
+      title="Learning source"
+      closeLabel="Close learning source"
       onClose={onClose}
-      overlayClassName="learning-source-overlay"
-      panelClassName="learning-source-dialog"
+      size="lg"
+      footer={
+        <>
+          {current ? (
+            <Button
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              Refresh source
+            </Button>
+          ) : null}
+          <Button variant="primary" onClick={onClose}>
+            Close
+          </Button>
+        </>
+      }
     >
-      <ResponsiveDialogHeader
-        title="Learning source"
-        closeLabel="Close learning source"
-        onClose={onClose}
-      />
       <div className="learning-source-body">
         {!current ? (
           <ErrorState
@@ -160,20 +165,6 @@ export function LearningSourceDialog({
           <p role="status">{gaps[query.data.state]}</p>
         ) : null}
       </div>
-      <ResponsiveSurfaceActions className="learning-source-actions">
-        {current ? (
-          <Button
-            variant="secondary"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            Refresh source
-          </Button>
-        ) : null}
-        <Button variant="primary" onClick={onClose}>
-          Close
-        </Button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

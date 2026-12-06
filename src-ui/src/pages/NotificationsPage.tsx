@@ -15,6 +15,7 @@ import {
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { NotificationSection } from '../components/notifications/NotificationSection';
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
+import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
   describeReadFailureDetail,
@@ -632,18 +633,10 @@ function SnoozedSection({
   unsnoozingItemId?: string;
 }) {
   return (
-    <section
-      className="notifications-page__section"
-      aria-labelledby="notifications-snoozed-heading"
+    <PageSection
+      region
+      title={`Snoozed (${items.length + notifications.length})`}
     >
-      <div className="notifications-page__section-heading">
-        <h2
-          id="notifications-snoozed-heading"
-          className="notifications-page__section-title"
-        >
-          Snoozed ({items.length + notifications.length})
-        </h2>
-      </div>
       <ul className="notifications-page__snoozed">
         {items.map((item) => (
           <li key={item.id} className="notifications-page__snoozed-row">
@@ -684,7 +677,7 @@ function SnoozedSection({
           </li>
         ))}
       </ul>
-    </section>
+    </PageSection>
   );
 }
 

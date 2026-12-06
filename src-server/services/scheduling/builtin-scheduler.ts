@@ -1915,11 +1915,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
       this.notificationService?.dispatch('scheduler-health', () =>
         this.notificationService!.schedule('scheduler', {
           category: 'scheduler-unhealthy',
-          title: 'Scheduler heartbeat stale',
-          body: `Last tick was ${Math.round(age / 1000)}s ago`,
+          title: "Automations aren't running",
+          body: `Last checked ${Math.max(1, Math.round(age / 60_000))} min ago`,
           priority: 'high',
           dedupeTag: 'scheduler:heartbeat-stale',
-          actions: [{ id: 'view-scheduler', label: 'View Scheduler' }],
+          actions: [{ id: 'view-scheduler', label: 'Open Automations' }],
           metadata: {
             lastTickAt: new Date(this.lastTickAt).toISOString(),
             link: '/automations',
