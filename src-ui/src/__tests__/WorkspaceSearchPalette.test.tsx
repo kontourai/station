@@ -678,3 +678,73 @@ test('a literal command, chat title and matched work precede a Settings keyword 
     settings,
   ]);
 });
+
+test('a disabled global find option cannot run by click or Enter', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      expect(new URL(String(input)).pathname).toBe('/api/conversations');
+      return reply({ items: [], hasMore: false });
+    }),
+  );
+  const runCommand = vi.fn();
+  mount(undefined, undefined, {
+    ...findShell,
+    runCommand,
+    commands: [{ ...findShell.commands[0], disabled: true }],
+  });
+  const field = screen.getByRole('combobox', { name: 'Search' });
+  fireEvent.change(field, { target: { value: '>cobalt' } });
+  const disabled = screen.getByRole('option', { name: /Unavailable/ });
+  expect(field.getAttribute('aria-activedescendant')).toBe(disabled.id);
+  fireEvent.click(disabled);
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(runCommand).not.toHaveBeenCalled();
+});
+
+test('older chats remain visible while the next inventory page loads in All and after clearing the Chats filter', async () => {
+  const chat = (index: number) => ({
+    id: String(index),
+    source: 'store',
+    title: `Cobalt chat ${index}`,
+    agentSlug: 'agent',
+    updatedAt: '2026-12-01',
+    createdAt: '2026-12-01',
+    messageCount: 1,
+    mutable: true,
+  });
+  let finishPage!: (response: Response) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/search') return reply(search());
+      expect(url.pathname).toBe('/api/conversations');
+      if (url.searchParams.has('cursor'))
+        return new Promise<Response>((resolve) => {
+          finishPage = resolve;
+        });
+      return reply({
+        items: Array.from({ length: 6 }, (_, i) => chat(i)),
+        hasMore: true,
+        nextCursor: 'next',
+      });
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  const older = await screen.findByRole('option', { name: /Cobalt chat 5/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Load more chats' }));
+  await waitFor(() => expect(finishPage).toBeTypeOf('function'));
+  expect(screen.getByRole('option', { name: /Cobalt chat 5/ })).toBe(older);
+  await act(async () =>
+    finishPage(reply({ items: [chat(6)], hasMore: false })),
+  );
+  expect(
+    await screen.findByRole('option', { name: /Cobalt chat 6/ }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Chats' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+    target: { value: '' },
+  });
+  expect(screen.getByRole('option', { name: /Cobalt chat 6/ })).toBeTruthy();
+});

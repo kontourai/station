@@ -131,6 +131,7 @@ export function GlobalFind({
   if (projectId) projectChoices.add(projectId);
   if (shell.selectedProject) projectChoices.add(shell.selectedProject);
   const candidates: Row[] = [];
+  let moreRecentChats = false;
   const openChatByCommand = new Map(
     shell.openChats.map((chat) => [`chat:${chat.sessionId}`, chat]),
   );
@@ -189,8 +190,7 @@ export function GlobalFind({
     wantChats &&
     scope?.isCurrent() &&
     inventory.isSuccess &&
-    inventory.isFetchedAfterMount &&
-    !inventory.isFetching
+    inventory.isFetchedAfterMount
   ) {
     const chats = (inventory.data ?? [])
       .filter(
@@ -198,14 +198,13 @@ export function GlobalFind({
           (!projectId || chat.projectSlug === projectId) &&
           (!needle ||
             (chat.title || chat.agentSlug)
-              .toLocaleLowerCase()
-              .includes(needle.toLocaleLowerCase())),
+              .toLowerCase()
+              .includes(needle.toLowerCase())),
       )
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    for (const chat of chats.slice(
-      0,
-      kind === 'Chats' && needle ? chats.length : 4,
-    )) {
+    const recentPreview = kind === 'All' && !needle;
+    moreRecentChats = recentPreview && (chats.length > 4 || inventory.hasMore);
+    for (const chat of recentPreview ? chats.slice(0, 4) : chats) {
       candidates.push({
         id: openChatCommand.get(chat.id) ?? `conversation:${chat.id}`,
         title: chat.title || chat.agentSlug,
@@ -261,10 +260,10 @@ export function GlobalFind({
   const orderKey = JSON.stringify([query, kind, projectId]);
   // Immediate shell actions remain available while the Station finds work.
   // Before interaction, an exact Task ID or title leads weaker shell matches.
-  const normalized = needle.toLocaleLowerCase();
+  const normalized = needle.toLowerCase();
   function tier(row: Row) {
-    if (normalized && row.exactId?.toLocaleLowerCase() === normalized) return 0;
-    const title = row.title.toLocaleLowerCase();
+    if (normalized && row.exactId?.toLowerCase() === normalized) return 0;
+    const title = row.title.toLowerCase();
     if (normalized && title === normalized) return 1;
     if (normalized && title.includes(normalized)) return 2;
     if (row.workMatch) return 3;
@@ -309,6 +308,7 @@ export function GlobalFind({
     if (list.current) list.current.scrollTop = 0;
   }
   function open(row: Row) {
+    if (opening || row.disabled) return;
     setSelected(row.id);
     position.current = list.current?.scrollTop ?? 0;
     row.activate();
@@ -366,7 +366,7 @@ export function GlobalFind({
           if (isComposingKeyEvent(event)) return;
           if (event.key === 'Enter' && active) {
             event.preventDefault();
-            if (!opening) open(active);
+            open(active);
           }
           if (
             (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
@@ -462,7 +462,19 @@ export function GlobalFind({
           }
         />
       )}
-      {wantChats && inventory.hasMore && (
+      {moreRecentChats && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            reset();
+            onFilter('Chats');
+            input.current?.focus();
+          }}
+        >
+          Show all chats
+        </Button>
+      )}
+      {wantChats && inventory.hasMore && !moreRecentChats && (
         <Button
           variant="secondary"
           disabled={inventory.isFetching}
@@ -527,8 +539,8 @@ export function GlobalFind({
         onScroll={(event) => {
           if (!restore.current) {
             position.current = event.currentTarget.scrollTop;
-            if (active && selected === null && position.current > 0)
-              setSelected(active.id);
+            if (active && position.current > 0)
+              setSelected((current) => current ?? active.id);
           }
         }}
       >
@@ -541,7 +553,7 @@ export function GlobalFind({
             role="option"
             aria-selected={active?.id === row.id}
             aria-disabled={row.disabled || opening || undefined}
-            disabled={opening}
+            disabled={row.disabled || opening}
             tabIndex={-1}
             onClick={() => open(row)}
           >

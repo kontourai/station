@@ -226,6 +226,11 @@ test('global search opens a historical message from the header and restores its 
         });
       }
     }
+    await page.setViewportSize({ width: 390, height: 430 });
+    await input.press('ArrowUp');
+    await input.press('ArrowDown');
+    await expect(historical).toHaveAttribute('aria-selected', 'true');
+    await expect(historical.getByText('Read matched message')).toBeInViewport();
   } finally {
     try {
       store.deleteThread(b);

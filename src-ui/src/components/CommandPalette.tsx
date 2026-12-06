@@ -578,6 +578,8 @@ export function CommandPalette() {
       if (projectId && !surfaceVisibilityFlags.has('global-find')) return;
       if (projectId) event?.preventDefault();
       setInitialProject(projectId);
+      setConnectedSearch(false);
+      setWorkspaceSearch(false);
       returnFocusRef.current = captureReturnFocus(trigger);
       setOpen(true);
     },
@@ -1121,7 +1123,10 @@ export function CommandPalette() {
   if (surfaceVisibilityFlags.has('global-find') && !connectedSearch)
     return (
       <WorkspaceSearchBoundary
-        key={pluginCommandEffectRequestScope?.authorityKey}
+        key={JSON.stringify([
+          pluginCommandEffectRequestScope?.authorityKey,
+          initialProject,
+        ])}
         query={query}
         onQueryChange={setQuery}
         onClose={close}
@@ -1183,12 +1188,23 @@ export function CommandPalette() {
         className="command-palette"
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label={
+          connectedSearch ? 'Search connected Stations' : 'Command palette'
+        }
         onKeyDown={onKeyDown}
       >
         <div className="command-palette__input-row">
-          <Button variant="secondary" onClick={() => setWorkspaceSearch(true)}>
-            Search Tasks and messages
+          <Button
+            variant="secondary"
+            onClick={() =>
+              connectedSearch
+                ? setConnectedSearch(false)
+                : setWorkspaceSearch(true)
+            }
+          >
+            {connectedSearch
+              ? 'Back to Station search'
+              : 'Search Tasks and messages'}
           </Button>
           {/* One wrapping unit: on a narrow palette the field moves to its
               own line under the button instead of being squeezed (#4694). */}
@@ -1209,7 +1225,11 @@ export function CommandPalette() {
                 ordered.length > 0 ? 'command-palette-listbox' : undefined
               }
               aria-autocomplete="list"
-              aria-label="Search commands, projects and chats"
+              aria-label={
+                connectedSearch
+                  ? 'Search connected Stations'
+                  : 'Search commands, projects and chats'
+              }
               // Focus stays in the input while the arrows move `activeIndex`,
               // so without this a screen reader announces nothing at all as the
               // user arrows through results. The option ids already existed and
@@ -1228,7 +1248,11 @@ export function CommandPalette() {
                   : undefined
               }
               // #4407: the long form was cut off at the palette's width.
-              placeholder="Search commands, projects and chats…"
+              placeholder={
+                connectedSearch
+                  ? 'Search connected Stations…'
+                  : 'Search commands, projects and chats…'
+              }
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);

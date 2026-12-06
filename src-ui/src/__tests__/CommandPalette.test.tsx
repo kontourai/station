@@ -2063,3 +2063,31 @@ test('Mod+K opens global find and a command prefix runs the registered shortcut 
   expect(registeredCommand).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+test('connected search keeps the query and a Project entry switches the open search scope', async () => {
+  enableGlobalFind = true;
+  await renderCommandPalette();
+  open();
+  const field = await screen.findByRole('combobox', { name: 'Search' });
+  fireEvent.change(field, { target: { value: 'cobalt' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Search connected Stations' }),
+  );
+  const connected = await screen.findByRole('combobox', {
+    name: 'Search connected Stations',
+  });
+  expect(document.activeElement).toBe(connected);
+  expect((connected as HTMLInputElement).value).toBe('cobalt');
+  for (const projectId of ['alpha', 'beta']) {
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('open-project-search', { detail: { projectId } }),
+      );
+    });
+    const scope = await screen.findByRole('combobox', {
+      name: 'Project scope',
+    });
+    expect((scope as HTMLSelectElement).value).toBe(projectId);
+  }
+});

@@ -29,8 +29,8 @@
 .global-find__results {
   overflow-y: auto;
   overflow-anchor: none;
-  min-height: 0;
-  max-height: 48dvh;
+  min-height: 44px;
+  max-height: calc(var(--responsive-visual-viewport-height, 100dvh) * 0.48);
 }
 .global-find__results .global-find__row {
   display: grid;
