@@ -721,8 +721,13 @@ export function ReportView({ busy, ready }) {
         [
           { file: 'src/views/A.tsx', count: 2 },
           { file: 'src/views/Unrecorded.tsx', count: 2 },
+          { file: 'src/views/Grew.tsx', count: 5 },
         ],
-        { 'src/views/A.tsx': 3, 'src/views/Gone.tsx': 2 },
+        {
+          'src/views/A.tsx': 3,
+          'src/views/Gone.tsx': 2,
+          'src/views/Grew.tsx': 3,
+        },
       ),
     ).toEqual({ 'src/views/A.tsx': 2 });
   });

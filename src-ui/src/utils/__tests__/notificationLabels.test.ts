@@ -14,6 +14,8 @@ describe('notificationCategoryLabel', () => {
     expect(notificationCategoryLabel('external_monitor')).toBe(
       'External monitor',
     );
+    // Capitals inside the slug do not survive into the sentence.
+    expect(notificationCategoryLabel('Some_NEW-Kind')).toBe('Some new kind');
   });
 
   test('the existing entries are unchanged', () => {
