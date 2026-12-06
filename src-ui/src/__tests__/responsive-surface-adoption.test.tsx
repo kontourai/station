@@ -68,9 +68,9 @@ describe('responsive surface adoption', () => {
       />,
     );
 
-    const overlay = screen
-      .getByRole('button', { name: 'Close knowledge document' })
-      .closest('.responsive-surface-overlay');
+    const overlay = screen.getByRole('button', {
+      name: 'Close knowledge document',
+    }).parentElement?.parentElement?.parentElement;
     expect(overlay?.classList.contains('responsive-surface-overlay')).toBe(
       true,
     );
