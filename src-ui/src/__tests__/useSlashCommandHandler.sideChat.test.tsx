@@ -115,13 +115,35 @@ describe('/side submitted with the Side chats preview on', () => {
     return pending;
   });
 
-  test('/side with no text opens the side chat with no question', async () => {
-    onEngine(ENGINES[1]);
-    const start = vi.fn<StartSideChat>();
-    await submit('/side', start);
-    await submit('/SIDE   ', start);
-    expect(start.mock.calls).toEqual([[''], ['']]);
-  });
+  test.each(['/side', '/SIDE   '])(
+    '%j alone says a question is needed, keeps its line and starts nothing',
+    async (line) => {
+      onEngine(ENGINES[1]);
+      const start = vi.fn<StartSideChat>();
+      await expect(submit(line, start)).resolves.toBe(true);
+      expect(start).not.toHaveBeenCalled();
+      expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
+        role: 'system',
+        content: '/side didn’t run. Add a question after /side.',
+      });
+      expect(mocks.updateChat).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each(ENGINES)(
+    'on the $name engine a question that begins with a slash is refused: it is never read as a command',
+    async (engine) => {
+      onEngine(engine);
+      const start = vi.fn<StartSideChat>();
+      await expect(submit('/side /new please', start)).resolves.toBe(true);
+      expect(start).not.toHaveBeenCalled();
+      expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
+        role: 'system',
+        content: '/side didn’t run. A question can’t start with /.',
+      });
+      expect(mocks.updateChat).not.toHaveBeenCalled();
+    },
+  );
 
   test.each(ENGINES)(
     'on the $name engine a side chat that cannot start says why and keeps the line',

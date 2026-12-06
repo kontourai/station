@@ -3087,7 +3087,14 @@ side chats' records. The marker is offered only while the `side-chats` Feature
 Preview is on; off, that request is refused 404 with `feature_preview_disabled`
 before anything is read or saved, and a fork without the marker is unaffected.
 A source that is itself a side chat is refused 409
-`conversation_fork_side_chat_of_side_chat`. One `idempotencyKey` names either an
+`conversation_fork_side_chat_of_side_chat`, said only to a caller who may read
+the source (any other caller gets the ordinary refusals); a side chat in another
+Project than its source's is refused 409
+`conversation_fork_side_chat_other_project` (decided from the records read, never
+from the request); a conversation with 50 side chats refuses the next 409
+`conversation_fork_side_chat_limit`. A side chat's link, on a row and in either
+direction, is serialized only for a reader who may read both ends; an end the
+reader may not read is left out whole. One `idempotencyKey` names either an
 ordinary fork or a side chat, never both
 (`conversation_fork_idempotency_conflict`). A
 successor's own record

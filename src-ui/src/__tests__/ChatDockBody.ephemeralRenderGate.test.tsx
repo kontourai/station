@@ -155,6 +155,8 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     quotedDraftText: '',
     removeQuote: vi.fn(),
     writeDraft: vi.fn(),
+    releaseDraft: vi.fn(),
+    lockedReason: undefined,
     prepareOutgoingText: vi.fn(async () => null),
     input: '',
     attachments: [],

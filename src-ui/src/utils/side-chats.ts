@@ -1,4 +1,5 @@
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
 /**
  * Side chats (#5865, the `side-chats` Feature Preview): a fork recorded with
@@ -41,8 +42,10 @@ export function withoutListedSideChats<T extends ForkedRow>(
 export interface SideChatOrigin {
   /** The chat the line was submitted in. */
   chatId: string;
+  /** The Station the chat belonged to when the line was submitted. */
+  apiBase: string;
   /** The line as submitted; the chat's draft is released only if it still is. */
   line?: string;
   /** The request authority of that chat's Station, read at submission. */
-  authority?: { isCurrent(): boolean };
+  authority?: ApiRequestScope & { isCurrent(): boolean };
 }

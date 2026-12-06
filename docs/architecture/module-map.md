@@ -2326,7 +2326,9 @@ A fork request may mark the fork as a side chat of its source
 context and the fork provenance carry the marker, and nothing is appended to
 the source's stream. `readConversationForkProvenanceBatch` reads a side chat
 from its saved context row (indexed by source), so the source's `forkedTo` list
-does not depend on any event of the source, and survives its archive.
+does not depend on any event of the source, and survives its archive. A source
+lists at most 50 side chats (counted inside the reservation), and the routes
+serialize a side chat's link only for a reader who may read both ends.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion

@@ -375,4 +375,35 @@ describe('useSlashCommands — /side (Side chats preview)', () => {
         ?.description,
     ).toBe('Ask in a side chat · re-reads this chat');
   });
+
+  describe('on an ACP engine', () => {
+    beforeEach(() => {
+      agents = [
+        {
+          slug: 'station',
+          name: 'Station',
+          engineId: 'station',
+          engineConnectionType: 'acp',
+        },
+      ];
+      useProviderCommandsQueryMock.mockReturnValue({
+        data: [{ name: 'review', description: 'Review the change' }],
+      });
+    });
+
+    it('lists /side with the preview on, among the engine’s own commands', () => {
+      const commands = renderHook(() =>
+        useSlashCommands('station', null, undefined, [], true),
+      ).result.current.commands.map((command) => command.cmd);
+      expect(commands).toContain('/side');
+      expect(commands).toContain('/review');
+    });
+
+    it('lists only the engine’s commands with the preview off, as before', () => {
+      const commands = renderHook(() =>
+        useSlashCommands('station', null, undefined, [], false),
+      ).result.current.commands.map((command) => command.cmd);
+      expect(commands).toEqual(['/review']);
+    });
+  });
 });

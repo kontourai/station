@@ -1,14 +1,13 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { MAX_DRAFT_LENGTH } from '../../../contexts/chat-drafts-store';
 import type { ChatMessage, ChatSession } from '../../../types';
 import { expandComposerMentions } from '../../chat/composer-mention-wire';
 import { parseComposerSessionReferences } from '../../chat/composer-mentions';
 import {
   composerHoldsAttachments,
-  isUnsentSideChat,
   latestSideChatSource,
   parentDraftWithSideChat,
   sideChatFollowUp,
-  sideChatHeldInOutbox,
 } from '../sideChat';
 
 const AUTHORITY = 'authority-1';
@@ -122,20 +121,11 @@ describe('where a side chat starts', () => {
     ).toBeNull();
   });
 
-  test('a question is sent as the first message, and none leaves the composer empty', () => {
-    // Literal: whatever the question begins with, it is never read as a command.
+  test('the question is sent as the first message, and the line it was typed in is named for release', () => {
     expect(sideChatFollowUp("  what's this flag?  ")).toEqual({
       mode: 'regenerate',
       text: "what's this flag?",
       attachments: [],
-      literal: true,
-    });
-    // `edit` only fills the composer, and with nothing.
-    expect(sideChatFollowUp('   ')).toEqual({
-      mode: 'edit',
-      text: '',
-      attachments: [],
-      literal: true,
     });
     // The chat and line it was typed in leave that draft once it is open.
     expect(
@@ -143,32 +133,6 @@ describe('where a side chat starts', () => {
     ).toMatchObject({
       releaseDraftOf: { chatId: 'tab-1', line: '/side why?' },
     });
-  });
-});
-
-describe('an unsent side chat', () => {
-  test('one that was opened and never sent in is unsent', () => {
-    expect(isUnsentSideChat(chat({ orchestrationSessionStarted: false }))).toBe(
-      true,
-    );
-  });
-
-  test.each([
-    ['a Session started', { orchestrationSessionStarted: true }],
-    ['a send is on its way', { status: 'sending' }],
-    ['a message is queued', { queuedMessages: ['later'] }],
-    [
-      'a message failed to send and is kept',
-      { unsentMessages: [{ id: 'm1' }] },
-    ],
-    [
-      'Station resolved it to a started conversation',
-      { conversationOpenState: { status: 'resolved' } },
-    ],
-  ] as const)('one where %s is not', (_name, overrides) => {
-    expect(isUnsentSideChat(chat(overrides as Partial<ChatSession>))).toBe(
-      false,
-    );
   });
 });
 
@@ -254,42 +218,35 @@ describe('files or quotes in the composer', () => {
   });
 });
 
-describe('a side chat whose first message may be waiting in the outbox', () => {
-  const outbox = vi.hoisted(() => ({
-    turns: [] as { sessionId: string; conversationId?: string }[],
-    fails: false,
-  }));
-  vi.mock('../../../lib/outboundQueue', () => ({
-    outboundDispatch: {
-      snapshot: async () => {
-        if (outbox.fails) throw new Error('unavailable');
-        return outbox.turns;
-      },
-    },
-  }));
+describe('Add to chat and the saved-draft limit', () => {
+  const sideChat = {
+    conversationId: 'conversation:fork:9f2c41aa07b3',
+    title: 'Side chat',
+    projectSlug: 'pulse',
+  };
+  const add = (parentDraft: string) =>
+    parentDraftWithSideChat({
+      parentDraft,
+      parentConversationId: 'conversation-parent',
+      sideChat,
+      authority: AUTHORITY,
+      isCurrent: () => true,
+    });
 
-  const side = { id: 'tab-1', conversationId: 'conversation-1' };
-
-  test('a row for the tab or for the conversation holds it', async () => {
-    outbox.fails = false;
-    outbox.turns = [{ sessionId: 'tab-1' }];
-    await expect(sideChatHeldInOutbox(side)).resolves.toBe(true);
-    outbox.turns = [
-      { sessionId: 'elsewhere', conversationId: 'conversation-1' },
-    ];
-    await expect(sideChatHeldInOutbox(side)).resolves.toBe(true);
+  test('a draft that has room gains the reference', () => {
+    expect(add('See this:')).toMatchObject({
+      draft: expect.stringContaining('See this: '),
+    });
   });
 
-  test('rows for other chats, or none, leave it free to discard', async () => {
-    outbox.fails = false;
-    outbox.turns = [];
-    await expect(sideChatHeldInOutbox(side)).resolves.toBe(false);
-    outbox.turns = [{ sessionId: 'tab-2', conversationId: 'conversation-2' }];
-    await expect(sideChatHeldInOutbox(side)).resolves.toBe(false);
-  });
-
-  test('an outbox that cannot be read counts as holding something', async () => {
-    outbox.fails = true;
-    await expect(sideChatHeldInOutbox(side)).resolves.toBe(true);
+  test('a draft whose saved copy could not hold the reference is left as it is, with the reason', () => {
+    // The saved draft cuts at 20,000 characters, which would cut the
+    // reference and show it only until a reload.
+    expect(add('x'.repeat(19_990))).toEqual({
+      refused: 'No room in the draft',
+    });
+    expect(add('x'.repeat(MAX_DRAFT_LENGTH))).toEqual({
+      refused: 'No room in the draft',
+    });
   });
 });

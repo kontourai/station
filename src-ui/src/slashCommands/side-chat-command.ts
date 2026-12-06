@@ -13,13 +13,43 @@ export const SIDE_CHAT_COMMAND = {
    * The question on a `/side` line, exactly as typed, or `null` for any other
    * line. A question is prose: it is not split into shell words, so an
    * apostrophe in it is not an unclosed quote. `/side` alone is the empty
-   * question, which opens the side chat with nothing to send.
+   * question, which is refused: a side chat always starts with one.
    */
   question(line: string): string | null {
     const match = /^\/side(?:\s+([\s\S]*))?$/iu.exec(line.trim());
     return match ? (match[1] ?? '').trim() : null;
   },
+  /**
+   * What the composer holds after the menu row: a `/side` line stays as it is,
+   * and anything else becomes the question after `/side `.
+   */
+  prefill(typed: string): string {
+    return SIDE_CHAT_COMMAND.question(typed) === null
+      ? `/side ${typed}`
+      : typed;
+  },
 } as const;
+
+/** Said by `/side` alone: a side chat always starts with a question. */
+const SIDE_CHAT_NEEDS_QUESTION = 'Add a question after /side';
+/** A question that starts with `/` would be read as a command, so it is refused. */
+const SIDE_CHAT_NO_SLASH = 'A question can’t start with /';
+
+/** Why `question` cannot start a side chat, in a few words; none if it can. */
+export function sideChatQuestionRefusal(question: string): string | undefined {
+  const text = question.trim();
+  if (!text) return SIDE_CHAT_NEEDS_QUESTION;
+  if (text.startsWith('/')) return SIDE_CHAT_NO_SLASH;
+  return undefined;
+}
+
+/** Why the menu row cannot turn what is typed into a question, if it cannot. */
+export function sideChatLineRefusal(typed: string): string | undefined {
+  const text = typed.trim();
+  return text.startsWith('/') && SIDE_CHAT_COMMAND.question(text) === null
+    ? SIDE_CHAT_NO_SLASH
+    : undefined;
+}
 
 /**
  * What submitting a line did. `not-side`: the line is not `/side`, or this
@@ -46,6 +76,8 @@ export function runSideChatLine(
 ): SideChatLineResult {
   const question = startSideChat ? SIDE_CHAT_COMMAND.question(line) : null;
   if (question === null || !startSideChat) return { kind: 'not-side' };
+  const unaskable = sideChatQuestionRefusal(question);
+  if (unaskable) return { kind: 'refused', reason: unaskable };
   const reason = startSideChat(question);
   return reason ? { kind: 'refused', reason } : { kind: 'started' };
 }

@@ -1263,10 +1263,15 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    also adds `/side` to the slash menu and a **Back to …** link ahead of the agent
    in a side chat's header (a **Back to parent chat** row of the phone's Actions
    sheet). Each is one definition: `SIDE_CHAT_COMMAND`, `SideChatMenuRow` and
-   `SideChatBackLink`. With the preview off none of them renders. The row and
-   `/side` are unavailable while the composer holds files or quotes (**Remove
-   attachments first**), as the side chat's first message is the question alone,
-   and neither is offered inside a side chat.
+   `SideChatBackLink`. With the preview off none of them renders. A side chat
+   always starts with a question, so the row opens nothing: it puts `/side ` in
+   the composer, the caret after it (what was typed becomes the question), and
+   `/side` alone says it needs one. Both are unavailable while the composer holds
+   files or quotes (**Remove attachments first**), and neither is offered inside
+   a side chat, whose own row is **Add to chat**; that writes the parent's saved
+   draft and stays. From the submission of `/side …` until the side chat holds the
+   question the composer is read-only and takes no file, with its reason where
+   Send is.
    Send stays a labeled primary button. Every item: real `button` role, accessible name,
    44px target (the ResponsiveDialogSurface/actions floor already owns this on mobile).
    A disabled row states why in its own text, since a touch screen has no tooltip.

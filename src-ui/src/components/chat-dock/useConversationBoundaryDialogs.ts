@@ -14,6 +14,7 @@ import {
   isSessionExecutionActive,
 } from '../../utils/execution';
 import type { SelectableModel } from '../../utils/modelCapabilities';
+import type { SideChatOrigin } from '../../utils/side-chats';
 import {
   type ContextBoundaryAuthority,
   observeContextBoundary,
@@ -29,8 +30,6 @@ export interface ForkFollowUp {
   mode: 'regenerate' | 'edit';
   text: string;
   attachments: FileAttachment[];
-  /** The text is a message whatever it begins with: never read as a command. */
-  literal?: boolean;
   /**
    * Side chats: the chat whose draft held the submitted line. The line leaves
    * that draft once the fork is open and holds the question, and only if the
@@ -107,6 +106,8 @@ export function useConversationBoundaryDialogs({
     quiet?: boolean;
     /** Side chats preview: the fork is recorded as a side chat of `id`. */
     relation?: 'side-chat';
+    /** Side chats: the Station and authority the line was submitted under. */
+    origin?: SideChatOrigin;
   } | null>(null);
   const [forkOperation, setForkOperation] = useState<{
     pending: boolean;

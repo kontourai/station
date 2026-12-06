@@ -1,5 +1,5 @@
+import { MAX_DRAFT_LENGTH } from '../../contexts/chat-drafts-store';
 import type { ChatMessage, ChatSession } from '../../types';
-import { isSessionExecutionActive } from '../../utils/execution';
 import {
   appendComposerSessionReference,
   sessionReferenceBlockReason,
@@ -9,8 +9,12 @@ import type { ForkFollowUp } from './useConversationBoundaryDialogs';
 
 /** Shown where a side chat is offered while the chat has nothing to fork. */
 export const SIDE_CHAT_NEEDS_REPLY = 'No finished reply yet';
-/** Shown on Add to chat while nothing was asked in the side chat. */
-export const SIDE_CHAT_ASK_FIRST = 'Ask something first';
+/** Shown on Add to chat while the side chat's parent has no open tab. */
+export const SIDE_CHAT_OPEN_PARENT = 'Open the parent chat first';
+/** Said when the parent's draft has no room for the reference. */
+export const SIDE_CHAT_DRAFT_FULL = 'No room in the draft';
+/** Shown in the composer a side chat is opening from. */
+export const SIDE_CHAT_OPENING = 'Opening the side chat…';
 /**
  * Shown where a side chat is offered while the composer holds files or quotes.
  * The side chat's first message is the question alone, so nothing attached
@@ -75,64 +79,20 @@ export function latestSideChatSource(
 }
 
 /**
- * What the opened side chat does with the question, on the path Regenerate
- * and Edit and resend use: a question is sent, and none leaves the composer
- * empty for the person to type one. The question is sent as literal text,
- * never read as a command in the side chat. `from` is the chat and line it was
- * typed in, which leaves that chat's draft only once the side chat holds it.
+ * What the opened side chat does with its question, on the path Regenerate
+ * and Edit and resend use: the question is sent. `from` is the chat and line
+ * it was typed in, which leaves that chat's draft once the side chat holds it.
  */
 export function sideChatFollowUp(
   question: string,
   from?: { chatId: string; line: string },
 ): ForkFollowUp {
-  const text = question.trim();
   return {
-    mode: text ? 'regenerate' : 'edit',
-    text,
+    mode: 'regenerate',
+    text: question.trim(),
     attachments: [],
-    literal: true,
     ...(from ? { releaseDraftOf: from } : {}),
   };
-}
-
-/**
- * A side chat nobody sent a message in: it holds only the copied history,
- * and no Session or waiting message of its own. Closing one discards it.
- * Station decides for itself whether the discard is allowed; this only
- * decides whether to ask.
- */
-export function isUnsentSideChat(chat: ChatSession): boolean {
-  if (chat.orchestrationSessionStarted || isSessionExecutionActive(chat))
-    return false;
-  if (chat.queuedMessages?.length || chat.unsentMessages?.length) return false;
-  const open = chat.conversationOpenState;
-  return open === undefined || open.status === 'fork-ready';
-}
-
-/**
- * Whether the durable outbox, the owner of every message that has not reached
- * Station, holds anything for this chat. A first message that did not get
- * through waits there while the tab reads `queued`, with neither of the tab's
- * own message lists populated, and its retry would start the chat. Closing
- * must not discard the side chat out from under it. An outbox that cannot be
- * read counts as holding something: a chat is only discarded when nothing was
- * ever submitted.
- */
-export async function sideChatHeldInOutbox(
-  chat: Pick<ChatSession, 'id' | 'conversationId'>,
-): Promise<boolean> {
-  try {
-    const { outboundDispatch } = await import('../../lib/outboundQueue');
-    const turns = await outboundDispatch.snapshot();
-    return turns.some(
-      (turn) =>
-        turn.sessionId === chat.id ||
-        (chat.conversationId !== undefined &&
-          turn.conversationId === chat.conversationId),
-    );
-  } catch {
-    return true;
-  }
 }
 
 /**
@@ -155,12 +115,15 @@ export function parentDraftWithSideChat(input: {
     isCurrent: input.isCurrent,
   });
   if (refused) return { refused };
-  return {
-    draft: appendComposerSessionReference(parentDraft, {
-      label: sideChat.title || 'Side chat',
-      conversationId: sideChat.conversationId,
-      projectSlug: sideChat.projectSlug,
-      authority: input.authority as string,
-    }),
-  };
+  const draft = appendComposerSessionReference(parentDraft, {
+    label: sideChat.title || 'Side chat',
+    conversationId: sideChat.conversationId,
+    projectSlug: sideChat.projectSlug,
+    authority: input.authority as string,
+  });
+  // A saved draft cuts what is past its limit, which would cut the reference
+  // and show it only until a reload: so a draft that cannot hold it keeps
+  // what it has.
+  if (draft.length > MAX_DRAFT_LENGTH) return { refused: SIDE_CHAT_DRAFT_FULL };
+  return { draft };
 }

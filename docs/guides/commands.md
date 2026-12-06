@@ -42,10 +42,11 @@ rest of the line as typed, so `/side what's this` is a question and not an
 unclosed quote. It is offered only where the chat can start a side chat;
 elsewhere (inside a side chat, or with files or quotes in the composer), and
 with the preview off, `/side` is not a Station command and follows the rules
-above. The line leaves the composer only once the side chat is open and holds
-the question; a side chat that cannot start says why and leaves the line as
-typed. The question is then sent as written, never as a command. Its one
-definition is
+above. `/side` alone, and a question that begins with `/`, say why they did not
+run (`Add a question after /side`, `A question can’t start with /`) and leave
+the line as typed. The line leaves the composer only once the side chat is open
+and holds the question; a side chat that cannot start says why and leaves the
+line as typed. Its one definition is
 [`SIDE_CHAT_COMMAND`](../../src-ui/src/slashCommands/side-chat-command.ts).
 
 This guide describes Station's chat-client path. Sending a slash-prefixed

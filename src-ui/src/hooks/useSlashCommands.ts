@@ -174,6 +174,16 @@ export function useSlashCommands(
       model_selection: false,
     };
 
+    // Station's own with the preview on, whatever the engine: it is read
+    // before an engine's own handling of the line, so the picker lists it too.
+    const sideChatRow: SlashCommand[] = sideChatAvailable
+      ? [
+          {
+            cmd: SIDE_CHAT_COMMAND.cmd,
+            description: SIDE_CHAT_COMMAND.description,
+          },
+        ]
+      : [];
     const builtinCore: SlashCommand[] = [
       ...(compactionPreview &&
       currentAgent &&
@@ -200,14 +210,7 @@ export function useSlashCommands(
         description: 'List the commands available in this chat',
       },
       { cmd: '/new', description: 'Start a new chat' },
-      ...(sideChatAvailable
-        ? [
-            {
-              cmd: SIDE_CHAT_COMMAND.cmd,
-              description: SIDE_CHAT_COMMAND.description,
-            },
-          ]
-        : []),
+      ...sideChatRow,
       { cmd: '/stats', description: 'Show conversation statistics' },
       {
         cmd: '/help',
@@ -306,7 +309,12 @@ export function useSlashCommands(
 
     if (isAcp) {
       return mergeSlashCommandSources(
-        [{ source: 'acp', commands: acpCommands }],
+        [
+          ...(sideChatRow.length
+            ? [{ source: 'builtin' as const, commands: sideChatRow }]
+            : []),
+          { source: 'acp', commands: acpCommands },
+        ],
         true,
       );
     }

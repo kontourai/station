@@ -174,6 +174,12 @@ interface UseChatInputOptions {
     from: SideChatOrigin,
   ) => string | undefined;
   /**
+   * Why this composer takes no input right now (a side chat is opening and the
+   * line it came from must not change): no files can be added while it is set,
+   * and the host shows the reason in place of Send.
+   */
+  lockedReason?: string;
+  /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
    * right now — e.g. `ChatDock`'s `isDockOpen`. Defaults to `true` for
@@ -225,6 +231,7 @@ export function useChatInput({
   onAuthError,
   onOpenNewChat,
   onStartSideChat,
+  lockedReason,
   isChatVisible = true,
   attachmentCapabilities = { images: false, files: false },
   workingDirectory,
@@ -329,6 +336,7 @@ export function useChatInput({
             ? (question) =>
                 onStartSideChat(question, {
                   chatId: sid,
+                  apiBase,
                   line: submittedInput,
                   authority: mentionRequestScope,
                 })
@@ -538,7 +546,8 @@ export function useChatInput({
   // Handlers
   const handleInputChange = useCallback(
     (value: string) => {
-      if (!sessionId) return;
+      // Locked: the text is being carried to a side chat and must not change.
+      if (!sessionId || lockedReason) return;
       const cleanValue = sanitizeChatInput(value);
       updateChat(sessionId, { input: cleanValue });
       pendingDraftRef.current = { sessionId, text: cleanValue };
@@ -546,7 +555,28 @@ export function useChatInput({
       draftTimerRef.current = setTimeout(flushDraft, 500);
       setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
     },
-    [sessionId, updateChat, flushDraft],
+    [sessionId, updateChat, flushDraft, lockedReason],
+  );
+
+  /**
+   * Lets go of what a chat's composer and saved draft hold, but only if it is
+   * still exactly `captured`: text typed since stays. Its timer and pending
+   * save are this owner's, so they are dropped with it. Files and quotes are
+   * not touched. A side chat releases the line it was asked from this way.
+   */
+  const releaseDraft = useCallback(
+    (targetId: string, captured: string) => {
+      const current = activeChatsStore.getSnapshot()[targetId]?.input ?? '';
+      if (current.trim() !== captured.trim()) return;
+      if (pendingDraftRef.current?.sessionId === targetId) {
+        pendingDraftRef.current = null;
+        if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      updateChat(targetId, { input: '' });
+      setDraft(targetId, '');
+    },
+    [updateChat, setDraft],
   );
 
   /**
@@ -657,8 +687,11 @@ export function useChatInput({
         queueFilesOnBusy?: boolean;
         /** Called once the send has settled: whether Station admitted it. */
         onSent?: (admitted: boolean) => void;
-        /** Send the text as a message, never as a slash command. */
-        literalText?: boolean;
+        /**
+         * Called once the message is durable (held by the outbox), before its
+         * request: whoever kept a copy of the text elsewhere may let it go.
+         */
+        onDurable?: () => void;
         /** What became of this send at the server: see `useSendMessage`. */
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
@@ -780,12 +813,14 @@ export function useChatInput({
             : {}),
           ...(options?.queueOnBusy ? { queueOnBusy: true } : {}),
           ...(options?.requireSteer ? { requireSteer: true } : {}),
-          ...(options?.literalText ? { literalText: true } : {}),
           ...(options?.queueOnBusy && options.queueFilesOnBusy
             ? { queueFilesOnBusy: true }
             : {}),
           connection,
-          onDurable: handOffDraft,
+          onDurable: () => {
+            handOffDraft();
+            options?.onDurable?.();
+          },
           ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
         },
       );
@@ -931,12 +966,13 @@ export function useChatInput({
   // Only when nothing at all can be attached: the paperclip then explains
   // the engine's own answer on tap instead of sitting silently disabled.
   const attachUnavailableReason =
-    !attachmentCapabilities.images && !attachmentCapabilities.files
+    lockedReason ??
+    (!attachmentCapabilities.images && !attachmentCapabilities.files
       ? attachmentCapabilities.imageRefusal
-      : undefined;
+      : undefined);
   const {
     error: attachmentError,
-    selectFiles: selectAttachmentFiles,
+    selectFiles: selectAttachmentFilesWhenOpen,
     selectFilesWithResult,
     stageFiles,
     replaceFile: replaceAttachmentFile,
@@ -985,6 +1021,22 @@ export function useChatInput({
 
   stageFilesRef.current = stageFiles;
 
+  // While the composer is locked nothing is added to it, by the paperclip or by
+  // a file dropped on the chat, so nothing can arrive that a later release of
+  // the locked text would then sit beside.
+  const lockedRef = useRef(lockedReason);
+  lockedRef.current = lockedReason;
+  const selectAttachmentFiles = useCallback(
+    async (files: Parameters<typeof selectAttachmentFilesWhenOpen>[0]) => {
+      if (lockedRef.current) {
+        setAttachmentError(lockedRef.current);
+        return;
+      }
+      return selectAttachmentFilesWhenOpen(files);
+    },
+    [selectAttachmentFilesWhenOpen, setAttachmentError],
+  );
+
   const intakeOwner = useRef({ apiBase, sessionId, isChatVisible });
   intakeOwner.current = { apiBase, sessionId, isChatVisible };
   const intake = useRef(selectFilesWithResult);
@@ -1010,6 +1062,7 @@ export function useChatInput({
           sessionId,
           receive: async (files, operation) => {
             const target = activeChatsStore.getSnapshot()[sessionId];
+            if (lockedRef.current) throw new Error(lockedRef.current);
             if (
               !target ||
               conversationOpenPhase(target) !== 'writable' ||
@@ -1392,6 +1445,7 @@ export function useChatInput({
       attachmentNotice,
       attachUnavailableReason,
       removalUnblocksSend,
+      lockedReason,
       currentModel,
       canModelSelect,
       modelSelectionReason,
@@ -1403,6 +1457,7 @@ export function useChatInput({
       // Handlers
       handleInputChange,
       writeDraft,
+      releaseDraft,
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,
@@ -1445,6 +1500,7 @@ export function useChatInput({
       attachmentNotice,
       attachUnavailableReason,
       removalUnblocksSend,
+      lockedReason,
       currentModel,
       canModelSelect,
       modelSelectionReason,
@@ -1454,6 +1510,7 @@ export function useChatInput({
       slashCommands,
       handleInputChange,
       writeDraft,
+      releaseDraft,
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,
