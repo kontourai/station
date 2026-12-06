@@ -295,7 +295,10 @@ export function nextTabStopAfter(
   exclude?: Element | null,
 ): HTMLElement | null {
   if (typeof document === 'undefined') return null;
-  for (const candidate of tabStops(document.body)) {
+  // A browser lays the page out, so a control it does not draw (a collapsed
+  // toolbar item) is not a tab stop; jsdom lays nothing out and keeps them all.
+  const requireLayout = document.body.getClientRects().length > 0;
+  for (const candidate of tabStops(document.body, { requireLayout })) {
     if (exclude?.contains(candidate)) continue;
     if (
       reference.compareDocumentPosition(candidate) &
