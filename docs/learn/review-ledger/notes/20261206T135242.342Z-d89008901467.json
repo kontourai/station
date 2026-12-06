@@ -1,0 +1,13 @@
+{
+  "revision": "c1c6927134da91438aef9282711a79c1db1a33e6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the chat stream delta against durable turn ownership and private memory delivery. The revision fence wraps invocation admission, and the native foreground guard still runs before the durable invocation marker and physical Agent call. Both paths retain the stream result for draining and claim settlement. Source review only.","inputs":["docs/architecture/module-map.md","src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the Station-engine streaming chat entry against the changed stream caller. Both invocation paths retain the same stream result type and continue through the existing runtime configuration check. The patch does not change engine selection, routing or the documented SSE interface. Source review only.","inputs":["docs/guides/agent-configuration.md","src-server/routes/chat/chat-primary-stream.ts","src-ui/src/views/project-settings/ProjectAgentsPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the private memory delivery recheck and keyed chat behavior against the stream delta. A stale brief is refused before the Agent call. Current and absent brief paths use the existing foreground admission and stream handling. This delta changes no request fields, route definitions or SSE schema. Source review only.","inputs":["docs/reference/api.md","src-server/routes/chat/chat-primary-stream.ts","src-server/security/station-browser-origins.ts","src-ui/src/components/chat-dock/retry-attachments.ts","src-ui/src/components/chat/FilePartPreview.tsx","src-ui/src/hooks/useToolApproval.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the complete chat stream branch delta for environment-variable behavior. The brief recheck and result binding use existing runtime inputs and introduce no environment variable or changed default. Source review only.","inputs":["docs/reference/env-vars.md","src-server/routes/chat/chat-primary-stream.ts","src-server/security/station-browser-origins.ts"]}
+  ]
+}
