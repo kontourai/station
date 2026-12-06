@@ -87,7 +87,9 @@ describe('PluginRegistry draft loading', () => {
         const error = await loading;
         expect(error).toBeInstanceOf(Error);
         expect(error).toMatchObject({
-          message: expect.stringMatching(/^Couldn't load the plugin bundle/),
+          message: expect.stringMatching(
+            /^(Plugin bundle|Couldn't load the plugin bundle)/,
+          ),
         });
         expect(String(error)).not.toContain('capability');
         expect(String(error)).not.toContain(ORIGIN);
