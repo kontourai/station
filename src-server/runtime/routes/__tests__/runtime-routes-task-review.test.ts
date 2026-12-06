@@ -15,6 +15,7 @@ import { __resetStationServerSelfAttestationForTests } from '../../../security/s
 import type { CdpTransport } from '../../../services/browser/browser-host.js';
 import { ChromiumAcquisition } from '../../../services/browser/chromium-acquisition.js';
 import { ChromiumServerHost } from '../../../services/browser/hosts/chromium-server-host.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -26,6 +27,7 @@ import { TaskOutputModule } from '../../../services/projects/task-output-module.
 import { TASK_REVIEW_ITEM_MAX_BYTES } from '../../../services/projects/task-review-module.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import { execGit } from '../../../utils/git-exec.js';
+import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 const support = vi.hoisted(() => ({
@@ -118,6 +120,7 @@ describe('Task review through configureRuntimeRoutes', () => {
     options: {
       projectInHomeRepository?: boolean;
       captureWorkspace?: boolean;
+      codeReview?: boolean;
       operatorDisplay?: string;
     } = {},
   ) {
@@ -223,7 +226,16 @@ describe('Task review through configureRuntimeRoutes', () => {
     };
     let revokedGrant = false;
     let operatorGrant = true;
+    const featurePreviews = options.codeReview
+      ? new FeaturePreviewRegistry(
+          homeDir,
+          createLogger({ name: 'task-review-test' }),
+        )
+      : undefined;
+    await featurePreviews?.setEnabled('task-review', true);
     const context = deepStub({
+      ...(featurePreviews ? { featurePreviews } : {}),
+      eventBus: new EventBus(),
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
       localAccounts: undefined,
@@ -302,6 +314,7 @@ describe('Task review through configureRuntimeRoutes', () => {
     const configured = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.unshift(() => configured.projectRoomRuntime.close());
     closers.unshift(async () => {
       // The room workers share the orchestration SQLite file.
       const closed = await configured.projectTaskRoomRuntime?.close();
@@ -425,6 +438,98 @@ describe('Task review through configureRuntimeRoutes', () => {
       evidence,
     };
   }
+
+  test('code review lists five distinct readable writer conversations and rechecks access after reading details', async () => {
+    const e = await setup({ captureWorkspace: true, codeReview: true });
+    function session(id: string, owner = LOCAL_OPERATOR_PRINCIPAL_ID) {
+      e.store.upsertSession({
+        provider: 'claude',
+        threadId: id,
+        status: 'closed',
+        createdAt: AT,
+        updatedAt: AT,
+      });
+      e.store.appendEvent({
+        eventId: randomUUID(),
+        threadId: id,
+        sessionId: id,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: AT,
+        metadata: { userId: owner },
+      });
+    }
+    function continueChat(id: string, owner: string) {
+      const child = `${id}:child`;
+      e.store.reserveNextConversationSession({
+        conversationId: id,
+        predecessorSessionId: id,
+        proposedSessionId: child,
+        createdAt: AT,
+      });
+      session(child, owner);
+      return child;
+    }
+    const visible = [
+      'lead',
+      'reviewer',
+      'writer-a',
+      'writer-b',
+      'writer-c',
+      'writer-d',
+    ];
+    for (const id of visible) session(id);
+    session('private', 'another-person');
+    session('mixed-access');
+    continueChat('mixed-access', 'another-person');
+    const leadContinuation = continueChat('lead', LOCAL_OPERATOR_PRINCIPAL_ID);
+    expect(
+      await e.store.bindProjectTaskRoomExecution({
+        projectId: PROJECT,
+        taskId: e.task.id,
+        sessionId: 'lead',
+      }),
+    ).toMatchObject({ kind: 'bound' });
+    vi.spyOn(e.orchestration, 'findActiveWorkspaceWriters').mockReturnValue([
+      'private',
+      'mixed-access',
+      'lead',
+      leadContinuation,
+      ...visible.slice(1),
+    ]);
+    const read = async () => {
+      const result = await e.asOperator(
+        'GET',
+        `${e.reviewPath}/code?taskCreatedAt=${encodeURIComponent(e.task.createdAt)}`,
+      );
+      expect(result.status, JSON.stringify(result.json)).toBe(200);
+      expect(result.json.data.workspace.state).toBe('available');
+      return result.json.data.workspace.writers as Array<{
+        conversationId: string;
+        title: string;
+      }>;
+    };
+    const before = await read();
+    expect(before.map((writer) => writer.conversationId)).toEqual(
+      visible.slice(0, 5),
+    );
+    expect(before[0].title).toBe(e.task.title);
+
+    const readSession = e.orchestration.readSession.bind(e.orchestration);
+    vi.spyOn(e.orchestration, 'readSession').mockImplementation(
+      async (...args) => {
+        const result = await readSession(...args);
+        if (args[0] === 'reviewer') continueChat('reviewer', 'another-person');
+        return result;
+      },
+    );
+    expect((await read()).map((writer) => writer.conversationId)).toEqual([
+      'lead',
+      'writer-a',
+      'writer-b',
+      'writer-c',
+    ]);
+  });
 
   test('Task write-back reads use the real Task room authority and do not cross Tasks', async () => {
     const e = await setup();
