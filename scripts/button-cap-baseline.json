@@ -7,27 +7,7 @@
       "reason": "Not a row: each .guided-connect__action is width: 100%, so these are three stacked ways to connect on first run, read top to bottom."
     },
     {
-      "row": "src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx :: ACPConnectionSetupCompletionActions :: <>",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx :: ACPConnectionSetupEntryActions :: <>",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx :: ConversationHandoffDialog :: ResponsiveSurfaceActions.conversation-handoff-dialog__actions",
-      "labelledActions": 3
-    },
-    {
       "row": "src-ui/src/components/chat/OutboundQueuedMessages.tsx :: OutboundQueuedMessages :: div.queued-message",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/components/live-activity/LiveCollaboratorsSection.tsx :: LiveCollaboratorsSection :: div.live-collaborators__actions",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/components/registry/RegistryCatalogItems.tsx :: RegistryCatalogDetail :: div.page__card-footer",
       "labelledActions": 3
     },
     {
@@ -36,10 +16,6 @@
     },
     {
       "row": "src-ui/src/components/search/ExactMessageInspector.tsx :: ExactMessageInspector :: <>",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/components/session-detail/DelegatedTaskCoordinator.tsx :: DelegatedTaskCoordinator :: div.sessions-coordinator__actions",
       "labelledActions": 3
     },
     {
@@ -59,15 +35,7 @@
       "labelledActions": 3
     },
     {
-      "row": "src-ui/src/views/integrations/IntegrationEditorPanel.tsx :: IntegrationEditorPanel :: DetailHeader",
-      "labelledActions": 4
-    },
-    {
       "row": "src-ui/src/views/plugin-management/NewPluginModal.tsx :: NewPluginModal :: ResponsiveSurfaceActions.plugins__confirm-actions",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/views/plugin-management/PluginDetailPanel.tsx :: PluginDetailPanel :: DetailHeader",
       "labelledActions": 3
     },
     {
@@ -81,30 +49,7 @@
     {
       "row": "src-ui/src/views/settings/KnowledgeStoreSection.tsx :: ConnectObsidianVault :: div.knowledge-store-section__obsidian-actions",
       "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/workspace-panes/FilePreviewPane.tsx :: FilePreviewPane :: div",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx :: ProjectTaskRoomPresence :: div",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/workspace-panes/TaskRoomEditorPane.tsx :: TaskRoomEditorPane :: section.task-room-editor",
-      "labelledActions": 3
-    },
-    {
-      "row": "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx :: BrowserSessionPane :: div.browser-pane__bar",
-      "labelledActions": 4
     }
   ],
-  "primaryViews": {
-    "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx": 2,
-    "src-ui/src/views/connections-hub/NativeRelayEnrollmentWizard.tsx": 6,
-    "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx": 3,
-    "src-ui/src/views/integrations/IntegrationEditorPanel.tsx": 2,
-    "src-ui/src/views/plugin-management/PluginDetailPanel.tsx": 2,
-    "src-ui/src/views/project-page/ProjectTasksSection.tsx": 2
-  }
+  "primaryViews": {}
 }

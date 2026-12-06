@@ -950,6 +950,22 @@ function scanPrimaryFiles(files, readFile) {
     .flatMap((file) => scanPrimarySource(file, readFile(file)));
 }
 
+/**
+ * The recorded views after a reduction: a view still over the cap keeps the
+ * lower count it has now, and one that conforms (or is gone) is dropped, so the
+ * baseline only goes down and ends `{}`.
+ */
+export function loweredPrimaryViews(found, allowed) {
+  const lowered = {};
+  for (const { file, count } of [...found].sort((a, b) =>
+    a.file < b.file ? -1 : 1,
+  )) {
+    if (allowed[file] !== undefined && count <= allowed[file])
+      lowered[file] = count;
+  }
+  return lowered;
+}
+
 /** Grown or new route views against `{ file: allowed }`; shrunk ones too. */
 export function evaluatePrimary(found, allowed) {
   const grown = [];
@@ -1198,9 +1214,10 @@ function main() {
       process.exit(1);
     }
     const lowered = loweredBaseline(rows, baselineRows);
+    const loweredViews = loweredPrimaryViews(primaryFound, primaryAllowed);
     writeFileSync(
       baselinePath,
-      `${JSON.stringify({ ...baseline, rows: flattenBaselineRows(lowered, baseline.rows ?? []) }, null, 2)}\n`,
+      `${JSON.stringify({ ...baseline, rows: flattenBaselineRows(lowered, baseline.rows ?? []), primaryViews: loweredViews }, null, 2)}\n`,
     );
     console.log(
       `Recorded ${Object.keys(lowered).length} baseline row identity(ies) in ${baselinePath}.`,

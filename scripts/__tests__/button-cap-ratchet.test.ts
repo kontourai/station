@@ -10,6 +10,7 @@ import {
   groupBaselineEntries,
   LABELLED_ACTION_CAP,
   loweredBaseline,
+  loweredPrimaryViews,
   scanPrimarySource,
   scanSource,
 } from '../button-cap-ratchet.mjs';
@@ -26,6 +27,7 @@ function runGate(
   files: Record<string, string>,
   baselineRows: Record<string, number[]> = {},
   extraArgs: string[] = [],
+  extraBaseline: Record<string, unknown> = {},
 ) {
   const root = tempDir('button-cap-');
   const tree = join(root, 'tree');
@@ -36,7 +38,10 @@ function runGate(
   const baseline = join(root, 'baseline.json');
   writeFileSync(
     baseline,
-    JSON.stringify({ rows: flattenBaselineRows(baselineRows) }),
+    JSON.stringify({
+      rows: flattenBaselineRows(baselineRows),
+      ...extraBaseline,
+    }),
   );
   const result = spawnSync(
     process.execPath,
@@ -688,5 +693,54 @@ export function ReportView({ busy, ready }) {
         'src-ui/src/views/A.tsx': 2,
       }).grown,
     ).toHaveLength(0);
+  });
+
+  test('a switch that returns one primary per arm counts one, not their sum', () => {
+    const body = `switch (ready) {
+      case 'a':
+        return (<div><Button variant="primary">Next</Button></div>);
+      case 'b':
+        return (<div><Button variant="primary">Finish</Button></div>);
+      default:
+        return null;
+    }`;
+    expect(count(body)).toBe(0);
+    expect(
+      count(`switch (ready) {
+      case 'a':
+        return (<div><Button variant="primary">Next</Button><Button variant="primary">Skip</Button></div>);
+      default:
+        return null;
+    }`),
+    ).toBe(2);
+  });
+
+  test('--record lowers a view that shrank, drops one that conforms, and never adds one', () => {
+    expect(
+      loweredPrimaryViews(
+        [
+          { file: 'src/views/A.tsx', count: 2 },
+          { file: 'src/views/Unrecorded.tsx', count: 2 },
+        ],
+        { 'src/views/A.tsx': 3, 'src/views/Gone.tsx': 2 },
+      ),
+    ).toEqual({ 'src/views/A.tsx': 2 });
+  });
+
+  test('the gate itself persists the reduced count and empties the allowance of a conforming view', () => {
+    const view = (primaries: number) => `
+import { Button } from '../components/Button';
+export function Page() {
+  return (<div>${'<Button variant="primary">Go</Button>'.repeat(primaries)}</div>);
+}`;
+    const reduced = runGate(
+      { 'views/A.tsx': view(2), 'views/B.tsx': view(1) },
+      {},
+      ['--record'],
+      { primaryViews: { 'views/A.tsx': 3, 'views/B.tsx': 2 } },
+    );
+    expect(reduced.status).toBe(0);
+    // A is still over the cap and keeps its lower count; B conforms and goes.
+    expect(reduced.baseline().primaryViews).toEqual({ 'views/A.tsx': 2 });
   });
 });
