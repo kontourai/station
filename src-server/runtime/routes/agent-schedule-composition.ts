@@ -173,14 +173,10 @@ export interface AgentScheduleComposition {
     c: Context,
     job: import('@kontourai/station-contracts/scheduler').SchedulerJob,
   ) => boolean;
-  /**
-   * Whether a run is readable against `jobs` as they stand. It reads the
-   * run's job name, provider and recorded job id and target, nothing else.
-   */
   scheduleRunReadFilter(
     c: Context,
     jobs: readonly SchedulerJob[],
-  ): (run: Pick<RunSummary, 'sourceId' | 'providerId' | 'metadata'>) => boolean;
+  ): (run: RunSummary) => boolean;
   readonly delivery: AgentWakeUpDelivery | undefined;
   /** What `createAutomationProposalRoutes` is mounted with. */
   readonly automationProposalRouteDeps: AutomationProposalRoutesDeps;

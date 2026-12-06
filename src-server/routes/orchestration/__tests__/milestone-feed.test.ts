@@ -2,22 +2,23 @@
  * #5868: the milestone feed's leaf at its own route seam, for what the
  * runtime-composition suite cannot reach with the operator credential:
  *
- * - an account principal is held to the Projects it may `view` (the operator
- *   holds every Project, so the composed suite cannot show that refusal);
+ * - who is admitted, and that everyone else is refused as a credential
+ *   without the scope is;
  * - authority that changes between a request's arrival and its response,
- *   with the real authority capture as well as a stand-in for it;
+ *   with the real authority capture and the real owner-standing check as
+ *   well as stand-ins for them;
+ * - the poll slots, taken on arrival, and the one deadline over the request;
  * - the SDK fetchers against the real route over HTTP.
  *
  * The route, the feed and the preview follower are the real ones; only the
  * records behind them are stubs. The composed suite
  * (`runtime-routes-station-control-project-activity.test.ts`) proves the
- * same leaf with real session records and the real scheduler rule.
+ * same leaf with real session records.
  */
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
 import type { PairedDevice } from '@kontourai/station-contracts/environment-security';
 import type { Milestone } from '@kontourai/station-contracts/milestone-feed';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
   MilestoneFeedUnsupportedError,
   pollMilestones,
@@ -25,79 +26,72 @@ import {
 } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import {
+  bindRuntimeLocalOperator,
+  type RuntimeAuthenticatedRequestPrincipal,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import type { ResolvedDeploymentAuthentication } from '../../../services/identity/deployment-authentication-service.js';
 import {
   type MilestoneFact,
   MilestoneFeed,
-  type MilestoneRunRecord,
   runMilestoneFeed,
 } from '../../../services/orchestration/milestone-feed.js';
 import {
   STATION_CONTROL_OPERATOR_PRINCIPAL_ID,
   type StationControlScope,
 } from '../../../tools/station-control-policy.js';
-import { stationControlCallerPrincipal } from '../../../tools/station-control-shared.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+  stationControlCallerPrincipal,
+} from '../../../tools/station-control-shared.js';
 import {
   createMilestoneFeedPersonRoutes,
   type MilestoneAuthorityRefusal,
   type MilestoneReaderAuthority,
 } from '../milestone-feed.js';
-import { createMilestoneReaderAuthority } from '../milestone-feed-authority.js';
+import {
+  createMilestoneReaderAuthority,
+  createOperatorStanding,
+  milestoneCredentialKey,
+} from '../milestone-feed-authority.js';
 import { personSessionScope } from '../session-project-activity.js';
 
-const DANA = 'human:deployment:dana';
 const OPERATOR = STATION_CONTROL_OPERATOR_PRINCIPAL_ID;
-const SOMEONE = 'human:deployment:someone-else';
+const DANA = 'human:deployment:dana';
+/** Sessions the operator does not own: nothing of theirs is ever published. */
+const OWNERS: Record<string, string> = {
+  'not-owned': 'human:deployment:someone-else',
+  'dana:chat': DANA,
+};
 const SCOPES: Record<string, StationControlScope> = {
-  'in-viewable': { kind: 'project', id: 'p-viewable' },
-  'in-viewable-2': { kind: 'project', id: 'p-viewable' },
-  'in-hidden': { kind: 'project', id: 'p-hidden' },
+  'in-alpha': { kind: 'project', id: 'p-alpha' },
+  'in-alpha-2': { kind: 'project', id: 'p-alpha' },
+  'in-beta': { kind: 'project', id: 'p-beta' },
   global: { kind: 'global' },
   'global-2': { kind: 'global' },
   unreadable: { kind: 'unreadable' },
   'not-owned': { kind: 'global' },
-  'device:chat': { kind: 'global' },
+  'dana:chat': { kind: 'project', id: 'p-alpha' },
 };
 /** One finished turn is published in each of these, oldest first. */
-const SESSIONS = [
-  'in-viewable',
-  'in-hidden',
-  'global',
-  'unreadable',
-  'not-owned',
-];
+const SESSIONS = ['in-alpha', 'in-beta', 'global', 'unreadable', 'not-owned'];
 const TURN = (n: number) => `turn:${String(n).padStart(64, '0')}`;
-/** A scheduled job as the scheduler lists it. */
-const JOB: SchedulerJob = {
-  name: 'nightly',
-  provider: 'built-in',
-  prompt: 'p',
-  enabled: true,
-  unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
-};
-const RUN: MilestoneRunRecord = {
-  providerId: 'built-in',
-  jobName: 'nightly',
-  jobId: 'job-1',
-  runTarget: null,
-};
 
-/** As in production: only the deployment account (Dana) is held to memberships. */
-const personMayView = (userId: string, projectId: string) =>
-  userId !== DANA || projectId === 'p-viewable';
-const personViewsEveryProject = (userId: string) => userId !== DANA;
-
-/** What the real authority capture reads, for the tests that use it. */
+/** What the real authority capture and standing check read. */
 const CREDENTIAL = 'u'.repeat(43);
-const READ_SCOPE = 'orchestration:read orchestration:operate';
+const OWNER_SCOPE =
+  'orchestration:read orchestration:operate terminal:operate access:manage';
 interface Credential {
   authorized: boolean;
   scope: string | undefined;
   device: PairedDevice | null;
+  /** Whether the pairing owner says, now, that this is the owner's device. */
+  ownerStanding: boolean;
   /** The deployment account's session, as its provider would answer now. */
-  account: 'authenticated' | 'absent' | 'invalid';
+  account: 'authenticated' | 'absent' | 'invalid' | 'unavailable';
   /** Whether a signed-in session backed the request when it arrived. */
   accountAtArrival: boolean;
   /** The session's own witness: false once signed out or disabled. */
@@ -109,24 +103,28 @@ interface Harness {
   feed: MilestoneFeed;
   /** What the records say now; a test changes them mid-flight. */
   world: {
+    /** Whether the request has the Station owner's standing now. */
+    standing: boolean;
     /** The refusal a request arriving now would get; `undefined` while good. */
     gone: MilestoneAuthorityRefusal | undefined;
     /** Runs after the fresh check answered, before the assembly. */
     afterRevalidate?: () => void;
-    /** Runs while the scheduler's jobs are read, just before the assembly. */
-    whileJobsAreRead?: () => void;
+    /** Held open by the authority capture and by every fresh check. */
+    captureGate?: Promise<void>;
+    revalidateGate?: Promise<void>;
+    captureThrows?: Error;
     /** Conversations of which the reader may not read every Session. */
     closedConversations: Set<string>;
-    /** Where a conversation is now, when not where its id says. */
-    conversationScopes: Record<string, StationControlScope>;
-    /** Sessions the reader's owner read now refuses. */
+    /** The conversation a Session belongs to now, when not its own. */
+    conversations: Record<string, string>;
+    /** Where a Session is now, when not where `SCOPES` says. */
+    sessionScopes: Record<string, StationControlScope | undefined>;
+    /** Sessions the owner read refuses, though the operator owns them. */
     lostSessions: Set<string>;
-    /** The scheduler's jobs as they stand now. */
-    jobs: SchedulerJob[];
     credential: Credential;
   };
   /** How often each was asked. */
-  asked: { capture: number; jobs: number };
+  asked: { capture: number; guarded: number[] };
   /** Change the preview as the registry does: the choice, then its listeners. */
   setPreview(on: boolean): void;
   publish(fact: MilestoneFact): void;
@@ -136,50 +134,42 @@ interface Harness {
 
 function harness(
   options: {
+    /** The person the request resolves to. */
     principalId?: string;
     internal?: 'caller-less' | 'server' | 'agent';
-    partitionCapacity?: number;
-    maxPartitions?: number;
-    /** The owners one self-hosted account reads as its own. */
-    account?: readonly string[];
+    capacity?: number;
     hosted?: boolean;
-    /** Use the real authority capture over `world.credential`. */
+    /** Use the real authority capture and standing check. */
     realAuthority?: boolean;
+    /** The transport principal the real checks read. */
+    principal?: Partial<RuntimeAuthenticatedRequestPrincipal>;
+    assemblyBudgetMs?: number;
   } = {},
 ): Harness {
-  const principalId = options.principalId ?? DANA;
-  const ownerOf = (sessionId: string) =>
-    sessionId === 'not-owned'
-      ? SOMEONE
-      : sessionId.startsWith('device:')
-        ? 'device-principal'
-        : principalId;
+  const principalId = options.principalId ?? OPERATOR;
+  const ownerOf = (sessionId: string) => OWNERS[sessionId] ?? OPERATOR;
   const feed = new MilestoneFeed({
     now: () => 1_800_000_000_000,
-    ...(options.partitionCapacity
-      ? { partitionCapacity: options.partitionCapacity }
-      : {}),
-    ...(options.maxPartitions ? { maxPartitions: options.maxPartitions } : {}),
-    ownerOf,
-    conversationOf: (sessionId) => `conversation-of-${sessionId}`,
+    ...(options.capacity ? { capacity: options.capacity } : {}),
+    isOperatorSession: (sessionId) => ownerOf(sessionId) === OPERATOR,
   });
   const preview = { on: true };
-  const enabled = () => !options.hosted && preview.on;
-  const running = runMilestoneFeed(feed, enabled);
+  const running = runMilestoneFeed(feed, () => !options.hosted && preview.on);
   running.sync();
   const world: Harness['world'] = {
+    standing: true,
     gone: undefined,
     closedConversations: new Set(),
-    conversationScopes: {},
+    conversations: {},
+    sessionScopes: {},
     lostSessions: new Set(),
-    jobs: [JOB],
     credential: {
       authorized: true,
-      scope: READ_SCOPE,
+      scope: OWNER_SCOPE,
       device: {
         id: 'device-1',
         name: 'stub-device',
-        scope: READ_SCOPE,
+        scope: OWNER_SCOPE,
         kind: 'device',
         createdAt: 1,
         activityTracking: 'tracked-since-issued',
@@ -188,29 +178,19 @@ function harness(
         lastActiveDay: null,
         revokedAt: null,
         revocation: { state: 'not-revoked' },
-        principalBinding: {
-          kind: 'account',
-          issuer: 'urn:station:stub',
-          subject: 'dana',
-          displayName: 'Dana',
-          approvedAt: 1,
-          approvalId: 'approval-1',
-          approvedBy: OPERATOR,
-        },
       },
-      account: 'authenticated',
-      accountAtArrival: true,
-      sessionCurrent: true,
+      ownerStanding: true,
+      account: 'absent',
+      accountAtArrival: false,
+      sessionCurrent: false,
     },
   };
-  const asked = { capture: 0, jobs: 0 };
+  const asked = { capture: 0, guarded: [] as number[] };
   const dispatchScope = {
-    target: (ref: { threadId?: string; conversationId?: string }) => {
+    target: (ref: { threadId?: string }) => {
+      const id = ref.threadId ?? '';
       const scope =
-        ref.conversationId !== undefined
-          ? (world.conversationScopes[ref.conversationId] ??
-            SCOPES[ref.conversationId.replace('conversation-of-', '')])
-          : SCOPES[ref.threadId ?? ''];
+        id in world.sessionScopes ? world.sessionScopes[id] : SCOPES[id];
       return { scope, host: false, remote: false } as never;
     },
     conversationExists: () => true,
@@ -221,10 +201,10 @@ function harness(
       ? {
           kind: 'authenticated',
           issuer: 'urn:station:stub',
-          principal: { id: principalId, kind: 'human', display: 'Dana' },
+          principal: { id: principalId, kind: 'human', display: 'Operator' },
           session: {
-            subject: 'dana',
-            displayName: 'Dana',
+            subject: 'operator',
+            displayName: 'Operator',
             sessionId: 'non-secret-record',
             authenticatedAt: new Date(0).toISOString(),
             expiresAt: new Date(3_600_000).toISOString(),
@@ -233,17 +213,34 @@ function harness(
         }
       : world.credential.account === 'invalid'
         ? { kind: 'invalid', reason: 'revoked' }
-        : { kind: 'absent' };
+        : world.credential.account === 'unavailable'
+          ? { kind: 'unavailable' }
+          : { kind: 'absent' };
+  const transport: RuntimeAuthenticatedRequestPrincipal = {
+    kind: 'credential',
+    credential: CREDENTIAL,
+    authority: 'device-credential',
+    deviceId: 'device-1',
+    deviceKind: 'device',
+    source: 'bearer',
+    standing: 'owner-device',
+    ...options.principal,
+  };
+  const security = {
+    getPublicHandshake: async () => ({ environmentId: 'env-1' }) as never,
+    identifyDevice: (credential: string) =>
+      credential === CREDENTIAL ? world.credential.device : null,
+    resolveGrantedScope: (credential: string) =>
+      credential === CREDENTIAL ? world.credential.scope : undefined,
+    authorizeCredential: (credential: string) =>
+      credential === CREDENTIAL && world.credential.authorized,
+    verifyOperatorCredential: () => false,
+    credentialLocality: () => undefined,
+    credentialHasOwnerStanding: (credential: string) =>
+      credential === CREDENTIAL && world.credential.ownerStanding,
+  };
   const realAuthority = createMilestoneReaderAuthority({
-    security: {
-      getPublicHandshake: async () => ({ environmentId: 'env-1' }) as never,
-      identifyDevice: (credential) =>
-        credential === CREDENTIAL ? world.credential.device : null,
-      resolveGrantedScope: (credential) =>
-        credential === CREDENTIAL ? world.credential.scope : undefined,
-      authorizeCredential: (credential) =>
-        credential === CREDENTIAL && world.credential.authorized,
-    },
+    security,
     deploymentAuthentication: {
       service: {
         current: () =>
@@ -252,41 +249,37 @@ function harness(
         captureCurrentSession: () => () => world.credential.sessionCurrent,
       },
     },
-    runtimePrincipal: () => ({
-      kind: 'credential',
-      credential: CREDENTIAL,
-      authority: 'device-credential',
-      deviceId: 'device-1',
-      source: 'bearer',
-    }),
+    runtimePrincipal: () => transport,
     resolveRequestPrincipal: () => ({
       id: principalId,
       kind: 'human',
-      display: 'Dana',
+      display: 'Operator',
     }),
   });
+  const realStanding = createOperatorStanding(security);
   const standIn = async (): Promise<
     MilestoneReaderAuthority | MilestoneAuthorityRefusal
-  > =>
-    world.gone ?? {
-      userId: principalId,
-      revalidate: async () => {
-        const gone = world.gone;
-        world.afterRevalidate?.();
-        return gone;
-      },
-      refusalNow: () => world.gone,
-    };
+  > => {
+    await world.captureGate;
+    if (world.captureThrows) throw world.captureThrows;
+    return (
+      world.gone ?? {
+        userId: principalId,
+        revalidate: async () => {
+          await world.revalidateGate;
+          const gone = world.gone;
+          world.afterRevalidate?.();
+          return gone;
+        },
+        refusalNow: () => world.gone,
+      }
+    );
+  };
 
   const root = new Hono();
   root.use('*', async (c, next) => {
-    setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
-      kind: 'credential',
-      credential: CREDENTIAL,
-      authority: 'device-credential',
-      deviceId: 'device-1',
-      source: 'bearer',
-    });
+    setRuntimeAuthenticatedRequestPrincipal(c.req.raw, transport);
+    bindRuntimeLocalOperator(c.req.raw);
     if (options.internal === 'agent')
       bindStationControlRequestAuthority(c.req.raw, {
         kind: 'caller',
@@ -311,48 +304,39 @@ function harness(
           preview.on ? branches.enabled() : branches.disabled(),
       },
       ...(options.hosted ? { hosted: true } : {}),
+      ...(options.assemblyBudgetMs !== undefined
+        ? { assemblyBudgetMs: options.assemblyBudgetMs }
+        : {}),
+      operatorId: OPERATOR,
+      operatorStanding: (request) =>
+        options.realAuthority ? realStanding(request) : world.standing,
+      // One credential per test client, named by a header.
+      credentialKey: (request) =>
+        request.headers.get('x-test-credential') ?? 'credential-1',
       orchestrationService: {
-        // The owner read: a person reads what they (or their account) own.
+        // The owner read: the operator reads what the operator owns.
         canUserReadSession: (
           sessionId: string,
           authority: { userId: string },
         ) =>
           !world.lostSessions.has(sessionId) &&
-          (ownerOf(sessionId) === authority.userId ||
-            (options.account?.includes(authority.userId) === true &&
-              options.account.includes(ownerOf(sessionId)))),
+          ownerOf(sessionId) === authority.userId,
         canUserReadConversation: (conversationId: string) =>
           !world.closedConversations.has(conversationId),
-        readableSessionOwnerIds: (authority: { userId: string }) =>
-          options.account?.includes(authority.userId)
-            ? [...options.account]
-            : [authority.userId],
       } as never,
       captureAuthority: (c) => {
         asked.capture += 1;
         return options.realAuthority ? realAuthority(c) : standIn();
       },
-      // The rule `/api/runs` applies, over the jobs as they stand now.
-      runReadRule: async () => {
-        asked.jobs += 1;
-        world.whileJobsAreRead?.();
-        const jobs = [...world.jobs];
-        return (run) =>
-          jobs.some(
-            (job) =>
-              job.name === run.jobName &&
-              job.provider === run.providerId &&
-              (!run.jobId || run.jobId === job.unattendedPrincipal?.jobId),
-          );
-      },
       personScope: personSessionScope({
         stationControlDispatchScope: dispatchScope as never,
-        personMayView,
-        personViewsEveryProject,
+        personMayView: () => true,
+        personViewsEveryProject: (userId) => userId === OPERATOR,
       }),
-      projectIdForSlug: (slug) =>
-        ({ viewable: 'p-viewable', hidden: 'p-hidden' })[slug],
-      personMayView,
+      conversationOf: (sessionId) =>
+        world.conversations[sessionId] ?? `conversation-of-${sessionId}`,
+      projectIdForSlug: (slug) => ({ alpha: 'p-alpha', beta: 'p-beta' })[slug],
+      onGuardedRow: (count) => asked.guarded.push(count),
     }),
   );
   const publish = (fact: MilestoneFact) => {
@@ -375,16 +359,33 @@ function harness(
   };
 }
 
-const PERSON = '/api/orchestration/milestones';
+const FEED = '/api/orchestration/milestones';
 
-const read = async (root: Hono, path: string = PERSON) => {
-  const response = await root.request(path);
+const read = async (
+  root: Hono,
+  path: string = FEED,
+  init: { credential?: string; signal?: AbortSignal } = {},
+) => {
+  const response = await root.request(path, {
+    ...(init.credential
+      ? { headers: { 'x-test-credential': init.credential } }
+      : {}),
+    ...(init.signal ? { signal: init.signal } : {}),
+  });
+  const text = await response.text();
+  let body: any = text;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // An unhandled error answers plain text.
+  }
   return {
     status: response.status,
-    body: (await response.json()) as any,
+    body,
     cache: response.headers.get('cache-control'),
   };
 };
+type Answer = Awaited<ReturnType<typeof read>>;
 const sessionsOf = (body: any): string[] =>
   (body.data.milestones as Milestone[]).map((milestone) => milestone.sessionId);
 const finished = (sessionId: string, n = 1): MilestoneFact => ({
@@ -392,99 +393,111 @@ const finished = (sessionId: string, n = 1): MilestoneFact => ({
   sessionId,
   turnId: TURN(n),
 });
-const feedback = (
-  sessionId: string,
-  conversationId?: string,
-): MilestoneFact => ({
+const feedback = (sessionId: string): MilestoneFact => ({
   kind: 'pull-request.feedback-waiting',
   scope: 'conversation',
   sessionId,
   pullRequestRef: '12',
-  ...(conversationId ? { conversationId } : {}),
 });
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-/** Let a held poll reach its wait. */
-const held = async (h: Harness) => {
-  await expect.poll(() => h.feed.activeReaders).toBe(1);
+/** Wait until `count` polls are held at the feed, waiting for a moment. */
+const held = async (h: Harness, count = 1) => {
+  await expect.poll(() => h.feed.waiters).toBe(count);
 };
 const continuing = (cursor: string) => `after=${encodeURIComponent(cursor)}`;
+const answerOf = (answer: Answer) => [answer.status, answer.body, answer.cache];
 const UNAUTHENTICATED = [
   401,
   { error: { code: 'authentication_required' } },
   'no-store',
 ];
+/** What a credential that is not the operator's is answered. */
+const NOT_THE_OPERATOR = [
+  403,
+  { error: { code: 'insufficient_scope' } },
+  'no-store',
+];
+/** A promise a test settles when it chooses. */
+const gate = () => {
+  let open!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { wait, open };
+};
+const NEVER = new Promise<void>(() => {});
+const pending = <T>(promise: Promise<T>, ms: number) =>
+  Promise.race([
+    promise,
+    new Promise<'pending'>((resolve) =>
+      setTimeout(() => resolve('pending'), ms),
+    ),
+  ]);
 
-describe('a person reads the milestones of the chats they may read', () => {
-  test('an account principal receives a finished turn in a Project it may view and the global space, and none it may not view or does not own', async () => {
+describe('the Station’s operator reads the milestones of their own chats', () => {
+  test('a finished turn in every Project and in the global space, each with the Project and conversation it is in now', async () => {
     const { root, publishAll } = harness();
     publishAll();
     const page = await read(root);
     expect(page.status).toBe(200);
-    expect(sessionsOf(page.body)).toEqual(['in-viewable', 'global']);
-    // Ids and a time: no position and no turn id.
-    expect(page.body.data.milestones[0]).toEqual({
-      kind: 'turn.finished',
-      sessionId: 'in-viewable',
-      conversationId: 'conversation-of-in-viewable',
-      occurredAt: '2027-01-15T08:00:00.000Z',
-    });
+    expect(page.body.data.milestones).toEqual([
+      {
+        kind: 'turn.finished',
+        sessionId: 'in-alpha',
+        conversationId: 'conversation-of-in-alpha',
+        projectId: 'p-alpha',
+        occurredAt: '2027-01-15T08:00:00.000Z',
+      },
+      {
+        kind: 'turn.finished',
+        sessionId: 'in-beta',
+        conversationId: 'conversation-of-in-beta',
+        projectId: 'p-beta',
+        occurredAt: '2027-01-15T08:00:00.000Z',
+      },
+      {
+        kind: 'turn.finished',
+        sessionId: 'global',
+        conversationId: 'conversation-of-global',
+        occurredAt: '2027-01-15T08:00:00.000Z',
+      },
+      // A Session whose Project cannot be read names none.
+      {
+        kind: 'turn.finished',
+        sessionId: 'unreadable',
+        conversationId: 'conversation-of-unreadable',
+        occurredAt: '2027-01-15T08:00:00.000Z',
+      },
+    ]);
     expect(page.body.data.missed).toBeUndefined();
   });
 
-  test('a person who may view every Project also receives the ones Dana may not, and still none they do not own', async () => {
-    const { root, publishAll } = harness({ principalId: OPERATOR });
-    publishAll();
-    expect(sessionsOf((await read(root)).body)).toEqual([
-      'in-viewable',
-      'in-hidden',
-      'global',
-      'unreadable',
-    ]);
-  });
-
-  test('on a self-hosted Station, the devices of one account read each other’s chats, and nobody else’s', async () => {
-    const h = harness({
-      principalId: OPERATOR,
-      account: [OPERATOR, 'device-principal'],
-    });
-    h.publish(finished('global'));
-    h.publish(finished('device:chat'));
-    h.publish(finished('not-owned'));
-    expect(sessionsOf((await read(h.root)).body)).toEqual([
-      'global',
-      'device:chat',
-    ]);
-  });
-
-  test('--project narrows to one Project; one the person may not view reads like one that does not exist', async () => {
+  test('--project narrows to one Project; a slug that names none is not found', async () => {
     const { root, publishAll } = harness();
     publishAll();
     expect(
-      sessionsOf((await read(root, `${PERSON}?projectSlug=viewable`)).body),
-    ).toEqual(['in-viewable']);
-    for (const slug of ['hidden', 'missing']) {
-      const refused = await read(root, `${PERSON}?projectSlug=${slug}`);
-      expect([slug, refused.status, refused.body.code]).toEqual([
-        slug,
-        404,
-        'project_not_found',
-      ]);
-    }
+      sessionsOf((await read(root, `${FEED}?projectSlug=alpha`)).body),
+    ).toEqual(['in-alpha']);
+    const refused = await read(root, `${FEED}?projectSlug=missing`);
+    expect([refused.status, refused.body.code]).toEqual([
+      404,
+      'project_not_found',
+    ]);
   });
 
   test('the cursor continues; a limit or wait out of range is refused', async () => {
     const h = harness();
     h.publishAll();
-    const first = await read(h.root, `${PERSON}?limit=1`);
-    expect(sessionsOf(first.body)).toEqual(['in-viewable']);
+    const first = await read(h.root, `${FEED}?limit=1`);
+    expect(sessionsOf(first.body)).toEqual(['in-alpha']);
     const rest = await read(
       h.root,
-      `${PERSON}?${continuing(first.body.data.cursor)}`,
+      `${FEED}?${continuing(first.body.data.cursor)}`,
     );
-    expect(sessionsOf(rest.body)).toEqual(['global']);
+    expect(sessionsOf(rest.body)).toEqual(['in-beta', 'global', 'unreadable']);
     const none = await read(
       h.root,
-      `${PERSON}?${continuing(rest.body.data.cursor)}`,
+      `${FEED}?${continuing(rest.body.data.cursor)}`,
     );
     expect([none.body.data.milestones, none.body.data.missed]).toEqual([
       [],
@@ -497,13 +510,14 @@ describe('a person reads the milestones of the chats they may read', () => {
       ['waitMs=50001', 'milestone_wait_out_of_range'],
       ['waitMs=-1', 'milestone_wait_out_of_range'],
     ] as const) {
-      const refused = await read(h.root, `${PERSON}?${query}`);
+      const refused = await read(h.root, `${FEED}?${query}`);
       expect([query, refused.status, refused.body.code]).toEqual([
         query,
         400,
         code,
       ]);
     }
+    expect(h.feed.activePolls).toBe(0);
   });
 
   test.each([
@@ -516,13 +530,13 @@ describe('a person reads the milestones of the chats they may read', () => {
     async (_name, cursor) => {
       const h = harness();
       h.publishAll();
-      const answer = await read(h.root, `${PERSON}?${continuing(cursor)}`);
+      const answer = await read(h.root, `${FEED}?${continuing(cursor)}`);
       expect(answer.status).toBe(200);
       expect(answer.body.data.missed).toEqual({ reason: 'restarted' });
-      expect(sessionsOf(answer.body)).toEqual(['in-viewable', 'global']);
+      expect(sessionsOf(answer.body)).toHaveLength(4);
       const next = await read(
         h.root,
-        `${PERSON}?${continuing(answer.body.data.cursor)}`,
+        `${FEED}?${continuing(answer.body.data.cursor)}`,
       );
       expect([next.body.data.milestones, next.body.data.missed]).toEqual([
         [],
@@ -531,101 +545,89 @@ describe('a person reads the milestones of the chats they may read', () => {
     },
   );
 
-  test('a cursor issued for one filter, or to another person, is answered `missed`, never continued', async () => {
-    const dana = harness();
-    dana.publishAll();
-    const all = (await read(dana.root)).body.data.cursor;
-    dana.publish(finished('in-viewable-2', 2));
+  test('a cursor issued for one filter is answered `missed` under another, never continued', async () => {
+    const h = harness();
+    h.publishAll();
+    const all = (await read(h.root)).body.data.cursor;
+    h.publish(finished('in-alpha-2', 2));
     const narrowed = await read(
-      dana.root,
-      `${PERSON}?projectSlug=viewable&${continuing(all)}`,
+      h.root,
+      `${FEED}?projectSlug=alpha&${continuing(all)}`,
     );
     expect(narrowed.body.data.missed).toEqual({ reason: 'restarted' });
-    expect(sessionsOf(narrowed.body)).toEqual(['in-viewable', 'in-viewable-2']);
+    expect(sessionsOf(narrowed.body)).toEqual(['in-alpha', 'in-alpha-2']);
     // The same cursor, with the filter it was issued for, continues.
-    const continued = await read(dana.root, `${PERSON}?${continuing(all)}`);
+    const continued = await read(h.root, `${FEED}?${continuing(all)}`);
     expect([sessionsOf(continued.body), continued.body.data.missed]).toEqual([
-      ['in-viewable-2'],
+      ['in-alpha-2'],
       undefined,
     ]);
   });
 
-  test('a poll that holds open answers when a readable turn finishes, not when a hidden one does', async () => {
+  test('a poll that holds open answers when one of the operator’s turns finishes', async () => {
     const h = harness();
-    const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+    const waiting = read(h.root, `${FEED}?waitMs=20000`);
     await held(h);
-    h.publish(finished('in-hidden'));
-    h.publish(finished('not-owned'));
-    await settle();
-    expect(h.feed.activeReaders).toBe(1);
     h.publish(finished('global', 2));
-    const page = await waiting;
-    expect(sessionsOf(page.body)).toEqual(['global']);
-    expect(h.feed.activeReaders).toBe(0);
+    expect(sessionsOf((await waiting).body)).toEqual(['global']);
+    expect([h.feed.activePolls, h.feed.waiters]).toEqual([0, 0]);
   });
 
   test('a poll that holds open gives up with an empty page when its wait runs out', async () => {
     const h = harness();
-    const page = await read(h.root, `${PERSON}?waitMs=30`);
+    const page = await read(h.root, `${FEED}?waitMs=30`);
     expect([page.status, page.body.data.milestones]).toEqual([200, []]);
-    expect(h.feed.activeReaders).toBe(0);
+    expect(h.feed.activePolls).toBe(0);
   });
 
-  test('one person holds at most four polls open; the fifth is refused without a slot', async () => {
-    const h = harness();
-    const waiting = Array.from({ length: 4 }, () =>
-      read(h.root, `${PERSON}?waitMs=20000`),
-    );
-    await expect.poll(() => h.feed.activeReaders).toBe(4);
-    const refused = await read(h.root, `${PERSON}?waitMs=20000`);
-    expect([refused.status, refused.body.code]).toEqual([
-      429,
-      'milestone_readers_capacity',
-    ]);
-    h.publish(finished('global'));
-    for (const page of await Promise.all(waiting))
-      expect(sessionsOf(page.body)).toEqual(['global']);
-    expect(h.feed.activeReaders).toBe(0);
-  });
-
-  test('a reader that fell behind in its own chats is told, and the page starts from the earliest it may still read', async () => {
-    const h = harness({ partitionCapacity: 3 });
+  test('a reader that fell behind is told, and the page starts from the earliest still held', async () => {
+    const h = harness({ capacity: 3 });
     h.publish(finished('global', 1));
     const first = await read(h.root);
     for (let n = 2; n <= 6; n += 1) h.publish(finished('global', n));
     const page = await read(
       h.root,
-      `${PERSON}?${continuing(first.body.data.cursor)}`,
+      `${FEED}?${continuing(first.body.data.cursor)}`,
     );
     expect(page.body.data.missed).toEqual({ reason: 'behind' });
     expect(page.body.data.milestones).toHaveLength(3);
   });
 
-  test('another owner’s burst never tells an idle reader it missed anything', async () => {
-    const h = harness({ partitionCapacity: 3 });
+  test('another person’s Session never enters the buffer, never wakes a held poll and never changes a response', async () => {
+    const h = harness({ capacity: 3 });
     h.publish(finished('global', 1));
     const first = await read(h.root);
-    for (let n = 1; n <= 40; n += 1) h.publish(finished('not-owned', n));
-    const page = await read(
+    const waiting = read(
       h.root,
-      `${PERSON}?${continuing(first.body.data.cursor)}`,
+      `${FEED}?waitMs=20000&${continuing(first.body.data.cursor)}`,
     );
-    expect([page.body.data.milestones, page.body.data.missed]).toEqual([
+    await held(h);
+    // Far more than the buffer holds, in a Project and in the global space.
+    for (let n = 1; n <= 300; n += 1) {
+      h.publish(finished('not-owned', n));
+      h.publish(finished('dana:chat', n));
+    }
+    await settle();
+    expect([h.feed.size, h.feed.waiters]).toEqual([1, 1]);
+    // A second reader sees exactly what the first read saw, and nothing
+    // says anything was missed.
+    const again = await read(h.root);
+    expect(again.body.data.milestones).toEqual(first.body.data.milestones);
+    const next = await read(
+      h.root,
+      `${FEED}?${continuing(first.body.data.cursor)}`,
+    );
+    expect([next.body.data.milestones, next.body.data.missed]).toEqual([
       [],
       undefined,
     ]);
-  });
-
-  test('past the partition cap, a new owner’s reader is told nothing of theirs is held', async () => {
-    const h = harness({ maxPartitions: 1 });
-    h.publish(finished('not-owned'));
-    h.publish(finished('global'));
-    const page = await read(h.root);
-    expect([
-      page.status,
-      page.body.data.milestones,
-      page.body.data.missed,
-    ]).toEqual([200, [], { reason: 'behind' }]);
+    // The held poll is still held, and is answered by the operator's next.
+    h.publish(finished('global', 2));
+    const answered = (await waiting).body.data;
+    expect([sessionsOf({ data: answered }), answered.missed]).toEqual([
+      ['global'],
+      undefined,
+    ]);
   });
 
   test.each(['caller-less', 'server', 'agent'] as const)(
@@ -638,193 +640,355 @@ describe('a person reads the milestones of the chats they may read', () => {
         403,
         'person_credential_required',
       ]);
-      expect(h.asked.capture).toBe(0);
+      expect([h.asked.capture, h.feed.activePolls]).toEqual([0, 0]);
     },
   );
 });
 
-describe('a conversation the reader cannot read as a whole', () => {
-  test('a Session’s milestone is delivered without the conversation id', async () => {
+describe('only the Station’s operator is admitted', () => {
+  test('a credential without the owner’s standing is refused as one without the scope is, before anything is waited for or taken', async () => {
     const h = harness();
-    h.world.closedConversations.add('conversation-of-global');
+    h.publishAll();
+    h.world.standing = false;
+    for (const query of ['', '?waitMs=20000', '?limit=0', '?projectSlug=x'])
+      expect(answerOf(await read(h.root, `${FEED}${query}`))).toEqual(
+        NOT_THE_OPERATOR,
+      );
+    expect([h.asked.capture, h.feed.activePolls]).toEqual([0, 0]);
+  });
+
+  test('a request that resolves to anyone but the operator is refused the same way, whatever its standing', async () => {
+    const h = harness({ principalId: DANA });
+    h.publishAll();
+    expect(answerOf(await read(h.root))).toEqual(NOT_THE_OPERATOR);
+    expect(h.feed.activePolls).toBe(0);
+  });
+
+  test('a held poll is refused, with no milestone, when its standing went while it waited', async () => {
+    const h = harness();
+    const waiting = read(h.root, `${FEED}?waitMs=20000`);
+    await held(h);
+    h.world.standing = false;
     h.publish(finished('global'));
-    h.publish(finished('global-2'));
+    expect(answerOf(await waiting)).toEqual(NOT_THE_OPERATOR);
+    expect(h.feed.activePolls).toBe(0);
+  });
+
+  test('standing is asked again at the assembly: lost after the fresh check and before the response, it is a refusal', async () => {
+    const h = harness();
+    h.publishAll();
+    h.world.afterRevalidate = () => {
+      h.world.standing = false;
+    };
+    expect(answerOf(await read(h.root))).toEqual(NOT_THE_OPERATOR);
+  });
+
+  describe('with the real standing check and authority capture', () => {
+    test('one of the owner’s own devices reads', async () => {
+      const h = harness({ realAuthority: true });
+      h.publishAll();
+      expect(sessionsOf((await read(h.root)).body)).toHaveLength(4);
+    });
+
+    test.each([
+      [
+        'a device the boundary did not bind as the owner’s (a narrower grant)',
+        { standing: undefined },
+        (_credential: Credential) => {},
+      ],
+      [
+        'a device the pairing owner no longer calls the owner’s',
+        {},
+        (credential: Credential) => {
+          credential.ownerStanding = false;
+        },
+      ],
+      [
+        'another Station’s delegation',
+        { deviceKind: 'delegation' as const, standing: undefined },
+        (_credential: Credential) => {},
+      ],
+      [
+        'an operator session, which is not a credential',
+        { authority: 'operator-session' as never, standing: undefined },
+        (_credential: Credential) => {},
+      ],
+    ])('%s is refused', async (_name, principal, change) => {
+      const h = harness({ realAuthority: true, principal });
+      h.publishAll();
+      change(h.world.credential);
+      expect(answerOf(await read(h.root))).toEqual(NOT_THE_OPERATOR);
+      expect([h.asked.capture, h.feed.activePolls]).toEqual([0, 0]);
+    });
+
+    test('a held poll is refused when the pairing owner withdraws the device’s standing', async () => {
+      const h = harness({ realAuthority: true });
+      const waiting = read(h.root, `${FEED}?waitMs=20000`);
+      await held(h);
+      h.world.credential.ownerStanding = false;
+      h.publish(finished('global'));
+      expect(answerOf(await waiting)).toEqual(NOT_THE_OPERATOR);
+    });
+  });
+
+  describe('the standing check itself', () => {
+    const request = (
+      principal: Partial<RuntimeAuthenticatedRequestPrincipal> | undefined,
+      agent = false,
+    ) => {
+      const made = new Request(
+        'https://station.test/api/orchestration/milestones',
+        agent
+          ? {
+              headers: {
+                [STATION_CONTROL_ORIGIN_HEADER]:
+                  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+              },
+            }
+          : {},
+      );
+      if (principal)
+        setRuntimeAuthenticatedRequestPrincipal(made, {
+          kind: 'credential',
+          credential: CREDENTIAL,
+          authority: 'device-credential',
+          source: 'bearer',
+          ...principal,
+        });
+      bindRuntimeLocalOperator(made);
+      return made;
+    };
+    const live = {
+      operator: true,
+      locality: true,
+      owner: true,
+      throws: false,
+    };
+    const standing = createOperatorStanding({
+      verifyOperatorCredential: () => {
+        if (live.throws) throw new Error('records unavailable');
+        return live.operator;
+      },
+      credentialLocality: () => (live.locality ? 'home-possession' : undefined),
+      credentialHasOwnerStanding: () => live.owner,
+    });
+    afterEach(() => {
+      Object.assign(live, {
+        operator: true,
+        locality: true,
+        owner: true,
+        throws: false,
+      });
+    });
+
+    test.each([
+      [
+        'the operator’s own credential',
+        { authority: 'operator-credential' },
+        'operator',
+      ],
+      [
+        'a credential minted by home possession',
+        { locality: 'home-possession' },
+        'locality',
+      ],
+      ['one of the owner’s own devices', { standing: 'owner-device' }, 'owner'],
+    ] as const)(
+      '%s has it while the records say so, and loses it when they stop',
+      (_name, principal, fact) => {
+        const made = request(principal as never);
+        expect(standing(made)).toBe(true);
+        live[fact] = false;
+        expect(standing(made)).toBe(false);
+      },
+    );
+
+    test('nothing else has it, whatever the records say', () => {
+      for (const made of [
+        request(undefined),
+        request({}),
+        request({ deviceKind: 'delegation' }),
+        request({ kind: 'internal', locality: 'home-possession' }),
+        request({ authority: 'operator-credential' }, true),
+        request({ standing: 'owner-device' }, true),
+      ])
+        expect(standing(made)).toBe(false);
+    });
+
+    test('records that cannot be read refuse', () => {
+      live.throws = true;
+      expect(standing(request({ authority: 'operator-credential' }))).toBe(
+        false,
+      );
+    });
+
+    test('a credential is named by a digest: the same name for the same credential, never the credential', () => {
+      const one = request({ credential: 'a'.repeat(43) });
+      const same = request({ credential: 'a'.repeat(43) });
+      const other = request({ credential: 'b'.repeat(43) });
+      const key = milestoneCredentialKey(one);
+      expect(key).toBe(milestoneCredentialKey(same));
+      expect(key).not.toBe(milestoneCredentialKey(other));
+      expect(key).not.toContain('aaaa');
+      expect(milestoneCredentialKey(request(undefined))).toBeUndefined();
+    });
+  });
+});
+
+describe('what a milestone names is resolved when the response is assembled', () => {
+  test('the Project is the one the Session is in now, not the one it was in when its milestone was published', async () => {
+    const h = harness();
+    // Published while the Session resolved inside `p-beta`.
+    h.world.sessionScopes.global = { kind: 'project', id: 'p-beta' };
+    h.publish(finished('global'));
+    // It resolves inside `p-alpha` now.
+    h.world.sessionScopes.global = { kind: 'project', id: 'p-alpha' };
+    const page = await read(h.root);
+    expect(page.body.data.milestones).toEqual([
+      {
+        kind: 'turn.finished',
+        sessionId: 'global',
+        conversationId: 'conversation-of-global',
+        projectId: 'p-alpha',
+        occurredAt: expect.any(String),
+      },
+    ]);
+    expect(JSON.stringify(page.body)).not.toContain('p-beta');
+    // In no Project now: none is named.
+    h.world.sessionScopes.global = { kind: 'global' };
+    expect((await read(h.root)).body.data.milestones[0].projectId).toBe(
+      undefined,
+    );
+    // The filter follows the same resolution.
+    h.world.sessionScopes.global = { kind: 'project', id: 'p-alpha' };
+    expect(
+      sessionsOf((await read(h.root, `${FEED}?projectSlug=alpha`)).body),
+    ).toEqual(['global']);
+    expect(
+      sessionsOf((await read(h.root, `${FEED}?projectSlug=beta`)).body),
+    ).toEqual([]);
+  });
+
+  test('the conversation is the one the Session belongs to now, and is left out when the reader may not read all of it', async () => {
+    const h = harness();
+    h.publish(finished('global'));
+    h.world.conversations.global = 'conversation-moved';
+    expect((await read(h.root)).body.data.milestones[0].conversationId).toBe(
+      'conversation-moved',
+    );
+    h.world.closedConversations.add('conversation-moved');
     expect((await read(h.root)).body.data.milestones).toEqual([
       {
         kind: 'turn.finished',
         sessionId: 'global',
         occurredAt: expect.any(String),
       },
-      {
-        kind: 'turn.finished',
-        sessionId: 'global-2',
-        conversationId: 'conversation-of-global-2',
-        occurredAt: expect.any(String),
-      },
     ]);
+    // A conversation id that is not an id is left out, not passed on.
+    h.world.conversations.global = '../../not an id';
+    h.world.closedConversations.clear();
+    expect(
+      (await read(h.root)).body.data.milestones[0].conversationId,
+    ).toBeUndefined();
+    // None of these is a defect.
+    expect(h.asked.guarded).toEqual([]);
   });
 
-  test('what belongs to the conversation (pull request feedback, a scheduled run) is not delivered', async () => {
+  test('pull request feedback carries the number and the conversation as it is now', async () => {
     const h = harness();
-    h.world.closedConversations.add('conversation-of-global');
-    h.publish(feedback('global'));
-    h.publish({
-      kind: 'run.finished',
-      scope: 'conversation',
-      sessionId: 'global',
-      runId: 'run-1',
-      run: RUN,
-    });
-    h.publish(feedback('global-2'));
+    h.publish(feedback('in-alpha'));
     expect((await read(h.root)).body.data.milestones).toEqual([
       {
         kind: 'pull-request.feedback-waiting',
-        sessionId: 'global-2',
-        conversationId: 'conversation-of-global-2',
+        sessionId: 'in-alpha',
+        conversationId: 'conversation-of-in-alpha',
+        projectId: 'p-alpha',
         pullRequest: { ref: '12' },
         occurredAt: expect.any(String),
       },
     ]);
   });
-
-  test('a readable predecessor Session does not name a conversation that is now in a Project the person may not view', async () => {
-    const h = harness();
-    // Dana owns every Session of the conversation; its newest is in a
-    // Project she no longer views.
-    h.world.conversationScopes['conversation-moved'] = {
-      kind: 'project',
-      id: 'p-hidden',
-    };
-    h.publish({ ...finished('global'), conversationId: 'conversation-moved' });
-    h.publish(feedback('global', 'conversation-moved'));
-    h.publish({
-      kind: 'run.finished',
-      scope: 'conversation',
-      sessionId: 'global',
-      conversationId: 'conversation-moved',
-      runId: 'run-1',
-      run: RUN,
-    });
-    const page = await read(h.root);
-    expect(page.body.data.milestones).toEqual([
-      {
-        kind: 'turn.finished',
-        sessionId: 'global',
-        occurredAt: expect.any(String),
-      },
-    ]);
-    expect(JSON.stringify(page.body)).not.toContain('conversation-moved');
-    // A person who views every Project is given all three, named.
-    const operator = harness({ principalId: OPERATOR });
-    operator.world.conversationScopes['conversation-moved'] = {
-      kind: 'project',
-      id: 'p-hidden',
-    };
-    operator.publish({
-      ...finished('global'),
-      conversationId: 'conversation-moved',
-    });
-    operator.publish(feedback('global', 'conversation-moved'));
-    expect(
-      (await read(operator.root)).body.data.milestones.map(
-        (milestone: Milestone) => milestone.conversationId,
-      ),
-    ).toEqual(['conversation-moved', 'conversation-moved']);
-  });
-
-  test('narrowed to one Project, a conversation that is elsewhere now is not named', async () => {
-    const h = harness();
-    h.world.conversationScopes['conversation-elsewhere'] = { kind: 'global' };
-    h.publish({
-      ...finished('in-viewable'),
-      conversationId: 'conversation-elsewhere',
-    });
-    h.publish(feedback('in-viewable', 'conversation-elsewhere'));
-    expect(
-      (await read(h.root, `${PERSON}?projectSlug=viewable`)).body.data
-        .milestones,
-    ).toEqual([
-      {
-        kind: 'turn.finished',
-        sessionId: 'in-viewable',
-        occurredAt: expect.any(String),
-      },
-    ]);
-  });
 });
 
-describe('a scheduled run is held to the rule /api/runs applies, against the job as it stands now', () => {
-  const run = (
-    runId: string,
-    record: MilestoneRunRecord = RUN,
-  ): MilestoneFact => ({
-    kind: 'run.finished',
-    scope: 'conversation',
-    sessionId: 'global',
-    runId,
-    run: record,
-  });
+describe('a row that fails its own read check is left out, counted, and to the client never published', () => {
+  /** The pages a reader gets walking the feed two at a time, and `missed`. */
+  const walk = async (h: Harness) => {
+    const pages: unknown[] = [];
+    let cursor: string | undefined;
+    for (let n = 0; n < 4; n += 1) {
+      const page = await read(
+        h.root,
+        `${FEED}?limit=2${cursor ? `&${continuing(cursor)}` : ''}`,
+      );
+      pages.push([
+        page.status,
+        page.body.data.milestones,
+        page.body.data.missed,
+      ]);
+      cursor = page.body.data.cursor;
+    }
+    return pages;
+  };
 
-  test('a person receives a run while its job exists, and never the job’s facts', async () => {
-    const h = harness();
-    h.publish(run('run-1'));
-    const page = await read(h.root);
-    expect(page.body.data.milestones).toEqual([
-      {
-        kind: 'run.finished',
-        sessionId: 'global',
-        conversationId: 'conversation-of-global',
-        runId: 'run-1',
-        occurredAt: expect.any(String),
+  test.each([
+    [
+      'a Session the owner read refuses',
+      (h: Harness) => {
+        h.world.lostSessions.add('global-2');
+        h.publish(finished('global-2'));
       },
-    ]);
-    for (const text of ['nightly', 'job-1', 'built-in'])
-      expect(JSON.stringify(page.body)).not.toContain(text);
-  });
-
-  test('a run whose job was deleted is not delivered, though the feed still holds it', async () => {
-    const h = harness();
-    h.publish(run('run-1'));
-    h.publish(finished('global'));
-    h.world.jobs = [];
-    const page = await read(h.root);
-    expect(page.body.data.milestones.map((m: Milestone) => m.kind)).toEqual([
-      'turn.finished',
-    ]);
-    expect(h.feed.size).toBe(2);
-  });
-
-  test('a run whose job was deleted and made again under the same name is not delivered', async () => {
-    const h = harness();
-    h.publish(run('run-1'));
-    h.world.jobs = [
-      {
-        ...JOB,
-        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-2' },
+    ],
+    [
+      'a Session with no scope in Station’s records',
+      (h: Harness) => {
+        h.world.sessionScopes['global-2'] = undefined;
+        h.publish(finished('global-2'));
       },
-    ];
-    expect((await read(h.root)).body.data.milestones).toEqual([]);
+    ],
+    [
+      'a conversation’s own moment whose conversation cannot be read whole',
+      (h: Harness) => {
+        h.world.closedConversations.add('conversation-of-global-2');
+        h.publish(feedback('global-2'));
+      },
+    ],
+  ])('%s', async (_name, publishBad) => {
+    const plain = harness();
+    const guarded = harness();
+    for (const h of [plain, guarded]) h.publish(finished('global', 1));
+    publishBad(guarded);
+    for (const h of [plain, guarded]) {
+      h.publish(finished('in-alpha', 2));
+      h.publish(finished('in-beta', 3));
+    }
+    // To the client the two feeds are the same: the same pages, the same
+    // `missed`, the same place each page ends.
+    expect(await walk(guarded)).toEqual(await walk(plain));
+    // The server counted it, once for each time a response left it out.
+    expect(plain.asked.guarded).toEqual([]);
+    expect(guarded.asked.guarded.length).toBeGreaterThan(0);
+    expect(guarded.asked.guarded).toEqual(
+      guarded.asked.guarded.map((_count, index) => index + 1),
+    );
+    expect(guarded.feed.guardedRows).toBe(guarded.asked.guarded.length);
   });
 
-  test('a job deleted while a poll was held is not delivered when the poll answers', async () => {
+  test('it does not answer a held poll: the poll stays held and is answered by the next row', async () => {
     const h = harness();
-    const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+    h.world.lostSessions.add('global-2');
+    const waiting = read(h.root, `${FEED}?waitMs=20000`);
     await held(h);
-    h.world.jobs = [];
-    h.publish(run('run-1'));
     h.publish(finished('global-2'));
-    expect(sessionsOf((await waiting).body)).toEqual(['global-2']);
-  });
-
-  test('the scheduler is asked only when the reader’s own partitions hold a run', async () => {
-    const h = harness();
+    // Woken, it found nothing it may deliver, and is waiting again.
+    await expect.poll(() => h.asked.guarded.length).toBe(1);
+    await held(h);
+    expect(await pending(waiting, 50)).toBe('pending');
     h.publish(finished('global'));
-    h.publish({ ...run('run-9'), sessionId: 'not-owned' });
-    await read(h.root);
-    expect(h.asked.jobs).toBe(0);
-    h.publish(run('run-1'));
-    await read(h.root);
-    expect(h.asked.jobs).toBe(1);
+    const page = (await waiting).body.data;
+    expect([sessionsOf({ data: page }), page.missed]).toEqual([
+      ['global'],
+      undefined,
+    ]);
   });
 });
 
@@ -833,11 +997,6 @@ describe('authority is asked again as the response is assembled', () => {
     status: 401,
     code: 'authentication_required',
   };
-  const answerOf = (answer: Awaited<ReturnType<typeof read>>) => [
-    answer.status,
-    answer.body,
-    answer.cache,
-  ];
 
   test('a poll that answers at once is refused, not paged, when the credential went after it arrived', async () => {
     const h = harness();
@@ -858,21 +1017,22 @@ describe('authority is asked again as the response is assembled', () => {
       { error: { code: 'authority_changed' } },
       'no-store',
     ]);
+    expect(h.feed.activePolls).toBe(0);
   });
 
   test('a poll held open is refused, with no milestone, when its credential went while it waited', async () => {
     const h = harness();
-    const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+    const waiting = read(h.root, `${FEED}?waitMs=20000`);
     await held(h);
     h.world.gone = GONE;
     h.publish(finished('global'));
     expect(answerOf(await waiting)).toEqual(UNAUTHENTICATED);
-    expect(h.feed.activeReaders).toBe(0);
+    expect(h.feed.activePolls).toBe(0);
   });
 
   test('a poll held open is refused when the revocation lands after its fresh check and before its response', async () => {
     const h = harness();
-    const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+    const waiting = read(h.root, `${FEED}?waitMs=20000`);
     await held(h);
     let checks = 0;
     h.world.afterRevalidate = () => {
@@ -886,132 +1046,60 @@ describe('authority is asked again as the response is assembled', () => {
 
   test('a poll whose wait runs out after its credential went is refused, not answered with an empty page', async () => {
     const h = harness();
-    const waiting = read(h.root, `${PERSON}?waitMs=900`);
+    const waiting = read(h.root, `${FEED}?waitMs=900`);
     await held(h);
     h.world.gone = GONE;
     expect(answerOf(await waiting)).toEqual(UNAUTHENTICATED);
   });
 
-  test('every row is decided when the response is assembled: access lost while the poll was held is not delivered', async () => {
+  test('every row is decided when the response is assembled, not when the poll first looked', async () => {
     const h = harness();
-    // Held from before the poll: a row of `global` the reader is not given
-    // (its conversation is closed to them), so the poll's first look decides
-    // that `global` itself is readable and that this row is not.
-    h.world.closedConversations.add('conversation-of-global');
-    h.publish(feedback('global'));
-    const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+    // Held from before the poll, and outside its filter: the poll's first
+    // look reads `global` and its conversation, and leaves the row out.
+    h.publish(finished('global', 1));
+    const waiting = read(h.root, `${FEED}?waitMs=20000&projectSlug=alpha`);
     await held(h);
-    // While it waits, the reader loses `global` altogether.
-    h.world.lostSessions.add('global');
-    h.world.closedConversations.add('conversation-of-global-2');
-    h.publish(finished('global'));
-    h.publish(finished('global-2'));
+    // While it waits, the Session moves into the Project and the reader
+    // loses the rest of its conversation.
+    h.world.sessionScopes.global = { kind: 'project', id: 'p-alpha' };
+    h.world.closedConversations.add('conversation-of-global');
+    h.publish(finished('global', 2));
     expect((await waiting).body.data.milestones).toEqual([
       {
         kind: 'turn.finished',
-        sessionId: 'global-2',
+        sessionId: 'global',
+        projectId: 'p-alpha',
         occurredAt: expect.any(String),
       },
     ]);
   });
 
   describe('with the real authority capture', () => {
-    test('a paired reader acting through a deployment account reads while the account is signed in', async () => {
-      const h = harness({ realAuthority: true });
-      h.publishAll();
-      expect(sessionsOf((await read(h.root)).body)).toEqual([
-        'in-viewable',
-        'global',
-      ]);
-    });
-
     test.each([
       [
-        'the account signed out',
-        (credential: Credential) => {
-          credential.sessionCurrent = false;
-          credential.account = 'absent';
-        },
-      ],
-      [
-        'the account was disabled',
-        (credential: Credential) => {
-          credential.sessionCurrent = false;
-          credential.account = 'invalid';
-        },
-      ],
-      [
-        'only the account provider, asked afresh, says it is no longer valid',
-        (credential: Credential) => {
-          credential.account = 'invalid';
-        },
-      ],
-      [
-        'only the session’s own witness says it ended',
-        (credential: Credential) => {
-          credential.sessionCurrent = false;
-        },
-      ],
-      [
         'the pairing credential was revoked',
+        UNAUTHENTICATED,
         (credential: Credential) => {
           credential.authorized = false;
         },
       ],
-    ])(
-      'a held poll is refused when %s, though the pairing credential stays good otherwise',
-      async (_name, revoke) => {
-        const h = harness({ realAuthority: true });
-        const waiting = read(h.root, `${PERSON}?waitMs=20000`);
-        await held(h);
-        revoke(h.world.credential);
-        h.publish(finished('global'));
-        expect(answerOf(await waiting)).toEqual(UNAUTHENTICATED);
-      },
-    );
-
-    test('a poll that answers at once is refused when the account’s session ends after the fresh check and before the response', async () => {
-      const h = harness({ realAuthority: true });
-      h.publishAll();
-      h.publish({
-        kind: 'run.finished',
-        scope: 'conversation',
-        sessionId: 'global',
-        runId: 'run-1',
-        run: RUN,
-      });
-      // The provider said yes a moment ago; only the witness that can be
-      // asked without waiting sees the session end.
-      h.world.whileJobsAreRead = () => {
-        h.world.credential.sessionCurrent = false;
-      };
-      expect(answerOf(await read(h.root))).toEqual(UNAUTHENTICATED);
-      expect(h.asked.jobs).toBe(1);
-    });
-
-    test('a request whose pairing credential is already revoked is refused before anything is read', async () => {
-      const h = harness({ realAuthority: true });
-      h.publishAll();
-      h.world.credential.authorized = false;
-      expect(answerOf(await read(h.root))).toEqual(UNAUTHENTICATED);
-    });
-
-    test.each([
       [
         'its scope was narrowed',
+        [403, { error: { code: 'authority_changed' } }, 'no-store'],
         (credential: Credential) => {
           credential.scope = 'orchestration:read';
         },
       ],
       [
-        'its device was bound to another person',
+        'its device was tied to a person',
+        [403, { error: { code: 'authority_changed' } }, 'no-store'],
         (credential: Credential) => {
           credential.device = {
             ...credential.device!,
             principalBinding: {
               kind: 'account',
               issuer: 'urn:station:stub',
-              subject: 'someone-else',
+              subject: 'someone',
               displayName: 'Someone',
               approvedAt: 2,
               approvalId: 'approval-2',
@@ -1020,27 +1108,233 @@ describe('authority is asked again as the response is assembled', () => {
           };
         },
       ],
-    ])('a held poll is refused when %s', async (_name, change) => {
+    ])('a held poll is refused when %s', async (_name, refusal, change) => {
       const h = harness({ realAuthority: true });
-      const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+      const waiting = read(h.root, `${FEED}?waitMs=20000`);
       await held(h);
       change(h.world.credential);
       h.publish(finished('global'));
-      expect(answerOf(await waiting)).toEqual([
-        403,
-        { error: { code: 'authority_changed' } },
-        'no-store',
-      ]);
+      expect(answerOf(await waiting)).toEqual(refusal);
     });
 
-    test('an account that was never signed in is not asked for a session', async () => {
+    test.each([
+      [
+        'the account signed out',
+        UNAUTHENTICATED,
+        (credential: Credential) => {
+          credential.sessionCurrent = false;
+          credential.account = 'absent';
+        },
+      ],
+      [
+        'only the account provider, asked afresh, says it is no longer valid',
+        UNAUTHENTICATED,
+        (credential: Credential) => {
+          credential.account = 'invalid';
+        },
+      ],
+      [
+        'only the session’s own witness says it ended',
+        UNAUTHENTICATED,
+        (credential: Credential) => {
+          credential.sessionCurrent = false;
+        },
+      ],
+      [
+        'the account provider cannot be reached',
+        [503, { error: { code: 'authentication_unavailable' } }, 'no-store'],
+        (credential: Credential) => {
+          credential.account = 'unavailable';
+        },
+      ],
+    ])(
+      'a held poll that an account session backed is refused when %s',
+      async (_name, refusal, revoke) => {
+        const h = harness({ realAuthority: true });
+        Object.assign(h.world.credential, {
+          account: 'authenticated',
+          accountAtArrival: true,
+          sessionCurrent: true,
+        });
+        const waiting = read(h.root, `${FEED}?waitMs=20000`);
+        await held(h);
+        revoke(h.world.credential);
+        h.publish(finished('global'));
+        expect(answerOf(await waiting)).toEqual(refusal);
+      },
+    );
+
+    test('a request whose pairing credential is already revoked is refused before anything is read', async () => {
       const h = harness({ realAuthority: true });
-      h.world.credential.accountAtArrival = false;
-      h.world.credential.account = 'absent';
-      h.world.credential.sessionCurrent = false;
       h.publishAll();
-      expect((await read(h.root)).status).toBe(200);
+      h.world.credential.authorized = false;
+      expect(answerOf(await read(h.root))).toEqual(UNAUTHENTICATED);
+      expect(h.feed.activePolls).toBe(0);
     });
+  });
+});
+
+describe('a poll takes its slot when it arrives, and one deadline covers everything it waits for', () => {
+  test('requests still capturing their authority count against the caps: four for one credential, sixteen in all, the rest refused at once', async () => {
+    const h = harness();
+    const capture = gate();
+    h.world.captureGate = capture.wait;
+    const inFlight: Promise<Answer>[] = [];
+    for (let n = 0; n < 4; n += 1) inFlight.push(read(h.root));
+    await expect.poll(() => h.feed.activePolls).toBe(4);
+    // Nothing has been waited for yet, and the fifth is already refused.
+    const fifth = await read(h.root);
+    expect([fifth.status, fifth.body.code]).toEqual([
+      429,
+      'milestone_readers_capacity',
+    ]);
+    expect(fifth.body.error).toMatch(/This credential/);
+    for (const credential of ['credential-2', 'credential-3', 'credential-4'])
+      for (let n = 0; n < 4; n += 1)
+        inFlight.push(read(h.root, FEED, { credential }));
+    await expect.poll(() => h.feed.activePolls).toBe(16);
+    const seventeenth = await read(h.root, FEED, {
+      credential: 'credential-5',
+    });
+    expect([seventeenth.status, seventeenth.body.error]).toEqual([
+      429,
+      expect.stringMatching(/Station is serving/),
+    ]);
+    // None of the refused took a slot or asked for anything.
+    expect([h.feed.activePolls, h.asked.capture]).toEqual([16, 16]);
+    capture.open();
+    for (const answer of await Promise.all(inFlight))
+      expect(answer.status).toBe(200);
+    expect(h.feed.activePolls).toBe(0);
+  });
+
+  test('a request whose authority capture never answers ends at its deadline with an empty page and a cursor to start from', async () => {
+    const h = harness({ assemblyBudgetMs: 60 });
+    h.publish(finished('global', 1));
+    h.world.captureGate = NEVER;
+    const answer = await pending(read(h.root, `${FEED}?waitMs=20`), 5_000);
+    expect(answer).not.toBe('pending');
+    const ended = answer as Answer;
+    expect([ended.status, ended.body.data.milestones]).toEqual([200, []]);
+    expect(h.feed.activePolls).toBe(0);
+    // The cursor is a place to start: what was held is still to be read.
+    h.world.captureGate = undefined;
+    const next = await read(
+      h.root,
+      `${FEED}?${continuing(ended.body.data.cursor)}`,
+    );
+    expect([sessionsOf(next.body), next.body.data.missed]).toEqual([
+      ['global'],
+      undefined,
+    ]);
+  });
+
+  test('a held poll whose fresh check never answers ends at its deadline where it stood', async () => {
+    const h = harness({ assemblyBudgetMs: 60 });
+    h.publish(finished('global', 1));
+    const first = await read(h.root);
+    h.world.revalidateGate = NEVER;
+    const ended = (await pending(
+      read(h.root, `${FEED}?waitMs=20&${continuing(first.body.data.cursor)}`),
+      5_000,
+    )) as Answer;
+    expect([ended.status, ended.body.data]).toEqual([
+      200,
+      { milestones: [], cursor: first.body.data.cursor },
+    ]);
+    expect(h.feed.activePolls).toBe(0);
+  });
+
+  test('at the deadline a request that may no longer read is refused, not answered', async () => {
+    const lost = harness({ assemblyBudgetMs: 60 });
+    lost.world.revalidateGate = NEVER;
+    const refused = read(lost.root, `${FEED}?waitMs=20`);
+    await expect.poll(() => lost.feed.activePolls).toBe(1);
+    lost.world.standing = false;
+    expect(answerOf(await refused)).toEqual(NOT_THE_OPERATOR);
+
+    const revoked = harness({ assemblyBudgetMs: 60 });
+    revoked.world.revalidateGate = NEVER;
+    const gone = read(revoked.root, `${FEED}?waitMs=20`);
+    await expect.poll(() => revoked.feed.activePolls).toBe(1);
+    revoked.world.gone = { status: 401, code: 'authentication_required' };
+    expect(answerOf(await gone)).toEqual(UNAUTHENTICATED);
+
+    const off = harness({ assemblyBudgetMs: 60 });
+    off.world.captureGate = NEVER;
+    const disabled = read(off.root, `${FEED}?waitMs=20`);
+    await expect.poll(() => off.feed.activePolls).toBe(1);
+    off.setPreview(false);
+    expect((await disabled).body.code).toBe('feature_preview_disabled');
+    for (const h of [lost, revoked, off]) expect(h.feed.activePolls).toBe(0);
+  });
+
+  test('the slot is given back on every way a request ends', async () => {
+    const h = harness({ assemblyBudgetMs: 60 });
+    const endsBy = async (name: string, run: () => Promise<unknown>) => {
+      await run();
+      expect([name, h.feed.activePolls, h.feed.waiters]).toEqual([name, 0, 0]);
+    };
+    await endsBy('a page', () => read(h.root));
+    await endsBy('an empty page at the end of a wait', () =>
+      read(h.root, `${FEED}?waitMs=20`),
+    );
+    await endsBy('a refusal before the slot', () =>
+      read(h.root, `${FEED}?limit=0`),
+    );
+    await endsBy('a refusal from the authority capture', async () => {
+      h.world.gone = { status: 401, code: 'authentication_required' };
+      await read(h.root);
+      h.world.gone = undefined;
+    });
+    await endsBy('a refusal at the assembly', async () => {
+      h.world.afterRevalidate = () => {
+        h.world.standing = false;
+      };
+      await read(h.root);
+      h.world.afterRevalidate = undefined;
+      h.world.standing = true;
+    });
+    await endsBy('the client going away while the poll is held', async () => {
+      const client = new AbortController();
+      const waiting = read(h.root, `${FEED}?waitMs=20000`, {
+        signal: client.signal,
+      });
+      await held(h);
+      client.abort();
+      expect((await waiting).body.code).toBe('milestone_read_aborted');
+    });
+    await endsBy('the client going away during the capture', async () => {
+      const client = new AbortController();
+      h.world.captureGate = NEVER;
+      const waiting = read(h.root, `${FEED}?waitMs=20000`, {
+        signal: client.signal,
+      });
+      await expect.poll(() => h.feed.activePolls).toBe(1);
+      client.abort();
+      expect((await waiting).status).toBe(408);
+      h.world.captureGate = undefined;
+    });
+    await endsBy('the deadline', async () => {
+      h.world.revalidateGate = NEVER;
+      await read(h.root, `${FEED}?waitMs=20`);
+      h.world.revalidateGate = undefined;
+    });
+    await endsBy('an error', async () => {
+      h.world.captureThrows = new Error('records unavailable');
+      expect((await read(h.root)).status).toBe(500);
+      h.world.captureThrows = undefined;
+    });
+    await endsBy('the feed turned off under a held poll', async () => {
+      const waiting = read(h.root, `${FEED}?waitMs=20000`);
+      await held(h);
+      h.setPreview(false);
+      await waiting;
+      h.setPreview(true);
+    });
+    // And the feed still serves.
+    h.publish(finished('global'));
+    expect(sessionsOf((await read(h.root)).body)).toEqual(['global']);
   });
 });
 
@@ -1050,7 +1344,7 @@ describe('with the preview off, or on a hosted Station, the feed does not exist'
     code: 'feature_preview_disabled',
     previewId: 'milestone-feed',
   };
-  const refusedAsOff = (answer: Awaited<ReturnType<typeof read>>) => ({
+  const refusedAsOff = (answer: Answer) => ({
     status: answer.status,
     code: answer.body.code,
     previewId: answer.body.previewId,
@@ -1060,11 +1354,12 @@ describe('with the preview off, or on a hosted Station, the feed does not exist'
     const h = harness();
     h.publishAll();
     h.setPreview(false);
-    for (const query of ['', '?limit=0', '?projectSlug=hidden', '?after=x'])
-      expect(refusedAsOff(await read(h.root, `${PERSON}${query}`))).toEqual(
+    h.world.standing = false;
+    for (const query of ['', '?limit=0', '?projectSlug=missing', '?after=x'])
+      expect(refusedAsOff(await read(h.root, `${FEED}${query}`))).toEqual(
         DISABLED,
       );
-    expect(h.asked.capture).toBe(0);
+    expect([h.asked.capture, h.feed.activePolls]).toEqual([0, 0]);
     // An agent is told the same, not that it is the wrong kind of caller.
     const agent = harness({ internal: 'agent' });
     agent.setPreview(false);
@@ -1077,10 +1372,10 @@ describe('with the preview off, or on a hosted Station, the feed does not exist'
     h.publishAll();
     expect(h.feed.size).toBe(0);
     expect(refusedAsOff(await read(h.root))).toEqual(DISABLED);
-    expect(refusedAsOff(await read(h.root, `${PERSON}?waitMs=20000`))).toEqual(
+    expect(refusedAsOff(await read(h.root, `${FEED}?waitMs=20000`))).toEqual(
       DISABLED,
     );
-    expect([h.asked.capture, h.feed.active, h.feed.activeReaders]).toEqual([
+    expect([h.asked.capture, h.feed.active, h.feed.activePolls]).toEqual([
       0,
       false,
       0,
@@ -1094,7 +1389,7 @@ describe('with the preview off, or on a hosted Station, the feed does not exist'
     h.setPreview(false);
     expect([h.feed.active, h.feed.size]).toEqual([false, 0]);
     h.setPreview(true);
-    const page = await read(h.root, `${PERSON}?${continuing(before)}`);
+    const page = await read(h.root, `${FEED}?${continuing(before)}`);
     expect([page.body.data.milestones, page.body.data.missed]).toEqual([
       [],
       { reason: 'restarted' },
@@ -1103,16 +1398,16 @@ describe('with the preview off, or on a hosted Station, the feed does not exist'
 
   test('a poll that was waiting ends with the answer a fresh request would get', async () => {
     const h = harness();
-    const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+    const waiting = read(h.root, `${FEED}?waitMs=20000`);
     await held(h);
     h.setPreview(false);
     expect(refusedAsOff(await waiting)).toEqual(DISABLED);
-    expect(h.feed.activeReaders).toBe(0);
+    expect(h.feed.activePolls).toBe(0);
   });
 
   test('a poll that was waiting when the feed was turned off and on again does not answer from the next run', async () => {
     const h = harness();
-    const waiting = read(h.root, `${PERSON}?waitMs=20000`);
+    const waiting = read(h.root, `${FEED}?waitMs=20000`);
     await held(h);
     h.setPreview(false);
     h.setPreview(true);
@@ -1137,7 +1432,13 @@ describe('the SDK reads the real route', () => {
       (info) => resolvePort((info as AddressInfo).port),
     );
     closers.push(
-      () => new Promise<void>((resolve) => server.close(() => resolve())),
+      () =>
+        new Promise<void>((resolve) => {
+          (
+            server as { closeAllConnections?: () => void }
+          ).closeAllConnections?.();
+          server.close(() => resolve());
+        }),
     );
     return `http://127.0.0.1:${await listening}`;
   }
@@ -1150,24 +1451,27 @@ describe('the SDK reads the real route', () => {
     expect(page.milestones).toEqual([
       {
         kind: 'turn.finished',
-        sessionId: 'in-viewable',
-        conversationId: 'conversation-of-in-viewable',
+        sessionId: 'in-alpha',
+        conversationId: 'conversation-of-in-alpha',
+        projectId: 'p-alpha',
         occurredAt: expect.any(String),
       },
     ]);
     const rest = await readMilestones(origin, { after: page.cursor });
     expect(rest.milestones.map((milestone) => milestone.sessionId)).toEqual([
+      'in-beta',
       'global',
+      'unreadable',
     ]);
     await expect(
-      readMilestones(origin, { projectSlug: 'hidden' }),
+      readMilestones(origin, { projectSlug: 'missing' }),
     ).rejects.toMatchObject({ status: 404, code: 'project_not_found' });
-    h.world.gone = { status: 401, code: 'authentication_required' };
+    h.world.standing = false;
     await expect(readMilestones(origin)).rejects.toMatchObject({
-      status: 401,
-      code: 'authentication_required',
+      status: 403,
+      code: 'insufficient_scope',
     });
-    h.world.gone = undefined;
+    h.world.standing = true;
     h.setPreview(false);
     await expect(readMilestones(origin)).rejects.toMatchObject({
       status: 404,
@@ -1199,11 +1503,11 @@ describe('the SDK reads the real route', () => {
     const first = await pages.next();
     expect(sessionsOf({ data: first.value })).toEqual(['global']);
     // Nothing yet: the next poll is held open by Station.
-    const pending = pages.next();
+    const pending2 = pages.next();
     await held(h);
-    h.publish(finished('in-hidden', 2));
+    h.publish(finished('not-owned', 2));
     h.publish(finished('global-2', 3));
-    expect(sessionsOf({ data: (await pending).value })).toEqual(['global-2']);
+    expect(sessionsOf({ data: (await pending2).value })).toEqual(['global-2']);
     // Aborting ends it without an error.
     const last = pages.next();
     await held(h);
@@ -1212,7 +1516,7 @@ describe('the SDK reads the real route', () => {
   });
 
   test('pollMilestones yields the page that says `missed` and ends there; the caller carries on from its cursor', async () => {
-    const h = harness({ partitionCapacity: 3 });
+    const h = harness({ capacity: 3 });
     const origin = await listen(h.root);
     const stale = (await readMilestones(origin)).cursor;
     for (let n = 1; n <= 5; n += 1)
@@ -1233,7 +1537,52 @@ describe('the SDK reads the real route', () => {
     expect(next.value?.missed).toBeUndefined();
   });
 
-  test('pollMilestones throws the refusal when Station refuses, and retries a poll that failed in transit', async () => {
+  test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'pollMilestones refuses a wait of %s at the call, before any request',
+    async (waitMs) => {
+      let requests = 0;
+      const root = new Hono();
+      root.all('*', (c) => {
+        requests += 1;
+        return c.json({});
+      });
+      const origin = await listen(root);
+      expect(() => pollMilestones(origin, {}, { waitMs })).toThrow(RangeError);
+      await settle();
+      expect(requests).toBe(0);
+    },
+  );
+
+  test.each([
+    [401, 'authentication_required'],
+    [403, 'authority_changed'],
+    [403, 'insufficient_scope'],
+    [503, 'authentication_unavailable'],
+  ] as const)(
+    'pollMilestones ends with the refusal on %s `%s`, and does not ask again',
+    async (status, code) => {
+      const h = harness();
+      h.world.gone = { status, code };
+      const origin = await listen(h.root);
+      const retried = vi.fn();
+      const outcome = await pending(
+        pollMilestones(origin, {}, { onRetry: retried })
+          .next()
+          .then(
+            () => 'answered',
+            (error: { status?: number; code?: string }) => [
+              error.status,
+              error.code,
+            ],
+          ),
+        4_000,
+      );
+      expect(outcome).toEqual([status, code]);
+      expect([retried.mock.calls.length, h.asked.capture]).toEqual([0, 1]);
+    },
+  );
+
+  test('pollMilestones retries a poll that failed in transit: a refusal for capacity is tried again, and then answered', async () => {
     const h = harness();
     const origin = await listen(h.root);
     h.setPreview(false);
@@ -1242,11 +1591,10 @@ describe('the SDK reads the real route', () => {
       code: 'feature_preview_disabled',
     });
     h.setPreview(true);
-    // Refused for capacity (429) is tried again, and then answered.
     const holders = Array.from({ length: 4 }, () =>
-      read(h.root, `${PERSON}?waitMs=20000`),
+      read(h.root, `${FEED}?waitMs=20000`),
     );
-    await expect.poll(() => h.feed.activeReaders).toBe(4);
+    await held(h, 4);
     const retried = vi.fn();
     const next = pollMilestones(origin, {}, { onRetry: retried }).next();
     await expect.poll(() => retried.mock.calls.length).toBe(1);
@@ -1257,5 +1605,28 @@ describe('the SDK reads the real route', () => {
     h.publish(finished('global'));
     await Promise.all(holders);
     expect(sessionsOf({ data: (await next).value })).toEqual(['global']);
+  });
+
+  test('pollMilestones paces a Station that answers empty at once: it is asked about once a second, not in a spin', async () => {
+    let requests = 0;
+    const root = new Hono();
+    root.get(FEED, (c) => {
+      requests += 1;
+      return c.json({ success: true, data: { milestones: [], cursor: 'c' } });
+    });
+    const origin = await listen(root);
+    const controller = new AbortController();
+    const began = Date.now();
+    const next = pollMilestones(
+      origin,
+      {},
+      { signal: controller.signal },
+    ).next();
+    await expect.poll(() => requests, { timeout: 15_000 }).toBe(2);
+    // The second was not asked until a second after the first began.
+    expect(Date.now() - began).toBeGreaterThanOrEqual(950);
+    controller.abort();
+    expect(await next).toEqual({ done: true, value: undefined });
+    expect(requests).toBe(2);
   });
 });

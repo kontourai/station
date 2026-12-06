@@ -592,7 +592,11 @@ import {
 } from '../../routes/orchestration/events.js';
 import { createLiveActivityRoutes } from '../../routes/orchestration/live-activity.js';
 import { createMilestoneFeedPersonRoutes } from '../../routes/orchestration/milestone-feed.js';
-import { createMilestoneReaderAuthority } from '../../routes/orchestration/milestone-feed-authority.js';
+import {
+  createMilestoneReaderAuthority,
+  createOperatorStanding,
+  milestoneCredentialKey,
+} from '../../routes/orchestration/milestone-feed-authority.js';
 import { createOperatingStateRoutes } from '../../routes/orchestration/operating-state.js';
 import {
   createOrchestrationRoutes,
@@ -929,8 +933,6 @@ import {
   MilestoneFeed,
   runMilestoneFeed,
   runtimeEventMilestones,
-  scheduledRunMilestones,
-  settledScheduledRun,
 } from '../../services/orchestration/milestone-feed.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
@@ -8756,7 +8758,7 @@ export function configureRuntimeRoutes(
     description:
       'Lets a person wait on, digest and list their own Sessions from the station CLI (station sessions wait, station sessions digest, station activity). Read-only.',
   });
-  // #5868: the milestone feed, for a person's own credential on a personal
+  // #5868: the milestone feed, for the Station's operator on a personal
   // host. A hosted Station does not run it: the preview is not bound there,
   // nothing subscribes and the route answers as it does with the preview off.
   const milestoneFeedPreview = isPersonalHost
@@ -8764,7 +8766,7 @@ export function configureRuntimeRoutes(
         id: 'milestone-feed',
         label: 'Milestone feed',
         description:
-          'Lets the station CLI and the SDK follow one feed of milestones across your chats (a turn ended, a person is needed, a scheduled run settled) instead of polling each chat. Ids and times only. Read-only.',
+          'Lets the Station’s operator follow one feed of milestones across their own chats from the station CLI and the SDK (a turn ended, a chat needs a person, pull request feedback is waiting) instead of polling each chat. Ids and times only. Read-only.',
       })
     : undefined;
   const milestoneFeedEnabled = () =>
@@ -8773,19 +8775,10 @@ export function configureRuntimeRoutes(
       disabled: () => false,
     }) ?? false;
   const milestoneFeed = new MilestoneFeed({
-    // The owner the read rules key on: one partition each.
-    ownerOf: (sessionId) =>
-      context.orchestrationService.sessionRecordedOwnerId(sessionId),
-    conversationOf: (sessionId) =>
-      context.orchestrationEventStore?.conversationForSession(sessionId)
-        ?.conversationId,
-    projectOf: (sessionId) => {
-      const scope = stationControlDispatchScope.target(
-        { kind: 'thread', threadId: sessionId, remote: false },
-        'view',
-      )?.scope;
-      return scope?.kind === 'project' ? scope.id : undefined;
-    },
+    // One buffer: only the operator's own Sessions are ever published.
+    isOperatorSession: (sessionId) =>
+      context.orchestrationService.sessionRecordedOwnerId(sessionId) ===
+      LOCAL_OPERATOR_PRINCIPAL_ID,
   });
   // The feed follows the preview: on, it subscribes to its sources from
   // empty; off, it unsubscribes, drops everything and ends every reader.
@@ -8896,7 +8889,7 @@ export function configureRuntimeRoutes(
       personMayView,
       personViewsEveryProject,
     });
-    // #5868: the milestone feed's one leaf, for a person's own credential.
+    // #5868: the milestone feed's one leaf, for the Station's operator.
     context.app.route(
       '/api/orchestration/milestones',
       createMilestoneFeedPersonRoutes({
@@ -8908,6 +8901,12 @@ export function configureRuntimeRoutes(
         hosted: !isPersonalHost,
         orchestrationService: context.orchestrationService,
         hostedTenantRegistry,
+        operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        // The owner's standing, re-read from the pairing owner on every call.
+        operatorStanding: createOperatorStanding(
+          context.environmentSecurityService,
+        ),
+        credentialKey: milestoneCredentialKey,
         // Everything the request rests on, the account session included.
         captureAuthority: createMilestoneReaderAuthority({
           security: context.environmentSecurityService,
@@ -8917,30 +8916,20 @@ export function configureRuntimeRoutes(
           runtimePrincipal: getRuntimeAuthenticatedRequestPrincipal,
           resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
         }),
-        // The rule `/api/runs` applies, over the jobs as they stand now: a
-        // run whose job is gone, or is no longer that job, is not delivered.
-        runReadRule: async (c) => {
-          const scheduler = projectScheduler;
-          if (!scheduler) return () => false;
-          const mayRead = agentSchedule.scheduleRunReadFilter(
-            c,
-            await scheduler.listJobs(),
-          );
-          return (run) =>
-            mayRead({
-              sourceId: run.jobName,
-              providerId: run.providerId,
-              metadata: {
-                jobId: run.jobId,
-                ...(run.runTarget !== undefined
-                  ? { runTarget: run.runTarget }
-                  : {}),
-              },
-            });
-        },
         personScope,
+        // Resolved when a response is assembled, never kept with a row.
+        conversationOf: (sessionId) =>
+          context.orchestrationEventStore?.conversationForSession(sessionId)
+            ?.conversationId,
         projectIdForSlug,
-        personMayView,
+        // The operator reads every row, so this is a defect. No ids.
+        onGuardedRow: (count) => {
+          if (count === 1 || count % 100 === 0)
+            context.logger.warn(
+              'Milestone feed left out a row its reader could not read',
+              { count },
+            );
+        },
       }),
     );
     if (sessionTurnWaiter) {
@@ -11960,12 +11949,12 @@ export function configureRuntimeRoutes(
     logger: context.logger,
     // The feedback belongs to the conversation, so only a reader of the
     // whole conversation receives it.
-    // Asked for only while the feed is on: off, nothing is resolved.
+    // Asked for only while the feed is on: off, nothing is resolved. The
+    // conversation is not kept: a response resolves it from the Session.
     onFeedbackWaiting: (conversationId, ref) =>
       milestones.record(() => ({
         kind: 'pull-request.feedback-waiting',
         scope: 'conversation',
-        conversationId,
         sessionId:
           context.orchestrationService.currentConversationSessionId(
             conversationId,
@@ -14083,23 +14072,6 @@ export function configureRuntimeRoutes(
   });
   roomMentionNotifications = notificationService;
   projectScheduler = schedulerService;
-  // #5868: a scheduled run settles as a milestone of the chat its own
-  // record names (the target captured when the run was claimed).
-  milestones.addSource(
-    scheduledRunMilestones({
-      subscribe: (send) => schedulerService.subscribe(send),
-      settledRun: (jobName, runId) =>
-        settledScheduledRun(
-          schedulerService,
-          (conversationId) =>
-            context.orchestrationService.currentConversationSessionId(
-              conversationId,
-            ),
-          jobName,
-          runId,
-        ),
-    }),
-  );
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);

@@ -1,8 +1,8 @@
 /**
- * #5868: the milestone feed for a person's own credential — one bounded,
- * in-memory list of the moments a follower of several chats waits for (a
- * turn ended, a person is needed, a scheduled run settled), read by poll
- * instead of polling each chat. Ids and times only.
+ * #5868: the milestone feed for the Station operator's own credential — one
+ * bounded, in-memory list of the moments they wait for across their chats (a
+ * turn ended, a chat needs a person, pull request feedback is waiting), read
+ * by poll instead of polling each chat. Ids and times only.
  *
  * The feed sits behind the `milestone-feed` Feature Preview. While it is off
  * the route answers `feature_preview_disabled` (a `StationHttpError` with
@@ -40,7 +40,7 @@ const isUnsupported = (error: unknown): boolean =>
 export interface MilestoneQuery {
   /** The cursor a previous page returned; omit to read what is held. */
   after?: string;
-  /** Only this Project's chats; a Project the person may not view is not found. */
+  /** Only this Project's chats; a slug that names no Project is not found. */
   projectSlug?: string;
 }
 
@@ -102,15 +102,35 @@ const POLL_GRACE_MS = 15_000;
 /** The pause before polling again after a poll that failed in transit. */
 const RETRY_FIRST_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
+/**
+ * The least time from the start of one poll to the start of the next when a
+ * poll comes back empty. A Station that holds polls takes far longer than
+ * this; one that answers at once is asked once a second, not in a spin.
+ */
+const EMPTY_PACE_MS = 1_000;
+
+/**
+ * Station's answers about who may read. Any of them ends a follow, whatever
+ * status carries it: `authentication_unavailable` is a `503`, and asking
+ * again does not make the caller someone else.
+ */
+const AUTHORITY_CODES = new Set([
+  'authentication_required',
+  'authentication_unavailable',
+  'authority_changed',
+  'insufficient_scope',
+  'person_credential_required',
+]);
 
 /** Station refused, and would refuse the same request again. */
 const isRefusal = (error: unknown): boolean =>
   error instanceof MilestoneFeedUnsupportedError ||
   (error instanceof StationHttpError &&
-    error.status >= 400 &&
-    error.status < 500 &&
-    error.status !== 408 &&
-    error.status !== 429);
+    ((error.code !== undefined && AUTHORITY_CODES.has(error.code)) ||
+      (error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 408 &&
+        error.status !== 429)));
 
 const pause = (ms: number, signal: AbortSignal | undefined) =>
   new Promise<void>((resolve) => {
@@ -126,7 +146,11 @@ const pause = (ms: number, signal: AbortSignal | undefined) =>
 
 export interface MilestonePollOptions
   extends Omit<ClientRequestOptions, 'timeoutMs'> {
-  /** How long each poll asks Station to hold it; at most, and by default, 50 000 ms. */
+  /**
+   * How long each poll asks Station to hold it: more than 0 and at most, and
+   * by default, 50 000 ms. Following is a held poll, so zero is refused; for
+   * one page without waiting, call `readMilestones`.
+   */
   waitMs?: number;
   /** Called when a poll failed in transit and will be tried again. */
   onRetry?(error: unknown): void;
@@ -144,23 +168,42 @@ export interface MilestonePollOptions
  *   it does not carry on as though they were not. To carry on, call it again
  *   with that page's `cursor`;
  * - it throws when Station refuses (the preview is off, the Project is not
- *   found, the credential is no longer accepted, the host predates the
- *   feed);
+ *   found, the host predates the feed), and on any answer about who may
+ *   read, a `503` `authentication_unavailable` included;
  * - it returns when `opts.signal` aborts.
  *
- * A poll that fails in transit (the network, a timeout, `429`, a `5xx`) is
- * tried again after a pause that grows to thirty seconds.
+ * A poll that fails in transit (the network, a timeout, `429`, any other
+ * `5xx`) is tried again after a pause that grows to thirty seconds. A poll
+ * that comes back empty sooner than a second after it began waits out the
+ * second, so a Station that does not hold polls is not asked in a spin.
+ *
+ * It throws a `RangeError`, at the call, for a `waitMs` that is not more
+ * than zero.
  */
-export async function* pollMilestones(
+export function pollMilestones(
   apiBase: string,
   request: MilestoneQuery = {},
   opts: MilestonePollOptions = {},
 ): AsyncGenerator<MilestonePage, void, void> {
-  const { waitMs = MILESTONE_WAIT_MAX_MS, onRetry, ...requestOptions } = opts;
+  const waitMs = opts.waitMs ?? MILESTONE_WAIT_MAX_MS;
+  if (!Number.isFinite(waitMs) || waitMs <= 0)
+    throw new RangeError(
+      'pollMilestones holds each poll open, so waitMs must be more than 0. Use readMilestones to read one page without waiting.',
+    );
+  return follow(apiBase, request, { ...opts, waitMs });
+}
+
+async function* follow(
+  apiBase: string,
+  request: MilestoneQuery,
+  opts: MilestonePollOptions & { waitMs: number },
+): AsyncGenerator<MilestonePage, void, void> {
+  const { waitMs, onRetry, ...requestOptions } = opts;
   const { signal } = requestOptions;
   let after = request.after;
   let retryMs = RETRY_FIRST_MS;
   while (!signal?.aborted) {
+    const began = Date.now();
     let page: MilestonePage;
     try {
       page = await readMilestones(
@@ -184,7 +227,11 @@ export async function* pollMilestones(
     }
     retryMs = RETRY_FIRST_MS;
     after = page.cursor;
-    if (page.milestones.length === 0 && !page.missed) continue;
+    if (page.milestones.length === 0 && !page.missed) {
+      const left = EMPTY_PACE_MS - (Date.now() - began);
+      if (left > 0) await pause(left, signal);
+      continue;
+    }
     yield page;
     if (page.missed) return;
   }

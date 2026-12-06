@@ -1,7 +1,7 @@
 /**
- * #5868: the milestone feed. One bounded, in-memory list of the moments a
- * person following several chats waits for, read by poll instead of polling
- * each chat.
+ * #5868: the milestone feed. One bounded, in-memory list of the moments the
+ * Station's operator waits for across their own chats, read by poll instead
+ * of polling each chat.
  *
  * A milestone carries ids and times only. It never carries message text, a
  * title, a description, tool output, a file path or a person's name: a
@@ -17,8 +17,6 @@
  * - `pull-request.feedback-waiting`: feedback on the chat's linked pull
  *   request is waiting on a person, because delivery paused or the agent has
  *   stopped. Station publishes no other pull request moment today.
- * - `run.finished` / `run.failed`: a scheduled Automation run whose own
- *   record names a chat settled.
  *
  * A turn milestone is published when the turn's ending is recorded, not after
  * the short hold notifications wait out, so a turn an engine at once follows
@@ -30,8 +28,6 @@ export const MILESTONE_KINDS = [
   'turn.failed',
   'person.needed',
   'pull-request.feedback-waiting',
-  'run.finished',
-  'run.failed',
 ] as const;
 export type MilestoneKind = (typeof MILESTONE_KINDS)[number];
 
@@ -39,14 +35,19 @@ export interface Milestone {
   kind: MilestoneKind;
   /** The Session (one engine run of a chat) the moment happened in. */
   sessionId: string;
-  /** Present only when the reader may read the whole conversation. */
+  /**
+   * The conversation the Session belongs to when the page is read. Present
+   * only when the reader may read the whole conversation.
+   */
   conversationId?: string;
-  /** The Project's id on this Station; absent in the global space. */
+  /**
+   * The id, on this Station, of the Project the Session is in when the page
+   * is read; absent in the global space or when it cannot be read.
+   */
   projectId?: string;
   requestId?: string;
   /** The pull request's number on its forge, as the chat's link records it. */
   pullRequest?: { ref: string };
-  runId?: string;
   /**
    * Wall-clock time the moment was published, for display. It is not a
    * position and does not order a page: a page is in publication order.
@@ -120,7 +121,6 @@ export function parseMilestone(value: unknown): Milestone | undefined {
   const conversationId = milestoneId(raw.conversationId);
   const projectId = milestoneId(raw.projectId);
   const requestId = milestoneId(raw.requestId);
-  const runId = milestoneId(raw.runId);
   const ref = milestoneId(
     (raw.pullRequest as { ref?: unknown } | null | undefined)?.ref,
   );
@@ -131,7 +131,6 @@ export function parseMilestone(value: unknown): Milestone | undefined {
     ...(projectId ? { projectId } : {}),
     ...(requestId ? { requestId } : {}),
     ...(ref ? { pullRequest: { ref } } : {}),
-    ...(runId ? { runId } : {}),
     occurredAt,
   };
 }

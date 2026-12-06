@@ -305,25 +305,33 @@ describe('station milestones', () => {
     expect(process.listenerCount('SIGINT')).toBe(sigintListeners);
   });
 
-  test('--follow ends with the refusal when Station stops accepting the credential', async () => {
-    pollReplies = [
-      {
-        status: 200,
-        body: {
-          success: true,
-          data: { milestones: [milestone({})], cursor: 'cursor-1' },
+  test.each([
+    [401, 'authentication_required'],
+    [403, 'insufficient_scope'],
+    [403, 'authority_changed'],
+    [503, 'authentication_unavailable'],
+  ] as const)(
+    '--follow ends with the refusal, and does not ask again, on %s `%s`',
+    async (status, code) => {
+      pollReplies = [
+        {
+          status: 200,
+          body: {
+            success: true,
+            data: { milestones: [milestone({})], cursor: 'cursor-1' },
+          },
         },
-      },
-      { status: 401, body: { error: { code: 'authentication_required' } } },
-    ];
-    const error = await run(['--follow']).catch((caught) => caught);
-    expect(error).toMatchObject({
-      status: 401,
-      code: 'authentication_required',
-    });
-    expect(printed()).toHaveLength(1);
-    expect(process.listenerCount('SIGINT')).toBe(sigintListeners);
-  });
+        { status, body: { error: { code } } },
+      ];
+      // The command fails, which is how the CLI exits non-zero.
+      const error = await run(['--follow']).catch((caught) => caught);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ status, code });
+      expect(printed()).toHaveLength(1);
+      expect(requests).toHaveLength(2);
+      expect(process.listenerCount('SIGINT')).toBe(sigintListeners);
+    },
+  );
 
   test('--follow refuses --limit, and an unexpected argument', async () => {
     await expect(run(['--follow', '--limit=5'])).rejects.toThrow(

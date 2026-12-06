@@ -1,9 +1,9 @@
 /**
- * #5868: `station milestones` — the milestone feed for a person's saved
- * credential: one line per moment across every chat they may read (a turn
- * ended, a person is needed, a scheduled run settled), instead of a wait on
- * each chat. Ids and times only; `station sessions digest` says what
- * happened.
+ * #5868: `station milestones` — the milestone feed, for the Station
+ * operator's saved credential: one line per moment across their own chats
+ * (a turn ended, a chat needs a person, pull request feedback is waiting),
+ * instead of a wait on each chat. Ids and times only; `station sessions
+ * digest` says what happened.
  *
  * Without `--follow` it prints what the feed holds after `--after` and the
  * cursor to continue from. With `--follow` it keeps polling (each poll is
@@ -34,7 +34,6 @@ function project(milestone: Milestone) {
     ...(milestone.pullRequest
       ? { pullRequest: { ref: milestone.pullRequest.ref } }
       : {}),
-    ...(milestone.runId ? { runId: milestone.runId } : {}),
     occurredAt: milestone.occurredAt,
   };
 }
@@ -43,7 +42,6 @@ function line(milestone: Milestone): string {
   const detail = [
     milestone.requestId ? `request ${milestone.requestId}` : '',
     milestone.pullRequest ? `pull request ${milestone.pullRequest.ref}` : '',
-    milestone.runId ? `run ${milestone.runId}` : '',
     milestone.projectId ? `Project ${milestone.projectId}` : '',
   ].filter(Boolean);
   return `${milestone.occurredAt}  ${milestone.kind.padEnd(29)}  ${milestone.sessionId}${detail.length ? `  ${detail.join(', ')}` : ''}`;

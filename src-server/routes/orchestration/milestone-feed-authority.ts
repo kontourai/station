@@ -13,9 +13,20 @@
  *
  * It answers an operator or device credential. Anything else is refused as
  * the observation refuses it, `authentication_required`.
+ *
+ * The feed admits one reader, the Station's operator. `operatorStanding` is
+ * that admission: the owner standing the auth boundary bound to the request,
+ * and the same standing re-read from the pairing owner now, so a revoke, a
+ * rebind or a narrowed grant applies to the next check. It needs no waiting,
+ * so it is asked before a request takes its slot and again at assembly.
  */
+import { createHash } from 'node:crypto';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
-import type { RuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  type RuntimeAuthenticatedRequestPrincipal,
+} from '../../security/runtime-request-security.js';
 import {
   type AuthorityObservationDeploymentAuthentication,
   AuthorityObservationRejected,
@@ -112,4 +123,53 @@ export function createMilestoneReaderAuthority(
       return refusalOf(error);
     }
   };
+}
+
+/** What the live owner-standing check reads from the pairing owner. */
+interface OperatorStandingSecurity {
+  verifyOperatorCredential(credential: string): boolean;
+  credentialLocality(credential: string): 'home-possession' | undefined;
+  credentialHasOwnerStanding(credential: string): boolean;
+}
+
+/**
+ * Whether a request has the Station owner's standing, as the records stand
+ * at the moment it is asked: the operator's own credential, a credential
+ * minted by home possession, or one of the owner's own devices
+ * (`credentialHasOwnerStanding`: tied to no person, with a host shell and
+ * the right to drive work). Never an agent, a delegation, a personal token
+ * or a device tied to a person. Anything it cannot read is a refusal.
+ */
+export function createOperatorStanding(
+  security: OperatorStandingSecurity,
+): (request: Request) => boolean {
+  return (request) => {
+    // What the auth boundary bound when the request arrived.
+    if (!isOperatorInPersonNotAgent(request)) return false;
+    const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+    if (principal?.kind !== 'credential') return false;
+    try {
+      if (principal.authority === 'operator-credential')
+        return security.verifyOperatorCredential(principal.credential) === true;
+      if (principal.authority !== 'device-credential') return false;
+      return principal.locality === 'home-possession'
+        ? security.credentialLocality(principal.credential) ===
+            'home-possession'
+        : security.credentialHasOwnerStanding(principal.credential) === true;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * A stable name for the credential a request arrived with, for the feed's
+ * per-credential cap. A digest: the credential itself is never kept.
+ */
+export function milestoneCredentialKey(request: Request): string | undefined {
+  const credential =
+    getRuntimeAuthenticatedRequestPrincipal(request)?.credential;
+  return credential
+    ? createHash('sha256').update(credential).digest('base64url')
+    : undefined;
 }

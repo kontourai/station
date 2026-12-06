@@ -41,6 +41,7 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principa
 import { createConversationForkContext } from '../../../services/orchestration/conversation-fork-context.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { MilestoneFeed } from '../../../services/orchestration/milestone-feed.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { SESSION_LOCAL_PROJECT_ID_METADATA_KEY } from '../../../services/orchestration/session-project-identity.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
@@ -70,37 +71,11 @@ import {
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
-/**
- * The scheduler stand-in's records, for the one case that needs a settled
- * run (#5868). Empty, it answers as the inert stub always did.
- */
-const scheduler = vi.hoisted(() => ({
-  broadcast: undefined as ((data: string) => void) | undefined,
-  jobs: undefined as unknown[] | undefined,
-  logs: undefined as unknown[] | undefined,
-}));
-
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
-  const schedulerService = new Proxy(
-    {
-      subscribe: (send: (data: string) => void) => {
-        scheduler.broadcast = send;
-        return () => {
-          scheduler.broadcast = undefined;
-        };
-      },
-      listJobs: () => scheduler.jobs,
-      getJobLogs: () => scheduler.logs,
-    } as Record<string | symbol, unknown>,
-    {
-      get: (target, property) =>
-        property in target ? target[property] : () => undefined,
-    },
-  );
   return {
     configureRuntimeSupportServices: () => ({
-      schedulerService,
+      schedulerService: stub,
       notificationService: stub,
       attentionProjection: stub,
       webPushService: stub,
@@ -177,8 +152,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     __resetStationControlStdioEntryForTests();
     personReadsPreviewOn = true;
     milestoneFeedPreviewOn = true;
-    scheduler.jobs = undefined;
-    scheduler.logs = undefined;
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
@@ -2617,7 +2590,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       });
     };
 
-    test('a person receives a finished turn for a chat they can read, and none for another person’s chat', async () => {
+    test('the operator receives a finished turn for each of their own chats, and none for another person’s chat', async () => {
       const { personRequest, publishRuntimeEvent, p1 } = await setup({
         closeRooms: true,
       });
@@ -2704,13 +2677,16 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
 
     test('a poll held open is refused, with no milestone, when its credential stops being good while it waits', async () => {
       let current = true;
+      // The witness that the poll is held: the feed was asked to wait.
+      const waits = vi.spyOn(MilestoneFeed.prototype, 'nextChange');
       const { personRequest, publishRuntimeEvent } = await setup({
         closeRooms: true,
         operatorCurrent: () => current,
       });
       const cursor = (await personRequest(PERSON)).body.data.cursor as string;
+      expect(waits).not.toHaveBeenCalled();
       const waiting = personRequest(`${PERSON}?after=${cursor}&waitMs=20000`);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await vi.waitFor(() => expect(waits).toHaveBeenCalledTimes(1));
       current = false;
       publishRuntimeEvent({
         threadId: 'a-peer',
@@ -2722,9 +2698,11 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         401,
         { error: { code: 'authentication_required' } },
       ]);
+      // It was woken once, checked, and refused: it did not wait again.
+      expect(waits).toHaveBeenCalledTimes(1);
     });
 
-    test('station milestones reads the feed as the person through the authenticated route', async () => {
+    test('station milestones reads the feed as the operator through the authenticated route', async () => {
       const { base, publishRuntimeEvent } = await setup({ closeRooms: true });
       publishMoments(publishRuntimeEvent);
       const output = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -2795,74 +2773,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       const after = await personRequest(`${PERSON}?after=${before}`);
       expect(sessionsOf(after.body.data.milestones)).toEqual(['a-peer']);
       expect(after.body.data.missed).toEqual({ reason: 'restarted' });
-    });
-
-    test('a scheduled run reaches the chat its own record names, and stops being readable when its schedule is deleted', async () => {
-      const { personRequest } = await setup({ closeRooms: true });
-      // The job targets `a-caller` now; run-1 was claimed while it still
-      // targeted `a-peer`, which is what the run's own record says.
-      const job = {
-        name: 'nightly',
-        provider: 'built-in',
-        prompt: 'p',
-        enabled: true,
-        createdBy: { userId: A },
-        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
-        target: { kind: 'conversation', conversationId: 'a-caller' },
-      };
-      scheduler.jobs = [job];
-      scheduler.logs = [
-        {
-          id: 'run-1',
-          job: 'nightly',
-          jobId: 'job-1',
-          runTarget: { kind: 'conversation', conversationId: 'a-peer' },
-          startedAt: new Date(BASE_TIME).toISOString(),
-          success: true,
-        },
-      ];
-      scheduler.broadcast!(
-        JSON.stringify({ event: 'job.completed', job: 'nightly', id: 'run-1' }),
-      );
-      const runs = async () =>
-        ((await personRequest(PERSON)).body.data.milestones as Milestone[])
-          .filter((milestone) => milestone.kind.startsWith('run.'))
-          .map(({ kind, sessionId, conversationId, runId }) => ({
-            kind,
-            sessionId,
-            conversationId,
-            runId,
-          }));
-      const delivered = [
-        {
-          kind: 'run.finished',
-          sessionId: 'a-peer',
-          conversationId: 'a-peer',
-          runId: 'run-1',
-        },
-      ];
-      // The person who owns both chats receives it, on `a-peer`, through the
-      // scheduler's own read rule.
-      await vi.waitFor(async () => expect(await runs()).toEqual(delivered));
-      // Nothing of the job reaches the reader.
-      expect(JSON.stringify((await personRequest(PERSON)).body)).not.toContain(
-        'nightly',
-      );
-      // The schedule is deleted: the run is no longer readable here, as it
-      // is no longer readable from the runs list.
-      scheduler.jobs = [];
-      expect(await runs()).toEqual([]);
-      // Made again under the same name, it is another job: still not.
-      scheduler.jobs = [
-        {
-          ...job,
-          unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-2' },
-        },
-      ];
-      expect(await runs()).toEqual([]);
-      // The job as it was: readable again, so it was the rule that hid it.
-      scheduler.jobs = [job];
-      expect(await runs()).toEqual(delivered);
     });
   });
 });
