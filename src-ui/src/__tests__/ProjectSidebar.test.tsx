@@ -9,14 +9,23 @@
  * covered here against the real `ProjectSidebar` composition (mirrors
  * `ProjectSidebarReturnFocus.test.tsx`'s mock shape).
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   onlineManager,
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openChatsStore } from '../contexts/open-chats-store';
 
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
@@ -467,6 +476,16 @@ describe('ProjectSidebar WORK list labeling (station#1300)', () => {
 });
 
 describe('ProjectSidebar Projects read failure (SH-09)', () => {
+  // The held-note label depends on the day it is read: the fixture's answer
+  // arrived on Dec 5, 2026, so the clock stands on that day.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 5, 18, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const outage = new TypeError('Failed to fetch');
 
   test('a failed list is one compact row with Retry, never an empty-looking section', () => {
@@ -502,6 +521,18 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     expect(note.textContent).toContain('From 4:52');
     fireEvent.click(within(note).getByRole('button', { name: 'Refresh' }));
     expect(projectsRead.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('held rows from an earlier day name the day: "From Dec 5, 4:52 PM"', () => {
+    resetState();
+    vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
+    projects.push({ id: 'p1', slug: 'acme', name: 'Acme web' });
+    projectsRead.held = true;
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 2;
+    projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.getByText('From Dec 5, 4:52 PM')).toBeTruthy();
   });
 
   // Retry is offered only when describeStationFailure says it can help: a
@@ -561,6 +592,37 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     expect(
       document.querySelector('.sidebar__body .empty')?.textContent,
     ).toContain('Nothing here yet');
+  });
+
+  test('the sidebar rows ask the family for the glyph mark, not a local override', () => {
+    resetState();
+    projectsRead.confirmedEmpty = true;
+    renderSidebar(<ProjectSidebar />);
+    const empty = document.querySelector('.sidebar__body .empty');
+    expect(empty?.classList.contains('empty--glyph')).toBe(true);
+    // An empty row in a glyph list has no mark of its own.
+    expect(empty?.querySelector('.empty__icon')).toBeNull();
+    cleanup();
+
+    resetState();
+    projectsRead.error = outage;
+    projectsRead.errorUpdatedAt = 1;
+    renderSidebar(<ProjectSidebar />);
+    expect(
+      document
+        .querySelector('.sidebar__body .error-state .empty')
+        ?.classList.contains('empty--glyph'),
+    ).toBe(true);
+    // The leading-slot rule lives in the family: the sidebar's own stylesheet
+    // names no `.error-state` or `.empty` selector.
+    const css = readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../components/project-sidebar/ProjectSidebar.css',
+      ),
+      'utf8',
+    );
+    expect(css).not.toMatch(/\.error-state|\.empty(?![\w-])/);
   });
 
   test('a read that has not answered is not an empty row', () => {

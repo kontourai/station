@@ -19,7 +19,14 @@
  * recorded, because the payload is what the server acts on.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextBoardSlug } from '../app-shell/board-slug';
@@ -624,6 +631,28 @@ describe('Apps offline with nothing held', () => {
     for (const note of notes)
       expect(within(note).queryByRole('button')).toBeNull();
     expect(screen.queryByLabelText('Loading apps')).toBeNull();
+  });
+
+  test('a failed Apps read passes the glyph mark to the family', async () => {
+    readState.status = 'error';
+    await renderSidebar(<ProjectSidebar />);
+    const row = screen.getByText("Couldn't load apps").closest('.empty');
+    expect(row?.classList.contains('empty--glyph')).toBe(true);
+  });
+
+  test('offline after a confirmed empty answer says Offline, not the online hint', async () => {
+    readState.status = 'success';
+    await renderSidebar(<ProjectSidebar />);
+    expect(
+      screen.getByText('Apps you add get their own screen here.'),
+    ).toBeTruthy();
+    cleanup();
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    await renderSidebar(<ProjectSidebar />);
+    expect(
+      screen.queryByText('Apps you add get their own screen here.'),
+    ).toBeNull();
+    expect(screen.getAllByText('Offline')).toHaveLength(2);
   });
 
   test('held Apps under a refusal keep their rows and offer no Refresh', async () => {

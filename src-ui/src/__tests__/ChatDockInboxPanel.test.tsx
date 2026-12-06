@@ -1188,9 +1188,18 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   describe('offline', () => {
     const goOffline = () =>
       vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    afterEach(() => vi.restoreAllMocks());
+    // The note's label depends on the day it is read: the fixture's answer
+    // arrived on Dec 5, 2026, so the clock stands on that day.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 5, 18, 0));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
 
-    it('an empty list says it is offline and from when, not that it is empty', () => {
+    it('an empty list says it is offline, with no time for rows it never held', () => {
       goOffline();
       renderPanel({
         items: [],
@@ -1198,13 +1207,26 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           failed: false,
           pending: false,
           updating: false,
+          // An empty answer has a time too, but nothing on screen to date.
           heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
         },
       });
-      expect(screen.getByRole('status').textContent).toContain(
-        'Offline · from 4:52',
-      );
+      expect(screen.getByRole('status').textContent).toBe('Offline');
       expect(document.querySelector('.empty')).toBeNull();
+    });
+
+    it('held rows from an earlier day name the day: "Offline · from Dec 5, 4:52 PM"', () => {
+      goOffline();
+      vi.setSystemTime(new Date(2026, 11, 6, 9, 0));
+      renderPanel({
+        sync: {
+          failed: false,
+          pending: false,
+          updating: false,
+          heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
+        },
+      });
+      expect(screen.getByText('Offline · from Dec 5, 4:52 PM')).toBeTruthy();
     });
 
     it('a list that has rows keeps them and marks them offline', () => {
@@ -1233,7 +1255,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           refresh: { phase: 'idle', recovering: false, run: vi.fn() },
         },
       });
-      expect(screen.getByText(/^Offline · from 4:52/)).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toBe('Offline');
       expect(screen.queryByRole('alert')).toBeNull();
       expect(document.querySelector('.empty')).toBeNull();
     });
