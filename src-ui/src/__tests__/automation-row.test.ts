@@ -8,6 +8,7 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import {
+  automationCreatedLabel,
   automationCreatedOn,
   automationFlag,
   automationStatus,
@@ -244,5 +245,30 @@ describe('automationCreatedOn', () => {
     expect(automationCreatedOn(b, [a, b], label, now)).not.toMatch(
       /ago|today/i,
     );
+  });
+});
+
+describe('automationCreatedLabel', () => {
+  const now = Date.parse('2026-12-05T12:00:00Z');
+
+  test("an automation's own page says its creation in the list's form, never relative", () => {
+    expect(
+      automationCreatedLabel(
+        job({ createdAt: '2026-12-05T11:59:00Z' }),
+        now,
+      ),
+    ).toBe('Created Dec 5');
+    expect(
+      automationCreatedLabel(
+        job({ createdAt: '2025-03-02T12:00:00Z' }),
+        now,
+      ),
+    ).toBe('Created Mar 2, 2025');
+  });
+
+  test('says nothing when Station recorded no usable creation time', () => {
+    expect(
+      automationCreatedLabel(job({ createdAt: 'not a date' }), now),
+    ).toBeUndefined();
   });
 });

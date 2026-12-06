@@ -270,6 +270,24 @@ export function automationCreatedOn(
     );
     return Number.isFinite(at) && createdDay(at) === createdDay(created);
   });
+  return createdText(created, sameDay, now);
+}
+
+/**
+ * The same fact for one automation on its own page: "Created Dec 5", in the
+ * form a repeated name carries in the list, never relative.
+ */
+export function automationCreatedLabel(
+  job: SchedulerJob,
+  now = Date.now(),
+): string | undefined {
+  const created = Date.parse(
+    typeof job.createdAt === 'string' ? job.createdAt : '',
+  );
+  return Number.isFinite(created) ? createdText(created, false, now) : undefined;
+}
+
+function createdText(created: number, withTime: boolean, now: number): string {
   const date = new Date(created);
   const parts = [
     date.toLocaleDateString(undefined, {
@@ -279,7 +297,7 @@ export function automationCreatedOn(
         ? {}
         : { year: 'numeric' as const }),
     }),
-    ...(sameDay
+    ...(withTime
       ? [date.toLocaleTimeString(undefined, { timeStyle: 'short' })]
       : []),
   ];

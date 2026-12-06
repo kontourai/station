@@ -4,7 +4,6 @@ import { PageCallout } from '../../components/PageCallout';
 import { PageSection } from '../../components/PageSection';
 import { usePageHeader } from '../../components/page-frame';
 import { PageEyebrowTrail } from '../../components/page-frame/PageEyebrowTrail';
-import { relTime } from '../../components/scheduler/JobDetail';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { useLinkArrival } from '../../components/scheduler/useDeepLinkRunFocus';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -21,6 +20,7 @@ import { AutomationStatusPill } from './AutomationStatusPill';
 import { engineCondition, useEngineSignedOut } from './automationEngine';
 import {
   automationAgentSlug,
+  automationCreatedLabel,
   automationStatus,
   hasFinished,
 } from './automationRow';
@@ -127,15 +127,10 @@ function AutomationDetail({
     ),
     [label, status],
   );
-  const createdAt = Date.parse(
-    typeof job.createdAt === 'string' ? job.createdAt : '',
-  );
   usePageHeader({
     eyebrow,
     title,
-    subtitle: Number.isFinite(createdAt)
-      ? `Created ${relTime(new Date(createdAt).toISOString())}`
-      : undefined,
+    subtitle: automationCreatedLabel(job),
   });
 
   const runTarget = new URLSearchParams(window.location.search).get('run');
