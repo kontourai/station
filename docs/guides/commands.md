@@ -34,19 +34,19 @@ Station command. Use /new for a new chat." and is not passed through, even for
 Claude and Codex. An ACP connection still receives every slash command,
 `/clear` included, as described above.
 
-With the `side-chats` Feature Preview on, `/side <question>` asks the question
-in a side chat ([Ask a side question](../user/getting-started.md#ask-a-side-question)).
-It is read as the line is submitted, before the parser below and before any
-engine's own handling of the line (an ACP connection included), and takes the
-rest of the line as typed, so `/side what's this` is a question and not an
-unclosed quote. It is offered only where the chat can start a side chat;
-elsewhere (inside a side chat, or with files or quotes in the composer), and
-with the preview off, `/side` is not a Station command and follows the rules
-above. `/side` alone, and a question that begins with `/`, say why they did not
-run (`Add a question after /side`, `A question can’t start with /`) and leave
-the line as typed. The line leaves the composer only once the side chat is open
-and holds the question; a side chat that cannot start says why and leaves the
-line as typed. Its one definition is
+With the `side-chats` Feature Preview on, `/side` alone opens a side chat of
+the chat ([Open a side chat](../user/getting-started.md#open-a-side-chat)): the
+same fork action as **Fork from here**, with the side chat marker. It takes no
+question. It is read as the line is submitted, before the parser below and
+before any engine's own handling of the line (an ACP connection included), and
+it is Station's whether or not a side chat can be made from this chat, so it
+never reaches an engine. `/side` with text after it creates nothing and leaves
+the line exactly as typed, saying to send `/side` alone; inside a side chat, or
+where no side chat can be made (no finished reply yet, another chat on screen),
+it says why and leaves the line as typed. Sent alone and started, only the bare
+command leaves the composer. The slash menu lists `/side` only where it can be
+used. With the preview off the line is handled as above, an ACP connection's
+native passthrough included. Its one definition is
 [`SIDE_CHAT_COMMAND`](../../src-ui/src/slashCommands/side-chat-command.ts).
 
 This guide describes Station's chat-client path. Sending a slash-prefixed

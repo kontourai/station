@@ -1265,20 +1265,19 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
    The `side-chats` Feature Preview adds one row at the head of **This
-   conversation**: **Ask in a side chat**, with its cost ("Re-reads this chat") as
+   conversation**: **Open a side chat**, with its cost ("Re-reads this chat") as
    the row's hint, or, inside a side chat, **Add to chat** ("As a reference"). It
    also adds `/side` to the slash menu and a **Back to …** link ahead of the agent
    in a side chat's header (a **Back to parent chat** row of the phone's Actions
    sheet). Each is one definition: `SIDE_CHAT_COMMAND`, `SideChatMenuRow` and
-   `SideChatBackLink`. With the preview off none of them renders. A side chat
-   always starts with a question, so the row opens nothing: it puts `/side ` in
-   the composer, the caret after it (what was typed becomes the question), and
-   `/side` alone says it needs one. Both are unavailable while the composer holds
-   files or quotes (**Remove attachments first**), and neither is offered inside
-   a side chat, whose own row is **Add to chat**; that writes the parent's saved
-   draft and stays. From the submission of `/side …` until the side chat holds the
-   question the composer is read-only and takes no file, with its reason where
-   Send is.
+   `SideChatBackLink`. With the preview off none of them renders. A side chat is
+   an ordinary fork with a marker and takes no question: the row, and `/side`
+   sent alone, call the same fork action **Fork from here** uses and open an
+   empty side chat; `/side` with text creates nothing and keeps the line. The
+   menu lists `/side` and enables the row only where a side chat can be made, but
+   the host reads `/side` on every engine path whether or not one can, so it
+   never reaches an engine. Inside a side chat the row is **Add to chat**, which
+   writes the parent's saved draft and stays.
    Send stays a labeled primary button. Every item: real `button` role, accessible name,
    44px target (the ResponsiveDialogSurface/actions floor already owns this on mobile).
    A disabled row states why in its own text, since a touch screen has no tooltip.

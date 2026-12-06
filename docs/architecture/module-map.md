@@ -2322,13 +2322,15 @@ stored bytes, out-of-line content included), after authorization, and a history
 past the fork read bound is refused before any payload loads. The copy keeps messages whole within its
 2 MB bound and only their text past it.
 A fork request may mark the fork as a side chat of its source
-(`relation: 'side-chat'`, behind the `side-chats` Feature Preview): the saved
-context and the fork provenance carry the marker, and nothing is appended to
-the source's stream. `readConversationForkProvenanceBatch` reads a side chat
-from its saved context row (indexed by source), so the source's `forkedTo` list
-does not depend on any event of the source, and survives its archive. A source
-lists at most 50 side chats (counted inside the reservation), and the routes
-serialize a side chat's link only for a reader who may read both ends.
+(`relation: 'side-chat'`, behind the `side-chats` Feature Preview, on a
+person's own request): the saved context and the fork provenance carry the
+marker, and nothing is appended to the source's stream.
+`readConversationForkProvenanceBatch` reads a side chat from its saved context
+row (indexed by source), so the source's `forkedTo` list does not depend on any
+event of the source, and survives its archive. A source lists at most 50 side
+chats (counted inside the reservation). The routes return the marker beside fork
+provenance only while the preview is on (`gateSideChatMarker`); otherwise a
+side chat reads as an ordinary fork.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion
