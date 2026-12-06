@@ -3,7 +3,8 @@ import {
   type UntrustedContentPermission,
 } from '@kontourai/station-contracts/tool';
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
+import { StatusChip } from '../../components/StatusChip';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 const ENGINE_LABEL = {
   claude: 'Claude Code',
@@ -28,6 +29,7 @@ export function IntegrationTrustSection({
     updater: (form: IntegrationViewModel) => IntegrationViewModel,
   ) => void;
 }) {
+  useDecisionSurface('integration-trust-settings');
   const names = [
     ...new Set([
       ...(form.probe?.tools?.map((tool) => tool.name) ??
@@ -183,10 +185,9 @@ export function IntegrationTrustSection({
               <div key={entry.engine}>
                 <dt>{ENGINE_LABEL[entry.engine]}</dt>
                 <dd>
-                  <StatusBadge
-                    tone={COVERAGE[entry.coverage].tone}
-                    status={COVERAGE[entry.coverage].label}
-                  />
+                  <StatusChip tone={COVERAGE[entry.coverage].tone}>
+                    {COVERAGE[entry.coverage].label}
+                  </StatusChip>
                 </dd>
               </div>
             ))}

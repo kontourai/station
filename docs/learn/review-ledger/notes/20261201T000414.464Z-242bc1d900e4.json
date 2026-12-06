@@ -1,0 +1,9 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Copy-only change: the user-facing noun Model connection becomes Provider (the first-release Providers slice). Behaviour, routes, ids and readiness rules are unchanged. Searched the citing pages for the old wording and for quotations of the changed strings: none remain outside the pages edited in this change.","inputs":["src-server/services/connections/fleet-contribution-manifest.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Copy-only change: the user-facing noun Model connection becomes Provider (the first-release Providers slice). Behaviour, routes, ids and readiness rules are unchanged. Searched the citing pages for the old wording and for quotations of the changed strings: none remain outside the pages edited in this change.","inputs":["src-server/services/connections/fleet-contribution-manifest.ts"]}
+  ]
+}

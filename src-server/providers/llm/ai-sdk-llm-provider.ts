@@ -33,6 +33,12 @@ export interface AiSdkProviderConfig {
    * connection as `config.modelRequestOptions`.
    */
   modelRequestOptions?: Record<string, unknown>;
+  /**
+   * The `fetch` this provider's own requests go through (the catalogue and the
+   * chat request alike). Unset means the global one. A provider check hands in
+   * one that holds the request to the check's destination policy.
+   */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -86,6 +92,53 @@ export interface AiSdkProviderConfig {
  * seen first (e.g. `'content-filter'`, ai-sdk's own `'other'`, or a future
  * value) — a well-formed unclassified terminal, not a dropped failure.
  */
+/**
+ * station#4738: the readable message a failed stream carried.
+ *
+ * ai-sdk's `error` part is not always an `Error`. An OpenAI-compatible server
+ * (Ollama, the scripted dev model) reports a mid-stream failure as an SSE
+ * frame `{ error: { message, type } }`, and ai-sdk forwards that `error`
+ * VALUE — a plain object — so `String()` of it read "[object Object]". A
+ * retried request-time failure arrives wrapped in `AI_RetryError`, whose own
+ * message hides the provider's under "Failed after N attempts"; its
+ * `lastError` is the response that actually failed.
+ */
+function providerStreamErrorCause(error: unknown): unknown {
+  if (
+    error instanceof Error &&
+    error.name === 'AI_RetryError' &&
+    'lastError' in error &&
+    (error as { lastError?: unknown }).lastError !== undefined
+  ) {
+    return (error as { lastError?: unknown }).lastError;
+  }
+  return error;
+}
+
+function providerStreamErrorMessage(
+  error: unknown,
+  depth = 0,
+): string | undefined {
+  if (typeof error === 'string') return error.trim() || undefined;
+  if (error instanceof Error) return error.message.trim() || undefined;
+  if (!error || typeof error !== 'object' || depth > 2) return undefined;
+  const record = error as { message?: unknown; error?: unknown };
+  return (
+    providerStreamErrorMessage(record.message, depth + 1) ??
+    providerStreamErrorMessage(record.error, depth + 1)
+  );
+}
+
+function providerStreamErrorChunk(error: unknown): LLMStreamChunk {
+  const cause = providerStreamErrorCause(error);
+  const status = providerHttpErrorStatus(cause);
+  return {
+    type: 'error',
+    error: providerStreamErrorMessage(cause) ?? 'The provider stream failed.',
+    ...(status === undefined ? {} : { errorStatus: status }),
+  };
+}
+
 function mapAiSdkFinishReason(
   reason: string | undefined,
 ): 'stop' | 'tool-calls' | 'max-tokens' | 'other' | undefined {
@@ -160,14 +213,26 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
   protected readonly apiKey?: string;
   protected readonly baseUrl?: string;
   protected readonly modelRequestOptions?: Record<string, unknown>;
+  /** The injected `fetch`, when there is one; see {@link AiSdkProviderConfig.fetch}. */
+  protected readonly injectedFetch?: typeof fetch;
 
-  constructor({ apiKey, baseUrl, modelRequestOptions }: AiSdkProviderConfig) {
+  constructor({
+    apiKey,
+    baseUrl,
+    modelRequestOptions,
+    fetch: injectedFetch,
+  }: AiSdkProviderConfig) {
+    this.injectedFetch = injectedFetch;
     this.apiKey = AiSdkLLMProvider.clean(apiKey);
     this.baseUrl = AiSdkLLMProvider.clean(baseUrl);
     this.modelRequestOptions = resolveModelRequestOptions({
       modelRequestOptions,
     });
   }
+
+  /** The `fetch` for this provider's catalogue and health requests. */
+  protected readonly httpFetch: typeof fetch = (input, init) =>
+    (this.injectedFetch ?? fetch)(input, init);
 
   private static clean(value?: string): string | undefined {
     return typeof value === 'string' && value.trim().length > 0
@@ -297,12 +362,7 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
           continue;
         }
         if (part.type === 'error') {
-          const status = providerHttpErrorStatus(part.error);
-          yield {
-            type: 'error',
-            error: String(part.error),
-            ...(status === undefined ? {} : { errorStatus: status }),
-          };
+          yield providerStreamErrorChunk(part.error);
           return;
         }
       }
@@ -357,12 +417,7 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
         ...(usage ? { usage } : {}),
       };
     } catch (e) {
-      const status = providerHttpErrorStatus(e);
-      yield {
-        type: 'error',
-        error: String(e),
-        ...(status === undefined ? {} : { errorStatus: status }),
-      };
+      yield providerStreamErrorChunk(e);
     }
   }
 

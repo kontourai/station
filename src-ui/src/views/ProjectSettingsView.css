@@ -129,37 +129,84 @@
   padding-bottom: calc(var(--k-space-5) + var(--dock-bottom-clearance));
 }
 
+/* Sources and Memory scroll within the shell's dock clearance. */
+.route-transition:has(> .project-settings--bounded-list) {
+  min-height: 0;
+  overflow: hidden;
+}
+.project-settings--bounded-list,
+.project-settings--bounded-list .project-settings__layout {
+  overflow: hidden;
+}
+.project-settings--bounded-list .project-settings__body {
+  margin-bottom: 0;
+  padding-bottom: var(--k-space-5);
+  scroll-padding-block: var(--k-space-4);
+}
+
 /* The body is a vertical flex scroller. Without an explicit non-shrinking
    basis, every section compresses until only its header remains visible. */
-.project-settings__body > .page-section {
+.project-settings__body > .project-settings__panel {
   flex: 0 0 auto;
   width: 100%;
   max-width: 960px;
   align-self: center;
   box-sizing: border-box;
+}
+.project-settings__panel[hidden] {
+  display: none;
+}
+.project-settings__panel > .page-section {
+  width: 100%;
   border-radius: var(--k-radius-md);
   box-shadow: none;
 }
-.project-settings__section-nav {
-  margin: var(--k-space-3) var(--k-space-5) 0;
-  flex-shrink: 0;
+.project-settings__layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  gap: var(--k-space-4);
 }
+.project-settings__layout > .section-navigation {
+  flex: 0 0 190px;
+  position: static;
+  max-height: 100%;
+  margin: 0;
+  padding: var(--k-space-4) 0 var(--k-space-4) var(--k-space-5);
+  border: 0;
+}
+.project-settings__layout .section-navigation__links {
+  position: static;
+  max-height: none;
+  padding-right: 0;
+  border: 0;
+}
+.project-settings__layout .page__tab {
+  padding: var(--k-space-3);
+  font-size: var(--k-text-md);
+}
+.project-settings__layout > .project-settings__body {
+  min-height: 0;
+  max-width: none;
+}
+.project-settings__identity-path.station-path {
+  direction: ltr;
+  white-space: normal;
+}
+.project-settings__identity-path .station-path__value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+}
+
 .page-section.knowledge-section {
   padding: 0;
   border-bottom: 1px solid var(--border-primary);
 }
 .project-settings__section--hero {
-  background:
-    radial-gradient(
-      circle at top right,
-      color-mix(in srgb, var(--accent-primary) 14%, transparent),
-      transparent 30%
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--bg-secondary) 92%, var(--surface-lift) 8%),
-      var(--bg-secondary)
-    );
+  background: var(--k-panel);
 }
 .project-settings__hero-grid {
   display: block;
@@ -177,40 +224,6 @@
   padding: var(--k-space-3) var(--k-space-4);
   font-size: var(--k-text-md);
   border-radius: var(--k-radius-control);
-}
-.project-settings__path-pills {
-  margin-top: 0.9rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-}
-/* A pill never outgrows the field (#2799): its label stays on one line and
-   the path inside wraps at any character, so the whole value stays readable.
-   The radius is the control radius, not a full round — a wrapped pill is
-   several lines tall. */
-.project-settings__path-pill {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: var(--k-radius-md);
-  white-space: nowrap;
-  background: color-mix(
-    in srgb,
-    var(--bg-secondary) 86%,
-    var(--surface-lift) 14%
-  );
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-}
-.project-settings__path-pill code {
-  min-width: 0;
-  color: var(--text-primary);
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 /* #2799: PageSection's actions slot never shrinks (it holds buttons), so an
    unbreakable working directory in the identity preview took the whole row
@@ -261,28 +274,10 @@
   gap: 0.65rem;
 }
 .project-settings__identity-path {
-  margin-top: 0.3rem;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  line-height: 1.5;
-  /* One line of inline text, cut at its START: an rtl line overflows on the
-     left and puts the ellipsis there, so the leaf folder stays in view and a
-     cut path always shows "…". A path that fits starts at the left. The
-     parent and leaf are inline spans (not flex items), so the path reads and
-     copies as one string. The whole path is also the element's title. */
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  direction: rtl;
-  text-align: left;
-}
-.project-settings__identity-path--unset {
-  white-space: normal;
-  direction: ltr;
-}
-.project-settings__identity-path-leaf {
-  color: var(--text-secondary);
+  margin-top: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
 }
 .project-settings__identity-card {
   padding: var(--k-space-4);
@@ -367,30 +362,26 @@
   font-size: var(--text-base);
 }
 
-/* The three New chats choices read as one group: one width, wide enough for
-   the longest option, never wider than the row. */
-.project-settings__new-chat-select {
-  width: 22rem;
-  max-width: 100%;
-}
-
 @media (max-width: 640px) {
   .project-settings__body {
     padding: var(--k-space-3);
     padding-bottom: calc(var(--k-space-3) + var(--dock-bottom-clearance));
   }
-  /* archive#4463: the scrollbar affordance that used to
-     live here moved to the shared `.section-nav` rule in page-layout.css, so
-     a higher-specificity hide can never silently outrank it again. Only this
-     host's own inset/scroll-padding stays local. */
-  .project-settings__section-nav {
-    margin-inline: var(--k-space-3);
-    padding-bottom: 0.4rem;
-    scroll-padding-inline: 0.5rem;
-  }
 }
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+@media (max-width: 768px), (pointer: coarse) {
+  .project-settings__layout {
+    flex-direction: column;
+    gap: 0;
+  }
+  .project-settings__layout > .section-navigation {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 0 var(--k-space-3);
+  }
+  .project-settings__layout > .project-settings__body {
+    padding-top: 0;
+  }
   /* Stop the identity preview / path strings from forcing horizontal scroll */
   .project-settings__identity-preview,
   .project-settings__identity-card,
@@ -562,4 +553,302 @@
 .project-settings__icon-button {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* #5062 Project brief. */
+.project-settings__brief-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+
+.project-settings__brief-field + .project-settings__brief-field {
+  margin-top: var(--k-space-3);
+}
+
+.project-settings__brief-label {
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.project-settings__brief-textarea,
+.project-settings__memory-textarea {
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  font-family: inherit;
+  line-height: var(--k-leading-normal);
+}
+
+.project-settings__memory-textarea {
+  min-height: 6rem;
+}
+
+.project-settings__brief-hint,
+.project-settings__usage-note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.project-settings__brief-kinds {
+  display: grid;
+  gap: var(--k-space-3);
+  margin: var(--k-space-2) 0 0;
+  padding-top: var(--k-space-4);
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+
+.project-settings__brief-kinds dt {
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.project-settings__brief-kinds dd {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* #5065 Project memory. */
+.project-settings__memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-settings__memory-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+.project-settings__memory-text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+
+.project-settings__memory-title {
+  overflow-wrap: anywhere;
+}
+
+.project-settings__memory-meta {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.project-settings__memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.project-settings__memory-actions > button {
+  min-height: 44px;
+}
+
+/* #5068 Project usage. */
+.project-settings__usage--stale dl,
+.project-settings__usage--stale table {
+  opacity: 0.6;
+}
+
+.project-settings__usage-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-5);
+  margin: 0;
+}
+
+.project-settings__usage-totals dt {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.project-settings__usage-totals dd {
+  margin: 0;
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+.project-settings__usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--k-text-sm);
+}
+
+.project-settings__usage-table caption {
+  padding-bottom: var(--k-space-2);
+  font-weight: 600;
+  text-align: start;
+}
+
+.project-settings__usage-table th,
+.project-settings__usage-table td {
+  padding: var(--k-space-2);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* ── Project Dashboard ──────────────────────────────────────────── */
+
+.project-dashboard__modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--layer-dialog);
+}
+
+.project-dashboard__modal {
+  background: var(--k-bg);
+  border: 1px solid var(--k-line);
+  border-radius: 12px;
+  padding: 24px;
+  width: 90%;
+  max-width: 500px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* ── Knowledge Section ──────────────────────────────────────────── */
+
+.knowledge-section__badge {
+  font-size: var(--k-text-sm);
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--k-panel-raised);
+  color: var(--k-text-faint);
+  flex-shrink: 0;
+}
+
+.knowledge-section__scan-result {
+  margin-top: 8px;
+  font-size: var(--k-text-sm);
+  color: var(--k-positive);
+}
+
+.knowledge-section__empty {
+  font-size: var(--k-text-sm);
+  color: var(--k-text-faint);
+  margin: 0;
+}
+
+.knowledge-section__dropzone {
+  border: 2px dashed var(--k-line);
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+  font-size: var(--k-text-sm);
+  color: var(--k-text-faint);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard);
+  margin-bottom: 8px;
+}
+
+.knowledge-section__dropzone:hover {
+  border-color: var(--k-action);
+  color: var(--text-secondary);
+}
+
+.knowledge-section__dropzone--active {
+  border-color: var(--k-action);
+  background: color-mix(in srgb, var(--k-brand) 6%, transparent);
+  color: var(--k-action);
+}
+
+.knowledge-section__doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.knowledge-section__doc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--k-bg);
+  border: 1px solid var(--k-line);
+  border-radius: 5px;
+  font-size: var(--k-text-sm);
+}
+
+.knowledge-section__doc-name {
+  flex: 1;
+  color: var(--k-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.knowledge-section__doc-remove {
+  background: none;
+  border: none;
+  color: var(--k-text-faint);
+  cursor: pointer;
+  font-size: var(--k-text-lg);
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.knowledge-section__doc-remove:hover {
+  color: var(--k-negative);
+}
+
+.knowledge-section__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--k-text-sm);
+  color: var(--k-text-faint);
+  padding-top: 4px;
+}
+
+.knowledge-section__clear-btn {
+  background: none;
+  border: none;
+  color: var(--k-negative);
+  cursor: pointer;
+  font-size: var(--k-text-sm);
+  padding: 2px 6px;
+}
+
+.knowledge-section__clear-btn:hover {
+  text-decoration: underline;
+}
+
+.knowledge-section__migrate {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--k-line);
+}
+
+.knowledge-section__migrate-copy {
+  font-size: var(--k-text-sm);
+  color: var(--k-text-faint);
+  margin: 0 0 8px;
+}
+
+.knowledge-section__migrate-errors {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: var(--k-text-sm);
+  color: var(--k-negative);
 }

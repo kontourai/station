@@ -168,7 +168,44 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+/**
+ * A browser camera as the scanner sees it: the capture API, the device list a
+ * browser exposes before permission, and a stream whose frames never arrive
+ * (jsdom has no media pipeline), so the scanner stays on "Starting camera…".
+ */
+function installCamera({
+  videoInputs = 1,
+  getUserMedia = vi.fn(
+    async () => ({ getTracks: () => [] }) as unknown as MediaStream,
+  ),
+}: {
+  videoInputs?: number;
+  getUserMedia?: () => Promise<MediaStream>;
+} = {}) {
+  const enumerateDevices = vi.fn(async () =>
+    Array.from({ length: videoInputs }, () => ({
+      kind: 'videoinput',
+      deviceId: '',
+      groupId: '',
+      label: '',
+    })),
+  );
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia, enumerateDevices },
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.stubGlobal(
+    'requestAnimationFrame',
+    vi.fn(() => 1),
+  );
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  return { getUserMedia, enumerateDevices };
+}
+
 afterEach(() => {
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+  vi.unstubAllGlobals();
   setNativePairingExchangeTransport();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -206,10 +243,11 @@ describe('device pairing panels', () => {
       />,
     );
     expect(screen.getByRole('alert').textContent).toContain('peer Station');
-    expect(
-      screen.getByRole('button', { name: 'Request access' }),
-    ).toHaveProperty('disabled', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    expect(screen.getByRole('button', { name: 'Connect' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(transport).not.toHaveBeenCalled();
   });
 
@@ -288,7 +326,7 @@ describe('device pairing panels', () => {
     expect(screen.getByText(/Expires:/)).toBeTruthy();
     expect(screen.queryByLabelText('Pairing client channel')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
       'https://station.example.ts.net/.well-known/station/v1/pairing/request',
@@ -332,6 +370,7 @@ describe('device pairing panels', () => {
       expiresAt: Date.now() + 60_000,
     });
     const onReviewDismissed = vi.fn();
+    installCamera();
     render(
       <JoinDevicePairingPanel
         initialPairingPayload={payload}
@@ -424,6 +463,7 @@ describe('device pairing panels', () => {
   });
 
   test('exposes the selected pairing method to assistive technology', () => {
+    installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
     const scan = screen.getByRole('button', { name: 'Scan code' });
@@ -825,6 +865,9 @@ describe('device pairing panels', () => {
     expect(
       screen.getByText('station environment access approve request-direct'),
     ).toBeTruthy();
+    expect(
+      document.querySelector('.pairing-wait__instruction')?.textContent,
+    ).toMatch(/to connect this browser\.$/);
     // station#1711 — a custom instance's STATION_HOME/STATION_PORT/--api-base
     // sentence is a documentation concern, not a modal concern; deleted from
     // this screen entirely.
@@ -858,6 +901,93 @@ describe('device pairing panels', () => {
         credential: undefined,
         endpoint: window.location.origin,
       }),
+    );
+  });
+
+  test('the waiting instruction names the device under the name the Station accepted it as', async () => {
+    // The Station already holds `Station local UI`, so it accepts this request
+    // as `Station local UI (2)`: the name its approver is shown.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        response(
+          {
+            environmentId: 'environment-taken',
+            offerId: 'offer-taken',
+            proof: 'proof-taken',
+            requestId: 'request-taken',
+            deviceName: 'Station local UI (2)',
+            expiresAt: Date.now() + 60_000,
+          },
+          202,
+        ),
+      )
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(await screen.findByLabelText('Device name'), {
+      target: { value: 'Station local UI' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+
+    await screen.findByText('Waiting for approval on this Station…');
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toMatchObject(
+      { deviceName: 'Station local UI' },
+    );
+    const instruction = document.querySelector(
+      '.pairing-wait__instruction',
+    )?.textContent;
+    expect(instruction).toContain('“Station local UI (2)”');
+    expect(instruction).not.toContain('“Station local UI”');
+  });
+
+  test('a code request waits under the name the Station accepted it as', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        response(
+          {
+            requestId: 'request-code-taken',
+            offerId: 'offer-code-taken',
+            deviceName: 'Phone (2)',
+            scope: 'station:interactive',
+            createdAt: Date.now(),
+            expiresAt: Date.now() + 60_000,
+            source: 'pairing-code',
+            status: 'pending',
+          },
+          202,
+        ),
+      )
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(await screen.findByLabelText('Device name'), {
+      target: { value: 'Phone' },
+    });
+    fireEvent.change(screen.getByLabelText('Station server address'), {
+      target: { value: 'https://remote.example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    await waitFor(() =>
+      expect(
+        document.querySelector('.pairing-wait__instruction')?.textContent,
+      ).toContain('“Phone (2)”'),
     );
   });
 
@@ -947,6 +1077,44 @@ describe('device pairing panels', () => {
     );
     expect(document.activeElement).toBe(fallback);
     expect(execCommand).not.toHaveBeenCalled();
+  });
+
+  test('the native waiting screen asks to connect this device, not a browser', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        response(
+          {
+            environmentId: 'environment-native-wait',
+            offerId: 'offer-native-wait',
+            proof: 'proof-native-wait',
+            requestId: 'request-native-wait',
+            expiresAt: Date.now() + 60_000,
+          },
+          202,
+        ),
+      )
+      // The approval never arrives in this test: it stays on the waiting screen.
+      .mockImplementation(() => new Promise<Response>(() => {}));
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        originIsStation={false}
+        hostAppName="Station"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Station server address'), {
+      target: { value: 'https://remote.example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    await waitFor(() =>
+      expect(document.querySelector('.pairing-wait__instruction')).toBeTruthy(),
+    );
+    const instruction =
+      document.querySelector('.pairing-wait__instruction')?.textContent ?? '';
+    expect(instruction).toMatch(/to connect this device\.$/);
+    expect(instruction).not.toMatch(/browser/);
   });
 
   test('native request-access collects a host address first and targets the entered host', async () => {
@@ -1169,9 +1337,7 @@ describe('device pairing panels', () => {
         'Too many access requests',
       );
       expect(
-        screen
-          .getByRole('button', { name: 'Try again' })
-          .hasAttribute('disabled'),
+        screen.getByRole('button', { name: 'Retry' }).hasAttribute('disabled'),
       ).toBe(false);
       localStorage.removeItem(
         'station-http-development:http://100.64.0.21:3492',
@@ -1242,7 +1408,7 @@ describe('device pairing panels', () => {
     ).toBeTruthy();
     expect(document.body.textContent).not.toContain('network unavailable');
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 
   test('defaults the device name from userAgentData high-entropy values while staying editable', async () => {
@@ -2270,6 +2436,69 @@ describe('device pairing panels', () => {
     view.unmount();
   });
 
+  test('Pair again recovers an unsaved approval with a fresh request, without revoking on the computer', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+    let saves = 0;
+    let requests = 0;
+    // A real Station issues a new request id per request; reusing one would
+    // (correctly) read as the already-spent request.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        if (String(input).endsWith('/exchange')) return PAIRED_RESPONSE();
+        requests += 1;
+        return response(
+          {
+            environmentId: 'environment-direct',
+            offerId: `offer-${requests}`,
+            proof: `proof-${requests}`,
+            requestId: `request-${requests}`,
+            expiresAt: Date.now() + 300_000,
+          },
+          202,
+        );
+      });
+    const onPaired = vi.fn(() => {
+      saves += 1;
+      if (saves === 1) throw new Error('storage unavailable');
+    });
+    const { view } = renderDirectJoin(onPaired);
+    await tick(600);
+    await tick(600);
+    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/revoke (that|any) access/);
+    const requestsBefore = fetchSpy.mock.calls.filter(
+      ([input]) => !String(input).endsWith('/exchange'),
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pair again' }));
+    await tick(600);
+    await tick(600);
+
+    // A fresh request went out (the same client instance, so the Station's
+    // approval supersedes the unsaved grant) and this time it was saved.
+    expect(
+      fetchSpy.mock.calls.filter(
+        ([input]) => !String(input).endsWith('/exchange'),
+      ).length,
+    ).toBe(requestsBefore + 1);
+    const bodies = fetchSpy.mock.calls
+      .filter(([input]) => !String(input).endsWith('/exchange'))
+      .map(([, init]) => JSON.parse(String(init?.body)).clientInstanceId);
+    expect(new Set(bodies).size).toBe(1);
+    expect(onPaired).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Pairing outcome needs review')).toBeNull();
+    view.unmount();
+  });
+
   test('still fails loudly on a malformed success response', async () => {
     vi.useFakeTimers({
       toFake: [
@@ -2472,6 +2701,7 @@ describe('device pairing panels', () => {
         }),
       );
     const onPaired = vi.fn();
+    installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
@@ -2481,7 +2711,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
     expect(
       // station#3849: the shared map distinguishes the code wait from the
@@ -2528,6 +2758,7 @@ describe('device pairing panels', () => {
         }),
       );
     const onPaired = vi.fn();
+    installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
@@ -2537,7 +2768,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
     await waitFor(() => expect(onPaired).toHaveBeenCalledOnce(), {
       timeout: 2_000,
@@ -2573,7 +2804,7 @@ describe('device pairing panels', () => {
         onCancel={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     return (await screen.findByRole('alert')).textContent ?? '';
   }
 
@@ -2598,6 +2829,7 @@ describe('device pairing panels', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       response({ error: 'offer_expired' }, 410),
     );
+    installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
@@ -2607,7 +2839,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
     const message = (await screen.findByRole('alert')).textContent ?? '';
     expect(message).toContain('expired');
@@ -2622,6 +2854,7 @@ describe('device pairing panels', () => {
     // request" — a false statement about a Station that was never contacted
     // (station#3158 review).
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
@@ -2631,24 +2864,29 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'The server address is not valid.',
+      'Enter a Station address, like https://station.example.ts.net.',
     );
     // Nothing was contacted, so nothing may be claimed about a Station.
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   test('manual HTTP entry requires an explicit exception for the exact origin', async () => {
+    installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
     const address = screen.getByLabelText('Station server address');
     const hint = /Messages sent this way are not encrypted/i;
+    // Connect stays disabled until both fields are filled.
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
 
     fireEvent.change(address, { target: { value: 'http://192.168.1.9:3141' } });
     expect(await screen.findByText(hint)).toBeTruthy();
-    const request = screen.getByRole('button', { name: 'Request access' });
+    const request = screen.getByRole('button', { name: 'Connect' });
     expect(request.hasAttribute('disabled')).toBe(true);
     fireEvent.click(
       screen.getByRole('checkbox', {
@@ -2699,6 +2937,7 @@ describe('device pairing panels', () => {
         }),
       );
     const onPaired = vi.fn();
+    installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
@@ -2708,7 +2947,7 @@ describe('device pairing panels', () => {
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
     await waitFor(() => expect(onPaired).toHaveBeenCalledOnce(), {
       timeout: 2_000,
@@ -2798,7 +3037,7 @@ describe('device pairing panels', () => {
         .value,
     ).toBe('stable');
     fireEvent.change(screen.getByLabelText('Pairing client channel'), {
-      target: { value: 'beta' },
+      target: { value: 'nightly' },
     });
     expect(
       (screen.getByLabelText('Pairing QR destination') as HTMLSelectElement)
@@ -2807,14 +3046,14 @@ describe('device pairing panels', () => {
     expect(
       (screen.getByLabelText('Pairing client channel') as HTMLSelectElement)
         .value,
-    ).toBe('beta');
+    ).toBe('nightly');
     await waitFor(() =>
       expect(
         screen.getByTestId('pairing-qr').getAttribute('data-payload'),
-      ).toMatch(/^station-beta:\/\/pair\?/),
+      ).toMatch(/^station-nightly:\/\/pair\?/),
     );
     expect(
-      screen.queryByRole('link', { name: /App Store|Google Play|beta/ }),
+      screen.queryByRole('link', { name: /App Store|Google Play|nightly/ }),
     ).toBeNull();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
@@ -2822,7 +3061,7 @@ describe('device pairing panels', () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
         expect.stringMatching(
-          /^station-beta:\/\/pair\?linkVersion=1&clientChannel=beta&payload=/,
+          /^station-nightly:\/\/pair\?linkVersion=1&clientChannel=nightly&payload=/,
         ),
       ),
     );
@@ -3878,5 +4117,315 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     expect(await screen.findByLabelText('Pairing endpoint')).toBeTruthy();
     expect(created).toEqual([]);
     expect(screen.queryByTestId('pairing-qr')).toBeNull();
+  });
+});
+
+test('a pairing code connects, and an approval wait stays in place while the caller owns completion', async () => {
+  const now = Date.now();
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    response({
+      requestId: 'request-owned',
+      offerId: 'offer-owned',
+      deviceName: 'Pixel',
+      scope: 'station:interactive',
+      createdAt: now,
+      status: 'pending',
+    }),
+  );
+  const order: string[] = [];
+  const onApprovalPending = vi.fn((pending: PendingPairingExchange) => ({
+    ...pending,
+    targetConnectionId: 'saved-kontour',
+    targetConnectionLabel: 'Kontour',
+  }));
+  const onApprovalCancelled = vi.fn((pending: PendingPairingExchange) => {
+    order.push('cancelled');
+    // The owner hears first, while the stored request still exists.
+    expect(
+      loadPendingExchange(pending.endpoint, pending.requestKind)?.requestId,
+    ).toBe('request-owned');
+  });
+  const onCancel = vi.fn(() => order.push('closed'));
+  try {
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={onCancel}
+        onApprovalPending={onApprovalPending}
+        onApprovalCancelled={onApprovalCancelled}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Station server address'), {
+      target: { value: 'https://station.example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
+    // A code is the invitation; only an address-only request asks for access.
+    expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    // In place, naming the Station the caller resolved, with its countdown.
+    expect(
+      await screen.findByText(
+        'Waiting for the code to be approved on Kontour…',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Expires in [45]m \d\ds$/)).toBeTruthy();
+    expect(onApprovalPending).toHaveBeenCalledOnce();
+
+    // The caller owns the exchange: this panel never races it for the proof.
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).endsWith('/pairing/exchange'),
+      ),
+    ).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }));
+    expect(order).toEqual(['cancelled', 'closed']);
+    expect(onApprovalCancelled).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: 'request-owned',
+        targetConnectionId: 'saved-kontour',
+      }),
+    );
+    expect(
+      loadPendingExchange('https://station.example.test', 'code'),
+    ).toBeNull();
+  } finally {
+    fetchMock.mockRestore();
+    globalThis.localStorage.clear();
+  }
+});
+
+test('a pairing code needs both fields, submits on Return, and names a bad address on that field', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+  try {
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const connect = screen.getByRole('button', { name: 'Connect' });
+    expect(connect.hasAttribute('disabled')).toBe(true);
+    const address = screen.getByLabelText('Station server address');
+    // URL keyboard without autocapitalize/autocorrect on a phone.
+    expect(address.getAttribute('inputmode')).toBe('url');
+    expect(address.getAttribute('autocapitalize')).toBe('none');
+    expect(address.getAttribute('autocorrect')).toBe('off');
+    fireEvent.change(address, { target: { value: 'https://exa mple' } });
+    expect(connect.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
+    expect(connect.hasAttribute('disabled')).toBe(false);
+
+    fireEvent.submit(address.closest('form')!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/Enter a Station address/);
+    expect(address.getAttribute('aria-invalid')).toBe('true');
+    expect(address.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+describe('pairing by code without a camera', () => {
+  const secureContext = Object.getOwnPropertyDescriptor(
+    window,
+    'isSecureContext',
+  );
+  function setSecureContext(value: boolean) {
+    Object.defineProperty(window, 'isSecureContext', {
+      configurable: true,
+      value,
+    });
+  }
+  afterEach(() => {
+    if (secureContext)
+      Object.defineProperty(window, 'isSecureContext', secureContext);
+    else Reflect.deleteProperty(window, 'isSecureContext');
+  });
+
+  test('opens on code entry with no camera API on an insecure page, focus in the first empty field (the address), never mounting the scanner', () => {
+    expect(navigator.mediaDevices).toBeUndefined();
+    setSecureContext(false);
+    // A scanner that mounts for one commit and is then replaced (a visible
+    // "Starting camera…" frame) leaves its detached subtree in the removed
+    // nodes, so record those as well as the nodes still mounted.
+    const removed: Node[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) removed.push(...record.removedNodes);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
+    for (const record of observer.takeRecords())
+      removed.push(...record.removedNodes);
+    observer.disconnect();
+    expect(
+      [document.body, ...removed].some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches('video') ||
+            node.querySelector('video') !== null ||
+            /Starting camera/.test(node.textContent ?? '')),
+      ),
+    ).toBe(false);
+
+    const address = screen.getByLabelText('Station server address');
+    expect(document.activeElement).toBe(address);
+    expect(screen.getByLabelText('Pairing code')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByText(/Camera error/)).toBeNull();
+    // Say why scanning is missing, as a note rather than an error.
+    const reason = screen.getByText(
+      'Camera scanning requires HTTPS or localhost.',
+    );
+    expect(reason.closest('[role="alert"]')).toBeNull();
+    expect(reason.className).not.toContain('pairing-error');
+    expect(document.querySelector('video')).toBeNull();
+  });
+
+  test('a secure page without a camera API gets no secure-connection reason', () => {
+    expect(navigator.mediaDevices).toBeUndefined();
+    setSecureContext(true);
+    render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByLabelText('Pairing code')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByText(/Camera scanning requires/)).toBeNull();
+  });
+
+  test('focuses the first empty field: the code, when the address is already known', () => {
+    render(
+      <JoinDevicePairingPanel
+        initialManualEndpoint="https://station.example.ts.net"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Pairing code'));
+    expect(screen.queryByText(/Camera error/)).toBeNull();
+  });
+
+  test('an empty device list alone does not hide the scanner: capture is still attempted', async () => {
+    // Before a grant some engines list no camera even when one exists.
+    const { getUserMedia } = installCamera({ videoInputs: 0 });
+    render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
+
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
+    expect(
+      screen
+        .getByRole('button', { name: 'Scan code' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(document.querySelector('video')).toBeTruthy();
+  });
+
+  test('falls back to code entry, silently, when capture finds no camera (NotFoundError, as Chrome and Firefox report it)', async () => {
+    installCamera({
+      getUserMedia: vi.fn(async () => {
+        throw Object.assign(new Error('Requested device not found'), {
+          name: 'NotFoundError',
+        });
+      }),
+    });
+    render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
+
+    const address = await screen.findByLabelText('Station server address');
+    // The field renders one commit before the effect that focuses it.
+    await waitFor(() => expect(document.activeElement).toBe(address));
+    expect(screen.queryByText(/not found|Camera error/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    // The camera API exists, so no secure-connection reason is given.
+    expect(screen.queryByText(/Camera scanning requires/)).toBeNull();
+  });
+
+  // Headless Chromium reports a missing camera as NotSupportedError.
+  test('falls back to code entry when capture is unsupported (NotSupportedError, as headless Chromium reports it)', async () => {
+    installCamera({
+      getUserMedia: vi.fn(async () => {
+        throw Object.assign(new Error('Not supported'), {
+          name: 'NotSupportedError',
+        });
+      }),
+    });
+    render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
+
+    const address = await screen.findByLabelText('Station server address');
+    // The field renders one commit before the effect that focuses it.
+    await waitFor(() => expect(document.activeElement).toBe(address));
+    expect(screen.queryByText(/Not supported/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+  });
+
+  test('a code-entry panel keeps offering the scanner when the device list is empty', async () => {
+    const { enumerateDevices } = installCamera({ videoInputs: 0 });
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    // Let any device-list lookup settle before asserting nothing changed.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(enumerateDevices).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText('Station server address'),
+      ),
+    );
+  });
+
+  test('mounts the scanner when the browser has a camera', async () => {
+    const { getUserMedia } = installCamera();
+    render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Scan code' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
+    expect(document.querySelector('video')).toBeTruthy();
+    expect(screen.getByText('Starting camera…')).toBeTruthy();
+    expect(screen.queryByLabelText('Pairing code')).toBeNull();
+  });
+
+  test('a camera that exists but is refused still says so; typing the code instead focuses the first empty field', async () => {
+    installCamera({
+      getUserMedia: vi.fn(async () => {
+        throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
+      }),
+    });
+    render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
+
+    await screen.findByText(
+      'Camera permission denied. Please allow camera access.',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter the pairing code manually' }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText('Station server address'),
+      ),
+    );
+    // The camera exists, so scanning stays on offer and needs no reason.
+    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    expect(
+      screen.queryByText(/Camera scanning requires HTTPS or localhost\.$/),
+    ).toBeNull();
   });
 });

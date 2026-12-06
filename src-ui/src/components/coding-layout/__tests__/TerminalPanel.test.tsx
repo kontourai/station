@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { TerminalSessionError } from '@kontourai/station-sdk';
 import {
   act,
   cleanup,
@@ -38,7 +39,7 @@ const { executeCodingCommand, store, FakeSession } = vi.hoisted(() => {
     state = 'connecting';
     status: string | undefined;
     readOnly = false;
-    error: { code: string; message: string } | undefined;
+    error: import('@kontourai/station-sdk').TerminalSessionError | undefined;
     listeners = new Set<Listener>();
     write = vi.fn((_data: string) => this.state === 'ready');
     resize = vi.fn();
@@ -83,7 +84,10 @@ const { executeCodingCommand, store, FakeSession } = vi.hoisted(() => {
   return { executeCodingCommand: vi.fn(), store, FakeSession };
 });
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  TerminalSessionError: (
+    await original<typeof import('@kontourai/station-sdk')>()
+  ).TerminalSessionError,
   executeCodingCommand,
   authenticatedFetch: (...args: unknown[]) => restartFetch(...args),
 }));
@@ -93,9 +97,10 @@ vi.mock('../terminalSessionStore', () => ({
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost', connectionId: 'direct-1' }),
 }));
+const phone = vi.hoisted(() => ({ on: false }));
 vi.mock('../../../hooks/useIsMobile', async (original) => ({
   ...(await original<typeof import('../../../hooks/useIsMobile')>()),
-  useIsMobile: () => false,
+  useIsMobile: () => phone.on,
 }));
 
 type ViewSessionLike = {
@@ -179,6 +184,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  phone.on = false;
   cleanup();
   activeChatsStore.removeChat('chat-a');
   chatDraftsStore.clear('chat-a');
@@ -292,7 +298,7 @@ test('unowned saved history still yields a fresh shell', async () => {
   act(() =>
     FakeSession.instances[0]!.emit({
       state: 'failed',
-      error: { code: 'refused', message: 'Terminal access was refused.' },
+      error: new TerminalSessionError('refused'),
     }),
   );
   await waitFor(() => expect(store.open).toHaveBeenCalledTimes(2));
@@ -323,7 +329,7 @@ test('a dropped connection shows reconnecting and an explicit reconnect starts a
   act(() =>
     session.emit({
       state: 'failed',
-      error: { code: 'connection-lost', message: 'Terminal unavailable.' },
+      error: new TerminalSessionError('connection-lost'),
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Reconnect terminal' }));
@@ -339,10 +345,10 @@ test('a missing PTY backend swaps to the command executor with the server reason
   act(() =>
     session.emit({
       state: 'failed',
-      error: {
-        code: 'pty-unavailable',
-        message: 'node-pty could not load on this host',
-      },
+      error: new TerminalSessionError(
+        'pty-unavailable',
+        'node-pty could not load on this host',
+      ),
     }),
   );
   expect((await screen.findByRole('alert')).textContent).toContain(
@@ -351,17 +357,52 @@ test('a missing PTY backend swaps to the command executor with the server reason
   expect(screen.getByPlaceholderText('Type a command...')).toBeTruthy();
 });
 
-test('a broker route refusal is shown instead of a terminal', async () => {
+test('the command executor leaves Space to its input, follows new output and keeps history in range', async () => {
+  renderTerminal();
+  const { session } = await connectTerminal();
+  act(() =>
+    session.emit({
+      state: 'failed',
+      error: new TerminalSessionError(
+        'pty-unavailable',
+        'node-pty could not load on this host',
+      ),
+    }),
+  );
+  const input = (await screen.findByPlaceholderText(
+    'Type a command...',
+  )) as HTMLInputElement;
+  // `fireEvent` answers false when a handler cancelled the event, and a
+  // cancelled Space keydown types nothing: `git status` became `gitstatus`.
+  expect(fireEvent.keyDown(input, { key: ' ' })).toBe(true);
+
+  const scrollTo = vi.mocked(HTMLElement.prototype.scrollTo);
+  executeCodingCommand.mockResolvedValueOnce({ stdout: 'on branch main' });
+  fireEvent.change(input, { target: { value: 'git status' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(await screen.findByText('on branch main')).toBeTruthy();
+  const scrollsBeforeOutput = scrollTo.mock.calls.length;
+  executeCodingCommand.mockResolvedValueOnce({ stdout: 'second run' });
+  fireEvent.change(input, { target: { value: 'git log' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(await screen.findByText('second run')).toBeTruthy();
+  expect(scrollTo.mock.calls.length).toBeGreaterThan(scrollsBeforeOutput);
+
+  // Stepping below the newest entry stays there: one ArrowUp is the latest
+  // command again.
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  expect(input.value).toBe('git log');
+});
+
+test('a broker route refusal explains that a direct Station connection is required', async () => {
   renderTerminal();
   await waitFor(() => expect(FakeSession.instances).toHaveLength(1));
   act(() =>
     FakeSession.instances[0]!.emit({
       state: 'failed',
-      error: {
-        code: 'raw-egress-unavailable',
-        message:
-          'Terminals need a direct Station connection. Select a direct connection and try again.',
-      },
+      error: new TerminalSessionError('raw-egress-unavailable'),
     }),
   );
   expect((await screen.findByRole('alert')).textContent).toContain(
@@ -507,9 +548,7 @@ test('a refused restart says why and keeps the ended notice', async () => {
     ended: { message: 'check exited with code 3.' },
   });
   const { session } = await connectTerminal();
-  session.restart.mockRejectedValue(
-    new Error('This terminal cannot be restarted'),
-  );
+  session.restart.mockRejectedValue(new TerminalSessionError('refused'));
   act(() => session.emit({ status: 'exited' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Restart' }));
   await waitFor(() =>
@@ -518,8 +557,10 @@ test('a refused restart says why and keeps the ended notice', async () => {
         .getAllByRole('alert')
         .map((alert) => alert.textContent)
         .join(' '),
-    ).toContain('This terminal cannot be restarted'),
+    ).toContain('Terminal access was refused.'),
   );
+  expect(screen.getByText('check exited with code 3.')).toBeTruthy();
+  expect(session.restart).toHaveBeenCalledTimes(1);
 });
 
 test('a shell view passes its output through unchanged', async () => {
@@ -580,6 +621,49 @@ test('a watch-only view of an exited shell offers no restart', async () => {
     'The shell has exited.',
   );
   expect(screen.queryByRole('button', { name: 'Restart shell' })).toBeNull();
+});
+
+test('a read-only pane whose page already says how it ended shows no "shell has exited" card', async () => {
+  renderTerminal({ readOnly: true, quietEnd: true });
+  const { session } = await connectTerminal();
+  act(() => session.emit({ status: 'exited' }));
+  expect(screen.queryByText('The shell has exited.')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Restart shell' })).toBeNull();
+});
+
+// A deliberate design decision, approved by the design owner (slice 1.10): the
+// phone key bar (Esc, Tab, arrows, Ctrl-C) does nothing in a pane nobody can
+// type into, so no read-only pane shows it. That includes the Coding pane for a
+// terminal a viewer can watch but not operate, which used to show the bar
+// disabled. Both are pinned here so the change is explicit.
+test.each([
+  [
+    'the installer pane (read-only, quiet end)',
+    { readOnly: true, quietEnd: true },
+  ],
+  ['the watch-only Coding pane (read-only)', { readOnly: true }],
+])('on a phone, %s shows no key bar', async (_name, props) => {
+  phone.on = true;
+  renderTerminal(props);
+  await connectTerminal();
+  expect(latestView().touchKeys).toBe(false);
+});
+
+test('on a phone, a pane that can be typed into still shows the key bar', async () => {
+  phone.on = true;
+  renderTerminal();
+  await connectTerminal();
+  expect(latestView().touchKeys).toBe(true);
+});
+
+test('the watch-only Coding pane keeps its shell-ended strip, which only the installer pane drops', async () => {
+  renderTerminal({ readOnly: true });
+  const { session } = await connectTerminal();
+  act(() => session.emit({ status: 'exited' }));
+  expect(screen.getByRole('alert').textContent).toContain(
+    'The shell has exited.',
+  );
 });
 
 // A watch-only pane dropped its session for reads as well as writes, so Add

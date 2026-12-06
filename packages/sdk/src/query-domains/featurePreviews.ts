@@ -1,5 +1,5 @@
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import {
   type QueryConfig,
   resolveApiBase,
@@ -12,13 +12,22 @@ export interface FeaturePreview {
   description: string;
   defaultEnabled?: boolean;
   enabled: boolean;
+  /**
+   * A preview that has graduated, listed only for clients from before it did.
+   * It is not a choice, so this client does not offer it.
+   */
+  transitional?: boolean;
 }
 
 export async function fetchFeaturePreviews(
   apiBase?: string,
+  requestScope?: ApiRequestScope,
 ): Promise<FeaturePreview[]> {
   const base = await resolveApiBase(apiBase);
-  const response = await authenticatedFetch(`${base}/api/feature-previews`);
+  const response = await authenticatedFetch(
+    `${base}/api/feature-previews`,
+    requestScope ? { requestScope } : undefined,
+  );
   const result = (await response.json()) as {
     success: boolean;
     data?: FeaturePreview[];
@@ -27,7 +36,7 @@ export async function fetchFeaturePreviews(
   if (!response.ok || !result.success || !result.data) {
     throw new Error(apiErrorMessage(result, `HTTP ${response.status}`));
   }
-  return result.data;
+  return result.data.filter((preview) => preview.transitional !== true);
 }
 
 export async function updateFeaturePreview(
@@ -57,10 +66,15 @@ export async function updateFeaturePreview(
 export function useFeaturePreviewsQuery(
   apiBase?: string,
   config?: QueryConfig<FeaturePreview[]>,
+  requestScope?: ApiRequestScope,
 ) {
   return useApiQuery(
-    ['feature-previews', apiBase ?? 'default'],
-    () => fetchFeaturePreviews(apiBase),
+    [
+      'feature-previews',
+      apiBase ?? 'default',
+      ...(requestScope ? [requestScope.authorityKey] : []),
+    ],
+    () => fetchFeaturePreviews(apiBase, requestScope),
     config,
   );
 }

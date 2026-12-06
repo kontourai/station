@@ -235,7 +235,8 @@ describe('ProviderConnectionForm — Bedrock auth modes (docs/design/connections
     );
 
     expect(screen.getByText("Couldn't load AWS profiles")).toBeTruthy();
-    expect(screen.getByText('the AWS profiles route failed')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText('the AWS profiles route failed')).toBeNull();
     expect(screen.queryByText('AWS profiles will appear here')).toBeNull();
     expect(screen.queryByLabelText('Loading AWS profiles')).toBeNull();
   });
@@ -666,7 +667,7 @@ describe('ProviderConnectionForm — readiness is derived, not labelled (RT-06/R
       />,
     );
 
-    const button = screen.getByRole('button', { name: 'Test Connection' });
+    const button = screen.getByRole('button', { name: 'Test connection' });
     const disclosure = document.getElementById(
       button.getAttribute('aria-describedby') ?? '',
     );

@@ -1,0 +1,7 @@
+{
+  "revision": "a4c7de4356600c405cd3e0203f501cd9d1a75ec5",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"First-run paragraph: not found is said only when the look found the program missing; a look that could not be made says Station could not check with Try again; leaving Home during the look shows its result. Checked against install-check.ts, EngineChoice.tsx, HomeSurface.tsx and FoundEngines.tsx.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}

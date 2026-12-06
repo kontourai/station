@@ -1,57 +1,83 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
+import { chatBelongsToStation } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
 import { useAgents } from '../../contexts/AgentsContext';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { navigationStore } from '../../contexts/navigation-store';
 import { toastStore } from '../../contexts/ToastContext';
 import {
   useOpenConversation,
   useSendMessage,
 } from '../../hooks/useActiveChatSessions';
-import { dispatchNewChatIntent } from '../../lib/newChatIntent';
-import {
-  TASK_SHAPING_EVENT,
-  TASK_SHAPING_INSTRUCTION,
-  type TaskShapingRequest,
-} from '../../lib/task-shaping';
+import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
 import { resolveAgentExecution } from '../../utils/execution';
+import { StationUiError } from '../../utils/StationUiError';
+import { describeStationFailure } from '../../utils/stationFailure';
+import type { TaskShapingOperation } from './DeferredTaskShapingHost';
 
-export function TaskShapingHost() {
+export function TaskShapingController({
+  operation,
+}: {
+  operation: TaskShapingOperation | null;
+}) {
   const { apiBase } = useApiBase();
+  const authority = useHostRequestAuthorityScope();
   const agents = useAgents();
   const send = useSendMessage(apiBase);
   const openConversation = useOpenConversation(apiBase);
-  const { updateChat } = useActiveChatActions();
+  const { updateChat, removeChat } = useActiveChatActions();
   const navigation = useNavigation();
 
-  const pending = useRef(false);
-  const start = useEffectEvent(async (request: TaskShapingRequest) => {
-    if (pending.current) return;
-    if (!request.source) {
-      showChatPageOrDock(() => navigation.setDockState(true, true));
+  const started = useRef<TaskShapingOperation | null>(null);
+  const start = useEffectEvent(async (current: TaskShapingOperation) => {
+    const request = current.request;
+    const isCurrent = () =>
+      current.isCurrent() &&
+      authority?.authorityKey === current.authority.authorityKey &&
+      apiBase === current.authority.apiBase;
+    let provisional: string | undefined;
+    let provisionalDraft: ReturnType<
+      typeof activeChatsStore.captureComposerDraft
+    > = null;
+    let adopted = false;
+    let unsubscribeAdoption: (() => void) | undefined;
+    const cleanup = (key: string) => {
+      if (provisional !== key) return;
+      const state = navigationStore.getSnapshot();
+      const chat = activeChatsStore.getSnapshot()[key];
       if (
-        !dispatchNewChatIntent({
-          taskShaping: true,
-          selection: { context: request.projectSlug ?? '__global__' },
-        })
+        current.authority.isCurrent() &&
+        !adopted &&
+        provisionalDraft?.isCurrent() &&
+        state.activeChat !== key &&
+        state.activeChat !== chat?.conversationId &&
+        state.activeChat !== chat?.currentSessionId &&
+        (!chat?.conversationId ||
+          state.activeConversation !== chat.conversationId)
       )
-        toastStore.show('Open Chat, then choose New Task again.');
-      return;
-    }
-    pending.current = true;
+        removeChat(key);
+      provisional = undefined;
+    };
     try {
+      if (!isCurrent()) return;
       const source = request.source;
       if (source) {
         let entry = Object.entries(activeChatsStore.getSnapshot()).find(
           ([key, chat]) =>
-            key === source.sessionId ||
-            chat.currentSessionId === source.sessionId ||
-            (source.conversationId &&
-              chat.conversationId === source.conversationId),
+            chatBelongsToStation(chat) &&
+            (key === source.sessionId ||
+              chat.currentSessionId === source.sessionId ||
+              (source.conversationId &&
+                chat.conversationId === source.conversationId)),
         );
         if (!entry && source.conversationId && source.agentSlug) {
+          const existingChats = activeChatsStore.getSnapshot();
           const sourceAgent = agents.find(
             (agent) => agent.slug === source.agentSlug,
           );
@@ -62,22 +88,64 @@ export function TaskShapingHost() {
             request.projectSlug,
             undefined,
             sourceAgent ? resolveAgentExecution(sourceAgent) : undefined,
+            undefined,
+            false,
+            {
+              initialized: (key) => {
+                if (existingChats[key]) return;
+                provisional = key;
+                provisionalDraft = activeChatsStore.captureComposerDraft(key);
+                const rememberAdoption = () => {
+                  const state = navigationStore.getSnapshot();
+                  const chat = activeChatsStore.getSnapshot()[key];
+                  if (
+                    state.activeChat === key ||
+                    state.activeChat === chat?.conversationId ||
+                    state.activeChat === chat?.currentSessionId ||
+                    (chat?.conversationId &&
+                      state.activeConversation === chat.conversationId)
+                  )
+                    adopted = true;
+                };
+                const unsubscribe = navigationStore.subscribe(rememberAdoption);
+                const dispose = () => {
+                  rememberAdoption();
+                  cleanup(key);
+                  unsubscribe();
+                };
+                current.signal.addEventListener('abort', dispose, {
+                  once: true,
+                });
+                unsubscribeAdoption = () => {
+                  dispose();
+                  current.signal.removeEventListener('abort', dispose);
+                };
+                rememberAdoption();
+              },
+              current: isCurrent,
+              cleanup,
+            },
           );
           if (key) {
             const chat = activeChatsStore.getSnapshot()[key];
             if (chat) entry = [key, chat];
           }
         }
+        if (!isCurrent() || !current.beforeFocus()) {
+          if (provisional) cleanup(provisional);
+          return;
+        }
         if (!entry)
-          throw new Error(
+          throw new StationUiError(
             'Open this conversation in chat, then choose New Task from this.',
           );
         const [key, chat] = entry;
         const agent = chat.agentSlug;
-        if (!agent) throw new Error('The conversation has no selected Agent.');
+        if (!agent)
+          throw new StationUiError('The conversation has no selected Agent.');
+        provisional = undefined;
         navigation.setActiveChat(key);
         showChatPageOrDock(() => navigation.setDockState(true, true));
-        // An explicit promotion sends a new turn, without consuming a person's unsent draft or files.
         updateChat(key, { taskShaping: true });
         const focusedMessage = chat.messages?.find((message) =>
           source.turnId
@@ -91,8 +159,6 @@ export function TaskShapingHost() {
           (typeof focusedMessage?.content === 'string'
             ? focusedMessage.content
             : undefined);
-        const savedInput = chat.input;
-        const savedAttachments = chat.attachments;
         const sent = await send(
           key,
           agent,
@@ -100,34 +166,26 @@ export function TaskShapingHost() {
           'Shape this conversation into a Task.',
           [],
           `${TASK_SHAPING_INSTRUCTION}${excerpt ? `\nFocus on this excerpt from the conversation:\n> ${excerpt.slice(0, 2000).replaceAll('\n', '\n> ')}` : ''}`,
+          undefined,
+          { preserveComposer: true, queueOnBusy: true },
         );
-        const latest = activeChatsStore.getSnapshot()[key];
-        if (latest && !latest.input)
-          updateChat(key, {
-            input: savedInput,
-            attachments: savedAttachments,
-          });
+        if (!isCurrent()) return;
         if (sent === false)
-          throw new Error(
+          throw new StationUiError(
             'The shaping message could not be sent. Inspect the chat for its delivery status.',
           );
       }
     } catch (error) {
-      toastStore.show(
-        error instanceof Error
-          ? error.message
-          : 'The shaping message could not be sent. Try again.',
-      );
+      if (isCurrent()) toastStore.show(describeStationFailure(error).body);
     } finally {
-      pending.current = false;
+      unsubscribeAdoption?.();
+      current.finish();
     }
   });
   useEffect(() => {
-    const open = (event: Event) => {
-      void start((event as CustomEvent<TaskShapingRequest>).detail);
-    };
-    window.addEventListener(TASK_SHAPING_EVENT, open);
-    return () => window.removeEventListener(TASK_SHAPING_EVENT, open);
-  }, []);
+    if (!operation || started.current === operation) return;
+    started.current = operation;
+    void start(operation);
+  }, [operation]);
   return null;
 }

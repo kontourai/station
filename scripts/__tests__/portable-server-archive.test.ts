@@ -126,6 +126,22 @@ describe('private desktop Node staging', () => {
         'utf8',
       ),
     ).toBe('Node fixture license');
+    if (process.platform === 'win32') {
+      const directory = join(root, 'output/dist-server/third-party/windows');
+      const helper = join(directory, 'station-windows-owned-guard.exe');
+      expect(
+        readFileSync(
+          join(directory, 'station-windows-owned-guard.exe.sha256'),
+          'utf8',
+        ).trim(),
+      ).toBe(sha256(readFileSync(helper)));
+      expect(
+        execFileSync(helper, ['--identity', String(process.pid)], {
+          encoding: 'utf8',
+          windowsHide: true,
+        }).trim(),
+      ).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+    }
   });
 });
 
@@ -304,14 +320,14 @@ describe('buildPortableServerArchive target', () => {
         outputDir,
         platform: process.platform,
         arch: process.arch,
-        tag: 'v0.1.11-preview.3',
+        tag: 'v0.1.11-rc.3',
         sha: '0'.repeat(40),
         createdAt: '2026-01-01T00:00:00.000Z',
         nodeDistribution: undefined,
         expectedRing: 'nightly',
       }),
     ).rejects.toThrow(
-      'v0.1.11-preview.3 is a preview release, not the requested nightly ring',
+      'v0.1.11-rc.3 is a stable release, not the requested nightly ring',
     );
     expect(existsSync(outputDir)).toBe(false);
   });

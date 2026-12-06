@@ -1,11 +1,12 @@
 import type { TaskWriteBackEntry } from '@kontourai/station-contracts/task-write-back';
 import { useTaskWriteBackQuery } from '@kontourai/station-sdk';
-import { Badge } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { formatDateTime } from '../../utils/relativeTime';
 import './TaskWriteBackSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 const stateLabels = {
   pending: { label: 'Pending', tone: 'active' },
@@ -15,11 +16,6 @@ const stateLabels = {
 
 function attemptAnchor(ordinal: number) {
   return `task-write-back-attempt-${ordinal}`;
-}
-
-function formatTime(value: string) {
-  const time = new Date(value);
-  return Number.isNaN(time.getTime()) ? value : time.toLocaleString();
 }
 
 function WriteBackEntries({
@@ -41,9 +37,9 @@ function WriteBackEntries({
           <li key={entry.id} id={attemptAnchor(entry.ordinal)}>
             <div className="task-write-back__entry-heading">
               <strong>Attempt {entry.ordinal}</strong>
-              <Badge value={state.label} tone={state.tone} />
+              <StatusChip tone={state.tone}>{state.label}</StatusChip>
               <time dateTime={entry.attemptedAt}>
-                {formatTime(entry.attemptedAt)}
+                {formatDateTime(entry.attemptedAt, entry.attemptedAt)}
               </time>
             </div>
             <p>

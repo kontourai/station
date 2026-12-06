@@ -1,0 +1,17 @@
+{
+  "revision": "20c73da0f5085eb579005b02acacf8477620d758",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"The list row is back to main's wiring (the aria-hidden badge and subtitle were reverted): nothing visible changes and the description is the same. The citing pages describe what rows draw, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"The list row is back to main's wiring (the aria-hidden badge and subtitle were reverted): nothing visible changes and the description is the same. The citing pages describe what rows draw, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The list row is back to main's wiring (the aria-hidden badge and subtitle were reverted): nothing visible changes and the description is the same. The citing pages describe what rows draw, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The list row is back to main's wiring (the aria-hidden badge and subtitle were reverted): nothing visible changes and the description is the same. The citing pages describe what rows draw, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The list row is back to main's wiring (the aria-hidden badge and subtitle were reverted): nothing visible changes and the description is the same. The citing pages describe what rows draw, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The list row is back to main's wiring (the aria-hidden badge and subtitle were reverted): nothing visible changes and the description is the same. The citing pages describe what rows draw, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "39d8782511f1983f1e4c0bcf57bfc5a3e63e62d8",
+
+  "notes": [
+    {"path":"docs/design/conduit-runtime-integration.md","note":"The conformance JSON changed only station-strands hostVersion (1.24.0 -> 1.26.0); this design doc makes no claim about the Strands host version, so its claims stand.","inputs":["docs/design/conduit-runtime-integration.md","docs/conformance/station-runtime-conformance.json"]}
+  ]
+}

@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { copyToClipboard } from '../../lib/clipboard';
 import { prepareRequesterConsentReview } from '../../platform/native/requesterConsent';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 
@@ -101,9 +102,7 @@ export function AnalyticsSourceSetup({
       if (result.message) setMessage(result.message);
       return result;
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : 'Source setup failed',
-      );
+      setMessage(describeStationFailure(error).body);
       return undefined;
     }
   }
@@ -136,9 +135,7 @@ export function AnalyticsSourceSetup({
         setMessage(`Requester review: ${status}.`);
     } catch (error) {
       windowRef.close();
-      setMessage(
-        error instanceof Error ? error.message : 'Requester review unavailable',
-      );
+      setMessage(describeStationFailure(error).body);
     }
   }
   const sourceDecision =
@@ -315,11 +312,7 @@ export function AnalyticsSourceSetup({
                   proof: parseAnalyticsTransfer(proofInput),
                 });
               } catch (error) {
-                setMessage(
-                  error instanceof Error
-                    ? error.message
-                    : 'Invalid receiving proof',
-                );
+                setMessage(describeStationFailure(error).body);
               }
             }}
           >
@@ -333,7 +326,8 @@ export function AnalyticsSourceSetup({
           ) : null}
           {sourceStatus.error ? (
             <p role="alert">
-              Review status could not be checked. No approval is inferred.
+              Couldn't check review status. Treat this source as not approved
+              until it's checked.
             </p>
           ) : null}
           <label>
@@ -359,7 +353,7 @@ export function AnalyticsSourceSetup({
               Create encrypted connection
             </Button>
             <Button
-              variant="danger-outline"
+              variant="danger"
               disabled={!approvalId}
               onClick={() => void run({ kind: 'revoke-source', approvalId })}
             >
@@ -423,11 +417,7 @@ export function AnalyticsSourceSetup({
                   setRecipientId(result.recipient.candidate.claims.recipientId);
                 }
               } catch (error) {
-                setMessage(
-                  error instanceof Error
-                    ? error.message
-                    : 'Invalid source offer',
-                );
+                setMessage(describeStationFailure(error).body);
               }
             }}
           >
@@ -491,11 +481,7 @@ export function AnalyticsSourceSetup({
                   setRecipientId(result.recipient.candidate.claims.recipientId);
                 }
               } catch (error) {
-                setMessage(
-                  error instanceof Error
-                    ? error.message
-                    : 'Invalid encrypted connection',
-                );
+                setMessage(describeStationFailure(error).body);
               }
             }}
           >
@@ -566,13 +552,14 @@ export function AnalyticsSourceSetup({
             <p role="status">
               Address review: {addressDecision}.{' '}
               {addressDecision === 'approved'
-                ? 'Request private storage preparation, then ask the operator to review it before the first sync.'
+                ? 'Request private storage preparation, then ask the Station operator to review it before the first sync.'
                 : ''}
             </p>
           ) : null}
           {addressStatus.error ? (
             <p role="alert">
-              Address review status could not be checked. Access is not assumed.
+              Couldn't check address review status. Treat this address as not
+              approved until it's checked.
             </p>
           ) : null}
         </>

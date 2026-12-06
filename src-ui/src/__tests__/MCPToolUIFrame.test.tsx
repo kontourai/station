@@ -1175,9 +1175,7 @@ describe('MCPToolUIFrame', () => {
     renderFrame({ ref: 'github/create_issue' });
 
     expect(await screen.findByText('MCP UI failed to load')).toBeTruthy();
-    expect(
-      screen.getByText('Request failed: Internal Server Error'),
-    ).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
   });
 
   test('shows error when the resolver envelope reports failure', async () => {
@@ -1186,16 +1184,16 @@ describe('MCPToolUIFrame', () => {
     renderFrame({ ref: 'github/create_issue' });
 
     expect(await screen.findByText('MCP UI failed to load')).toBeTruthy();
-    expect(screen.getByText('resolver failed')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
   });
 
-  test('station#2236: a non-string envelope error renders what the server computed, not [object Object]', async () => {
+  test('station#2236: a non-string envelope error renders safe recovery without serializing diagnostics', async () => {
     mockResolver({ success: false, error: { code: 'missing_server' } });
 
     renderFrame({ ref: 'github/create_issue' });
 
     expect(await screen.findByText('MCP UI failed to load')).toBeTruthy();
-    expect(screen.getByText('{"code":"missing_server"}')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
   });
 
   test('renders a sandboxed iframe with a deny-all CSP when mcpUiHost is enabled', async () => {
@@ -2143,7 +2141,9 @@ describe('MCPToolUIFrame', () => {
               theme: 'dark',
               styles: expect.objectContaining({
                 variables: expect.objectContaining({
-                  '--color-background-primary': 'rgb(8,16,24)',
+                  '--color-background-primary': expect.stringMatching(
+                    /^rgb\(8,\s*16,\s*24\)$/,
+                  ),
                 }),
               }),
             }),
@@ -2173,7 +2173,7 @@ describe('MCPToolUIFrame', () => {
       getComputedStyle(document.documentElement)
         .getPropertyValue('--bg-primary')
         .trim(),
-    ).toBe('rgb(255,252,241)');
+    ).toMatch(/^rgb\(255,\s*252,\s*241\)$/);
     await waitFor(() =>
       expect(postMessage).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -2182,7 +2182,9 @@ describe('MCPToolUIFrame', () => {
             theme: 'light',
             styles: expect.objectContaining({
               variables: expect.objectContaining({
-                '--color-background-primary': 'rgb(255,252,241)',
+                '--color-background-primary': expect.stringMatching(
+                  /^rgb\(255,\s*252,\s*241\)$/,
+                ),
               }),
             }),
           }),
@@ -2227,7 +2229,9 @@ describe('MCPToolUIFrame', () => {
           params: expect.objectContaining({
             styles: expect.objectContaining({
               variables: expect.objectContaining({
-                '--color-background-primary': 'rgb(239,241,245)',
+                '--color-background-primary': expect.stringMatching(
+                  /^rgb\(239,\s*241,\s*245\)$/,
+                ),
               }),
             }),
           }),

@@ -1,0 +1,27 @@
+{
+  "revision": "91e839356a23142ab414978810750d4f0214064f",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the changed paragraph against useProviderCheck.ts, provider-check-words.ts, AddProviderPage.tsx, ProviderSettingsView.tsx and ProviderDetail.tsx: a lost save reply now always says Station could not confirm whether the provider was added with an Open Providers button, a re-read only chooses between that and the found-row sentence with a link, no found row is checked or shown as verified, a marked refusal stays final, a delete after any other failure is read by id (404 deleted, 200 still there, else could not confirm with a Refresh button), and no failure text is quoted except a marked refusal's scrubbed short reason. The removed row-matching sentences are gone. Nothing else on the page changed.","inputs":["docs/guides/connections.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md; the changed paragraph covers how a lost provider save and a failed delete are worded, which this page does not describe. No claim changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Cites ProviderSettingsView.tsx; walkthrough steps and screens are unchanged. Only how a delete of unknown outcome is settled and worded changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Cites ProviderSettingsView; smoke admission, matching and durable results are unchanged. Only how a failed delete is settled and worded changed.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the capture against ProviderSettingsView.tsx: the change reads the provider by its id before saying a delete failed; the capture shows no failed delete, so no layout, control or state in it changed.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the capture against ProviderSettingsView.tsx: the change reads the provider by its id before saying a delete failed; the tour shows no failed delete, so nothing it shows changed.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Re-read the two changed sentences against workspaceConnections.ts: useConnectionQuery now rejects with a StationHttpError that keeps the status (envelopeError), and the delete paragraph says to read the provider by id before saying anything. Both match the code and model-connection-read-by-id.test.tsx.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Re-read the delete paragraph against the delete and get-by-id routes in connections.ts and workspaceConnections.ts: a marked 4xx means that request removed nothing and does not say the id exists, a 500 delete_outcome_unknown is settled by GET by id (404 gone, 200 there), and a partial inventory is not proof. Matches the routes and the SDK.","inputs":["docs/reference/api.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites sdk.md only as a link target in its routing table; the changed sentences concern useConnectionQuery's error and delete settling, which this page does not describe. No claim changed.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Cites sdk.md as the public reference. The page's rules (stable exports, document public behavior in the SDK reference, consumer tests, cancellation tests) are unchanged; the new sdk.md sentences are the documentation it asks for.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Cites workspaceConnections.ts for connection reads; the pattern about packages/connect and saved connections is unchanged. The query now throws a status-carrying error; no claim in the pattern depends on it.","inputs":["docs/patterns/frontend.md","packages/sdk/src/query-domains/workspaceConnections.ts"]}
+  ]
+}

@@ -1,0 +1,17 @@
+/*
+ * A docked side panel's content starts past its resize strip. The strip is
+ * `.chat-dock__resize-handle--horizontal` (index.css, 6px wide, on the panel's
+ * inner edge: the left edge of a right panel, the right edge of a left one) and
+ * is a touch target of its own, so a tab or row at the panel's edge was a second
+ * target under it. `DockShell` renders the strip only for a side panel that is
+ * not maximized, which is exactly when the gutter is wanted.
+ */
+.chat-dock:has(
+  > .chat-dock__resize-handle--horizontal:not(.chat-dock__resize-handle--left)
+) {
+  padding-left: calc(var(--k-space-1) * 3 / 2);
+}
+
+.chat-dock:has(> .chat-dock__resize-handle--left) {
+  padding-right: calc(var(--k-space-1) * 3 / 2);
+}

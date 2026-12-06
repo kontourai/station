@@ -4,13 +4,24 @@
  * native engine setup and not-connected page beside it). The `acp-add-dialog`
  * class names are the setup's content blocks, kept from when it was a dialog.
  */
+/* A step sits on the page, not in a card: its parts stack at the page's own
+   rhythm, and its actions read primary first, left-aligned. */
+.engine-setup,
+.engine-setup__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  min-width: 0;
+}
+.engine-setup:focus {
+  outline: none;
+}
 .engine-setup__actions {
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .engine-setup__notice {
   margin: 0;
-  padding: 0 var(--space-12);
 }
 
 .acp-add-dialog__form,
@@ -43,17 +54,6 @@
   background: var(--bg-primary);
   color: var(--text-primary);
   font: inherit;
-}
-
-.acp-add-dialog__advanced {
-  padding-top: 0.25rem;
-}
-
-.acp-add-dialog__advanced > summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--accent-primary);
-  font-size: var(--k-text-sm);
 }
 
 .acp-add-dialog__result {
@@ -135,4 +135,26 @@
 .acp-add-dialog__result-reason {
   overflow-wrap: anywhere;
   color: var(--text-primary);
+}
+
+/*
+ * The engine's setup sits on the page, not in a card: the focus ring shows only
+ * for keyboard focus, and its confirm block carries no box of its own.
+ */
+.engine-setup:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+.engine-setup .acp-add-dialog__confirm {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Station tools as a page section: its controls stack under the heading. */
+.engine-station-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-3);
 }

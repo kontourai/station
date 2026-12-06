@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Checked: ui-crud-smoke still creates a project through New Project, now via Create project; the table row is unchanged.","inputs":["docs/testing/browser-smoke.md","tests/ui-crud-smoke.spec.ts"]}
+  ]
+}

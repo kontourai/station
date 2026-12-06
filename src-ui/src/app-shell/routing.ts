@@ -1,11 +1,15 @@
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
-import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
 import type { DeveloperTab, NavigationView } from '../types';
 import {
+  COMPUTERS_PATH,
   CONNECTION_SECTIONS,
   canonicalConnectionPath,
 } from '../views/connections-hub/connection-sections';
+import {
+  parseStationPath,
+  stationSectionPath,
+} from '../views/station/station-sections';
 import { boardPath, parseBoardPath } from './board-route';
 import { APP_DESTINATION_REGISTRY } from './destination-registry';
 
@@ -58,21 +62,25 @@ export function getLegacyPathRedirect(path: string): string | null {
     return preserveSearch(canonicalConnection);
   }
 
-  // Connections are path-addressed (`/connections/engines`), but the Agent
-  // editor previously linked to the older query spelling. Keep that link
-  // routable while canonicalizing it before the root Connections resolver can
-  // choose a different section. This also preserves any shell-scoped query
-  // state the caller supplied alongside the legacy section selector.
-  if (pathname === '/connections') {
+  // Connections is no longer a destination: its parts are Customize items.
+  // The bare address lands on Customize, and the older `?section=` spelling
+  // the Agent editor once linked lands on the matching item. Any other query
+  // state the caller supplied is kept.
+  if (pathname === '/connections' || pathname === '/connections/') {
     const params = new URLSearchParams(search);
+    const sectionId = params.get('section');
     const section = CONNECTION_SECTIONS.find(
-      (candidate) => candidate.id === params.get('section'),
+      (candidate) =>
+        candidate.id === sectionId ||
+        (sectionId === 'models' && candidate.id === 'providers'),
     );
-    if (section) {
-      params.delete('section');
-      const canonicalSearch = params.toString();
-      return `${section.path}${canonicalSearch ? `?${canonicalSearch}` : ''}`;
-    }
+    params.delete('section');
+    const canonicalSearch = params.toString();
+    const target =
+      sectionId === 'computers'
+        ? COMPUTERS_PATH
+        : (section?.path ?? '/customize');
+    return `${target}${canonicalSearch ? `?${canonicalSearch}` : ''}`;
   }
 
   const redirectPrefix = (
@@ -83,7 +91,10 @@ export function getLegacyPathRedirect(path: string): string | null {
     if (pathname !== legacyPrefix && !pathname.startsWith(`${legacyPrefix}/`)) {
       return null;
     }
-    const suffix = pathname.slice(legacyPrefix.length);
+    // A bare trailing slash is dropped here, so the canonical address needs
+    // no second redirect.
+    const rawSuffix = pathname.slice(legacyPrefix.length);
+    const suffix = rawSuffix === '/' ? '' : rawSuffix;
     const params = new URLSearchParams(canonicalSearch);
     for (const [key, value] of new URLSearchParams(search)) {
       params.append(key, value);
@@ -92,6 +103,25 @@ export function getLegacyPathRedirect(path: string): string | null {
     return `${canonicalPrefix}${suffix}${mergedSearch ? `?${mergedSearch}` : ''}`;
   };
 
+  // Registry is not a place. Each catalogue page that remains (skills, tool
+  // servers, layouts, kits) keeps its address; the agent catalogue is gone,
+  // so its address lands on Agents; the root, the Plugins tab and anything
+  // else under /registry are Apps › Discover. Each lands in one step.
+  if (pathname === '/registry' || pathname.startsWith('/registry/')) {
+    const segment = pathname.split('/')[2] ?? '';
+    if (!isCataloguePageTab(segment))
+      return preserveSearch(
+        segment === 'agents' ? '/agents' : '/apps/discover',
+      );
+  }
+  if (
+    pathname === '/apps/' ||
+    pathname === '/apps/discover/' ||
+    pathname === '/apps/library/' ||
+    pathname === '/customize/'
+  ) {
+    return preserveSearch(pathname.slice(0, -1));
+  }
   if (pathname === '/developer/config') {
     // #2182 dissolved the `station-config` section this used to name, and a
     // redirect cannot choose one of the six sections its rows went to. It
@@ -114,14 +144,14 @@ export function getLegacyPathRedirect(path: string): string | null {
     return `/settings?${canonicalParams.toString()}`;
   }
   if (pathname === '/developer/storage') {
-    return preserveSearch('/connections/knowledge');
+    return preserveSearch('/customize/knowledge');
   }
   if (pathname === '/developer/mcp') {
-    return preserveSearch('/connections/tools');
+    return preserveSearch('/customize/tools');
   }
   if (pathname.startsWith('/developer/mcp/')) {
     return preserveSearch(
-      `/connections/tools/${pathname.slice('/developer/mcp/'.length)}`,
+      `/customize/tools/${pathname.slice('/developer/mcp/'.length)}`,
     );
   }
   const legacyAgentPath = pathname.match(
@@ -137,12 +167,15 @@ export function getLegacyPathRedirect(path: string): string | null {
     ['/prompts', '/guidance', 'tab=skills'],
     ['/playbooks', '/guidance', 'tab=skills'],
     ['/skills', '/guidance', 'tab=skills'],
-    ['/integrations', '/connections/tools'],
+    ['/integrations', '/customize/tools'],
     ['/manage/agents', '/agents'],
     ['/manage/prompts', '/guidance', 'tab=skills'],
-    ['/manage/plugins', '/plugins'],
-    ['/manage/integrations', '/connections/tools'],
-    ['/manage/providers', '/connections/models'],
+    ['/manage/plugins', '/apps/library'],
+    // Plugins and the Registry's Plugins catalogue are Apps' Library and
+    // Discover; an installed plugin's link keeps its name.
+    ['/plugins', '/apps/library'],
+    ['/manage/integrations', '/customize/tools'],
+    ['/manage/providers', '/customize/providers'],
   ] as const;
   for (const [
     legacyPrefix,
@@ -157,44 +190,38 @@ export function getLegacyPathRedirect(path: string): string | null {
     if (redirect) return redirect;
   }
 
-  // #928: Activity has no standalone placement any more — it is a region
-  // surface, revealed by the shell rather than rendered by a route. The URL
-  // still has to work (`docs/design/pane-or-shell.md`: converting a surface
-  // must not break a URL), so both retired spellings land on the surface's
-  // canonical deep link instead of 404ing. `/sessions` was already a
-  // permanent redirect boundary for persisted notifications and old Discord
-  // messages (archive#3280); it now points one hop further rather than at a
-  // route that no longer resolves.
-  //
-  // The target is MINTED by the contracts builder that every producer uses
-  // (`activityDeepLink`, also the source of a notification's `openHref`, the
-  // web-push click target and Discord's completion line), so the redirect
-  // cannot drift from the shape those links already carry — including its
-  // rule that `focus` without a session means nothing and is dropped.
-  //
-  // Only `session` and `focus` survive: those are the whole payload the
-  // retired route ever read, and the canonical deep link has no place to put
-  // anything else. This narrows what a stored link can carry through, and
-  // the narrowing is unobserved rather than free: no producer has ever put
-  // another param on these two paths (`dock`/`chat` are minted only on
-  // `/projects/<slug>` and `/`, and the service worker appends nothing), so
-  // there is no live link this drops anything from. `dock` in particular
-  // WOULD survive a plain navigation — it is shell-scoped
-  // (`SHELL_SCOPED_QUERY_PARAMS`) and deliberately outlives a route change —
-  // so if a producer ever starts minting it here, this is the line to widen.
-  //
-  // Trailing slash for the same reason `/tasks/` and `/review/` carry one:
-  // an exact-lookup table 404s the copy-mangled spelling otherwise.
-  if (RETIRED_ACTIVITY_PATHS.has(pathname)) {
-    const params = new URLSearchParams(search);
-    const sessionId = params.get('session')?.trim();
-    if (!sessionId) return activityDeepLink();
-    return activityDeepLink({
-      sessionId,
-      ...(params.get('focus') === 'evidence'
-        ? { focus: 'evidence' as const }
-        : {}),
-    });
+  // Preserve notification/read and dock state when translating old links.
+  const legacyParams = new URLSearchParams(search);
+  if (
+    legacyParams.get('surface') === 'activity' ||
+    RETIRED_ACTIVITY_PATHS.has(pathname)
+  ) {
+    const session = legacyParams.get('session')?.trim() || null;
+    const translated: [string, string][] = session
+      ? [
+          ['surface', 'chat'],
+          ['session', session],
+        ]
+      : [];
+    if (session && legacyParams.get('focus') === 'evidence')
+      translated.push(['focus', 'evidence']);
+    // Message anchors keep a copied link's exact-message jump.
+    const kept = session
+      ? ['messageSession', 'messageDirection', 'messageRequest']
+      : [];
+    for (const key of [...kept, 'openedNotification', 'dock', 'chat']) {
+      const value = legacyParams.get(key);
+      if (value !== null) translated.push([key, value]);
+    }
+    const targetPath = !session
+      ? '/notifications'
+      : RETIRED_ACTIVITY_PATHS.has(pathname)
+        ? '/'
+        : pathname;
+    const query = translated
+      .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+      .join('&');
+    return `${targetPath}${query ? `?${query}` : ''}`;
   }
 
   // #2065: the global `/review-queue` is retired — Review is a layout kind a
@@ -228,7 +255,7 @@ export function getLegacyPathRedirect(path: string): string | null {
     // carry `/schedule?job=`) lands on the same page with its selection.
     '/schedule': '/automations',
     '/manage': '/agents',
-    '/tools': '/connections/tools',
+    '/tools': '/customize/tools',
     // #765 D2: there is no task-collection view — a Task is only ever opened
     // by id (`/tasks/:id`), and task lists live inside their project surfaces
     // and on Home. Redirecting the bare path (both spellings, like the
@@ -246,6 +273,23 @@ export function getLegacyPathRedirect(path: string): string | null {
     '/review': '/notifications',
     '/review/': '/notifications',
   };
+  // Each automation has its own page. A stored link to the list that names
+  // an automation (`?job=`) lands on that page in one step. A link that
+  // names only a run is placed by the list, which knows whether the
+  // automation it belongs to still exists.
+  if (
+    pathname === '/automations' ||
+    pathname === '/schedule' ||
+    pathname === '/sys/schedule'
+  ) {
+    const params = new URLSearchParams(search);
+    const job = params.get('job')?.trim();
+    if (job) {
+      params.delete('job');
+      const rest = params.toString();
+      return `/automations/${encodeURIComponent(job)}${rest ? `?${rest}` : ''}`;
+    }
+  }
   const exactRedirect = exactRedirects[pathname];
   if (exactRedirect) return preserveSearch(exactRedirect);
   return null;
@@ -263,34 +307,22 @@ export function decodeUrlSelection(
   }
 }
 
-const REGISTRY_TABS = [
-  'agents',
+/**
+ * The catalogues that are still pages of their own. Agents and Plugins are
+ * not: their addresses redirect, and a registry view naming neither these
+ * nor any tab renders no catalogue.
+ */
+const CATALOGUE_PAGE_TABS = [
   'skills',
   'integrations',
-  'plugins',
   'layouts',
   'kits',
 ] as const satisfies readonly RegistryCatalogTab[];
 
-// Compile-time exhaustiveness check: if `RegistryCatalogTab` (from the SDK)
-// ever gains a member not listed in `REGISTRY_TABS` above, this resolves to
-// a descriptive tuple type instead of `true`, and the `satisfies` assignment
-// below fails to typecheck — turning a silently-missing `/registry/:tab`
-// deep-link into a build break instead. `satisfies readonly
-// RegistryCatalogTab[]` above only checks the reverse direction (every
-// listed value is a valid tab); this checks the other direction (every
-// valid tab is listed).
-type RegistryTabsExhaustive =
-  RegistryCatalogTab extends (typeof REGISTRY_TABS)[number]
-    ? true
-    : [
-        'REGISTRY_TABS is missing a RegistryCatalogTab member:',
-        Exclude<RegistryCatalogTab, (typeof REGISTRY_TABS)[number]>,
-      ];
-true satisfies RegistryTabsExhaustive;
-
-function isRegistryCatalogTab(value: string): value is RegistryCatalogTab {
-  return (REGISTRY_TABS as readonly string[]).includes(value);
+export function isCataloguePageTab(
+  value: string | undefined,
+): value is (typeof CATALOGUE_PAGE_TABS)[number] {
+  return (CATALOGUE_PAGE_TABS as readonly string[]).includes(value ?? '');
 }
 
 export function resolveViewFromPath(
@@ -338,69 +370,87 @@ export function resolveViewFromPath(
       ...(selectedId ? { selectedId } : {}),
     };
   }
-  if (path.startsWith('/registry/')) {
-    const tabSegment = path.startsWith('/registry/')
-      ? path.split('/')[2]
-      : undefined;
-    if (tabSegment && isRegistryCatalogTab(tabSegment)) {
+  if (path === '/registry' || path.startsWith('/registry/')) {
+    // Only a catalogue page resolves to one; any other address resolves to
+    // where its redirect lands, so no registry view without a page exists.
+    const tabSegment = path.split('/')[2];
+    if (isCataloguePageTab(tabSegment))
       return { type: 'registry', tab: tabSegment };
-    }
-    return { type: 'registry' };
+    return tabSegment === 'agents'
+      ? { type: 'agents' }
+      : { type: 'apps', tab: 'discover' };
   }
-  if (path.startsWith('/plugins/')) {
-    return { type: 'plugins' };
+  if (path === '/apps/discover') return { type: 'apps', tab: 'discover' };
+  if (path === '/apps/library' || path.startsWith('/apps/library/')) {
+    return { type: 'apps', tab: 'library' };
   }
-  if (path === '/connections/models') {
+  if (path === '/customize') {
+    return { type: 'customize' };
+  }
+  if (path === '/customize/providers') {
     return { type: 'connections-models' };
   }
-  if (path.startsWith('/connections/models/')) {
+  if (path.startsWith('/customize/providers/signed-in/')) {
+    const id = decodeUrlSelection(path.split('/')[4]);
+    if (id) return { type: 'connections-subscription', id };
+  }
+  if (path.startsWith('/customize/providers/')) {
     const id = path.split('/')[3];
     if (id) {
       return { type: 'connections-model-edit', id };
     }
   }
   // `new/<providerId>` is the command-backed provider setup, not an engine
-  // id: it must be matched before the generic `/connections/engines/:id`
+  // id: it must be matched before the generic `/customize/engines/:id`
   // rule below, which would otherwise read the literal `new` as the id and
   // drop the provider. Legacy `/connections/acp/new/<id>` canonicalises here
   // (CONNECTION_SECTIONS drives that redirect), so this is where it lands.
-  if (path.startsWith('/connections/engines/new/')) {
+  if (path.startsWith('/customize/engines/new/')) {
     const providerId = decodeURIComponent(
-      path.slice('/connections/engines/new/'.length),
+      path.slice('/customize/engines/new/'.length),
     );
     if (providerId) return { type: 'connections-engine-new', providerId };
   }
-  if (path.startsWith('/connections/engines/')) {
-    const id = path.split('/')[3];
-    if (id) {
-      return { type: 'connections-engine-edit', id };
+  if (path.startsWith('/customize/engines/')) {
+    // One segment after the list is an engine's page. A further segment is
+    // not a page: the engine page has no tabs, and the addresses that named
+    // them used to fall back to it silently.
+    const [rawId, ...extra] = path
+      .slice('/customize/engines/'.length)
+      .replace(/\/$/, '')
+      .split('/');
+    if (rawId) {
+      if (extra.length > 0) return { type: 'not-found', path };
+      try {
+        return {
+          type: 'connections-engine-edit',
+          id: decodeURIComponent(rawId),
+        };
+      } catch {
+        return { type: 'not-found', path };
+      }
     }
   }
-  if (path === '/connections/engines') {
+  if (path === '/customize/engines') {
     return { type: 'connections-engines' };
   }
-  // #592 slice 2: `connections-acp` (the plain, id-less route) retired — it
-  // was never reachable through normal navigation. `/connections/acp` and
-  // `/connections/acp/new/<id>` both canonicalise to their `/connections/
-  // engines/...` spelling via `CONNECTION_SECTIONS`' legacy paths
-  // (`getLegacyPathRedirect`, called before this function on every real
-  // navigation), and the `/connections/engines/new/` branch above is where
-  // the `new/<id>` form already "lands" once redirected — see its comment.
-  if (path === '/connections/tools') {
+  if (path === '/customize/tools') {
     return { type: 'connections-tools' };
   }
-  if (path.startsWith('/connections/tools/')) {
+  if (path.startsWith('/customize/tools/')) {
     const id = path.split('/')[3];
     if (id) {
       return { type: 'connections-tool-edit', id };
     }
   }
-  if (path === '/connections/knowledge') {
+  if (path === '/customize/knowledge') {
     return { type: 'connections-knowledge' };
   }
-  if (path === '/connections/computers') {
+  if (path === COMPUTERS_PATH) {
     return { type: 'connections-computers' };
   }
+  const stationSection = parseStationPath(path);
+  if (stationSection) return { type: 'station', section: stationSection };
   if (path.startsWith('/developer/')) {
     const segments = path.slice('/developer/'.length).split('/');
     const [tab] = segments;
@@ -438,6 +488,18 @@ export function resolveViewFromPath(
       return projectId && id
         ? { type: 'board', reference: { kind: 'task', projectId, id } }
         : { type: 'not-found', path };
+    } catch {
+      return { type: 'not-found', path };
+    }
+  }
+  if (path.startsWith('/automations/')) {
+    const encodedName = path.slice('/automations/'.length);
+    // `/automations/` is the list; a name has no further segments.
+    if (!encodedName) return { type: 'schedule' };
+    if (encodedName.includes('/')) return { type: 'not-found', path };
+    try {
+      const name = decodeURIComponent(encodedName).trim();
+      return name ? { type: 'automation', name } : { type: 'not-found', path };
     } catch {
       return { type: 'not-found', path };
     }
@@ -576,30 +638,34 @@ export function getPathForView(view: NavigationView): string | null {
       return '/agents';
     case 'guidance':
       return `/guidance${view.selectedId ? `/${encodeURIComponent(view.selectedId)}` : ''}${view.tab ? `?tab=${view.tab}${view.filter ? `&filter=${view.filter}` : ''}` : ''}`;
-    case 'plugins':
-      return '/plugins';
+    case 'apps':
+      return `/apps/${view.tab}`;
     case 'registry':
       return view.tab ? `/registry/${view.tab}` : '/registry';
-    case 'connections':
-      return '/connections';
+    case 'customize':
+      return '/customize';
     case 'connections-models':
-      return '/connections/models';
+      return '/customize/providers';
     case 'connections-model-edit':
-      return `/connections/models/${view.id}`;
+      return `/customize/providers/${view.id}`;
+    case 'connections-subscription':
+      return `/customize/providers/signed-in/${encodeURIComponent(view.id)}`;
     case 'connections-engines':
-      return '/connections/engines';
+      return '/customize/engines';
     case 'connections-engine-edit':
-      return `/connections/engines/${view.id}`;
+      return `/customize/engines/${encodeURIComponent(view.id)}`;
     case 'connections-engine-new':
-      return `/connections/engines/new/${encodeURIComponent(view.providerId)}`;
+      return `/customize/engines/new/${encodeURIComponent(view.providerId)}`;
     case 'connections-tools':
-      return '/connections/tools';
+      return '/customize/tools';
     case 'connections-tool-edit':
-      return `/connections/tools/${view.id}`;
+      return `/customize/tools/${view.id}`;
     case 'connections-knowledge':
-      return '/connections/knowledge';
+      return '/customize/knowledge';
     case 'connections-computers':
-      return '/connections/computers';
+      return COMPUTERS_PATH;
+    case 'station':
+      return stationSectionPath(view.section);
     case 'profile':
       return '/profile';
     case 'notifications':
@@ -612,6 +678,8 @@ export function getPathForView(view: NavigationView): string | null {
       return view.tab ? `/developer/${view.tab}` : '/developer';
     case 'schedule':
       return '/automations';
+    case 'automation':
+      return `/automations/${encodeURIComponent(view.name)}`;
     case 'agent-new':
       return '/agents/new';
     case 'agent-edit':
@@ -668,9 +736,9 @@ export function getParentView(view: NavigationView): NavigationView | null {
       return null;
     // Top-level destinations: nothing above them to go up to.
     case 'agents':
-    case 'connections':
+    case 'customize':
     case 'guidance':
-    case 'plugins':
+    case 'apps':
     case 'developer':
     case 'schedule':
     case 'notifications':
@@ -680,20 +748,28 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'agent-edit':
     case 'agent-new':
       return { type: 'agents' };
+    case 'automation':
+      return { type: 'schedule' };
     case 'connections-model-edit':
+    case 'connections-subscription':
       return { type: 'connections-models' };
     case 'connections-engine-edit':
     case 'connections-engine-new':
       return { type: 'connections-engines' };
+    // Computers is hidden: it has no door and no parent.
     case 'connections-computers':
-      return { type: 'connections' };
+      return null;
+    case 'station':
+      return view.section === 'overview'
+        ? null
+        : { type: 'station', section: 'overview' };
     case 'connections-tool-edit':
       return { type: 'connections-tools' };
     case 'connections-models':
     case 'connections-engines':
     case 'connections-tools':
     case 'connections-knowledge':
-      return { type: 'connections' };
+      return { type: 'customize' };
     case 'project-edit':
     case 'project-session-board':
     case 'project-flow-console':
@@ -722,8 +798,15 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'board':
     case 'not-found':
       return { type: 'home' };
+    // Each catalogue page goes up to the place it is opened from: Skills,
+    // Customize › Tools, or Apps › Discover for layouts and kits, which have
+    // no opener of their own on a direct load.
     case 'registry':
-      return view.tab ? { type: 'registry' } : null;
+      return view.tab === 'skills'
+        ? { type: 'guidance', tab: 'skills' }
+        : view.tab === 'integrations'
+          ? { type: 'connections-tools' }
+          : { type: 'apps', tab: 'discover' };
     default:
       return null;
   }

@@ -53,6 +53,7 @@ vi.mock('../contexts/NavigationContext', () => {
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
   useIsMobile: () => false,
+  useStackedListDetail: () => false,
   MOBILE_MEDIA_QUERY: '(max-width: 768px)',
 }));
 
@@ -67,7 +68,7 @@ const CSS_PATHS = [
   resolve(HERE, '../components/SplitPaneLayout.css'),
   // The shared touch-target block (loaded app-wide through the header) owns
   // the search field's coarse floor, for split panes and modals alike.
-  resolve(HERE, '../components/chat/chat.css'),
+  resolve(HERE, '../components/control-surfaces.css'),
 ];
 const TOUCH_TARGET = 44;
 

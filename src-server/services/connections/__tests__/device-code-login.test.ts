@@ -37,7 +37,7 @@ class FakeChild implements DeviceCodeChildProcess {
   readonly stderr = new FakeStream() as unknown as NodeJS.ReadableStream & {
     write(text: string): void;
   };
-  readonly signals: string[] = [];
+  readonly stop = vi.fn<() => Promise<void>>(async () => undefined);
   #exit?: (code: number | null) => void;
   #error?: (error: Error) => void;
 
@@ -45,10 +45,6 @@ class FakeChild implements DeviceCodeChildProcess {
     if (event === 'exit') this.#exit = listener;
     else this.#error = listener;
     return this;
-  }
-  kill(signal?: NodeJS.Signals) {
-    this.signals.push(signal ?? 'SIGTERM');
-    return true;
   }
   emitExit(code: number | null) {
     this.#exit?.(code);
@@ -121,7 +117,6 @@ function harness(
     command: string;
     args: string[];
     env: NodeJS.ProcessEnv;
-    windowsHide: boolean;
   }> = [];
   const scheduler = manualScheduler();
   // The engine is asked twice in a login's life: before the spawn (is this
@@ -234,7 +229,6 @@ describe('starting a login', () => {
     expect(spawned).toHaveLength(1);
     expect(spawned[0].command).toBe('codex');
     expect(spawned[0].args).toEqual(['login', '--device-auth']);
-    expect(spawned[0].windowsHide).toBe(true);
     // The child's environment is the base environment plus exactly one key.
     expect(spawned[0].env).toEqual({ ...BASE_ENV, CODEX_HOME: PROFILE_DIR });
     expect(JSON.stringify(spawned[0].env)).not.toMatch(
@@ -292,6 +286,31 @@ describe('starting a login', () => {
       phase: 'awaiting-approval',
       ...CODEX_DEVICE_CODE_EXPECTED,
     });
+  });
+
+  test('a stderr warning cannot corrupt a chunked stdout prompt', async () => {
+    const { manager, children } = harness();
+    await manager.start('codex', PROFILE_DIR);
+    const split = CODEX_DEVICE_CODE_STDOUT.indexOf('/device');
+
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT.slice(0, split));
+    children[0].stderr.write('Update available.\n');
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT.slice(split));
+
+    expect(manager.status(PROFILE_DIR)).toMatchObject({
+      phase: 'awaiting-approval',
+      ...CODEX_DEVICE_CODE_EXPECTED,
+    });
+  });
+
+  test('prompt fragments across different streams do not establish a code', async () => {
+    const { manager, children } = harness();
+    await manager.start('codex', PROFILE_DIR);
+
+    children[0].stdout.write(CODEX_DEVICE_CODE_EXPECTED.verificationUri);
+    children[0].stderr.write(`\n${CODEX_DEVICE_CODE_EXPECTED.userCode}\n`);
+
+    expect(manager.status(PROFILE_DIR)?.phase).toBe('starting');
   });
 
   test('a second start while one is live returns the same login and spawns nothing', async () => {
@@ -352,6 +371,233 @@ describe('starting a login', () => {
   });
 });
 
+describe('one directory, two engines', () => {
+  test('each engine has its own login, status and cancel, so one never reads or stops the other’s', async () => {
+    const { manager, children } = harness();
+    const shared = '/shared/credential-home';
+
+    const codex = await manager.start('codex', shared);
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+    const muse = await manager.start('muse', shared);
+
+    // The second engine starts its own login rather than being handed the first's.
+    expect(codex.kind).toBe('started');
+    expect(muse.kind).toBe('started');
+    expect(children).toHaveLength(2);
+    expect(manager.status(shared, 'codex')).toMatchObject({
+      engine: 'codex',
+      phase: 'awaiting-approval',
+    });
+    expect(manager.status(shared, 'muse')).toMatchObject({
+      engine: 'muse',
+      phase: 'starting',
+    });
+    expect(manager.status(shared, 'muse')).not.toHaveProperty('userCode');
+
+    manager.cancel(shared, 'muse');
+    expect(manager.status(shared, 'muse')?.phase).toBe('cancelled');
+    expect(manager.status(shared, 'codex')?.phase).toBe('awaiting-approval');
+    expect(children[0].stop).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelling by attempt id', () => {
+  test('a cancel that lands while the start is still asking the engine stops it before it spawns', async () => {
+    const { manager, spawnLogin, capabilities } = harness();
+    let release: () => void = () => undefined;
+    capabilities.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(capabilitiesWith('--device-auth'));
+        }) as never,
+    );
+
+    const starting = manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-aaaaaaaa',
+    );
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-aaaaaaaa');
+    release();
+
+    expect((await starting).kind).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+    // The same id never starts later either.
+    expect(
+      (
+        await manager.start(
+          'codex',
+          PROFILE_DIR,
+          () => true,
+          undefined,
+          'attempt-aaaaaaaa',
+        )
+      ).kind,
+    ).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+
+  test('it stops the attempt that carries the id, not a newer one on the same account', async () => {
+    const { manager, children } = harness();
+    await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-bbbbbbbb',
+    );
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-aaaaaaaa');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe(
+      'awaiting-approval',
+    );
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-bbbbbbbb');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe('cancelled');
+    expect(children[0].stop).toHaveBeenCalledOnce();
+  });
+});
+
+describe('an attempt id is only ever the attempt of its own namespace', () => {
+  const pin = (dir: string) => ({
+    connectionId: 'codex',
+    accountRef: null,
+    engine: 'codex' as const,
+    dir,
+  });
+
+  test('the same id under another namespace neither finds nor stops the login', async () => {
+    const { manager, children } = harness();
+    await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-nsnsnsns',
+      pin(PROFILE_DIR),
+    );
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    expect(
+      manager.findByAttempt('attempt-nsnsnsns', 'codex', '/another/codex-home'),
+    ).toBeUndefined();
+    expect(
+      manager.findByAttempt('attempt-nsnsnsns', 'codex', PROFILE_DIR),
+    ).toBeDefined();
+
+    manager.cancel(
+      '/another/codex-home',
+      'codex',
+      undefined,
+      'attempt-nsnsnsns',
+    );
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe(
+      'awaiting-approval',
+    );
+    expect(children[0].stop).not.toHaveBeenCalled();
+
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-nsnsnsns');
+    expect(manager.status(PROFILE_DIR, 'codex')?.phase).toBe('cancelled');
+  });
+
+  test('a start still asking the engine holds its connection like a live login', async () => {
+    const { manager, capabilities } = harness();
+    let release: () => void = () => undefined;
+    capabilities.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(capabilitiesWith('--device-auth'));
+        }) as never,
+    );
+    const starting = manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-pendpend',
+      pin(PROFILE_DIR),
+    );
+    expect(manager.hasLive('codex')).toBe(true);
+    expect(manager.hasLive('another')).toBe(false);
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-pendpend');
+    expect(manager.hasLive('codex')).toBe(false);
+    release();
+    await starting;
+  });
+});
+
+describe('a cancel recorded before a start is scoped to its namespace', () => {
+  test('a wrong-namespace cancel is remembered for that namespace only: the same id still starts here and spawns', async () => {
+    const { manager, spawnLogin } = harness();
+    manager.cancel(
+      '/another/codex-home',
+      'codex',
+      undefined,
+      'attempt-scpscpsc',
+    );
+
+    const result = await manager.start(
+      'codex',
+      PROFILE_DIR,
+      () => true,
+      undefined,
+      'attempt-scpscpsc',
+    );
+
+    expect(result.kind).toBe('started');
+    expect(spawnLogin).toHaveBeenCalledTimes(1);
+  });
+
+  test('a cancel for the right namespace still stops a pending start before it spawns', async () => {
+    const { manager, spawnLogin } = harness();
+    manager.cancel(PROFILE_DIR, 'codex', undefined, 'attempt-scpscpsc');
+    expect(
+      (
+        await manager.start(
+          'codex',
+          PROFILE_DIR,
+          () => true,
+          undefined,
+          'attempt-scpscpsc',
+        )
+      ).kind,
+    ).toBe('cancelled');
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+});
+
+describe('the default account', () => {
+  test('signs in under the environment its sessions run with, and is checked under it', async () => {
+    const { manager, children, spawned, verify } = harness();
+    const sessionEnv = { CODEX_HOME: '/configured/codex-home' };
+    await manager.start('codex', '/global/codex', () => true, sessionEnv);
+    children[0].stdout.write(CODEX_DEVICE_CODE_STDOUT);
+
+    // The CLI starts with the session's own home, not one derived from the directory.
+    expect(spawned[0].env).toEqual({ ...BASE_ENV, ...sessionEnv });
+    children[0].emitExit(0);
+    await vi.waitFor(() =>
+      expect(manager.status('/global/codex')?.phase).toBe('completed'),
+    );
+    // Before the spawn and after the exit, the engine is asked under that environment.
+    expect(verify.mock.calls).toEqual([
+      ['codex', '/global/codex', sessionEnv],
+      ['codex', '/global/codex', sessionEnv],
+    ]);
+  });
+
+  test('with no override, the CLI is given none (the engine reads its own default home)', async () => {
+    const { manager, spawned } = harness();
+    await manager.start('codex', '/global/codex', () => true, {});
+
+    expect(spawned[0].env).toEqual(BASE_ENV);
+    expect(spawned[0].env).not.toHaveProperty('CODEX_HOME');
+  });
+});
+
 describe('completion is the engine’s answer, not the exit code', () => {
   test('a clean exit with no account signed in is a failure', async () => {
     const { manager, children, verify } = harness({
@@ -365,7 +611,7 @@ describe('completion is the engine’s answer, not the exit code', () => {
       expect(manager.status(PROFILE_DIR)?.phase).toBe('failed'),
     );
 
-    expect(verify).toHaveBeenCalledWith('codex', PROFILE_DIR);
+    expect(verify).toHaveBeenCalledWith('codex', PROFILE_DIR, undefined);
     expect(manager.status(PROFILE_DIR)?.reason).toMatch(/still signed out/);
   });
 
@@ -423,7 +669,7 @@ describe('a login cannot outlive its bounds', () => {
 
     scheduler.fire(DEVICE_CODE_PROMPT_TIMEOUT_MS);
 
-    expect(children[0].signals).toContain('SIGTERM');
+    expect(children[0].stop).toHaveBeenCalledOnce();
     expect(manager.status(PROFILE_DIR)).toMatchObject({
       phase: 'failed',
       reason: expect.stringMatching(/did not print a verification code/),
@@ -437,7 +683,7 @@ describe('a login cannot outlive its bounds', () => {
 
     scheduler.fire(DEVICE_CODE_LOGIN_TIMEOUT_MS);
 
-    expect(children[0].signals).toContain('SIGTERM');
+    expect(children[0].stop).toHaveBeenCalledOnce();
     expect(manager.status(PROFILE_DIR)).toMatchObject({
       phase: 'failed',
       reason: 'The device code expired before it was approved.',
@@ -451,7 +697,7 @@ describe('a login cannot outlive its bounds', () => {
 
     scheduler.fire(DEVICE_CODE_PROMPT_TIMEOUT_MS);
 
-    expect(children[0].signals).toEqual([]);
+    expect(children[0].stop).not.toHaveBeenCalled();
     expect(manager.status(PROFILE_DIR)?.phase).toBe('awaiting-approval');
   });
 
@@ -464,7 +710,7 @@ describe('a login cannot outlive its bounds', () => {
     manager.cancel(PROFILE_DIR);
 
     expect(scheduler.liveCount()).toBeLessThan(armed);
-    expect(children[0].signals).toContain('SIGTERM');
+    expect(children[0].stop).toHaveBeenCalledOnce();
   });
 });
 
@@ -477,7 +723,7 @@ describe('cancelling', () => {
     const cancelled = manager.cancel(PROFILE_DIR);
 
     expect(cancelled?.phase).toBe('cancelled');
-    expect(children[0].signals).toContain('SIGTERM');
+    expect(children[0].stop).toHaveBeenCalledOnce();
   });
 
   test('a cancelled login is not revised into a completion by a late exit', async () => {
@@ -502,16 +748,90 @@ describe('cancelling', () => {
     expect(manager.cancel(PROFILE_DIR)).toBeUndefined();
   });
 
-  test('a cancelled profile can start a new login', async () => {
+  test('allows a replacement after the prior process tree confirms exit', async () => {
     const { manager, children, spawnLogin } = harness();
     await manager.start('codex', PROFILE_DIR);
+    let confirmExit: (() => void) | undefined;
+    children[0].stop.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          confirmExit = resolve;
+        }),
+    );
     manager.cancel(PROFILE_DIR);
+    expect((await manager.start('codex', PROFILE_DIR)).kind).toBe('busy');
+    expect(spawnLogin).toHaveBeenCalledOnce();
+    confirmExit?.();
 
-    const restarted = await manager.start('codex', PROFILE_DIR);
-
-    expect(restarted.kind).toBe('started');
+    await vi.waitFor(async () => {
+      expect((await manager.start('codex', PROFILE_DIR)).kind).toBe('started');
+    });
     expect(spawnLogin).toHaveBeenCalledTimes(2);
-    expect(children).toHaveLength(2);
+  });
+
+  test('active, stopping, and unconfirmed logins share the host limit', async () => {
+    const { manager, children, spawnLogin } = harness();
+    const profiles = Array.from(
+      { length: DEVICE_CODE_MAX_LIVE_LOGINS },
+      (_, index) => `${PROFILE_DIR}-${index}`,
+    );
+    for (const profile of profiles) {
+      expect((await manager.start('codex', profile)).kind).toBe('started');
+    }
+
+    children[1].stop.mockRejectedValueOnce(new Error('synthetic stop failure'));
+    manager.cancel(profiles[1]);
+    const confirmExit = new Map<string, () => void>();
+    for (const [index, profile] of profiles.entries()) {
+      if (index < 2) continue;
+      children[index].stop.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            confirmExit.set(profile, resolve);
+          }),
+      );
+      manager.cancel(profile);
+    }
+    try {
+      const replacements = await Promise.all(
+        profiles.map((profile) => manager.start('codex', `${profile}-new`)),
+      );
+      expect(replacements.map(({ kind }) => kind)).toEqual(
+        profiles.map(() => 'busy'),
+      );
+      expect(spawnLogin).toHaveBeenCalledTimes(DEVICE_CODE_MAX_LIVE_LOGINS);
+
+      confirmExit.get(profiles[2])?.();
+      await vi.waitFor(async () => {
+        expect((await manager.start('codex', `${profiles[2]}-new`)).kind).toBe(
+          'started',
+        );
+      });
+      expect((await manager.start('codex', `${profiles[3]}-new`)).kind).toBe(
+        'busy',
+      );
+      expect(spawnLogin).toHaveBeenCalledTimes(DEVICE_CODE_MAX_LIVE_LOGINS + 1);
+    } finally {
+      for (const resolve of confirmExit.values()) resolve();
+    }
+  });
+
+  test('an unconfirmed stop blocks only the affected credential profile', async () => {
+    const { manager, children, spawnLogin } = harness();
+    await manager.start('codex', PROFILE_DIR);
+    children[0].stop.mockRejectedValueOnce(new Error('synthetic stop failure'));
+    expect(manager.cancel(PROFILE_DIR)?.phase).toBe('cancelled');
+
+    await vi.waitFor(async () => {
+      expect(await manager.start('codex', PROFILE_DIR)).toMatchObject({
+        kind: 'busy',
+        reason: expect.stringContaining('could not confirm'),
+      });
+    });
+    expect(spawnLogin).toHaveBeenCalledOnce();
+    const other = await manager.start('codex', `${PROFILE_DIR}-other`);
+    expect(other.kind).toBe('started');
+    expect(spawnLogin).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -770,12 +1090,11 @@ describe('a cancel or shutdown during the pre-spawn checks is honoured', () => {
 
     const pending = manager.start('codex', PROFILE_DIR);
     await vi.waitFor(() => expect(gate.release).toBeTypeOf('function'));
-    // Nothing is registered yet, so there is no record to hand back...
-    expect(manager.cancel(PROFILE_DIR)).toBeUndefined();
+    const cancelled = manager.cancel(PROFILE_DIR);
+    expect(cancelled?.phase).toBe('cancelled');
     gate.release?.();
 
-    // ...but the start honours the cancel instead of spawning after it.
-    expect((await pending).kind).toBe('cancelled');
+    expect(await pending).toEqual({ kind: 'cancelled', record: cancelled });
     expect(spawnLogin).not.toHaveBeenCalled();
     expect((await manager.start('codex', PROFILE_DIR)).kind).toBe('started');
     expect(spawnLogin).toHaveBeenCalledTimes(1);

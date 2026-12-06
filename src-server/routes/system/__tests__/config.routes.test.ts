@@ -76,6 +76,138 @@ const mockLogger = {
 };
 
 describe('Config Routes', () => {
+  test('approval origin changes require the bound operator and reject noncanonical origins', async () => {
+    const loader = createMockConfigLoader();
+    const activateConfiguration = vi.fn(async () => {
+      throw new Error('agent provider is unavailable');
+    });
+    const request = (origin: unknown) => ({
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trustedConsentOrigin: origin }),
+    });
+    const refused = createConfigRoutes(loader as any, mockLogger);
+    expect(
+      (await refused.request('/app', request('https://approvals.example.test')))
+        .status,
+    ).toBe(403);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    const disabled = createConfigRoutes(
+      loader as any,
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+    );
+    expect(
+      (
+        await disabled.request(
+          '/app',
+          request('https://approvals.example.test'),
+        )
+      ).status,
+    ).toBe(404);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    const operator = createConfigRoutes(
+      loader as any,
+      mockLogger,
+      undefined,
+      activateConfiguration,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+    );
+    for (const origin of [
+      'http://example.test',
+      'https://127.0.0.1',
+      'https://example.test/path',
+      'https://EXAMPLE.test',
+      7,
+    ]) {
+      expect((await operator.request('/app', request(origin))).status).toBe(
+        400,
+      );
+    }
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    expect(
+      (
+        await operator.request(
+          '/app',
+          request('https://approvals.example.test'),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await json(await operator.request('/app'))).data.trustedConsentOrigin,
+    ).toBe('https://approvals.example.test');
+    expect(activateConfiguration).not.toHaveBeenCalled();
+    expect((await operator.request('/app', request(''))).status).toBe(200);
+    expect(
+      (await json(await operator.request('/app'))).data.trustedConsentOrigin,
+    ).toBe('');
+  });
+  test('renaming the Station is the bound operator’s, and a second reader sees the new name', async () => {
+    const loader = createMockConfigLoader();
+    const request = (stationName: unknown) => ({
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stationName }),
+    });
+    // A paired device that is not the operator cannot rename the Station.
+    const visitor = createConfigRoutes(loader as any, mockLogger);
+    const refusal = await visitor.request('/app', request('Studio Mac'));
+    expect(refusal.status).toBe(403);
+    expect((await json(refusal)).error).toContain('rename the Station');
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+
+    const operator = createConfigRoutes(
+      loader as any,
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+    );
+    const saved = await operator.request('/app', request('Studio Mac'));
+    expect(saved.status).toBe(200);
+    // A second browser, built from the same stored config, reads the name.
+    const secondReader = createConfigRoutes(loader as any, mockLogger);
+    expect(
+      (await json(await secondReader.request('/app'))).data.stationName,
+    ).toBe('Studio Mac');
+
+    // The name is one printable line: empty, padded, over-long and
+    // bidirectional or zero-width names are refused and change nothing.
+    for (const bad of [
+      '',
+      ' padded',
+      'x'.repeat(65),
+      'Studio' + String.fromCharCode(0x202e) + 'Mac',
+      'Studio' + String.fromCharCode(0x200b) + 'Mac',
+      'Studio' + String.fromCharCode(10) + 'Mac',
+      42,
+    ]) {
+      const response = await operator.request('/app', request(bad));
+      expect(response.status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await json(await operator.request('/app'))).data.stationName).toBe(
+      'Studio Mac',
+    );
+  });
   test('nearby discovery requires the bound local operator, persists opt-in, and reports listener reality separately', async () => {
     const loader = createMockConfigLoader();
     const refused = createConfigRoutes(loader as any, mockLogger);
@@ -448,6 +580,149 @@ describe('Config Routes', () => {
     expect(body.data.defaultModel).toBe('gpt-4');
   });
 
+  test('#4769: PUT /app refuses a confinedNetwork with an allowed host the broker cannot read, and saves a valid one', async () => {
+    for (const confinedNetwork of [
+      { mode: 'restricted', allowedHosts: ['bad host!'] },
+      { mode: 'restricted', allowedHosts: ['https://x.com'] },
+      { mode: 'restricted' },
+      { mode: 'loopback' },
+    ]) {
+      const loader = createMockConfigLoader();
+      const app = createConfigRoutes(loader as any, mockLogger);
+      const response = await app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confinedNetwork }),
+      });
+      expect(response.status, JSON.stringify(confinedNetwork)).toBe(400);
+      await expect(json(response)).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining('confinedNetwork'),
+      });
+      expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    }
+    const loader = createMockConfigLoader();
+    const app = createConfigRoutes(loader as any, mockLogger);
+    const saved = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        confinedNetwork: {
+          mode: 'restricted',
+          allowedHosts: ['registry.npmjs.org', '*.github.com'],
+        },
+      }),
+    });
+    expect(saved.status).toBe(200);
+    expect(loader.updateAppConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        confinedNetwork: {
+          mode: 'restricted',
+          allowedHosts: ['registry.npmjs.org', '*.github.com'],
+        },
+      }),
+    );
+  });
+
+  test('#4769: an agent cannot change the confined network policy, not even to widen its own; the operator can', async () => {
+    const loader = createMockConfigLoader();
+    const app = new Hono();
+    let agent = true;
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(
+        c.req.raw,
+        agent
+          ? {
+              kind: 'internal',
+              credential: 'internal-test',
+              authority: 'operator-credential',
+              source: 'bearer',
+            }
+          : {
+              kind: 'credential',
+              credential: 'operator-test',
+              authority: 'operator-credential',
+              source: 'bearer',
+            },
+      );
+      await next();
+    });
+    app.route('/', createConfigRoutes(loader as any, mockLogger));
+    const put = (confinedNetwork: unknown) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confinedNetwork }),
+      });
+    for (const value of [
+      { mode: 'full' },
+      { mode: 'restricted', allowedHosts: ['exfil.example'] },
+      null,
+    ]) {
+      const refused = await put(value);
+      expect(refused.status, JSON.stringify(value)).toBe(403);
+      expect((await json(refused)).error).toContain(
+        'cannot change the confined network policy',
+      );
+    }
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    agent = false;
+    expect((await put({ mode: 'full' })).status).toBe(200);
+    expect(loader.updateAppConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ confinedNetwork: { mode: 'full' } }),
+    );
+  });
+
+  test('parallel writer policies are operator-owned and readable through app config', async () => {
+    const loader = createMockConfigLoader();
+    const app = new Hono();
+    let kind: 'internal' | 'credential' = 'internal';
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind,
+        credential: 'test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    app.route('/', createConfigRoutes(loader as any, mockLogger));
+    const put = (policy: string) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectParallelWriterPolicies: { workspace: policy },
+        }),
+      });
+
+    expect(await json(await app.request('/app'))).toMatchObject({
+      data: { projectParallelWriterPolicies: {} },
+    });
+    expect((await put('share-with-warning')).status).toBe(403);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    kind = 'credential';
+    expect((await put('typo')).status).toBe(400);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    expect((await put('refuse')).status).toBe(200);
+    expect(await json(await app.request('/app'))).toMatchObject({
+      data: { projectParallelWriterPolicies: { workspace: 'refuse' } },
+    });
+
+    kind = 'internal';
+    const echoed = await json(await app.request('/app'));
+    const roundTrip = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...echoed.data, region: 'eu-west-1' }),
+    });
+    expect(roundTrip.status).toBe(200);
+    expect(await loader.loadAppConfig()).toMatchObject({
+      region: 'eu-west-1',
+      projectParallelWriterPolicies: { workspace: 'refuse' },
+    });
+  });
+
   test('PUT /app rejects injected legacy credential application authority', async () => {
     const loader = createMockConfigLoader();
     const app = createConfigRoutes(loader as any, mockLogger);
@@ -685,6 +960,31 @@ describe('Config Routes', () => {
     });
     expect(mutationObserved).toHaveBeenCalledOnce();
     expect(loader.updateAppConfig).toHaveBeenCalledOnce();
+  });
+
+  test('usage sharing can be turned off while Agent configuration is unavailable', async () => {
+    const loader = createMockConfigLoader({
+      telemetryTier: { operator: 'lite' },
+    });
+    const applyConfigurationMutation = vi.fn(async () => {
+      throw new Error('Agent configuration is unavailable');
+    });
+    const app = createConfigRoutes(
+      loader as any,
+      mockLogger,
+      undefined,
+      applyConfigurationMutation,
+    );
+    const response = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ telemetryTier: { operator: 'off' } }),
+    });
+    expect(response.status).toBe(200);
+    expect(applyConfigurationMutation).not.toHaveBeenCalled();
+    expect(loader.updateAppConfig).toHaveBeenCalledWith({
+      telemetryTier: { operator: 'off' },
+    });
   });
 
   test('GET /app includes provenance, with source "env" for injected runtime-derived keys', async () => {
@@ -1549,6 +1849,28 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
     },
   );
 
+  test('the internal Station principal cannot set delegation grants on app config', async () => {
+    const loader = createMockConfigLoader();
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'internal-test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    app.route('/', createConfigRoutes(loader as never, mockLogger));
+    const response = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delegationGrants: [], region: 'us-west-2' }),
+    });
+    expect(response.status).toBe(403);
+    expect(loader.mutateAppConfig).not.toHaveBeenCalled();
+  });
+
   test('the internal Station principal cannot change telemetry destinations even with manage scope', async () => {
     const loader = createMockConfigLoader();
     const app = new Hono();
@@ -1708,6 +2030,9 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
         'null',
         '{"year":"banana"}',
         '{"timeStyle":"short"}',
+        '{"mont":"2-digit"}',
+        '{"hour12":"false"}',
+        '{"fractionalSecondDigits":1.5}',
       ]) {
         const response = await app.request('/app', {
           method: 'PUT',
@@ -2612,5 +2937,142 @@ describe('Station default approval mode under a managed ceiling', () => {
     );
     const response = await put(app, { defaultApprovalMode: 'auto' });
     expect(response.status, await response.clone().text()).toBe(200);
+  });
+});
+
+/**
+ * The default for new chats (#5401): recorded once when Station chooses it,
+ * replaced only by a person's choice, and kept on disk through the app schema.
+ */
+describe('default for new chats', () => {
+  const post = (app: Hono, payload: unknown) =>
+    app.request('/new-chat-default', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+  async function withHome(
+    run: (
+      app: Hono,
+      reload: () => Promise<Record<string, unknown>>,
+    ) => Promise<void>,
+  ) {
+    const home = makeTempDir('station-new-chat-default-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const app = createConfigRoutes(loader, mockLogger);
+    try {
+      await loader.loadAppConfig();
+      await run(app, async () => {
+        const restarted = new ConfigLoader({
+          projectHomeDir: home,
+          watchFiles: false,
+        });
+        try {
+          return (await restarted.loadAppConfig()) as unknown as Record<
+            string,
+            unknown
+          >;
+        } finally {
+          restarted.dispose();
+        }
+      });
+    } finally {
+      loader.dispose();
+    }
+  }
+
+  test('the first engine signed in is persisted and GET reports it', async () => {
+    await withHome(async (app, reload) => {
+      const response = await post(app, {
+        agent: 'codex',
+        reason: 'first-signed-in',
+      });
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect((await json(response)).data).toEqual({
+        agent: 'codex',
+        reason: 'first-signed-in',
+      });
+      expect((await reload()).newChatDefault).toEqual({
+        agent: 'codex',
+        reason: 'first-signed-in',
+      });
+      const read = await json(await app.request('/app'));
+      expect(read.data.newChatDefault).toEqual({
+        agent: 'codex',
+        reason: 'first-signed-in',
+      });
+    });
+  });
+
+  test('an engine that becomes ready later does not replace it', async () => {
+    await withHome(async (app, reload) => {
+      await post(app, { agent: 'codex', reason: 'first-signed-in' });
+      const later = await post(app, {
+        agent: 'claude',
+        reason: 'first-signed-in',
+      });
+      expect(later.status).toBe(409);
+      expect((await json(later)).data).toEqual({
+        agent: 'codex',
+        reason: 'first-signed-in',
+      });
+      expect((await reload()).newChatDefault).toEqual({
+        agent: 'codex',
+        reason: 'first-signed-in',
+      });
+    });
+  });
+
+  test('a person’s choice replaces it', async () => {
+    await withHome(async (app, reload) => {
+      await post(app, { agent: 'codex', reason: 'first-signed-in' });
+      const chosen = await post(app, { agent: 'claude', reason: 'chosen' });
+      expect(chosen.status, await chosen.clone().text()).toBe(200);
+      expect((await reload()).newChatDefault).toEqual({
+        agent: 'claude',
+        reason: 'chosen',
+      });
+    });
+  });
+
+  test.each([
+    [{ agent: 'Not An Id', reason: 'chosen' }, 'by its id'],
+    [{ agent: 'codex', reason: 'because' }, 'must be'],
+    [{ agent: 'codex', reason: 'chosen', model: 'gpt' }, '"model"'],
+    [['codex'], 'must be an object'],
+  ])(
+    'a malformed request %j is refused and nothing is written',
+    async (payload, message) => {
+      await withHome(async (app, reload) => {
+        const response = await post(app, payload);
+        expect(response.status).toBe(400);
+        expect((await json(response)).error).toContain(message);
+        expect((await reload()).newChatDefault).toBeUndefined();
+      });
+    },
+  );
+
+  test('the generic config route refuses newChatDefault outright', async () => {
+    await withHome(async (app, reload) => {
+      const response = await app.request('/app', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          region: 'us-west-2',
+          newChatDefault: { agent: 'claude', reason: 'first-signed-in' },
+        }),
+      });
+      expect(response.status).toBe(400);
+      expect((await json(response)).error).toContain(
+        'POST /config/new-chat-default',
+      );
+      const stored = await reload();
+      expect(stored.newChatDefault).toBeUndefined();
+      expect(stored.region).not.toBe('us-west-2');
+    });
   });
 });

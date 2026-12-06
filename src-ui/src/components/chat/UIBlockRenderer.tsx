@@ -3,7 +3,6 @@ import type {
   UICodeBlock,
   UIFormBlock,
 } from '@kontourai/station-contracts/ui-block';
-import { Badge } from '@kontourai/ui/react';
 import {
   useCallback,
   useEffect,
@@ -13,6 +12,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { chatFormDraftsStore } from '../../contexts/chat-form-drafts-store';
+import { StatusChip } from '../StatusChip';
 import { useUIBlockActions } from './UIBlockActionsContext';
 
 interface UIBlockRendererProps {
@@ -41,17 +41,15 @@ interface UIBlockRendererProps {
  * `<span title>` — a plain, standard HTML tooltip, not a new component API.
  */
 const UNATTESTED_TOOLTIP =
-  'Unattested: the host has not receipted a source declaration for this data — it is not verified against anything.';
+  "No source was declared for this data, so it isn't verified.";
 
 function UnattestedBadge({ block }: { block: UIBlock }) {
   if (block.attestationState !== 'unattested') return null;
   return (
     <span title={UNATTESTED_TOOLTIP}>
-      <Badge
-        value="Unattested"
-        tone="caution"
-        className="ui-block__unattested-badge"
-      />
+      <StatusChip tone="caution" className="ui-block__unattested-badge">
+        Unattested
+      </StatusChip>
     </span>
   );
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "13078264e592b8249fa5cfced127df3f65746b41",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ConnectionInspector save-path paragraph: a native engine's settings are written before it is registered and are put back if its registration is then refused, so a turned-off engine is never registered on default settings; the ACP route text is unchanged. Checked against connection-service.ts saveConnection.","inputs":["docs/architecture/module-map.md","src-server/services/connections/connection-service.ts"]}
+  ]
+}

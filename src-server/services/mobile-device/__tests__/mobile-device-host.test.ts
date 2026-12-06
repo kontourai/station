@@ -348,3 +348,96 @@ describe('mobile device host: the managed hub (#1970)', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe('AVDs the hub does not list', () => {
+  const running = {
+    id: 'emulator-5554',
+    name: 'Running_Pixel',
+    version: 'Android 15.0',
+    platform: 'android',
+    physical: false,
+    booted: true,
+  };
+  const host = (
+    rows: unknown,
+    listAvds: () => Promise<{ name: string; version: string }[]>,
+  ) =>
+    new LocalMobileDeviceHost({
+      hub: explicitDeviceHubEndpoint('http://127.0.0.1:43871', {
+        fetch: fixtureFetch(rows),
+      }),
+      listAvds,
+    });
+
+  test('a never-booted AVD is offered as a stopped device beside the hub list', async () => {
+    const result = await host(
+      { simulators: [device], emulators: [running], errors: [] },
+      async () => [
+        { name: 'Running_Pixel', version: 'Android 15.0' },
+        { name: 'Station_Pixel_API_36', version: 'Android 16.0' },
+      ],
+    ).inventory();
+    expect(result.state).toBe('ready');
+    expect(
+      result.devices.map((row) => [row.platform, row.deviceId, row.booted]),
+    ).toEqual([
+      ['ios', ios, true],
+      ['android', 'emulator-5554', true],
+      ['android', 'Station_Pixel_API_36', false],
+    ]);
+    expect(
+      result.devices.find((row) => row.deviceId === 'Station_Pixel_API_36'),
+    ).toEqual({
+      hostId: 'local',
+      platform: 'android',
+      deviceId: 'Station_Pixel_API_36',
+      name: 'Station_Pixel_API_36',
+      runtime: 'Android 16.0',
+      booted: false,
+    });
+  });
+
+  test('an AVD the hub already lists, stopped or running, is not added twice', async () => {
+    const stopped = {
+      ...running,
+      id: 'Stopped_Pixel',
+      name: 'Stopped_Pixel',
+      booted: false,
+    };
+    const result = await host(
+      { simulators: [], emulators: [running, stopped], errors: [] },
+      async () => [
+        { name: 'Running_Pixel', version: 'Android 15.0' },
+        { name: 'Stopped_Pixel', version: 'Android 15.0' },
+      ],
+    ).inventory();
+    expect(result.devices.map((row) => row.deviceId)).toEqual([
+      'emulator-5554',
+      'Stopped_Pixel',
+    ]);
+  });
+
+  test('a failing AVD list leaves the hub list as it is', async () => {
+    const result = await host(
+      { simulators: [], emulators: [running], errors: [] },
+      async () => {
+        throw new Error('emulator not runnable');
+      },
+    ).inventory();
+    expect(result.devices.map((row) => row.deviceId)).toEqual([
+      'emulator-5554',
+    ]);
+  });
+
+  test('no AVD is offered when the hub is unavailable', async () => {
+    const listAvds = vi.fn(async () => [
+      { name: 'Station_Pixel_API_36', version: 'Android 16.0' },
+    ]);
+    const result = await new LocalMobileDeviceHost({
+      hub: explicitDeviceHubEndpoint(undefined),
+      listAvds,
+    }).inventory();
+    expect(result).toMatchObject({ state: 'unavailable', devices: [] });
+    expect(listAvds).not.toHaveBeenCalled();
+  });
+});

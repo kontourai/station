@@ -1,6 +1,10 @@
 import { isStationCheckBackTurn } from '@kontourai/station-contracts/agent-schedule';
 import {
+  ACP_AGENT_PROJECTION_UNAPPLIED_CODE,
   ACP_APPROVAL_TAKEOVER_FAILED_CODE,
+  ACP_SESSION_REWOUND_CODE,
+  ACP_SESSION_REWOUND_LATE_CODE,
+  ACP_SESSION_STARTED_FRESH_CODE,
   APPROVAL_ESCALATION_REQUIRES_RESTART_CODE,
   ENGINE_MEMORY_EXHAUSTED_CODE,
   ENGINE_SESSION_BINDING_DEAD_CODE,
@@ -8,14 +12,22 @@ import {
   ENGINE_TURN_FAILED_CODE,
   isApprovalMode,
   isStationMemoryContinuationTurn,
+  MUSE_SERVE_UNAVAILABLE_CODE,
 } from '@kontourai/station-contracts/provider';
 import { runtimeEventContentDisplayText } from '@kontourai/station-contracts/runtime-event-content';
 import {
   isDeferredRetriableTurnError,
   isProviderTriggeredTurn,
 } from '@kontourai/station-contracts/runtime-events';
-import { agentMessageInput } from '@kontourai/station-shared/agent-message-frame';
+import {
+  agentMessageInput,
+  stationTurnOrigin,
+} from '@kontourai/station-shared/agent-message-frame';
 import { isStationRestartContinuationTurn } from '@kontourai/station-shared/conversation-message';
+import {
+  outboundStationIdentity,
+  type StationStateScope,
+} from '../../connections/station-state';
 import {
   type ActiveChatsStore,
   activeChatsStore,
@@ -29,12 +41,14 @@ import { withDeliveryCheck } from '../../utils/messageDeliveryState';
 import {
   acknowledgesModelRequest,
   modelControlOptionsMatch,
+  pendingNonModelOptions,
   replaceModelControlOptions,
 } from '../../utils/modelCapabilities';
 import {
   isChatErrorMarker,
   pruneStaleFailureMarkers,
 } from '../../utils/sessionFailure';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { settlePendingApprovalsOnTurnEnd } from './approvalHandlers';
 import { finalizeAssistantTurn } from './assistantTurn';
 import { createAssistantStreamingMessage } from './messageParts';
@@ -56,15 +70,26 @@ function repeatCount(content: string, prefix: string) {
   return match ? Number(match[1]) : null;
 }
 
-function reconcileDurableTurn(sessionId: string, providerTurnId: string): void {
+function reconcileDurableTurn(
+  sessionId: string,
+  providerTurnId: string,
+  station?: StationStateScope,
+): void {
+  const chatStore = activeChatsStore.forStation(station);
   void import('../../lib/outboundQueue')
     .then(({ outboundDispatch }) =>
-      outboundDispatch.completeAcceptedTurn(sessionId, providerTurnId),
+      station
+        ? outboundDispatch.completeAcceptedTurn(
+            sessionId,
+            providerTurnId,
+            outboundStationIdentity(station),
+          )
+        : outboundDispatch.completeAcceptedTurn(sessionId, providerTurnId),
     )
     .catch((error) => {
-      activeChatsStore.updateChat(sessionId, {
+      chatStore.updateChat(sessionId, {
         status: 'error',
-        error: `Could not reconcile the durable offline turn: ${error instanceof Error ? error.message : String(error)}`,
+        error: `Could not reconcile the durable offline turn: ${describeStationFailure(error).body}`,
       });
     });
 }
@@ -84,7 +109,9 @@ export function handleTurnStartedEvent(
     ActiveChatsStore,
     'getChatForExecutionSession' | 'updateChat'
   > = activeChatsStore,
+  station?: StationStateScope,
 ) {
+  if (station) store = activeChatsStore.forStation(station);
   // Durable per-turn confirmation of the actually-applied approval mode
   // (archive#727 3) — clears/updates the pending-apply chip
   // state once the adapter has genuinely resolved this turn's posture.
@@ -153,6 +180,7 @@ export function handleTurnStartedEvent(
         timestamp: Date.parse(event.createdAt) || undefined,
         turnId: event.turnId,
         sessionId: event.threadId,
+        steer: true,
         ...(event.steerInterruptedRun ? { steerInterruptedRun: true } : {}),
       });
     }
@@ -228,6 +256,9 @@ export function handleTurnStartedEvent(
           : {}),
         ...(isStationRestartContinuationTurn(event)
           ? { stationRestartContinuation: true }
+          : {}),
+        ...(stationTurnOrigin(event)
+          ? { stationOrigin: stationTurnOrigin(event) }
           : {}),
       });
     }
@@ -355,7 +386,11 @@ export function handleTurnStartedEvent(
             currentChat?.requestedProviderOptions,
             effectiveModelOptions,
           )
-            ? { requestedProviderOptions: undefined }
+            ? {
+                requestedProviderOptions: pendingNonModelOptions(
+                  currentChat?.requestedProviderOptions,
+                ),
+              }
             : {}),
           ...(currentChat?.requestedModel !== null
             ? { modelSource: currentChat?.requestedModelSource }
@@ -378,7 +413,9 @@ export function handleTurnCompletedEvent(
   event: Extract<OrchestrationEvent, { method: 'turn.completed' }>,
   /** archive#1410: envelope carried beside this frame, when the server sent one. */
   provenance?: unknown,
+  station?: StationStateScope,
 ) {
+  const chatStore = activeChatsStore.forStation(station);
   // archive#1410: attach the sidecar only when this terminal event
   // closes the turn whose text is actually buffered.
   //
@@ -394,12 +431,10 @@ export function handleTurnCompletedEvent(
   // connection's window; the terminal is then the only identity available
   // and adopting it is correct. This mirrors `adoptTerminalIdentity` in
   // `runtime-event-projection.ts` exactly.
-  const currentChat = activeChatsStore.getChatForExecutionSession(
-    event.threadId,
-  );
+  const currentChat = chatStore.getChatForExecutionSession(event.threadId);
   const openTurnId = currentChat?.openTurnId;
   const historyRevision =
-    activeChatsStore.getChatForExecutionSession(event.threadId)
+    chatStore.getChatForExecutionSession(event.threadId)
       ?.orchestrationHistoryRevision ?? 0;
   const closesOpenTurn = !openTurnId || openTurnId === event.turnId;
 
@@ -417,14 +452,15 @@ export function handleTurnCompletedEvent(
           answerEligible: event.finishReason !== 'cancelled',
         }
       : undefined,
+    station,
   );
-  activeChatsStore.updateChat(event.threadId, {
+  chatStore.updateChat(event.threadId, {
     orchestrationHistoryRevision: historyRevision + 1,
     // #3071: a cancelled completion (an engine confirming a stop) settles
     // the requests that name this turn, by the shared rule; an ordinary
     // completion settles none. Read after `finalizeAssistantTurn`'s write.
     ...settlePendingApprovalsOnTurnEnd(
-      activeChatsStore.getChatForExecutionSession(event.threadId),
+      chatStore.getChatForExecutionSession(event.threadId),
       event,
     ),
     ...(closesOpenTurn &&
@@ -438,11 +474,11 @@ export function handleTurnCompletedEvent(
   // Queue settlement is independent of the live streaming shell: provider
   // turn identity is exact evidence even for a delayed terminal event.
   const chatKey =
-    activeChatsStore.getChatKeyForExecutionSession(event.threadId) ??
-    event.threadId;
-  reconcileDurableTurn(chatKey, event.turnId);
+    chatStore.getChatKeyForExecutionSession(event.threadId) ?? event.threadId;
+  reconcileDurableTurn(chatKey, event.turnId, station);
   if (closesOpenTurn) {
     notifyTurnTerminal({
+      station,
       threadId: event.threadId,
       turnId: event.turnId,
       provider: event.provider,
@@ -452,7 +488,7 @@ export function handleTurnCompletedEvent(
       closedWithoutResult: event.metadata?.closedWithoutResult !== undefined,
       text: outputText?.trim()
         ? outputText
-        : activeChatsStore
+        : chatStore
             .getChatForExecutionSession(event.threadId)
             ?.messages?.slice()
             .reverse()
@@ -463,21 +499,28 @@ export function handleTurnCompletedEvent(
     });
   }
   if (!isReplayThread(event.threadId)) {
-    drainQueuedMessageOnTurnCompleted(apiBase, chatKey);
+    drainQueuedMessageOnTurnCompleted(
+      apiBase,
+      chatKey,
+      undefined,
+      undefined,
+      station,
+    );
   }
 }
 
 export function handleTurnAbortedEvent(
   event: Extract<OrchestrationEvent, { method: 'turn.aborted' }>,
+  station?: StationStateScope,
 ) {
+  const chatStore = activeChatsStore.forStation(station);
   const chatKey =
-    activeChatsStore.getChatKeyForExecutionSession(event.threadId) ??
-    event.threadId;
-  reconcileDurableTurn(chatKey, event.turnId);
+    chatStore.getChatKeyForExecutionSession(event.threadId) ?? event.threadId;
+  reconcileDurableTurn(chatKey, event.turnId, station);
   const historyRevision =
-    activeChatsStore.getChatForExecutionSession(event.threadId)
+    chatStore.getChatForExecutionSession(event.threadId)
       ?.orchestrationHistoryRevision ?? 0;
-  const chat = activeChatsStore.getChatForExecutionSession(event.threadId);
+  const chat = chatStore.getChatForExecutionSession(event.threadId);
   // #2324 delta review M-2: the same turn-identity guard the completion
   // handler applies. A send withdrawn or cancelled while it was still queued
   // behind another turn ends with a bare `turn.aborted` for ITS id while that
@@ -490,7 +533,7 @@ export function handleTurnAbortedEvent(
   // already reflects — and a request naming no turn, or another turn, stays.
   const settledApprovals = settlePendingApprovalsOnTurnEnd(chat, event);
   if (openTurnId && openTurnId !== event.turnId) {
-    activeChatsStore.updateChat(chatKey, {
+    chatStore.updateChat(chatKey, {
       orchestrationHistoryRevision: historyRevision + 1,
       ...settledApprovals,
       ...(chat?.sendAwaitingTurnStart
@@ -499,7 +542,7 @@ export function handleTurnAbortedEvent(
     });
     return;
   }
-  activeChatsStore.updateChat(chatKey, {
+  chatStore.updateChat(chatKey, {
     ...settledApprovals,
     // A late provider abort revokes a previously committed same-turn answer.
     // Keeping it would leave Add to Task on an answer the lifecycle rejects.
@@ -551,6 +594,7 @@ export function handleTurnAbortedEvent(
       : {}),
   });
   notifyTurnTerminal({
+    station,
     threadId: event.threadId,
     turnId: event.turnId,
     provider: event.provider,
@@ -562,9 +606,11 @@ export function handleTurnAbortedEvent(
 
 export function handleRuntimeErrorEvent(
   event: Extract<OrchestrationEvent, { method: 'runtime.error' }>,
+  station?: StationStateScope,
 ) {
+  const chatStore = activeChatsStore.forStation(station);
   if (isDeferredRetriableTurnError(event)) {
-    const chat = activeChatsStore.getChatForExecutionSession(event.threadId);
+    const chat = chatStore.getChatForExecutionSession(event.threadId);
     if (
       !chat?.orchestrationTurnOpen ||
       (event.turnId && chat.openTurnId && event.turnId !== chat.openTurnId)
@@ -575,7 +621,7 @@ export function handleRuntimeErrorEvent(
       : /rate.limit|429/i.test(event.message)
         ? 'Rate limited'
         : undefined;
-    activeChatsStore.updateChat(event.threadId, {
+    chatStore.updateChat(event.threadId, {
       activityHint: { kind: 'retrying', detail },
     });
     return;
@@ -594,12 +640,12 @@ export function handleRuntimeErrorEvent(
   const terminalTurnId = event.details?.turnId ?? event.turnId;
   if (typeof terminalTurnId === 'string') {
     reconcileDurableTurn(
-      activeChatsStore.getChatKeyForExecutionSession(event.threadId) ??
-        event.threadId,
+      chatStore.getChatKeyForExecutionSession(event.threadId) ?? event.threadId,
       terminalTurnId,
+      station,
     );
   }
-  const chat = activeChatsStore.getChatForExecutionSession(event.threadId);
+  const chat = chatStore.getChatForExecutionSession(event.threadId);
   // Surface the error inline (mirroring the durable projection, which renders
   // runtime errors as a text part so a failed turn does not
   // render blank and the message survives turn finalization.
@@ -683,10 +729,15 @@ export function handleRuntimeErrorEvent(
   const priorMessages = [
     ...pruneStaleFailureMarkers(chat?.messages || [], failedTurnId),
   ];
+  const isSameTurnMarker = (message: (typeof priorMessages)[number]) =>
+    failedTurnId !== undefined &&
+    message.turnId === failedTurnId &&
+    isChatErrorMarker(message);
   // Keep content that was already visible when the turn failed. The error
   // card owns the explanation; it must not replace the partial answer/tools.
   if (
     !repeatsCurrentTurn &&
+    !priorMessages.some(isSameTurnMarker) &&
     (streamingMessage.content?.trim() ||
       streamingMessage.contentParts?.some(
         (part) =>
@@ -722,7 +773,7 @@ export function handleRuntimeErrorEvent(
           },
         ]
       : [
-          ...priorMessages,
+          ...priorMessages.filter((message) => !isSameTurnMarker(message)),
           {
             role: 'user' as const,
             content: markerPrefix,
@@ -730,7 +781,7 @@ export function handleRuntimeErrorEvent(
             ...(failedTurnId ? { turnId: failedTurnId } : {}),
           },
         ];
-  activeChatsStore.updateChat(event.threadId, {
+  chatStore.updateChat(event.threadId, {
     ...(chat?.conversationId &&
     chat.currentSessionId === event.threadId &&
     (!chat.openTurnId ||
@@ -772,6 +823,7 @@ export function handleRuntimeErrorEvent(
   // not the turn's end (the same rule the queue drain and server push use).
   if (!isDeferredRetriableTurnError(event)) {
     notifyTurnTerminal({
+      station,
       threadId: event.threadId,
       turnId:
         typeof terminalTurnId === 'string' ? terminalTurnId : chat?.openTurnId,
@@ -783,10 +835,78 @@ export function handleRuntimeErrorEvent(
   }
 }
 
+/**
+ * Warnings that state how the whole session runs, not something that just
+ * happened: the engine keeps its own approval posture instead of asking
+ * Station. They belong with the conversation they describe. As a floating
+ * toast, the four-line Muse notice sat over the person's own first message
+ * on a phone; in the transcript it takes its own row and has its own ×.
+ */
+const SESSION_POSTURE_WARNING_CODES: ReadonlySet<string> = new Set([
+  MUSE_SERVE_UNAVAILABLE_CODE,
+  ACP_APPROVAL_TAKEOVER_FAILED_CODE,
+  // The engine runs its own default agent rather than the one this chat was
+  // started with: part of the conversation, not a passing toast.
+  ACP_AGENT_PROJECTION_UNAPPLIED_CODE,
+  // The engine could not reload this conversation and runs a new session:
+  // what it holds differs from the transcript from here on.
+  ACP_SESSION_STARTED_FRESH_CODE,
+]);
+
+/**
+ * Warnings the transcript projection itself draws, from the stored event, as
+ * a marker row: an in-place engine rewind (`sessionRewoundMarker`), which
+ * also marks the turns it hid. Neither a toast nor a second notice.
+ */
+const TRANSCRIPT_DRAWN_WARNING_CODES: ReadonlySet<string> = new Set([
+  ACP_SESSION_REWOUND_CODE,
+  // A rewind applied late: the projection draws its own marker row.
+  ACP_SESSION_REWOUND_LATE_CODE,
+]);
+
+/**
+ * Put a session-posture warning in its chat's transcript, once. Returns false
+ * when no open chat owns the session (the dispatcher drops such events today),
+ * so the caller would still say it as a toast.
+ */
+function noteSessionPostureWarning(
+  threadId: string,
+  message: string,
+  station?: StationStateScope,
+) {
+  const chatStore = activeChatsStore.forStation(station);
+  const chatKey = chatStore.getChatKeyForExecutionSession(threadId);
+  if (!chatKey) return false;
+  const chat = chatStore.getSnapshot()[chatKey];
+  const shown = chat?.ephemeralMessages?.some(
+    (notice) => notice.role === 'system' && notice.content === message,
+  );
+  if (!shown)
+    chatStore.addEphemeralMessage(chatKey, {
+      role: 'system',
+      content: message,
+    });
+  return true;
+}
+
 export function handleRuntimeWarningEvent(
   event: Extract<OrchestrationEvent, { method: 'runtime.warning' }>,
+  station?: StationStateScope,
 ) {
-  if (!isReplayThread(event.threadId)) {
+  const chatStore = activeChatsStore.forStation(station);
+  if (
+    event.code !== undefined &&
+    TRANSCRIPT_DRAWN_WARNING_CODES.has(event.code)
+  )
+    return;
+  if (
+    !isReplayThread(event.threadId) &&
+    !(
+      event.code !== undefined &&
+      SESSION_POSTURE_WARNING_CODES.has(event.code) &&
+      noteSessionPostureWarning(event.threadId, event.message, station)
+    )
+  ) {
     toastStore.upsert({
       message: event.message,
       sessionId: event.threadId,
@@ -805,7 +925,7 @@ export function handleRuntimeWarningEvent(
   // pick as applied (the same turn's `turn.started` also says so).
   if (event.code === ACP_APPROVAL_TAKEOVER_FAILED_CODE) {
     const kept = event.details?.appliedApprovalMode;
-    activeChatsStore.updateChat(event.threadId, {
+    chatStore.updateChat(event.threadId, {
       approvalTakeoverFailed: true,
       lastAppliedApprovalMode:
         isApprovalMode(kept) && kept !== 'connection-default'
@@ -819,7 +939,7 @@ export function handleRuntimeWarningEvent(
     // will apply it to the next session that spawns — so the chip shows it
     // refused, not reverted.
     const revertTo = event.details?.revertToApprovalMode;
-    activeChatsStore.updateChat(event.threadId, {
+    chatStore.updateChat(event.threadId, {
       approvalEscalationRejected: true,
       ...(isApprovalMode(revertTo) && revertTo !== 'connection-default'
         ? { lastAppliedApprovalMode: revertTo }

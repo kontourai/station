@@ -1,0 +1,7 @@
+{
+  "revision": "5c41fdaa109372182ad6865cfe441f53b53faf24",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked for Java, avdmanager, Command-line Tools, Android SDK and device setting claims: matches here are JavaScript or unrelated device topics, all unchanged. The change adds Java discovery for Android's SDK tools (a live Java location setting, Android Studio's bundled runtime, system JDKs), passes it to the device hub, and reports missing Command-line Tools or Java in Android readiness.","inputs":["docs/README.md","src-server/services/devices/toolchain/device-toolchain-service.ts"]}
+  ]
+}

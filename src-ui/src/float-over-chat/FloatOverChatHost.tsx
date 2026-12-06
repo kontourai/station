@@ -1,8 +1,5 @@
 import type { MobileDeviceSession } from '@kontourai/station-contracts/mobile-device';
-import type {
-  BrowserPaneAccessView,
-  BrowserSessionView,
-} from '@kontourai/station-contracts/workspace-browser-pane';
+import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,11 +11,21 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from 'react';
 import { Button } from '../components/Button';
-import { CloseGlyph, MenuGlyph, MonitorGlyph } from '../components/icons/Glyph';
+import {
+  ArrowLeftGlyph,
+  ArrowRightGlyph,
+  CloseGlyph,
+  glyph,
+  PhoneGlyph,
+  PlusGlyph,
+  SidebarGlyph,
+} from '../components/icons/Glyph';
+import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -33,37 +40,69 @@ import {
   type OpenPaneRefusal,
   useOpenBrowserSessionInRegion,
 } from '../contexts/useOpenInRegion';
+import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useFeatureSettings } from '../hooks/useFeatureSettings';
+import { useNarrowViewport } from '../hooks/useNarrowViewport';
 import {
   LiveSurfaceCanvas,
   type LiveSurfaceControlState,
 } from '../live-surface/LiveSurfaceCanvas';
-import { BrowserPageDialog } from '../workspace-panes/browser-pane/BrowserPageDialog';
+import {
+  CONTROLS_AUTO_HIDE_MS,
+  isKeyboardFocus,
+  LiveSurfaceViewerControls,
+  useAutoHide,
+} from '../live-surface/LiveSurfaceViewerControls';
+import { viewportToFill } from '../workspace-panes/browser-pane/browserDevicePresets';
 import {
   browserPaneApi,
   describeBrowserFailure,
 } from '../workspace-panes/browser-pane/browserPaneApi';
+import {
+  DeviceFoldSettings,
+  DevicePostureControl,
+} from '../workspace-panes/device/DeviceFoldControls';
+import { useDeviceFold } from '../workspace-panes/device/DeviceFoldView';
+import { DeviceImmersiveActions } from '../workspace-panes/device/DeviceImmersiveActions';
 import {
   DEVICE_PLACEHOLDER_ASPECT,
   deviceCornerRadius,
   deviceOsLabel,
 } from '../workspace-panes/device/deviceScreen';
 import { AgentDeviceReveal } from './AgentDeviceReveal';
+import { BrowserSessionSurface } from './BrowserSessionSurface';
+import {
+  type FloatFetch,
+  FloatReadError,
+  floatReadDelay,
+  readEnvelope,
+  useBrowserSessionReads,
+} from './useBrowserSessionReads';
+
+export {
+  type FloatFetch,
+  FloatReadError,
+  floatReadDelay,
+} from './useBrowserSessionReads';
+
 import { pickAutoFloatCandidate } from './autoFloatCandidate';
 import {
   clampFloatPosition,
   FLOAT_EDGE_GAP,
+  FLOAT_KEYBOARD_STEP,
   FLOAT_MIN_SIZE,
   type FloatFrame,
   type FloatObstacles,
   type FloatResizeDirection,
   type FloatSize,
+  floatTuckSide,
   isFloatArrowKey,
   nudgeFloatFrame,
   resizeFloatFrame,
   resolveFloatFrame,
 } from './floatLayout';
 import {
+  browserShownSourceKey,
   type DeviceFloatSource,
   type FloatSource,
   floatSourceKey,
@@ -73,6 +112,7 @@ import {
   closeFloat,
   dismissFloat,
   type FloatNotice as FloatNoticeState,
+  type FloatTuckSide,
   getFloatGeneration,
   getFloatingSource,
   getFloatNotice,
@@ -96,6 +136,7 @@ import {
 } from './recentDriver';
 import {
   isSourceShown,
+  useFloatSourceVisibility,
   useShownSourcesVersion,
   useSourceShown,
 } from './shownSources';
@@ -130,24 +171,6 @@ import './FloatOverChat.css';
 export const FLOAT_NARROW_WIDTH = 360;
 /** How often the Project's sessions are re-read for auto-float. */
 const FLOAT_POLL_MS = 5_000;
-/** The ceiling a run of transient failures backs the poll off to. */
-const FLOAT_POLL_MAX_MS = 60_000;
-
-/** The SDK's authenticated fetch, or a test's stand-in. */
-export type FloatFetch = typeof authenticatedFetch;
-
-/** A route answered with something other than a usable 200. */
-export class FloatReadError extends Error {
-  constructor(
-    readonly status: number,
-    /** The route's typed refusal (`code`), when it named one. */
-    readonly code?: string,
-  ) {
-    super(`Float read unavailable (HTTP ${status})`);
-    this.name = 'FloatReadError';
-  }
-}
-
 /**
  * Whether a failed read of a floated device's host is worth asking again.
  * Only a host that said it is briefly busy (503 `device-host-busy`) or a
@@ -171,70 +194,6 @@ function deviceFloatNotice(name: string, error: unknown): string {
       return `The device host for ${name} answered with sessions Station could not trust, so it is not floating.`;
   }
   return `${name} could not be shown here, so it is not floating.`;
-}
-
-/**
- * When to read again after a read. A 403 (not the operator or a Project
- * admin) or a 404 (no browser on this Station) is an answer: stop. Any other
- * failure is transient: back off (5 s, 10 s, 20 s … up to a minute) and keep
- * asking, so a restart or a dropped relay never ends auto-float for good.
- * `settled` is for a read that only needs one success (the access check).
- */
-export function floatReadDelay(
-  error: unknown,
-  failures: number,
-  settled: false | number,
-): number | false {
-  if (error === null) return settled;
-  if (
-    error instanceof FloatReadError &&
-    (error.status === 403 || error.status === 404)
-  )
-    return false;
-  return Math.min(
-    FLOAT_POLL_MS * 2 ** Math.max(0, failures - 1),
-    FLOAT_POLL_MAX_MS,
-  );
-}
-
-async function readEnvelope(
-  fetcher: FloatFetch,
-  url: string,
-  signal: AbortSignal,
-): Promise<unknown> {
-  const response = await fetcher(url, { signal });
-  const envelope = (await response.json().catch(() => null)) as {
-    success?: boolean;
-    data?: unknown;
-    code?: unknown;
-  } | null;
-  if (!response.ok || envelope?.success !== true)
-    throw new FloatReadError(
-      response.status,
-      typeof envelope?.code === 'string' ? envelope.code : undefined,
-    );
-  return envelope.data;
-}
-
-/**
- * Read here rather than through the Browser pane's `browserPaneApi`: that
- * module lives in the pane's chunks, and importing it from this one splits
- * it into a chunk of its own that the entry bundle then has to name as a
- * preload dependency — bytes on every cold load, for two GETs.
- */
-async function readProjectBrowserSessions(
-  fetcher: FloatFetch,
-  apiBase: string,
-  projectSlug: string,
-  signal: AbortSignal,
-): Promise<BrowserSessionView[]> {
-  const data = await readEnvelope(
-    fetcher,
-    `${apiBase}/api/browser/sessions?projectSlug=${encodeURIComponent(projectSlug)}`,
-    signal,
-  );
-  if (!Array.isArray(data)) throw new FloatReadError(200);
-  return data as BrowserSessionView[];
 }
 
 /**
@@ -294,20 +253,6 @@ function deviceSessionOf(
   );
 }
 
-/** Whether this viewer may use the browser here, and as which principal. */
-async function readBrowserAccess(
-  fetcher: FloatFetch,
-  apiBase: string,
-  projectSlug: string,
-  signal: AbortSignal,
-): Promise<BrowserPaneAccessView> {
-  return (await readEnvelope(
-    fetcher,
-    `${apiBase}/api/browser/projects/${encodeURIComponent(projectSlug)}/access`,
-    signal,
-  )) as BrowserPaneAccessView;
-}
-
 /**
  * The floater for one chat, mounted by `FloatOverChat` once its marker is in
  * the document. `anchor` is that marker.
@@ -361,64 +306,18 @@ export function FloatOverChatHost({
   const deviceSource = source?.kind === 'device' ? source : null;
   // The browser reads run to auto-float, or to follow a floated browser;
   // a floated device needs neither.
-  const browserReads = source === null ? autoFloat : source.kind === 'browser';
-  // Consecutive failures per read, for the back-off (reset by a success).
-  const accessFailures = useRef(0);
-  const sessionFailures = useRef(0);
-  const access = useQuery({
-    queryKey: ['float-over-chat', apiBase, 'access', projectSlug],
-    queryFn: async ({ signal }) => {
-      try {
-        const view = await readBrowserAccess(
-          transport,
-          apiBase,
-          projectSlug,
-          signal,
-        );
-        accessFailures.current = 0;
-        return view;
-      } catch (error) {
-        accessFailures.current += 1;
-        throw error;
-      }
-    },
-    enabled: browserReads,
-    retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
-    // One success is the answer; a 403/404 is too; anything else is retried.
-    refetchInterval: (query) =>
-      floatReadDelay(query.state.error, accessFailures.current, false),
-  });
+  const narrow = useNarrowViewport();
+  const browserReads =
+    narrow || (source === null ? autoFloat : source.kind === 'browser');
+  const hostScope = useHostRequestAuthorityScope();
+  const { access, sessions } = useBrowserSessionReads(
+    apiBase,
+    hostScope?.authorityKey ?? '',
+    projectSlug,
+    transport,
+    browserReads,
+  );
   const principalKey = access.data?.principalKey ?? null;
-  const sessions = useQuery({
-    queryKey: ['float-over-chat', apiBase, 'sessions', projectSlug],
-    queryFn: async ({ signal }) => {
-      try {
-        const list = await readProjectBrowserSessions(
-          transport,
-          apiBase,
-          projectSlug,
-          signal,
-        );
-        sessionFailures.current = 0;
-        // Stamped where the data ARRIVES (#2444): a remount that reads
-        // cached data sees how long ago it really came, on the monotonic
-        // clock the agent-driving window is measured in.
-        return { list, receivedAt: performance.now() };
-      } catch (error) {
-        sessionFailures.current += 1;
-        throw error;
-      }
-    },
-    // Only once the access check says this viewer may use the browser here
-    // (the list route answers a 200 with an empty list to anyone, so it
-    // cannot say that), and only while it can matter: to auto-float, or to
-    // notice that the floated session went away.
-    enabled: access.isSuccess && browserReads,
-    retry: false,
-    refetchInterval: (query) =>
-      floatReadDelay(query.state.error, sessionFailures.current, FLOAT_POLL_MS),
-  });
   // A floated device: its host's session list, as THIS viewer may see it
   // under the Project it was floated from.
   const deviceFailures = useRef(0);
@@ -508,6 +407,24 @@ export function FloatOverChatHost({
   }, [deviceSource, deviceRows, deviceError, conversationKey]);
   const list = sessions.data?.list;
   const receivedAt = sessions.data?.receivedAt;
+  const mobileSessions =
+    narrow && access.isSuccess && sessions.isSuccess
+      ? (list ?? []).filter(
+          (session) =>
+            session.projectId === access.data.projectId &&
+            session.projectSlug === projectSlug &&
+            session.principalKey === access.data.principalKey &&
+            session.threadId !== undefined &&
+            threadIds.includes(session.threadId) &&
+            session.state === 'live' &&
+            Boolean(session.surfaceId),
+        )
+      : [];
+  const mobileSession = mobileSessions.reduce<BrowserSessionView | undefined>(
+    (latest, session) =>
+      !latest || session.updatedAt > latest.updatedAt ? session : latest,
+    undefined,
+  );
   // Every poll re-decides, even one whose list is unchanged: a hand-off's
   // grace period can run out between two identical reads.
   const polledAt = sessions.dataUpdatedAt;
@@ -529,7 +446,7 @@ export function FloatOverChatHost({
         openFloat(conversationKey, { ...source, surfaceId: current.surfaceId });
       return;
     }
-    if (!autoFloat || principalKey === null) return;
+    if (narrow || !autoFloat || principalKey === null) return;
     // Read the store, not this render's `source`: a person's float taken in
     // this same commit (the request effect above) must not be replaced by an
     // auto-float decided from the render before it.
@@ -538,7 +455,13 @@ export function FloatOverChatHost({
       list,
       { projectSlug, threadIds, principalKey },
       (key) => {
-        const shown = isSourceShown(key);
+        const shown = isSourceShown(
+          browserShownSourceKey(
+            key.slice('browser:'.length),
+            apiBase,
+            hostScope?.authorityKey,
+          ),
+        );
         return (
           isFloatHandedOff(conversationKey, key, shown) ||
           shown ||
@@ -556,6 +479,7 @@ export function FloatOverChatHost({
     list,
     source,
     autoFloat,
+    narrow,
     projectSlug,
     conversationKey,
     principalKey,
@@ -565,7 +489,26 @@ export function FloatOverChatHost({
   ]);
 
   const sourceKey = source ? floatSourceKey(source) : null;
-  const shownInPane = useSourceShown(sourceKey);
+  const visibilityKey =
+    source?.kind === 'browser'
+      ? browserShownSourceKey(
+          source.browserSessionId,
+          apiBase,
+          hostScope?.authorityKey,
+        )
+      : sourceKey;
+  const shownInPane = useSourceShown(visibilityKey);
+  const browserCandidate =
+    source?.kind === 'browser' &&
+    list?.some(
+      (candidate) =>
+        candidate.browserSessionId === source.browserSessionId &&
+        candidate.state === 'live' &&
+        candidate.surfaceId === source.surfaceId,
+    );
+  const ownsBrowserView = useFloatSourceVisibility(
+    browserCandidate ? visibilityKey : null,
+  );
   const deviceHandedOff =
     source?.kind === 'device' && sourceKey !== null
       ? isFloatHandedOff(conversationKey, sourceKey, shownInPane)
@@ -585,7 +528,30 @@ export function FloatOverChatHost({
         float
       />
       {noticeCard}
-      {source && !shownInPane && !deviceHandedOff ? renderSource(source) : null}
+      {mobileSession && (
+        <MobileBrowserHandoff
+          key={JSON.stringify([
+            apiBase,
+            hostScope?.authorityKey,
+            conversationKey,
+          ])}
+          candidate={mobileSession}
+          sessions={mobileSessions}
+          apiBase={apiBase}
+          authorityKey={hostScope?.authorityKey ?? ''}
+          transport={transport}
+        />
+      )}
+      {browserCandidate && !shownInPane && !ownsBrowserView ? (
+        <p role="status">Browser is shown in another view.</p>
+      ) : null}
+      {source &&
+      !(mobileSession && source.kind === 'browser') &&
+      !shownInPane &&
+      !deviceHandedOff &&
+      (source.kind !== 'browser' || ownsBrowserView)
+        ? renderSource(source)
+        : null}
     </>
   );
 
@@ -625,8 +591,10 @@ export function FloatOverChatHost({
         session={session}
         receivedAt={receivedAt}
         apiBase={apiBase}
+        authorityKey={hostScope?.authorityKey ?? ''}
         transport={transport}
         agentActionsEnabled={access.data?.experiencePreviewEnabled === true}
+        canDrive={access.data?.canDrive !== false}
       />
     );
   }
@@ -637,6 +605,96 @@ interface FloatLayoutMeasure {
   obstacles: FloatObstacles;
   /** Where the chat body sits inside the overlay's positioning ancestor. */
   offset: { left: number; top: number };
+}
+
+function MobileBrowserHandoff({
+  candidate,
+  sessions,
+  apiBase,
+  authorityKey,
+  transport,
+}: {
+  candidate: BrowserSessionView;
+  sessions: readonly BrowserSessionView[];
+  apiBase: string;
+  authorityKey: string;
+  transport: FloatFetch;
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [paneError, setPaneError] = useState<string | null>(null);
+  const openBrowser = useOpenBrowserSessionInRegion();
+  const selected = sessions.find(
+    (session) => session.browserSessionId === selectedId,
+  );
+  const onControlState = useCallback(() => {}, []);
+  const close = () => {
+    setSelectedId(null);
+    setPaneError(null);
+  };
+  const openInPane = () => {
+    if (!openBrowser || !selected) return;
+    const outcome = openBrowser({
+      projectId: selected.projectId,
+      browserSessionId: selected.browserSessionId,
+    });
+    if (outcome.ok) close();
+    else setPaneError(describeOpenInRegionRefusal(outcome.reason));
+  };
+
+  return (
+    <div className="float-over-chat__browser-handoff">
+      <Button
+        onClick={() => {
+          if (openBrowser) {
+            const outcome = openBrowser({
+              projectId: candidate.projectId,
+              browserSessionId: candidate.browserSessionId,
+            });
+            if (outcome.ok) return;
+            setPaneError(describeOpenInRegionRefusal(outcome.reason));
+          }
+          setSelectedId(candidate.browserSessionId);
+        }}
+      >
+        Open browser
+      </Button>
+      {selectedId && (
+        <ResponsiveDialogSurface
+          ariaLabel="Browser"
+          layer="dialog"
+          onClose={close}
+          overlayClassName="float-over-chat__browser-dialog-overlay"
+          panelClassName="float-over-chat__browser-dialog"
+          sheetGesture={false}
+        >
+          <div className="float-over-chat__browser-dialog-header">
+            <strong>{selected ? hostOf(selected.url) : 'Browser'}</strong>
+            <Button onClick={close}>Close browser</Button>
+          </div>
+          {selected && openBrowser && (
+            <Button onClick={openInPane}>Open in Browser pane</Button>
+          )}
+          {paneError && <p role="status">{paneError}</p>}
+          {selected ? (
+            <div className="float-over-chat__browser-dialog-view">
+              <BrowserSessionSurface
+                key={selected.surfaceId}
+                session={selected}
+                apiBase={apiBase}
+                authorityKey={authorityKey}
+                transport={transport}
+                agentActionsEnabled={false}
+                onControlState={onControlState}
+                openInPanel={null}
+              />
+            </div>
+          ) : (
+            <p role="status">This browser tab is no longer live.</p>
+          )}
+        </ResponsiveDialogSurface>
+      )}
+    </div>
+  );
 }
 
 function sameMeasure(a: FloatLayoutMeasure, b: FloatLayoutMeasure): boolean {
@@ -789,6 +847,8 @@ function SourceFloat({
   agentInput,
   openInPanel: open,
   renderSurface,
+  fitViewport,
+  viewportNotice,
 }: {
   anchor: HTMLElement;
   conversationKey: string;
@@ -803,6 +863,8 @@ function SourceFloat({
   agentInput: RecentAgentInput;
   /** Opens the source in a panel; null where no panel can open here. */
   openInPanel: (() => OpenPanelOutcome) | null;
+  fitViewport?: (() => void) | null;
+  viewportNotice?: string | null;
   renderSurface: (
     onControlState: (state: LiveSurfaceControlState) => void,
   ) => ReactNode;
@@ -847,6 +909,9 @@ function SourceFloat({
               FLOAT_EDGE_GAP * 2,
           )}
           label={`Floating ${noun}: ${title}`}
+          openLabel={
+            noun === 'browser' ? 'Open in Browser pane' : 'Open in right panel'
+          }
           text={narrowText}
           agentInput={agentInput}
           notice={notice}
@@ -857,7 +922,13 @@ function SourceFloat({
       </div>
     );
   return (
-    <div className="float-over-chat" style={overlay}>
+    <div
+      className="float-over-chat"
+      style={overlay}
+      // Full screen from the float: the overlay rises with it, so a
+      // platform without the Fullscreen API still shows it over the shell.
+      data-immersive={control?.immersive ? '' : undefined}
+    >
       <FloatPlayer
         layout={layout}
         sourceKey={sourceKey}
@@ -866,7 +937,8 @@ function SourceFloat({
         label={`Floating ${noun}: ${title}`}
         control={control}
         agentInput={agentInput}
-        notice={notice}
+        notice={notice ?? viewportNotice ?? null}
+        fitViewport={fitViewport}
         canOpen={open !== null}
         onOpen={openInPanel}
         onClose={close}
@@ -884,8 +956,10 @@ function BrowserFloat({
   session,
   receivedAt,
   apiBase,
+  authorityKey,
   transport,
   agentActionsEnabled,
+  canDrive,
 }: {
   anchor: HTMLElement;
   conversationKey: string;
@@ -894,52 +968,38 @@ function BrowserFloat({
   /** When the list carrying `session` arrived (`performance.now()`). */
   receivedAt: number | undefined;
   apiBase: string;
+  authorityKey: string;
   transport: FloatFetch;
   agentActionsEnabled: boolean;
+  canDrive: boolean;
 }) {
   const host = hostOf(session.url);
   const openBrowser = useOpenBrowserSessionInRegion();
+  const { projectId, browserSessionId } = session;
   const queryClient = useQueryClient();
-  const [control, setControl] = useState<LiveSurfaceControlState | null>(null);
-  const pendingDialog = session.pendingDialog;
-  // One stable reporter per upstream callback: the canvas re-reports its
-  // control state whenever this prop changes, so a fresh closure per render
-  // would loop (report → state → render → new closure → report).
-  const reporters = useRef(
-    new WeakMap<
-      (state: LiveSurfaceControlState) => void,
-      (state: LiveSurfaceControlState) => void
-    >(),
-  );
-  const reportControl = (
-    upstream: (state: LiveSurfaceControlState) => void,
-  ) => {
-    let reporter = reporters.current.get(upstream);
-    if (!reporter) {
-      reporter = (state) => {
-        upstream(state);
-        setControl(state);
-      };
-      reporters.current.set(upstream, reporter);
-    }
-    return reporter;
-  };
-  const answer = useMutation({
-    mutationFn: (reply: {
-      dialogId: string;
-      accept: boolean;
-      promptText?: string;
-    }) =>
-      browserPaneApi(apiBase, transport).answerDialog(
-        session.browserSessionId,
-        reply,
-      ),
-    onSettled: () =>
+  const viewport = useMutation({
+    mutationFn: () => {
+      const next = viewportToFill(window.innerWidth, window.innerHeight);
+      if (!next)
+        throw new Error('The client window size could not be measured.');
+      return browserPaneApi(apiBase, transport).viewport(
+        browserSessionId,
+        next,
+        session.generation,
+      );
+    },
+    onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: ['float-over-chat', apiBase, 'sessions', session.projectSlug],
+        queryKey: [
+          'float-over-chat',
+          apiBase,
+          'sessions',
+          session.projectSlug,
+          authorityKey,
+        ],
       }),
   });
-  const { projectId, browserSessionId } = session;
+
   const openInPanel = useMemo(() => {
     if (!openBrowser) return null;
     return () => {
@@ -968,45 +1028,22 @@ function BrowserFloat({
       }}
       agentInput={agentInputOf(session, receivedAt)}
       openInPanel={openInPanel}
+      fitViewport={
+        canDrive && !viewport.isPending ? () => viewport.mutate() : null
+      }
+      viewportNotice={
+        viewport.isError ? describeBrowserFailure(viewport.error) : null
+      }
       renderSurface={(onControlState) => (
-        // A dialog the page holds for the person driving from here is
-        // answered here too: otherwise the float is a page that refuses
-        // every click for no visible reason (#90).
-        <div className="float-over-chat__browser">
-          <LiveSurfaceCanvas
-            apiBase={apiBase}
-            surfaceId={source.surfaceId}
-            label={`Browser: ${host}`}
-            transport={transport}
-            hostControls
-            inputRequiresLease
-            agentActionsEnabled={agentActionsEnabled}
-            onControlState={reportControl(onControlState)}
-          />
-          {pendingDialog ? (
-            <div className="float-over-chat__dialog-layer float-over-chat__dialog-layer--compact">
-              <BrowserPageDialog
-                compact
-                key={pendingDialog.dialogId}
-                dialog={pendingDialog}
-                pageHost={host}
-                pending={answer.isPending}
-                error={
-                  answer.isError ? describeBrowserFailure(answer.error) : null
-                }
-                onAnswer={(reply) =>
-                  answer.mutate({ dialogId: pendingDialog.dialogId, ...reply })
-                }
-                {...(openInPanel
-                  ? { onOpenInPane: () => void openInPanel() }
-                  : {})}
-                {...(control?.tone === 'you'
-                  ? { onKeepAlive: () => void control.keepControlAlive() }
-                  : {})}
-              />
-            </div>
-          ) : null}
-        </div>
+        <BrowserSessionSurface
+          session={session}
+          apiBase={apiBase}
+          authorityKey={authorityKey}
+          transport={transport}
+          agentActionsEnabled={agentActionsEnabled}
+          onControlState={onControlState}
+          openInPanel={openInPanel}
+        />
       )}
     />
   );
@@ -1071,6 +1108,8 @@ function DeviceFloat({
   };
   const name = session?.name ?? source.name;
   const { projectSlug } = source;
+  const fold = useDeviceFold();
+  const narrow = useNarrowViewport();
   return (
     <SourceFloat
       anchor={anchor}
@@ -1104,6 +1143,27 @@ function DeviceFloat({
             inputRequiresLease
             onControlState={onControlState}
             onFrameSize={setFrameSize}
+            {...(fold.projection ? { projection: fold.projection } : {})}
+            acceptFold
+            onProducerStatus={fold.reportStatus}
+            renderImmersiveActions={(api) => (
+              <DevicePostureControl
+                {...fold.controls}
+                compact={narrow}
+                inputReady={api.inputReady}
+                sendInput={api.sendInput}
+              />
+            )}
+            renderImmersiveMenu={(api) => (
+              <>
+                <DeviceImmersiveActions api={api} platform={platform} />
+                <DeviceFoldSettings
+                  {...fold.controls}
+                  inputReady={api.inputReady}
+                  sendInput={api.sendInput}
+                />
+              </>
+            )}
           />
         )
       }
@@ -1175,6 +1235,7 @@ function FloatNotice({
 function NarrowFloatNotice({
   maxHeight,
   label,
+  openLabel,
   text,
   agentInput,
   notice,
@@ -1185,6 +1246,7 @@ function NarrowFloatNotice({
   /** The rows above the composer stack: the notice stays off it too. */
   maxHeight: number;
   label: string;
+  openLabel: string;
   text: (agentDriving: boolean) => string;
   /** No live view here, so no lease reading: the same derivation, holder unknown. */
   agentInput: RecentAgentInput;
@@ -1214,7 +1276,7 @@ function NarrowFloatNotice({
           title={canOpen ? undefined : 'No panel can open here'}
           onClick={onOpen}
         >
-          Open in right panel
+          {openLabel}
         </Button>
         <Button size="sm" className="float-over-chat__action" onClick={onClose}>
           Close
@@ -1222,6 +1284,22 @@ function NarrowFloatNotice({
       </div>
     </section>
   );
+}
+
+/** A press on the player's picture moves it once it travels this far (CSS px). */
+const FLOAT_DRAG_SLOP_PX = 8;
+
+const MoveGlyph = /* @__PURE__ */ glyph(
+  'M8 1.5v13M1.5 8h13M6 3.5l2-2 2 2M6 12.5l2 2 2-2M3.5 6l-2 2 2 2M12.5 6l2 2-2 2',
+);
+const MinimizeGlyph = /* @__PURE__ */ glyph('M3.5 12.5h9');
+
+/** What a press on the picture is, until it moves (a drag) or lifts (a tap). */
+interface BodyPress {
+  pointerId: number;
+  x: number;
+  y: number;
+  moving: boolean;
 }
 
 function FloatPlayer({
@@ -1236,6 +1314,7 @@ function FloatPlayer({
   canOpen,
   onOpen,
   onClose,
+  fitViewport,
   children,
 }: {
   layout: FloatLayoutMeasure;
@@ -1250,9 +1329,13 @@ function FloatPlayer({
   canOpen: boolean;
   onOpen: () => void;
   onClose: () => void;
+  fitViewport?: (() => void) | null;
   children: ReactNode;
 }) {
   useFloatStoreVersion();
+  const coarsePointer = useCoarsePointer();
+  const browser = noun === 'browser';
+  const openLabel = browser ? 'Open in Browser pane' : 'Open in right panel';
   const placement = getFloatPlacement();
   const { container, obstacles } = layout;
   const frame = resolveFloatFrame({
@@ -1263,16 +1346,39 @@ function FloatPlayer({
     obstacles,
   });
   const gestureRef = useRef<Gesture | null>(null);
+  const bodyRef = useRef<BodyPress | null>(null);
   const pillId = useId();
   const dotRef = useRef<HTMLButtonElement>(null);
   const [pillOpen, setPillOpen] = useState(false);
   /** Escape closed the pill: focus returning to the dot must not reopen it. */
   const suppressRef = useRef(false);
+  /** What keeps the pill up past its auto-hide: a mouse over it, keyboard focus in it. */
+  const [hovered, setHovered] = useState(false);
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
+  const [pillTouched, touchPill] = useReducer((n: number) => n + 1, 0);
+  /** A move that would tuck the player if released here. */
+  const [tuckHint, setTuckHint] = useState<FloatTuckSide | null>(null);
   // Who is driving, derived with the narrow notice's own rule: the live
   // lease, or an agent that drove within the recent window.
   const tone = useRecentDriver(control?.tone ?? null, agentInput);
   const canClaim =
     control !== null && control.status === 'live' && tone !== 'you';
+  const immersive = control?.immersive === true;
+
+  const openPill = () => {
+    setPillOpen(true);
+    touchPill();
+  };
+  useAutoHide(
+    pillOpen && !hovered && !keyboardFocus,
+    () => setPillOpen(false),
+    CONTROLS_AUTO_HIDE_MS,
+    pillTouched,
+  );
+  // Full screen takes over: the pill has nothing to do until it ends.
+  useEffect(() => {
+    if (immersive) setPillOpen(false);
+  }, [immersive]);
 
   const beginGesture = (
     event: ReactPointerEvent<HTMLElement>,
@@ -1299,6 +1405,7 @@ function FloatPlayer({
       y: event.clientY - gesture.pointerY,
     };
     if (gesture.direction === null) {
+      setTuckHint(floatTuckSide(gesture.frame, delta.x, container));
       setFloatPlacement(
         {
           width: placement.width, // a move keeps the width the user CHOSE, not a tight chat's
@@ -1328,32 +1435,139 @@ function FloatPlayer({
   };
 
   const endGesture = (event: ReactPointerEvent<HTMLElement>) => {
-    if (gestureRef.current?.pointerId !== event.pointerId) return;
+    const gesture = gestureRef.current;
+    if (gesture?.pointerId !== event.pointerId) return;
     gestureRef.current = null;
+    setTuckHint(null);
     if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
+    // Carried past a side: put away into a tab there.
+    const side =
+      gesture.direction === null
+        ? floatTuckSide(
+            gesture.frame,
+            event.clientX - gesture.pointerX,
+            container,
+          )
+        : null;
+    const settled = getFloatPlacement();
     // Written for this device once the gesture settles, not per move.
+    setFloatPlacement(side ? { ...settled, tucked: side } : settled, {
+      persist: true,
+    });
+  };
+
+  /**
+   * A press anywhere on the picture that the live view did not take (it
+   * takes presses only while this person drives it, and every pinch): a
+   * drag once it moves, a tap that shows the controls if it lifts first.
+   */
+  const onBodyPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (immersive) return;
+    if (bodyRef.current) {
+      // A second finger: a pinch on the picture, never a move.
+      abandonBodyPress(event);
+      return;
+    }
+    if (event.defaultPrevented || event.button !== 0) return;
+    const target = event.target as Element | null;
+    if (
+      target?.closest(
+        '.float-over-chat__chrome, .float-over-chat__resize, .float-over-chat__dialog-layer, button, a, input, select, textarea',
+      )
+    )
+      return;
+    bodyRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moving: false,
+    };
+  };
+
+  const onBodyPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const body = bodyRef.current;
+    if (!body || body.pointerId !== event.pointerId) return;
+    if (!body.moving) {
+      const travel = Math.hypot(event.clientX - body.x, event.clientY - body.y);
+      if (travel < FLOAT_DRAG_SLOP_PX) return;
+      body.moving = true;
+      gestureRef.current = {
+        pointerId: event.pointerId,
+        pointerX: body.x,
+        pointerY: body.y,
+        frame,
+        direction: null,
+      };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+    moveGesture(event);
+  };
+
+  const onBodyPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    const body = bodyRef.current;
+    if (!body || body.pointerId !== event.pointerId) return;
+    bodyRef.current = null;
+    if (body.moving) {
+      endGesture(event);
+      return;
+    }
+    // A tap: show the controls (or put them away again).
+    if (pillOpen) setPillOpen(false);
+    else openPill();
+  };
+
+  const abandonBodyPress = (event: ReactPointerEvent<HTMLElement>) => {
+    const body = bodyRef.current;
+    bodyRef.current = null;
+    if (!body?.moving) return;
+    const gesture = gestureRef.current;
+    gestureRef.current = null;
+    setTuckHint(null);
+    if (gesture && event.currentTarget.hasPointerCapture?.(gesture.pointerId))
+      event.currentTarget.releasePointerCapture(gesture.pointerId);
     setFloatPlacement(getFloatPlacement(), { persist: true });
   };
 
-  const onHandleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (!isFloatArrowKey(event.key)) return;
-    event.preventDefault();
+  const resizeOrMove = (
+    key: Parameters<typeof nudgeFloatFrame>[0]['key'],
+    resize: boolean,
+  ) => {
     const next = nudgeFloatFrame({
       frame,
-      key: event.key,
-      resize: event.shiftKey,
+      key,
+      resize,
       source: sourceSize,
       container,
       obstacles,
     });
     setFloatPlacement(
       {
-        width: event.shiftKey ? chosenWidth(next.width) : placement.width,
+        width: resize ? chosenWidth(next.width) : placement.width,
         position: { x: next.x, y: next.y },
       },
       { persist: true },
     );
+  };
+
+  const resizeWindow = (direction: -1 | 1) => {
+    const next = resolveFloatFrame({
+      width: frame.width + direction * FLOAT_KEYBOARD_STEP,
+      position: { x: frame.x, y: frame.y },
+      source: sourceSize,
+      container,
+      obstacles,
+    });
+    setFloatPlacement(
+      { width: chosenWidth(next.width), position: { x: next.x, y: next.y } },
+      { persist: true },
+    );
+  };
+
+  const onHandleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!isFloatArrowKey(event.key)) return;
+    event.preventDefault();
+    resizeOrMove(event.key, event.shiftKey);
   };
 
   const onChromeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -1364,138 +1578,259 @@ function FloatPlayer({
     dotRef.current?.focus();
   };
 
+  /** Minimize: into a tab on the nearer side, live view closed. */
+  const tuck = () => {
+    const side: FloatTuckSide =
+      frame.x + frame.width / 2 < container.width / 2 ? 'left' : 'right';
+    setPillOpen(false);
+    setFloatPlacement(
+      { ...getFloatPlacement(), tucked: side },
+      { persist: true },
+    );
+  };
+  const untuck = () => {
+    const { tucked: _shown, ...rest } = getFloatPlacement();
+    setFloatPlacement(rest, { persist: true });
+  };
+
   const status = control ? DRIVER_TEXT[tone] : 'Connecting…';
+
+  if (placement.tucked) {
+    const side = placement.tucked;
+    return (
+      <section
+        className="float-over-chat__player float-over-chat__player--tucked"
+        aria-label={label}
+        data-float-source={sourceKey}
+        data-tucked={side}
+        style={{ top: frame.y, [side]: 0 }}
+      >
+        <button
+          type="button"
+          className="float-over-chat__tab"
+          aria-label={`Show floating ${noun}`}
+          title={`Show floating ${noun}`}
+          onClick={untuck}
+        >
+          {side === 'right' ? <ArrowLeftGlyph /> : <ArrowRightGlyph />}
+        </button>
+      </section>
+    );
+  }
+
   return (
+    // The press-to-move is a pointer convenience; the Move button (arrow
+    // keys) is its keyboard equivalent.
     <section
       className="float-over-chat__player"
       aria-label={label}
       data-float-source={sourceKey}
       data-tone={tone}
+      data-tuck-hint={tuckHint ?? undefined}
       style={{
         left: frame.x,
         top: frame.y,
         width: frame.width,
         height: frame.height,
       }}
+      onPointerDown={onBodyPointerDown}
+      onPointerMove={onBodyPointerMove}
+      onPointerUp={onBodyPointerUp}
+      onPointerCancel={abandonBodyPress}
     >
       <div className="float-over-chat__surface">{children}</div>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the chrome only routes hover and Escape to its own buttons, which carry the semantics. */}
-      <div
-        className="float-over-chat__chrome"
-        onPointerEnter={() => setPillOpen(true)}
-        onPointerLeave={(event) => {
-          if (!event.currentTarget.contains(document.activeElement))
-            setPillOpen(false);
-        }}
-        onFocus={() => {
-          if (!suppressRef.current) setPillOpen(true);
-        }}
-        onBlur={(event) => {
-          if (event.currentTarget.contains(event.relatedTarget as Node)) return;
-          suppressRef.current = false;
-          setPillOpen(false);
-        }}
-        onKeyDown={onChromeKeyDown}
-      >
-        {/* Who is in control, announced whether or not the pill is open:
-              the region is always mounted, so a change is never missed. */}
-        <p className="sr-only" aria-live="polite">
-          {status}
-        </p>
-        <button
-          ref={dotRef}
-          type="button"
-          className="float-over-chat__dot"
-          data-tone={tone}
-          aria-label={`Floating ${noun} controls. ${status}.`}
-          aria-expanded={pillOpen}
-          aria-controls={pillOpen ? pillId : undefined}
-          onClick={() => {
-            suppressRef.current = false;
-            // Idempotent: focus already opened the pill, so the Enter or Space
-            // that follows (a click) must not close it. Escape and leaving do.
-            setPillOpen(true);
+      {immersive ? null : (
+        // biome-ignore lint/a11y/noStaticElementInteractions: the chrome only routes hover and Escape to its own buttons, which carry the semantics.
+        <div
+          className="float-over-chat__chrome"
+          onPointerEnter={(event) => {
+            // A mouse hover opens the pill; a touch has no hover (its
+            // enter/leave pair arrives around every tap).
+            if (event.pointerType !== 'mouse') return;
+            setHovered(true);
+            openPill();
           }}
+          onPointerLeave={(event) => {
+            if (event.pointerType !== 'mouse') return;
+            setHovered(false);
+            if (!event.currentTarget.contains(document.activeElement))
+              setPillOpen(false);
+          }}
+          onPointerDown={touchPill}
+          onFocus={(event) => {
+            if (isKeyboardFocus(event.target)) setKeyboardFocus(true);
+            if (!suppressRef.current) openPill();
+          }}
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node))
+              return;
+            suppressRef.current = false;
+            setKeyboardFocus(false);
+            setPillOpen(false);
+          }}
+          onKeyDown={onChromeKeyDown}
         >
-          <span className="float-over-chat__dot-mark" aria-hidden="true" />
-        </button>
-        {pillOpen ? (
-          <div
-            id={pillId}
-            className="float-over-chat__pill"
-            role="toolbar"
-            aria-label={`Floating ${noun}`}
+          {/* Who is in control, announced whether or not the pill is open:
+                the region is always mounted, so a change is never missed. */}
+          <p className="sr-only" aria-live="polite">
+            {status}
+          </p>
+          <button
+            ref={dotRef}
+            type="button"
+            className="float-over-chat__dot"
+            data-tone={tone}
+            aria-label={`Floating ${noun} controls. ${status}.`}
+            aria-expanded={pillOpen}
+            aria-controls={pillOpen ? pillId : undefined}
+            title="Controls"
+            onClick={() => {
+              suppressRef.current = false;
+              // Idempotent: focus already opened the pill, so the Enter or Space
+              // that follows (a click) must not close it. Escape and leaving do.
+              openPill();
+            }}
           >
-            <button
-              type="button"
-              className="float-over-chat__handle"
-              aria-label={`Move floating ${noun}. Arrow keys move it; Shift and an arrow key resize it.`}
-              title="Drag to move"
-              onPointerDown={(event) => beginGesture(event, null)}
+            <span className="float-over-chat__dot-mark" aria-hidden="true" />
+          </button>
+          {pillOpen ? (
+            <LiveSurfaceViewerControls
+              id={pillId}
+              className="float-over-chat__pill"
+              // One row where it can: it may reach left past the player
+              // over the chat (it is brief, and hides itself) rather than
+              // wrap onto the picture.
+              style={{
+                maxWidth: Math.max(0, frame.x + frame.width - FLOAT_EDGE_GAP),
+              }}
+              actionClassName="float-over-chat__action"
+              label={`Floating ${noun}`}
+              // One row over the picture, not a caption row above it: who
+              // is in control is the dot's colour, carried into the pill.
+              status={null}
+              tone={tone}
+              onClaim={canClaim ? () => void control?.claimControl() : null}
+              onToggleImmersive={control ? control.enterImmersive : null}
+              leading={
+                <>
+                  <span
+                    className="float-over-chat__pill-status"
+                    data-tone={tone}
+                    role="img"
+                    aria-label={status}
+                    title={status}
+                  />
+                  <button
+                    type="button"
+                    className="float-over-chat__handle"
+                    aria-label={`Move floating ${noun}. Arrow keys move it; Shift and an arrow key resize it.`}
+                    title="Drag to move (or drag the picture)"
+                    onPointerDown={(event) => beginGesture(event, null)}
+                    onPointerMove={moveGesture}
+                    onPointerUp={endGesture}
+                    onPointerCancel={endGesture}
+                    onKeyDown={onHandleKeyDown}
+                  >
+                    <MoveGlyph />
+                  </button>
+                </>
+              }
+              trailing={
+                <>
+                  {!browser && coarsePointer ? null : (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="float-over-chat__action float-over-chat__icon"
+                      aria-label={openLabel}
+                      title={canOpen ? openLabel : 'No panel can open here'}
+                      disabled={!canOpen}
+                      onClick={onOpen}
+                    >
+                      <SidebarGlyph />
+                    </Button>
+                  )}
+                  {browser && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="float-over-chat__action float-over-chat__icon"
+                        aria-label="Match my viewport"
+                        title="Match my viewport for everyone watching"
+                        disabled={!fitViewport}
+                        onClick={fitViewport ?? undefined}
+                      >
+                        <PhoneGlyph />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="float-over-chat__action float-over-chat__icon"
+                        aria-label="Make floating window smaller"
+                        title="Make floating window smaller"
+                        onClick={() => resizeWindow(-1)}
+                      >
+                        <MinimizeGlyph />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="float-over-chat__action float-over-chat__icon"
+                        aria-label="Make floating window larger"
+                        title="Make floating window larger"
+                        onClick={() => resizeWindow(1)}
+                      >
+                        <PlusGlyph />
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="float-over-chat__action float-over-chat__icon"
+                    aria-label={`Minimize floating ${noun}`}
+                    title="Minimize to the edge"
+                    onClick={tuck}
+                  >
+                    <MinimizeGlyph />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="float-over-chat__action float-over-chat__icon"
+                    aria-label={`Close floating ${noun}`}
+                    title="Close"
+                    onClick={onClose}
+                  >
+                    <CloseGlyph />
+                  </Button>
+                  {notice ? (
+                    <p className="float-over-chat__notice" role="status">
+                      {notice}
+                    </p>
+                  ) : null}
+                </>
+              }
+            />
+          ) : null}
+        </div>
+      )}
+      {immersive
+        ? null
+        : RESIZE_ZONES.map((direction) => (
+            <div
+              key={direction}
+              role="presentation"
+              className={`float-over-chat__resize float-over-chat__resize--${direction}`}
+              data-float-resize={direction}
+              title={direction === 'southwest' ? 'Drag to resize' : undefined}
+              onPointerDown={(event) => beginGesture(event, direction)}
               onPointerMove={moveGesture}
               onPointerUp={endGesture}
               onPointerCancel={endGesture}
-              onKeyDown={onHandleKeyDown}
-            >
-              <MenuGlyph />
-            </button>
-            <p
-              className="float-over-chat__controller"
-              data-tone={tone}
-              aria-hidden="true"
-            >
-              {status}
-            </p>
-            {canClaim ? (
-              <Button
-                size="sm"
-                className="float-over-chat__action"
-                onClick={() => void control?.claimControl()}
-              >
-                Take control
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="float-over-chat__action float-over-chat__icon"
-              aria-label="Open in right panel"
-              title={canOpen ? 'Open in right panel' : 'No panel can open here'}
-              disabled={!canOpen}
-              onClick={onOpen}
-            >
-              <MonitorGlyph />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="float-over-chat__action float-over-chat__icon"
-              aria-label={`Close floating ${noun}`}
-              title="Close"
-              onClick={onClose}
-            >
-              <CloseGlyph />
-            </Button>
-            {notice ? (
-              <p className="float-over-chat__notice" role="status">
-                {notice}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-      {RESIZE_ZONES.map((direction) => (
-        <div
-          key={direction}
-          role="presentation"
-          className={`float-over-chat__resize float-over-chat__resize--${direction}`}
-          data-float-resize={direction}
-          onPointerDown={(event) => beginGesture(event, direction)}
-          onPointerMove={moveGesture}
-          onPointerUp={endGesture}
-          onPointerCancel={endGesture}
-        />
-      ))}
+            />
+          ))}
     </section>
   );
 }

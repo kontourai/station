@@ -15,10 +15,13 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
+  within,
 } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { ChatRequestContext } from '../../../components/chat/ChatRequestContext';
+import { conversationConnection } from '../../../components/conversation/__tests__/fixtures';
+import { WarningGlyph } from '../../../components/icons/Glyph';
+import type { StationConnection } from '../../../connections/station-connection';
 import type { ChildWorkRowModel } from '../childWorkSelectors';
 
 const useOrchestrationSessionQuery = vi.fn();
@@ -47,6 +50,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     useOrchestrationSessionQuery(...args),
   useInterruptDelegatedTaskMutation: () => ({
     mutate: interruptMutate,
+    mutateAsync: interruptMutate,
     isPending: false,
     isSuccess: false,
     isError: false,
@@ -82,7 +86,11 @@ function row(
 
 const onOpenSession = vi.fn();
 
-function mount(model: ChildWorkRowModel, now = 100_000) {
+function mount(
+  model: ChildWorkRowModel,
+  now = 100_000,
+  station?: StationConnection,
+) {
   return render(
     <ul>
       <ChildWorkRow
@@ -90,10 +98,18 @@ function mount(model: ChildWorkRowModel, now = 100_000) {
         now={now}
         showProvenance={false}
         onOpenSession={onOpenSession}
+        station={station}
       />
     </ul>,
   );
 }
+
+/** The row's right-hand column: its status words, then any elapsed time. */
+const statusColumn = (container: HTMLElement) =>
+  container.querySelector('.child-work-row__status');
+/** The details panel a row that cannot open expands onto. */
+const details = (container: ParentNode) =>
+  container.querySelector<HTMLElement>('.child-work-row__detail');
 
 beforeEach(() => {
   useOrchestrationSessionQuery.mockReturnValue({ data: undefined });
@@ -102,6 +118,7 @@ beforeEach(() => {
     .mockReturnValue({ data: undefined });
   useStopProviderTaskMutation.mockReturnValue({
     mutate: stopMutate,
+    mutateAsync: stopMutate,
     isPending: false,
     isSuccess: false,
     isError: false,
@@ -116,12 +133,56 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test('a finished delegate whose latest reply was cut off reads Cut off, not Run finished', () => {
+  const delegate = {
+    producer: 'station-delegate' as const,
+    status: 'completed' as const,
+  };
+  const cutOff = mount(row({ ...delegate, cutOff: true }));
+  expect(statusColumn(cutOff.container)?.textContent).toBe('Cut off');
+  expect(statusColumn(cutOff.container)?.getAttribute('data-status')).toBe(
+    'cut-off',
+  );
+  // The warning mark itself beside the word, not any icon.
+  expect(statusColumn(cutOff.container)?.querySelector('svg')?.outerHTML).toBe(
+    renderToStaticMarkup(<WarningGlyph />),
+  );
+  cleanup();
+  const whole = mount(row(delegate));
+  expect(statusColumn(whole.container)?.textContent).toBe('Run finished');
+  expect(statusColumn(whole.container)?.querySelector('svg')).toBeNull();
+});
+
 test('an unreported start and unreported usage render absent, not as zero', () => {
   const { container } = mount(row());
   const meta = container.querySelector('.child-work-row__meta')?.textContent;
-  // Only the kind: no elapsed (no start was reported) and no usage clause.
-  expect(meta).toBe('Subagent');
-  expect(container.textContent).not.toMatch(/0 tokens|0:00|tool use/);
+  // The model's absence is said once; the kind follows. No usage clause.
+  expect(meta).toBe('Model not reported · Subagent');
+  // The status column carries the status alone: no start, so no elapsed.
+  expect(statusColumn(container)?.textContent).toBe('Running');
+  expect(statusColumn(container)?.querySelector('small')).toBeNull();
+  expect(container.textContent).not.toMatch(/0 tokens|0s|tool use/);
+});
+
+test('a failed provider Stop is translated once by the shared control', async () => {
+  const stop = vi
+    .fn()
+    .mockRejectedValue(new Error('private_stop_machine_failure'));
+  useStopProviderTaskMutation.mockReturnValue({
+    mutateAsync: stop,
+    isPending: false,
+    isSuccess: false,
+    isError: true,
+  });
+  mount(row({}, { stop: 'provider-task-stop' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop Survey the repo' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toBe('Try again in a moment.');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(document.body.textContent).not.toContain(
+    'private_stop_machine_failure',
+  );
+  expect(stop).toHaveBeenCalledWith({ threadId: 'exec-1', taskId: 'task-1' });
 });
 
 test('reported values print — including a reported zero', () => {
@@ -136,11 +197,20 @@ test('reported values print — including a reported zero', () => {
     100_000,
   );
   expect(container.querySelector('.child-work-row__meta')?.textContent).toBe(
-    'Explore · 1:00',
+    'Model not reported · Explore',
   );
-  expect(screen.queryByText('0 tokens · 1 tool use · ran 1:01')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /Survey the repo/ }));
-  expect(screen.getByText('0 tokens · 1 tool use · ran 1:01')).toBeTruthy();
+  // The elapsed time is the status column's, measured from the reported start.
+  expect(statusColumn(container)?.textContent).toBe('Running1m 0s');
+  expect(statusColumn(container)?.querySelector('small')?.textContent).toBe(
+    '1m 0s',
+  );
+  // A running row shows its activity, not its usage; the usage is a detail.
+  expect(screen.queryByText('0 tokens · 1 tool use · ran 1m 1s')).toBeNull();
+  const main = screen.getByRole('button', { name: /Survey the repo/ });
+  expect(main.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(main);
+  expect(main.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByText('0 tokens · 1 tool use · ran 1m 1s')).toBeTruthy();
 });
 
 test('a settled child with no reported end shows no elapsed', () => {
@@ -148,9 +218,35 @@ test('a settled child with no reported end shows no elapsed', () => {
     row({ status: 'completed' }, { startedAtMs: 40_000 }),
   );
   expect(container.querySelector('.child-work-row__meta')?.textContent).toBe(
-    'Subagent',
+    'Model not reported · Subagent',
   );
-  expect(screen.getByText('Summary not reported')).toBeTruthy();
+  expect(statusColumn(container)?.textContent).toBe('Run finished');
+  expect(statusColumn(container)?.querySelector('small')).toBeNull();
+  // Nothing reported to preview: no invented summary line.
+  expect(
+    container.querySelector('.child-work-row__summary-preview'),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { expanded: false }));
+  expect(screen.getByText('No returned result was reported.')).toBeTruthy();
+});
+
+test('a settled child with a reported end shows the time it ran', () => {
+  const { container } = mount(
+    row({ status: 'completed' }, { startedAtMs: 40_000, endedAtMs: 70_000 }),
+    999_000,
+  );
+  expect(statusColumn(container)?.querySelector('small')?.textContent).toBe(
+    '30s',
+  );
+});
+
+test('a settled child previews its reported usage when it reported no summary', () => {
+  const { container } = mount(
+    row({ status: 'completed', usage: { toolUses: 3 } }),
+  );
+  expect(
+    container.querySelector('.child-work-row__summary-preview')?.textContent,
+  ).toBe('3 tool uses');
 });
 
 test('unresolved and unconfirmed-stop terminals never read as Completed or Stopped', () => {
@@ -175,6 +271,11 @@ test('a transcript-file handle gets no button; a session handle opens that sessi
     }),
   );
   expect(screen.queryByRole('button', { name: /open/i })).toBeNull();
+  // It expands onto its details instead: a file handle opens nothing.
+  const main = screen.getByRole('button', { expanded: false });
+  fireEvent.click(main);
+  expect(main.getAttribute('aria-expanded')).toBe('true');
+  expect(onOpenSession).not.toHaveBeenCalled();
   cleanup();
   mount(
     row({
@@ -184,7 +285,11 @@ test('a transcript-file handle gets no button; a session handle opens that sessi
       result: { handle: { kind: 'session', threadId: 'd-1' } },
     }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open session' }));
+  // The whole row opens the session; it is not also a disclosure.
+  const open = screen.getByRole('button', { name: /^Open Survey the repo/ });
+  expect(open.hasAttribute('aria-expanded')).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull();
+  fireEvent.click(open);
   expect(onOpenSession).toHaveBeenCalledWith('d-1');
 });
 
@@ -405,7 +510,7 @@ test('a collapsed delegate polls one bounded turn, shows its own tool, and clear
 test('Stop renders only from the row model, and reaches the matching seam', () => {
   mount(row({ controls: { stop: 'provider-task-stop' } }));
   // The item has a seam, but the model derived no control (no wired cell).
-  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Stop/ })).toBeNull();
   cleanup();
   mount(
     row(
@@ -413,7 +518,9 @@ test('Stop renders only from the row model, and reaches the matching seam', () =
       { stop: 'provider-task-stop' },
     ),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  // An engine child's stop ends its turn: no confirmation stands between.
+  fireEvent.click(screen.getByRole('button', { name: 'Stop Survey the repo' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(stopMutate).toHaveBeenCalledWith({
     threadId: 'exec-1',
     taskId: 'task-1',
@@ -428,9 +535,10 @@ test('#2486: Stop says it also ends the parent turn only when the row model says
       { stop: 'provider-task-stop', stopEndsParentTurn: true },
     ),
   );
-  expect(screen.getByRole('button', { name: 'Stop' }).title).toBe(
-    'Stop this subagent and the turn that started it',
-  );
+  const both = screen.getByRole('button', {
+    name: 'Stop Survey the repo and the turn that started it',
+  });
+  expect(both.title).toBe('Stop Survey the repo and the turn that started it');
   cleanup();
   mount(
     row(
@@ -438,12 +546,18 @@ test('#2486: Stop says it also ends the parent turn only when the row model says
       { stop: 'provider-task-stop' },
     ),
   );
-  expect(screen.getByRole('button', { name: 'Stop' }).title).toBe('');
+  expect(
+    screen.queryByRole('button', { name: /and the turn that started it/ }),
+  ).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Stop Survey the repo' }).title,
+  ).toBe('Stop Survey the repo');
 });
 
 test('#2486 review: a no-active-task response resets the row instead of leaving it stuck on "Stopping…", with an honest note — engine-generic, not Codex-specific copy', () => {
   useStopProviderTaskMutation.mockReturnValue({
     mutate: stopMutate,
+    mutateAsync: stopMutate,
     // A mutation that resolved successfully — react-query's own shape for
     // "the call finished, without error" — but the ENGINE-neutral
     // `ProviderTaskStopResult` it resolved to says there was nothing to
@@ -460,11 +574,16 @@ test('#2486 review: a no-active-task response resets the row instead of leaving 
     ),
   );
   // Never stuck on the pending label for a call that already finished.
-  expect(screen.queryByText('Stopping…')).toBeNull();
+  expect(
+    screen.queryByRole('button', {
+      name: 'Stop requested — waiting for the engine',
+    }),
+  ).toBeNull();
   const stopButton = screen.getByRole('button', {
-    name: 'Stop',
+    name: 'Stop Survey the repo',
   }) as HTMLButtonElement;
   expect(stopButton.disabled).toBe(false);
+  expect(stopButton.getAttribute('aria-busy')).toBeNull();
   expect(screen.getByText('Nothing to stop yet — try again.')).toBeTruthy();
   // A delegate's stop (a different mutation entirely) is unaffected — the
   // reset is scoped to `provider-task-stop`, never assumed for every kind.
@@ -481,24 +600,182 @@ test('#2486 review: a no-active-task response resets the row instead of leaving 
   expect(screen.queryByText('Nothing to stop yet — try again.')).toBeNull();
 });
 
-test('a truncated summary says so; a delegate’s usage is read only once the row is opened', () => {
-  mount(
+test('a truncated summary says so once the row is expanded', () => {
+  // A subagent with no transcript cannot open, so it expands.
+  const { container } = mount(
     row({
-      producer: 'station-delegate',
-      reporterThreadId: 'd-1',
-      childId: 'd-1',
       status: 'completed',
       result: { summary: 'Long report', summaryTruncated: true },
     }),
   );
-  expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
+  // The collapsed row previews the summary.
+  expect(
+    container.querySelector('.child-work-row__summary-preview')?.textContent,
+  ).toBe('Long report');
+  expect(screen.queryByText(/Summary cut at/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Survey the repo/ }));
-  expect(screen.getByText('Long report')).toBeTruthy();
-  expect(screen.getByText(/Summary cut at 4,000 characters/)).toBeTruthy();
-  expect(useOrchestrationSessionQuery).toHaveBeenCalledWith(
-    'd-1',
-    expect.objectContaining({ enabled: true }),
+  const panel = details(container) as HTMLElement;
+  expect(within(panel).getByText('Long report')).toBeTruthy();
+  expect(
+    within(panel).getByText(/Summary cut at 4,000 characters/),
+  ).toBeTruthy();
+});
+
+test('a running delegate opens its own session before any result names it', () => {
+  // No result handle yet: the delegate's session is its child id.
+  const { container } = mount(
+    row(
+      {
+        producer: 'station-delegate',
+        reporterThreadId: 'd-1',
+        childId: 'd-1',
+        controls: { stop: 'delegate-interrupt' },
+      },
+      { stop: 'delegate-interrupt' },
+    ),
   );
+  const open = screen.getByRole('button', { name: /^Open Survey the repo/ });
+  expect(open.hasAttribute('aria-expanded')).toBe(false);
+  fireEvent.click(open);
+  expect(onOpenSession).toHaveBeenCalledWith('d-1');
+  expect(details(container)).toBeNull();
+  // Its Stop stays beside the row.
+  expect(
+    screen.getByRole('button', { name: 'Stop Survey the repo' }),
+  ).toBeTruthy();
+});
+
+test('a background command shows a terminal, never its engine’s mark', () => {
+  const { container } = mount(
+    row({ workKind: 'command', title: 'npm test' }, { provider: 'claude' }),
+  );
+  const glyph = container.querySelector('.child-work-row__glyph');
+  expect(glyph?.querySelector('.child-work-identity')).toBeNull();
+  expect(glyph?.querySelector('svg')).toBeTruthy();
+  expect(container.textContent).toContain('Background command');
+  cleanup();
+  // The same engine's subagent keeps the engine's mark.
+  const agent = mount(row({ workKind: 'agent' }, { provider: 'claude' }));
+  expect(
+    agent.container.querySelector(
+      '.child-work-row__glyph .child-work-identity',
+    ),
+  ).toBeTruthy();
+});
+
+test('a delegate with its own session opens it, and reads no usage on the way', () => {
+  // An openable row has no details panel: its session shows its own usage.
+  const { container } = mount(
+    row({
+      producer: 'station-delegate',
+      reporterThreadId: 'd-2',
+      childId: 'd-2',
+      status: 'completed',
+      result: {
+        summary: 'Done',
+        handle: { kind: 'session', threadId: 'd-2' },
+      },
+    }),
+  );
+  expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Open Survey the repo/ }),
+  );
+  expect(onOpenSession).toHaveBeenCalledWith('d-2');
+  expect(details(container)).toBeNull();
+  expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
+});
+
+test('a delegate’s Stop confirms before it interrupts the task', () => {
+  mount(
+    row(
+      {
+        producer: 'station-delegate',
+        reporterThreadId: 'd-3',
+        childId: 'd-3',
+        controls: { stop: 'delegate-interrupt' },
+      },
+      { stop: 'delegate-interrupt' },
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Stop Survey the repo' }));
+  const confirm = screen.getByRole('alertdialog');
+  expect(confirm.textContent).toContain('Stop “Survey the repo”');
+  expect(interruptMutate).not.toHaveBeenCalled();
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Stop' }));
+  expect(interruptMutate).toHaveBeenCalledWith({ taskId: 'd-3' });
+  expect(stopMutate).not.toHaveBeenCalled();
+});
+
+test('on a peer Station the row neither opens nor stops, and says where to', () => {
+  mount(
+    row(
+      {
+        transcript: { kind: 'codex-thread', threadId: 'child' },
+        controls: { stop: 'provider-task-stop' },
+      },
+      { stop: 'provider-task-stop' },
+    ),
+    100_000,
+    conversationConnection('relay'),
+  );
+  expect(
+    screen.queryByRole('button', { name: /^Open Survey the repo/ }),
+  ).toBeNull();
+  const stop = screen.getByRole('button', {
+    name: 'Open on Receiver to stop this work',
+  }) as HTMLButtonElement;
+  expect(stop.disabled).toBe(true);
+  fireEvent.click(stop);
+  expect(stopMutate).not.toHaveBeenCalled();
+  expect(onOpenSession).not.toHaveBeenCalled();
+  cleanup();
+  // A host Station that is no longer current waits the same way.
+  mount(
+    row(
+      { controls: { stop: 'provider-task-stop' } },
+      { stop: 'provider-task-stop' },
+    ),
+    100_000,
+    { ...conversationConnection('host'), isCurrent: () => false },
+  );
+  expect(
+    (
+      screen.getByRole('button', {
+        name: 'Open on Source to stop this work',
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  cleanup();
+  // The current host keeps both.
+  const onOpenChild = vi.fn();
+  render(
+    <ul>
+      <ChildWorkRow
+        row={row(
+          {
+            transcript: { kind: 'codex-thread', threadId: 'child' },
+            controls: { stop: 'provider-task-stop' },
+          },
+          { stop: 'provider-task-stop' },
+        )}
+        now={100_000}
+        showProvenance={false}
+        onOpenSession={onOpenSession}
+        onOpenChild={onOpenChild}
+        station={conversationConnection('host')}
+      />
+    </ul>,
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Open Survey the repo/ }),
+  );
+  expect(onOpenChild).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Stop Survey the repo' }));
+  expect(stopMutate).toHaveBeenCalledWith({
+    threadId: 'exec-1',
+    taskId: 'task-1',
+  });
 });
 
 const refetch = vi.fn();
@@ -517,329 +794,67 @@ const transcriptQuery = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const TRANSCRIPT = {
-  kind: 'claude-subagent' as const,
-  sessionId: '00000000-0000-4000-8000-000000000003',
-  agentId: 'task-1',
-};
-
 test('#3163: an engine subagent shows its own reported model, with where it came from', () => {
   const { container } = mount(
     row({
       model: { id: 'claude-sonnet-4-5-20250929', source: 'subagent-reply' },
     }),
   );
-  const model = container.querySelector('.child-work-row__model');
-  expect(model?.textContent).toBe('claude-sonnet-4-5-20250929');
-  expect(model?.getAttribute('title')).toBe(
+  const meta = container.querySelector('.child-work-row__meta');
+  // The model in the composer's words, then the kind — never the raw id.
+  expect(meta?.textContent).toBe('Sonnet 4.5 20250929 · Subagent');
+  expect(meta?.getAttribute('title')).toBe(
     "Reported on the subagent's own reply",
   );
+  expect(container.textContent).not.toContain('Model not reported');
 });
 
 test('#3163: an unreported model says so, and nothing else stands in for it', () => {
   const { container } = mount(row({ kindLabel: 'general-purpose' }));
-  const model = container.querySelector('.child-work-row__model');
-  expect(model?.textContent).toBe('model not reported');
-  expect(model?.getAttribute('data-reported')).toBe('false');
-  expect(model?.getAttribute('title')).toBeNull();
+  const meta = container.querySelector('.child-work-row__meta');
+  expect(meta?.textContent).toBe('Model not reported · general-purpose');
+  // No provenance claimed for a model nobody reported.
+  expect(meta?.getAttribute('title')).toBeNull();
 });
 
 test('#3163: a Station delegate claims no model on its row (its session shows its own)', () => {
   const { container } = mount(
     row({ producer: 'station-delegate', childId: 'delegate-1' }),
   );
-  expect(container.querySelector('.child-work-row__model')).toBeNull();
+  expect(container.querySelector('.child-work-row__meta')).toBeNull();
+  expect(container.textContent).not.toContain('Model not reported');
 });
 
 test('#3163: a child without a transcript offers none', () => {
   useChildWorkTranscriptQuery.mockReturnValue(transcriptQuery());
   mount(row());
   expect(screen.queryByRole('button', { name: 'View transcript' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Open / })).toBeNull();
   expect(useChildWorkTranscriptQuery).not.toHaveBeenCalled();
 });
 
-test('#3163: View transcript reads the child by session and id, renders it read-only, and pages on request', () => {
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({
-      isSuccess: true,
-      hasNextPage: true,
-      data: {
-        pages: [
-          {
-            entries: [
-              { message: 0, kind: 'text', role: 'user', text: 'Reply INNER' },
-              {
-                message: 1,
-                kind: 'tool-call',
-                name: 'Agent',
-                input: '{"prompt":"x"}',
-              },
-              { message: 2, kind: 'tool-result', text: 'INNER DONE' },
-              { message: 3, kind: 'text', role: 'assistant', text: 'DONE' },
-            ],
-            nextOffset: 30,
-          },
-        ],
-      },
-    }),
-  );
-  mount(row({ status: 'completed', transcript: TRANSCRIPT }));
-  // Closed: nothing is read.
-  expect(useChildWorkTranscriptQuery).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  expect(useChildWorkTranscriptQuery).toHaveBeenCalledWith(
-    {
-      threadId: 'exec-1',
-      childId: 'task-1',
-      requestScope: undefined,
-    },
-    undefined,
-  );
-  const region = screen.getByRole('region', { name: 'Subagent transcript' });
-  expect(region.textContent).toContain('Reply INNER');
-  expect(region.textContent).toContain('Tool · Agent');
-  expect(region.textContent).toContain('INNER DONE');
-  expect(region.querySelectorAll('textarea, input')).toHaveLength(0);
-  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-  expect(fetchNextPage).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Hide transcript' }));
-  expect(
-    screen.queryByRole('region', { name: 'Subagent transcript' }),
-  ).toBeNull();
-});
-
-test('a peer chat reads its subagent transcript through the receiver bridge under the source authority', () => {
-  const requestScope = {
-    apiBase: 'http://source.test',
-    authorityKey: 'source',
-    isCurrent: () => true,
-  };
-  const apiBase = `${requestScope.apiBase}/api/environments/peers/desktop-win/chat-api`;
-  useChildWorkTranscriptQuery.mockReturnValue(transcriptQuery());
+test('an engine transcript opens in Chat without mounting an inline reader', () => {
+  const onOpenChild = vi.fn();
+  const model = row({
+    transcript: { kind: 'codex-thread', threadId: 'child' },
+  });
   render(
-    <ChatRequestContext.Provider value={{ apiBase, requestScope }}>
-      <ul>
-        <ChildWorkRow
-          row={row({ status: 'completed', transcript: TRANSCRIPT })}
-          now={100_000}
-          showProvenance={false}
-          onOpenSession={onOpenSession}
-        />
-      </ul>
-    </ChatRequestContext.Provider>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  expect(useChildWorkTranscriptQuery).toHaveBeenCalledWith(
-    { threadId: 'exec-1', childId: 'task-1', requestScope },
-    apiBase,
-  );
-});
-
-test('#4266: a subagent reply in the transcript renders as Markdown, a prompt as written', async () => {
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({
-      isSuccess: true,
-      data: {
-        pages: [
-          {
-            entries: [
-              {
-                message: 0,
-                kind: 'text',
-                role: 'user',
-                text: 'List **every** file.',
-              },
-              {
-                message: 1,
-                kind: 'text',
-                role: 'assistant',
-                text: 'Found 2 files in this folder:\n\n- `README.md`\n- `notes.txt`',
-              },
-            ],
-          },
-        ],
-      },
-    }),
-  );
-  mount(
-    row({
-      status: 'completed',
-      transcript: { kind: 'codex-thread', threadId: 'child-thread-1' },
-    }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  const region = screen.getByRole('region', { name: 'Subagent transcript' });
-  // Markdown renders lazily.
-  await waitFor(() =>
-    expect(
-      [...region.querySelectorAll('.child-work-transcript__markdown li')].map(
-        (item) => item.textContent?.trim(),
-      ),
-    ).toEqual(['README.md', 'notes.txt']),
-  );
-  expect(region.textContent).not.toContain('`');
-  // The parent's task stays as it was written.
-  expect(region.textContent).toContain('List **every** file.');
-});
-
-test('#3163: a transcript the engine no longer has says so', () => {
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({ isError: true, error: new FakeStationHttpError(503) }),
-  );
-  mount(row({ status: 'completed', transcript: TRANSCRIPT }));
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  expect(screen.getByRole('alert').textContent).toBe(
-    'The engine no longer has this transcript.',
-  );
-});
-
-test('#3163: a running child’s open transcript re-reads when the child reports, and offers Refresh', () => {
-  vi.useFakeTimers();
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({
-      isSuccess: true,
-      data: {
-        pages: [
-          {
-            entries: [
-              { message: 0, kind: 'text', role: 'user', text: 'Reply INNER' },
-            ],
-          },
-        ],
-      },
-    }),
-  );
-  const view = render(
     <ul>
       <ChildWorkRow
-        row={row({ transcript: TRANSCRIPT, progress: 'Reading files' })}
+        row={model}
         now={100_000}
         showProvenance={false}
         onOpenSession={onOpenSession}
+        onOpenChild={onOpenChild}
       />
     </ul>,
   );
-  const toggle = screen.getByRole('button', { name: 'View transcript' });
-  fireEvent.click(toggle);
-  const region = screen.getByRole('region', { name: 'Subagent transcript' });
-  expect(toggle.getAttribute('aria-controls')).toBe(region.id);
-  expect(refetch).not.toHaveBeenCalled();
-  view.rerender(
-    <ul>
-      <ChildWorkRow
-        row={row({ transcript: TRANSCRIPT, progress: 'Writing the answer' })}
-        now={100_000}
-        showProvenance={false}
-        onOpenSession={onOpenSession}
-      />
-    </ul>,
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Open Survey the repo/ }),
   );
-  // Debounced: nothing until the child has been quiet for 2 s.
-  expect(refetch).not.toHaveBeenCalled();
-  act(() => {
-    vi.advanceTimersByTime(1_999);
-  });
-  expect(refetch).not.toHaveBeenCalled();
-  act(() => {
-    vi.advanceTimersByTime(1);
-  });
-  expect(refetch).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  expect(refetch).toHaveBeenCalledTimes(2);
-  vi.useRealTimers();
-});
-
-test('#3163: a child reporting every 500 ms for 10 s still gets its transcript re-read, at most every 2 s', () => {
-  vi.useFakeTimers();
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({ isSuccess: true, data: { pages: [{ entries: [] }] } }),
-  );
-  const mountAt = (progress: string) => (
-    <ul>
-      <ChildWorkRow
-        row={row({ transcript: TRANSCRIPT, progress })}
-        now={100_000}
-        showProvenance={false}
-        onOpenSession={onOpenSession}
-      />
-    </ul>
-  );
-  const view = render(mountAt('step 0'));
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  for (let step = 1; step <= 20; step++) {
-    view.rerender(mountAt(`step ${step}`));
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-  }
-  // 10 s of reports every 500 ms: one re-read per 2 s window, every window.
-  expect(refetch).toHaveBeenCalledTimes(5);
-  vi.useRealTimers();
-});
-
-test('#3163: a change after a throttled re-read fires another one', () => {
-  vi.useFakeTimers();
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({ isSuccess: true, data: { pages: [{ entries: [] }] } }),
-  );
-  const mountAt = (progress: string) => (
-    <ul>
-      <ChildWorkRow
-        row={row({ transcript: TRANSCRIPT, progress })}
-        now={100_000}
-        showProvenance={false}
-        onOpenSession={onOpenSession}
-      />
-    </ul>
-  );
-  const view = render(mountAt('first'));
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  view.rerender(mountAt('second'));
-  act(() => {
-    vi.advanceTimersByTime(2_000);
-  });
-  expect(refetch).toHaveBeenCalledTimes(1);
-  view.rerender(mountAt('third'));
-  act(() => {
-    vi.advanceTimersByTime(2_000);
-  });
-  expect(refetch).toHaveBeenCalledTimes(2);
-  vi.useRealTimers();
-});
-
-test('#3163: unmounting with a re-read pending cancels it', () => {
-  vi.useFakeTimers();
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({ isSuccess: true, data: { pages: [{ entries: [] }] } }),
-  );
-  const mountAt = (progress: string) => (
-    <ul>
-      <ChildWorkRow
-        row={row({ transcript: TRANSCRIPT, progress })}
-        now={100_000}
-        showProvenance={false}
-        onOpenSession={onOpenSession}
-      />
-    </ul>
-  );
-  const view = render(mountAt('first'));
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  view.rerender(mountAt('second'));
-  view.unmount();
-  act(() => {
-    vi.advanceTimersByTime(10_000);
-  });
-  expect(refetch).not.toHaveBeenCalled();
-  vi.useRealTimers();
-});
-
-test('#3163: a settled child’s transcript offers no Refresh', () => {
-  useChildWorkTranscriptQuery.mockReturnValue(
-    transcriptQuery({ isSuccess: true, data: { pages: [{ entries: [] }] } }),
-  );
-  mount(row({ status: 'completed', transcript: TRANSCRIPT }));
-  fireEvent.click(screen.getByRole('button', { name: 'View transcript' }));
-  expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  expect(onOpenChild).toHaveBeenCalledWith(model.item, model.title);
+  expect(onOpenSession).not.toHaveBeenCalled();
+  expect(useChildWorkTranscriptQuery).not.toHaveBeenCalled();
 });
 
 test('a provider summary is labeled as a report rather than a verified returned artifact', () => {
@@ -853,9 +868,13 @@ test('a provider summary is labeled as a report rather than a verified returned 
     }),
   );
   fireEvent.click(screen.getByRole('button', { expanded: false }));
-  expect(screen.getByText('Provider summary')).toBeTruthy();
-  expect(screen.getByText('I will investigate next.')).toBeTruthy();
-  expect(screen.getByText('No returned result was reported.')).toBeTruthy();
+  const panel = details(document) as HTMLElement;
+  expect(
+    within(panel).getByText('Provider summary').closest('p')?.textContent,
+  ).toBe('Provider summary · I will investigate next.');
+  expect(
+    within(panel).getByText('No returned result was reported.'),
+  ).toBeTruthy();
 });
 
 test('returned report text is labeled separately from completion and provider summaries', () => {
@@ -866,8 +885,10 @@ test('returned report text is labeled separately from completion and provider su
     }),
   );
   fireEvent.click(screen.getByRole('button', { expanded: false }));
-  expect(screen.getByText('Returned result')).toBeTruthy();
-  expect(screen.getByText('Found the cause.')).toBeTruthy();
+  const panel = details(document) as HTMLElement;
+  expect(
+    within(panel).getByText('Returned result').closest('p')?.textContent,
+  ).toBe('Returned result · Found the cause.');
   expect(screen.queryByText('No returned result was reported.')).toBeNull();
 });
 

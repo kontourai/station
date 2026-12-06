@@ -29,6 +29,19 @@ export function createAttentionRoutes(
      */
     viewerMayDecidePairingRequests?: (request: Request) => boolean;
     /**
+     * Which of Approve and Deny THIS request's caller could do for one pending
+     * request, with the approve and deny routes' own caller and kind rules.
+     * Absent reads as the whole-list answer above for both actions.
+     */
+    viewerPairingDecisionFor?: (
+      request: Request,
+      pending: {
+        kind: 'device' | 'delegation';
+        scope: string;
+        requireAccountBinding?: boolean;
+      },
+    ) => { approve: boolean; deny: boolean };
+    /**
      * #2323 S5: whether THIS request's caller is the Station operator, the
      * one person plugin lifecycle proposals are addressed to. Absent fails
      * closed: no proposal items.
@@ -47,12 +60,30 @@ export function createAttentionRoutes(
       taskId: string,
       requestType: string | undefined,
     ) => boolean;
+    /**
+     * Whether THIS request could Send again or turn off a chat's pull
+     * request feedback: the feedback routes' own writer rule. Absent fails
+     * closed: no item claims the caller can change it.
+     */
+    viewerMayChangePullRequestFeedback?: (
+      request: Request,
+      conversationId: string,
+    ) => boolean;
   } = {},
 ) {
   const app = new Hono();
   const viewerFor = (c: Context) => ({
     mayDecidePairingRequests:
       options.viewerMayDecidePairingRequests?.(c.req.raw) ?? false,
+    ...(options.viewerPairingDecisionFor
+      ? {
+          pairingDecisionFor: (pending: {
+            kind: 'device' | 'delegation';
+            scope: string;
+            requireAccountBinding?: boolean;
+          }) => options.viewerPairingDecisionFor!(c.req.raw, pending),
+        }
+      : {}),
     isOperator: options.viewerIsOperator?.(c) ?? false,
     ...(options.viewerMayRespondToPeerTask
       ? {
@@ -62,6 +93,15 @@ export function createAttentionRoutes(
           ) =>
             options.viewerMayRespondToPeerTask?.(c, taskId, requestType) ??
             false,
+        }
+      : {}),
+    ...(options.viewerMayChangePullRequestFeedback
+      ? {
+          mayChangePullRequestFeedback: (conversationId: string) =>
+            options.viewerMayChangePullRequestFeedback?.(
+              c.req.raw,
+              conversationId,
+            ) ?? false,
         }
       : {}),
   });

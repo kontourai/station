@@ -51,7 +51,7 @@ const STUBS: Array<{ pattern: RegExp; overrides: string }> = [
   },
 ];
 
-const shellStubs: Plugin = {
+export const shellStubs: Plugin = {
   name: 'turn-rail-shell-stubs',
   setup(build) {
     build.onResolve({ filter: /\.css$/ }, (args) => ({
@@ -98,11 +98,13 @@ const shellStubs: Plugin = {
 };
 
 let cachedCss: string | undefined;
-function appCss(): string {
+export function appCss(): string {
   if (cachedCss) return cachedCss;
   const css = [
     'src-ui/src/index.css',
+    'src-ui/src/components/ActionOverflowMenu.css',
     'src-ui/src/components/chat/chat.css',
+    'src-ui/src/components/control-surfaces.css',
     'src-ui/src/components/chat/TranscriptTurnRail.css',
   ]
     .map((path) => resolveCssImports(resolve(ROOT, path)))
@@ -157,7 +159,7 @@ export async function turnRailBrowserFixture({
       }
       return messages;
     }
-    const base={id:'turn-rail-session',agentSlug:'dev-agent',agentName:'Dev Agent',title:'Turn rail',input:'',attachments:[],queuedMessages:[],inputHistory:[],hasUnread:false,status:'idle',createdAt:1,updatedAt:1,source:'manual'};
+    const base={id:'turn-rail-session',agentSlug:'dev-agent',agentName:'Dev Agent',title:'Turn rail',input:'',attachments:[],queuedMessages:[],inputHistory:[],status:'idle',createdAt:1,updatedAt:1,source:'manual'};
     const client=new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
     function App(){
       const [session,setSession]=useState(()=>({...base,messages:makeMessages(${turns})}));

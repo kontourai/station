@@ -1,0 +1,9 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Read the citing pages' links to the Feature previews section. The edit changes one sentence about a saved provider in the project settings paragraph; the feature-previews anchor and its content are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Read the citing pages' links to the Feature previews section. The edit changes one sentence about a saved provider in the project settings paragraph; the feature-previews anchor and its content are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

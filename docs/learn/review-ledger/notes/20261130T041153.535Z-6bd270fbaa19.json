@@ -1,0 +1,9 @@
+{
+  "revision": "df5d9c5b0220cf8289cb7d25224942196e7983c7",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed corrected Home fixture at df5d9c5b0 against current response contracts and runtime authority: only eight named reads are modeled, Project resolution binds its real working directory with localProjectResourceId and named primary, human:local:operator matches shell execution/management and knowledge capability facts, S3 management stays disabled, and missing Project Room is an actual 404. Unknown requests still fail fixture audit. Independent source review closed both prior fidelity findings. Six frozen production-browser Home cases pass on this fixture, including help dispatch/transcript, with E2E typecheck and fixture guard passing. Documentation testing/evidence limits remain true; this fixture is not real-provider or native acceptance.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed corrected Home fixture at df5d9c5b0 against current response contracts and runtime authority: only eight named reads are modeled, Project resolution binds its real working directory with localProjectResourceId and named primary, human:local:operator matches shell execution/management and knowledge capability facts, S3 management stays disabled, and missing Project Room is an actual 404. Unknown requests still fail fixture audit. Independent source review closed both prior fidelity findings. Six frozen production-browser Home cases pass on this fixture, including help dispatch/transcript, with E2E typecheck and fixture guard passing. Documentation testing/evidence limits remain true; this fixture is not real-provider or native acceptance.","inputs":["tests/helpers/task-first-home.ts"]}
+  ]
+}

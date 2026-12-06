@@ -180,10 +180,6 @@ describe('registry-backed enriched Agent routes', () => {
           'Refuses a delegated child from sending messages through Station control.',
       },
       {
-        pattern: 'station-control_delegate_task',
-        refusal: 'Refuses a delegated child from delegating additional tasks.',
-      },
-      {
         pattern: 'station-control_add_*',
         refusal:
           'Refuses a delegated child from adding Station-managed resources.',
@@ -1034,8 +1030,9 @@ describe('registry-backed enriched Agent routes', () => {
     // The UI path is named first; the CLI command stays for SDK callers who
     // are not reading this in a UI at all.
     expect(writer.unavailableReason).toContain(
-      'Reconnect the engine from its setup page',
+      "Reconnect the engine from its page in Station's Customize → Engines",
     );
+    expect(writer.unavailableReason).not.toContain("Station's Connections");
     expect(writer.unavailableReason).toContain(
       'station acp connections reconnect opencode',
     );

@@ -35,7 +35,7 @@ function setup({
   allowManualCredentials?: boolean;
   hostAppName?: string;
   authenticatedRequest?: typeof fetch;
-  pairingClientChannel?: 'stable' | 'beta' | 'nightly';
+  pairingClientChannel?: 'stable' | 'nightly';
   originIsStation?: boolean;
   hasLocalStation?: boolean;
   initialPanel?: 'list' | 'pair-host';
@@ -101,12 +101,19 @@ describe('Connection Manager paired devices', () => {
     expect(await screen.findByText('Pixel 9')).toBeTruthy();
 
     // The device inventory also retains its pairing entry point.
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Approve another device' }),
-    );
-    expect(screen.getByRole('heading', { name: 'Pair a Device' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
+    expect(
+      screen.getByRole('heading', { name: 'Connect a phone or computer' }),
+    ).toBeTruthy();
     // Let the pairing panel's own first poll settle inside the test.
     await screen.findByRole('button', { name: 'Create pairing code' });
+    // Station 19: it says where a new device shows up, and closes with Done.
+    expect(
+      screen.getByText(
+        'New devices appear in Devices with access once approved.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
   it('invites another device directly to the selected server and returns to connections', async () => {
@@ -117,9 +124,7 @@ describe('Connection Manager paired devices', () => {
       );
     });
     setup({ authenticatedRequest: request });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Connect another device' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
     await screen.findByRole('button', { name: 'Create pairing code' });
     expect(
       (screen.getByLabelText('Pairing endpoint') as HTMLInputElement).value,
@@ -128,9 +133,9 @@ describe('Connection Manager paired devices', () => {
       new URL('https://station.example.test/api/pairing/requests'),
       expect.anything(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(
-      screen.getByRole('button', { name: 'Connect another device' }),
+      screen.getByRole('button', { name: 'Connect a device' }),
     ).toBeTruthy();
   });
 
@@ -150,11 +155,9 @@ describe('Connection Manager paired devices', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
     await screen.findByText(/No devices are paired with this Station yet/);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Approve another device' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
     await screen.findByRole('button', { name: 'Create pairing code' });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(
       screen.getByRole('heading', { name: 'Paired Devices' }),
@@ -201,9 +204,7 @@ describe('Connection Manager paired devices', () => {
     const currentId = store.getActive()?.id;
     expect(currentId).toBeDefined();
 
-    expect(
-      screen.queryByText('Connect another device to this Station'),
-    ).toBeNull();
+    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
     expect(
@@ -217,9 +218,7 @@ describe('Connection Manager paired devices', () => {
     ).toBeTruthy();
     expect(store.getActive()?.id).toBe(currentId);
     expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
-    expect(
-      screen.queryByText('Connect another device to this Station'),
-    ).toBeNull();
+    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
   });
 
   it('keeps host Station management on a native desktop that supervises a local Station', () => {
@@ -228,9 +227,7 @@ describe('Connection Manager paired devices', () => {
     // never on originIsStation alone.
     setup({ originIsStation: false });
 
-    expect(
-      screen.getByText('Connect another device to this Station'),
-    ).toBeTruthy();
+    expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Paired devices' })).toBeTruthy();
   });
 

@@ -5,6 +5,7 @@ import {
   useToolRequests,
 } from '@kontourai/station-sdk/tool-library';
 import { lazy, Suspense, useState } from 'react';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { AgentToolConnection } from '../../views/agent-editor/AgentToolDiscovery';
 import { useToolLibraryClient } from '../../views/agent-editor/ToolLibraryContext';
 import { Button } from '../Button';
@@ -12,6 +13,7 @@ import { Dialog } from '../Dialog';
 import { PageHeaderScope } from '../page-frame';
 import { SkeletonList } from '../state';
 import './ToolRequestsPanel.css';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 const Registry = lazy(() =>
   import('../../views/RegistryView').then((module) => ({
@@ -30,6 +32,14 @@ export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
   const [plugin, setPlugin] = useState<ToolAccessRequest>();
   const [connection, setConnection] = useState<ToolAccessRequest>();
   const [dirty, setDirty] = useState(false);
+  useDecisionSurface(
+    'tool-requests-panel',
+    access.data?.station.operator === true &&
+      (requests.data?.some((request) =>
+        ['pending', 'setting-up', 'failed'].includes(request.status),
+      ) ??
+        false),
+  );
   if (access.data?.station.operator !== true) return null;
   const pending =
     requests.data?.filter(
@@ -91,7 +101,9 @@ export function ToolRequestsPanel({ requestId }: { requestId?: string }) {
           {request.error && <p role="status">{request.error}</p>}
         </div>
       ))}
-      {change.isError && <p role="alert">{change.error.message}</p>}
+      {change.isError && (
+        <p role="alert">{describeStationFailure(change.error).body}</p>
+      )}
       {connection && (
         <Dialog
           title={`Set up ${connection.sourceName}`}

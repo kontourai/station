@@ -1,0 +1,7 @@
+{
+  "revision": "30d2fe6636656eaad67dba33a5775b72498109b1",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Read the Connections scene. Its first paragraph said Model connections and tabs; it now says Providers (what agents run on) and that Customize lists Providers and Engines separately. The two captures stay labelled as predating the Customize page, and their manifest entries still call them historical. The deleted summary card is no longer cited; the scene's other cited owners (the connection form and the connection service) are unchanged.","inputs":["docs/learn/walkthroughs.md","docs/learn/media.json#/captures/2","src-ui/src/views/provider-settings/ProviderStackOverview.tsx"]}
+  ]
+}

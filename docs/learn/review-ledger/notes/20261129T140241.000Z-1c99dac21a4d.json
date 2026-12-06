@@ -1,0 +1,11 @@
+{
+  "revision": "60fc2c45a6daab5d73946ce827a98b18cb2a755f",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked after the gallery test follow-up for the two-action prompt; no documented behavior changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked after the gallery test follow-up for the two-action prompt; no documented behavior changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked after the gallery test follow-up for the two-action prompt; no documented behavior changed.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

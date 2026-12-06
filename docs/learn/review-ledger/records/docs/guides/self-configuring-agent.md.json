@@ -132,8 +132,6 @@
 
     "src-ui/src/platform/native/stationProfileStorage.ts",
 
-    "src-ui/src/views/ConnectionsHub.tsx",
-
     "src-ui/src/views/connections-hub/AddMachineModal.tsx",
 
     "src-ui/src/views/connections-hub/ComputersSection.tsx",
@@ -165,8 +163,6 @@
     "src-server/services/orchestration/__tests__/session-turn-wait.test.ts",
 
     "src-server/services/orchestration/__tests__/delegation-result-delivery.test.ts",
-
-    "docs/architecture/module-map.md",
 
     "src-server/services/orchestration/delegation-result-delivery.ts",
 
@@ -226,7 +222,9 @@
 
     "src-ui/src/components/inbox-row/InboxRowStatus.tsx",
 
-    "tests/owned-work-custody.spec.ts"
+    "tests/owned-work-custody.spec.ts",
+
+    "src-ui/src/views/customize/CustomizeLanding.tsx"
   ],
 
   "checks": [

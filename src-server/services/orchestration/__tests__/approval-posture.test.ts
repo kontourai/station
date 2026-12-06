@@ -5,6 +5,7 @@
  * is a recording fake, so each assertion reads the exact `modelOptions` an
  * adapter would receive at a session start or turn start.
  */
+
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,8 +32,10 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { ApprovalGovernanceRefusedError } from '../../../providers/adapter-shape.js';
+import { codexSandboxConfinementProvider } from '../../../providers/adapters/codex-confinement.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
 import { fullAccessGrantForTesting } from '../../../security/coding-authority.js';
 import {
   installManagedApprovalCeiling,
@@ -57,6 +60,8 @@ class RecordingAdapter implements ProviderAdapterShape {
    * re-checks when no preflight ran.
    */
   startRefusal: Error | undefined;
+  /** Set: sessions resume from this cursor, so an idle engine is parkable. */
+  resumeCursor: unknown;
 
   async preflightStart(): Promise<void> {
     if (this.startRefusal) throw this.startRefusal;
@@ -92,6 +97,9 @@ class RecordingAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId: input.threadId,
       status: 'ready',
+      ...(this.resumeCursor === undefined || this.resumeCursor === null
+        ? {}
+        : { resumeCursor: this.resumeCursor }),
       createdAt: now,
       updatedAt: now,
     };
@@ -114,8 +122,22 @@ class RecordingAdapter implements ProviderAdapterShape {
     return { outcome: 'no-active-turn' } as const;
   }
   async respondToRequest(): Promise<void> {}
+  readonly stops: string[] = [];
   async stopSession(threadId: string): Promise<void> {
+    this.stops.push(threadId);
     this.sessions.delete(threadId);
+    // Like every real adapter: stopping an engine publishes its exit (only
+    // for the resumable sessions the park tests use).
+    if (this.resumeCursor === undefined || this.resumeCursor === null) return;
+    this.events.push({
+      eventId: `${threadId}:exited:${this.stops.length}`,
+      provider: this.provider,
+      threadId,
+      sessionId: threadId,
+      createdAt: new Date().toISOString(),
+      method: 'session.exited',
+      reason: 'stopped',
+    } as CanonicalRuntimeEvent);
   }
   async listSessions(): Promise<ProviderSession[]> {
     return [...this.sessions.values()];
@@ -281,6 +303,14 @@ describe('server-ordered approval posture (#2436)', () => {
       input: { threadId, input: 'go', ...extra },
     });
   }
+
+  test('acpApprovalControlOf returns the connection control the service was given', () => {
+    acpControls = { 'kiro-a': 'station', 'kiro-b': 'requests' };
+    const fresh = createService();
+    expect(fresh.acpApprovalControlOf('kiro-a')).toBe('station');
+    expect(fresh.acpApprovalControlOf('kiro-b')).toBe('requests');
+    expect(fresh.acpApprovalControlOf('unknown')).toBeUndefined();
+  });
 
   test('a decision is recorded as a session event at its server sequence, and published', async () => {
     await start('t-record');
@@ -563,6 +593,121 @@ describe('server-ordered approval posture (#2436)', () => {
     await turn('t-dormant');
     expect(claude.starts.at(-1)?.threadId).toBe('t-dormant');
     expect(claude.starts.at(-1)?.modelOptions?.approvalMode).toBe('never');
+  });
+
+  describe('full access picked mid-chat on an engine spawned without its grant', () => {
+    // Like Claude started with no Station mode: the live engine takes full
+    // access only once a start at `never` spawned it with the grant.
+    /** A turn the engine then finishes, as a real one does. */
+    async function finishedTurn(threadId: string) {
+      await turn(threadId);
+      const turnId = `turn-${claude.turns.length}`;
+      const invocationId = claude.turns.at(-1)?.invocationId;
+      const identity = {
+        provider: 'claude' as const,
+        threadId,
+        turnId,
+        ...(invocationId ? { invocationId } : {}),
+      };
+      claude.events.push({
+        ...identity,
+        eventId: `${threadId}:${turnId}:started`,
+        createdAt: new Date().toISOString(),
+        method: 'turn.started',
+        prompt: 'go',
+      } as CanonicalRuntimeEvent);
+      claude.events.push({
+        ...identity,
+        eventId: `${threadId}:${turnId}:completed`,
+        createdAt: new Date().toISOString(),
+        method: 'turn.completed',
+        finishReason: 'stop',
+      } as CanonicalRuntimeEvent);
+      await vi.waitFor(() =>
+        expect(
+          store
+            .listEvents(threadId)
+            .some(
+              (row) =>
+                row.payload.method === 'turn.completed' &&
+                row.payload.turnId === turnId,
+            ),
+        ).toBe(true),
+      );
+    }
+
+    function grantOnlyAtSpawn(
+      adapter: RecordingAdapter,
+      resumeCursor: unknown = { cursor: 'resume-native' },
+    ) {
+      adapter.resumeCursor = resumeCursor;
+      const granted = new Set<string>();
+      const startSession = adapter.startSession.bind(adapter);
+      adapter.startSession = async (input) => {
+        if (input.modelOptions?.approvalMode === 'never')
+          granted.add(input.threadId);
+        else granted.delete(input.threadId);
+        return startSession(input);
+      };
+      Object.assign(adapter, {
+        turnNeedsEngineRelaunch: (
+          threadId: string,
+          modelOptions: Record<string, unknown> | undefined,
+        ) => modelOptions?.approvalMode === 'never' && !granted.has(threadId),
+      });
+    }
+
+    test('the next turn relaunches the idle engine in place at the recorded full access', async () => {
+      grantOnlyAtSpawn(claude);
+      await start('t-relaunch', 'claude', undefined, undefined, {
+        operator: true,
+      });
+      await finishedTurn('t-relaunch');
+      expect(claude.starts).toHaveLength(1);
+      expect(claude.starts[0]?.modelOptions?.approvalMode).toBeUndefined();
+
+      await decide('t-relaunch', 'never', phone);
+      await finishedTurn('t-relaunch');
+
+      expect(claude.stops).toEqual(['t-relaunch']);
+      expect(claude.starts).toHaveLength(2);
+      expect(claude.starts[1]).toMatchObject({
+        threadId: 't-relaunch',
+        modelOptions: { approvalMode: 'never' },
+        resumeCursor: { cursor: 'resume-native' },
+      });
+      expect(claude.turns.map((t) => t.threadId)).toEqual([
+        't-relaunch',
+        't-relaunch',
+      ]);
+      expect(claude.lastTurnMode()).toBe('never');
+      // The relaunch is a park, not an ending.
+      expect(
+        store
+          .listEvents('t-relaunch')
+          .some((row) => row.payload.method === 'session.exited'),
+      ).toBe(false);
+
+      // Granted now: the following turn reuses the relaunched engine.
+      await turn('t-relaunch');
+      expect(claude.starts).toHaveLength(2);
+      expect(claude.stops).toHaveLength(1);
+    });
+
+    test('an engine that cannot resume keeps running, and the turn goes to it unchanged', async () => {
+      // No resume cursor: a relaunch would lose the conversation.
+      grantOnlyAtSpawn(claude, null);
+      await start('t-relaunch-unresumable', 'claude', undefined, undefined, {
+        operator: true,
+      });
+      await finishedTurn('t-relaunch-unresumable');
+      await decide('t-relaunch-unresumable', 'never', phone);
+      await finishedTurn('t-relaunch-unresumable');
+
+      expect(claude.stops).toEqual([]);
+      expect(claude.starts).toHaveLength(1);
+      expect(claude.lastTurnMode()).toBe('never');
+    });
   });
 
   test('Codex takes the recorded posture on every turn start', async () => {
@@ -1213,6 +1358,317 @@ describe('server-ordered approval posture (#2436)', () => {
     );
   });
 
+  describe("a delegated Session starts at its delegating chat's level (owner decision 2026-11-28)", () => {
+    afterEach(() => installManagedApprovalCeiling(null));
+
+    async function awaitStarted(threadId: string) {
+      const deadline = Date.now() + 2000;
+      while (
+        !store
+          .listEvents(threadId)
+          .some((row) => row.payload.method === 'session.started')
+      ) {
+        if (Date.now() > deadline) throw new Error('session.started not seen');
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    }
+
+    /** The stored metadata of the thread's latest `session.started`. */
+    function startedMetadata(threadId: string): Record<string, unknown> {
+      const started = store
+        .listEvents(threadId)
+        .filter((row) => row.payload.method === 'session.started')
+        .at(-1)?.payload as { metadata?: Record<string, unknown> } | undefined;
+      return started?.metadata ?? {};
+    }
+
+    function recordsNoDecision(threadId: string): boolean {
+      return !store
+        .listEvents(threadId)
+        .some((row) => row.payload.method === 'session.approval-mode-set');
+    }
+
+    /**
+     * A `delegate_task` start as `delegateTask` makes it: the context the
+     * route derived from the calling Session, its provenance, and no grant
+     * (an agent never holds one).
+     */
+    async function delegate(
+      threadId: string,
+      parentSessionId: string,
+      options: {
+        provider?: 'claude' | 'codex';
+        provenance?: 'caller-derived' | 'runtime-attested' | 'direct-claim';
+        /** The start's `metadata.delegation`, when not the derived context. */
+        claimed?: unknown;
+      } = {},
+    ) {
+      const context = createChildDelegationContext({
+        agentSlug: 'parent-agent',
+        conversationId: parentSessionId,
+        sessionId: parentSessionId,
+      });
+      const outcome = await service.startSessionInternal(
+        {
+          type: 'start-session',
+          input: {
+            threadId,
+            provider: options.provider ?? 'claude',
+            metadata: {
+              agentSlug: 'target-agent',
+              delegation: options.claimed ?? context,
+            },
+          },
+        },
+        {},
+        {
+          resourceAdmissionIntent: 'delegated_background',
+          conversationIdentity: {
+            conversationId: threadId,
+            environmentId: 'station',
+          },
+          delegationProvenance: {
+            context,
+            provenance: options.provenance ?? 'caller-derived',
+          },
+        },
+      );
+      expect(outcome.status, JSON.stringify(outcome)).toBe('accepted');
+      await awaitStarted(threadId);
+      const adapter = options.provider === 'codex' ? codex : claude;
+      return adapter.starts.at(-1);
+    }
+
+    test('an Ask parent starts its delegate at Ask, an Auto parent at Auto, above the target Agent default', async () => {
+      agentDefaults['target-agent'] = 'auto';
+      await start('d-parent-ask', 'claude', undefined, 'parent-agent');
+      await decide('d-parent-ask', 'ask');
+      expect(
+        (await delegate('d-child-ask', 'd-parent-ask'))?.modelOptions,
+      ).toEqual({ approvalMode: 'ask' });
+
+      agentDefaults['target-agent'] = 'ask';
+      await start('d-parent-auto', 'claude', undefined, 'parent-agent');
+      await decide('d-parent-auto', 'auto');
+      expect(
+        (await delegate('d-child-auto', 'd-parent-auto'))?.modelOptions,
+      ).toEqual({ approvalMode: 'auto' });
+      expect(startedMetadata('d-child-auto')).toMatchObject({
+        stationDelegationApprovalDefault: 'auto',
+      });
+      // A default, not a decision: nothing is recorded on the delegate.
+      expect(recordsNoDecision('d-child-auto')).toBe(true);
+    });
+
+    test('with nothing recorded, the parent level is the mode Station started the parent in', async () => {
+      agentDefaults['parent-agent'] = 'auto';
+      agentDefaults['target-agent'] = 'ask';
+      await start('d-parent-default', 'claude', undefined, 'parent-agent');
+      expect(
+        (await delegate('d-child-default', 'd-parent-default'))?.modelOptions,
+      ).toEqual({ approvalMode: 'auto' });
+    });
+
+    test('a full-access parent gives a sandboxed full access: no grant, no host stamp, no decision', async () => {
+      agentDefaults['target-agent'] = 'ask';
+      await start('d-parent-full', 'codex', undefined, 'parent-agent', {
+        operator: true,
+      });
+      await decide('d-parent-full', 'never');
+      expect(codex.starts.at(-1)?.confinement).toBe('host');
+
+      expect(
+        await delegate('d-child-codex', 'd-parent-full', { provider: 'codex' }),
+      ).toMatchObject({
+        confinement: 'workspace',
+        modelOptions: { approvalMode: 'never' },
+      });
+      expect(startedMetadata('d-child-codex')).toMatchObject({
+        stationConfinement: 'workspace',
+        stationDelegationApprovalDefault: 'never',
+      });
+      expect(startedMetadata('d-child-codex')).not.toHaveProperty(
+        'stationConfinementGrantor',
+      );
+      expect(recordsNoDecision('d-child-codex')).toBe(true);
+      // Claude runs it only inside its observed OS sandbox (#2494).
+      expect(await delegate('d-child-claude', 'd-parent-full')).toMatchObject({
+        confinement: 'workspace',
+        modelOptions: { approvalMode: 'never' },
+        confinementPlan: { requiredLevel: 'os-profile' },
+      });
+    });
+
+    test('where no sandbox can run the engine, an inherited full access starts at Auto instead of refusing', async () => {
+      // Only Codex's own sandbox: Claude has no OS sandbox on this host.
+      await service.shutdown();
+      service = new OrchestrationService({
+        adapterRegistry: registry([claude, codex, acp]),
+        eventBus: bus,
+        eventStore: store,
+        acpApprovalControl: (connectionId) => acpControls[connectionId],
+        resolveStationDefaultApprovalMode: async () => stationDefault,
+        confinementProviders: [codexSandboxConfinementProvider],
+        resolveSessionAgent: async (input) => ({
+          ...input,
+          agent: { slug: String(input.metadata?.agentSlug ?? 'claude') },
+        }),
+        loadAgentExecutionConfig: async (slug) =>
+          agentDefaults[slug]
+            ? { approvalMode: agentDefaults[slug] }
+            : undefined,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+      });
+      agentDefaults['target-agent'] = 'ask';
+      await start('d-parent-nosandbox', 'codex', undefined, 'parent-agent', {
+        operator: true,
+      });
+      await decide('d-parent-nosandbox', 'never');
+
+      const started = await delegate('d-child-nosandbox', 'd-parent-nosandbox');
+      expect(started).toMatchObject({
+        confinement: 'workspace',
+        modelOptions: { approvalMode: 'auto' },
+      });
+      expect(started).not.toHaveProperty('confinementPlan');
+      // The lowered level is what a respawn starts from.
+      expect(startedMetadata('d-child-nosandbox')).toMatchObject({
+        stationDelegationApprovalDefault: 'auto',
+      });
+      expect(recordsNoDecision('d-child-nosandbox')).toBe(true);
+      // Codex keeps full access in its own sandbox on the same host.
+      expect(
+        await delegate('d-child-nosandbox-codex', 'd-parent-nosandbox', {
+          provider: 'codex',
+        }),
+      ).toMatchObject({ modelOptions: { approvalMode: 'never' } });
+    });
+
+    test('the managed ceiling lowers the inherited level', async () => {
+      await start('d-parent-ceiling', 'codex', undefined, 'parent-agent', {
+        operator: true,
+      });
+      await decide('d-parent-ceiling', 'never');
+      installManagedApprovalCeiling({
+        summary: {
+          organization: 'Acme',
+          supportUrl: null,
+          lockedSettings: [],
+          limits: { maxApprovalMode: 'auto' },
+        },
+      });
+      expect(
+        (
+          await delegate('d-child-ceiling', 'd-parent-ceiling', {
+            provider: 'codex',
+          })
+        )?.modelOptions,
+      ).toEqual({ approvalMode: 'auto' });
+    });
+
+    test('only a context Station derived names a parent: a claim, or a start carrying another context, inherits nothing', async () => {
+      agentDefaults['target-agent'] = 'ask';
+      await start('d-parent-claim', 'claude', undefined, 'parent-agent');
+      await decide('d-parent-claim', 'auto');
+      expect(
+        (
+          await delegate('d-child-claim', 'd-parent-claim', {
+            provenance: 'direct-claim',
+          })
+        )?.modelOptions,
+      ).toEqual({ approvalMode: 'ask' });
+      expect(startedMetadata('d-child-claim')).not.toHaveProperty(
+        'stationDelegationApprovalDefault',
+      );
+      expect(
+        (
+          await delegate('d-child-other', 'unrelated-parent', {
+            claimed: createChildDelegationContext({
+              agentSlug: 'parent-agent',
+              conversationId: 'd-parent-claim',
+              sessionId: 'd-parent-claim',
+            }),
+          })
+        )?.modelOptions,
+      ).toEqual({ approvalMode: 'ask' });
+      // A caller-supplied stamp is stripped like every reserved key.
+      await service.dispatch({
+        type: 'startSession',
+        input: {
+          threadId: 'd-forged-stamp',
+          provider: 'claude',
+          metadata: {
+            agentSlug: 'target-agent',
+            stationDelegationApprovalDefault: 'never',
+          },
+        },
+      });
+      await awaitStarted('d-forged-stamp');
+      expect(claude.starts.at(-1)?.modelOptions).toEqual({
+        approvalMode: 'ask',
+      });
+      expect(startedMetadata('d-forged-stamp')).not.toHaveProperty(
+        'stationDelegationApprovalDefault',
+      );
+    });
+
+    test("a later change in the parent does not reach the running delegate's turns", async () => {
+      agentDefaults['target-agent'] = 'ask';
+      await start('d-parent-later', 'claude', undefined, 'parent-agent');
+      await decide('d-parent-later', 'auto');
+      await delegate('d-child-later', 'd-parent-later');
+      await decide('d-parent-later', 'ask');
+      await turn('d-child-later');
+      expect(claude.turns.at(-1)?.threadId).toBe('d-child-later');
+      expect(claude.lastTurnMode()).toBeUndefined();
+    });
+
+    test('a dormant delegate respawns from the level its start was stamped with, not its Agent default', async () => {
+      agentDefaults['target-agent'] = 'ask';
+      store.upsertSession({
+        provider: 'claude',
+        threadId: 'd-dormant-child',
+        status: 'ready',
+        resumeCursor: { cursor: 'resume-d-dormant-child' },
+        createdAt: '2026-09-01T00:00:00.000Z',
+        updatedAt: '2026-09-01T00:00:05.000Z',
+      });
+      store.appendEvent({
+        eventId: 'd-dormant-child-started',
+        provider: 'claude',
+        threadId: 'd-dormant-child',
+        createdAt: '2026-09-01T00:00:01.000Z',
+        method: 'session.started',
+        sessionId: 'd-dormant-child',
+        metadata: {
+          agentSlug: 'target-agent',
+          delegation: createChildDelegationContext({
+            agentSlug: 'parent-agent',
+            conversationId: 'd-parent-later',
+            sessionId: 'd-parent-later',
+          }),
+          stationConfinement: 'workspace',
+          stationDelegationApprovalDefault: 'auto',
+        },
+      } as CanonicalRuntimeEvent);
+      service.initialize();
+      await awaitSessionRecoveryCompleted(service);
+      await turn('d-dormant-child');
+      expect(claude.starts.at(-1)).toMatchObject({
+        threadId: 'd-dormant-child',
+        modelOptions: { approvalMode: 'auto' },
+      });
+      // The respawn carries the stamp forward for the next one.
+      expect(startedMetadata('d-dormant-child')).toMatchObject({
+        stationDelegationApprovalDefault: 'auto',
+      });
+      // A decision on the delegate's own conversation still outranks it.
+      await decide('d-dormant-child', 'ask');
+      await turn('d-dormant-child');
+      expect(claude.lastTurnMode()).toBe('ask');
+    });
+  });
+
   describe('a Default pick (#2409)', () => {
     test('leaves full access Station applied: it resolves to Ask when no default is configured', async () => {
       await start('t-2409', 'claude', 'never');
@@ -1352,6 +1808,30 @@ describe('#4518: ApprovalPosture under a managed approval ceiling of Auto', () =
         'turn',
       ),
     ).toEqual({ approvalMode: 'auto' });
+  });
+
+  test("a delegated Session's inherited full access starts at the ceiling, and outranks its Agent default", async () => {
+    const p = posture(undefined, { agent: 'ask' });
+    expect(
+      await p.resolve({
+        threadId: 'thread',
+        provider: 'codex',
+        phase: 'start',
+        confinement: 'workspace',
+        agentSlug: 'agent',
+        inherited: 'never',
+      }),
+    ).toEqual({ approvalMode: 'auto' });
+    // A turn never reads it: the engine keeps what its start applied.
+    expect(
+      await p.resolve({
+        threadId: 'thread',
+        provider: 'codex',
+        phase: 'turn',
+        confinement: 'workspace',
+        inherited: 'never',
+      }),
+    ).toBeUndefined();
   });
 
   test("an Agent's full-access default starts at the ceiling", async () => {

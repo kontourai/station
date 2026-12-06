@@ -26,6 +26,7 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => STABLE_AGENTS,
 }));
 
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import {
   ActiveChatsStore,
@@ -34,6 +35,7 @@ import {
 import { conversationsStore } from '../contexts/ConversationsContext';
 import { handleTextDeltaEvent } from '../hooks/orchestration/streamHandlers';
 import { useDerivedSessions } from '../hooks/useDerivedSessions';
+import { retainChatTranscript } from '../lib/retained-chat-transcript';
 import { isTurnStreamLive } from '../utils/execution';
 
 const SESSION_A = 'session-a';
@@ -92,6 +94,45 @@ test.each([false, true])(
 );
 
 describe('useDerivedSessions — ChatDock identity stability (station#726)', () => {
+  test('the dock sees a requested mode separately from the confirmed session mode', () => {
+    const { result } = renderHook(() => useDerivedSessions('', null));
+    act(() => {
+      activeChatsStore.updateChat(SESSION_A, { currentModeId: 'build' });
+    });
+    const opened = result.current.find((session) => session.id === SESSION_A);
+    expect(opened?.requestedProviderOptions).toBeUndefined();
+
+    act(() => {
+      activeChatsStore.updateChat(SESSION_A, {
+        requestedProviderOptions: { mode: 'plan' },
+      });
+    });
+    expect(
+      result.current.find((session) => session.id === SESSION_A),
+    ).toMatchObject({
+      currentModeId: 'build',
+      requestedProviderOptions: { mode: 'plan' },
+    });
+  });
+
+  test('the mounted session adapter carries retained receiver text into the dock', () => {
+    const station = conversationConnection('relay');
+    const copy = retainChatTranscript(
+      station.binding,
+      'receiver-conversation',
+      [{ role: 'assistant', content: 'The retained receiver answer.' }],
+    );
+    activeChatsStore.updateChat(SESSION_A, {
+      stationBinding: station.binding,
+      conversationId: 'receiver-conversation',
+      retainedTranscript: copy,
+    });
+    const { result } = renderHook(() => useDerivedSessions('', null));
+    expect(
+      result.current.find((session) => session.id === SESSION_A)
+        ?.retainedTranscript,
+    ).toEqual(copy);
+  });
   beforeEach(() => {
     clearChats();
     activeChatsStore.initChat(SESSION_A, {
@@ -369,7 +410,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     expect(sessionBAfter).toBe(sessionBBefore);
   });
 
-  test("#2304: the open turn's server start reaches the derived session the chat list renders", () => {
+  test("#2304: the open turn's server start reaches the derived session Chats renders", () => {
     const { result } = renderHook(() => useDerivedSessions('', null, null));
     const serverStart = Date.parse('2026-09-22T12:00:00.000Z');
 

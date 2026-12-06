@@ -68,6 +68,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateSkillMutation: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
+// The page asks which setup imports this host offers. The data is the
+// `GET /api/setup-imports/sources` shape for a host with no readable Codex
+// prompts folder, so the Import from Codex entry stays hidden here; the
+// launch suite covers it through the real hook.
+vi.mock('@kontourai/station-sdk/setup-imports-query', () => ({
+  useSetupImportSourcesQuery: () => ({
+    data: [{ id: 'codex-prompts', available: false }],
+  }),
+}));
+
 const navigateMock = vi.fn();
 const showToastMock = vi.fn();
 
@@ -191,7 +201,7 @@ describe('SkillsView', () => {
     renderEditor();
 
     expect(screen.getByLabelText('Loading list')).toBeTruthy();
-    expect(screen.queryByText('No installed skills yet')).toBeNull();
+    expect(screen.queryByText('No skills yet')).toBeNull();
   });
 
   test('shows the empty state once the skills read settles empty', () => {
@@ -200,7 +210,7 @@ describe('SkillsView', () => {
 
     renderEditor();
 
-    expect(screen.getByText('No installed skills yet')).toBeTruthy();
+    expect(screen.getByText('No skills yet')).toBeTruthy();
     expect(screen.queryByLabelText('Loading list')).toBeNull();
   });
 
@@ -215,10 +225,11 @@ describe('SkillsView', () => {
 
     renderEditor();
 
-    expect(screen.queryByText('No installed skills yet')).toBeNull();
+    expect(screen.queryByText('No skills yet')).toBeNull();
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText('Unable to load skills')).toBeTruthy();
-    expect(screen.getByText('skills read failed')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText('skills read failed')).toBeNull();
   });
 
   test('retries the skills read from the failure state', () => {
@@ -258,7 +269,7 @@ describe('SkillsView', () => {
       '/skills/release-check',
       undefined,
     );
-    expect(screen.queryByRole('dialog', { name: 'Import Skills' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Import skills' })).toBeNull();
   });
 
   test('renders an import rejection in the dialog', async () => {
@@ -273,8 +284,9 @@ describe('SkillsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import 1' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Import route unavailable',
+      'Try again in a moment.',
     );
+    expect(screen.queryByText('Import route unavailable')).toBeNull();
   });
 
   // #2708: the import fetcher's refusal carries `details`; the dialog shows
@@ -317,9 +329,9 @@ describe('SkillsView', () => {
 
     renderEditor();
 
-    expect(screen.getByText('New Skill')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'New skill' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
-    expect(screen.queryByText('No skill selected')).toBeNull();
+    expect(screen.queryByText('Select a skill to see what it does')).toBeNull();
   });
 
   test('requests the new-skill route when the add button is clicked', () => {
@@ -410,25 +422,30 @@ describe('SkillsView', () => {
     },
   );
 
-  test('offers supported finding and file import from the library welcome', () => {
+  test('offers Browse skills and file import from the empty library', () => {
+    localSkillsMock = [];
     render(<SkillsView />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Find skills in Registry' }),
-    );
+    expect(screen.getByText('No skills yet')).toBeTruthy();
+    // One way to browse: the header does not repeat the list's button.
+    expect(
+      screen.getAllByRole('button', { name: 'Browse skills' }),
+    ).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Browse skills' }));
     expect(navigateMock).toHaveBeenCalledWith('/registry/skills');
-    fireEvent.click(screen.getByRole('button', { name: 'Import skill files' }));
-    expect(screen.getByRole('dialog', { name: 'Import Skills' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Import .md' }));
+    expect(screen.getByRole('dialog', { name: 'Import skills' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Choose .md files' }),
     ).toBeTruthy();
   });
 
-  test('keeps the Registry Skills link in the skills body', () => {
+  test('keeps the Browse skills link in the skills body', () => {
+    localSkillsMock = [
+      { name: 'existing-skill', source: 'local', origin: 'local', body: 'x' },
+    ];
     renderEditor();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Browse Registry Skills' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Browse skills' }));
     expect(navigateMock).toHaveBeenCalledWith('/registry/skills');
   });
 
@@ -510,6 +527,27 @@ describe('SkillsView', () => {
 
     expect(screen.queryByText('Workspace-authored skill')).toBeNull();
     expect(screen.getAllByText('This machine').length).toBeGreaterThan(0);
+  });
+
+  // A skill added from a catalogue names where it came from in the
+  // glossary's word, a source; "Registry" is not a place.
+  test('a catalogue skill names its source, not the Registry', () => {
+    selectionState.selectedId = 'catalogue-skill';
+    localSkillsMock = [
+      {
+        name: 'catalogue-skill',
+        source: 'registry',
+        origin: 'registry',
+        installed: true,
+        writable: true,
+      },
+    ];
+    editableSkillMock = { name: 'catalogue-skill', body: 'do the thing' };
+
+    renderEditor();
+
+    expect(screen.getAllByText('From a source').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Registry', { exact: true })).toBeNull();
   });
 
   // The Skills editor owns the whole authoring surface: the command switch,
@@ -848,7 +886,7 @@ describe('SkillsView', () => {
       ];
 
       render(<SkillsView filter="commands" />);
-      fireEvent.change(screen.getByPlaceholderText('Search skills...'), {
+      fireEvent.change(screen.getByPlaceholderText('Search skills…'), {
         target: { value: 'plain' },
       });
 
@@ -922,7 +960,8 @@ describe('SkillsView', () => {
 
       expect(screen.getByRole('alert')).toBeTruthy();
       expect(screen.getByText('Unable to load skill')).toBeTruthy();
-      expect(screen.getByText('detail read failed')).toBeTruthy();
+      expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.queryByText('detail read failed')).toBeNull();
       expect(
         (
           screen.getByRole('button', {
@@ -966,7 +1005,7 @@ describe('SkillsView', () => {
     /** A registry install in the workspace root: `source: 'registry'`, writable. */
     const REGISTRY_BUT_WRITABLE = {
       name: 'bought-in',
-      description: 'From the registry',
+      description: 'From a source',
       source: 'registry',
       origin: 'registry' as const,
       writable: true,
@@ -1004,6 +1043,86 @@ describe('SkillsView', () => {
         packageDirectory: '/station/plugins/vendor',
       },
     };
+
+    test('a stale writable listing keeps the unsaved edit and labels the refused path', async () => {
+      const { updateLocalSkill } = await vi.importActual<
+        typeof import('@kontourai/station-sdk/client')
+      >('@kontourai/station-sdk/client');
+      const sourcePath = '/station/plugins/author-copy.example/skills/notes';
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              success: false,
+              code: 'skill-not-owned',
+              error: 'A plugin serves it in place.',
+              details: {
+                reason: 'served-in-place',
+                detail: 'A plugin serves it in place.',
+                packageDirectory: sourcePath,
+              },
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } },
+          ),
+        ),
+      );
+      updateLocalSkillMock.mockImplementationOnce(({ name, ...data }) =>
+        updateLocalSkill('http://localhost', name, data),
+      );
+      selectRow(REGISTRY_BUT_WRITABLE);
+      const { container } = renderEditor();
+      fireEvent.change(
+        screen.getByLabelText('Description', { selector: 'input' }),
+        {
+          target: { value: 'My unsaved edit' },
+        },
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('Package directory');
+      expect(
+        container.querySelector('.skill-detail__source-path code')?.textContent,
+      ).toBe(sourcePath);
+      expect(
+        container.querySelector('.skill-detail__source-note')?.textContent,
+      ).toContain('The plugin that provides it is what to change.');
+      expect(
+        container.querySelector('.skill-detail__source-note')?.textContent,
+      ).not.toContain(sourcePath);
+      expect(showToastMock).toHaveBeenCalledWith(
+        'The changes could not be saved.',
+      );
+      expect(screen.getByDisplayValue('My unsaved edit')).toBeTruthy();
+    });
+
+    test('an older server write error remains a failure without adopting its raw message', async () => {
+      const { updateLocalSkill } = await vi.importActual<
+        typeof import('@kontourai/station-sdk/client')
+      >('@kontourai/station-sdk/client');
+      const response = new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Session expired. Visit author-copy.example.',
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      );
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+      updateLocalSkillMock.mockImplementationOnce(({ name, ...data }) =>
+        updateLocalSkill('http://localhost', name, data),
+      );
+      selectRow(REGISTRY_BUT_WRITABLE);
+      renderEditor();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(showToastMock).toHaveBeenCalledWith(
+          'The changes could not be saved.',
+        ),
+      );
+      expect(JSON.stringify(showToastMock.mock.calls)).not.toContain(
+        'author-copy.example',
+      );
+      expect(screen.queryByText('Package directory')).toBeNull();
+    });
 
     test("offers Save on a writable package the old derivation called read-only (source: 'registry')", () => {
       selectRow(REGISTRY_BUT_WRITABLE);
@@ -1058,9 +1177,7 @@ describe('SkillsView', () => {
         screen.getByText(/Install it into your workspace to author it here\./),
       ).toBeTruthy();
       // And not the generic sentence that used to stand in for every refusal.
-      expect(
-        screen.queryByText(/Browse Registry to discover or install skills/),
-      ).toBeNull();
+      expect(screen.queryByText(/Browse skills to find more/)).toBeNull();
     });
 
     test('a server that states no decision is read-only, not permissively writable', () => {
@@ -1073,9 +1190,7 @@ describe('SkillsView', () => {
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
       // With no reason to state, the generic sentence is what is left — and it
       // is honest, because Station has not said why.
-      expect(
-        screen.getByText(/Browse Registry to discover or install skills/),
-      ).toBeTruthy();
+      expect(screen.getByText(/Browse skills to find more/)).toBeTruthy();
     });
 
     // Review medium: one fixed remedy was appended to all three reasons,

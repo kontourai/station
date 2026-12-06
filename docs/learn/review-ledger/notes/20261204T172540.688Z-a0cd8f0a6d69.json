@@ -1,0 +1,11 @@
+{
+  "revision": "4814b35db59d2f8a4ea67a9de746c0e6a4370bcc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed module-map required-slot ownership, shell plugin required Home decision11 and plugin guide fallback/recovery claims against unchanged RequiredSlotHost/Home entry and extended Home integration tests. Added held-layout cancellation/authority lifecycle coverage does not change slot consent, grant resolution, fallback, recovery or public plugin contracts. 73 focused mounted tests pass, with inherited act warnings retained; no plugin/native qualification inferred.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed module-map required-slot ownership, shell plugin required Home decision11 and plugin guide fallback/recovery claims against unchanged RequiredSlotHost/Home entry and extended Home integration tests. Added held-layout cancellation/authority lifecycle coverage does not change slot consent, grant resolution, fallback, recovery or public plugin contracts. 73 focused mounted tests pass, with inherited act warnings retained; no plugin/native qualification inferred.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed module-map required-slot ownership, shell plugin required Home decision11 and plugin guide fallback/recovery claims against unchanged RequiredSlotHost/Home entry and extended Home integration tests. Added held-layout cancellation/authority lifecycle coverage does not change slot consent, grant resolution, fallback, recovery or public plugin contracts. 73 focused mounted tests pass, with inherited act warnings retained; no plugin/native qualification inferred.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]}
+  ]
+}

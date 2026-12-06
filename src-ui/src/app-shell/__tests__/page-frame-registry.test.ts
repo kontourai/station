@@ -1,3 +1,5 @@
+import { createElement, Fragment } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NavigationView } from '../../types';
 import { APP_DESTINATION_REGISTRY } from '../destination-registry';
@@ -17,7 +19,7 @@ const ROUTES: NavigationView[] = [
   { type: 'agent-new' },
   { type: 'agent-edit', slug: 'a' },
   { type: 'guidance' },
-  { type: 'connections' },
+  { type: 'customize' },
   { type: 'connections-models' },
   { type: 'connections-model-edit', id: 'p' },
   { type: 'connections-engines' },
@@ -26,7 +28,7 @@ const ROUTES: NavigationView[] = [
   { type: 'connections-tools' },
   { type: 'connections-tool-edit', id: 't' },
   { type: 'connections-knowledge' },
-  { type: 'plugins' },
+  { type: 'apps', tab: 'discover' },
   { type: 'registry' },
   { type: 'developer' },
   { type: 'schedule' },
@@ -112,6 +114,7 @@ describe('page-frame registry', () => {
       const stated = new Set([
         'connections',
         'connections-knowledge',
+        'connections-engine-new',
         'registry',
         'schedule',
         'settings',
@@ -139,11 +142,8 @@ describe('page-frame registry', () => {
   it('gives every split-pane route the same frame shape', () => {
     for (const type of [
       'agents',
-      'connections-models',
-      'connections-engines',
-      'connections-engine-new',
       'connections-tools',
-      'plugins',
+      'apps',
       'guidance',
     ] as const) {
       const spec = resolvePageFrame({ type } as NavigationView);
@@ -153,6 +153,34 @@ describe('page-frame registry', () => {
         flush: true,
       });
     }
+  });
+
+  it('gives the Providers and Engines pages, a provider and a subscription a flow page, with no rail beside them', () => {
+    for (const view of [
+      { type: 'connections-models' },
+      { type: 'connections-model-edit', id: 'p' },
+      { type: 'connections-subscription', id: 'claude' },
+      { type: 'connections-engines' },
+      { type: 'connections-engine-edit', id: 'codex' },
+    ] as NavigationView[]) {
+      expect(resolvePageFrame(view), view.type).toMatchObject({
+        width: 'full',
+        body: 'flow',
+      });
+      expect(resolvePageFrame(view)?.flush, view.type).not.toBe(true);
+    }
+  });
+
+  it('gives Add engine a focused flow rather than an unrelated configured-engine rail', () => {
+    expect(
+      resolvePageFrame({
+        type: 'connections-engine-new',
+        providerId: 'antigravity',
+      }),
+    ).toMatchObject({ width: 'narrow', body: 'flow', title: 'Add engine' });
+    expect(
+      resolvePageFrame({ type: 'connections-engine-edit', id: 'new' }),
+    ).toMatchObject({ width: 'narrow', body: 'flow', title: 'Add engine' });
   });
 
   it('uses the same origin for narrow routes as full ones', () => {
@@ -170,14 +198,13 @@ describe('page-frame registry', () => {
   // NO eyebrow. Every one of these routes IS the surface the sidebar links
   // to (not reached under a parent), so a static eyebrow here could only ever
   // restate the route's own title — the retired `GUIDANCE`-over-**Guidance**
-  // pattern.
+  // pattern. Agents and Skills are Customize items now: their eyebrow is
+  // the parent, Customize, asserted below.
   it('gives every top-level nav route no static eyebrow', () => {
     for (const type of [
-      'agents',
-      'guidance',
-      'connections',
+      'customize',
       'registry',
-      'plugins',
+      'apps',
       'activity',
       'schedule',
       'settings',
@@ -198,9 +225,40 @@ describe('page-frame registry', () => {
   // 'Connections / <section>' breadcrumb-as-eyebrow that restated the title.
   it('gives every subpage with a static eyebrow just its parent, not a breadcrumb trail', () => {
     expect(resolvePageFrame({ type: 'developer' })?.eyebrow).toBe('Developer');
-    for (const route of [{ type: 'connections-knowledge' }] as const) {
-      const spec = resolvePageFrame(route as NavigationView);
-      expect(spec?.eyebrow, `${route.type} eyebrow`).toBe('Connections');
+  });
+
+  // On a phone the Customize list is hidden, so every page a Customize item
+  // hosts carries a link back to the landing above its title, including
+  // Agents and Skills, which publish no eyebrow of their own.
+  it('gives every Customize item page a Customize link as its eyebrow, and nothing else one', () => {
+    const eyebrowHtml = (view: NavigationView) => {
+      const eyebrow = resolvePageFrame(view)?.eyebrow;
+      return eyebrow === undefined
+        ? null
+        : renderToStaticMarkup(createElement(Fragment, null, eyebrow));
+    };
+    for (const view of [
+      { type: 'agents' },
+      { type: 'agent-edit', slug: 'a' },
+      { type: 'guidance' },
+      { type: 'connections-engines' },
+      { type: 'connections-engine-new', providerId: 'p' },
+      { type: 'connections-models' },
+      { type: 'connections-tools' },
+      { type: 'connections-knowledge' },
+    ] as NavigationView[]) {
+      expect(eyebrowHtml(view), view.type).toMatch(
+        /^<a href="\/customize"[^>]*>Customize<\/a>$/,
+      );
+    }
+    for (const view of [
+      { type: 'customize' },
+      { type: 'connections-computers' },
+      { type: 'apps', tab: 'discover' },
+      { type: 'apps', tab: 'library' },
+      { type: 'settings' },
+    ] as NavigationView[]) {
+      expect(eyebrowHtml(view), view.type).toBeNull();
     }
   });
 });

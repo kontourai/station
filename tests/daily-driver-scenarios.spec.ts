@@ -21,10 +21,7 @@ import {
   transcriptLocator,
 } from './helpers/daily-driver-shell';
 import { test } from './helpers/fixture-audit';
-import {
-  dismissSetupLauncher,
-  waitForMockOrchestrationSse,
-} from './helpers/orchestration';
+import { waitForMockOrchestrationSse } from './helpers/orchestration';
 
 /**
  * Daily-driver qualification scenario producer (archive#3307).
@@ -251,7 +248,7 @@ async function pageEarlierBeyondCap(
  * product's own task switcher, with no navigation or reload.
  */
 async function openConversationHistory(page: Page) {
-  const chatList = page.getByRole('complementary', { name: 'Inbox chats' });
+  const chatList = page.getByRole('complementary', { name: 'Chats' });
   await chatList.getByRole('button', { name: 'History', exact: true }).click();
   await expect(page.locator('.conversation-history')).toBeVisible({
     timeout: 10_000,
@@ -278,7 +275,6 @@ async function openSiblingConversation(page: Page, title: string) {
 
 async function openScenarioChat(page: Page, conversationId: string) {
   await page.goto(`/?dock=open&maximize=true&chat=${conversationId}`);
-  await dismissSetupLauncher(page);
   await waitForMockOrchestrationSse(page);
 }
 

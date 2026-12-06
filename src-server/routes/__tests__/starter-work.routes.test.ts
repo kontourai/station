@@ -23,7 +23,6 @@ function registry() {
         title: 'Start your first task',
         description: 'x',
         targetKind: 'task',
-        prerequisite: 'first-run-completed',
         status: { state: 'unbound' },
       },
     ],
@@ -360,6 +359,34 @@ describe('starter work routes', () => {
       },
     );
     expect((await launch({ kind: 'own-folder', cwd: '/' })).status).toBe(400);
+    expect(launchContinueSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes continuing anyway to the registry and refuses any other value', async () => {
+    const launched = registry();
+    const launchContinueSession = vi.fn(launched.launchContinueSession);
+    launched.launchContinueSession = launchContinueSession as never;
+    const app = createStarterWorkRoutes(
+      launched as never,
+      STARTER_ROUTE_OPTIONS,
+    );
+    const launch = (value: unknown) =>
+      app.request('/launch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          starterId: 'continue-session',
+          operationId: 'continue-override',
+          sourceSessionId: 'external-session',
+          continueWhileSourceActive: value,
+        }),
+      });
+    expect((await launch(true)).status).toBe(201);
+    expect((launchContinueSession.mock.calls[0] as unknown[])[0]).toMatchObject(
+      { continueWhileSourceActive: true },
+    );
+    expect((await launch(false)).status).toBe(400);
+    expect((await launch('yes')).status).toBe(400);
     expect(launchContinueSession).toHaveBeenCalledTimes(1);
   });
 

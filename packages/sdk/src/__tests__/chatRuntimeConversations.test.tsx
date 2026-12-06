@@ -163,6 +163,34 @@ describe('conversation-open callerAccess', () => {
       ),
     );
 
+  test('reads an exact fresh context reservation without a provider Session', async () => {
+    _setApiBase('https://station.example.test');
+    const data = {
+      ...unavailable(),
+      status: 'fresh-context-ready',
+      predecessorSessionId: 'old',
+      reservedSessionId: 'reserved',
+      transcript: { available: true, owner: 'runtime', messageCount: 2 },
+      canContinue: true,
+      recoveryActions: [],
+    };
+    respond(data);
+    await expect(resolveConversationOpen('c')).resolves.toEqual(data);
+    for (const malformed of [
+      { reservedSessionId: 'old' },
+      { predecessorSessionId: '' },
+      { currentSessionId: 'reserved' },
+      { execution: { sessionId: 'reserved' } },
+      { nextTurnStartsSession: true },
+      { continuationPending: true },
+    ]) {
+      respond({ ...data, ...malformed });
+      await expect(resolveConversationOpen('c')).rejects.toMatchObject({
+        kind: 'invalid-response',
+      });
+    }
+  });
+
   test('passes the server-reported access through and tolerates its absence', async () => {
     _setApiBase('https://station.example.test');
     respond(unavailable({ continue: false, startChat: true }));
@@ -579,6 +607,49 @@ describe('conversation inventory query controls', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.hasMore).toBe(false);
     expect(result.current.hasNextPage).toBe(false);
+  });
+
+  test('keeps the loaded inventory stable across caller renders and publishes the next page', async () => {
+    _setApiBase('https://station.example.test');
+    const firstPage = { id: 'newest' };
+    const nextPage = { id: 'older' };
+    const pageResponse = (items: { id: string }[], nextCursor?: string) =>
+      Response.json({
+        success: true,
+        data: { items, hasMore: nextCursor !== undefined, nextCursor },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(pageResponse([firstPage], 'older-page'))
+        .mockResolvedValueOnce(pageResponse([nextPage])),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result, rerender } = renderHook(
+      () => useConversationInventoryQuery({ retry: false }),
+      { wrapper: wrapperFor(client) },
+    );
+
+    await waitFor(() =>
+      expect(result.current.data?.map(({ id }) => id)).toEqual(['newest']),
+    );
+    const firstInventory = result.current.data;
+    rerender();
+    expect(result.current.data).toBe(firstInventory);
+
+    await act(async () => {
+      await result.current.loadMore();
+    });
+    await waitFor(() =>
+      expect(result.current.data?.map(({ id }) => id)).toEqual([
+        'newest',
+        'older',
+      ]),
+    );
+    expect(result.current.hasMore).toBe(false);
   });
 
   test('projects the real next-page fetch state and failure state for history consumers', async () => {

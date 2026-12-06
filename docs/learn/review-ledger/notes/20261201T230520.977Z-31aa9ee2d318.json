@@ -1,0 +1,7 @@
+{
+  "revision": "d556d969981458ffe43844f9b18270cd4d5a4a16",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Read the Engine account queries section and checked it against packages/sdk/src/engine-accounts.ts: it now names engineAccountsQueryOptions and EngineAccountRequestError (status kept), and keeps every earlier statement (scopes, keys, polling, strict contracts).","inputs":["docs/reference/sdk.md"]}
+  ]
+}

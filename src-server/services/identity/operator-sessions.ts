@@ -1,7 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import {
-  type AuthenticationResponseJSON,
-  generateAuthenticationOptions,
+import type {
+  AuthenticationResponseJSON,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import type { Logger } from '../../utils/logger.js';
@@ -30,6 +29,7 @@ export class OperatorSignInError extends Error {
   }
 }
 interface Ceremony {
+  origin: string;
   binding: string;
   deviceId: string;
   epoch: string;
@@ -91,6 +91,7 @@ export class OperatorSessionService {
     this.#budgets.set(key, budget);
     const nonce = randomBytes(32).toString('base64url');
     this.#ceremonies.set(digest(nonce), {
+      origin: this.deps.origin!,
       binding: digest(credential),
       deviceId: device.id,
       epoch: this.deps.epoch(),
@@ -107,6 +108,7 @@ export class OperatorSessionService {
     if (
       !this.signInUrl ||
       !ceremony ||
+      ceremony.origin !== this.deps.origin ||
       ceremony.expiresAt <= this.#now() ||
       ceremony.binding !== digest(credential) ||
       ceremony.deviceId !== this.#device(credential).id ||
@@ -125,6 +127,9 @@ export class OperatorSessionService {
     const registry = this.deps.registry.existing();
     const ids = registry?.activeCredentialIds() ?? [];
     if (ids.length === 0) throw new OperatorSignInError('sign_in_unavailable');
+    const { generateAuthenticationOptions } = await import(
+      '@simplewebauthn/server'
+    );
     const options = await generateAuthenticationOptions({
       rpID: new URL(this.deps.origin!).hostname,
       userVerification: 'required',
@@ -158,6 +163,9 @@ export class OperatorSessionService {
       throw new OperatorSignInError('verification_failed');
     let verified: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
     try {
+      const { verifyAuthenticationResponse } = await import(
+        '@simplewebauthn/server'
+      );
       verified = await verifyAuthenticationResponse({
         response,
         expectedChallenge: ceremony.challenge,
@@ -274,6 +282,9 @@ export class OperatorSessionService {
       throw new OperatorSignInError('verification_failed');
     let verified: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
     try {
+      const { verifyAuthenticationResponse } = await import(
+        '@simplewebauthn/server'
+      );
       verified = await verifyAuthenticationResponse({
         response,
         expectedChallenge: challenge,
@@ -384,10 +395,15 @@ export function isOperatorSessionLeaf(method: string, path: string): boolean {
         /^\/api\/outside-agent\/(redirect|cors)-origins\/change$/.test(
           path,
         ))) ||
+    // Changing a device's access and renaming it are the same class of
+    // change: an operator session confirms either with a passkey.
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[^/]+\/scope$/.test(path)) ||
+      /^\/api\/pairing\/devices\/[^/]+\/(?:scope|name)$/.test(path)) ||
+    // Denying a pending request grants nothing, so unlike approving it asks for
+    // no passkey: the session that can read the request can turn it away.
     (method === 'DELETE' &&
-      (/^\/api\/pairing\/devices\/[^/]+(?:\/record)?$/.test(path) ||
+      (/^\/api\/pairing\/requests\/[^/]+$/.test(path) ||
+        /^\/api\/pairing\/devices\/[^/]+(?:\/record)?$/.test(path) ||
         /^\/api\/pairing\/people\/[^/]+\/tokens\/[^/]+$/.test(path) ||
         /^\/api\/pairing\/operator-passkeys\/[^/]+$/.test(path))) ||
     (method === 'PUT' && /^\/api\/pairing\/people\/[^/]+\/group$/.test(path)) ||

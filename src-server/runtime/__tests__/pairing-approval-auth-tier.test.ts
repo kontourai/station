@@ -14,7 +14,11 @@ import { agentConnectionFixture } from '../../../tests/helpers/connection-fixtur
 import { DEVICE_WITHOUT_HOST_SHELL } from '../../__test-utils__/owner-standing.js';
 import { credentialProfileAppHomeDir } from '../../providers/app-home/credential-profile-registry.js';
 import { createPersonalTokenRoutes } from '../../routes/access/personal-token-routes.js';
-import { createAppHomeRoutes } from '../../routes/connections/app-home.js';
+import {
+  createAppHomeRoutes,
+  credentialNamespaceName,
+  defaultAccountTarget,
+} from '../../routes/connections/app-home.js';
 import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import {
   pairingScopeSatisfiesHttpRoute,
@@ -90,6 +94,8 @@ async function createHarness(
     app: Hono<{ Bindings: TestBindings }>,
     security: EnvironmentSecurityService,
   ) => void,
+  /** Credentials that stand for the person at the host (the launcher's session). */
+  homePossession: ReadonlySet<string> = new Set(),
 ) {
   const homeDir = mkdtempSync(join(tmpdir(), 'station-pairing-auth-tier-'));
   homes.push(homeDir);
@@ -127,7 +133,9 @@ async function createHarness(
       resolveCredentialDeviceId: (credential) =>
         security.devicePairing.identifyDevice(credential)?.id,
       resolveCredentialLocality: (credential) =>
-        security.credentialLocality(credential),
+        homePossession.has(credential)
+          ? ('home-possession' as const)
+          : security.credentialLocality(credential),
       resolveCredentialMintKind: (credential) =>
         security.credentialMintKind(credential),
       allowedOrigins: [ORIGIN],
@@ -646,7 +654,11 @@ describe('a request that asks for an elevated grant', () => {
       '203.0.113.53',
     );
     const byName = new Map(items.map((item) => [item.deviceName, item]));
-    expect(byName.get('Peer Station')).not.toHaveProperty('requestedScope');
+    // A delegation is shown with what it asks for and marked as one, so the
+    // approver sees what it grants and is given nothing to trim.
+    expect(byName.get('Peer Station')).toMatchObject({
+      requestKind: 'delegation',
+    });
     expect(byName.get('Phone')?.requestedScope).toBe(WITH_FULL_ACCESS);
   });
 
@@ -1333,7 +1345,107 @@ test('cancelled invitations cannot grant access and unsolicited requests cannot 
   });
 });
 
+/** The namespace the person was shown for the default Codex account. */
+const SHOWN_NAMESPACE = (() => {
+  const target = defaultAccountTarget('codex', {});
+  if (!target.ok) throw new Error('codex has a default account target');
+  return credentialNamespaceName(target.engine, target.dir, target.homeEnv);
+})();
+
 describe('delegated engine sign-in HTTP admission', () => {
+  test('the person at the host reaches the default account login; a device without engine:login and an agent do not', async () => {
+    const hostCredentials = new Set<string>();
+    const starts = vi.fn();
+    const connection = agentConnectionFixture({ id: 'codex', type: 'codex' });
+    const harness = await createHarness(
+      (app, security) =>
+        app.route(
+          '/api/connections',
+          createAppHomeRoutes({
+            connectionService: {
+              getConnection: async () => connection,
+              getCredentialRecovery: async () => ({
+                profiles: [],
+                group: { profileRefs: [], enrolledProfileRefs: [] },
+                policy: { automatic: false },
+                application: { capability: 'restart_resume' },
+              }),
+            } as never,
+            loginCapabilities: async () => ({
+              engine: 'codex' as const,
+              observedAt: '2026-11-29T00:00:00Z',
+              evidence: [],
+            }),
+            deviceCodeLogins: {
+              status: () => undefined,
+              cancel: () => undefined,
+              start: async () => {
+                starts();
+                return { kind: 'unsupported', reason: 'fake' };
+              },
+            } as never,
+            accountAuth: async () => ({ state: 'unauthenticated' }),
+            isLoginReadCurrent: (request) =>
+              isRuntimeRequestPrincipalCurrent(request, security),
+          }),
+        ),
+      hostCredentials,
+    );
+    const { credential } = await harness.pairDevice('Launcher session');
+    const path = '/api/connections/agent/codex/account-login';
+    const get = (peer: string) =>
+      harness.request(path, cookieInit(credential, 'GET'), peer);
+
+    // The paired session holds no engine:login grant: refused at the boundary.
+    expect((await get('203.0.113.42')).status).toBe(403);
+    expect(starts).not.toHaveBeenCalled();
+
+    // The same session as the person at the host (home possession): admitted on
+    // exactly the account-login and accounts leaves.
+    hostCredentials.add(credential);
+    const read = await get('203.0.113.42');
+    expect(read.status).toBe(200);
+    expect(await read.json()).toEqual({ success: true, data: { login: null } });
+    const accounts = await harness.request(
+      '/api/connections/agent/codex/accounts?fields=sign-in',
+      cookieInit(credential, 'GET'),
+      '203.0.113.42',
+    );
+    expect(accounts.status).toBe(200);
+    // The accounts read tells the screen the same thing the route will do.
+    expect(
+      ((await accounts.json()) as { data: { allowed?: { signIn: boolean } } })
+        .data.allowed,
+    ).toEqual({ signIn: true });
+    const start = await harness.request(
+      path,
+      { ...cookieInit(credential, 'POST'), body: '{}' },
+      '203.0.113.42',
+    );
+    expect(start.status).not.toBe(403);
+    // The host exception is the default account only: a saved profile's
+    // sign-in is refused by the handler for the same person, on every method.
+    const startsBefore = starts.mock.calls.length;
+    for (const method of ['GET', 'POST', 'DELETE'] as const) {
+      const profile = await harness.request(
+        `${path}?profileRef=work`,
+        method === 'POST'
+          ? { ...cookieInit(credential, method), body: '{}' }
+          : cookieInit(credential, method),
+        '203.0.113.42',
+      );
+      expect(profile.status, `saved profile ${method}`).toBe(403);
+    }
+    expect(starts.mock.calls.length).toBe(startsBefore);
+    // It does not widen to the profile management leaves.
+    const profiles = await harness.request(
+      '/api/connections/agent/codex/device-code-profiles',
+      cookieInit(credential, 'GET'),
+      '203.0.113.42',
+    );
+    expect(profiles.status).toBe(403);
+  });
+
   test('a promoted device reads safe profiles without gaining management access', async () => {
     const recovery: CredentialRecoveryGroupProjection = {
       profiles: [{ ref: 'http-login-read-smoke', label: 'Smoke profile' }],
@@ -1410,6 +1522,23 @@ describe('delegated engine sign-in HTTP admission', () => {
     );
     expect(before.status).toBe(403);
     expect(profileReads).not.toHaveBeenCalled();
+    // Without engine:login the default account's login is refused at the
+    // authority layer, before any manager is reached.
+    for (const method of ['GET', 'POST', 'DELETE']) {
+      const refused = await harness.request(
+        '/api/connections/agent/codex/account-login',
+        {
+          method,
+          headers: {
+            Authorization: `Bearer ${credential}`,
+            'Content-Type': 'application/json',
+          },
+          ...(method === 'POST' ? { body: '{}' } : {}),
+        },
+        '203.0.113.42',
+      );
+      expect(refused.status, `default account login ${method}`).toBe(403);
+    }
     const scopeChange = await harness.request(
       `/api/pairing/devices/${device.id}/scope`,
       harness.json(
@@ -1484,11 +1613,20 @@ describe('delegated engine sign-in HTTP admission', () => {
           Authorization: `Bearer ${credential}`,
           'Content-Type': 'application/json',
         },
-        body: '{}',
+        body: JSON.stringify({
+          attemptId: 'attempt-admission-1',
+          namespace: SHOWN_NAMESPACE,
+        }),
       },
       '203.0.113.42',
     );
-    expect(globalLogin.status).toBe(400);
+    // With engine:login the default account is admitted like a saved one. The
+    // manager here is closed, so the answer is its refusal (409), not a scope
+    // failure (403): this proves admission, not a provider login.
+    expect(globalLogin.status).toBe(409);
+    expect(await globalLogin.json()).toMatchObject({
+      data: { outcome: 'closed' },
+    });
     const missingAccount = await harness.request(
       '/api/connections/agent/codex/account-usage?profileRef=unregistered',
       cookieInit(harness.operatorCredential, 'GET'),
@@ -1704,7 +1842,10 @@ describe('#3557 Station groups at the HTTP boundary', () => {
         body: JSON.stringify({ group: 'admin' }),
       },
     );
-    expect(change.status).toBe(401);
+    expect(change.status).toBe(403);
+    expect(await change.json()).toMatchObject({
+      error: { code: 'operator_credential_required' },
+    });
     expect(harness.security.groupOf(casey.principalId)).toBe('member');
   });
 
@@ -1985,16 +2126,16 @@ describe('#3557 personal access tokens at the HTTP boundary', () => {
       '127.0.0.1',
     );
     const desktop = (await mint.json()) as { credential: string };
-    expect(
-      (
-        await harness.request(
-          path,
-          bearer(desktop.credential, {
-            name: 'x',
-            scope: 'orchestration:read',
-          }),
-        )
-      ).status,
-    ).toBe(401);
+    const refused = await harness.request(
+      path,
+      bearer(desktop.credential, {
+        name: 'x',
+        scope: 'orchestration:read',
+      }),
+    );
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error: { code: 'operator_credential_required' },
+    });
   });
 });

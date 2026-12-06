@@ -18,6 +18,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const refetchPlugins = vi.fn();
+const refetchUpdateCheck = vi.fn();
 const reloadRejectedPlugin = vi.fn();
 
 vi.mock('../contexts/NavigationContext', () => {
@@ -43,6 +44,7 @@ vi.mock('../views/plugin-management/WorkspaceHomeRoleSection', () => ({
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
   useIsMobile: () => false,
+  useStackedListDetail: () => false,
   MOBILE_MEDIA_QUERY: '(max-width: 768px)',
 }));
 
@@ -128,6 +130,12 @@ function baseViewModel(overrides: Record<string, unknown> = {}) {
     toggleProvider: vi.fn(),
     updateMutation: { isPending: false, variables: undefined },
     updatePlugin: vi.fn(),
+    updateCheck: {
+      data: undefined,
+      isFetching: false,
+      isError: false,
+      refetch: refetchUpdateCheck,
+    },
     updates: [],
     ...overrides,
   };
@@ -147,20 +155,62 @@ describe('PluginManagementView error wiring (Review H1)', () => {
     viewModel = baseViewModel();
   });
 
+  test('update refusal offers retry and differs from a completed empty scan', () => {
+    viewModel = baseViewModel({
+      updateCheck: { isError: true, refetch: refetchUpdateCheck },
+    });
+    const { rerender } = render(<PluginManagementView />);
+    expect(screen.getByText('Plugin update check unavailable.')).toBeTruthy();
+    expect(screen.queryByText('No plugin updates found.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry update check' }));
+    expect(refetchUpdateCheck).toHaveBeenCalledOnce();
+
+    viewModel = baseViewModel({
+      updateCheck: { data: { status: 'complete', updates: [] } },
+    });
+    rerender(<PluginManagementView />);
+    expect(screen.getByText('No plugin updates found.')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Retry update check' }),
+    ).toBeNull();
+  });
+
+  test('a partial check keeps the discovered update visible', () => {
+    const update = {
+      name: 'known',
+      currentVersion: '1.0',
+      latestVersion: '2.0',
+      source: 'registry',
+    };
+    viewModel = baseViewModel({
+      updateCheck: {
+        data: { status: 'partial', updates: [update] },
+        refetch: refetchUpdateCheck,
+      },
+      updates: [update],
+    });
+    render(<PluginManagementView />);
+    expect(
+      screen.getByText('Some plugin update sources could not be checked.'),
+    ).toBeTruthy();
+    expect(screen.getByText('1 update available')).toBeTruthy();
+    expect(screen.queryByText('No plugin updates found.')).toBeNull();
+  });
+
   test('an errored pluginsError renders the shell error state, not "No plugins installed yet"', () => {
     viewModel = baseViewModel({
       pluginsError: new Error('plugins read failed'),
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText('Unable to load plugins')).toBeTruthy();
-    expect(screen.getByText('plugins read failed')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('No plugins installed yet')).toBeNull();
   });
 
   test('a settled-empty read (no error) still renders "No plugins installed yet", with no error state', () => {
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.getByText('No plugins installed yet')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -174,11 +224,11 @@ describe('PluginManagementView error wiring (Review H1)', () => {
         label: 'Register system providers',
       },
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(
       screen.getByText(
-        /drain running module work and retire registered providers/,
+        /Running work finishes and registered providers are removed/,
       ),
     ).toBeTruthy();
     expect(screen.getByText(/still winding down/)).toBeTruthy();
@@ -194,7 +244,7 @@ describe('PluginManagementView error wiring (Review H1)', () => {
         action: { label: 'Retry cleanup', invoke },
       },
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry cleanup' }));
     expect(invoke).toHaveBeenCalledOnce();
@@ -213,7 +263,7 @@ describe('the double-empty rule (station#4463 slice 2)', () => {
   // rendered anyway when the list was genuinely empty — beside the list
   // pane's own "No plugins installed yet".
   test('no plugins installed renders one empty message, not "Nothing selected" too', () => {
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.getByText('No plugins installed yet')).toBeTruthy();
     expect(screen.queryByText('Nothing selected')).toBeNull();
@@ -224,7 +274,7 @@ describe('the double-empty rule (station#4463 slice 2)', () => {
       items: [{ id: 'a', name: 'Alpha' }],
       filtered: [{ name: 'alpha' }],
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.queryByText('No plugins installed yet')).toBeNull();
     expect(screen.getByText('Nothing selected')).toBeTruthy();
@@ -242,7 +292,7 @@ describe('the double-empty rule (station#4463 slice 2)', () => {
       filtered: [],
       search: 'zzz-does-not-match',
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.queryByText('No plugins installed yet')).toBeNull();
     expect(
@@ -283,7 +333,7 @@ describe('rejected installed plugins', () => {
       selected: rejected,
     });
 
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.getByText('Rejected', { exact: true })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain(
@@ -334,7 +384,7 @@ describe('rejected installed plugins', () => {
       },
     });
 
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(
       screen.getByText(
@@ -378,7 +428,7 @@ describe('what an installed plugin adds (#1536 G2)', () => {
       addPluginLayout,
       ...overrides,
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
     return addPluginLayout;
   }
 
@@ -455,7 +505,7 @@ describe('what an installed plugin adds (#1536 G2)', () => {
       projects: [{ slug: 'demo', name: 'Demo' }],
     });
 
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.queryByText('What it adds')).toBeNull();
   });
@@ -477,7 +527,7 @@ describe('what an installed plugin adds (#1536 G2)', () => {
       projects: [{ slug: 'demo', name: 'Demo' }],
     });
 
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     expect(screen.getByText('First Steps')).toBeTruthy();
     expect(screen.queryByText('Getting Started')).toBeNull();
@@ -510,7 +560,7 @@ describe('#2323 S4 Reinstall from source on the plugin detail', () => {
       selectedLocalSource,
       reinstallFromSource,
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
     return reinstallFromSource;
   }
 
@@ -579,7 +629,7 @@ describe('held permissions on the plugin detail (archive#3815)', () => {
       selectedPlugin: 'dock',
       selected: plugin,
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
 
     const tiers = [
       ...document.querySelectorAll(
@@ -621,9 +671,9 @@ describe('registry verification on the plugin detail (#1521)', () => {
       selectedPlugin: 'signed-tools',
       selected: plugin,
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
     const region = screen.getByRole('region', {
-      name: 'Registry verification',
+      name: 'Source verification',
     });
     expect(region.textContent).toContain(`Fingerprint ${digest('e')}`);
     expect(region.textContent).toContain(digest('f'));
@@ -644,9 +694,57 @@ describe('registry verification on the plugin detail (#1521)', () => {
       selectedPlugin: 'local-tools',
       selected: plugin,
     });
-    render(<PluginManagementView onNavigate={vi.fn()} />);
+    render(<PluginManagementView />);
     expect(
-      screen.getByRole('region', { name: 'Registry verification' }).textContent,
-    ).toContain('No verified registry claim.');
+      screen.getByRole('region', { name: 'Source verification' }).textContent,
+    ).toContain('No verified source claim.');
+  });
+});
+
+describe('a plugin installed but not active', () => {
+  test('its row says Needs recovery in the plugin list', async () => {
+    const { buildPluginListItems } = await import(
+      '../views/plugin-management/view-utils'
+    );
+    const inactive = {
+      name: 'slow-activation',
+      displayName: 'Slow Activation',
+      version: '1.0.0',
+      installationReadiness: { state: 'pending', recovery: 'review' },
+    };
+    viewModel = baseViewModel({
+      plugins: [inactive],
+      filtered: [inactive],
+      // The real projection the view model uses, so the label is guarded.
+      items: buildPluginListItems([inactive as never]),
+    });
+    render(<PluginManagementView />);
+
+    expect(
+      screen.getByText((text) => text.startsWith('Needs recovery · v1.0.0')),
+    ).toBeTruthy();
+  });
+  test('its row says Activating while the server is still activating it, not Needs recovery', async () => {
+    const { buildPluginListItems } = await import(
+      '../views/plugin-management/view-utils'
+    );
+    const activating = {
+      name: 'slow-activation',
+      displayName: 'Slow Activation',
+      version: '1.0.0',
+      installationReadiness: { state: 'pending', recovery: 'review' },
+      activationInFlight: true,
+    };
+    viewModel = baseViewModel({
+      plugins: [activating],
+      filtered: [activating],
+      items: buildPluginListItems([activating as never]),
+    });
+    render(<PluginManagementView />);
+
+    expect(
+      screen.getByText((text) => text.startsWith('Activating… · v1.0.0')),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Needs recovery/)).toBeNull();
   });
 });

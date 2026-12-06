@@ -1,0 +1,7 @@
+{
+  "revision": "c25485826cc40d04d04be5fb65e71d8a034e8f1b",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The per-home lock treats a lock naming this process and an owner it does not hold as a dead run's, tolerates a failed lock removal and retries a rename that is briefly refused; the daily state file's absence is checked directly. No file, field or retention rule changed; the page's claims were read against the final file.","inputs":["src-server/services/telemetry-local-state.ts"]}
+  ]
+}

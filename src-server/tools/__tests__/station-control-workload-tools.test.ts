@@ -51,10 +51,12 @@ function asCaller<T>(token: string | undefined, run: () => Promise<T>) {
 describe('workload_status', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     __workloadTestHooks.reset();
   });
 
   test("reads the calling session's own scope from its cgroup files", async () => {
+    vi.stubEnv('STATION_WORKLOAD_TOTAL_MEMORY_MIB', '4000');
     const home = makeTempDir('workload-tool-');
     const cgroupRoot = join(home, 'cgroup');
     const groups = new Map<string, string>();
@@ -113,6 +115,9 @@ describe('workload_status', () => {
         success: true,
         data: {
           enforcement: { state: 'ready' },
+          slice: {
+            memoryMaxBytes: 4000 * 1024 ** 2,
+          },
           scope: {
             state: 'measured',
             unit,

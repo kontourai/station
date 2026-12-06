@@ -118,6 +118,7 @@ import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query';
 import {
   type AsyncStorage,
@@ -137,8 +138,10 @@ import {
   notifyPluginCommandEffectAuthoritySwitch,
   notifyPluginCommandEffectCookieAuthEligibility,
 } from '../components/plugin-command-effect-switch-signal';
-import { StartupScreen } from '../components/StartupScreen';
+import { StationConnectingScreen } from '../components/StationConnectingScreen';
+import { retireStationConnectionRegistries } from '../connections/station-connection-registry';
 import { SessionReadModelProvider } from '../hooks/orchestration/SessionReadModelProvider';
+import { clearTranscriptWindowCache } from '../hooks/orchestration/transcriptWindowCache';
 import {
   useConnectionSwitchScope,
   useInvalidateCachesOnConnectionSwitch,
@@ -254,6 +257,7 @@ export function createAuthorityClient(): QueryClient {
  * alongside a provider unmount. See the module audit above.
  */
 function retireAuthorityClient(queryClient: QueryClient): void {
+  retireStationConnectionRegistries(queryClient);
   void queryClient.cancelQueries();
 }
 
@@ -378,6 +382,19 @@ export function AuthorityQueryProvider({
   const reobserve = useCallback(() => {
     void refetchObservation();
   }, [refetchObservation]);
+  // A first read still in flight has no data, and React Query's `refetch`
+  // joins such a fetch rather than restarting it. "Try again" therefore
+  // RESETS the query: that aborts the stuck read and refetches from an empty
+  // state. `cancelQueries` would revert to the pre-fetch state instead, which
+  // for a re-read of a previously verified key is a settled success, and
+  // would verify a non-live observation for a render.
+  const observationClient = useQueryClient();
+  const observationKeyText = JSON.stringify(observationKey);
+  const restartObservation = useCallback(() => {
+    const queryKey: unknown[] | null = JSON.parse(observationKeyText);
+    if (!queryKey) return;
+    void observationClient.resetQueries({ queryKey, exact: true });
+  }, [observationClient, observationKeyText]);
 
   // A cached success from a previous activation must never verify the
   // current one: while the current key's fetch is in flight React Query
@@ -407,6 +424,7 @@ export function AuthorityQueryProvider({
       previousReadingScope.current !== readingScope
     ) {
       void clearOfflineReading().catch(() => {});
+      clearTranscriptWindowCache();
     }
     previousReadingScope.current = readingScope;
   }, [readingScope]);
@@ -431,9 +449,9 @@ export function AuthorityQueryProvider({
     if (!verifiedNamespace) {
       const previous = activeRef.current;
       if (previous) {
+        retireAuthorityClient(previous.queryClient);
         activeRef.current = null;
         setActive(null);
-        retireAuthorityClient(previous.queryClient);
       }
       return;
     }
@@ -444,7 +462,9 @@ export function AuthorityQueryProvider({
       lastVerifiedNamespaceRef.current !== undefined &&
       lastVerifiedNamespaceRef.current !== verifiedNamespace
     ) {
-      activeChatsStore.clearConversationActivity();
+      activeChatsStore.clearAllConversationActivity();
+      // Recently read transcript windows belong to the previous authority.
+      clearTranscriptWindowCache();
       // #1418/#1419: a different Station's ledger is not this document's to
       // settle. Flush what the old identity owes, then mint a fresh one.
       notifyPluginCommandEffectAuthoritySwitch();
@@ -461,9 +481,9 @@ export function AuthorityQueryProvider({
       namespace: verifiedNamespace,
       queryClient: createAuthorityClient(),
     };
+    if (previous) retireAuthorityClient(previous.queryClient);
     activeRef.current = next;
     setActive(next);
-    if (previous) retireAuthorityClient(previous.queryClient);
   }, [verifiedNamespace, apiBase]);
 
   // Read-only work may overlap identity verification; only the verified-client
@@ -679,7 +699,14 @@ export function AuthorityQueryProvider({
     // Let the native aggregate seed before boot-critical hooks mount; otherwise
     // it would compete with the individual requests it is meant to replace.
     if (profile.isTauri && nativeBootFinished !== active.queryClient) {
-      return <StartupScreen message="Loading Station" />;
+      // The Station already answered; only its data is still loading.
+      return (
+        <StationConnectingScreen
+          key={`${observationKeyText}:loading`}
+          step="Loading Station data"
+          answered
+        />
+      );
     }
     return (
       <AuthorityPersistenceContext.Provider
@@ -695,7 +722,7 @@ export function AuthorityQueryProvider({
           persistOptions={persistOptions}
         >
           <AuthoritySwitchInvalidator />
-          <OfflineSessionIndex />
+          <OfflineSessionIndex requestScope={requestScope ?? undefined} />
           <ClientBootstrapContext.Provider
             value={
               bootCapability !== null &&
@@ -742,7 +769,13 @@ export function AuthorityQueryProvider({
     <AuthorityPersistenceContext.Provider
       value={{ status: 'unavailable', namespace: null, observation: null }}
     >
-      <StartupScreen message="Checking Station access" />
+      <StationConnectingScreen
+        // Keyed on the observation's identity: a credential change starts a
+        // new read, so it starts a new wait too.
+        key={`${observationKeyText}:checking`}
+        step="Checking Station access"
+        onRetry={restartObservation}
+      />
     </AuthorityPersistenceContext.Provider>
   );
 }

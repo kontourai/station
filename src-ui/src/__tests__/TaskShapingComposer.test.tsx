@@ -7,9 +7,14 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { TaskShapingHost } from '../components/chat/TaskShapingComposer';
+import { TaskShapingHost } from '../components/chat/DeferredTaskShapingHost';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
+import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
-import { useLaunchChat } from '../hooks/useActiveChatSessionLifecycle';
+import {
+  useLaunchChat,
+  type useOpenConversation,
+} from '../hooks/useActiveChatSessionLifecycle';
 import {
   requestTaskShaping,
   TASK_SHAPING_INSTRUCTION,
@@ -21,6 +26,14 @@ const host = vi.hoisted(() => ({
   send: vi.fn(),
   update: vi.fn(),
   navigate: vi.fn(),
+  open: vi.fn(),
+  remove: vi.fn(),
+  captureDraft: vi.fn(() => ({ isCurrent: (): boolean => true })),
+  authority: {
+    apiBase: 'http://station.test',
+    authorityKey: 'station',
+    isCurrent: (): boolean => true,
+  },
   chats: {} as Record<string, unknown>,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
@@ -37,7 +50,8 @@ vi.mock('../contexts/ProjectsContext', () => ({
   }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useApiBase: () => ({ apiBase: host.authority.apiBase }),
+  useHostRequestAuthorityScope: () => host.authority,
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({
@@ -53,10 +67,15 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
   useActiveChatActions: () => ({
     updateChat: host.update,
     initChat: host.init,
+    removeChat: host.remove,
   }),
 }));
 vi.mock('../contexts/active-chats-store', () => ({
-  activeChatsStore: { getSnapshot: () => host.chats, updateChat: host.update },
+  activeChatsStore: {
+    getSnapshot: () => host.chats,
+    updateChat: host.update,
+    captureComposerDraft: host.captureDraft,
+  },
 }));
 vi.mock('../hooks/useActiveChatSessionMessaging', () => ({
   useSendMessage: () => host.send,
@@ -64,7 +83,7 @@ vi.mock('../hooks/useActiveChatSessionMessaging', () => ({
 vi.mock('../hooks/useActiveChatSessions', () => ({
   useLaunchChat: () => host.launch,
   useSendMessage: () => host.send,
-  useOpenConversation: () => vi.fn(),
+  useOpenConversation: () => host.open,
 }));
 vi.mock('../components/agent-selection-policy', () => ({
   selectChatReadyAgents: ({ agents }: { agents: unknown[] }) => agents,
@@ -80,6 +99,15 @@ beforeEach(() => {
   host.send.mockReset();
   host.navigate.mockReset();
   host.update.mockReset();
+  host.open.mockReset();
+  host.remove.mockReset();
+  host.captureDraft.mockReset();
+  host.captureDraft.mockReturnValue({ isCurrent: () => true });
+  host.authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'station',
+    isCurrent: () => true,
+  };
   host.chats = {};
 });
 
@@ -103,7 +131,7 @@ test.each(['alpha', undefined])(
   },
 );
 
-test('Turn into Task shapes the same conversation and preserves an unsent draft', async () => {
+test('Turn into Task requests a composer-preserving send in the same conversation', async () => {
   host.chats = {
     'chat-key': {
       agentSlug: 'station',
@@ -113,13 +141,7 @@ test('Turn into Task shapes the same conversation and preserves an unsent draft'
       attachments: [],
     },
   };
-  host.send.mockImplementation(async () => {
-    host.chats['chat-key'] = {
-      ...(host.chats['chat-key'] as object),
-      input: '',
-    };
-    return true;
-  });
+  host.send.mockResolvedValue(true);
   render(<TaskShapingHost />);
   act(() =>
     requestTaskShaping({
@@ -140,12 +162,200 @@ test('Turn into Task shapes the same conversation and preserves an unsent draft'
     expect.stringContaining(
       'Focus on this excerpt from the conversation:\n> Installer progress matters.',
     ),
+    undefined,
+    { preserveComposer: true, queueOnBusy: true },
   );
   expect(host.launch).not.toHaveBeenCalled();
-  expect(host.update).toHaveBeenCalledWith('chat-key', {
-    input: 'Unsent thought',
-    attachments: [],
+  expect(host.chats['chat-key']).toMatchObject({ input: 'Unsent thought' });
+});
+
+test.each(['Station', 'account', 'activation'])(
+  'a %s change during deferred loading cannot retarget the Task action',
+  async (change) => {
+    let originalCurrent = true;
+    host.authority.isCurrent = () => originalCurrent;
+    host.chats = {
+      source: { agentSlug: 'station', currentSessionId: 'same-id' },
+    };
+    const view = render(<TaskShapingHost />);
+    act(() => {
+      requestTaskShaping({ source: { sessionId: 'same-id' } });
+      originalCurrent = false;
+      host.authority = {
+        apiBase:
+          change === 'Station' ? 'http://other.test' : 'http://station.test',
+        authorityKey: change === 'activation' ? 'station' : 'replacement',
+        isCurrent: () => true,
+      };
+      view.rerender(<TaskShapingHost />);
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(host.open).not.toHaveBeenCalled();
+    expect(host.send).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    expect(host.update).not.toHaveBeenCalled();
+  },
+);
+
+test('navigation away and back during loading cancels promotion without stealing focus', async () => {
+  host.chats = {
+    source: { agentSlug: 'station', currentSessionId: 'same-id' },
+  };
+  const origin = navigationStore.captureLocation();
+  render(<TaskShapingHost />);
+  act(() => {
+    requestTaskShaping({ source: { sessionId: 'same-id' } });
+    navigationStore.navigate('/customize');
+    navigationStore.navigate(origin.pathname + origin.search);
   });
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  expect(host.send).not.toHaveBeenCalled();
+  expect(host.navigate).not.toHaveBeenCalled();
+  expect(host.update).not.toHaveBeenCalled();
+});
+
+test('burst requests during loading and sending produce one shaping turn', async () => {
+  let finish: (() => void) | undefined;
+  host.chats = {
+    source: { agentSlug: 'station', currentSessionId: 'same-id' },
+  };
+  host.send.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  render(<TaskShapingHost />);
+  act(() => {
+    requestTaskShaping({ source: { sessionId: 'same-id' } });
+    requestTaskShaping({ source: { sessionId: 'same-id' } });
+  });
+  await waitFor(() => expect(host.send).toHaveBeenCalledOnce());
+  act(() => requestTaskShaping({ source: { sessionId: 'same-id' } }));
+  await act(async () => {
+    finish?.();
+  });
+  expect(host.send).toHaveBeenCalledOnce();
+});
+
+test.each(['navigate', 'unmount', 'Station'])(
+  'an opening source conversation cannot promote after %s',
+  async (change) => {
+    let finish: ((key: string) => void) | undefined;
+    let originalCurrent = true;
+    host.authority.isCurrent = () => originalCurrent;
+    host.open.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const view = render(<TaskShapingHost />);
+    act(() =>
+      requestTaskShaping({
+        source: {
+          sessionId: 'missing',
+          conversationId: 'conversation',
+          agentSlug: 'station',
+        },
+      }),
+    );
+    await waitFor(() => expect(host.open).toHaveBeenCalledOnce());
+    act(() => {
+      if (change === 'navigate') navigationStore.navigate('/agents');
+      else if (change === 'unmount') view.unmount();
+      else {
+        originalCurrent = false;
+        host.authority = {
+          ...host.authority,
+          authorityKey: 'replacement',
+          isCurrent: () => true,
+        };
+        view.rerender(<TaskShapingHost />);
+      }
+    });
+    host.chats = {
+      late: { agentSlug: 'station', conversationId: 'conversation' },
+    };
+    await act(async () => {
+      finish?.('late');
+    });
+    expect(host.send).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    expect(host.update).not.toHaveBeenCalled();
+  },
+);
+
+test('a canceled opening cannot delete a chat or draft adopted while history loads', async () => {
+  let finish: ((key: string) => void) | undefined;
+  host.open.mockImplementation(
+    (...parameters: Parameters<ReturnType<typeof useOpenConversation>>) => {
+      host.chats = {
+        created: { agentSlug: 'station', conversationId: 'conversation' },
+      };
+      parameters[8]?.initialized('created');
+      return new Promise<string>((resolve) => {
+        finish = resolve;
+      });
+    },
+  );
+  render(<TaskShapingHost />);
+  act(() =>
+    requestTaskShaping({
+      source: {
+        sessionId: 'missing',
+        conversationId: 'conversation',
+        agentSlug: 'station',
+      },
+    }),
+  );
+  await waitFor(() => expect(host.open).toHaveBeenCalledOnce());
+  act(() => {
+    navigationStore.setActiveChat('created');
+    host.captureDraft.mockReturnValue({ isCurrent: () => false });
+    host.chats = {
+      created: {
+        agentSlug: 'station',
+        conversationId: 'conversation',
+        input: 'My adopted draft',
+      },
+    };
+    navigationStore.navigate('/settings');
+  });
+  await act(async () => {
+    finish?.('created');
+  });
+  expect(host.remove).not.toHaveBeenCalled();
+  expect(host.send).not.toHaveBeenCalled();
+  expect(host.chats.created).toMatchObject({ input: 'My adopted draft' });
+});
+
+test('a host Task action ignores a paired chat with colliding execution ids', async () => {
+  host.chats = {
+    paired: {
+      stationBinding: conversationConnection('relay').binding,
+      agentSlug: 'station',
+      currentSessionId: 'same-execution',
+      conversationId: 'same-conversation',
+    },
+    local: {
+      agentSlug: 'station',
+      currentSessionId: 'same-execution',
+      conversationId: 'same-conversation',
+      input: '',
+      attachments: [],
+    },
+  };
+  host.send.mockResolvedValue(true);
+  render(<TaskShapingHost />);
+  act(() => requestTaskShaping({ source: { sessionId: 'same-execution' } }));
+  await waitFor(() => expect(host.send).toHaveBeenCalledOnce());
+  expect(host.send.mock.calls[0]?.[0]).toBe('local');
+  expect(host.update).not.toHaveBeenCalledWith('paired', expect.anything());
 });
 
 test('the chat launch owner sends shaping instructions as model context while retaining only the person’s idea as the visible prompt', async () => {

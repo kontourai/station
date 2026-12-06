@@ -1,0 +1,7 @@
+{
+  "revision": "5b3825f4a705143e00e2079e10642e7760f02753",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked for AVD listing, emulator, device list and Start claims: matches concern terminal emulators, pairing device lists or SDK query errors, all unchanged. The change makes the local device host also list AVDs with emulator -list-avds, so one that has never fully booted appears as a stopped device Start can boot.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

@@ -1,5 +1,219 @@
 # @kontourai/station-shared
 
+## 0.15.0
+
+### Minor Changes
+
+- c4272d5: A reply the engine stopped at its output limit no longer reads as finished. `OrchestrationSessionSummary.lastTurnCutOff` (`'max-tokens'`) is set while the Session's latest turn completed with `finishReason: 'max-tokens'` and no turn is open after it; `sessionLadderWord` then answers the new `SESSION_STATUS_WORDS.cutOff` ("Cut off") instead of "Done". The runtime-event projection marks that turn's last row with `metadata.turnCutOff`. Claude Code (a `max_tokens` result), ACP agents, the Station agent (an SDK `length` finish), Ollama and Bedrock report an output-limit stop. Codex, Muse Code, OpenCode and Copilot never do: their adapters report only `stop`, `cancelled` or `other`, so their cut-off replies still read "Done". Absent on older hosts.
+- 64522c2: Add `isSafeSkillName` and `PROTOTYPE_AFFECTING_KEYS` to `@kontourai/station-shared/setup-import-bounds`, so the server and the Codex import dialog check a skill name by the same rule.
+- 91be223: A Session whose turn start may have reached its engine no longer refuses every later message until Station restarts when that engine is observed gone. Contracts add to `@kontourai/station-contracts/orchestration` the refusal codes a send gets while an earlier start blocks it, so clients can say what clears it instead of suggesting a retry: `TURN_START_HELD_CODE` (`turn_start_held`: the next send settles it once the engine is seen to end), `TURN_START_HELD_UNTIL_RESTART_CODE` (`turn_start_held_until_restart`: the engine cannot report ending, so it stays held until the turn ends or Station is restarted) `TURN_START_BUSY_CODE` (`turn_start_busy`: another start has not finished) and `CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE` (`conversation_predecessor_engine_live`: a continuation refused while the failed predecessor's engine process still runs). Shared adds to `@kontourai/station-shared/runtime-event-projection` `TURN_ENGINE_ENDED_MESSAGE` (the interrupted-turn banner when Station settles such a start at runtime), `TURN_ENGINE_ENDED_CONTINUE_PROMPT` and `turnInterruptedContinuePrompt(reason)` (Continue after that banner does not claim a restart), and `TURN_COMPLETED_AFTER_INTERRUPTION_CODE` (the `runtime.warning` shown when a turn recorded as interrupted completes after all).
+- c4272d5: A usage figure nobody reported reads "Not reported" instead of a dash (#5390): `UNREPORTED_MEASUREMENT_TEXT` is now `'Not reported'`, so `formatMeasuredTokens` and `formatMeasuredCostUsd` return it for `undefined`; a reported zero still formats as zero. `enginesReportingTokensSeparately` (in `usage-measurement`) returns the engines a conversation's token figures are listed by when more than one engine reported tokens, and `undefined` when the conversation has a single token total.
+
+  `unreportedMeasurementClasses` and `describeUnreportedMeasurements` now name missing token counts for a `station-memory` view too ("The model did not report token counts for this chat."); its cost and context stay undisclosed, since Station prices and estimates those itself.
+
+  `foldLineageUsageEvents` no longer carries the previous engine's context figure or model past an engine change: both come from the newest run that has one since the last engine change, so they are absent until the new engine reports them. The latest figures now come from the run that holds the newest Session, which matters only when a Session continues a run that is not the last one. The per-Session fold in `usage-fold` is unchanged.
+- 7c54e90: Add the Project brief, Project memory and Project usage, behind the `project-coordination` Feature Preview. Contracts add `@kontourai/station-contracts/project-session-context` (the brief and memory note shapes, their limits and parsers, and `composeProjectSessionContext`, the one composer of what a new Session in a Project starts from), `ProjectConfig` `goal`, `instructions`, `coordinatorEffort`, `taskModel`, `taskProviderId` and `taskEffort`, the `PROJECT_SESSION_CONTEXT_METADATA_KEY` and `PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY` reserved metadata keys, `projectBrief` and `projectMemory` context-injection blocks, a `project` usage grouping with `projectSlug` attribution, `projectUsageTotals`, and the `PROJECT_MEMORY_FULL_CODE` (`project_memory_full`) refusal, mapped in `PROVIDER_FAILURE_KINDS` to the non-retryable `conflict` kind. Shared's turn provenance fold reads the Project context a turn carried on every engine. The SDK adds Project memory clients (`listProjectMemory`, `getProjectMemoryNote`, `createProjectMemoryNote`, `updateProjectMemoryNote`, `deleteProjectMemoryNote`) and a `projectSlug` usage rollup filter.
+- d4233c3: Pull request agent feedback that needs a person shows in Needs you. Contracts add the `pull-request-feedback` attention item (`PullRequestFeedbackAttentionItem`), `cap` and `at` on a paused feedback status, and a `pull-request-feedback` client-origin sender so the delivered message is labelled as Station's. The SDK adds `turnOffPullRequestFeedback` and exports the new item type. Shared ranks the `pull-request-feedback` notification category as needing input.
+- 5aaabc0: Remove `streaming` and `ui.quickPrompts` from the Agent authoring type and schema. Remove those keys from new definitions. Existing files still open with their bytes intact, and the next save writes the current shape. Agent guidance import and export omit both fields. Layouts can continue passing `AgentQuickPrompt` to `onLaunchPrompt`.
+- 9b2ecff: A `model.rerouted` transcript marker part now carries `modelReroute` (`sessionId`, `turnId` when the engine named the turn, and `scope`), so a reader can tell which turn ran on another model than it asked for without parsing the marker text. A subagent's reroute carries none. The marker text is unchanged.
+- c4272d5: A conversation that changes engine keeps each engine's usage (#5389). Folding the whole lineage as one stream let an engine that reports a running total (Codex) replace what a per-turn engine (Claude Code) had counted.
+
+  `foldLineageUsageEvents` (new subpath `@kontourai/station-shared/usage-lineage-fold`) folds Sessions into runs (for Codex, Sessions on the same recorded native thread; for other engines, consecutive Sessions of the engine) and combines the runs per engine into `LineageUsageAggregate.engines` (`EngineUsageAggregate`). The per-Session fold in `usage-fold` is unchanged. The conversation stats response gains `engines` (`ConversationEngineUsage`, validated by `parseConversationStatsResponse`, which refuses an engine listed twice or more than `CONVERSATION_STATS_ENGINES_MAX` rows; `reportsEngineTokens` is the shared "reported tokens" predicate). When more than one engine reported tokens, the response's own token figures are absent rather than a sum across engines; turns, tool calls and costs (per unit) stay conversation-wide. A single-engine conversation gains its one `engines` row; its figures change only where a Codex successor ran on a new native thread, whose total now adds to the earlier thread's instead of replacing it.
+
+### Patch Changes
+
+- 9b2ecff: Approval choices share one layout. `approvalDecisionLayout` splits an approval's decision body into Allow once, Deny and the session grants the request offered, and `APPROVAL_SESSION_GRANTS_MENU_LABEL` ("Allow for this session") names the menu that holds those grants. The one-call option's label is now "Allow once".
+- ee46eed: `projectRuntimeEventsToMessages` stamps the interrupted-turn notice with its
+  event's time when the notice closes a turn that was still open (a turn that
+  ended in `runtime.error`). The notice had no `metadata.timestamp` in that case,
+  so readers that order rows by time placed it after every later turn.
+- 64522c2: A scaffolded plugin's README says to install it from Apps › Library → Install
+  plugin, where Station now manages installed plugins.
+- d70bfec: Use the packaged native process identity helper on Windows desktop to avoid cold PowerShell startup failures after updates. Desktop startup retries its own parent identity with a bounded budget while preserving short, fail-closed checks of foreign lock owners.
+- Updated dependencies [d8def70]
+- Updated dependencies [c4272d5]
+- Updated dependencies [c4272d5]
+- Updated dependencies [de1aed1]
+- Updated dependencies [6b587ac]
+- Updated dependencies [6b587ac]
+- Updated dependencies [e3340d8]
+- Updated dependencies [302129e]
+- Updated dependencies [2ad52ad]
+- Updated dependencies [c4272d5]
+- Updated dependencies [c14fef4]
+- Updated dependencies [e308051]
+- Updated dependencies [a80f89f]
+- Updated dependencies [64522c2]
+- Updated dependencies [48f7b36]
+- Updated dependencies [ec227ca]
+- Updated dependencies [9b2ecff]
+- Updated dependencies [9294965]
+- Updated dependencies [b7f8c61]
+- Updated dependencies [3475cd8]
+- Updated dependencies [91be223]
+- Updated dependencies [610296d]
+- Updated dependencies [64522c2]
+- Updated dependencies [613b900]
+- Updated dependencies [2d61598]
+- Updated dependencies [7c54e90]
+- Updated dependencies [097e7e0]
+- Updated dependencies [890bb71]
+- Updated dependencies [6b381fa]
+- Updated dependencies [0fa15f6]
+- Updated dependencies [d4233c3]
+- Updated dependencies [4001c1b]
+- Updated dependencies [f93562f]
+- Updated dependencies [7e3fdf4]
+- Updated dependencies [64522c2]
+- Updated dependencies [b5d5625]
+- Updated dependencies [781a688]
+- Updated dependencies [5aaabc0]
+- Updated dependencies [47a181c]
+- Updated dependencies [f8791cd]
+- Updated dependencies [9b2ecff]
+- Updated dependencies [1d0dbf5]
+- Updated dependencies [610296d]
+- Updated dependencies [ea9ce36]
+- Updated dependencies [a67e849]
+- Updated dependencies [b3f8383]
+- Updated dependencies [3ae3285]
+- Updated dependencies [1b5f643]
+- Updated dependencies [c4272d5]
+- Updated dependencies [3ae3285]
+- Updated dependencies [b9cc026]
+  - @kontourai/station-contracts@0.15.0
+
+## 0.14.0
+
+### Minor Changes
+
+- 3096837: Add the `chat-host-images` contract subpath and the `content.host-images` canonical runtime event: a settled turn's map from each host image path its reply named to the attachment Station stored, or to the reason it did not keep it. `projectRuntimeEventsToMessages` now carries that map on the turn's assistant rows as `metadata.hostImages`. Engines cannot emit the event (`ProviderRuntimeEvent` excludes it).
+- 027f81a: Add explicit local operator setup and revocation for selected external Station
+  Control clients, with independent bounded leases, server-recorded Session and
+  Project scope, header-only delegated custody, and private CLI configuration.
+  This does not add remote OAuth, browser-bound authority or engine takeover.
+
+  Keep text context across engine changes and fork starts, and refuse ordinary
+  continuation when its first context delivery fails or cannot be confirmed.
+  Allow saved forks to reopen before first send and to be deleted safely before
+  starting an engine.
+
+  Confirm a first native identity from its correlated engine completion when it
+  arrives after turn preparation, while refusing conflicting identities and
+  preventing later carrier rebinds from borrowing that completion.
+- 450bcf4: Remote MCP integrations can use an OAuth client the operator registered: `ToolDef.oauthClient` adds a pre-registered `clientId` with its declared authorization server `issuer` (required with any client ID, and optional otherwise to pin registration), a Client ID Metadata Document `clientMetadataUrl`, default `scopes`, and `clientSecretRef`, a secret binding id written only by the secret-binding routes. A new `mcp-integration-oauth-client` grant (`SecretBinding.oauthClientGrants`) authorizes a binding as one integration's client secret at the `issuer`, `resource` and integration `instanceId` it was bound for, and a server with no client registration reports the `client-id-required` authorization state. The SDK adds `bindOAuthClientSecret`/`unbindOAuthClientSecret`, their query hooks, and an optional per-sign-in `scopes` choice on `useStartIntegrationOAuthMutation` (an empty list requests the server's advertised scopes). The tool contract adds `toolServerOAuthResourceIdentity`, `assertToolOAuthClientWritable` and `withoutToolBindingReferences`; the shared credential store adds `compareAndUpsertMany`; the CLI import refuses, and export strips, OAuth client-secret references. `ToolAccountStatus.rememberedScopes` returns the caller's scope choice from their last completed sign-in. The tool contract adds `isToolClientMetadataDocumentUrl`, and `STATION_OAUTH_CLIENT_METADATA_URL` sets an optional deployment-wide metadata-document client ID. The shared MCP module adds an optional `authorizationFetch` transport option and exports `REQUIRES_AUTHORIZATION_FETCH`: a provider carrying that symbol is refused by `createMCPTransport` without `authorizationFetch`.
+- 5f88fb5: Add author-private knowledge root metadata and include it in root identity.
+  Project knowledge discovery excludes author-private roots.
+  Index providers may declare root-revision support; Station requires it for rebuilds and migrations coordinated with a revision-capable store.
+- b0fe18d: Terminals survive core server restarts and upgrades under the process supervisor: a shell keeps its process and every line of output across a handoff. Lifecycle journal events from a supervised core name the supervisor that owns the instance, so `station start --lifecycle-journal` (used by dogfood and the end-to-end suite) now runs under the supervisor too.
+- 1f9c869: Add scoped Companion installation, start/stop, retained-operation recovery and received-product-trends clients. Queries partition by captured Station authority, validate bounded responses and keep current runtime/storage observations separate from historical operation receipts. Mutations do not retry automatically.
+
+  Add additive preparation metadata, managed lifecycle DTOs and a bounded product-trends contract with a pure decoder. Product aggregates preserve retention, producer-clock time and unknown delivery coverage; they do not represent personal usage or billing. Engine and outcome dimensions must match the existing disclosure inventory.
+
+  These APIs require a compatible server. Installation and start admission still require an authenticated architecture-qualified artifact and explicit operator intent. This change does not issue that qualification, enable sending, acknowledge disclosure or grant personal source access.
+
+  Add the metadata-only `AnalyticsSourceEnrollmentIntent` DTO for preparing or cancelling a personal source enrollment proposal. Its destination-verification and export-authority flags remain false; it neither issues a credential nor enables synchronization.
+
+  Add public receiving-key candidate contracts for person/tenant-scoped analytics key slots. Candidates bind a source proposal and return signed public keys only; signature integrity is not remote-person authentication, source approval or an export grant. Source credential delivery and synchronization remain separate work.
+
+  Add `AnalyticsSourceApproval` for recorded source-user consent. Personal reviews use the existing distinct-origin consent channel with a requester-bound decision policy and exact source/key/policy revalidation. Recorded approval remains separate from source credential issuance and export activation.
+
+  Add encrypted source credential delivery and receiving-custody DTOs. Approved source policies produce idempotent recipient-bound ciphertext with hash-only source storage; receiving APIs return metadata and retain plaintext privately. These stages do not activate source export or verify source identity.
+
+  Add a receiving delivery-possession proof and a single scoped source export endpoint. Each read checks the current approved policy, Device/account standing, tenant, owner set and credential hash, with grant-bound continuations and queued-response revocation. The static proof grants no general API identity; receiving source verification and automatic synchronization remain separate work.
+
+  Add explicit same-policy source credential rotation with expected-revision checks, bounded operation replay custody and idempotent encrypted delivery recovery. Rotation invalidates previous export credentials, proofs, continuations and queued responses; receiving materialization refuses rollback. It does not extend or broaden source permission.
+
+  Add explicit receiving-source address confirmation through personal consent and a bounded HTTPS canonical-page reader. Core retains the narrow credential privately, checks source identity before sending it, validates pages through a shared pure contract decoder and rechecks source/receiving authority before queued release. Source rotation clears confirmation. This adds no durable index, background sync or installed/native qualification.
+
+  Journal private source deletion and owner/tenant scope changes transactionally with their EventStore mutations. Bound retained invalidations to 10,000 entries, refuse changed/missing evidence, and fence canonical continuations plus queued source/receiving pages against destructive changes. The source revision header is distinct from credential rotation; old opaque cursors require a fresh first page. Companion invalidation replay and restored-home generation fencing remain separate work.
+
+  Add grant-scoped retained invalidation replay with bounded fixed-head pages, exact owner/tenant selection, generation-bound cursors and explicit 410 responses for pruned checkpoints. Epoch changes, rotation, revocation and lost journal evidence refuse instead of advancing a replica blindly. Companion materialization remains separate work.
+
+  Add strict private usage commit/checkpoint/receipt contracts and isolated companion storage. An operator service provisions only an empty key hash; private capabilities alone bind/read data. Page, checkpoint and receipt commit atomically with stale-writer/incarnation checks and idempotent lost-reply recovery. Retained storage is not current source authority; Core sync, invalidation application, current Insights and deployment qualification remain separate work.
+
+  Add page-bounded Core private usage capture and operation-ID recovery. It derives a target/grant-specific private capability from owned analytics custody, rechecks source/person access before writes, and keeps keys and staged summaries out of API results. Temporary outbox bodies expire while content-free recovery intent remains. Historical capture status does not establish a live index; invalidation application and current Insights remain separate work.
+
+  Add private companion invalidation commit/checkpoint/receipt contracts and a schema-v2 migration. Withdraw older captured facts, preserve newer thread incarnations, advance replay and recovery evidence atomically, and reject late older writes across windows. Existing data upgrades without assuming deletion history was applied. Core replay orchestration and live indexed query qualification remain separate work.
+
+  Connect Core sync to bounded source invalidation replay before advancing fact pages. Persist private replay intent, recover lost replies by the original operation, and recheck person/source access at the final write. Return replay progress without exposing facts or credentials; retained gaps refuse reconciliation, and completed mutations restart the selected snapshot. Current Insights, restore fencing and deployment qualification remain separate work.
+
+  Add bounded selected-window private receipt indexing and a receiving-person query API. Reuse canonical sparse/cumulative receipt reconciliation, pin source/checkpoint/index continuations, refuse stale or revoked reads, and invalidate derived copies with retention/withdrawal. Preserve numeric event order and report retained-only coverage; grouped/saved Insights and installed/native qualification remain separate work.
+
+  Add resumable server-side grouped totals over normalized private receipts, preserving complete indexed material beyond the interactive 500-receipt cap. Keep comparison-window caches independent, bind filter/group continuations, withhold partial totals, and bound each aggregation step and retained cache. Reuse one shared row accumulator; correct mixed-currency/snapshot shortcuts and cost-only-first pricing status. Saved definitions, SDK/Insights UI and deployment qualification remain separate work.
+
+  Add principal-owned saved query definitions with restart persistence, revision checks, scoped export and content-erasing tombstones. Wire the scoped SDK and existing Profile/Insights surface to private source/date/group/measure/comparison controls, foreground sync, receipt/provenance details and guarded historical display. Known source refusal cannot be undone by an older response or later outage. Source onboarding controls, restore authority and installed/native/release qualification remain separate work.
+
+### Patch Changes
+
+- e66dc90: Keep independent-review polling alive until it settles and release its abort listener after each poll. Operating-state, task-graph, attention, work-item and task-memory requests now reject with `StationHttpError` (status and code) instead of a parse error when a reply is refused or is not JSON. `useNotifications().dismiss` rejects when the server refuses, `AutoSelectModal` resets its selection when the query changes, and the terminal view ends a scrollbar drag on cancel and no longer re-renders for unchanged frames. Station Shared adds a `base64url` encoder that the SDK and Connect now share.
+- 56b934a: Expose launch-bound workload exit observations so engines can report confirmed memory exhaustion after scope cleanup.
+- 59d043f: Recognize UTC date-based Nightly versions when comparing native clients with
+  portable servers and displaying the server's build date. Preserve legacy
+  day-counter version support.
+- fa98d8a: Forward connected OAuth MCP accounts to Claude Code and Codex through a loopback proxy with session-and-server-scoped credentials. Keep remote tokens in Station, coordinate refresh across clients, and surface sign-in refusals before launch and during tool use.
+- a4b0d97: Add `configureHttpKeepAlive` to `@kontourai/station-shared/http-upload`. The API listener and the CLI's serialized UI listener now hold an idle connection for 65 seconds instead of Node's default 5, so a client that polls reuses its connection instead of opening a new one, and a reverse proxy with a 60-second idle limit closes its upstream connection before Node does.
+- 2930dfa: Use Needs input for blocking forms across session status displays and share input-request classification, preserving plan decisions as approvals.
+- a4b0d97: Add `@kontourai/station-shared/visual-viewport`, one visual viewport subscription per window that reads the geometry once per frame for every subscriber. The SDK's `AutoSelectModal` and Connect's connection manager modal now read it too, so inside the Android shell they size to the visible height above the keyboard like the app's own dialogs.
+
+  Add `@kontourai/station-shared/strict-indexeddb`, the strict-durability single-store IndexedDB transaction that Connect's broker routing grant storage and the app's relay credential custody now share instead of each carrying a copy.
+- a4b0d97: Add `@kontourai/station-shared/ui-document-policy`: the content-hashed build asset pattern and the document Content-Security-Policy that the UI listener and the web service worker both apply, so offline caching and the offline shell policy follow the listener's rules.
+- Updated dependencies [a12f054]
+- Updated dependencies [4350458]
+- Updated dependencies [e59354d]
+- Updated dependencies [5490494]
+- Updated dependencies [f623932]
+- Updated dependencies [3096837]
+- Updated dependencies [812a228]
+- Updated dependencies [68e6f96]
+- Updated dependencies [027f81a]
+- Updated dependencies [8643534]
+- Updated dependencies [e057f3b]
+- Updated dependencies [e057f3b]
+- Updated dependencies [fa98d8a]
+- Updated dependencies [c3d34d4]
+- Updated dependencies [bb3c7f5]
+- Updated dependencies [c4108a6]
+- Updated dependencies [a5752ec]
+- Updated dependencies [c493a11]
+- Updated dependencies [cd46072]
+- Updated dependencies [450bcf4]
+- Updated dependencies [3d83c62]
+- Updated dependencies [804bf4e]
+- Updated dependencies [06d2a34]
+- Updated dependencies [17b366c]
+- Updated dependencies [5f88fb5]
+- Updated dependencies [d069a51]
+- Updated dependencies [5f88fb5]
+- Updated dependencies [8ba48bf]
+- Updated dependencies [2a1af2e]
+- Updated dependencies [a5752ec]
+- Updated dependencies [2930dfa]
+- Updated dependencies [b207cfe]
+- Updated dependencies [2a7b8d8]
+- Updated dependencies [0b06c72]
+- Updated dependencies [c102e03]
+- Updated dependencies [8bd27bb]
+- Updated dependencies [d2ec5ee]
+- Updated dependencies [6b4917e]
+- Updated dependencies [7c2bfae]
+- Updated dependencies [a729cf4]
+- Updated dependencies [2930dfa]
+- Updated dependencies [1f9c869]
+- Updated dependencies [2a7b8d8]
+- Updated dependencies [975abe2]
+- Updated dependencies [de27744]
+- Updated dependencies [2a7b8d8]
+- Updated dependencies [853bd6e]
+- Updated dependencies [3d41457]
+- Updated dependencies [2a7b8d8]
+- Updated dependencies [3826fd7]
+- Updated dependencies [74dc7e0]
+- Updated dependencies [850cb7f]
+- Updated dependencies [c01c023]
+- Updated dependencies [e057f3b]
+  - @kontourai/station-contracts@0.14.0
+
 ## 0.13.0
 
 ### Patch Changes

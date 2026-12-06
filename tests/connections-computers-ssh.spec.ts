@@ -273,7 +273,7 @@ test.describe('Add a computer — SSH branch', () => {
     await expect(chooser).toBeVisible();
     await expect(
       chooser.getByRole('button', {
-        name: /Control this Station from another device/,
+        name: /Connect a device/,
       }),
     ).toBeVisible();
     await expect(

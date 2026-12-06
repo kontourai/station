@@ -35,7 +35,10 @@ const CREATOR = { userId: 'human:local:operator' };
 
 function harness(startedConversation?: string) {
   const root = makeTempDir('station-automation-');
-  const outcomes: ScheduledConversationRunOutcome['kind'][] = [];
+  // `failed-silent` is a failed turn that recorded no reason.
+  const outcomes: Array<
+    ScheduledConversationRunOutcome['kind'] | 'failed-silent'
+  > = [];
   const runs: ScheduledConversationRunInput[] = [];
   const schedule = vi.fn().mockResolvedValue(undefined);
   const scheduler = new BuiltinScheduler({
@@ -47,6 +50,8 @@ function harness(startedConversation?: string) {
         if (startedConversation)
           input.onConversationStarted(startedConversation);
         const kind = outcomes.shift() ?? 'completed';
+        if (kind === 'failed-silent')
+          return { kind: 'failed', error: '', conversationId: 'chat-1' };
         return kind === 'completed'
           ? { kind, output: '{}', conversationId: 'chat-1' }
           : kind === 'failed'
@@ -118,7 +123,7 @@ describe('fatigue', () => {
     });
     await vi.waitFor(() => expect(fatigueBells()).toHaveLength(1));
     expect(fatigueBells()[0]![1]).toMatchObject({
-      title: 'Automation "digest" turned off',
+      title: 'Automation "digest" paused itself',
       metadata: { jobName: 'digest', link: '/automations?job=digest' },
     });
 
@@ -150,72 +155,82 @@ describe('lateness cutoff', () => {
   test('a targeted occurrence older than the cutoff is recorded missed, never run or announced', () => {
     const root = makeTempDir('station-automation-late-');
     const ledger = createSchedulerLedger({ directory: root });
-    const created = Date.parse('2026-10-20T00:00:00.000Z');
-    // Daily at 09:00 UTC; Station comes back at 20:00, eleven hours late.
-    const now = Date.parse('2026-10-27T20:00:00.000Z');
-    for (const [name, target] of [
-      ['targeted', TARGET],
-      ['legacy', undefined],
-    ] as const)
-      expect(
-        ledger.create({
-          name,
-          schedule: { kind: 'cron', expr: '0 9 * * *' },
-          prompt: 'Summarize',
-          enabled: true,
-          createdAt: new Date(created).toISOString(),
-          ...(target ? { target, createdBy: CREATOR } : {}),
-        }),
-      ).toEqual({ kind: 'created' });
+    try {
+      const created = Date.parse('2026-10-20T00:00:00.000Z');
+      // Daily at 09:00 UTC; Station comes back at 20:00, eleven hours late.
+      const now = Date.parse('2026-10-27T20:00:00.000Z');
+      for (const [name, target] of [
+        ['targeted', TARGET],
+        ['legacy', undefined],
+      ] as const)
+        expect(
+          ledger.create({
+            name,
+            schedule: { kind: 'cron', expr: '0 9 * * *' },
+            prompt: 'Summarize',
+            enabled: true,
+            createdAt: new Date(created).toISOString(),
+            ...(target ? { target, createdBy: CREATOR } : {}),
+          }),
+        ).toEqual({ kind: 'created' });
 
-    const claimed = ledger.claimDue(now);
-    if (claimed.kind !== 'available') throw new Error('expected a claim read');
-    // The legacy job keeps its run-latest-once behaviour; the targeted one
-    // does not run eleven hours late.
-    expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
-      'legacy',
-    ]);
-    const logs = ledger.logs('targeted');
-    if (logs.kind !== 'available') throw new Error('expected logs');
-    expect(logs.value).toEqual([
-      expect.objectContaining({
-        skipped: 'late',
-        success: false,
-        scheduledFor: '2026-10-27T09:00:00.000Z',
-      }),
-    ]);
-    const owed = ledger.owedFailureAnnouncements(now);
-    if (owed.kind !== 'available') throw new Error('expected owed read');
-    expect(owed.value.entries.map((entry) => entry.job)).not.toContain(
-      'targeted',
-    );
-    // The cursor moved past it: the same instant claims nothing more.
-    const again = ledger.claimDue(now);
-    if (again.kind !== 'available') throw new Error('expected a claim read');
-    expect(again.value.map((receipt) => receipt.job.name)).not.toContain(
-      'targeted',
-    );
+      const claimed = ledger.claimDue(now);
+      if (claimed.kind !== 'available')
+        throw new Error('expected a claim read');
+      // The legacy job keeps its run-latest-once behaviour; the targeted one
+      // does not run eleven hours late.
+      expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
+        'legacy',
+      ]);
+      const logs = ledger.logs('targeted');
+      if (logs.kind !== 'available') throw new Error('expected logs');
+      expect(logs.value).toEqual([
+        expect.objectContaining({
+          skipped: 'late',
+          success: false,
+          scheduledFor: '2026-10-27T09:00:00.000Z',
+        }),
+      ]);
+      const owed = ledger.owedFailureAnnouncements(now);
+      if (owed.kind !== 'available') throw new Error('expected owed read');
+      expect(owed.value.entries.map((entry) => entry.job)).not.toContain(
+        'targeted',
+      );
+      // The cursor moved past it: the same instant claims nothing more.
+      const again = ledger.claimDue(now);
+      if (again.kind !== 'available') throw new Error('expected a claim read');
+      expect(again.value.map((receipt) => receipt.job.name)).not.toContain(
+        'targeted',
+      );
+    } finally {
+      ledger.close();
+    }
   });
 
   test('an occurrence within the cutoff still runs', () => {
     const root = makeTempDir('station-automation-ontime-');
     const ledger = createSchedulerLedger({ directory: root });
-    expect(
-      ledger.create({
-        name: 'targeted',
-        schedule: { kind: 'cron', expr: '0 9 * * *' },
-        prompt: 'Summarize',
-        enabled: true,
-        createdAt: '2026-10-20T00:00:00.000Z',
-        target: TARGET,
-        createdBy: CREATOR,
-      }),
-    ).toEqual({ kind: 'created' });
-    const claimed = ledger.claimDue(Date.parse('2026-10-27T09:05:00.000Z'));
-    if (claimed.kind !== 'available') throw new Error('expected a claim read');
-    expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
-      'targeted',
-    ]);
+    try {
+      expect(
+        ledger.create({
+          name: 'targeted',
+          schedule: { kind: 'cron', expr: '0 9 * * *' },
+          prompt: 'Summarize',
+          enabled: true,
+          createdAt: '2026-10-20T00:00:00.000Z',
+          target: TARGET,
+          createdBy: CREATOR,
+        }),
+      ).toEqual({ kind: 'created' });
+      const claimed = ledger.claimDue(Date.parse('2026-10-27T09:05:00.000Z'));
+      if (claimed.kind !== 'available')
+        throw new Error('expected a claim read');
+      expect(claimed.value.map((receipt) => receipt.job.name)).toEqual([
+        'targeted',
+      ]);
+    } finally {
+      ledger.close();
+    }
   });
 });
 
@@ -521,6 +536,7 @@ describe('fix round: fatigue counts occurrences, survives crashes, resets on re-
     });
     await setup.addJob({
       name: 'digest',
+      displayName: 'Morning digest',
       schedule: { kind: 'every', everyMs: 86_400_000 },
       prompt: 'x',
       target: TARGET,
@@ -545,7 +561,8 @@ describe('fix round: fatigue counts occurrences, survives crashes, resets on re-
     restarted.start();
     await vi.waitFor(() => expect(bells.fatigueBells()).toHaveLength(1));
     expect(bells.fatigueBells()[0]![1]).toMatchObject({
-      title: 'Automation "digest" turned off',
+      // The person reads the display name; the link still keys on the slug.
+      title: 'Automation "Morning digest" paused itself',
       metadata: { jobName: 'digest', link: '/automations?job=digest' },
     });
     expect((await restarted.listJobs())[0]).toMatchObject({ enabled: false });
@@ -807,6 +824,7 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
     const run = runner.run({
       jobId: 'job-1',
       jobName: 'digest',
+      jobLabel: 'Morning digest',
       runId: 'run-1',
       prompt: 'Summarize',
       target: TARGET,
@@ -820,6 +838,61 @@ describe('fix round: the runner hands its permit back once the turn is queued', 
     terminal = { kind: 'completed' };
     await expect(run).resolves.toMatchObject({ kind: 'completed' });
     expect(handedOff).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a dedicated automation chat is named by the automation', () => {
+  const dedicatedStart = async () => {
+    const started: Array<{ title: string; message: string }> = [];
+    const runner = new ScheduledConversationRuns({
+      conversationExists: () => false,
+      submit: () => {
+        throw new Error('a first run is a start, not a queued message');
+      },
+      entry: () => undefined,
+      turnTerminal: () => ({ kind: 'completed' }),
+      startDedicated: async (input) => {
+        started.push({ title: input.title, message: input.message });
+        return {
+          conversationId: input.conversationId,
+          sessionId: input.conversationId,
+          turnId: 'turn-1',
+        };
+      },
+      isIndeterminateStart: () => false,
+      pollMs: 5,
+    });
+    await expect(
+      runner.run({
+        jobId: 'job-1',
+        jobName: 'weekly-repo-digest',
+        jobLabel: 'Weekly repo digest',
+        runId: 'run-1',
+        prompt: 'Summarize the week',
+        target: { kind: 'dedicated', agent: 'claude' },
+        createdBy: CREATOR,
+        lastSuccessAt: undefined,
+        reserveDedicatedConversation: () => 'chat-9',
+        onConversationStarted: vi.fn(),
+        onHandedOff: vi.fn(),
+        signal: new AbortController().signal,
+      }),
+    ).resolves.toMatchObject({ kind: 'completed' });
+    expect(started).toHaveLength(1);
+    return started[0]!;
+  };
+
+  test('the start carries the display name as the chat title', async () => {
+    expect((await dedicatedStart()).title).toBe('Weekly repo digest');
+  });
+
+  test('the message is a Station-framed run with no slug and no run state', async () => {
+    const start = await dedicatedStart();
+    expect(start.message).toContain(
+      '[Station] This is a run of the automation "Weekly repo digest". This message is from Station, not the person.',
+    );
+    expect(start.message).not.toContain('weekly-repo-digest');
+    expect(start.message).not.toMatch(/is running/);
   });
 });
 
@@ -875,5 +948,186 @@ describe('fatigue and retry settlement', () => {
     expect(applied.value).toEqual([]);
     if (jobs.kind !== 'available') throw new Error('jobs unavailable');
     expect(jobs.value[0]!.enabled).toBe(true);
+  });
+});
+
+describe('the reason an automation paused itself', () => {
+  const threshold = AUTOMATION_RUN_POLICY.fatigueFailureThreshold;
+
+  async function pausedDigest(
+    h: ReturnType<typeof harness>,
+    failures: ReadonlyArray<
+      'failed' | 'indeterminate' | 'failed-silent'
+    > = Array(threshold).fill('failed'),
+  ) {
+    await h.scheduler.addJob({
+      name: 'digest',
+      schedule: { kind: 'every', everyMs: 60 * 60_000 },
+      prompt: 'Summarize',
+      target: TARGET,
+      createdBy: CREATOR,
+    });
+    h.outcomes.push(...failures);
+    for (let run = 0; run < failures.length; run += 1)
+      await h.scheduler.runJob('digest');
+    await vi.waitFor(() => expect(h.fatigueBells()).toHaveLength(1));
+  }
+
+  test('five failed runs store the failure they shared, and turning it back on clears it', async () => {
+    const h = harness();
+    await pausedDigest(h);
+
+    expect(await h.job()).toMatchObject({
+      enabled: false,
+      pausedItself: {
+        failures: threshold,
+        reason: 'The run’s turn stopped.',
+      },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await h.scheduler.enableJob('digest');
+    const resumed = await h.job();
+    expect(resumed.enabled).toBe(true);
+    expect(resumed.pausedItself).toBeUndefined();
+  });
+
+  test('a pause after the resume stores its own reason, not the earlier one', async () => {
+    const h = harness();
+    await pausedDigest(h);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await h.scheduler.enableJob('digest');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    h.outcomes.push(...Array(threshold).fill('indeterminate'));
+    for (let run = 0; run < threshold; run += 1)
+      await h.scheduler.runJob('digest');
+    await vi.waitFor(() => expect(h.fatigueBells()).toHaveLength(2));
+
+    const paused = (await h.job()).pausedItself;
+    expect(paused).toMatchObject({ failures: threshold, reason: 'unknown' });
+  });
+
+  test('runs that failed for different reasons store no reason', async () => {
+    const h = harness();
+    await pausedDigest(h, [
+      'failed',
+      'failed',
+      'failed',
+      'failed',
+      'indeterminate',
+    ]);
+
+    const paused = (await h.job()).pausedItself;
+    expect(paused).toMatchObject({ failures: threshold });
+    expect(paused).not.toHaveProperty('reason');
+  });
+
+  test('five failures with differing reasons store that they differed, and a resume clears it', async () => {
+    const h = harness();
+    await pausedDigest(h, [
+      'failed',
+      'indeterminate',
+      'failed',
+      'indeterminate',
+      'failed',
+    ]);
+    expect((await h.job()).pausedItself).toMatchObject({
+      failures: threshold,
+      reasonsDiffered: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await h.scheduler.enableJob('digest');
+    expect((await h.job()).pausedItself).toBeUndefined();
+  });
+
+  test('runs that agree, or that recorded no reason, are stored as not differing', async () => {
+    const same = harness();
+    await pausedDigest(same);
+    expect((await same.job()).pausedItself).toMatchObject({
+      reason: 'The run’s turn stopped.',
+      reasonsDiffered: false,
+    });
+    // One of the five recorded nothing: nothing shows they differed.
+    const silent = harness();
+    await pausedDigest(silent, [
+      'failed',
+      'failed',
+      'failed-silent',
+      'failed',
+      'indeterminate',
+    ]);
+    const paused = (await silent.job()).pausedItself;
+    expect(paused).toMatchObject({
+      failures: threshold,
+      reasonsDiffered: false,
+    });
+    expect(paused).not.toHaveProperty('reason');
+  });
+
+  test('a ledger created before reasons were kept gains the column and keeps its pause', async () => {
+    const root = makeTempDir('station-automation-old-pause-');
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(`${root}/scheduler.sqlite`);
+    try {
+      db.exec(`CREATE TABLE scheduler_fatigue_announcements (
+        id TEXT PRIMARY KEY, job_id TEXT NOT NULL, job_name TEXT NOT NULL,
+        failures INTEGER NOT NULL, created_at TEXT NOT NULL,
+        delivered_at TEXT, lease_until_ms INTEGER, lease_token TEXT)`);
+      db.exec(`INSERT INTO scheduler_fatigue_announcements
+        (id, job_id, job_name, failures, created_at)
+        VALUES ('old', 'job-1', 'digest', 5, '2026-01-01T00:00:00.000Z')`);
+    } finally {
+      db.close();
+    }
+    const ledger = createSchedulerLedger({ directory: root });
+    try {
+      expect(ledger.owedFatigueAnnouncements()).toMatchObject({
+        kind: 'available',
+        value: [{ id: 'old', failures: 5 }],
+      });
+      // An old pause reads as unknown, never as "they agreed".
+      expect(ledger.listViews().kind).toBe('available');
+    } finally {
+      ledger.close();
+    }
+    const after = new DatabaseSync(`${root}/scheduler.sqlite`);
+    try {
+      const columns = (
+        after
+          .prepare('PRAGMA table_info(scheduler_fatigue_announcements)')
+          .all() as Array<{ name: string }>
+      ).map((column) => column.name);
+      expect(columns).toContain('reason');
+      expect(columns).toContain('reasons_differed');
+    } finally {
+      after.close();
+    }
+  });
+});
+
+describe('deleting an automation', () => {
+  test('removes the automation and keeps the runs it recorded, with the chat they ran in', async () => {
+    const { scheduler, runs } = harness('chat-started');
+    await scheduler.addJob({
+      name: 'digest',
+      schedule: { kind: 'every', everyMs: 60 * 60_000 },
+      prompt: 'Summarize',
+      target: { kind: 'dedicated', agent: 'helper' },
+      createdBy: CREATOR,
+    });
+    await scheduler.runJob('digest');
+    expect(runs).toHaveLength(1);
+
+    await scheduler.removeJob('digest');
+
+    expect(await scheduler.listJobs()).toHaveLength(0);
+    const kept = await scheduler.listRunLogs();
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      job: 'digest',
+      success: true,
+      runTarget: { kind: 'dedicated', conversationId: 'chat-started' },
+    });
   });
 });

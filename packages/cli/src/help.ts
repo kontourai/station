@@ -13,7 +13,10 @@
  * in-terminal short form.
  */
 
-import { AUTOMATION_OPERATOR_SURFACE } from '@kontourai/station-contracts/automation';
+import {
+  AUTOMATION_OPERATOR_OPERATIONS,
+  AUTOMATION_OPERATOR_SURFACE,
+} from '@kontourai/station-contracts/automation';
 import { REVIEW_EVIDENCE_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/review-evidence';
 import { SCHEDULER_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/scheduler';
 import { resolveStationRuntimeContext } from '@kontourai/station-shared/runtime-path-resolver';
@@ -21,6 +24,7 @@ import {
   bundledAvailabilityNote,
   isBundledDistribution,
 } from './distribution-info.js';
+import { ENVIRONMENT_ACCESS_ACTIONS } from './environment-access-actions.js';
 
 interface VerbSpec {
   /** One line in the top-level summary. */
@@ -97,7 +101,6 @@ const VERBS: Record<string, VerbSpec> = {
       `  --ui-port=<n>         UI port (resolved default: ${runtimeHelp.uiPort})`,
       '  --consent-port=<n>    Consent listener port (default: server port + 3)',
       '  --host=<address>      Bind server and UI to an IPv4/IPv6 address',
-      '  --features=<flags>    Comma-separated feature flags (e.g. strands-runtime)',
       '  --log[=<path>]        Redirect server output to a log file',
     ],
   },
@@ -119,7 +122,6 @@ const VERBS: Record<string, VerbSpec> = {
       '  --watch               Hot-reload mode (see `station start --watch`); loopback only',
       "  --clean               Wipe this dev instance's isolated home first",
       '  --force               Skip cleanup prompt / force restart',
-      '  --features=<flags>    Comma-separated feature flags',
       '  --dry-run             Print the resolved ports/home and exit',
       '',
       'Ports: server 39141-39640, ui 40141-40640 (deliberately uncommon:',
@@ -373,9 +375,12 @@ const VERBS: Record<string, VerbSpec> = {
   open: {
     group: 'Stations',
     summary: 'Open an authorized browser session for a running local Station',
-    usage: ['station open [--home=<directory>] [--instance=<name>] [--print]'],
+    usage: [
+      'station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]',
+    ],
     detail: [
       'Uses the selected local Station home and one-time browser authorization. Never starts or stops a backend.',
+      '--dev-ui-port signs in through an already running IPv4 loopback dev UI after validating its proxy target and exact allowed origin.',
       '--print prints the one-time sign-in link instead of launching a browser, for a browser this command cannot open (a simulator, another profile).',
       'Each link is single use, and a new one replaces any earlier unspent link, including the one `station start` printed.',
     ],
@@ -449,10 +454,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
       'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
-      'station environment access request --api-base=<url> [--station=<name>] [--device-name=<name>] [--timeout=<seconds>] [--force]',
-      'station environment access list [--api-base=<loopback-url>|--station=<name>]',
-      'station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]',
-      'station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]',
+      ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]',
@@ -521,13 +523,14 @@ const VERBS: Record<string, VerbSpec> = {
       'Read or change per-publisher telemetry tiers; manage telemetry producer tokens',
     usage: [
       'station telemetry status',
+      'station telemetry confirm [--tier lite|off]',
       'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
       'station telemetry producers revoke <name>',
     ],
-    actions: ['status', 'set', 'producers'],
+    actions: ['status', 'confirm', 'set', 'producers'],
     targets: true,
     group: 'Configuration',
     detail: [
@@ -574,17 +577,20 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Import a previously exported configuration file',
     usage: [
       'station import <file>  (requiredEnvNames is an untrusted informational hint; Station fails closed when a configured stored credential reference is missing during hydration)',
+      'station import --status  (show local progress and the expected receipt path)',
+      'station import <file> --resume=<operation-id>  (acknowledge retry or recover a completed receipt)',
     ],
   },
   plugin: {
     group: 'Plugins',
     summary: 'Install, inspect, scaffold, build, and preview plugins',
     usage: [
-      'station plugin install <source> [--skip=<components>] [--yes]',
+      'station plugin install <source> [--skip=<components>] [--yes] [--reinstall]',
       'station plugin preview <source>',
       'station plugin list|build',
       'station plugin recovery-backups',
       'station plugin remove|info|update <name>',
+      'station plugin recover <name> [--yes]',
       'station plugin init [name]',
       'station plugin create [name] [--template=<pane|full|provider>]',
       'station plugin dev [--port=<n>] [flags]',
@@ -598,6 +604,7 @@ const VERBS: Record<string, VerbSpec> = {
       'recovery-backups',
       'remove',
       'info',
+      'recover',
       'update',
       'registry',
       'init',
@@ -679,6 +686,7 @@ const VERBS: Record<string, VerbSpec> = {
       'any denials configured for that Agent, as separate groups.',
       '',
       'create/update read JSON from --data=<json>, --file=<path>, or stdin.',
+      'Set tools.stationInstructions to false to turn off Station guidance for an Agent.',
     ],
   },
   chat: {
@@ -713,10 +721,10 @@ const VERBS: Record<string, VerbSpec> = {
       'the option and target, never silently dropped. Changed options apply from',
       'the next turn when resuming a session with --session=<id>.',
       '',
-      'Use --model-option=key=value; the spaced form is not supported.',
-      'The source launcher changes cwd to the checkout; pass --cwd explicitly',
-      'for new directory-based work elsewhere. On continuation, --cwd and',
-      '--project are currently omitted without a warning; the binding is retained.',
+      'Use --model-option=key=value. A bare or spaced flag is a usage error.',
+      'New local chats default to the invocation directory. For other targets,',
+      'omit workspace flags to use the target default. --project uses the',
+      'configured Project directory. Continuations reject --cwd and --project.',
       'Chat acceptance has the SDK request deadline. Its separate observation',
       'stream has no overall turn deadline.',
       'Each new user turn gets a UUID unless --client-turn-id is supplied.',
@@ -735,8 +743,9 @@ const VERBS: Record<string, VerbSpec> = {
       '--on-request=wait (default) keeps waiting for the request to be resolved',
       'out-of-band; --on-request=fail exits 4 instead, leaving the session alive',
       'and resumable (never torn down just because a request is open). --json',
-      'carries a typed pendingRequest field (requestId/requestType/title/',
-      'respondCommand) plus lifecycleState when either is present.',
+      'reports lastObservedRequest and lifecycleState when observed. It includes',
+      'pendingRequest with a respond command when Station confirms the exact',
+      'request is still open and answerable.',
     ],
   },
   sessions: {
@@ -749,7 +758,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station sessions inspect <agent> <sessionId> <eventId> [--json]',
       'station sessions wait <sessionId> [--until=turn-settled|idle] [--after-cursor=<n>] [--timeout=<s>] [--json]',
       'station sessions digest <sessionId> [--turn-limit=<n>] [--cursor=<c>] [--json]',
-      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>] [--limit=<n>] [--json]',
+      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>|--from=start|end] [--limit=<n>] [--json]',
       'station sessions search <query...> [--continuation=<c>] [--json]',
     ],
     actions: [
@@ -798,15 +807,43 @@ const VERBS: Record<string, VerbSpec> = {
       'Needs the Session reads from the station CLI Feature Preview.',
     ],
   },
-  conversation: {
+  board: {
     group: 'Core Workspace',
-    summary: 'Export or fork a conversation',
+    summary: 'Read or arrange widgets on a Session or Task Board',
     targets: true,
     usage: [
+      'station board read <session|task> <id> [--project=<slug>]',
+      'station board pin <session|task> <id> <name> [--project=<slug>] [--data=<block-json>|--file=<path>] [--tab=<id>] [--tab-title=<title>] [--size=<sm|md|lg|full>] [--after=<name>]',
+      'station board unpin <session|task> <id> <name> [--project=<slug>]',
+      'station board move <session|task> <id> <name> [--project=<slug>] [--tab=<id>] [--after=<name>]',
+    ],
+    actions: ['read', 'pin', 'unpin', 'move'],
+    detail: [
+      'Task references require --project. Session references use the Session ID alone.',
+      'Pin also reads block JSON from stdin. Data claims require source references.',
+      '--after places a widget after another widget by its stable name.',
+    ],
+  },
+  boards: {
+    group: 'Core Workspace',
+    summary: 'Read your saved Personal Boards',
+    targets: true,
+    usage: ['station boards list', 'station boards get <slug>'],
+    actions: ['list', 'get'],
+  },
+  conversation: {
+    group: 'Core Workspace',
+    summary: 'Search, delete, export, fork, settle or reopen conversations',
+    targets: true,
+    usage: [
+      'station conversation delete <agent> <conversationId> --confirm',
+      'station conversation search <phrase> [--project=<slug>] [--agent=<slug>] [--limit=<n>]',
       'station conversation export <agent> <conversationId>',
       'station conversation fork <agent> <conversationId> [--json]',
+      'station conversation settle <conversationId> [--json]',
+      'station conversation reopen <conversationId> [--json]',
     ],
-    actions: ['export', 'fork'],
+    actions: ['delete', 'export', 'fork', 'settle', 'reopen', 'search'],
     detail: [
       'export:',
       '  --format=<fmt>        thread (default), anthropic-messages, openai-chat, gemini, markdown',
@@ -819,6 +856,10 @@ const VERBS: Record<string, VerbSpec> = {
       '  --idempotency-key=<k> retrying with the same key returns the same fork',
       'Exit codes (fork): 0 forked, 1 usage error, 2 Station unreachable,',
       '3 refused (not found, not a completed turn, target not available).',
+      'settle / reopen (your own Open and Settled inbox; needs that Feature',
+      'Preview). Your next message, a question, a failure or a stop reopens',
+      'it on its own. Exit codes: 0 done, 1 usage error, 2 Station',
+      'unreachable, 3 refused (preview off, not found).',
     ],
   },
   claims: {
@@ -904,8 +945,8 @@ const VERBS: Record<string, VerbSpec> = {
       '  --parent-task=<id>    Create a child task of an existing one',
       '  --attach=<path>       Attach a file as bytes (repeatable; new current-host tasks)',
       '  --approval-mode=<v>   ask|auto|never|connection-default (create + continue,',
-      '                        Claude and Codex engines only — most ACP-based',
-      '                        External agents reject it)',
+      '                        Claude and Codex accept it; an ACP Agent accepts it',
+      '                        when Station answers its approvals; others refuse it)',
       '  --effort=<v>          Reasoning effort, e.g. low|medium|high (create + continue,',
       '                        engine-specific)',
       '  --thinking=<bool>     true|false — enable adaptive thinking (create + continue,',
@@ -1224,15 +1265,35 @@ const VERBS: Record<string, VerbSpec> = {
   },
   automation: {
     group: 'Core Workspace',
-    summary: 'Read Automation delivery history (observe-only)',
+    summary: 'Manage Automation sources, rules and episodes; read deliveries',
     targets: true,
-    actions: [AUTOMATION_OPERATOR_SURFACE.deliveries.cli],
+    actions: AUTOMATION_OPERATOR_OPERATIONS.map(
+      (operation) => AUTOMATION_OPERATOR_SURFACE[operation].cli,
+    ),
     detail: [
       'station automation deliveries [--limit=<1-200>]',
+      'station automation episodes [--limit=<1-200>]',
+      'station automation retry-episode <rule-id> <episode-id>',
+      'station automation sources',
+      'station automation source-create --data=<json>|--file=<path>',
+      'station automation source-enable <source-id> [--expected-fingerprint=<sha256>]',
+      'station automation source-disable <source-id>',
+      'station automation source-delete <source-id>',
+      'station automation rules',
+      'station automation rule-create --data=<json>|--file=<path>',
+      'station automation rule-update <rule-id> --data=<json>|--file=<path>',
+      'station automation enable <rule-id> [--expected-fingerprint=<sha256>]',
+      'station automation disable <rule-id>',
+      'station automation delete <rule-id>',
       '',
-      'Lists the newest recorded deliveries, newest first (default 50).',
-      'Each row is a bounded projection: outcome, reason, rule and episode',
-      'ids. Station records matches but starts no Automation work yet.',
+      'Deliveries are bounded projections: outcome, reason, rule and episode',
+      'ids. A delivery held by a limit reads suppressed with its reason.',
+      'Changes need the operator in person (never an agent session). This',
+      'surface creates and edits dispatch-task rules only; isolated repair',
+      'rules keep their own surface. Sources are created disabled and rules',
+      'in observe mode. enable/source-enable/rule-update read the current',
+      'configuration fingerprint unless you pin one. retry-episode gives an',
+      'exhausted episode exactly one more attempt under the current rule.',
     ],
   },
   runs: {
@@ -1351,9 +1412,11 @@ const VERBS: Record<string, VerbSpec> = {
     group: 'Core Workspace',
     summary: 'Manage ACP status, commands, and connections',
     targets: true,
-    actions: ['status', 'commands', 'command-options', 'connections'],
+    actions: ['setup', 'status', 'commands', 'command-options', 'connections'],
     usage: [
+      'station acp setup',
       'station acp connections list',
+      'station acp connections reconnect <id>',
       'station acp connections create --id=<id> --command=<cmd> [--args=<arg>]... [--name=<name>] [--cwd=<path>]',
       'station acp connections create --data=<json>',
       'station acp connections delete <id>',
@@ -1374,14 +1437,26 @@ const VERBS: Record<string, VerbSpec> = {
     targets: true,
     actions: ['status', 'agent', 'create-session', 'delete-session'],
   },
+  storage: {
+    group: 'Lifecycle',
+    summary: 'Report Station database sizes and growth as JSON',
+    usage: ['station storage'],
+    targets: true,
+    detail: [
+      'Requires operator access and the Database storage report preview.',
+    ],
+  },
   doctor: {
     group: 'Setup',
     summary: 'Check prerequisites and runtime readiness',
     usage: [
-      'station doctor [--json]',
+      'station doctor [--json] [--station=<name> | --api-base=<url>] [--credential=<value>]',
       'station doctor --migrate-playbooks [--dry-run] [--json]',
     ],
     detail: [
+      'Also asks the selected Station whether a confined start would have a',
+      'mechanism and a credential (warn rows; "Not checked" when no running',
+      'Station answers or this CLI holds no credential for it).',
       '--migrate-playbooks folds a legacy prompts.json store from an older',
       'home into skills. It never deletes: the old store is archived as',
       'prompts.migrated-<timestamp>/. Add --dry-run to see the whole',
@@ -1402,7 +1477,8 @@ const VERBS: Record<string, VerbSpec> = {
       'station checkpoints prune --all [--gc]',
       'station checkpoints history --thread=<threadId> [--json]',
       'station checkpoints retention --thread=<threadId> [--json]',
-      'station checkpoints restore --thread=<threadId> --turn=<turnId> [--phase=baseline|settle] --confirm',
+      'station checkpoints restore --thread=<threadId> --turn=<turnId> [--phase=baseline|settle] [--station=<name>|--api-base=<url>] [--json]',
+      'station checkpoints restore --thread=<threadId> --turn=<turnId> --confirm --preview-id=<id> --expected-current-tree-sha=<sha> [--station=<name>|--api-base=<url>] [--json]',
     ],
     detail: [
       'Workspace checkpoints (the workspaceCheckpoints setting) snapshot a',
@@ -1411,11 +1487,9 @@ const VERBS: Record<string, VerbSpec> = {
       'this command reports per-thread disk usage across checkpointed',
       'repositories and prunes them. prune --gc also runs the git gc that',
       'actually frees the space.',
-      'restore currently bypasses shared target/credential handling and sends',
-      'no authorization, so a protected Station refuses it. It defaults to',
-      '127.0.0.1:3141 unless --api-base is given and has no SDK deadline.',
-      'It also does not display its preview before submitting confirmation.',
-      'Use the authenticated checkpoint UI/API; see issue #2734.',
+      'Restore uses the selected Station and its credential. Run without',
+      '--confirm to review the paths. Confirm separately using the preview ID',
+      'and current-tree hash from the same Station, thread and turn.',
     ],
   },
   link: {

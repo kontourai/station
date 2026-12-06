@@ -1,0 +1,7 @@
+{
+  "revision": "30d2fe6636656eaad67dba33a5775b72498109b1",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-tour.webm","note":"Opened the capture's manifest entry in docs/learn/media.json: it already states the capture is historical, predates the Customize page and shows the retired Models list, so it is not current-appearance evidence. Not recaptured: the guide says re-reviewing source does not recapture an image. The deleted summary card is no longer a source; the capture's other sources are unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/provider-settings/ProviderStackOverview.tsx"]}
+  ]
+}

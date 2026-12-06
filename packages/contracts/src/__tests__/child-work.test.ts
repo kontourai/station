@@ -8,9 +8,11 @@ import {
   type ChildWorkDelta,
   type ChildWorkItem,
   type ChildWorkRegistryState,
+  childWorkCutOff,
   childWorkDisplayStatus,
   childWorkForReporter,
   childWorkKey,
+  childWorkKindOf,
   childWorkSettleFromItem,
   createEmptyChildWorkRegistry,
   forgetChildWorkReporter,
@@ -60,7 +62,10 @@ function fold(...deltas: ChildWorkDelta[]): ChildWorkRegistryState {
 
 test('steer controls are bounded and cannot survive settlement or an omitted snapshot', () => {
   const key = item('child', {
-    controls: { stop: 'provider-task-stop', steer: { turnId: 'turn' } },
+    controls: {
+      stop: 'provider-task-stop',
+      steer: { turnId: 'turn', images: true },
+    },
   });
   const running = fold(snapshot(key));
   expect(childWorkForReporter(running, REPORTER)[0].controls).toEqual(
@@ -743,6 +748,34 @@ describe('projectDelegateChildWork', () => {
   };
   const endedAt = '2026-09-23T10:05:00.000Z';
 
+  // A delegate whose latest reply stopped at the engine's output limit is a
+  // finished child, but not a whole one: the item carries it beside the
+  // status, and a surface words it "Cut off".
+  test('a finished delegate whose latest turn was cut off carries cutOff, and a running or whole one does not', () => {
+    const delegation = { taskId: 'del-1', parentTaskId: 'chat-1' };
+    const finished = {
+      ...base,
+      hasActiveTurn: false,
+      lifecycleState: 'completed',
+      delegation,
+    };
+    const cutOff = projectDelegateChildWork({
+      ...finished,
+      lastTurnCutOff: 'max-tokens',
+    });
+    expect(cutOff).toMatchObject({ status: 'completed', cutOff: true });
+    expect(childWorkCutOff(cutOff!)).toBe(true);
+    expect(projectDelegateChildWork(finished)).not.toHaveProperty('cutOff');
+    expect(
+      projectDelegateChildWork({
+        ...finished,
+        hasActiveTurn: true,
+        lifecycleState: 'running',
+        lastTurnCutOff: 'max-tokens',
+      }),
+    ).not.toHaveProperty('cutOff');
+  });
+
   test('a delegate with a parent is a running child of that parent while its turn is open', () => {
     expect(
       projectDelegateChildWork(
@@ -1108,5 +1141,36 @@ describe('interrupted: the engine process ended under a running child', () => {
       status: 'unresolved',
       endedBy: 'engine-exit',
     });
+  });
+});
+
+describe('child work kind', () => {
+  const base = {
+    producer: 'engine-subagent' as const,
+    reporterThreadId: 'thread-1',
+    childId: 'bash-1',
+    status: 'running' as const,
+    title: 'Push',
+  };
+
+  test('a reported kind survives the reducer; an unknown one is dropped', () => {
+    const fold = (item: Record<string, unknown>) =>
+      Object.values(
+        applyChildWorkDelta(createEmptyChildWorkRegistry(), {
+          kind: 'snapshot',
+          producer: 'engine-subagent',
+          reporterThreadId: 'thread-1',
+          running: [item as never],
+        }).items,
+      )[0];
+    expect(fold({ ...base, workKind: 'command' })?.workKind).toBe('command');
+    expect(fold({ ...base, workKind: 'daemon' })?.workKind).toBeUndefined();
+  });
+
+  test('history without a kind reads a raw local_bash label as a command, anything else as an agent', () => {
+    expect(childWorkKindOf({ workKind: 'monitor' })).toBe('monitor');
+    expect(childWorkKindOf({ kindLabel: 'local_bash' })).toBe('command');
+    expect(childWorkKindOf({ kindLabel: 'Explore' })).toBe('agent');
+    expect(childWorkKindOf({})).toBe('agent');
   });
 });

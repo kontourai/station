@@ -3,6 +3,7 @@ import {
   useAgentsQuery,
   useMessageSearchQuery,
   usePluginsQuery,
+  usePluginVisibilityQuery,
   useSkillsQuery,
 } from '@kontourai/station-sdk';
 import {
@@ -39,7 +40,9 @@ import {
 } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useShowSurfacePage } from '../contexts/useShowSurface';
+import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
@@ -54,8 +57,8 @@ import {
   workspacePaneRequiresLayoutIdentity,
 } from '../workspace-panes/workspacePaneDirectRoute';
 import { Button } from './Button';
+import { useStationRoutesPreview } from './connections/useStationRoutes';
 import { Dialog } from './Dialog';
-import { requestFirstRunTour } from './first-run/first-run-store';
 import { LazyBoundary } from './LazyBoundary';
 import { requestNewBoard } from './project-sidebar/new-board-events';
 import { Empty, ErrorState, SkeletonBlock } from './state';
@@ -72,6 +75,8 @@ import {
 } from '../views/settings/settings-deep-link';
 import { commandFrecencyStorage } from './command-frecency-storage';
 import {
+  EMPTY_QUERY_SUGGESTION_IDS,
+  emptyQueryGroups,
   groupRanked,
   isFrecencyEligible,
   type PaletteCommand,
@@ -97,8 +102,8 @@ export function WorkspaceSearchBoundary({
 }) {
   const frame = (children: ReactNode) => (
     <Dialog
-      title="Workspace search (this Station)"
-      closeLabel="Close workspace search"
+      title="Search this Station"
+      closeLabel="Close search"
       historyMode="none"
       onClose={props.onClose}
     >
@@ -109,15 +114,13 @@ export function WorkspaceSearchBoundary({
     <LazyBoundary
       load={load}
       componentProps={props}
-      pending={frame(
-        <SkeletonBlock count={1} label="Opening workspace search" />,
-      )}
+      pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
       unavailable={(retry) =>
         frame(
           <ErrorState
-            title="Workspace search unavailable"
-            description="The workspace search view could not be loaded."
-            action={<Button onClick={retry}>Retry workspace search</Button>}
+            title="Search unavailable"
+            description="Couldn't load search."
+            action={<Button onClick={retry}>Retry search</Button>}
           />,
         )
       }
@@ -152,6 +155,8 @@ function settingsScopeDetail(
       return formatMessage('scopeDefaults', locale);
     case 'account':
       return formatMessage('scopeAccount', locale);
+    case 'personal':
+      return formatMessage('scopePersonal', locale);
     case 'device':
       return formatMessage('scopeDevice', locale);
     case 'mixed':
@@ -276,23 +281,36 @@ export function CommandPalette() {
   }, [open, query, settingsCatalog]);
 
   const developerFeatures = useDeveloperFeatures();
+  const stationRoutesEnabled = useStationRoutesPreview();
   const { developerToolsEnabled } = useDeviceSettings();
+  // The operator read, asked only while the palette is open with Developer
+  // tools on: it decides whether Device hosts is offered, and no other entry
+  // needs it. The query is shared with Settings, so it is one request. Only a
+  // successful answer is proof: a refusal or a failure leaves the entry out,
+  // including one that follows an earlier success (the query keeps that
+  // success's `data`, so `data` alone would keep offering the entry).
+  const operatorRead = usePluginVisibilityQuery({
+    enabled: open && developerToolsEnabled,
+  });
+  const isOperator = operatorRead.isSuccess;
   const settingsCommands = useMemo(
     () =>
       settingsCatalog?.settingsPaletteCommands({
         isMobile,
         isDesktop,
+        isOperator,
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
-        experimentalStationRoutesEnabled: developerFeatures.stationRoutes,
+        experimentalStationRoutesEnabled: stationRoutesEnabled,
       }) ?? [],
     [
       isMobile,
       isDesktop,
+      isOperator,
       settingsCatalog,
       developerToolsEnabled,
       developerFeatures.trust,
-      developerFeatures.stationRoutes,
+      stationRoutesEnabled,
     ],
   );
   const settingsLocaleFormatter: SettingsLocaleFormatter | null =
@@ -392,9 +410,10 @@ export function CommandPalette() {
         // availability this surface cannot prove.
         hasSession: false,
         hasTask: false,
+        // A destination's retired ids still name it (`registry` is Apps).
         destinationIds: new Set(
-          APP_DESTINATION_REGISTRY.getPalette(surfaceVisibilityFlags).map(
-            (destination) => destination.id,
+          APP_DESTINATION_REGISTRY.getPalette(surfaceVisibilityFlags).flatMap(
+            (destination) => [destination.id, ...(destination.aliases ?? [])],
           ),
         ),
         occupiedCommandIds: new Set(),
@@ -538,8 +557,17 @@ export function CommandPalette() {
   // React applies while committing the palette's DOM — before any effect runs
   // so an effect-time `document.activeElement` reads the palette's own input
   // and the restore has nothing outside the palette to return to.
-  const openPalette = useCallback(() => {
-    returnFocusRef.current = captureReturnFocus();
+  //
+  // A pointer or touch opener passes itself as `detail.trigger`: a tapped
+  // button is not focused on every touch platform, so `activeElement` alone
+  // would miss it (#4694).
+  const openPalette = useCallback((event?: Event) => {
+    const trigger =
+      event instanceof CustomEvent &&
+      event.detail?.trigger instanceof HTMLElement
+        ? event.detail.trigger
+        : null;
+    returnFocusRef.current = captureReturnFocus(trigger);
     setOpen(true);
   }, []);
 
@@ -548,7 +576,7 @@ export function CommandPalette() {
     KERNEL_RESERVED_SHORTCUTS.commandPalette.binding.key,
     [...KERNEL_RESERVED_SHORTCUTS.commandPalette.binding.modifiers],
     'Open command palette',
-    openPalette,
+    () => openPalette(),
   );
 
   // Allow non-keyboard surfaces (e.g. the status bar) to open the palette.
@@ -626,11 +654,6 @@ export function CommandPalette() {
       keywords: ['chat', 'dock', 'open', 'new'],
       run: () => showChatPageOrDock(() => setDockState(true)),
     });
-    // archive#2652: the tour is re-triggerable from here, which is also what
-    // its last step tells the user. `requestFirstRunTour` dispatches the same
-    // event `FirstRunFlow` listens on, so the resume rule
-    // (`resolveResumePoint`) is shared with the automatic first run rather
-    // than duplicated for the manual one.
     // #2062 review MED-6: the Boards section is hidden when the viewer has
     // none, and the only `+` lives inside it, so without this there is no way
     // to make the FIRST Board. This does not create one itself — it asks the
@@ -644,21 +667,6 @@ export function CommandPalette() {
       group: 'Actions',
       keywords: ['board', 'new', 'create', 'personal', 'layout', 'page'],
       run: () => requestNewBoard(),
-    });
-    list.push({
-      id: 'action:first-run-tour',
-      label: 'Take the tour',
-      group: 'Actions',
-      keywords: [
-        'tour',
-        'first run',
-        'onboarding',
-        'walkthrough',
-        'evidence',
-        'receipts',
-        'guide',
-      ],
-      run: () => requestFirstRunTour(),
     });
     // #4470: starts a troubleshooting conversation with the Station
     // Assistant (`TroubleshootHost`, same overlays chunk). With no usable
@@ -999,15 +1007,42 @@ export function CommandPalette() {
     () => rankCommands(query, commands, frecency),
     [query, commands, frecency],
   );
-  const groups = useMemo(() => groupRanked(ranked), [ranked]);
+  const isEmptyQuery = query.trim().length === 0;
+  const isMobileLayout = useIsMobile();
+  const coarsePointer = useCoarsePointer();
+  // #4694: an empty query is a guided list (Suggestions, Recent, Places, then
+  // the rest of the index); a typed query keeps its ranked groups.
+  const groups = useMemo(
+    () =>
+      isEmptyQuery
+        ? emptyQueryGroups(
+            commands,
+            frecency,
+            // A phone layout rarely has a keyboard to learn shortcuts for.
+            isMobileLayout
+              ? EMPTY_QUERY_SUGGESTION_IDS.filter(
+                  (id) => id !== 'command:app.shortcuts',
+                )
+              : EMPTY_QUERY_SUGGESTION_IDS,
+          )
+        : groupRanked(ranked),
+    [isEmptyQuery, commands, frecency, ranked, isMobileLayout],
+  );
+  // The rows in the order they are drawn. Arrow keys, Enter and the
+  // announced option all index this list, so the highlighted row is the one
+  // that runs even when grouping reorders the ranked results.
+  const ordered = useMemo(
+    () => groups.flatMap((group) => group.commands),
+    [groups],
+  );
 
   // Clamp the highlight whenever the result set changes.
   useEffect(() => {
     setActiveIndex((i) => {
-      if (ranked.length === 0) return 0;
-      return Math.min(i, ranked.length - 1);
+      if (ordered.length === 0) return 0;
+      return Math.min(i, ordered.length - 1);
     });
-  }, [ranked.length]);
+  }, [ordered.length]);
 
   // Manage focus: remember what was focused before, focus the input on open,
   // and restore on close through the shared return-focus module (archive#1245).
@@ -1046,23 +1081,23 @@ export function CommandPalette() {
       }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIndex((i) => (ranked.length ? (i + 1) % ranked.length : 0));
+        setActiveIndex((i) => (ordered.length ? (i + 1) % ordered.length : 0));
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
         setActiveIndex((i) =>
-          ranked.length ? (i - 1 + ranked.length) % ranked.length : 0,
+          ordered.length ? (i - 1 + ordered.length) % ordered.length : 0,
         );
         return;
       }
       if (e.key === 'Enter' && !isComposingKeyEvent(e)) {
         e.preventDefault();
-        const selected = ranked[activeIndex];
+        const selected = ordered[activeIndex];
         if (selected) runCommand(selected);
       }
     },
-    [ranked, activeIndex, close, runCommand],
+    [ordered, activeIndex, close, runCommand],
   );
 
   if (!open) return null;
@@ -1105,48 +1140,54 @@ export function CommandPalette() {
       >
         <div className="command-palette__input-row">
           <Button variant="secondary" onClick={() => setWorkspaceSearch(true)}>
-            Workspace search (this Station)
+            Search Tasks and messages
           </Button>
-          {SearchIcon}
-          <input
-            ref={inputRef}
-            // The palette is a modal the user explicitly summoned to type
-            // into; landing anywhere else would be the surprise. Focus is
-            // returned to the opener on close (restoreReturnFocus above).
-            // biome-ignore lint/a11y/noAutofocus: user-invoked modal whose sole purpose is this input.
-            autoFocus
-            className="command-palette__input"
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="command-palette-listbox"
-            aria-autocomplete="list"
-            aria-label="Search commands and indexed conversation messages"
-            // Focus stays in the input while the arrows move `activeIndex`,
-            // so without this a screen reader announces nothing at all as the
-            // user arrows through results. The option ids already existed and
-            // nothing pointed at them. Undefined — never a dangling id — when
-            // there are no results to point at. Clamped inline, not just via
-            // the post-render effect above: a background query refresh can
-            // shrink `ranked` while the palette is open, and the effect only
-            // corrects `activeIndex` one render AFTER the attribute would
-            // have pointed at a removed option
-            aria-activedescendant={
-              ranked.length
-                ? `command-palette-option-${Math.min(
-                    activeIndex,
-                    ranked.length - 1,
-                  )}`
-                : undefined
-            }
-            // #4407: the long form was cut off at the palette's width.
-            placeholder="Search commands, projects and chats…"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIndex(0);
-            }}
-          />
+          {/* One wrapping unit: on a narrow palette the field moves to its
+              own line under the button instead of being squeezed (#4694). */}
+          <div className="command-palette__search-field">
+            {SearchIcon}
+            <input
+              ref={inputRef}
+              // The palette is a modal the user explicitly summoned to type
+              // into; landing anywhere else would be the surprise. Focus is
+              // returned to the opener on close (restoreReturnFocus above).
+              // biome-ignore lint/a11y/noAutofocus: user-invoked modal whose sole purpose is this input.
+              autoFocus
+              className="command-palette__input"
+              type="text"
+              role="combobox"
+              aria-expanded={ordered.length > 0}
+              aria-controls={
+                ordered.length > 0 ? 'command-palette-listbox' : undefined
+              }
+              aria-autocomplete="list"
+              aria-label="Search commands, projects and chats"
+              // Focus stays in the input while the arrows move `activeIndex`,
+              // so without this a screen reader announces nothing at all as the
+              // user arrows through results. The option ids already existed and
+              // nothing pointed at them. Undefined — never a dangling id — when
+              // there are no results to point at. Clamped inline, not just via
+              // the post-render effect above: a background query refresh can
+              // shrink the rows while the palette is open, and the effect only
+              // corrects `activeIndex` one render AFTER the attribute would
+              // have pointed at a removed option
+              aria-activedescendant={
+                ordered.length
+                  ? `command-palette-option-${Math.min(
+                      activeIndex,
+                      ordered.length - 1,
+                    )}`
+                  : undefined
+              }
+              // #4407: the long form was cut off at the palette's width.
+              placeholder="Search commands, projects and chats…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(0);
+              }}
+            />
+          </div>
         </div>
 
         {paneNotice && (
@@ -1219,7 +1260,7 @@ export function CommandPalette() {
             </div>
           )}
 
-        {ranked.length === 0 ? (
+        {ordered.length === 0 ? (
           <Empty variant="compact" label="No matching commands" />
         ) : (
           <ul
@@ -1293,7 +1334,25 @@ export function CommandPalette() {
             ))}
           </ul>
         )}
+        {!coarsePointer && <PaletteKeyLegend />}
       </div>
     </div>
+  );
+}
+
+/** #4694: the palette's own keys; not drawn for a finger-only pointer. */
+function PaletteKeyLegend() {
+  return (
+    <ul className="command-palette__legend" aria-label="Palette keys">
+      <li>
+        <kbd>↑↓</kbd> Move
+      </li>
+      <li>
+        <kbd>Enter</kbd> Open
+      </li>
+      <li>
+        <kbd>Esc</kbd> Close
+      </li>
+    </ul>
   );
 }

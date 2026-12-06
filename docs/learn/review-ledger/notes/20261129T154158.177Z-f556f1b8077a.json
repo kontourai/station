@@ -1,0 +1,15 @@
+{
+  "revision": "6fb2585c4fcf16d7e6151a2fb9e069bee72d6028",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the local open command addition against the linking README, abstraction review, triage design, integration guide and packaged CLI overview. Their CLI and triage guidance continues to apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the local open command addition against the linking README, abstraction review, triage design, integration guide and packaged CLI overview. Their CLI and triage guidance continues to apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the local open command addition against the linking README, abstraction review, triage design, integration guide and packaged CLI overview. Their CLI and triage guidance continues to apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the local open command addition against the linking README, abstraction review, triage design, integration guide and packaged CLI overview. Their CLI and triage guidance continues to apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the local open command addition against the linking README, abstraction review, triage design, integration guide and packaged CLI overview. Their CLI and triage guidance continues to apply.","inputs":["docs/reference/cli.md"]}
+  ]
+}

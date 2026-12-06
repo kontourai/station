@@ -5,11 +5,17 @@ import type {
   ChildWorkUsage,
 } from '@kontourai/station-contracts/child-work';
 import {
+  type ChildWorkItem,
   type ChildWorkKey,
+  childWorkCutOff,
+  childWorkDisplayStatus,
   childWorkKey,
+  childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionEventWindow } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
+import { formatDuration as formatChildWorkElapsed } from './relativeTime';
 
 /**
  * The words every child-work surface (the Agents pane's row, the transcript's
@@ -33,17 +39,103 @@ export const CHILD_WORK_STATUS_LABEL: Record<ChildWorkDisplayStatus, string> = {
   interrupted: 'Interrupted',
 };
 
-/** `m:ss`, or `h:mm:ss` past an hour. */
-export function formatChildWorkElapsed(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return hours > 0
-    ? `${hours}:${pad(minutes)}:${pad(seconds)}`
-    : `${minutes}:${pad(seconds)}`;
+/**
+ * The status word a child shows: "Cut off" for a completed child whose
+ * latest reply stopped at the engine's output limit (`childWorkCutOff`),
+ * otherwise its status's own word.
+ */
+export function childWorkStatusLabel(
+  item: Pick<ChildWorkItem, 'status' | 'endedBy' | 'cutOff'>,
+): string {
+  return childWorkCutOff(item)
+    ? SESSION_STATUS_WORDS.cutOff
+    : CHILD_WORK_STATUS_LABEL[childWorkDisplayStatus(item)];
 }
+
+/**
+ * The group tail for children cut off at the output limit ("1 finished · 1 cut
+ * off"). A cut-off child is counted apart from the finished ones, not among
+ * them.
+ */
+export const CHILD_WORK_GROUP_CUT_OFF_LABEL = 'cut off';
+
+/**
+ * A status as a count's tail in a group heading ("2 finished · 1 running"),
+ * where the card's own "Run finished" would read "2 run finished".
+ */
+export const CHILD_WORK_GROUP_STATUS_LABEL: Record<
+  ChildWorkDisplayStatus,
+  string
+> = {
+  running: 'running',
+  completed: 'finished',
+  failed: 'failed',
+  cancelled: 'stopped',
+  'stopped-unconfirmed': 'stop not confirmed',
+  unresolved: 'no result',
+  interrupted: 'interrupted',
+};
+
+/**
+ * The producer's kind label as a person reads it: a subagent type
+ * ("Explore") prints, an engine's raw task type (`local_agent`,
+ * `local_bash`) does not.
+ */
+export function childWorkKindLabel(
+  item: Pick<ChildWorkItem, 'kindLabel'>,
+): string | undefined {
+  const label = item.kindLabel?.trim();
+  if (!label || /^(?:local|remote|in_process)_[a-z_]+$/.test(label))
+    return undefined;
+  return label;
+}
+
+/**
+ * What a group of children is called: "2 subagents", "2 background
+ * commands", or "3 background tasks" when they are of more than one kind.
+ */
+export function childWorkGroupLabel(
+  items: readonly Pick<ChildWorkItem, 'workKind' | 'kindLabel'>[],
+): string {
+  const kinds = new Set(items.map((item) => childWorkKindOf(item)));
+  const count = items.length;
+  if (kinds.size === 1) {
+    const [kind] = kinds;
+    if (kind === 'agent')
+      return count === 1 ? '1 subagent' : `${count} subagents`;
+    if (kind === 'monitor')
+      return count === 1 ? '1 monitor' : `${count} monitors`;
+    return count === 1
+      ? '1 background command'
+      : `${count} background commands`;
+  }
+  return `${count} background tasks`;
+}
+
+const CLAUDE_COMMAND_SUMMARY =
+  /^Background command "[\s\S]*" (?:completed|failed|was stopped|stopped|killed)(?: \(exit code (-?\d+)\))?\.?$/;
+
+/**
+ * The text worth showing as a child's result, or undefined. A result that
+ * only restates the title says nothing; Claude's summary for a background
+ * command ('Background command "…" completed (exit code 0)') repeats the
+ * title, so only its exit code is kept.
+ */
+export function childWorkResultText(
+  item: Pick<ChildWorkItem, 'result' | 'workKind' | 'kindLabel'>,
+  title: string,
+): string | undefined {
+  const summary = item.result?.summary?.trim();
+  if (!summary || summary === title.trim()) return undefined;
+  if (childWorkKindOf(item) !== 'agent') {
+    const match = CLAUDE_COMMAND_SUMMARY.exec(summary);
+    if (match)
+      return match[1] !== undefined ? `Exit code ${match[1]}` : undefined;
+  }
+  return summary;
+}
+
+export { formatDuration as formatChildWorkElapsed } from './relativeTime';
 
 /** Only the members the engine reported; a reported 0 prints. */
 export function childWorkUsageClauses(

@@ -21,6 +21,132 @@ export interface NewChatStartSelection {
   approvalMode?: ApprovalMode;
 }
 
+/**
+ * What a held start was asked to run on, fixed when the person pressed "Sign in
+ * and start" and carried unchanged from Home to the dock that starts it. Every
+ * owner of the start checks it against what it sees now, and a start that no
+ * longer matches is not sent: the message is kept and the person is told why.
+ */
+export interface NewChatStartBinding {
+  /** The Station this page is connected to, as {@link stationIdentityKey} names it. */
+  stationKey: string;
+  /** Where the message was to run on that Station: `current` (that Station itself) or a saved Station's id. */
+  station: string;
+  /** The engine connection that was signed in to. */
+  connectionId: string;
+  /** The Agent that stands for it. */
+  agentSlug: string;
+  /** The account that was signed in: always the engine's default account. */
+  account: 'default';
+  /**
+   * The credential namespace the engine's default account was read in when the
+   * sign-in finished (`EngineAccount.namespace`), when the Station names one.
+   */
+  namespace?: string;
+}
+
+/**
+ * The connected Station as one concrete value. `current` means "the Station
+ * this page talks to", which is a different Station after a reconnect; this is
+ * its address and the credential the page holds for it.
+ */
+export function stationIdentityKey(scope: {
+  apiBase: string;
+  authorityKey: string;
+}): string {
+  return JSON.stringify([scope.apiBase, scope.authorityKey]);
+}
+
+/**
+ * Why the account a start was bound to is not the one chats would run on now,
+ * read from a fresh answer of the engine's accounts, or `undefined` when it is:
+ * the default account is signed in, chats run on it (no saved profile is
+ * active), and it is still in the credential namespace it was signed in under.
+ */
+export function accountBindingRefusal(
+  binding: NewChatStartBinding,
+  accounts: {
+    activeProfileRef: string | null;
+    accounts: ReadonlyArray<{
+      ref: string | null;
+      authState: string;
+      namespace?: string;
+    }>;
+  },
+): string | undefined {
+  const account = accounts.accounts.find((entry) => entry.ref === null);
+  if (account?.authState !== 'authenticated')
+    return 'Station could not confirm the sign-in';
+  if (accounts.activeProfileRef !== null)
+    return 'chats on this engine run on a saved account, not the one you signed in';
+  if (
+    binding.namespace !== undefined &&
+    account.namespace !== binding.namespace
+  )
+    return 'the engine now keeps its sign-in somewhere other than where you signed in';
+  return undefined;
+}
+
+/** What the owner of a start sees now, to hold against its binding. */
+export interface NewChatStartObservation {
+  stationKey: string;
+  /** Where this start would run now, in the binding's terms. */
+  station: string | undefined;
+  /** The engine connection of the Agent that would be started. */
+  connectionId: string | undefined;
+  agentSlug: string | undefined;
+}
+
+/**
+ * Why a start must not go ahead on what its owner sees, or `undefined` when it
+ * matches the binding exactly. A value the owner cannot see yet is a mismatch
+ * (never "probably the same").
+ */
+export function startBindingRefusal(
+  binding: NewChatStartBinding,
+  seen: NewChatStartObservation,
+): string | undefined {
+  if (seen.stationKey !== binding.stationKey)
+    return 'this page is connected to a different Station than the one you signed in on';
+  if (seen.agentSlug !== binding.agentSlug)
+    return 'the Agent you signed in to is not the one this would start';
+  if (seen.connectionId !== binding.connectionId)
+    return 'that Agent now runs on a different connection than the one you signed in to';
+  if (seen.station !== binding.station)
+    return 'the message would now run on a different Station';
+  return undefined;
+}
+
+/**
+ * What a dock does with a bound start when it takes the request: it still takes
+ * the draft (so the message is not lost) but starts it only while it is
+ * connected to the Station the person signed in on and the start names the
+ * bound Agent. Otherwise the start is turned into a plain draft that says why,
+ * and the sender is told it was refused. Where it would run and on which
+ * connection are the composer's to check, again at the start.
+ */
+export function admitBoundNewChatIntent(
+  intent: NewChatIntent,
+  dockStationKey: string | undefined,
+): NewChatIntent {
+  if (!intent.binding) return intent;
+  const refusal = startBindingRefusal(intent.binding, {
+    stationKey: dockStationKey ?? '',
+    station: intent.binding.station,
+    connectionId: intent.binding.connectionId,
+    agentSlug: intent.selection?.agentSlug,
+  });
+  if (!refusal) return intent;
+  intent.onBoundStart?.('refused');
+  return {
+    ...intent,
+    startWithDefault: false,
+    binding: undefined,
+    onBoundStart: undefined,
+    startRefusal: refusal,
+  };
+}
+
 /** The setup routes an Agent row can repair through (`AgentFixRoute`). */
 const NEW_CHAT_HANDOFF_ROUTES = [
   'models',
@@ -50,12 +176,48 @@ export interface NewChatIntent {
   startWithDefault?: boolean;
   initialPrompt?: string;
   /**
+   * Put the prompt into the draft only when the draft the receiving pane
+   * already has open holds nothing (no text and no attachments). A draft with
+   * something in it is revealed and focused and keeps it. Decided by the pane
+   * that receives the request, from its own draft.
+   */
+  fillOnlyIfEmpty?: boolean;
+  /**
+   * Called by the pane that kept its own draft instead of taking this one
+   * (`fillOnlyIfEmpty` over a draft that holds something), so the sender can
+   * say the text it offered was not used.
+   */
+  onDraftKept?: () => void;
+  /**
    * Files attached with the prompt. The chat that starts stages them under its
    * own engine before its first send (a start composer cannot know what that
    * engine accepts).
    */
   initialFiles?: File[];
   selection?: NewChatStartSelection;
+  /**
+   * What a start held for a sign-in was bound to. A start with a binding goes
+   * ahead only while the dock sees exactly that; otherwise the dock opens the
+   * composer with the message and says why.
+   */
+  binding?: NewChatStartBinding;
+  /** The binding was sent but does not parse: the start is not run. */
+  bindingInvalid?: boolean;
+  /**
+   * Called once by whichever owner decides a bound start: `verified` by the
+   * dock once the chat's first send has been admitted by Station; `refused` by
+   * the dock or the composer when the binding did not match, or the first send
+   * was refused or left unanswered before the chat started. A sender that must
+   * not act on anything earlier (recording a default for new chats) acts on
+   * `verified` only.
+   */
+  onBoundStart?: (result: 'verified' | 'refused') => void;
+  /**
+   * Set by the dock, never by a sender: why the dock refused to run a bound
+   * start when it took the request. The composer opens with the message and
+   * says this.
+   */
+  startRefusal?: string;
   /**
    * The intent carried a selection that did not parse. The dock opens the
    * composer with the message and says so, never a default start.
@@ -84,6 +246,8 @@ export function newChatIntentCarriesPayload(intent?: NewChatIntent): boolean {
       intent.initialFiles?.length ||
       intent.selection ||
       intent.selectionInvalid ||
+      intent.binding ||
+      intent.bindingInvalid ||
       intent.handoff ||
       intent.onClosed,
   );
@@ -104,6 +268,34 @@ export function dispatchNewChatIntent(detail: NewChatIntent): boolean {
   );
 }
 
+/** Frames to wait for a dock that was just shown to start listening. */
+const DOCK_LISTEN_FRAMES = 90;
+
+/**
+ * Hand a draft to a dock, showing one first when none is listening: `showChat`
+ * reveals the Chat page or dock, and the intent is offered again on each frame
+ * until a dock takes it. Resolves `true` once a dock took it and `false` when
+ * none did within `frames` (frames only pass while the page is visible, so a
+ * tab opened in the background waits for the person to look at it).
+ */
+export function openNewChatDraft(
+  intent: NewChatIntent,
+  showChat: () => void,
+  frames = DOCK_LISTEN_FRAMES,
+): Promise<boolean> {
+  if (dispatchNewChatIntent(intent)) return Promise.resolve(true);
+  showChat();
+  return new Promise((resolve) => {
+    let waited = 0;
+    const retry = () => {
+      if (dispatchNewChatIntent(intent)) resolve(true);
+      else if (++waited >= frames) resolve(false);
+      else requestAnimationFrame(retry);
+    };
+    requestAnimationFrame(retry);
+  });
+}
+
 /**
  * Whether a dock takes this intent. Home's starts, selections and hand-offs
  * belong to the ambient dock: a dock scoped to one project would run them in
@@ -119,7 +311,9 @@ export function dockAcceptsNewChatIntent(
     intent.startWithDefault ||
     intent.handoff ||
     intent.selection ||
-    intent.selectionInvalid
+    intent.selectionInvalid ||
+    intent.binding ||
+    intent.bindingInvalid
   );
 }
 
@@ -178,6 +372,33 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
   };
 }
 
+function readBinding(value: unknown): NewChatStartBinding | undefined {
+  if (!isRecord(value)) return undefined;
+  const { stationKey, station, connectionId, agentSlug, account, namespace } =
+    value;
+  if (
+    typeof stationKey !== 'string' ||
+    !stationKey ||
+    typeof station !== 'string' ||
+    !station ||
+    typeof connectionId !== 'string' ||
+    !connectionId ||
+    typeof agentSlug !== 'string' ||
+    !agentSlug ||
+    account !== 'default' ||
+    (namespace !== undefined && typeof namespace !== 'string')
+  )
+    return undefined;
+  return {
+    stationKey,
+    station,
+    connectionId,
+    agentSlug,
+    account,
+    ...(namespace !== undefined ? { namespace } : {}),
+  };
+}
+
 function readHandoff(value: unknown): NewChatHandoff | undefined {
   if (!isRecord(value)) return undefined;
   if (value.kind === 'skills') return { kind: 'skills' };
@@ -203,24 +424,54 @@ export function readNewChatIntent(event: Event): NewChatIntent {
       ? detail.initialFiles.filter((file): file is File => file instanceof File)
       : [];
   const callback = 'onClosed' in detail ? detail.onClosed : undefined;
+  const kept = 'onDraftKept' in detail ? detail.onDraftKept : undefined;
   const selection =
     'selection' in detail ? readSelection(detail.selection) : undefined;
   // A selection that was sent but does not parse is not "no selection": the
   // start it came with must not quietly run on the dock's defaults.
   const selectionInvalid = 'selection' in detail && !selection;
   const handoff = 'handoff' in detail ? readHandoff(detail.handoff) : undefined;
+  const binding = 'binding' in detail ? readBinding(detail.binding) : undefined;
+  // The verdict of a bound start is delivered once, to whoever decides first
+  // (the dock when it accepts, the composer when it refuses): a later decision
+  // of the same request never revises it.
+  const rawVerdict =
+    'onBoundStart' in detail && typeof detail.onBoundStart === 'function'
+      ? detail.onBoundStart
+      : undefined;
+  let delivered = false;
+  const verified = rawVerdict
+    ? (result: 'verified' | 'refused') => {
+        if (delivered) return;
+        delivered = true;
+        rawVerdict(result);
+      }
+    : undefined;
+  const bindingInvalid = 'binding' in detail && !binding;
   return {
     startWithDefault:
       !selectionInvalid &&
+      !bindingInvalid &&
       'startWithDefault' in detail &&
       detail.startWithDefault === true,
     ...('taskShaping' in detail && detail.taskShaping === true
       ? { taskShaping: true }
       : {}),
     initialPrompt: typeof prompt === 'string' ? prompt : undefined,
+    ...('fillOnlyIfEmpty' in detail && detail.fillOnlyIfEmpty === true
+      ? { fillOnlyIfEmpty: true }
+      : {}),
+    ...(typeof kept === 'function' ? { onDraftKept: () => kept() } : {}),
     ...(files.length ? { initialFiles: files } : {}),
     ...(selection ? { selection } : {}),
     ...(selectionInvalid ? { selectionInvalid: true } : {}),
+    ...(binding ? { binding } : {}),
+    ...(binding && verified
+      ? {
+          onBoundStart: (result: 'verified' | 'refused') => verified(result),
+        }
+      : {}),
+    ...(bindingInvalid ? { bindingInvalid: true } : {}),
     ...(handoff ? { handoff } : {}),
     onClosed:
       typeof callback === 'function'

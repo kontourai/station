@@ -6,15 +6,17 @@ import { ReleaseHistory, ReleaseNotes } from './ReleaseNotes';
 export function WhatsNewDialog({
   version,
   nativeApp,
+  title,
   onClose,
 }: {
   version: string;
   nativeApp: boolean;
+  title: string;
   onClose: () => void;
 }) {
   return (
     <Dialog
-      title={`Updated to Station ${version}`}
+      title={title}
       closeLabel="Close what’s new"
       onClose={onClose}
       footer={

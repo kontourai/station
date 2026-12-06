@@ -1,7 +1,16 @@
-import { EXECUTION_ENGINE_CHANGED_CODE } from '@kontourai/station-contracts/execution-target';
-import type {
-  InterruptTurnResult,
-  OrchestrationSessionSummary,
+import { ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES } from '@kontourai/station-contracts/account-preferences';
+import {
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
+  EXECUTION_ENGINE_CHANGED_CODE,
+  type ExpectedCredentialSelection,
+  type ResolvedExecutionEngine,
+} from '@kontourai/station-contracts/execution-target';
+import {
+  CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
+  type InterruptTurnResult,
+  TURN_START_BUSY_CODE,
+  TURN_START_HELD_CODE,
+  TURN_START_HELD_UNTIL_RESTART_CODE,
 } from '@kontourai/station-contracts/orchestration';
 import {
   ACP_APPROVAL_GOVERNANCE_REFUSED_CODE,
@@ -10,13 +19,11 @@ import {
   isSteerConflictCode,
   MODEL_NOT_ADVERTISED_CODE,
 } from '@kontourai/station-contracts/provider';
-import { isFirstSendFailure } from '@kontourai/station-contracts/session-attention';
 import {
   type ChatHttpError,
   conversationQueries,
   interruptOrchestrationTurn,
   isProvablyNotSent,
-  orchestrationQueries,
   projectChatDefaultsQueryKey,
   useInvalidateQuery,
   useQueryClient,
@@ -33,6 +40,12 @@ import {
   skillExperienceInputErrors,
 } from '@kontourai/station-shared/skill-experience-values';
 import { useCallback, useRef } from 'react';
+import type { StationConnection } from '../connections/station-connection';
+import { conversationAccessFor } from '../connections/station-connection';
+import {
+  chatBelongsToStation,
+  outboundStationIdentity,
+} from '../connections/station-state';
 import { useAccountPreferences } from '../contexts/AccountPreferencesContext';
 import { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
@@ -46,6 +59,7 @@ import {
 } from '../contexts/active-chats-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useManagedApprovalCeiling } from '../contexts/ManagedPolicyContext';
+import { personalApprovalMode } from '../lib/account-preference-values';
 import {
   type ObservedAgentCatalog,
   observedEngine,
@@ -59,11 +73,14 @@ import type { SkillExperienceDraft } from '../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../lib/task-shaping';
 import type { ComposerAttachmentStageSnapshot, FileAttachment } from '../types';
 import {
+  acpApprovalFor,
   approvalModeChipLabel,
+  approvalModeKnobSupported,
   approvalPickReceived,
   FULL_ACCESS_REFUSAL_SUMMARY,
   fullAccessRefusalNotice,
   isFullAccessRefusal,
+  nonAcpApprovalEngine,
   sessionApprovalOverride,
   supersededPickNote,
 } from '../utils/approvalMode';
@@ -71,13 +88,14 @@ import {
   type ChatErrorTranslation,
   chatErrorHintFor,
   SESSION_START_INDETERMINATE_CODE,
-  translateChatError,
 } from '../utils/chatErrorTranslation';
 import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { sessionAdapterSupportsSteering } from '../utils/execution';
 import { withDeliveryCheck } from '../utils/messageDeliveryState';
+import { describeStationFailure } from '../utils/stationFailure';
 import { isReplayThread } from './orchestration/replay/replay-registry';
+import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
 import { useStreamingMessage } from './useStreamingMessage';
 
@@ -104,8 +122,9 @@ interface SendTransaction {
   /** Byte-free selected-stage snapshot, restored only after a definitive rejection. */
   attachmentStages?: ComposerAttachmentStageSnapshot[];
   /**
-   * A message Station composed, not the composer's (`preserveComposer`): it
-   * took nothing from the composer, so a rejection gives nothing back to it.
+   * A message Station composed, not the composer's (`preserveComposer`), or
+   * an outbox replay of one the composer let go long ago: it took nothing
+   * from the composer, so a rejection gives nothing back to it.
    */
   composed?: true;
 }
@@ -171,7 +190,10 @@ function rejectedSendRollback(
       return undefined;
     }
     const index = messages.findIndex(
-      (message) => message.clientId === transaction.optimisticMessageClientId,
+      (message) =>
+        message.clientId === transaction.optimisticMessageClientId &&
+        !message.turnId &&
+        !message.sourceEventId,
     );
     // Not found: the optimistic entry was already replaced by a real backend
     // transcript (or removed some other way) — nothing to roll back.
@@ -208,6 +230,7 @@ function rejectedSendRollback(
 async function removeRefusedAttachments(
   apiBase: string,
   sessionId: string,
+  requestScope?: ApiRequestScope,
 ): Promise<void> {
   const stages =
     activeChatsStore.getSnapshot()[sessionId]?.attachmentStages ?? [];
@@ -223,33 +246,9 @@ async function removeRefusedAttachments(
     '@kontourai/station-sdk/client'
   );
   await Promise.allSettled(
-    stageIds.map((stageId) => cancelAttachmentStage(apiBase, stageId)),
-  );
-}
-
-/**
- * #2310 review H1/F4: whether the cached session list still describes one of
- * these identities as having never taken a send — a Draft, or a Failed row
- * whose only failure is that its sends did not take (`send_refused` /
- * `send_failed`). Either answer is stale the moment a send is accepted, so
- * the send path must re-read the list. Read-only; `undefined` ids skipped.
- */
-function cachedSummaryAwaitsFirstTurn(
-  queryClient: ReturnType<typeof useQueryClient>,
-  ids: ReadonlyArray<string | undefined>,
-  scope?: ApiRequestScope,
-): boolean {
-  const wanted = new Set(ids.filter((id): id is string => Boolean(id)));
-  const cached =
-    queryClient.getQueryData<OrchestrationSessionSummary[]>(
-      orchestrationQueries.sessions(scope).queryKey,
-    ) ?? [];
-  return cached.some(
-    (session) =>
-      (wanted.has(session.threadId) ||
-        (session.conversationId !== undefined &&
-          wanted.has(session.conversationId))) &&
-      (session.draft === true || isFirstSendFailure(session)),
+    stageIds.map((stageId) =>
+      cancelAttachmentStage(apiBase, stageId, { requestScope }),
+    ),
   );
 }
 
@@ -315,7 +314,7 @@ function stationAnswered(error: unknown): boolean {
   return (
     typeof status === 'number' &&
     Number.isFinite(status) &&
-    stationEnvelope !== false
+    stationEnvelope === true
   );
 }
 
@@ -342,7 +341,7 @@ function withoutDeliveryCheck(
 }
 
 export function useSendMessage(
-  apiBase: string,
+  hostApiBase: string,
   onActiveSessionChange?: (newSessionId: string) => void,
   onError?: (error: Error) => void,
   handleSlashCommand?: (
@@ -359,18 +358,17 @@ export function useSendMessage(
   >,
 ) {
   const {
-    updateChat,
+    updateChat: updateChatState,
     clearInput,
     assignConversationId,
     addEphemeralMessage,
     clearEphemeralMessages,
   } = useActiveChatActions();
-  const { clearStreamingMessage } = useStreamingMessage();
+  const { clearStreamingMessage: clearStreamingState } = useStreamingMessage();
   const invalidate = useInvalidateQuery();
   const queryClient = useQueryClient();
   const accountPreferences = useAccountPreferences();
   const managedCeiling = useManagedApprovalCeiling().ceiling;
-  const inboxRequestScope = accountPreferences.requestScope;
   const {
     namespace: experienceNamespace,
     status: experienceAuthorityStatus,
@@ -407,6 +405,7 @@ export function useSendMessage(
       // The durable outbound queue owns deferred replay. A busy replay must
       // stay durable, rather than also entering this legacy in-memory queue.
       options?: {
+        connection?: StationConnection;
         skillExperienceDraft?: SkillExperienceDraft;
         experienceRequestScope?: import('@kontourai/station-sdk/client').ApiRequestScope & {
           isCurrent: () => boolean;
@@ -418,6 +417,12 @@ export function useSendMessage(
          * default send-while-busy path.
          */
         queueOnBusy?: boolean;
+        requireSteer?: boolean;
+        /**
+         * With `queueOnBusy`: the host holds a follow-up's files with it
+         * (`followUpAttachments`), so a busy send with files is queued.
+         */
+        queueFilesOnBusy?: boolean;
         /**
          * A message Station composed, not the composer's: the composer's
          * text, attachments and visual skill are neither sent nor cleared,
@@ -436,12 +441,20 @@ export function useSendMessage(
         /** Retire recovery actions whose originating submission was superseded. */
         claimRetry?: () => boolean;
         skipPersonalApprovalDefault?: boolean;
-        /** State-bound capability supplied only by OutboundDispatchModule. */
+        /**
+         * State-bound capability supplied only by OutboundDispatchModule. A
+         * replay under it leaves the composer alone, as `preserveComposer`
+         * does: its outbox row holds the message.
+         */
         dispatch?: OutboundDispatchClaim;
         executionSnapshot?: {
+          projectSlug?: string;
           executionAgentId?: string;
           executionOnCurrentStation?: boolean;
           expectedDefinitionFingerprint?: string;
+          /** What the replayed first send was shown, from its outbox row. */
+          expectedEngine?: ResolvedExecutionEngine;
+          expectedCredential?: ExpectedCredentialSelection;
           requestedModel?: string | null;
           requestedProviderOptions?: Record<string, unknown>;
           model?: string;
@@ -451,14 +464,71 @@ export function useSendMessage(
     ) => {
       if (isReplayThread(sessionId))
         throw new Error('Replay conversations are read-only.');
+      let queueBusyFollowUp = false;
+      const updateChat = (key: string, updates: Partial<ChatUIState>) => {
+        if (!queueBusyFollowUp || key !== sessionId) {
+          updateChatState(key, updates);
+          return;
+        }
+        const {
+          status: _status,
+          error: _error,
+          abortController: _abortController,
+          pendingClientTurnId: _pendingClientTurnId,
+          sendAwaitingTurnStart: _sendAwaitingTurnStart,
+          durableClientTurnId: _durableClientTurnId,
+          ...nonLifecycleUpdates
+        } = updates;
+        if (Object.keys(nonLifecycleUpdates).length)
+          updateChatState(key, nonLifecycleUpdates);
+      };
+      const clearStreamingMessage = (key: string) => {
+        if (!queueBusyFollowUp || key !== sessionId) clearStreamingState(key);
+      };
       const allChats = activeChatsStore.getSnapshot();
       let currentState = allChats[sessionId];
-      if (currentState?.peerChat || currentState?.peerChatInvalid) {
-        onError?.(
-          new Error('Send this message from the remote chat composer.'),
-        );
-        return false;
+      const connection = options?.connection;
+      const apiBase = connection?.targetApiBase ?? hostApiBase;
+      const requestScope = connection
+        ? {
+            ...connection.requestScope,
+            isCurrent: () => connection.isCurrent(),
+          }
+        : accountPreferences.requestScope;
+      const inboxRequestScope = requestScope;
+      const station = connection
+        ? outboundStationIdentity(connection)
+        : {
+            apiBase,
+            environmentId: stationEnvironmentId,
+            authorityNamespace: experienceNamespace ?? undefined,
+            host: true,
+          };
+      if (
+        (connection &&
+          (!connection.isCurrent() ||
+            connection.capabilities.send.state !== 'allowed')) ||
+        (currentState && !chatBelongsToStation(currentState, connection))
+      ) {
+        const reason =
+          'Reconnect to the Station that owns this conversation before sending.';
+        onError?.(new Error(reason));
+        return options?.dispatch
+          ? { kind: 'deferred' as const, reason }
+          : false;
       }
+      const remote = connection && connection.routeKind !== 'host';
+      if (
+        !connection &&
+        currentState?.stationBinding &&
+        currentState.stationBinding.environmentId !== stationEnvironmentId
+      )
+        return options?.dispatch
+          ? {
+              kind: 'deferred' as const,
+              reason: 'The owning Station is not verified.',
+            }
+          : false;
       if (
         currentState?.queuedApprovalDefaultNamespace &&
         (!experienceNamespace || experienceAuthorityStatus !== 'verified')
@@ -496,6 +566,7 @@ export function useSendMessage(
         !options?.dispatch;
       if (
         firstInteractiveSend &&
+        !remote &&
         (accountPreferences.status === 'loading' ||
           accountPreferences.status === 'error' ||
           accountPreferences.saving)
@@ -519,12 +590,18 @@ export function useSendMessage(
       // A Continue key marks the message composed on every send of it that
       // comes through here (a Retry, an outbox replay), not only the first.
       // The queue drain sends without touching the composer anyway.
-      const preserveComposer =
-        options?.preserveComposer === true ||
+      const interruptedContinuation =
         turnInterruptedContinueBoundaryId(turnId) !== undefined;
+      const preserveComposer =
+        options?.preserveComposer === true || interruptedContinuation;
+      // An outbox replay is not the composer's message either: its row holds
+      // the text, and the composer holds whatever the person has typed and
+      // staged since. It sends and clears none of that, and its failure puts
+      // nothing back (the row keeps the message).
+      const leaveComposer = preserveComposer || options?.dispatch !== undefined;
       // What a refusal restores to an empty composer: nothing, for a message
-      // the composer never held.
-      const submittedDraft = preserveComposer ? '' : content;
+      // the composer does not hold.
+      const submittedDraft = leaveComposer ? '' : content;
       const experienceDraft =
         options?.dispatch || preserveComposer
           ? undefined
@@ -588,7 +665,6 @@ export function useSendMessage(
       // Durable outbound replay stays durable either way — it must not
       // collapse into either the in-memory queue or a live steer.
       let steerOpenTurn = false;
-      let queueBusyFollowUp = false;
       // #2309: "is a turn busy" is the server's open turn (on any device, in
       // any lineage child) or this composer's own unacknowledged send. A
       // server that sends no activity record keeps the legacy local status.
@@ -607,7 +683,10 @@ export function useSendMessage(
           });
           return false;
         }
-        if (attachments?.length) {
+        if (
+          attachments?.length &&
+          !(options?.queueOnBusy && options.queueFilesOnBusy)
+        ) {
           addEphemeralMessage(sessionId, {
             role: 'system',
             content:
@@ -616,7 +695,10 @@ export function useSendMessage(
           return false;
         }
         // Composed continuations must never be steered or queued.
-        if (preserveComposer) {
+        if (
+          preserveComposer &&
+          (!options?.queueOnBusy || interruptedContinuation)
+        ) {
           return options?.dispatch
             ? ({
                 kind: 'deferred',
@@ -645,6 +727,16 @@ export function useSendMessage(
         } else {
           steerOpenTurn = true;
         }
+      }
+
+      if (options?.requireSteer && !steerOpenTurn) {
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          sendFailure: true,
+          content:
+            'The running turn can no longer be steered. Your draft is still in the composer.',
+        });
+        return false;
       }
 
       let mcpPromptOrigin:
@@ -719,6 +811,8 @@ export function useSendMessage(
         }
         updateChat(sessionId, { queueSendNowPending: true });
         let liveSteer: LiveOutboundDispatch | undefined;
+        let failureMessage =
+          'Check your Station connection, then try steering again.';
         try {
           const usableInboxScope =
             inboxRequestScope?.isCurrent() &&
@@ -729,15 +823,14 @@ export function useSendMessage(
             throw new Error('Station authority is unavailable.');
           const requestOptions = usableInboxScope
             ? { requestScope: usableInboxScope }
-            : accountPreferences.requestScope
-              ? { requestScope: accountPreferences.requestScope }
+            : requestScope
+              ? { requestScope: requestScope }
               : {};
           const authorityIsCurrent = () =>
             authorityRef.current.namespace === experienceNamespace &&
             authorityRef.current.status !== 'unavailable' &&
             (!usableInboxScope || usableInboxScope.isCurrent()) &&
-            (!accountPreferences.requestScope ||
-              accountPreferences.requestScope.isCurrent());
+            (!requestScope || requestScope.isCurrent());
           let expectedHead: string;
           try {
             expectedHead = await readConversationInboxHead(
@@ -763,6 +856,8 @@ export function useSendMessage(
           }
           if (!authorityIsCurrent())
             throw new Error('Station authority changed.');
+          failureMessage =
+            'Station could not save the steer on this device. Try again.';
           const { outboundDispatch } = await import('../lib/outboundQueue');
           const durable = outboundDispatch.beginLive({
             clientTurnId: clientInputId,
@@ -771,13 +866,7 @@ export function useSendMessage(
             conversationId: claimState.conversationId,
             content,
             inboxSteerHead: expectedHead,
-            station: {
-              apiBase,
-              ...(stationEnvironmentId
-                ? { environmentId: stationEnvironmentId }
-                : {}),
-              authorityNamespace: experienceNamespace,
-            },
+            station,
           });
           let timedOut = false;
           liveSteer = await Promise.race([
@@ -797,6 +886,8 @@ export function useSendMessage(
             throw new Error('Could not save this steer before sending.');
           }
           if (!authorityIsCurrent()) {
+            failureMessage =
+              'The Station connection changed. Try steering again.';
             await liveSteer.refused();
             liveSteer = undefined;
             throw new Error('Station authority changed.');
@@ -835,11 +926,15 @@ export function useSendMessage(
           return true;
         } catch (error) {
           if (liveSteer) {
+            const code = errorCodeOf(error);
             if (
-              (errorCodeOf(error) === 'inbox_stale_head' ||
-                isSteerConflictCode(errorCodeOf(error))) &&
+              (code === 'inbox_stale_head' || isSteerConflictCode(code)) &&
               stationAnswered(error)
             ) {
+              failureMessage =
+                code === 'inbox_stale_head'
+                  ? 'The conversation changed before Station could accept the steer. Try again.'
+                  : 'This steer conflicted with an earlier message. Review the conversation.';
               await liveSteer.refused();
               if (
                 (activeChatsStore.getSnapshot()[sessionId]?.input ?? '') === ''
@@ -859,8 +954,7 @@ export function useSendMessage(
           addEphemeralMessage(sessionId, {
             role: 'system',
             sendFailure: true,
-            content:
-              'The steer was not sent. Review the conversation and try again.',
+            content: failureMessage,
           });
           options?.onAdmission?.('not-invoked');
           return false;
@@ -878,16 +972,15 @@ export function useSendMessage(
         currentState &&
         firstInteractiveSend &&
         !options?.skipPersonalApprovalDefault &&
+        !remote &&
+        (!connection ||
+          connection.capabilities.personalDefaults.state === 'allowed') &&
         currentState.queuedApprovalMode === undefined &&
         (options?.executionSnapshot
           ? options.executionSnapshot.executionOnCurrentStation
           : currentState?.executionOnCurrentStation) !== false
       ) {
-        if (
-          accountPreferences.requestScope &&
-          !accountPreferences.requestScope.isCurrent()
-        )
-          return false;
+        if (requestScope && !requestScope.isCurrent()) return false;
         const catalog = queryClient.getQueryData<ObservedAgentCatalog>([
           'agents',
         ]);
@@ -901,15 +994,21 @@ export function useSendMessage(
         const agentDefault = catalog?.agents?.find(
           (agent) => agent.slug === selectedAgent,
         )?.execution?.approvalMode;
+        const acp = acpApprovalFor(
+          queryClient
+            .getQueryData<ACPConnectionInfo[]>(['acp-connections'])
+            ?.find((entry) => entry.id === engineId),
+        );
+        const approvalEngine = acp
+          ? acp.engineId
+          : nonAcpApprovalEngine(engineId);
         const personalDefault =
           (!agentDefault || agentDefault === 'connection-default') &&
-          (engineId === 'codex' || engineId === 'claude' || engineId === 'muse')
-            ? engineId === 'codex'
-              ? accountPreferences.data?.values.interactiveApprovalModes?.codex
-              : engineId === 'claude'
-                ? accountPreferences.data?.values.interactiveApprovalModes
-                    ?.claude
-                : accountPreferences.data?.values.interactiveApprovalModes?.muse
+          approvalModeKnobSupported(approvalEngine, acp?.control)
+            ? personalApprovalMode(
+                accountPreferences.data?.values,
+                approvalEngine,
+              )
             : undefined;
         if (personalDefault) {
           currentState = {
@@ -924,13 +1023,34 @@ export function useSendMessage(
         }
       }
       const resolvedTurnId = turnId ?? randomCorrelationId();
+      const latestBeforeSend = activeChatsStore.getSnapshot()[sessionId];
+      if (!queueBusyFollowUp && isTurnInFlight(latestBeforeSend)) {
+        if (
+          sourceStart ||
+          mcpPromptOrigin ||
+          interruptedContinuation ||
+          (preserveComposer && !options?.queueOnBusy) ||
+          (attachments?.length &&
+            !(options?.queueOnBusy && options.queueFilesOnBusy))
+        ) {
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            content:
+              'A turn started while preparing this message. Send it after that turn finishes.',
+          });
+          options?.onAdmission?.('not-invoked');
+          return false;
+        }
+        queueBusyFollowUp = true;
+      }
+      currentState = latestBeforeSend;
       const transaction = prepareSendTransaction({
         state: currentState,
         submittedDraft,
         modelInput: content,
         attachments,
         clientTurnId: resolvedTurnId,
-        composed: preserveComposer,
+        composed: leaveComposer,
       });
       // The conversation this send names; the delivery lookup asks by it.
       // A replay sends (and is looked up) under the conversation its row
@@ -941,9 +1061,41 @@ export function useSendMessage(
         conversationId ??
         sessionId;
 
-      const abortController = new AbortController();
+      // What this chat's first send was shown, stated only for a chat's first
+      // send: a conversation already bound to an engine continues there. A
+      // replay states what its own row recorded, unchanged, never what the
+      // snapshot shows now: the row is the first send's own record, and the
+      // server refuses it if the engine or account has moved on since.
+      const isFirstSend =
+        currentState?.conversationId === undefined &&
+        conversationId === undefined &&
+        !options?.dispatch;
+      const firstSendEngine = options?.dispatch
+        ? options.executionSnapshot?.expectedEngine
+        : isFirstSend
+          ? observedEngine(
+              queryClient.getQueryData<ObservedAgentCatalog>(
+                connection
+                  ? ['agents', apiBase, connection.requestScope.authorityKey]
+                  : ['agents'],
+              ),
+              (options?.executionSnapshot
+                ? options.executionSnapshot.executionAgentId
+                : currentState?.executionAgentId) ?? agentSlug,
+            )
+          : undefined;
+      const firstSendCredential = options?.dispatch
+        ? options.executionSnapshot?.expectedCredential
+        : isFirstSend
+          ? currentState?.expectedCredential
+          : undefined;
 
-      if (!preserveComposer) clearInput(sessionId);
+      const abortController = new AbortController();
+      // Set once the request is about to go out. A failure before that
+      // reached nothing, whatever it was.
+      let requestMade = false;
+
+      if (!leaveComposer) clearInput(sessionId);
       updateChat(sessionId, {
         status: 'sending',
         // #2309: the optimistic window the server has not acknowledged yet.
@@ -953,7 +1105,7 @@ export function useSendMessage(
         // The window a Stop has to be held through, named (
         // review): from here until this dispatch's own `turn.started`.
         pendingClientTurnId: resolvedTurnId,
-        ...(preserveComposer ? {} : { attachments: [], attachmentStages: [] }),
+        ...(leaveComposer ? {} : { attachments: [], attachmentStages: [] }),
         // A new attempt for this key: a lookup answer about an earlier one
         // (a `received` whose refusal was lost in transit, before the
         // lookup-driven resend) describes nothing in flight now.
@@ -987,18 +1139,17 @@ export function useSendMessage(
           const { outboundDispatch } = await import('../lib/outboundQueue');
           const durable = outboundDispatch.beginLive({
             clientTurnId: resolvedTurnId,
-            station: {
-              apiBase,
-              ...(stationEnvironmentId
-                ? { environmentId: stationEnvironmentId }
-                : {}),
-            },
+            station,
             sessionId,
             agentSlug,
             executionAgentId: currentState?.executionAgentId,
             executionOnCurrentStation: currentState?.executionOnCurrentStation,
             expectedDefinitionFingerprint:
               currentState?.expectedDefinitionFingerprint,
+            ...(firstSendEngine ? { expectedEngine: firstSendEngine } : {}),
+            ...(firstSendCredential
+              ? { expectedCredential: firstSendCredential }
+              : {}),
             conversationId: sentConversationId,
             projectSlug: currentState?.projectSlug,
             content,
@@ -1106,10 +1257,12 @@ export function useSendMessage(
             ({ watchInFlightDelivery }) =>
               watchInFlightDelivery({
                 apiBase,
+                requestScope,
                 conversationId: sentConversationId,
                 clientTurnId: resolvedTurnId,
                 projectSlug: currentState?.projectSlug,
                 onAnswer: (outcome) => {
+                  if (connection && !connection.isCurrent()) return;
                   updateChat(
                     sessionId,
                     withDeliveryCheck(
@@ -1125,49 +1278,44 @@ export function useSendMessage(
 
       try {
         const {
+          cachedSummaryAwaitsFirstTurn,
           dispatchForeground,
           dispatchPossiblyQueuedForeground,
           dispatchQueuedForeground,
-        } = await import('../lib/foregroundMessageDispatch');
+          publishConversationInboxReceipt,
+        } = await import('../lib/composerForegroundDispatch');
         // #2436: the server applies the conversation's recorded posture to
         // this turn. The only posture this send carries is a pick the server
         // has not received yet (no session yet, or picked offline); it is
         // recorded on receipt, before the turn. A replayed turn carries the
         // chat's CURRENT queued pick, never one captured when it was queued.
         const carriedApprovalPick = currentState?.queuedApprovalMode;
-        // An inherited personal default (queued with its account namespace,
-        // not picked) in a Project chat goes as a hint, not a pick: the
-        // server applies it only below the Agent's default and the Project's
-        // layer (`recordPersonalApprovalDefault`), so nothing here waits for
-        // the Project's answer. Outside a Project, or to a Station whose
-        // chat-defaults read answered 404 (it may predate the hint), there is
-        // no Project layer and it goes as the pick it always was.
-        // #4518: except under a managed approval ceiling. As a pick, a saved
-        // default above the ceiling would be refused, and one within it
-        // recorded as a choice the next, tighter policy refuses. A Station
-        // that reports a ceiling postdates the hint, so the hint goes
-        // everywhere and the server lowers it as the default it is.
-        const asHintUnderCeiling =
-          managedCeiling !== undefined &&
+        // Use a hint on hosts that support the personal layer. Keep the
+        // carried-pick fallback for the original engine overrides on older hosts.
+        const values = accountPreferences.data?.values;
+        const hasExpandedApprovalDefaults =
+          values?.interactiveApprovalDefault !== undefined ||
+          ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES.some(
+            (engine) =>
+              values?.interactiveApprovalModes?.[engine] !== undefined,
+          );
+        const carriedAsHint =
           carriedApprovalPick !== undefined &&
           carriedApprovalPick !== 'connection-default' &&
-          currentState?.queuedApprovalDefaultNamespace !== undefined;
-        const carriedAsHint =
-          asHintUnderCeiling ||
-          (carriedApprovalPick !== undefined &&
-            carriedApprovalPick !== 'connection-default' &&
-            currentState?.queuedApprovalDefaultNamespace !== undefined &&
-            !!currentState.projectSlug &&
-            !(
-              accountPreferences.requestScope &&
-              queryClient.getQueryData(
-                projectChatDefaultsQueryKey(
-                  accountPreferences.requestScope,
-                  experienceNamespace ?? undefined,
-                  currentState.projectSlug,
-                ),
-              ) === null
-            ));
+          currentState?.queuedApprovalDefaultNamespace !== undefined &&
+          (managedCeiling !== undefined ||
+            hasExpandedApprovalDefaults ||
+            (!!currentState.projectSlug &&
+              !(
+                requestScope &&
+                queryClient.getQueryData(
+                  projectChatDefaultsQueryKey(
+                    requestScope,
+                    experienceNamespace ?? undefined,
+                    currentState.projectSlug,
+                  ),
+                ) === null
+              )));
         const dispatchInput = {
           apiBase,
           sessionId,
@@ -1181,22 +1329,15 @@ export function useSendMessage(
           expectedDefinitionFingerprint: options?.executionSnapshot
             ? options.executionSnapshot.expectedDefinitionFingerprint
             : currentState?.expectedDefinitionFingerprint,
-          // What the composer's snapshot showed this Agent running on, stated
-          // only for a chat's first send: a conversation already bound to an
-          // engine continues there, and a replayed (offline/queued) send may be
-          // arbitrarily older than the snapshot it would be judged against.
-          expectedEngine:
-            currentState?.conversationId === undefined &&
-            conversationId === undefined &&
-            !options?.dispatch
-              ? observedEngine(
-                  queryClient.getQueryData<ObservedAgentCatalog>(['agents']),
-                  (options?.executionSnapshot
-                    ? options.executionSnapshot.executionAgentId
-                    : currentState?.executionAgentId) ?? agentSlug,
-                )
-              : undefined,
-          projectSlug: currentState?.projectSlug,
+          // What the composer's snapshot showed this Agent running on, and what
+          // the person signed in to: stated for a chat's first send (above), and
+          // for its replay exactly as its outbox row recorded them. The server
+          // refuses a send whose engine or account is not this one.
+          expectedEngine: firstSendEngine,
+          expectedCredential: firstSendCredential,
+          projectSlug: options?.executionSnapshot
+            ? options.executionSnapshot.projectSlug
+            : currentState?.projectSlug,
           setApprovalMode: carriedAsHint ? undefined : carriedApprovalPick,
           setApprovalModeBasedOn: currentState?.approvalPostureSequence ?? null,
           requestedModel: options?.executionSnapshot
@@ -1215,13 +1356,17 @@ export function useSendMessage(
           ...(mcpPromptOrigin ? { mcpPromptOrigin } : {}),
           conversationId: sentConversationId,
           attachments,
-          // A composed message carries none of the composer's staged files.
-          attachmentStages: preserveComposer
+          // A composed message, or a replay, carries none of the composer's
+          // staged files.
+          attachmentStages: leaveComposer
             ? undefined
             : currentState?.attachmentStages,
           ambientContext,
           clientTurnId: resolvedTurnId,
           automaticBackground: Boolean(options?.dispatch),
+          onRequest: () => {
+            requestMade = true;
+          },
           signal: abortController.signal,
           skillExperience: sourceStart,
           skillExperienceAttachmentRoles: experienceDraft?.definition.inputs
@@ -1231,7 +1376,7 @@ export function useSendMessage(
             experienceDraft?.attachmentAssignments,
           requestScope: sourceStart
             ? options?.experienceRequestScope
-            : accountPreferences.requestScope,
+            : requestScope,
           ...(carriedAsHint
             ? { personalApprovalDefault: carriedApprovalPick }
             : {}),
@@ -1239,7 +1384,8 @@ export function useSendMessage(
         const offerInbox = Boolean(
           !queueBusyFollowUp &&
             currentState?.conversationId &&
-            !preserveComposer &&
+            (!preserveComposer ||
+              (options?.queueOnBusy && !interruptedContinuation)) &&
             !dispatchInput.setApprovalMode &&
             !dispatchInput.expectedDefinitionFingerprint &&
             !dispatchInput.attachments?.length &&
@@ -1248,11 +1394,7 @@ export function useSendMessage(
             !dispatchInput.skillExperience &&
             dispatchInput.executionOnCurrentStation !== false,
         );
-        if (
-          queueBusyFollowUp &&
-          accountPreferences.requestScope &&
-          !accountPreferences.requestScope.isCurrent()
-        )
+        if (queueBusyFollowUp && requestScope && !requestScope.isCurrent())
           throw new Error('The Station connection changed.');
         const queuedResult = queueBusyFollowUp
           ? await dispatchQueuedForeground(dispatchInput)
@@ -1261,29 +1403,57 @@ export function useSendMessage(
             : undefined;
         if (queuedResult?.outcome === 'queued') {
           stopDeliveryWatch?.();
-          await live?.accepted();
-          if (
-            accountPreferences.requestScope &&
-            !accountPreferences.requestScope.isCurrent()
-          )
-            return true;
-          const latest = activeChatsStore.getSnapshot()[sessionId];
-          const { input: _input, ...rollback } = rejectedSendRollback(
-            transaction,
-            latest,
+          publishConversationInboxReceipt(
+            queryClient,
+            requestScope,
+            apiBase,
+            queuedResult,
           );
+          await live?.accepted();
+          if (requestScope && !requestScope.isCurrent()) return true;
+          const latest = activeChatsStore.getSnapshot()[sessionId];
+          const ownsPendingSend =
+            latest?.pendingClientTurnId === resolvedTurnId &&
+            latest.abortController === abortController;
+          const restorePreviousSend =
+            ownsPendingSend &&
+            latest.status === 'sending' &&
+            latest.openTurnId === currentState?.openTurnId &&
+            latest.orchestrationTurnOpen ===
+              currentState?.orchestrationTurnOpen &&
+            (latest.orchestrationHistoryRevision ?? 0) ===
+              (currentState?.orchestrationHistoryRevision ?? 0);
+          // Queued, not refused: the held entry owns the text and any files,
+          // so neither returns to the composer; only the optimistic bubble goes.
+          const {
+            input: _input,
+            attachments: _attachments,
+            attachmentStages: _attachmentStages,
+            ...rollback
+          } = rejectedSendRollback(transaction, latest);
           updateChat(sessionId, {
             ...rollback,
-            ...(latest?.pendingClientTurnId === resolvedTurnId
+            ...(latest?.abortController === abortController
               ? {
-                  status: currentState?.status ?? 'idle',
-                  abortController: currentState?.abortController,
-                  pendingClientTurnId: currentState?.pendingClientTurnId,
-                  sendAwaitingTurnStart: currentState?.sendAwaitingTurnStart,
+                  abortController: restorePreviousSend
+                    ? currentState?.abortController
+                    : undefined,
                 }
               : {}),
+            ...(ownsPendingSend
+              ? {
+                  pendingClientTurnId: restorePreviousSend
+                    ? currentState?.pendingClientTurnId
+                    : undefined,
+                  sendAwaitingTurnStart: restorePreviousSend
+                    ? currentState?.sendAwaitingTurnStart
+                    : undefined,
+                }
+              : {}),
+            ...(restorePreviousSend
+              ? { status: currentState?.status ?? 'idle' }
+              : {}),
           });
-          invalidate(['conversation-inbox']);
           options?.onAdmission?.('accepted');
           return options?.dispatch
             ? ({ kind: 'queued' } satisfies OutboundDispatchTransportResult)
@@ -1296,6 +1466,13 @@ export function useSendMessage(
         stopDeliveryWatch?.();
         // Station answered with the turn: the transcript holds it now.
         await live?.accepted();
+        if (connection && !connection.isCurrent())
+          return options?.dispatch
+            ? {
+                kind: 'accepted' as const,
+                providerTurnId: receipt.providerTurnId,
+              }
+            : true;
         updateChat(
           sessionId,
           withDeliveryCheck(
@@ -1309,7 +1486,8 @@ export function useSendMessage(
           assignConversationId(sessionId, receipt.conversationId);
         }
         updateChat(sessionId, {
-          status: 'sending',
+          // Admission does not say the turn is still running. Its terminal
+          // event may already have settled the optimistic sending state.
           abortController: undefined,
           orchestrationSessionStarted: true,
           ...(sourceStart &&
@@ -1391,7 +1569,7 @@ export function useSendMessage(
               receipt.conversationId,
               currentState?.conversationId,
             ],
-            accountPreferences.requestScope,
+            requestScope,
           )
         ) {
           invalidate(['orchestration-sessions']);
@@ -1407,6 +1585,10 @@ export function useSendMessage(
           : true;
       } catch (error) {
         stopDeliveryWatch?.();
+        if (connection && !connection.isCurrent()) {
+          await live?.unanswered();
+          return options?.dispatch ? { kind: 'unanswered' as const } : false;
+        }
         const deliveryWasObserved = () => {
           const observedChat = activeChatsStore.getSnapshot()[sessionId];
           return (
@@ -1432,17 +1614,21 @@ export function useSendMessage(
         };
         // A witnessed start outranks a later failure of this HTTP response.
         if (deliveryWasObserved()) return settleObservedDelivery();
-        // The outbox row follows what the answer proves. Any response is
-        // Station's own answer: a refusal started nothing (the composer gets
-        // the text back below), and a may-have-started answer keeps the row
-        // as unconfirmed evidence, never resent, and says so in the chat.
-        // No response: kept for replay with the same key (the queue notice
-        // below). No response and not a transport failure: kept as
-        // evidence, never resent.
+        // The outbox row follows what the answer proves. Station's own
+        // answer: a refusal started nothing (the composer gets the text back
+        // below), and a may-have-started answer keeps the row as unconfirmed
+        // evidence, never resent, and says so in the chat. A send this
+        // device refused before making the request started nothing either:
+        // the row goes and the composer gets the text back. Anything else is
+        // no answer: the row is released for Station's delivery lookup (the
+        // queue notice below) and the composer is not handed a second copy.
+        // The message is only ever in one of the two.
+        let liveAwaitsLookup = false;
         if (live) {
-          const foreground = await import('../lib/outboundQueue')
-            .then((queue) => queue.readForeground(error))
-            .catch(() => undefined);
+          const queue = await import('../lib/outboundQueue').catch(
+            () => undefined,
+          );
+          const foreground = queue?.readForeground(error);
           const userStopped =
             (abortController as UserCancelableAbortController)._userInitiated &&
             abortController.signal.aborted;
@@ -1462,10 +1648,24 @@ export function useSendMessage(
             // Station refused it (nothing started): the composer gets the
             // text back below.
             await live.refused();
+          } else if (remote) {
+            // No answer through a paired Station: kept as unconfirmed.
+            await live.indeterminate('Check delivery before retrying.');
+          } else if (
+            !requestMade &&
+            queue?.classifyUndeliverableSend(error) === null
+          ) {
+            // Failed here before any request was made (a send this device
+            // would not build), so nothing reached Station: the composer gets
+            // the text back below, and no row is left to be sent again beside
+            // it. A transport failure this early (the send code itself could
+            // not be loaded) still waits in the outbox for the connection.
+            await live.refused();
           } else {
             // No answer from Station: only its delivery lookup can say what
             // happened, so the row is released for that, never resent blind.
             await live.unanswered();
+            liveAwaitsLookup = true;
           }
         }
         if (sourceStart) {
@@ -1481,7 +1681,7 @@ export function useSendMessage(
           clearStreamingMessage(sessionId);
           addEphemeralMessage(sessionId, {
             role: 'system',
-            content: `Visual skill start was not confirmed. Your selection is retained; inspect the conversation before trying again. ${error instanceof Error ? error.message : String(error)}`,
+            content: `Visual skill start was not confirmed. Your selection is retained; inspect the conversation before trying again. ${describeStationFailure(error).body}`,
           });
           invalidate(['orchestration-sessions']);
           return false;
@@ -1512,7 +1712,7 @@ export function useSendMessage(
             sendAwaitingTurnStart: undefined,
           });
           clearStreamingMessage(sessionId);
-          clearEphemeralMessages(sessionId);
+          if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
           const standing = sessionApprovalOverride(
             activeChatsStore.getSnapshot()[sessionId],
           );
@@ -1561,6 +1761,7 @@ export function useSendMessage(
                             ambientContext,
                             resolvedTurnId,
                             {
+                              connection,
                               queueOnBusy: options?.queueOnBusy,
                               onAdmission,
                               claimRetry: options?.claimRetry,
@@ -1625,6 +1826,24 @@ export function useSendMessage(
         );
         const undeliverableCause =
           queueModule?.classifyUndeliverableSend(err) ?? null;
+        if (remote && !options?.dispatch && !stationAnswered(err)) {
+          clearStreamingMessage(sessionId);
+          updateChat(sessionId, {
+            ...withDeliveryCheck(
+              activeChatsStore.getSnapshot()[sessionId],
+              resolvedTurnId,
+              'indeterminate',
+            ),
+            status: 'idle',
+            error: undefined,
+            abortController: undefined,
+            pendingClientTurnId: undefined,
+            sendAwaitingTurnStart: undefined,
+          });
+          options?.onAdmission?.('indeterminate');
+          return false;
+        }
+
         if (undeliverableCause && mcpPromptOrigin && !options?.dispatch) {
           updateChat(sessionId, {
             status: 'error',
@@ -1637,7 +1856,10 @@ export function useSendMessage(
           options?.onAdmission?.('indeterminate');
           return false;
         }
-        if (undeliverableCause && !options?.dispatch) {
+        // A live row released for the lookup above waits there whatever the
+        // failure was (an answer that could not be read, say): the same
+        // notice, and no rollback into the composer.
+        if ((undeliverableCause || liveAwaitsLookup) && !options?.dispatch) {
           try {
             const { outboundDispatch } = await import('../lib/outboundQueue');
             // A live send already has its outbox row, settled by the outcome
@@ -1646,12 +1868,7 @@ export function useSendMessage(
             if (!live)
               await outboundDispatch.recordUnanswered(
                 {
-                  station: {
-                    apiBase,
-                    ...(stationEnvironmentId
-                      ? { environmentId: stationEnvironmentId }
-                      : {}),
-                  },
+                  station,
                   clientTurnId: resolvedTurnId,
                   sessionId,
                   agentSlug,
@@ -1660,6 +1877,12 @@ export function useSendMessage(
                     currentState?.executionOnCurrentStation,
                   expectedDefinitionFingerprint:
                     currentState?.expectedDefinitionFingerprint,
+                  ...(firstSendEngine
+                    ? { expectedEngine: firstSendEngine }
+                    : {}),
+                  ...(firstSendCredential
+                    ? { expectedCredential: firstSendCredential }
+                    : {}),
                   conversationId: sentConversationId,
                   projectSlug: currentState?.projectSlug,
                   content,
@@ -1724,10 +1947,7 @@ export function useSendMessage(
             }
             updateChat(sessionId, {
               status: 'error',
-              error:
-                queueError instanceof Error
-                  ? `Send unavailable: ${queueError.message}`
-                  : 'Send unavailable',
+              error: describeStationFailure(queueError, connection).body,
               abortController: undefined,
             });
             return false;
@@ -1769,17 +1989,31 @@ export function useSendMessage(
                   const { discardMessage } = await import(
                     '../lib/messageDeliveryActions'
                   );
-                  // Every unanswered send awaits lookup and needs explicit withdrawal.
+                  const { outboundDispatch } = await import(
+                    '../lib/outboundQueue'
+                  );
+                  // An unanswered send awaits lookup and needs the explicit
+                  // withdrawal. Once Station has answered that it never
+                  // received it, the row is an ordinary unsent message (not
+                  // gone yet, or Not sent) and is discarded as one. A status
+                  // that cannot be read is treated as still unconfirmed.
+                  const rowStatus = await outboundDispatch
+                    .rowStatus(resolvedTurnId, station, sentConversationId)
+                    .catch(() => undefined);
                   await discardMessage(
                     sessionId,
                     resolvedTurnId,
-                    'unconfirmed',
+                    rowStatus === 'pending' || rowStatus === 'failed'
+                      ? 'not-sent'
+                      : 'unconfirmed',
+                    station,
+                    sentConversationId,
                   );
                   updateChat(sessionId, { status: 'idle' });
                 } catch (discardError) {
                   updateChat(sessionId, {
                     status: 'error',
-                    error: `Discard failed: ${discardError instanceof Error ? discardError.message : String(discardError)}`,
+                    error: `Discard failed: ${describeStationFailure(discardError).body}`,
                   });
                 }
               },
@@ -1813,15 +2047,20 @@ export function useSendMessage(
         // the two raw-error surfaces produced it.
         const translated =
           foreground?.translation ??
-          translateChatError({
-            status: err.status,
-            // A validation refusal reads as its reasons, not schema keys.
-            message: userFacingErrorMessage(err),
-            code: err.code,
-          });
+          describeStationFailure(err, connection, resolvedTurnId);
         const terminalSession = foregroundIndeterminate
           ? false
           : (translated as ChatErrorTranslation).terminalSession;
+        // Refused because an earlier start on this Session blocks it: nothing
+        // was sent and nothing failed (that turn may still be running). The
+        // chat is not marked failed, and there is no blind Retry; the notice
+        // says what clears it, and the text is back in the composer.
+        const turnStartBlocked =
+          !foregroundIndeterminate &&
+          (err.code === TURN_START_HELD_CODE ||
+            err.code === TURN_START_HELD_UNTIL_RESTART_CODE ||
+            err.code === TURN_START_BUSY_CODE ||
+            err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE);
         const dispatchClaim = options?.dispatch;
         if (dispatchClaim) {
           // Once the foreground call has begun, neither an abort, a network
@@ -1851,7 +2090,10 @@ export function useSendMessage(
           // non-error and let the persisted server lifecycle name it. The
           // refusal itself is carried by the ephemeral notice below, which
           // already suppresses Retry for exactly this case.
-          status: foregroundIndeterminate || terminalSession ? 'idle' : 'error',
+          status:
+            foregroundIndeterminate || terminalSession || turnStartBlocked
+              ? 'idle'
+              : 'error',
           error: userFacingErrorMessage(err),
           abortController: undefined,
           ...(foregroundIndeterminate
@@ -1879,13 +2121,32 @@ export function useSendMessage(
         // whether this caller may start one (`callerAccess.startChat`).
         const failureHint = chatErrorHintFor(
           translated,
-          activeChatsStore.getSnapshot()[sessionId]?.conversationOpenState
-            ?.callerAccess,
+          conversationAccessFor(
+            activeChatsStore.getSnapshot()[sessionId],
+            connection,
+          ),
         );
-        clearEphemeralMessages(sessionId);
-        addEphemeralMessage(sessionId, {
-          role: 'system',
+        if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
+        const failureMessage = {
+          role: 'system' as const,
           sendFailure: true,
+          ...(!foregroundIndeterminate &&
+          !terminalSession &&
+          stationAnswered(err) &&
+          (translated.title === 'Not sent' ||
+            translated.title === 'Request failed')
+            ? {
+                deliveryNotice: {
+                  clientTurnId: resolvedTurnId,
+                  text: content,
+                  description: translated.body,
+                  diagnostic: [err.code, err.message]
+                    .filter(Boolean)
+                    .join(': '),
+                  state: 'not-sent' as const,
+                },
+              }
+            : {}),
           // Title on its own line, as `formatChatErrorDisplay` shapes the
           // transcript's error markers: "Error: thread … Provider session…"
           // ran the label into the engine's text.
@@ -1894,10 +2155,16 @@ export function useSendMessage(
           }${
             // Said only when the rollback put the draft back: a user who
             // typed during the send keeps what they typed instead.
-            err.code === SESSION_START_INDETERMINATE_CODE &&
-            'input' in rollbackComposer
+            (
+              err.code === SESSION_START_INDETERMINATE_CODE || turnStartBlocked
+            ) && 'input' in rollbackComposer
               ? ' Your message is back in the composer.'
-              : ''
+              : // An outbox send: its row was kept above (`indeterminate`)
+                // and the composer was not touched, so the message waits in
+                // the pending list.
+                turnStartBlocked && dispatchClaim
+                ? ' Your message is kept in the pending list.'
+                : ''
           }`,
           ...(terminalSession ? { terminalSession: true } : {}),
           // A workspace refusal is permanent for this conversation. Other
@@ -1913,10 +2180,12 @@ export function useSendMessage(
             err.code === ATTACHMENT_INPUT_UNSUPPORTED_CODE && !dispatchClaim
               ? {
                   label: 'Remove attachments',
-                  handler: () => removeRefusedAttachments(apiBase, sessionId),
+                  handler: () =>
+                    removeRefusedAttachments(apiBase, sessionId, requestScope),
                 }
               : terminalSession ||
                   foregroundIndeterminate ||
+                  turnStartBlocked ||
                   dispatchClaim ||
                   err.code === SESSION_START_INDETERMINATE_CODE ||
                   // #3290: refused again until the configuration or mode
@@ -1925,6 +2194,9 @@ export function useSendMessage(
                   // The chips changed under the user; a blind resend would run
                   // on the new engine without them having looked.
                   err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+                  // The account is not the one signed in to: a blind resend
+                  // would run on whichever it is now.
+                  err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE
@@ -1944,6 +2216,7 @@ export function useSendMessage(
                             ambientContext,
                             resolvedTurnId,
                             {
+                              connection,
                               queueOnBusy: options?.queueOnBusy,
                               onAdmission,
                               claimRetry: options?.claimRetry,
@@ -1953,7 +2226,35 @@ export function useSendMessage(
                       );
                     },
                   },
-        });
+        };
+
+        if (failureMessage.deliveryNotice) {
+          // A verified refusal belongs to the person's message, using the same
+          // transcript bubble and delivery actions for every Station route.
+          const latest = activeChatsStore.getSnapshot()[sessionId];
+          const optimistic = transaction.optimisticMessages.find(
+            (message) => message.clientId === resolvedTurnId,
+          );
+          updateChat(sessionId, {
+            messages: [
+              ...(latest?.messages ?? []).filter(
+                (message) => message.clientId !== resolvedTurnId,
+              ),
+              {
+                ...optimistic,
+                id: optimistic?.id ?? resolvedTurnId,
+                role: 'user',
+                clientId: resolvedTurnId,
+                content,
+                timestamp: optimistic?.timestamp ?? Date.now(),
+                deliveryNotice: failureMessage.deliveryNotice,
+                action: failureMessage.action,
+              },
+            ],
+          });
+        } else {
+          addEphemeralMessage(sessionId, failureMessage);
+        }
         // The engine just answered the image question for itself; the
         // inventory read that carries its handshake answer is cached for
         // minutes and may predate that answer. Re-read it so the composer's
@@ -1969,7 +2270,8 @@ export function useSendMessage(
         // actually resolved to.
         if (
           err.code === MODEL_NOT_ADVERTISED_CODE ||
-          err.code === EXECUTION_ENGINE_CHANGED_CODE
+          err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+          err.code === EXECUTION_CREDENTIAL_CHANGED_CODE
         ) {
           invalidate(['agents']);
           invalidate(['acp-connections']);
@@ -2010,18 +2312,17 @@ export function useSendMessage(
       managedCeiling,
       experienceNamespace,
       experienceAuthorityStatus,
-      inboxRequestScope,
-      apiBase,
+      hostApiBase,
       assignConversationId,
       clearEphemeralMessages,
       clearInput,
-      clearStreamingMessage,
+      clearStreamingState,
       handleSlashCommand,
       invalidate,
       queryClient,
       onActiveSessionChange,
       onError,
-      updateChat,
+      updateChatState,
       stationEnvironmentId,
     ],
   );
@@ -2088,12 +2389,38 @@ export function describeStopTurnOutcome(outcome: StopTurnOutcome): string {
   return 'There was no turn running to stop.';
 }
 
-export function useCancelMessage(apiBase?: string) {
+export function useCancelMessage(
+  apiBase?: string,
+  connection?: StationConnection,
+) {
   const { updateChat } = useActiveChatActions();
+  const { observation } = useAuthorityPersistence();
+  const hostEnvironmentId = observation?.environmentId;
 
   return useCallback(
     async (sessionId: string): Promise<StopTurnOutcome> => {
       const state = activeChatsStore.getSnapshot()[sessionId];
+      if (
+        !connection &&
+        state?.stationBinding &&
+        state.stationBinding.environmentId !== hostEnvironmentId
+      )
+        return {
+          kind: 'failed',
+          reason:
+            'Reconnect to the Station that owns this conversation before stopping.',
+        };
+      if (
+        (connection &&
+          (!connection.isCurrent() ||
+            connection.capabilities.stop.state !== 'allowed')) ||
+        (state && !chatBelongsToStation(state, connection))
+      )
+        return {
+          kind: 'failed',
+          reason:
+            'Reconnect to the Station that owns this conversation before stopping.',
+        };
       // the old guard required a browser abort controller,
       // which the send path clears the moment the orchestration POST returns —
       // so for most of a turn's life Stop silently did nothing at all. The
@@ -2116,6 +2443,19 @@ export function useCancelMessage(apiBase?: string) {
       }
       updateChat(sessionId, { stopPending: true });
       const target = liveTurnTarget(state, sessionId);
+      const stillOwnsTurn = () => {
+        const latest = activeChatsStore.getSnapshot()[sessionId];
+        const latestTarget = latest
+          ? liveTurnTarget(latest, sessionId)
+          : undefined;
+        return (
+          (!connection || connection.isCurrent()) &&
+          latest?.conversationId === state.conversationId &&
+          latest?.currentSessionId === state.currentSessionId &&
+          latestTarget?.threadId === target.threadId &&
+          latestTarget?.turnId === target.turnId
+        );
+      };
       let settledResult: InterruptTurnResult | undefined;
       try {
         // The browser stream is only an observer of the engine turn. Ask the
@@ -2134,13 +2474,15 @@ export function useCancelMessage(apiBase?: string) {
           ...(state.pendingClientTurnId
             ? { clientTurnId: state.pendingClientTurnId }
             : {}),
-          apiBase,
+          apiBase: connection?.targetApiBase ?? apiBase,
+          requestScope: connection?.requestScope,
         });
+        if (!stillOwnsTurn()) return { kind: 'not-running' };
         settledResult = result;
         return { kind: 'settled', result };
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : String(error ?? '');
+        if (!stillOwnsTurn()) return { kind: 'not-running' };
+        const message = describeStationFailure(error).body;
         // The SAME derivation the continuation path uses to separate "this
         // request provably never left the browser" from "no answer, and no
         // way to know." A POST that timed out may already have interrupted
@@ -2168,22 +2510,32 @@ export function useCancelMessage(apiBase?: string) {
         const turnSettled =
           settledResult !== undefined &&
           settledResult.outcome !== 'pending-turn-start';
-        updateChat(sessionId, {
-          status: 'idle',
-          abortController: undefined,
-          stopPending: false,
-          ...(turnSettled
-            ? {
-                orchestrationTurnOpen: false,
-                error: undefined,
-                // #2309: the same receipt closes the server-named turn for
-                // this client until the record itself moves on.
-                ...(target.turnId ? { stopSettledTurnId: target.turnId } : {}),
-              }
-            : {}),
-        });
+        if (!stillOwnsTurn()) {
+          // Only release the old button claim; the replacement execution owns all other state.
+          if (
+            (!connection || connection.isCurrent()) &&
+            activeChatsStore.getSnapshot()[sessionId]?.stopPending
+          )
+            updateChat(sessionId, { stopPending: false });
+        } else
+          updateChat(sessionId, {
+            status: 'idle',
+            abortController: undefined,
+            stopPending: false,
+            ...(turnSettled
+              ? {
+                  orchestrationTurnOpen: false,
+                  error: undefined,
+                  // #2309: the same receipt closes the server-named turn for
+                  // this client until the record itself moves on.
+                  ...(target.turnId
+                    ? { stopSettledTurnId: target.turnId }
+                    : {}),
+                }
+              : {}),
+          });
       }
     },
-    [apiBase, updateChat],
+    [apiBase, connection, hostEnvironmentId, updateChat],
   );
 }

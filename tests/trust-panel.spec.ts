@@ -1,9 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
-import {
-  dismissSetupLauncher,
-  seedOrchestrationRoutes,
-} from './helpers/orchestration';
+import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // Seed Flow as not-configured, then open the code layout's Trust pane tab.
 async function seedFlowNotConfigured(page: Page) {
@@ -138,7 +135,6 @@ test.describe('Surface trust panel in the coding layout', () => {
     );
 
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await openTrustTab(page);
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
@@ -187,7 +183,6 @@ test.describe('Surface trust panel in the coding layout', () => {
     );
 
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await openTrustTab(page);
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
@@ -225,7 +220,6 @@ test.describe('Surface trust panel in the coding layout', () => {
     );
 
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await openTrustTab(page);
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });

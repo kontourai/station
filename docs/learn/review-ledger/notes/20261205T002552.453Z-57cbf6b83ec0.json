@@ -1,0 +1,7 @@
+{
+  "revision": "1ce3acde60114f884e65249f15a0f6b5ac1b9adf",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Shortened the state/kind/count owner row to fit the agent-context byte budget: it still names StatusChip, Tag and Count in components/ for the shell and the kit StatusBadge/Badge for panes; the usage detail lives in docs/patterns/frontend.md, linked from the recipes line above.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

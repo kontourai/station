@@ -1,0 +1,7 @@
+{
+  "revision": "19fcc868f707a1b5fba58eb6c342948e0f4cc0b6",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the mobile-chat-composer delta against the real orchestration POST, foreground receipt handler, activeChats persistence and ChatDock reader lease. Both390x844 destinations passed in production browser fixtures; removing the reader lease made both named URL assertions fail after persisted admission, and byte-identical restoration passed both again. The added coverage row describes this boundary only, not live providers, physical devices, reload recovery or completed turns. Existing surface-owner claims are unchanged by the added cases.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

@@ -150,6 +150,75 @@ function connectionSecretEchoes(config: Record<string, unknown>): string[] {
   return [...echoes].sort((a, b) => b.length - a.length);
 }
 
+/**
+ * Does this text carry a credential this connection holds, in any rendering?
+ *
+ * This decides whether a provider's own catalogue entry is a credential in
+ * disguise, so it is narrower than the redaction above on purpose: only values
+ * under a secret-shaped key count, but of any length. A host, or an ordinary
+ * setting of 8+ characters such as the default model's name, is not a secret,
+ * and treating it as one would drop the very model selector the person chose.
+ */
+function carriesConnectionSecret(
+  text: string,
+  config: Record<string, unknown>,
+): boolean {
+  const leaves: Array<{ key: string; value: string }> = [];
+  collectStringLeaves(config, leaves);
+  for (const { key, value } of leaves) {
+    const trimmed = value.trim();
+    // Any non-empty credential counts, however short: the connection routes
+    // accept a key of any length. The diagnostic scrubber above keeps its own
+    // length heuristic.
+    if (!trimmed || !isSecretShapedKey(key)) continue;
+    const forms = [
+      trimmed,
+      encodeURIComponent(trimmed),
+      ...base64Forms(trimmed),
+    ];
+    // A long credential is secret enough that any entry containing it is a
+    // leak. A short one (a local server's placeholder such as `x` or `none`)
+    // is not: containing it proves nothing, and dropping every entry that has
+    // the letter would empty a working catalogue. Only an entry that is the
+    // credential, or carries it as a whole token, repeats it.
+    const matches =
+      trimmed.length >= WHOLE_TOKEN_CREDENTIAL_BELOW_LENGTH
+        ? (form: string) => text.includes(form)
+        : (form: string) => hasWholeToken(text, form);
+    if (forms.some((form) => form && matches(form))) return true;
+  }
+  return false;
+}
+
+/** A credential shorter than this is matched as a whole token, not a substring. */
+const WHOLE_TOKEN_CREDENTIAL_BELOW_LENGTH = 8;
+
+/** Token boundaries in a model id or name: `-`, `_`, `/`, `.`, `:` and whitespace. */
+const TOKEN_BOUNDARY = '[-_/.:\\s]';
+
+function hasWholeToken(text: string, token: string): boolean {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    `(?:^|${TOKEN_BOUNDARY})${escaped}(?:$|${TOKEN_BOUNDARY})`,
+  ).test(text);
+}
+
+/**
+ * A provider's catalogue is its own text. Drop every entry whose id or name
+ * carries a credential this connection holds, and keep the rest in order. Every
+ * surface that projects a catalogue (the check, the saved record, the
+ * inventory and the legacy catalogue read) goes through this one filter.
+ */
+export function withoutCredentialModels<
+  T extends { id: string; name?: string },
+>(models: readonly T[], config: Record<string, unknown>): T[] {
+  return models.filter(
+    (model) =>
+      !carriesConnectionSecret(model.id, config) &&
+      !carriesConnectionSecret(model.name ?? '', config),
+  );
+}
+
 export function redactConnectionSecretEchoes(
   message: string,
   config: Record<string, unknown>,
