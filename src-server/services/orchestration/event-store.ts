@@ -68,6 +68,7 @@ import { appearanceProposalReferenceOfEvent } from '@kontourai/station-contracts
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { parseLearningContextContributions } from '@kontourai/station-contracts/learning-review';
 import {
+  CONVERSATION_FORK_REFUSAL_CODES,
   CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
   type ConversationForkProvenance,
   type ConversationHandoffProjection,
@@ -551,6 +552,8 @@ class EventAppendTransactionLostError extends Error {
   }
 }
 const SQLITE_BUSY_TIMEOUT_MS = 5_000;
+/** The most side chats one conversation may have (#5865). */
+const SIDE_CHATS_PER_CONVERSATION_MAX = 50;
 
 // The polling projection and writer cleanup must classify exactly the same rows.
 const SESSION_TURN_TERMINAL_RETIREMENT_PREDICATE = `state NOT IN ('lifecycle', 'settled') AND purpose != 'task-dispatch'
@@ -7424,6 +7427,22 @@ export class EventStore {
         throw new ConversationForkContextError(
           'The fork identity already has a possible provider start.',
         );
+      // A conversation has at most this many side chats. Counted inside the
+      // reservation, so two requests cannot both take the last place.
+      if (snapshot.relation === 'side-chat') {
+        const held = this.db
+          .prepare(
+            `SELECT COUNT(*) AS held FROM orchestration_conversation_fork_context
+             WHERE source_conversation_id = ? AND state IN ('prepared', 'ready')
+               AND json_extract(snapshot_json, '$.relation') = 'side-chat'`,
+          )
+          .get(snapshot.sourceConversationId) as { held: number };
+        if (held.held >= SIDE_CHATS_PER_CONVERSATION_MAX)
+          throw new ConversationForkContextError(
+            'This chat already has the most side chats it can have.',
+            CONVERSATION_FORK_REFUSAL_CODES.sideChatLimit,
+          );
+      }
       this.db
         .prepare(`INSERT INTO orchestration_conversation_fork_context (
         target_conversation_id, fork_event_id, source_conversation_id, source_agent, target_agent,
@@ -7670,7 +7689,12 @@ export class EventStore {
       branch_point: string | null;
       source_session: string | null;
     }>;
-    for (const row of sideChats)
+    const listedPerSource = new Map<string, number>();
+    for (const row of sideChats) {
+      // A conversation lists at most the side chats it may have.
+      const listed = listedPerSource.get(row.source_conversation_id) ?? 0;
+      if (listed >= SIDE_CHATS_PER_CONVERSATION_MAX) continue;
+      listedPerSource.set(row.source_conversation_id, listed + 1);
       facts.push({
         sourceConversationId: row.source_conversation_id,
         targetConversationId: row.target_conversation_id,
@@ -7681,6 +7705,7 @@ export class EventStore {
         continuation: 'replay-seed' as const,
         relation: 'side-chat' as const,
       });
+    }
     // Events come in stream order and side chats in creation order; with both
     // present the list is one creation-ordered list. Without, nothing moves.
     if (sideChats.length)

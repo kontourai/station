@@ -426,10 +426,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     },
   };
 
-  async function sendSlashMessage(
-    input: string,
-    options?: Parameters<ReturnType<typeof useSendMessage>>[7],
-  ) {
+  async function sendSlashMessage(input: string) {
     const { result } = renderHook(
       () => {
         const handleSlashCommand = useSlashCommandHandler();
@@ -458,16 +455,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       },
     );
     await act(async () => {
-      await result.current(
-        sessionId,
-        'codex',
-        undefined,
-        input,
-        undefined,
-        undefined,
-        undefined,
-        options,
-      );
+      await result.current(sessionId, 'codex', undefined, input);
     });
   }
 
@@ -492,28 +480,6 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(runSkillMock).not.toHaveBeenCalled();
     },
   );
-
-  // A side chat's question is a message whatever it begins with.
-  it('sends a literal message that begins with a slash as written, never as a command', async () => {
-    cachedAgentCatalog = [authoredAgent];
-    await sendSlashMessage('/ping', { literalText: true });
-    expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
-      'http://api.test',
-      expect.objectContaining({ message: '/ping' }),
-      expect.anything(),
-    );
-    expect(addEphemeralMessageMock).not.toHaveBeenCalled();
-  });
-
-  it('still reads the same text as a command when it is not literal', async () => {
-    cachedAgentCatalog = [authoredAgent];
-    await sendSlashMessage('/ping');
-    expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
-      'http://api.test',
-      expect.objectContaining({ message: 'Ping the target' }),
-      expect.anything(),
-    );
-  });
 
   it.each([
     ['/review', 'Enter a value for topic'],

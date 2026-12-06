@@ -2016,6 +2016,10 @@ export const CONVERSATION_FORK_REFUSAL_CODES = Object.freeze({
   idempotencyConflict: 'conversation_fork_idempotency_conflict',
   /** A side chat was asked of a conversation that is itself a side chat (409). */
   sideChatOfSideChat: 'conversation_fork_side_chat_of_side_chat',
+  /** A side chat was asked for a Project other than its conversation's (409). */
+  sideChatOtherProject: 'conversation_fork_side_chat_other_project',
+  /** The conversation already has the most side chats it may have (409). */
+  sideChatLimit: 'conversation_fork_side_chat_limit',
 } as const);
 export type ConversationForkRefusalCode =
   (typeof CONVERSATION_FORK_REFUSAL_CODES)[keyof typeof CONVERSATION_FORK_REFUSAL_CODES];
