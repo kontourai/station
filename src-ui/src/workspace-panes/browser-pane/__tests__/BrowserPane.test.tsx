@@ -1882,12 +1882,14 @@ describe('BrowserPane wave 2 fix round', () => {
     const { calls } = renderPane(
       {
         'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        'GET /api/browser/projects/alpha/local-targets': ok([]),
         'GET /api/browser/sessions?projectSlug=alpha': () =>
           failing ? refuse(500, 'internal')() : retryResponse,
       },
       { kind: 'new' },
     );
-    const error = await screen.findByRole('alert');
+    const sessions = await screen.findByRole('region', { name: 'Sessions' });
+    const error = await within(sessions).findByRole('alert');
     expect(
       within(error).getByText('Browser sessions could not be listed'),
     ).toBeTruthy();
