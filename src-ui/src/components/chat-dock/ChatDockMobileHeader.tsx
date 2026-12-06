@@ -25,6 +25,7 @@ import type { ContextPercentageSource } from '../conversation-stats/ContextPerce
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { MobileSheetPending } from './MobileSheetPending';
+import { MOBILE_CHAT_ACTIONS_TRIGGER_CLASS } from './mobileChatActionsTrigger';
 import { useMobileDockHeaderMotion } from './useMobileDockHeaderMotion';
 
 const chatActionsSurface = { id: 'chat-actions', label: 'Chat actions' };
@@ -392,7 +393,7 @@ export function ChatDockMobileHeader({
             <button
               ref={chatActionsTriggerRef}
               type="button"
-              className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-overflow-trigger"
+              className={`app-toolbar__icon-btn chat-dock__mobile-header-icon ${MOBILE_CHAT_ACTIONS_TRIGGER_CLASS}`}
               aria-haspopup="dialog"
               aria-expanded={isOverflowOpen}
               aria-label={chatActionsSurface.label}

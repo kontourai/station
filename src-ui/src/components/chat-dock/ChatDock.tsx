@@ -259,6 +259,7 @@ import type { ConversationOpenRecovery } from './conversationOpenController';
 import { conversationRefusalMessage } from './conversationRefusalCopy';
 import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
+import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
 import { NewChatUnavailableError } from './newChatErrors';
 import {
   activateProjectChat,
@@ -5647,11 +5648,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   canOpenFiles={!!sessionCodingLayout}
                   // The phone opens Active work from its Chat actions sheet; the
                   // button that opened that sheet is the one still on screen.
-                  returnFocusTarget={
-                    document.querySelector<HTMLElement>(
-                      '.chat-dock__mobile-overflow-trigger',
-                    ) ?? composerMenuTriggerRef.current
-                  }
+                  returnFocusTarget={mobileChatActionsTrigger(
+                    composerMenuTriggerRef.current,
+                  )}
                   onClose={() => setActiveWorkPanel(null)}
                   onOpenFile={(file) => {
                     setActiveWorkPanel(null);
