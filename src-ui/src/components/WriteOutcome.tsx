@@ -83,8 +83,13 @@ const SAVE_WORDS: WriteWords = {
   notFound: 'Station found nothing saved.',
 };
 
-/** Reading the Station to learn whether a write landed. */
-const CHECKING = 'Checking…';
+/**
+ * The word of a chip that says Station is reading to learn whether a write
+ * landed. It is a state chip beside a control, not a wait that replaces
+ * content, so it is not one of the skeleton family's waits.
+ */
+const CHECKING_WORD = 'Checking';
+const CHECKING = `${CHECKING_WORD}…`;
 
 /**
  * How a write ended, beside its control: Saved, Saving…, Checking…, Couldn't
