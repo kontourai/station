@@ -319,8 +319,10 @@ test.each(['acp', 'codex'] as const)(
         ).toMatchObject({
           turnId,
           toolName: 'mcp_station-control_html_render',
-          output: { success: true },
         });
+        expect(
+          events.find(({ id }) => id === 'provider-echo')?.payload,
+        ).not.toHaveProperty('htmlReply');
         if (provider === 'codex') {
           expect(
             events.find(({ id }) => id === 'wrapped-result')?.payload,
