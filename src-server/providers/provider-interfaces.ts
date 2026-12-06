@@ -107,6 +107,8 @@ export interface ISchedulerProvider {
   readonly id: string;
   readonly displayName: string;
   readonly capabilities: SchedulerCapability[];
+  /** See `SchedulerProviderInfo.requestKeyReplayMs`. */
+  readonly requestKeyReplayMs?: number;
   getFormFields?(): SchedulerFormField[];
   listJobs(): Promise<SchedulerJob[]>;
   addJob(opts: AddJobOpts): Promise<string>;

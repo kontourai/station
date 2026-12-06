@@ -545,6 +545,14 @@ export interface SchedulerProviderInfo {
   id: string;
   displayName: string;
   capabilities: string[];
+  /**
+   * With `request-key-replay`: how long, in milliseconds, a manual run's
+   * request key is answered with the run it started. A client sends a run key
+   * again only while it is younger than this (less a margin); a provider that
+   * lists the capability without a window is never sent a run key again. A
+   * create's key lives as long as its job and has no window.
+   */
+  requestKeyReplayMs?: number;
   formFields?: SchedulerFormField[];
 }
 

@@ -87,12 +87,16 @@ export class SchedulerService {
     id: string;
     displayName: string;
     capabilities: string[];
+    requestKeyReplayMs?: number;
     formFields?: any[];
   }> {
     return [...this.providers.values()].map((p) => ({
       id: p.id,
       displayName: p.displayName,
       capabilities: [...p.capabilities],
+      ...(p.requestKeyReplayMs === undefined
+        ? {}
+        : { requestKeyReplayMs: p.requestKeyReplayMs }),
       formFields: p.getFormFields?.() ?? [],
     }));
   }

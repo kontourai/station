@@ -3115,6 +3115,28 @@ describe('request keys', () => {
     expect(make(dir()).capabilities).toContain('request-key-replay');
   });
 
+  test('it advertises the window a run key is answered in, beside the capability, and the listing carries it', async () => {
+    const { RUN_REQUEST_KEY_RETENTION_MS } = await import(
+      '../scheduling/scheduler-ledger.js'
+    );
+    const service = createSchedulerService();
+    try {
+      expect(
+        (service as unknown as { builtin: { requestKeyReplayMs: number } })
+          .builtin.requestKeyReplayMs,
+      ).toBe(RUN_REQUEST_KEY_RETENTION_MS);
+      expect(service.listProviders()).toEqual([
+        expect.objectContaining({
+          id: 'built-in',
+          capabilities: expect.arrayContaining(['request-key-replay']),
+          requestKeyReplayMs: RUN_REQUEST_KEY_RETENTION_MS,
+        }),
+      ]);
+    } finally {
+      await service.stop();
+    }
+  });
+
   const database = (directory: string) =>
     new DatabaseSync(join(directory, 'scheduler.sqlite'));
 

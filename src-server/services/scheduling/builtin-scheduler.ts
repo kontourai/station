@@ -49,6 +49,7 @@ import {
   type MonitorTerminal,
   type MonitorTerminalAnnouncementOutbox,
   normalizeMonitorBudget,
+  RUN_REQUEST_KEY_RETENTION_MS,
   SCHEDULER_STARTER_CHECK_EVERY_MS,
   SCHEDULER_STARTER_CHECK_JOB_NAME,
   SCHEDULER_STARTER_CHECK_PROMPT,
@@ -451,6 +452,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
   readonly displayName = 'Built-in Scheduler';
   /** `request-key-replay`: a create or a manual run sent again under its request key is answered with the first. */
   readonly capabilities: SchedulerCapability[] = ['request-key-replay'];
+  /** A manual run's key is answered with its run for this long. */
+  readonly requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS;
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private watchdog: ReturnType<typeof setInterval> | null = null;
