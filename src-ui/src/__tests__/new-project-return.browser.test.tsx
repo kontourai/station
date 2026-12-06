@@ -23,8 +23,18 @@ const formStub: Plugin = {
       path: 'NewProjectModal',
       namespace: 'form-stub',
     }));
-    builder.onLoad({ filter: /.*/, namespace: 'form-stub' }, () => ({
-      contents: `
+    // The page's URL has to be set before the navigation store is created, which
+    // happens when its module is first evaluated: imports run before the code
+    // that follows them, so this is a module imported first.
+    builder.onResolve({ filter: /^start-on-layouts$/ }, () => ({
+      path: 'start-on-layouts',
+      namespace: 'form-stub',
+    }));
+    builder.onLoad({ filter: /.*/, namespace: 'form-stub' }, (args) => ({
+      contents:
+        args.path === 'start-on-layouts'
+          ? "history.replaceState(null, '', '/projects/demo/edit?section=layouts');"
+          : `
         import React from 'react';
         import {ResponsiveDialogSurface} from '${resolve('src-ui/src/components/ResponsiveDialogSurface').replaceAll('\\', '/')}';
         export function NewProjectModal({isOpen, onClose}) {
@@ -43,15 +53,13 @@ const formStub: Plugin = {
 };
 
 const fixture = `
+  import 'start-on-layouts';
   import React, {Suspense, useEffect, useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
   import {navigationStore} from './src-ui/src/contexts/navigation-store';
   import {ProjectAdminRoute} from './src-ui/src/app-shell/ProjectAdminRoute';
-
-  // The page it opens over, and the entry before it: Layouts settings.
-  history.replaceState(null, '', '/projects/demo/edit?section=layouts');
 
   function App() {
     const [path, setPath] = useState(location.pathname);
