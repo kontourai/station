@@ -67,6 +67,7 @@ export interface DailyDriverShellOptions {
   agents: ShellAgentPath[];
   conversations: ShellConversation[];
   messagesByConversation?: Record<string, Array<Record<string, unknown>>>;
+  workspaceInventoryUnavailable?: boolean;
   /**
    * `/api/conversations` inventory payload, recomputed per request so a test
    * can flip state (for example fork provenance) mid-run. Defaults to the
@@ -295,7 +296,11 @@ export async function seedDailyDriverShell(
     if (method === 'GET') {
       const inventory =
         /^\/api\/orchestration\/sessions\/([^/]+)\/inventory$/.exec(path);
-      if (inventory) {
+      if (
+        options.workspaceInventoryUnavailable &&
+        inventory &&
+        url.search === '?scope=whole-session'
+      ) {
         const sessionId = decodeURIComponent(inventory[1]!);
         if (openConversation(sessionId) || executionBySession.has(sessionId))
           return route.fulfill(

@@ -127,6 +127,7 @@ const STRESS_THREADS: Record<string, string> = {
   'codex-default': 'dd-stress-codex',
 };
 const STRESS_SIBLING_THREAD = 'dd-stress-sibling';
+const STRESS_SIBLING_REPLY = 'This answer belongs to the sibling chat.';
 const SETTLE_THREADS: Record<string, string> = {
   'claude-default': 'dd-settle-claude',
   'codex-default': 'dd-settle-codex',
@@ -216,7 +217,7 @@ async function attachScenarioObservation(
 }
 
 /**
- * Pages "Earlier messages" until the transcript MODEL holds more rows than
+ * Pages history with keyboard activation until the transcript MODEL holds more rows than
  * the mounted-row budget allows, and reports the loaded count and the largest
  * mounted count seen on the way. Both scenarios that assert the budget need
  * this: a cap assertion over a transcript that never loaded that many rows is
@@ -226,8 +227,11 @@ async function pageEarlierBeyondCap(
   page: Page,
   seedMountedRows = 0,
 ): Promise<{ loadedRows: number; maxMountedRows: number }> {
-  const loadEarlier = page.getByRole('button', { name: 'Earlier messages' });
-  await expect(loadEarlier).toBeVisible({ timeout: 10_000 });
+  const earlier = page.getByRole('button', {
+    name: 'Earlier messages',
+    exact: true,
+  });
+  await expect(earlier).toBeVisible({ timeout: 10_000 });
   let loadedRows = await loadedTranscriptRows(page);
   let maxMountedRows = Math.max(
     seedMountedRows,
@@ -238,7 +242,8 @@ async function pageEarlierBeyondCap(
     pageIndex < 40 && loadedRows <= MOUNTED_ROW_CAP;
     pageIndex += 1
   ) {
-    await loadEarlier.click();
+    await expect(earlier).toBeEnabled();
+    await earlier.press('Enter');
     await expect
       .poll(() => loadedTranscriptRows(page), { timeout: 10_000 })
       .toBeGreaterThan(loadedRows);
@@ -276,6 +281,47 @@ async function expectChatSelected(page: Page, conversationId: string) {
   await expect
     .poll(() => new URL(page.url()).searchParams.get('chat'))
     .toBe(conversationId);
+}
+
+async function expectChatExecutionBound(
+  page: Page,
+  conversationId: string,
+  executionSessionId: string,
+  orchestrationStatus?: 'exited',
+) {
+  await expect
+    .poll(() =>
+      page.evaluate((id) => {
+        const chats: Array<{
+          conversationId?: string;
+          currentSessionId?: string;
+          orchestrationStatus?: string;
+        }> = JSON.parse(sessionStorage.getItem('activeChats') ?? '[]');
+        return chats.find((chat) => chat.conversationId === id);
+      }, conversationId),
+    )
+    .toMatchObject({
+      currentSessionId: executionSessionId,
+      ...(orchestrationStatus ? { orchestrationStatus } : {}),
+    });
+}
+
+async function mockSiblingTranscript(page: Page) {
+  const turns = buildLongSessionTurns({
+    threadId: STRESS_SIBLING_THREAD,
+    provider: 'claude',
+    turnCount: 1,
+    replyText: () => STRESS_SIBLING_REPLY,
+  });
+  await page.route(
+    `**/api/orchestration/conversations/${STRESS_SIBLING_THREAD}/event-window**`,
+    createLongSessionEventWindowHandler({
+      threadId: STRESS_SIBLING_THREAD,
+      conversationId: STRESS_SIBLING_THREAD,
+      provider: 'claude',
+      availableTurns: () => turns,
+    }),
+  );
 }
 
 async function openSiblingConversation(
@@ -770,6 +816,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       await seedDailyDriverShell(page, {
         agents: SHELL_AGENTS,
         conversations: SHELL_CONVERSATIONS,
+        workspaceInventoryUnavailable: true,
       });
       await page.route(
         // `useActiveChatTranscript` reads history through the CONVERSATION-
@@ -789,12 +836,20 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       // sibling conversation, through the product's own task switcher. The
       // budget names a restored transcript, so a cold navigation — whose
       // elapsed time is dominated by SPA boot — cannot be the measurement.
+      await mockSiblingTranscript(page);
       await openScenarioChat(page, STRESS_SIBLING_THREAD);
 
+      const transcript = transcriptLocator(page);
       const tailMarker = `Transcript fixture ${LONG_SESSION_TURN_COUNT - 1}: retained content for selection.`;
       const restoreSamplesMs: number[] = [];
       let maxMountedRows = 0;
       for (let index = 0; index < 3; index += 1) {
+        await expect(
+          transcript.getByText(STRESS_SIBLING_REPLY, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          transcript.getByText(tailMarker, { exact: true }),
+        ).toHaveCount(0);
         const row = await inboxConversation(page, stabilityTitle);
         // Started before the row click: the span runs from just before the
         // gesture to the frame in which the restored tail is part of the
@@ -836,8 +891,6 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
             STRESS_SIBLING_THREAD,
           );
       }
-
-      const transcript = transcriptLocator(page);
 
       // #2111: these two are claims about the RESTORE, so they are measured on
       // the restored transcript — before `pageEarlierBeyondCap` walks the
@@ -912,7 +965,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
     });
 
   for (const path of PROFILE_PATHS)
-    test(`performance-stress (${path.profile}): stream while scrolled up, switch tasks mid-stream, and drain the queue`, async ({
+    test(`performance-stress (${path.profile}): preserve the reader, switch chats, and show a Station-held follow-up on a successor Session`, async ({
       page,
     }, testInfo) => {
       test.setTimeout(180_000);
@@ -921,12 +974,24 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       const heldMessage = 'Queued follow-up probe.';
       const heldRequests: Array<ExecutionRequest & { conversationId: string }> =
         [];
+      let sendAttempts = 0;
       let heldEntry: ConversationInboxEntry | undefined;
       const shell = await seedDailyDriverShell(page, {
         agents: SHELL_AGENTS,
         conversations: SHELL_CONVERSATIONS,
+        workspaceInventoryUnavailable: true,
         async extraRoutes(pathname, route) {
           const method = route.request().method();
+          if (
+            method === 'POST' &&
+            (/^\/api\/orchestration\/chat(?:\/[^/]+\/continue)?$/.test(
+              pathname,
+            ) ||
+              /^\/api\/orchestration\/sessions\/[^/]+\/send-turn$/.test(
+                pathname,
+              ))
+          )
+            sendAttempts += 1;
           if (method === 'POST' && pathname === '/api/orchestration/chat') {
             const body = route.request().postDataJSON() as Omit<
               ExecutionRequest,
@@ -1016,7 +1081,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
           currentSessionId: () => shell.sessionIds(threadId).at(-1) ?? threadId,
         }),
       );
-
+      await mockSiblingTranscript(page);
       await openScenarioChat(page, threadId);
       const transcript = transcriptLocator(page);
       await expect(
@@ -1073,7 +1138,9 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         )
         .toBe(true);
       await wheelSettlement.dispose();
-      let anchor: { id: string; offset: number } | null = null;
+      const settled: { anchor: { id: string; offset: number } | null } = {
+        anchor: null,
+      };
       let stableSamples = 0;
       await expect
         .poll(
@@ -1097,17 +1164,53 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
             });
             stableSamples =
               current &&
-              anchor?.id === current.id &&
-              Math.abs(anchor.offset - current.offset) <= 1
+              settled.anchor?.id === current.id &&
+              Math.abs(settled.anchor.offset - current.offset) <= 1
                 ? stableSamples + 1
                 : 0;
-            anchor = current;
+            settled.anchor = current;
             return stableSamples;
           },
           { message: 'reader anchor did not settle after wheel input' },
         )
         .toBeGreaterThanOrEqual(2);
-      const retainedAnchor = anchor!;
+      if (!settled.anchor) throw new Error('No settled reader anchor');
+      const jumpToLatest = page.getByRole('button', {
+        name: 'Scroll to bottom',
+        exact: true,
+      });
+      await expect(jumpToLatest).toBeVisible();
+      const anchorMonitor = await transcript.evaluateHandle(
+        (element, saved) => {
+          let maxDrift = 0;
+          let frames = 0;
+          let frameId = 0;
+          const sample = () => {
+            const row = Array.from(
+              element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
+            ).find((node) => node.dataset.transcriptRow === saved.id);
+            const drift = row
+              ? Math.abs(
+                  row.getBoundingClientRect().top -
+                    element.getBoundingClientRect().top -
+                    saved.offset,
+                )
+              : Number.POSITIVE_INFINITY;
+            maxDrift = Math.max(maxDrift, drift);
+            frames += 1;
+            frameId = requestAnimationFrame(sample);
+          };
+          frameId = requestAnimationFrame(sample);
+          return {
+            async stop() {
+              await new Promise(requestAnimationFrame);
+              cancelAnimationFrame(frameId);
+              return { maxDrift, frames };
+            },
+          };
+        },
+        settled.anchor,
+      );
       const scrolledTurnId = `dd-stress-${path.profile}-scrolled`;
       const scrolledText = `Scrolled-up stream for ${path.profile}.`;
       await emitTurnEvent(page, {
@@ -1117,38 +1220,30 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         method: 'turn.started',
         extra: { prompt: 'External stress turn' },
       });
-      for (let delta = 0; delta < 3; delta += 1)
+      const scrolledDeltas = [scrolledText, ' Second chunk.', ' Third chunk.'];
+      for (const delta of scrolledDeltas) {
         await emitTurnEvent(page, {
           threadId,
           turnId: scrolledTurnId,
           provider: path.provider,
           method: 'content.text-delta',
-          extra: { itemId: scrolledTurnId, delta: `${scrolledText} ` },
+          extra: { itemId: scrolledTurnId, delta },
         });
-      // Live content has its own renderer until the turn settles; it is not
-      // counted in the historical virtualizer's retained-row total yet.
-      await expect(
-        transcript.getByText(scrolledText, { exact: false }),
-      ).toBeVisible();
-      const readerDrift = () =>
-        transcript.evaluate((element, saved) => {
-          const row = [
-            ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
-          ].find((node) => node.dataset.transcriptRow === saved.id);
-          return row
-            ? Math.abs(
-                row.getBoundingClientRect().top -
-                  element.getBoundingClientRect().top -
-                  saved.offset,
-              )
-            : Number.POSITIVE_INFINITY;
-        }, retainedAnchor);
-      await expect
-        .poll(readerDrift, {
-          message: `performance-stress (${path.profile}): streaming moved the retained reader anchor`,
-        })
-        .toBeLessThanOrEqual(2);
-      const scrollHeldDuringStream = (await readerDrift()) <= 2;
+        await expect(
+          transcript.getByText(delta.trim(), { exact: false }),
+        ).toBeVisible();
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+      }
+      const { maxDrift, frames } = await anchorMonitor.evaluate((monitor) =>
+        monitor.stop(),
+      );
+      await anchorMonitor.dispose();
+      expect(frames).toBeGreaterThanOrEqual(scrolledDeltas.length);
+      const scrollHeldDuringStream = maxDrift <= 2;
+      expect(
+        maxDrift,
+        `performance-stress (${path.profile}): a rendered stream frame moved the reader anchor`,
+      ).toBeLessThanOrEqual(2);
       const mountedRowsDuringStream = await mountedTranscriptRows(page);
       await emitTurnEvent(page, {
         threadId,
@@ -1156,12 +1251,10 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         provider: path.provider,
         method: 'turn.completed',
         extra: {
-          outputText: `${scrolledText} ${scrolledText} ${scrolledText}`,
+          outputText: scrolledDeltas.join(''),
         },
       });
-      await page
-        .getByRole('button', { name: 'Scroll to bottom', exact: true })
-        .click();
+      await jumpToLatest.click();
       await expect(
         transcript.getByText(scrolledText, { exact: false }),
       ).toBeInViewport();
@@ -1182,6 +1275,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       const switchSessionId = shell.sessionIds(threadId).at(-1);
       if (!switchSessionId)
         throw new Error('Switch turn has no execution Session');
+      await expectChatExecutionBound(page, threadId, switchSessionId);
       const switchTurnId = `dd-stress-${path.profile}-switch`;
       const switchMarker = `Switch stream marker for ${path.profile}`;
       await emitTurnEvent(page, {
@@ -1207,6 +1301,9 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         'Stress sibling',
         STRESS_SIBLING_THREAD,
       );
+      await expect(
+        transcript.getByText(STRESS_SIBLING_REPLY, { exact: true }),
+      ).toBeVisible();
       await expect(transcript.getByText(switchMarker)).toHaveCount(0, {
         timeout: 10_000,
       });
@@ -1261,6 +1358,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       ).toBe(true);
 
       const drainRequestsBefore = shell.executionRequests.length;
+      const drainAttemptsBefore = sendAttempts;
       await textarea.fill('Open the drain turn.');
       await textarea.press('Enter');
       await expect
@@ -1269,6 +1367,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       const drainSessionId = shell.sessionIds(threadId).at(-1);
       if (!drainSessionId)
         throw new Error('performance drain dispatch returned no child Session');
+      await expectChatExecutionBound(page, threadId, drainSessionId);
       const drainTurnId = `dd-stress-${path.profile}-drain`;
       await emitTurnEvent(page, {
         threadId: drainSessionId,
@@ -1296,13 +1395,11 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       });
       await queueButton.click();
       const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
-      await expect(queue.getByText(heldMessage, { exact: true })).toBeVisible();
-      await queue
-        .getByRole('button', { name: 'Close queue', exact: true })
-        .click();
-      await expect(queue).toBeHidden();
+      const queuedFollowUp = queue.getByText(heldMessage, { exact: true });
+      await expect(queuedFollowUp).toBeVisible();
       expect(heldRequests).toHaveLength(1);
       expect(shell.executionRequests.length).toBe(drainRequestsBefore + 1);
+      expect(sendAttempts).toBe(drainAttemptsBefore + 2);
       expect(shell.sessionIds(threadId).at(-1)).toBe(drainSessionId);
       await shell.markCurrentSessionTerminal(threadId);
       await emitTurnEvent(page, {
@@ -1312,6 +1409,19 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         method: 'turn.completed',
         extra: { outputText: 'Drain turn complete.' },
       });
+      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: {
+          eventId: nextEmittedEventId(),
+          threadId: drainSessionId,
+          sessionId: drainSessionId,
+          provider: path.provider,
+          method: 'session.exited',
+          exitCode: 0,
+          createdAt: new Date().toISOString(),
+        },
+      });
+      await expectChatExecutionBound(page, threadId, drainSessionId, 'exited');
+      await expect(queuedFollowUp).toBeVisible();
       const accepted = heldRequests[0];
       if (!accepted || heldEntry?.state !== 'queued')
         throw new Error('Station fixture did not hold the follow-up');
@@ -1342,7 +1452,14 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
           currentSessionId: paintSessionId,
         },
       });
-      await expect(queueButton).toBeHidden();
+      await expect(
+        queue.getByText('Queue is empty', { exact: true }),
+      ).toBeVisible();
+      await expect(queuedFollowUp).toHaveCount(0);
+      await queue
+        .getByRole('button', { name: 'Close queue', exact: true })
+        .click();
+      await expectChatExecutionBound(page, threadId, paintSessionId);
 
       // 4. Delta-to-paint samples on the drained turn, measured in-page at
       // requestAnimationFrame resolution from SSE emit to the frame in which
@@ -1414,9 +1531,12 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       });
       await expectSettled(page, 2_000);
       await expectChatSelected(page, threadId);
-      await expect(queueButton).toBeHidden();
+      await expect(
+        page.getByRole('button', { name: /^Queue · \d+ pending$/ }),
+      ).toHaveCount(0);
       const queueDrained =
         heldRequests.length === 1 &&
+        sendAttempts === drainAttemptsBefore + 2 &&
         shell.executionRequests.length === drainRequestsBefore + 1;
       expect(
         queueDrained,
