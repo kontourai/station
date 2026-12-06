@@ -5186,7 +5186,14 @@ button.tool-call__line:hover {
    a caller's `background` shorthand cannot clear it. It is an inline SVG, not
    two gradients: the slop ratchet refuses a new gradient, and an SVG in the
    mode's own ink (the dark default, the light mode below) follows light and
-   dark. Forced colours hand the control back to the system. */
+   dark. Forced colours hand the control back to the system (the reset in
+   views/page-layout.css wins in both schemes, so only the native arrow shows).
+   Known limits, accepted by the design owner: the SVG keeps the default faint
+   ink, so under a colour theme (Tokyo Night, Nord, ...) the caret is a few steps
+   off that theme's --st-text-faint; and the light ink is keyed on
+   `:root[data-theme="light"]`, so a scoped light preview inside a dark page keeps
+   the dark caret. The kit Select's caret is drawn with borders and does follow
+   the theme (styles/control-recipes.css). */
 select:not([multiple]):not([size]):not(.control--select) {
   appearance: none;
   padding-inline-end: calc(

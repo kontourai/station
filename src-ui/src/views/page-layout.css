@@ -1113,7 +1113,10 @@
    system: this file is a responsive primitive, so the capability query lives
    here and not in the app-shell sheet. */
 @media (forced-colors: active) {
-  select:not([multiple]):not([size]):not(.control--select) {
+  /* Three :root so this beats the light-mode chevron rule in index.css
+     (`:root[data-theme="light"] select...`), which is more specific than a bare
+     selector: without it, forced light draws the system arrow AND the SVG. */
+  :root:root:root select:not([multiple]):not([size]):not(.control--select) {
     appearance: auto;
     background-image: none;
   }

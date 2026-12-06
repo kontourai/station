@@ -10,6 +10,7 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { describe, expect, test } from 'vitest';
+import { paintLuminance } from '../../../tests/helpers/color-contrast';
 import {
   assertNoImportsSurvive,
   chromiumIsInstalled,
@@ -63,6 +64,11 @@ const MARKUP = `
     <button class="page__tab page__tab--active" id="tab-on">Commands <span class="page__tab-count">3</span></button>
   </div>
   <select id="native"><option>One</option><option>Two</option></select>
+  <div class="select" id="kit-wrap" style="width: 200px"><select class="control control--select" id="kit-select"><option>One</option></select><span class="select__chevron" id="kit-chevron" aria-hidden="true"></span></div>
+  <svg class="choice-caret" id="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg>
+  <span id="faint" style="color: var(--st-text-faint)">faint</span>
+  <div class="schedule__field"><input id="sched-input" value="Daily briefing" /><textarea id="sched-text">x</textarea><select id="sched-select"><option>Its own chat</option></select></div>
+  <div class="cron-editor__fields" id="cron-fields"><span>0</span></div>
   <select class="editor-select" id="editor-select"><option>One</option></select>
   <div class="composer-choices">
     <button class="choice-trigger choice-trigger--chip composer-choice" id="chip-caption" aria-label="Agent: Claude Code"><span class="chat-input__chip-stack" aria-hidden="true"><span class="chat-input__chip-caption">Agent</span> <span class="composer-choice__value">Claude Code</span></span><svg class="choice-caret" width="14" height="14"></svg></button>
@@ -175,31 +181,28 @@ describe.skipIf(!chromiumAvailable)(
       60_000,
     );
 
-    async function measureControls(theme: 'light' | 'dark') {
+    async function measureControls(theme: 'light' | 'dark', forced = false) {
       assertNoImportsSurvive(CSS);
       const browser = await chromium.launch();
       try {
         const page = await (
           await browser.newContext({ viewport: { width: 1000, height: 700 } })
         ).newPage();
+        if (forced) await page.emulateMedia({ forcedColors: 'active' });
         await page.setContent(
           `<!doctype html><html data-theme="${theme}"><head><style>${CSS}</style></head><body>${MARKUP}</body></html>`,
         );
-        return await page.evaluate(() => {
+        // The shared helper composites the real paint and converts oklab() and
+        // color(srgb) fills, which a computed string parsed as 8-bit RGB does not.
+        const schedThumb = await paintLuminance(page.locator('#sched-on'));
+        const schedTrack = await paintLuminance(page.locator('#sched'));
+        const measured = await page.evaluate(() => {
           const get = (selector: string) =>
             getComputedStyle(document.querySelector(selector) as Element);
           const box = (selector: string) =>
             (
               document.querySelector(selector) as Element
             ).getBoundingClientRect();
-          const lum = (rgb: string) => {
-            const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).map(Number);
-            const f = (c: number) => {
-              const v = (c ?? 0) / 255;
-              return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-            };
-            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-          };
           return {
             accent: get('#accent').color,
             tabOnBg: get('#tab-on').backgroundColor,
@@ -221,9 +224,30 @@ describe.skipIf(!chromiumAvailable)(
             chipName: document
               .querySelector('#chip-caption')
               ?.getAttribute('aria-label'),
-            schedThumb: lum(get('#sched-on').backgroundColor),
-            schedTrack: lum(get('#sched').backgroundColor),
             dialogBg: get('#dialog').backgroundColor,
+            faint: get('#faint').color,
+            uiFont: get('#text').fontFamily,
+            fieldFont: get('#sched-input').fontFamily,
+            textareaFont: get('#sched-text').fontFamily,
+            selectFont: get('#sched-select').fontFamily,
+            cronFont: get('#cron-fields').fontFamily,
+            kitBorderRight: get('#kit-chevron').borderRightColor,
+            kitBorderBottom: get('#kit-chevron').borderBottomColor,
+            kitBorderWidth: get('#kit-chevron').borderRightWidth,
+            // The V a rotated box draws is its lower half: its centre is a
+            // quarter of the rotated box's height below the box's top plus
+            // half, i.e. at top + 0.75 * height.
+            kitVCentre:
+              box('#kit-chevron').top + box('#kit-chevron').height * 0.75,
+            kitSelectCentre:
+              box('#kit-select').top + box('#kit-select').height / 2,
+            kitVWidth: box('#kit-chevron').width,
+            caretVWidth:
+              (
+                document.querySelector('#caret path') as SVGGraphicsElement
+              ).getBoundingClientRect().width +
+              (1.8 * box('#caret').width) / 16,
+            appearanceKit: get('#kit-select').appearance,
             controlH: Number.parseFloat(
               getComputedStyle(document.documentElement).getPropertyValue(
                 '--st-control-h',
@@ -231,6 +255,7 @@ describe.skipIf(!chromiumAvailable)(
             ),
           };
         });
+        return { ...measured, schedThumb, schedTrack };
       } finally {
         await browser.close();
       }
@@ -258,11 +283,33 @@ describe.skipIf(!chromiumAvailable)(
           expect(m.editorAppearance).toBe('none');
           expect(m.editorImage).toContain('url(');
         },
+      'the kit Select draws the same caret: the faint ink, about 10 wide, centred on the control':
+        (m) => {
+          expect(m.kitBorderRight).toBe(m.faint);
+          expect(m.kitBorderBottom).toBe(m.faint);
+          // 1.5px in the rule; Chromium snaps a border to whole device pixels.
+          expect(Number.parseFloat(m.kitBorderWidth)).toBeGreaterThanOrEqual(1);
+          expect(Number.parseFloat(m.kitBorderWidth)).toBeLessThanOrEqual(2);
+          // As wide as the shared caret's drawn V, within a pixel.
+          expect(Math.abs(m.kitVWidth - m.caretVWidth)).toBeLessThanOrEqual(1);
+          // The V, not its box, sits on the control's centre line.
+          expect(
+            Math.abs(m.kitVCentre - m.kitSelectCentre),
+          ).toBeLessThanOrEqual(1);
+        },
       'the picker chip is one line: 28px, the caption not drawn but still in the name':
         (m) => {
           expect(m.chipHeight).toBe(28);
           expect(m.captionWidth).toBe(1);
           expect(m.chipName).toBe('Agent: Claude Code');
+        },
+      'schedule form fields are in the UI font, and mono stays in the cron fields':
+        (m) => {
+          expect(m.fieldFont).toBe(m.uiFont);
+          expect(m.textareaFont).toBe(m.uiFont);
+          expect(m.selectFont).toBe(m.uiFont);
+          expect(m.cronFont).not.toBe(m.uiFont);
+          expect(m.cronFont).toMatch(/mono/i);
         },
       'the selected schedule mode is lighter than its track inside a dialog': (
         m,
@@ -280,6 +327,21 @@ describe.skipIf(!chromiumAvailable)(
         60_000,
       );
     }
+
+    // Forced colours hand a native select back to the system: its own arrow
+    // shows, so neither of the shell's drawn chevrons (the dark SVG, nor the
+    // light one under `:root[data-theme="light"]`) may remain beside it.
+    test.each(['light', 'dark'] as const)(
+      'under forced colours a native select is the system control with no drawn chevron (%s)',
+      async (theme) => {
+        const m = await measureControls(theme, true);
+        expect(m.nativeAppearance).toBe('auto');
+        expect(m.nativeImage).toBe('none');
+        expect(m.editorAppearance).toBe('auto');
+        expect(m.editorImage).toBe('none');
+      },
+      60_000,
+    );
 
     test('a touch screen keeps the 44px floor on a nav row, a tab, a menu item, a select and the picker chip', async () => {
       assertNoImportsSurvive(CSS);
