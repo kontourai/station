@@ -1059,7 +1059,7 @@ describe('RegistryView', () => {
     await waitFor(() => expect(mutationCalls).toHaveLength(1));
   });
 
-  test('a plugin that contributes no layout is confirmed with nothing to place (#1536 G7)', () => {
+  test('a plugin that contributes no layout is confirmed with nothing to place (#1536 G7)', async () => {
     previewResults.set('demo-layout', {
       ...validDemoPreview(),
       components: [{ type: 'provider', id: 'llm' }],
@@ -1068,6 +1068,8 @@ describe('RegistryView', () => {
 
     reviewPluginInstall();
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    // The install is a confirmed write: its answer settles after the click.
+    await waitFor(() => expect(showToastMock).toHaveBeenCalled());
 
     // The action is derived from what the preview actually reviewed, so an
     // "Add to project" that could not lead anywhere is not offered.
@@ -1095,7 +1097,7 @@ describe('RegistryView', () => {
    * plugins actually appear. The agents-tab fallback for an id the preview
    * does NOT resolve is pinned separately, above.
    */
-  test('installs a registry plugin from its preview with the operator decision attached', () => {
+  test('installs a registry plugin from its preview with the operator decision attached', async () => {
     previewResults.set('demo-layout', validDemoPreview());
     renderPluginInstall();
 
@@ -1120,6 +1122,8 @@ describe('RegistryView', () => {
         skip: [],
       },
     ]);
+    // The install is a confirmed write: its answer settles after the click.
+    await waitFor(() => expect(showToastMock).toHaveBeenCalled());
     expectInstalledToast('Installed Demo Layout', 'demo-layout');
     expect(pluginRegistryReload).toHaveBeenCalled();
   });

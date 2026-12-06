@@ -458,7 +458,7 @@ describe('Apps › Discover', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     };
 
     test('is read against the installed list, and an app found there is installed, not failed', async () => {
@@ -519,7 +519,7 @@ describe('Apps › Discover', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     };
 
     test('a timed-out install shows Couldn’t confirm inside that app’s card and nowhere else', async () => {
