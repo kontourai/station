@@ -81,7 +81,7 @@ the authoritative lock graph rather than guessing from installed layout.
 `@cyclonedx/cyclonedx-npm` remains pinned to `6.0.1`; `src-desktop/Cargo.toml`
 records the matching `cargo-cyclonedx` tool pin `0.5.9`. The container producer
 also pins `anchore/sbom-action` at
-`66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c` and Syft `1.51.0`: after push it
+`dfcb83b97731532d72be422cbc51ee64adb6fd56` and Syft `1.51.0`: after push it
 scans `ghcr.io/kontourai/station@sha256:...` (never a mutable tag) as
 CycloneDX 1.6 JSON, the version the release validator requires. Its nonempty
 package inventory is bound to the recorded image
