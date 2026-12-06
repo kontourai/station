@@ -642,7 +642,7 @@ describe('Copy diagnostics', () => {
 
 test('a failed Station’s Retry is the one inside the menu surface, not any Retry on the page', () => {
   // `tests/connect-retry.spec.ts` scopes its Retry to this surface, because
-  // another pane's "Couldn\'t load" Retry shares the page with the menu.
+  // another pane's "Couldn't load" Retry shares the page with the menu.
   const decoy = document.createElement('button');
   decoy.textContent = 'Retry';
   document.body.append(decoy);

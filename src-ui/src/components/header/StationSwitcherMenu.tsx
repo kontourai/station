@@ -189,16 +189,11 @@ function StationMenuSurface({
       top: rect.bottom + 8,
     });
   }, [anchor]);
+  // Escape is `useMenuFocus`'s: it closes the menu once, and only while this
+  // is the newest open surface.
   useEffect(() => {
-    const dismissEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', dismissEscape);
     window.addEventListener('resize', onClose);
-    return () => {
-      document.removeEventListener('keydown', dismissEscape);
-      window.removeEventListener('resize', onClose);
-    };
+    return () => window.removeEventListener('resize', onClose);
   }, [onClose]);
   // Declared after `useMenuFocus`, so this wins its first-item focus: Retry
   // while the Station in use has failed, since it leads the menu; else the
