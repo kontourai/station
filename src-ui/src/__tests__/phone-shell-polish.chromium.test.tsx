@@ -25,6 +25,7 @@ const css = [
   '../views/schedule/automations-list.css',
   '../components/chat-start/ChatStart.css',
   '../components/chat-start/StartComposer.css',
+  '../components/editor-controls.css',
   '../components/project-sidebar/ProjectSidebar.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
@@ -170,7 +171,7 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       const when = keepMeridiem('Weekdays at 8:00 AM');
       const next = keepMeridiem('Next: Mon 8:00 AM');
       await page.setContent(
-        `<!doctype html><style>${css}</style><div style="width:170px"><div class="automations-row__when"><span id="a">${when}</span><span class="automations-row__muted" id="b">${next}</span></div></div>`,
+        `<!doctype html><style>${css}</style><div style="width:120px"><div class="automations-row__when"><span id="a">${when}</span><span class="automations-row__muted" id="b">${next}</span></div></div>`,
       );
       const split = await page.evaluate(() => {
         // The line of the last digit and of the "AM" that follows it.
