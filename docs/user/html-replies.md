@@ -21,7 +21,8 @@ and a disposable profile. If Chromium is unavailable, install it through the
 Browser workspace; publishing itself does not need Chromium. Preview checks the
 browser's effective WebRTC policy before loading authored content. It refuses an
 unsupported browser or enterprise override that prevents the restrictive policy,
-even when the profile file requests it.
+even when the profile file requests it. If preview is refused, the Agent can
+still publish the same HTML with `html_render`.
 
 Local HTML pages and PNG images that a reply links to, or embeds as a
 Markdown image, in a Project conversation also open inline. A path
@@ -95,7 +96,9 @@ For example, Codex configured with approval policy `never` can refuse the write;
 select a session mode that permits approval. Station does not mislabel the
 publishing tool as read-only to avoid that decision.
 
-Pages appear at their tool result, remain outside collapsed tool batches, and
+For Codex and ACP, Station records the page in the active turn when publishing,
+including calls made inside a tool wrapper. Pages appear at their publication,
+remain outside collapsed tool batches, and
 survive reload. They follow light/dark mode, support 50–200% zoom and an expanded
 view. Expanding recreates the page and resets unsaved interaction state. Links
 require recent interaction with that reply and confirmation before opening

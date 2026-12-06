@@ -34,9 +34,11 @@ afterEach(() => {
 test.each([
   'mcp__station-control__html_render',
   'Tool: station-control/html_render',
+  'station-control/html_render',
 ])(
-  'render route stores immutable bytes and the transcript mounts the qualified ACP result %s with current read authorization',
+  'render route stores immutable bytes and the transcript mounts the qualified visual result %s with current read authorization',
   async (toolName) => {
+    const publication = toolName === 'station-control/html_render';
     const root = makeTempDir('html-reply-integration-');
     const file = join(root, 'events.sqlite');
     let db = new DatabaseSync(file);
@@ -129,13 +131,15 @@ test.each([
       const rows = projectRuntimeEventsToMessages(
         [
           {
-            eventId: 'published',
-            provider: 'acp',
+            eventId: publication ? reference.pageId : 'published',
+            provider: publication ? 'codex' : 'acp',
             threadId: 'session-a',
             method: 'tool.completed',
             turnId: 'turn-a',
             itemId: 'item-a',
-            toolCallId: 'call-a',
+            toolCallId: publication
+              ? `html-reply:${reference.pageId}`
+              : 'call-a',
             toolName,
             status: 'success',
             output: JSON.stringify(result).slice(0, 84),
@@ -191,9 +195,11 @@ test.each([
           'http://sandbox.test',
         ),
       );
-      expect(
-        view.container.textContent?.indexOf('Published page tool'),
-      ).toBeGreaterThanOrEqual(0);
+      if (publication) {
+        expect(screen.queryByText('Published page tool')).toBeNull();
+      } else {
+        expect(screen.getByText('Published page tool')).toBeTruthy();
+      }
       expect(
         (
           await readApp.request(
