@@ -1,0 +1,11 @@
+{
+  "revision": "794a79efcc673e77c1c6beba6f1c98b00564ba49",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed Session-group listing against the current credential binding, group ID cursors and page bounds in the service and route. The merged focused route and service tests passed.","inputs":["docs/reference/api.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed session-list and its after option against the selected Station CLI and SDK path. The merged CLI, SDK and runtime tests passed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the exported list client, retained preview capability guard and returned pagination fields against the contract and focused SDK and runtime tests.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/orchestration.ts"]}
+  ]
+}
