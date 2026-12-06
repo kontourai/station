@@ -11,6 +11,8 @@ import {
   createRepository,
 } from './helpers/live-station-task';
 
+test.use({ hasTouch: true });
+
 test('repo-free Tasks keep human review available without showing code-specific controls', async ({
   page,
 }) => {
@@ -391,19 +393,7 @@ test('controlled review transport loss never automatically starts another review
     name: 'Retry request',
     exact: true,
   });
-  await retry.scrollIntoViewIfNeeded();
-  const retryBounds = await retry.boundingBox();
-  expect(retryBounds).not.toBeNull();
-  const touch = await page.context().newCDPSession(page);
-  try {
-    await touch.send('Input.synthesizeTapGesture', {
-      x: retryBounds!.x + retryBounds!.width / 2,
-      y: retryBounds!.y + retryBounds!.height / 2,
-      gestureSourceType: 'touch',
-    });
-  } finally {
-    await touch.detach();
-  }
+  await retry.tap();
   await expect(f.panel.getByText('Running', { exact: true })).toBeVisible();
   expect(submissions).toBe(2);
   view.requests[0] = {
@@ -530,7 +520,7 @@ test('controlled denied refresh removes cached findings and recovers through the
     .getByRole('button', { name: 'Refresh code review', exact: true })
     .click();
   await f.panel
-    .getByRole('button', { name: '1 finding Â· Details', exact: true })
+    .getByRole('button', { name: '1 finding · Details', exact: true })
     .press('Enter');
   await expect(f.panel.getByText(summary, { exact: true })).toBeVisible();
   denied = true;
