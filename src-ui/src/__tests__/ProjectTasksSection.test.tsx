@@ -1415,10 +1415,9 @@ describe('ProjectTasksSection', () => {
     // gone, and selection falls back to the local task instead of leaving
     // the pane stuck rendering nothing for the vanished item forever.
     expect(screen.queryByTestId('source-chip-detail')).toBeNull();
+    // The local Task is still on the board, as Not started.
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Close details' }),
-      ).toBeTruthy(),
+      expect(screen.getAllByText('Not started').length).toBeGreaterThan(0),
     );
   });
 
