@@ -158,7 +158,7 @@ On a phone: Selects stack and the feature list is one column.
 
 1. **The picker groups subscription accounts and proxies, plus a disabled "Can't be used by Claude Code" group with reasons.** A picker that knows each engine's API format is new. _(server work, new screen state; slice 2.10)_
 
-Amended while building: slice 2.9 split Runs through into a Provider select and an Account select (`customize-12` item 1), so subscription accounts stay in the Account select. This list groups the providers: the engine's own sign-in, "Through a proxy", and a disabled "Can't be used by Claude Code" group with a reason for each. That group lists saved OpenAI-compatible addresses and Ollama. Providers of other kinds are not listed; their own pages say which engines can use them. The list is the native select, so each reason follows the name on one line.
+Amended while building: slice 2.9 split Runs through into a Provider select and an Account select (`customize-12` item 1), so subscription accounts stay in the Account select. This list groups the providers: the engine's own sign-in, "Through a proxy", and a disabled "Can't be used by Claude Code" group with a reason for each. That group lists saved OpenAI-compatible addresses and Ollama. A service preset reads "Station routes {engine} only through a proxy address": its key is never sent to routes the preset does not use, so nothing could check it, and a person who wants an engine on a service's own address adds that address as a custom endpoint. Providers of other kinds are not listed; their own pages say which engines can use them. The list is the native select, so each reason follows the name on one line.
 
 ### `customize-13` Add engine
 

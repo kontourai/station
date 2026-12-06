@@ -3830,7 +3830,14 @@ answers 403 `operator_only`. A provider that is not saved is 404 with `code:
 "connection_not_found"`, so a host that has no such route (a plain 404) can be
 told apart from it, one with no address is 400, and a refused destination is 400
 with its fixed sentence. The save that routes an engine asks internally and does not
-come through this route.
+come through this route. Before it asks, a write that routes an engine meets the
+prerequisites of the dedicated route, in its words: the provider must exist, be
+enabled and OpenAI-compatible, have a valid HTTP or HTTPS address without
+credentials, query or fragment, and have a key. A write that names one that is not
+is refused with 400, `persisted: false` and `code: "engine_proxy_unavailable"`.
+The stored record holds the answers, the address, the named format and a random
+credential revision that Station mints when the key changes; it holds no key and
+nothing computed from one.
 
 ### Check a Provider Before Saving
 
@@ -3873,12 +3880,15 @@ built by the functions engine launch uses. A status alone is not evidence, so ea
 format is also asked of a path that cannot exist. `answers` needs the protocol's
 own validation error (OpenAI-style `{ "error": {…} }`, or Anthropic's `{ "type":
 "error", "error": { "type": … } }`, at most a few kilobytes read, through the
-guarded bounded reader) on a refusal of the empty body (400, 415 or 422) that the
-nonexistent path did not also get. `does-not-answer` needs a missing route (404,
-405 or 501) that the nonexistent path shares, from an address that answered
-another format's route as a real server would. Anything else (a generic 400 for
-every path, a 404 behind a policy that hides routes, the key refused, requests
-limited, a failing server, a redirect) is `unknown`. Nothing the server sent is
+guarded bounded reader) on a refusal of the empty body (400, 415 or 422), paired
+with a nonexistent path that is plainly missing (404, 405 or 501). A nonexistent
+path answered any other way (a validation error, a 401 or 403, limited requests, a
+redirect) is a gateway's policy, not evidence about the route, and settles
+nothing. `does-not-answer` needs a missing route (404, 405 or 501) that the
+nonexistent path shares, from an address that answered another format's route as a
+real server would. Anything else (a generic 400 for every path, a 400 on the route
+and a 403 on the nonexistent path, a 404 behind a policy that hides routes, the
+key refused, requests limited, a failing server, a redirect) is `unknown`. Nothing the server sent is
 passed on, and each request goes through the same destination policy and never
 follows a redirect. A body that names `"openai"` or sets none is not probed. A body
 that names `"anthropic"` is checked as Anthropic's own endpoint (its model list and

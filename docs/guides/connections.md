@@ -1573,20 +1573,42 @@ provider setup, and its row says Station cannot route it. On the engine's page t
 **Provider** list groups the proxies it can use apart from a disabled **Can't be
 used by Claude Code** group, and each one there says why: the address does not
 answer the format, the format could not be confirmed, it has no key, its last
-check failed, it has not been checked yet, or it is a local Ollama. Nothing asks on
-its own: a proxy with no stored answer shows "Not checked yet", and the Station
-operator is offered **Check** there. A device that may not ask sees the stored
-answer, or "Not checked yet". **Check connection** on the proxy asks again. The
-answer is kept with the provider, for the address, key and settings it was asked
-of, so editing the address or the key retires it. Every way of routing an engine
-asks the proxy first (the engine's page, the proxy's page after a confirmation,
-`PUT /config/app` and so `station config set` and Station Control's
-`update_config`), and a proxy that does not answer, or cannot be asked, is
-refused before anything is written. Editing a provider an engine already runs
-through asks the new address and key too, and refuses the edit when the proxy would
-stop answering that engine's format. An older Station that has no format check
-says so, and says to update it. `station config set --offline` writes the file
-with no Station running and so asks nothing.
+check failed, it has not been checked yet, it is a local Ollama, or it is a service
+preset rather than an address you added (Station routes an engine only through a
+proxy address; to use a service's own Anthropic or Responses address, add that
+address as a custom endpoint). Nothing asks on its own: a proxy with no stored
+answer shows "Not checked yet", and the Station operator is offered **Check**
+there. A device that may not ask sees the stored answer, or "Not checked yet".
+**Check connection** on the proxy asks again. The answer is kept with the
+provider, for the address, key and settings it was asked of, so editing the
+address or the key retires it. The key is tracked by a credential revision that
+Station mints when the key changes; it is not computed from the key, so nothing
+stored beside the answer can be used to test a guess at the key.
+
+Every way of routing an engine meets the same rules. The proxy must be an
+existing, enabled OpenAI-compatible provider with a valid HTTP or HTTPS address
+that carries no credentials, query or fragment, and a key, and a write that names
+one that is not is refused with the same fixed sentence on every path (the
+engine's page, the proxy's page after a confirmation, `PUT /config/app` and so
+`station config set` and Station Control's `update_config`). A keyless provider is
+still saved for ordinary model use; editing or disabling one an engine runs
+through, so that it would no longer qualify, is refused the same way. Then the
+proxy is asked, and one that does not answer, or cannot be asked, is refused
+before anything is written. The whole question has one 20-second deadline, both
+engines together, because it runs while the configuration is being written.
+Editing a provider an engine already runs through asks the new address and key
+too, and refuses the edit when the proxy would stop answering that engine's
+format. A route that arrives by any other way (a file edited by hand, a
+configuration from before this was asked, a proxy whose key changed) has no
+passing answer, so it is asked once before the engine's first launch through it;
+if the proxy does not answer, the launch is refused with a sentence that says to
+check the proxy under Providers, and Station never starts the engine on another
+connection in its place. `station config set --offline` writes the file with no
+Station running and cannot ask, so it refuses any change that sets or replaces an
+engine's proxy route and names the live command, `station config set
+agentConnections <json>` without `--offline`. An older Station that has no format
+check says so, and says to update it; there, a keyed, healthy proxy you added can
+still be chosen and saved as it could before formats were checked.
 
 A proxy's HTTP 429 or rate-limit cooldown does not mean its key is invalid and
 does not create a retained sign-in failure. Wait for the provider's reset or

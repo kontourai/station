@@ -41,8 +41,14 @@ provider that answers the engine's own request format (Claude Code: Anthropic
 Messages; Codex: OpenAI Responses). Any write that newly sets it (the connection
 route, `PUT /config/app`, `station config set`, Station Control's `update_config`)
 asks the provider for that format first, in the config writer, and is refused
-before anything is stored when it does not answer. `station config set --offline`
-writes the file with no Station running and asks nothing. The UI exposes this as **Runs through**. The engine uses the
+before anything is stored when it is not an existing, enabled provider with a
+valid address and a key, or when it does not answer. `station config set
+agentConnections '<json>'` sends the composite as an object. `station config set
+--offline` writes the file with no Station running and cannot ask, so it refuses a
+change that sets or replaces an engine's proxy route and names the live command.
+A route that reaches a running Station any other way is asked once before the
+engine's first launch through it, and the launch is refused until the proxy
+answers. The UI exposes this as **Runs through**. The engine uses the
 current saved address/key at launch, without copying credentials or changing the
 global CLI configuration. See [proxy setup](../guides/connections.md#route-an-engine-through-a-model-proxy).
 A [managed policy](../guides/managed-policy.md#pinned-launch-fields) that locks
