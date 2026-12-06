@@ -100,7 +100,7 @@ registerCommand(
     } catch (error) {
       addEphemeralMessage(sessionId, {
         role: 'system',
-        content: `Couldn't load MCP servers. ${describeStationFailure(error).body}`,
+        content: `Error: ${error}`,
       });
     }
   },

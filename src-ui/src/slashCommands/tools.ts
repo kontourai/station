@@ -1,5 +1,4 @@
 import { agentQueries } from '@kontourai/station-sdk';
-import { describeStationFailure } from '../utils/stationFailure';
 import { registerCommand } from './registry';
 
 registerCommand(
@@ -162,7 +161,7 @@ registerCommand(
     } catch (error) {
       addEphemeralMessage(sessionId, {
         role: 'system',
-        content: `Couldn't load tools. ${describeStationFailure(error).body}`,
+        content: `Error: ${error}`,
       });
     }
   },
