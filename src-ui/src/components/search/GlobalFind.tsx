@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import type { OpenChatIdentity } from '../../contexts/open-chats-store';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import type { CommandFrecencyEntry } from '../command-frecency';
@@ -26,6 +27,7 @@ import './GlobalFind.css';
 
 export interface GlobalFindShell {
   commands: PaletteCommand[];
+  openChats: readonly OpenChatIdentity[];
   frecency: readonly CommandFrecencyEntry[];
   runCommand: (command: PaletteCommand) => void;
   projects: readonly { slug: string; name?: string }[];
@@ -42,6 +44,8 @@ interface Row {
   detail?: string;
   group: string;
   action: string;
+  exactId?: string;
+  secondary?: boolean;
   disabled?: boolean;
   activate: () => void;
 }
@@ -125,9 +129,19 @@ export function GlobalFind({
   if (projectId) projectChoices.add(projectId);
   if (shell.selectedProject) projectChoices.add(shell.selectedProject);
   const candidates: Row[] = [];
-  const addCommand = (command: PaletteCommand) => {
+  const openChatByCommand = new Map(
+    shell.openChats.map((chat) => [`chat:${chat.sessionId}`, chat]),
+  );
+  const openChatCommand = new Map(
+    shell.openChats.map((chat) => [
+      chat.conversationId || chat.sessionId,
+      `chat:${chat.sessionId}`,
+    ]),
+  );
+  const addCommand = (command: PaletteCommand, secondary = false) => {
     candidates.push({
       id: command.id,
+      secondary,
       title: command.label,
       detail: command.detail || command.shortcut,
       group: command.group,
@@ -144,17 +158,22 @@ export function GlobalFind({
       activate: () => shell.runCommand(command),
     });
   };
-  if (includesCommands && (!projectId || kind === 'Commands')) {
+  if (includesCommands || kind === 'Chats') {
     const commands = shell.commands.filter(
       (command) =>
         command.group !== 'Messages' &&
+        (kind !== 'Chats' || command.group === 'Chats') &&
+        (!projectId ||
+          kind === 'Commands' ||
+          openChatByCommand.get(command.id)?.projectSlug === projectId) &&
         (kind !== 'Commands' ||
           !['Projects', 'Chats', 'Agents', 'Skills'].includes(command.group)),
     );
     if (needle || kind === 'Commands') {
       const ranked = rankCommands(needle, commands, shell.frecency);
-      for (const command of kind === 'All' ? ranked.slice(0, 6) : ranked)
-        addCommand(command);
+      ranked.forEach((command, index) =>
+        addCommand(command, kind === 'All' && index >= 6),
+      );
     } else {
       for (const id of EMPTY_QUERY_SUGGESTION_IDS.slice(0, 3)) {
         const command = commands.find(
@@ -186,7 +205,7 @@ export function GlobalFind({
       kind === 'Chats' && needle ? chats.length : 4,
     )) {
       candidates.push({
-        id: `conversation:${chat.id}`,
+        id: openChatCommand.get(chat.id) ?? `conversation:${chat.id}`,
         title: chat.title || chat.agentSlug,
         group: needle ? 'Chats' : 'Recent chats',
         detail: chat.projectSlug && projectName(chat.projectSlug),
@@ -215,6 +234,8 @@ export function GlobalFind({
   for (const row of rows) {
     candidates.push({
       id: row.key,
+      exactId:
+        row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
       title: row.title,
       detail: row.snippet,
       group: [
@@ -231,9 +252,20 @@ export function GlobalFind({
   // Results from slower sources join below the rows already on screen.
   const ordering = useRef<{ key: string; ids: string[] }>({ key: '', ids: [] });
   const orderKey = JSON.stringify([query, kind, projectId]);
-  const byId = new Map(candidates.map((row) => [row.id, row]));
+  // Immediate shell actions remain available while the Station finds work.
+  // Before interaction, an exact Task ID or title leads weaker shell matches.
+  const normalized = needle.toLocaleLowerCase();
+  function tier(row: Row) {
+    if (normalized && row.exactId?.toLocaleLowerCase() === normalized) return 0;
+    if (normalized && row.title.toLocaleLowerCase() === normalized) return 1;
+    if (row.secondary) return 3;
+    return 2;
+  }
+  candidates.sort((a, b) => tier(a) - tier(b));
+  const byId = new Map<string, Row>();
+  for (const row of candidates) if (!byId.has(row.id)) byId.set(row.id, row);
   const visible: Row[] = [];
-  if (ordering.current.key === orderKey) {
+  if (selected !== null && ordering.current.key === orderKey) {
     for (const id of ordering.current.ids) {
       const row = byId.get(id);
       if (row) {
@@ -244,7 +276,6 @@ export function GlobalFind({
   }
   visible.push(...byId.values());
   const active = visible.find((row) => row.id === selected) ?? visible[0];
-  const activeId = active?.id;
   const inspecting = !!inspector;
   const restore = useRef(false);
   useLayoutEffect(() => {
@@ -262,9 +293,7 @@ export function GlobalFind({
     }
     ordering.current = { key: orderKey, ids: visible.map((row) => row.id) };
   });
-  useLayoutEffect(() => {
-    if (activeId && selected === null) setSelected(activeId);
-  }, [activeId, selected]);
+  const optionId = (id: string) => listId + encodeURIComponent(id);
   function reset() {
     setSelected(null);
     position.current = 0;
@@ -319,7 +348,7 @@ export function GlobalFind({
         value={query}
         aria-controls={listId}
         aria-expanded="true"
-        aria-activedescendant={active ? listId + active.id : undefined}
+        aria-activedescendant={active ? optionId(active.id) : undefined}
         onChange={(event) => {
           reset();
           onQuery(event.target.value);
@@ -343,7 +372,7 @@ export function GlobalFind({
               ];
             setSelected(next.id);
             document
-              .getElementById(listId + next.id)
+              .getElementById(optionId(next.id))
               ?.scrollIntoView?.({ block: 'nearest' });
           }
         }}
@@ -403,7 +432,7 @@ export function GlobalFind({
           description="Sign in to search Tasks and messages."
         />
       )}
-      {ready && search.isError && (
+      {ready && (search.isError || search.data?.state === 'unavailable') && (
         <ErrorState
           title="Work search unavailable"
           action={
@@ -443,6 +472,18 @@ export function GlobalFind({
         <SkeletonBlock count={1} label="Loading recent Tasks" />
       )}
       {ready &&
+        search.data &&
+        !search.data.sources.length &&
+        ['restricted', 'partial', 'stale'].includes(search.data.state) && (
+          <p role="status">
+            {search.data.state === 'restricted'
+              ? 'Access to these results is restricted.'
+              : search.data.state === 'stale'
+                ? 'Search results may be out of date.'
+                : 'Only some results are available.'}
+          </p>
+        )}
+      {ready &&
         search.data?.sources
           .filter((source) => source.state !== 'available')
           .map((source) => (
@@ -475,8 +516,11 @@ export function GlobalFind({
         aria-label="Search results"
         className="global-find__results"
         onScroll={(event) => {
-          if (!restore.current)
+          if (!restore.current) {
             position.current = event.currentTarget.scrollTop;
+            if (active && selected === null && position.current > 0)
+              setSelected(active.id);
+          }
         }}
       >
         {visible.map((row) => (
@@ -484,7 +528,7 @@ export function GlobalFind({
             variant="secondary"
             className="global-find__row"
             key={row.id}
-            id={listId + row.id}
+            id={optionId(row.id)}
             role="option"
             aria-selected={active?.id === row.id}
             aria-disabled={row.disabled || opening || undefined}

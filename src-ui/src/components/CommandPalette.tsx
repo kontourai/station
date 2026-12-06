@@ -1127,6 +1127,7 @@ export function CommandPalette() {
         projectId={initialProject}
         find={{
           commands,
+          openChats,
           frecency,
           runCommand,
           projects,

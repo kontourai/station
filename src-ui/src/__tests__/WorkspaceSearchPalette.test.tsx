@@ -387,6 +387,7 @@ test('Project search sends its scope to the authoritative search route', async (
 });
 
 const findShell: GlobalFindShell = {
+  openChats: [],
   commands: [
     {
       id: 'action:cobalt',
@@ -407,7 +408,7 @@ const findShell: GlobalFindShell = {
 };
 test('late work results keep the selected shell row and exact message Back restores the selected option', async () => {
   let finishSearch!: (response: Response) => void;
-  const hit = result();
+  const hit = { ...result(), title: 'Cobalt' };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -436,12 +437,15 @@ test('late work results keep the selected shell row and exact message Back resto
   const input = screen.getByRole('combobox', { name: 'Search' });
   const command = screen.getByRole('option', { name: /Cobalt action/i });
   expect(input.getAttribute('aria-activedescendant')).toBe(command.id);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
   await waitFor(() => expect(finishSearch).toBeTypeOf('function'));
   await act(async () => finishSearch(reply({ ...search(), results: [hit] })));
   const message = await screen.findByRole('option', {
     name: /read matched message/i,
   });
-  expect(message.querySelector('mark')?.textContent).toBe('cobalt');
+  expect(
+    [...message.querySelectorAll('mark')].map((mark) => mark.textContent),
+  ).toContain('cobalt');
   expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]).toBe(
     command,
   );
@@ -487,7 +491,21 @@ test('Project search filters chats by Project, widens in place and preserves the
       return reply(search());
     }),
   );
-  mount(undefined, 'alpha', findShell);
+  mount(undefined, 'alpha', {
+    ...findShell,
+    openChats: [
+      {
+        sessionId: 'tab-a',
+        conversationId: 'alpha',
+        label: 'alpha cobalt',
+        projectSlug: 'alpha',
+      },
+    ],
+    commands: [
+      ...findShell.commands,
+      { id: 'chat:tab-a', label: 'alpha cobalt', group: 'Chats', run: vi.fn() },
+    ],
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Chats', exact: true }));
   expect(
     await screen.findByRole('option', { name: /alpha cobalt/i }),
@@ -503,4 +521,57 @@ test('Project search filters chats by Project, widens in place and preserves the
     (screen.getByRole('combobox', { name: 'Search' }) as HTMLInputElement)
       .value,
   ).toBe('cobalt');
+});
+
+test('an exact Task ID outranks a shell prefix until the user moves the selection', async () => {
+  const task = {
+    ...result('task'),
+    openIntent: { kind: 'task', taskId: 'cobalt', projectId: 'alpha' },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [], hasMore: false });
+      expect(path).toBe('/api/search');
+      return reply({ ...search('task'), results: [task] });
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  const input = screen.getByRole('combobox', { name: 'Search' });
+  expect(input.getAttribute('aria-activedescendant')).toBe(
+    screen.getByRole('option', { name: /Cobalt action/i }).id,
+  );
+  const row = await screen.findByRole('option', { name: /Open Task/i });
+  expect(input.getAttribute('aria-activedescendant')).toBe(row.id);
+  expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]).toBe(
+    row,
+  );
+});
+test('a Station-wide work search outage reports unavailable with a retry while commands remain usable', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [], hasMore: false });
+      expect(path).toBe('/api/search');
+      return reply({
+        version: UNIFIED_SEARCH_V1,
+        state: 'unavailable',
+        sources: [],
+        results: [],
+      });
+    }),
+  );
+  mount(undefined, undefined, findShell);
+  expect(
+    await screen.findByRole('button', { name: 'Retry search' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('No matches')).toBeNull();
+  fireEvent.click(screen.getByRole('option', { name: /Cobalt action/i }));
+  expect(findShell.runCommand).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'action:cobalt' }),
+  );
 });
