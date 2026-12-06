@@ -152,6 +152,7 @@ export const openChatsStore = new OpenChatsStore();
  */
 export interface OpenChatIdentity {
   sessionId: string;
+  conversationId?: string;
   /** What a list renders. Derived here so every consumer names a chat alike. */
   label: string;
   agentSlug?: string;
@@ -183,13 +184,14 @@ export function openChatIdentitiesSnapshot(): readonly OpenChatIdentity[] {
     const label = chat.title || chat.agentSlug || 'Untitled chat';
     next.push({
       sessionId,
+      ...(chat.conversationId ? { conversationId: chat.conversationId } : {}),
       label,
       ...(chat.agentSlug ? { agentSlug: chat.agentSlug } : {}),
       ...(chat.projectSlug ? { projectSlug: chat.projectSlug } : {}),
     });
     // \u0000/\u0001 cannot appear in these values, so the join is unambiguous
     // — two different chat lists cannot produce one signature.
-    signature += `${sessionId}\u0000${label}\u0000${chat.agentSlug ?? ''}\u0000${chat.projectSlug ?? ''}\u0001`;
+    signature += `${sessionId}\u0000${chat.conversationId ?? ''}\u0000${label}\u0000${chat.agentSlug ?? ''}\u0000${chat.projectSlug ?? ''}\u0001`;
   }
   if (signature === identitiesSignature) return identitiesCache;
   identitiesSignature = signature;
