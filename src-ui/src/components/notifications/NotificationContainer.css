@@ -343,7 +343,9 @@
 
 /* The approval's session-grant menu takes its buttons' height, as it does
    beside an `ActionRow` (ActionOverflowMenu.css). */
-.notification-approval-queue__panel .toast-card__actions > .action-overflow__trigger {
+.notification-approval-queue__panel
+  .toast-card__actions
+  > .action-overflow__trigger {
   width: auto;
   min-width: 44px;
   height: auto;

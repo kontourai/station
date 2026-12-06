@@ -624,9 +624,10 @@ export function JobFormModal({
           </div>
         )}
         {!isEdit && providers.length > 1 && (
-          <label className="schedule__field">
+          <label className="schedule__field" htmlFor="schedule-run-with">
             <span className="schedule__field-label">Run with</span>
             <Select
+              id="schedule-run-with"
               value={selectedProvider}
               onChange={(e) => setSelectedProvider(e.target.value)}
             >
@@ -683,9 +684,10 @@ export function JobFormModal({
           </div>
         )}
         {runIn !== 'project' && (targetsSupported || (isEdit && targeted)) && (
-          <label className="schedule__field">
+          <label className="schedule__field" htmlFor="schedule-run-in">
             <span className="schedule__field-label">Run in</span>
             <Select
+              id="schedule-run-in"
               aria-label="Run in"
               value={runIn}
               onChange={(event) => {
@@ -855,9 +857,10 @@ export function JobFormModal({
           </>
         )}
         {!targeted && (
-          <label className="schedule__field">
+          <label className="schedule__field" htmlFor="schedule-monitor-type">
             <span className="schedule__field-label">Monitor type</span>
             <Select
+              id="schedule-monitor-type"
               value={form.monitorType}
               onChange={(event) =>
                 setForm((current) => {
