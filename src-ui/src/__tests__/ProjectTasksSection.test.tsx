@@ -1415,7 +1415,12 @@ describe('ProjectTasksSection', () => {
     // gone, and selection falls back to the local task instead of leaving
     // the pane stuck rendering nothing for the vanished item forever.
     expect(screen.queryByTestId('source-chip-detail')).toBeNull();
-    await waitFor(() => expect(screen.getByText('Not started')).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        document.querySelector('.project-page__task-detail:not([hidden])')
+          ?.textContent,
+      ).toContain('Not started'),
+    );
   });
 
   // Roadmap archive#584, part of epic archive#580, S4: dispatch-as-claim UI.
