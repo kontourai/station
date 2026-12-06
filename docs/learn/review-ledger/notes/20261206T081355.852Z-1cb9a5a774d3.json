@@ -1,0 +1,7 @@
+{
+  "revision": "a0d0f1c698f6bdb80c8a65be4885949da302abe4",
+
+  "notes": [
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Reviewed the merged guide against the dormant container receipt owner and the 19 passing container and stdio channel tests. The producer receipt binds executable identity in the live namespace. Fixed-text completion requires one channel request and a successful result, and brokered launches cannot issue it. The request-preparation prerequisites and independent provider qualification remain documented.","inputs":["docs/guides/native-model-channel-lab.md"]}
+  ]
+}
