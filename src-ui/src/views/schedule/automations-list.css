@@ -227,12 +227,16 @@
   list-style: none;
 }
 
+/* The status track is sized to what it holds: a word ("Active") fits the 6rem
+   floor, and an outcome chip with its action ("Couldn't confirm · Check")
+   gets the room it needs instead of running under the ⋯ track beside it. The
+   main column gives up the difference. */
 .automations-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) minmax(
       11rem,
       14rem
-    ) 6rem auto;
+    ) minmax(6rem, max-content) auto;
   grid-template-areas:
     "main when runs status menu"
     "detail detail detail detail detail";
@@ -328,6 +332,12 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-2);
+  min-width: 0;
+}
+
+/* The ⋯ keeps its own track, clear of the chip, on every width. */
+.automations-row--outcome .automations-row__status {
+  justify-self: end;
 }
 
 .automations-row__status-dot {
@@ -518,6 +528,23 @@
       "detail detail detail";
     row-gap: var(--k-space-1);
     padding: var(--k-space-3) 0;
+  }
+
+  /* An outcome chip and its action take a line of their own under the runs,
+     so the runs' words ("Last run failed") keep the row's width and never
+     wrap word by word beside it. */
+  .automations-row--outcome {
+    grid-template-areas:
+      "main main menu"
+      "when when menu"
+      "runs runs menu"
+      "status status menu"
+      "detail detail detail";
+  }
+
+  .automations-row--outcome .automations-row__status {
+    justify-self: start;
+    padding-left: 0;
   }
 
   .automations-row__menu {

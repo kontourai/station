@@ -238,7 +238,7 @@ function AutomationRow({
   const runOutcome = Boolean(runNow.ranFailed) || runNow.state.kind !== 'idle';
   return (
     <li
-      className="automations-row"
+      className={`automations-row${runOutcome ? ' automations-row--outcome' : ''}`}
       id={automationRowId(job)}
       data-testid={`job-row-${job.name}`}
       aria-busy={pending ? true : undefined}
