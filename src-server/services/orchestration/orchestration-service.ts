@@ -11004,7 +11004,7 @@ export class OrchestrationService {
         ? this.options.adapterRegistry.get(provider)
         : undefined;
       if (
-        target?.metadata.turnAuthorship === 'person-only' &&
+        target?.metadata?.turnAuthorship === 'person-only' &&
         internal?.personAuthored !== true
       ) {
         const refused = new PersonAuthoredTurnRequiredError();

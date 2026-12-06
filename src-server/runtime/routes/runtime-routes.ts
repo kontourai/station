@@ -9073,19 +9073,14 @@ export function configureRuntimeRoutes(
       }),
     );
   adoptRemoteTaskEngine();
-  // The preview can be turned on at any time: offer the Agent then too. The
-  // registry has no change event, so its generation is read once a minute.
-  // The managed policy is read once at startup, so it needs no watch.
-  {
-    let generation = context.featurePreviews.generation('remote-task-engines');
-    const watch = setInterval(() => {
-      const next = context.featurePreviews.generation('remote-task-engines');
-      if (next === generation) return;
-      generation = next;
-      adoptRemoteTaskEngine();
-    }, 60_000);
-    watch.unref?.();
-  }
+  // Offer the Agent when the preview is enabled after startup.
+  let previewEnabled = remoteTaskService.previewEnabled();
+  const remoteTaskPreviewWatch = setInterval(() => {
+    const enabled = remoteTaskService.previewEnabled();
+    if (enabled && !previewEnabled) adoptRemoteTaskEngine();
+    previewEnabled = enabled;
+  }, 60_000);
+  remoteTaskPreviewWatch.unref?.();
   context.app.route(
     '/remote-task-engines',
     createRemoteTaskEngineRoutes({
