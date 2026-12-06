@@ -140,7 +140,7 @@ for (const width of [320, 390, 1024, 1440]) {
               .getByRole('button', { name: 'Load more', exact: true })
               .click();
             await expectBrowser(page.getByRole('alert')).toHaveText(
-              "Couldn't load older messages. Try again.",
+              'Could not load older messages. Try again.',
               { timeout: 15_000 },
             );
           }
