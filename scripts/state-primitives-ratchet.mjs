@@ -1211,7 +1211,8 @@ function main() {
   // --- Check 8: dashed frames on empty states ---
   const dashed = classifyDashedEmptyFrames(
     dashedEmptyFindings,
-    baseline.dashedEmptyFrameExceptions,
+    // A baseline without the list (an older one, or a fixture) has no exceptions.
+    baseline.dashedEmptyFrameExceptions ?? [],
   );
   if (dashed.stale.length > 0) {
     failed = true;
