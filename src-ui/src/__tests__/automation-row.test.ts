@@ -253,16 +253,10 @@ describe('automationCreatedLabel', () => {
 
   test("an automation's own page says its creation in the list's form, never relative", () => {
     expect(
-      automationCreatedLabel(
-        job({ createdAt: '2026-12-05T11:59:00Z' }),
-        now,
-      ),
+      automationCreatedLabel(job({ createdAt: '2026-12-05T11:59:00Z' }), now),
     ).toBe('Created Dec 5');
     expect(
-      automationCreatedLabel(
-        job({ createdAt: '2025-03-02T12:00:00Z' }),
-        now,
-      ),
+      automationCreatedLabel(job({ createdAt: '2025-03-02T12:00:00Z' }), now),
     ).toBe('Created Mar 2, 2025');
   });
 

@@ -826,10 +826,7 @@ export function useSendMessage(
           options?.onAdmission?.('not-invoked');
           return false;
         }
-        if (
-          !authority.namespace ||
-          authority.status === 'unavailable'
-        ) {
+        if (!authority.namespace || authority.status === 'unavailable') {
           addEphemeralMessage(sessionId, {
             role: 'system',
             sendFailure: true,

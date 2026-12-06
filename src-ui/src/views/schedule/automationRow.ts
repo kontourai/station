@@ -284,7 +284,9 @@ export function automationCreatedLabel(
   const created = Date.parse(
     typeof job.createdAt === 'string' ? job.createdAt : '',
   );
-  return Number.isFinite(created) ? createdText(created, false, now) : undefined;
+  return Number.isFinite(created)
+    ? createdText(created, false, now)
+    : undefined;
 }
 
 function createdText(created: number, withTime: boolean, now: number): string {
