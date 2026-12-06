@@ -96,8 +96,8 @@ import {
   buildFormatEvidence,
   FORMAT_EVIDENCE_FIELD,
   readFormatEvidence,
-  sameFormatConfiguration,
   settleCredentialRevision,
+  stillTheCheckedConfiguration,
   withoutFormatEvidence,
   withoutStationRecords,
 } from './provider-format-evidence.js';
@@ -950,6 +950,7 @@ export class ConnectionService {
       ProviderService,
       | 'listProviderConnections'
       | 'saveProviderConnection'
+      | 'updateProviderConnection'
       | 'deleteProviderConnection'
       | 'checkHealth'
     > &
@@ -3911,30 +3912,44 @@ export class ConnectionService {
   }
 
   /**
-   * Keep what a check saw with the provider it was asked of. The answers go to
-   * the provider as it is stored now, and only if that is still the
-   * configuration they were asked of: a provider edited while the check ran
-   * keeps its edit and gets no answers, and a failed write loses only the
-   * stored copy, never the answer the caller is about to read.
+   * Keep what a check saw with the provider it was asked of. The answers are
+   * compared and written under the provider file's lock, against the record as
+   * it is stored once that lock is held: only if it is still the configuration
+   * they were asked of (address, named format, key and credential revision) do
+   * the answers join it, and then only the evidence fields are set on that
+   * fresh record. A provider edited while the write waited, however late the
+   * write lands, keeps its edit and gets no answers; and a failed write loses
+   * only the stored copy, never the answer the caller is about to read.
    */
   private async keepFormatEvidence(
     asked: ProviderConnectionConfig,
     formats: Record<ProviderApiFormat, ProviderFormatAnswer>,
     checkedAt: string,
   ): Promise<void> {
-    const current = this.providerService
-      .listProviderConnections()
-      .find((candidate) => candidate.id === asked.id);
-    if (!current || !sameFormatConfiguration(asked.config, current.config))
-      return;
-    // The answers are taken at the credential revision the save will carry.
-    const config = settleCredentialRevision(current.config, current.config);
-    const evidence = buildFormatEvidence(config, formats, checkedAt);
     try {
-      await this.providerService.saveProviderConnection({
-        ...current,
-        config: { ...config, [FORMAT_EVIDENCE_FIELD]: evidence },
-      });
+      await this.providerService.updateProviderConnection(
+        asked.id,
+        (stored) => {
+          if (
+            !stored ||
+            !stillTheCheckedConfiguration(asked.config, stored.config)
+          )
+            return undefined;
+          // The answers are taken at the credential revision the save will carry.
+          const config = settleCredentialRevision(stored.config, stored.config);
+          return {
+            ...stored,
+            config: {
+              ...config,
+              [FORMAT_EVIDENCE_FIELD]: buildFormatEvidence(
+                config,
+                formats,
+                checkedAt,
+              ),
+            },
+          };
+        },
+      );
     } catch (error) {
       logger.debug('Station could not keep a provider format check.', {
         error: errorMessage(error),

@@ -121,6 +121,24 @@ function buildApp(
         else stored.push(connection);
       },
     ),
+    // The store's own compare-and-write: `update` sees the stored record.
+    updateProviderConnection: vi.fn(
+      async (
+        id: string,
+        update: (
+          current: { id: string; config?: Record<string, unknown> } | undefined,
+        ) => { id: string; config?: Record<string, unknown> } | undefined,
+      ) => {
+        const index = stored.findIndex((entry) => entry.id === id);
+        const next = update(
+          index >= 0 ? structuredClone(stored[index]) : undefined,
+        );
+        if (!next) return false;
+        if (index >= 0) stored[index] = next;
+        else stored.push(next);
+        return true;
+      },
+    ),
     findDuplicateConnection: vi.fn(() => undefined),
     deleteProviderConnection: vi.fn(),
     checkHealth: vi.fn().mockResolvedValue(true),

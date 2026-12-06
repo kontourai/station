@@ -724,6 +724,32 @@ export class FileStorageAdapter implements IStorageAdapter {
     );
   }
 
+  async updateProviderConnection(
+    id: string,
+    update: (
+      current: ProviderConnectionConfig | undefined,
+    ) => ProviderConnectionConfig | undefined,
+  ): Promise<boolean> {
+    let written = false;
+    await mutateJsonFile<unknown>(
+      this.providersPath,
+      [],
+      (value) => {
+        const providers = this.validateProviders(value);
+        const index = providers.findIndex((provider) => provider.id === id);
+        const next = update(index >= 0 ? providers[index] : undefined);
+        // Nothing to store: the same list is published, byte for byte.
+        if (!next) return providers;
+        if (index >= 0) providers[index] = next;
+        else providers.push(next);
+        written = true;
+        return this.validateProviders(providers);
+      },
+      { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
+    );
+    return written;
+  }
+
   async deleteProviderConnection(id: string): Promise<void> {
     await mutateJsonFile<unknown>(
       this.providersPath,

@@ -195,6 +195,22 @@ export function sameFormatConfiguration(
   );
 }
 
+/**
+ * Whether a provider as stored now is still the one a check was asked of: the
+ * same address, named format and key, and, when the asked copy carried a
+ * credential revision, that same revision. A copy that carried none was read
+ * before any revision was minted, so the one the stored record has since taken
+ * is not a change of key.
+ */
+export function stillTheCheckedConfiguration(
+  asked: Record<string, unknown>,
+  stored: Record<string, unknown>,
+): boolean {
+  if (!sameFormatConfiguration(asked, stored)) return false;
+  const askedRevision = revisionOf(asked);
+  return askedRevision === '' || askedRevision === revisionOf(stored);
+}
+
 /** The record for answers asked of exactly this configuration. */
 export function buildFormatEvidence(
   config: Record<string, unknown>,

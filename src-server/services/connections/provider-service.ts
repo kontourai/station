@@ -94,6 +94,41 @@ export class ProviderService {
     providerOps.add(1, { op: 'register', type: config.type });
   }
 
+  /**
+   * Change one stored provider as it is stored once the provider file's lock is
+   * held. `update` sees that fresh record, never one read before the wait, and
+   * returns what to store or `undefined` to store nothing. Resolves to whether
+   * a record was written.
+   */
+  async updateProviderConnection(
+    id: string,
+    update: (
+      current: ProviderConnectionConfig | undefined,
+    ) => ProviderConnectionConfig | undefined,
+  ): Promise<boolean> {
+    this.synchronizeProviderConnectionsFingerprint();
+    let type = 'unknown';
+    const written = await this.storageAdapter.updateProviderConnection(
+      id,
+      (current) => {
+        const next = update(current);
+        if (!next) return undefined;
+        type = next.type;
+        return next.type === 'openai-compat'
+          ? {
+              ...next,
+              config: settleCredentialRevision(current?.config, next.config),
+            }
+          : next;
+      },
+    );
+    if (!written) return false;
+    this.providerConnectionsFingerprint = this.currentProviderFingerprint();
+    this.launchabilityRevision.commit();
+    providerOps.add(1, { op: 'register', type });
+    return true;
+  }
+
   getLaunchabilityRevision(): number {
     this.synchronizeProviderConnectionsFingerprint();
     return this.launchabilityRevision.getLaunchabilityRevision();

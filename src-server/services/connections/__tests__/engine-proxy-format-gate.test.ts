@@ -80,6 +80,18 @@ function build(
     saveProviderConnection: vi.fn(async (saved: typeof proxy) => {
       proxy.config = saved.config;
     }),
+    // The store's own compare-and-write: `update` sees the stored record.
+    updateProviderConnection: vi.fn(
+      async (
+        _id: string,
+        update: (current: typeof proxy) => typeof proxy | undefined,
+      ) => {
+        const next = update(structuredClone(proxy));
+        if (!next) return false;
+        proxy.config = next.config;
+        return true;
+      },
+    ),
     deleteProviderConnection: vi.fn(),
     checkHealth: vi.fn().mockResolvedValue(true),
   };
