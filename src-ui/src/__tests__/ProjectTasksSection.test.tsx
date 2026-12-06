@@ -1415,9 +1415,7 @@ describe('ProjectTasksSection', () => {
     // gone, and selection falls back to the local task instead of leaving
     // the pane stuck rendering nothing for the vanished item forever.
     expect(screen.queryByTestId('source-chip-detail')).toBeNull();
-    await waitFor(() =>
-      expect(screen.getByText('No session yet')).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText('Not started')).toBeTruthy());
   });
 
   // Roadmap archive#584, part of epic archive#580, S4: dispatch-as-claim UI.
@@ -1594,9 +1592,10 @@ describe('ProjectTasksSection', () => {
         await screen.findByText('Linked work item for the Tasks board'),
       );
 
-      expect(screen.getByTestId('provider-claim-badge').textContent).toContain(
-        'station:task-other-1',
-      );
+      // Never the runtime and session ids the claim is stored under.
+      const badge = screen.getByTestId('provider-claim-badge').textContent;
+      expect(badge).toContain('Claimed by another run');
+      expect(badge).not.toContain('station:task-other-1');
     });
   });
 });
