@@ -1,4 +1,10 @@
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page } from '@playwright/test';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
@@ -46,28 +52,35 @@ import {
  *      active: reload lands on the repair surface with no Project rows, and
  *      the supported request-access → owner-approval → exchange flow repairs
  *      the browser back to the same home's data.
- *   4. Two real Stations with colliding Project slugs but distinct names.
- *      The CANONICAL intended journey is asserted without compensation:
- *      Connecting another Station is the CURRENT entry: the toolbar chip
- *      opens the Station menu, and the Stations dialog's Connect a Station
- *      flow adds one (the dialog is opened by the app event, because no menu
- *      item opens it). Switching goes through the Station menu's rows. A
- *      browser page declines to send an access request across addresses and
- *      links to the Station's own address; the observer for such a request is
- *      registered before the action that could emit one.
+ *   4. Two real Stations with colliding Project slugs, distinct Project names
+ *      and distinct REPORTED Station names (the name each Station reports
+ *      for itself, which the toolbar chip shows once its status loads).
+ *      The shipped entries are driven, not simulated: on desktop, Station
+ *      menu → Manage Station → Stations you can open → Open another Station;
+ *      for the Connect a Station dialog, the phone's More actions →
+ *      Connections → Connect a Station. Bravo allows this page's origin, so
+ *      the dialog identifies it (Continue → Request selected access) and the
+ *      device step then declines to send an access request across addresses
+ *      and links to Bravo's own address. The observer for such a request is
+ *      attached before the opener and stays on through Request selected
+ *      access. Switching goes through the Station menu's rows.
+ *   5. A destination that disallows this page's origin (a third Station
+ *      started with only its own UI allowed): the browser cannot identify it,
+ *      so the dialog shows Browser connection help instead of access choices,
+ *      and still sends no access request.
  *
- * Diagnostic separation in (4): the browser-initiated CROSS-ORIGIN pairing
- * refusal (the Station would answer HTTP 403 `origin_forbidden` from
- * `isTrustedBrowserPairingOrigin`, src-server/runtime/routes/runtime-routes.ts)
- * is made client-side before anything is sent, and is never counted as
- * successful browser pairing.
- * The second home's credential is obtained through the SUPPORTED device
- * handshake (`pairBrowserDevice`: access-request → owner confirm → exchange)
- * and entered through the saved row's own manual-credential editor — a real
- * DEVICE credential, never an operator credential. The saved row itself is the
- * one seeded record, because a browser page cannot save a Station it cannot
- * identify. Only that credential-entry path is used to qualify two-home
- * isolation.
+ * Scope of (4)'s isolation claim: the saved Bravo row is the ONE seeded
+ * record (a browser page cannot save a Station it cannot identify, and this
+ * spec does not earn the row through approved code pairing), and the Stations
+ * dialog for credential entry is opened by the app event, which is a seam
+ * for what the dialog does once open, not proof of how a person reaches it.
+ * The row's credential is obtained through the SUPPORTED device handshake
+ * (`pairBrowserDevice`: access-request → owner confirm → exchange) and
+ * entered through the saved row's own manual-credential editor — a real
+ * DEVICE credential, never an operator credential. That path qualifies
+ * two-home isolation only; it does not claim that connecting saves a Station.
+ * The chip sampler, the settled gates and the reload checks name each
+ * Station by the name it reports, never by this browser's saved label.
  *
  * Wrong-home evidence: a Node-retained recorder (context binding + init
  * script) samples each document's connection chip label, verifying state,
@@ -85,6 +98,20 @@ const PROJECT_SLUG = 'authority-collision';
 const PROJECT_NAME_A = 'Alpha home authority collision';
 const PROJECT_NAME_B = 'Bravo home authority collision';
 const CHIP_TEST_ID = 'app-toolbar-connection';
+/**
+ * The names the two Stations report for themselves (`stationName` in app
+ * config, read by every device through the Station's status). The toolbar chip
+ * names the ACTIVE Station by the name it reports once its status loads, so
+ * every chip assertion and the wrong-home sampler use these, never the label
+ * this browser saved for the row.
+ */
+const ALPHA_REPORTED_NAME = 'Alpha Station Lantern';
+const BRAVO_REPORTED_NAME = 'Bravo Station Compass';
+/**
+ * The label this browser gives the saved Bravo row. The Station menu and the
+ * Stations dialog list the row by it; the chip does not once Bravo is active.
+ */
+const BRAVO_SAVED_LABEL = 'Bravo home';
 
 /** One retained observation, serializable across the exposure binding. */
 interface ConnectionSample {
@@ -206,9 +233,12 @@ function reduceActivationWindow(
 }
 
 /** Live stations owned for the whole serial scenario. */
-const stations: Record<'alpha' | 'bravo', LiveStation | null> = {
+const stations: Record<'alpha' | 'bravo' | 'charlie', LiveStation | null> = {
   alpha: null,
   bravo: null,
+  // Started by the last case only: a destination that disallows the page's
+  // origin.
+  charlie: null,
 };
 /** Browser contexts kept open across serial tests (cookies + IndexedDB). */
 const openContexts: BrowserContext[] = [];
@@ -263,9 +293,11 @@ test.describe
       // A home is removed only when its own Station stopped cleanly AND the
       // suite passed; a failed stop retains ownership (stations[key] stays
       // set for a retry) and its home is never removed.
-      const stopFailures: Array<{ key: 'alpha' | 'bravo'; error: unknown }> =
-        [];
-      for (const key of ['alpha', 'bravo'] as const) {
+      const stopFailures: Array<{
+        key: 'alpha' | 'bravo' | 'charlie';
+        error: unknown;
+      }> = [];
+      for (const key of ['alpha', 'bravo', 'charlie'] as const) {
         const live = stations[key];
         if (!live) continue;
         try {
@@ -388,6 +420,68 @@ test.describe
         `Project creation on ${live.instance} failed`,
       ).toBe(201);
       expect(body.success).toBe(true);
+    }
+
+    /**
+     * Gives the Station the name it reports for itself, the way its operator
+     * does (`stationName` in app config). The two fixture Stations run on one
+     * computer, so without this both would report the same host name and the
+     * chip could not tell them apart.
+     */
+    async function nameStation(live: LiveStation, name: string) {
+      // The operator's own rename needs an operator session this harness does
+      // not hold (the API answers 403 insufficient_scope to the fixture
+      // credential), and the Station reads its config file live, so the saved
+      // name is written where the operator's rename lands.
+      const file = join(live.home, 'config', 'app.json');
+      const config = JSON.parse(readFileSync(file, 'utf8')) as Record<
+        string,
+        unknown
+      >;
+      writeFileSync(
+        file,
+        JSON.stringify({ ...config, stationName: name }, null, 2),
+      );
+      await expect
+        .poll(
+          async () => {
+            const status = await fetch(`${live.api}/api/system/status`, {
+              headers: operatorHeadersFor(live),
+            });
+            const body = (await status.json()) as {
+              devicePresentation?: { stationName?: string };
+            };
+            return body.devicePresentation?.stationName;
+          },
+          { message: `${live.instance} must report its name`, timeout: 30_000 },
+        )
+        .toBe(name);
+    }
+
+    /**
+     * The shipped way into the Stations dialog's Connect a Station flow on a
+     * phone: More actions → Connections → Connect a Station. No menu item
+     * opens that dialog at desktop width, where the entry is the Station
+     * page's own Open another Station form.
+     */
+    async function openConnectStationFromMobileMenu(page: Page) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page
+        .getByRole('button', { name: 'More actions', exact: true })
+        .click();
+      await page
+        .getByRole('button', { name: 'Connections', exact: true })
+        .click();
+      await page
+        .getByRole('dialog', { name: 'Stations', exact: true })
+        .getByRole('button', { name: 'Connect a Station', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Connect a Station',
+        exact: true,
+      });
+      await expect(dialog).toBeVisible();
+      return dialog;
     }
 
     /** Every /api/auth/authority request the page issues from now on. */
@@ -790,7 +884,7 @@ test.describe
       });
     });
 
-    test('two homes with colliding Project slugs: canonical modal continuity, client-side own-address fallback, credential-entry isolation', async ({
+    test('two homes with colliding Project slugs: the shipped entries, own-address fallback after discovery, credential-entry isolation of a seeded saved row', async ({
       browser,
     }, testInfo) => {
       const alpha = stations.alpha!;
@@ -798,6 +892,10 @@ test.describe
       // Alpha's colliding Project already exists from test 1; only bravo's
       // row is new here.
       await createHomeProject(bravo, PROJECT_NAME_B);
+      // Both Stations run on one computer; each reports its own name, which
+      // is what the chip shows once its status loads.
+      await nameStation(alpha, ALPHA_REPORTED_NAME);
+      await nameStation(bravo, BRAVO_REPORTED_NAME);
 
       const context = await browser.newContext({ colorScheme: 'dark' });
       openContexts.push(context);
@@ -817,23 +915,29 @@ test.describe
       await expectSettledVerifiedHome(page);
       await page.goto(`${alpha.ui}/projects/${PROJECT_SLUG}`);
       await expectProjectRowVisible(page, PROJECT_NAME_A);
+      await pollChipLabel(page, 'contains', ALPHA_REPORTED_NAME);
 
-      // The current entry: the toolbar's connection chip opens the Station
-      // menu, which offers the Station page and the Stations to switch to;
-      // adding one is the Stations dialog's Connect a Station flow. No menu
-      // item opens that dialog, so it is opened by the app event the
-      // Stations dialog specs use, after the menu is shown to be the entry.
+      // The shipped desktop entry: the toolbar chip opens the Station menu,
+      // Manage Station opens the Station page, and its Stations you can open
+      // group holds the Open another Station form.
       await page.getByTestId(CHIP_TEST_ID).click();
+      await page
+        .getByRole('menuitem', { name: 'Manage Station', exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/station(?:\/|$)/);
+      await page
+        .getByRole('link', { name: /Stations you can open/ })
+        .first()
+        .click();
       await expect(
-        page.getByRole('menuitem', { name: 'Manage Station', exact: true }),
-        'the chip opens the Station menu',
+        page.getByRole('region', { name: 'Open another Station' }),
+        'Stations you can open holds the Open another Station form',
       ).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(
-        page.getByRole('menuitem', { name: 'Manage Station', exact: true }),
-      ).toHaveCount(0);
-      await openStationsDialog(page);
-      // Watching starts before the action that could wrongly send one.
+      await page.goto(`${alpha.ui}/projects/${PROJECT_SLUG}`);
+      await expectProjectRowVisible(page, PROJECT_NAME_A);
+
+      // Watching starts before the action that could wrongly send an access
+      // request, and stays on through Request selected access.
       const accessRequestPosts: string[] = [];
       page.on('request', (request) => {
         if (
@@ -842,43 +946,50 @@ test.describe
         )
           accessRequestPosts.push(request.url());
       });
-      await page
-        .getByRole('dialog', { name: 'Stations', exact: true })
-        .getByRole('button', { name: 'Connect a Station', exact: true })
-        .click();
-      const dialog = page.getByRole('dialog', {
-        name: 'Connect a Station',
-        exact: true,
-      });
+      // The dialog's own entry on a phone: More actions → Connections →
+      // Connect a Station.
+      const dialog = await openConnectStationFromMobileMenu(page);
       await dialog
         .getByRole('textbox', { name: 'Station address', exact: true })
-        .fill(`http://127.0.0.1:${bravo.serverPort}`);
+        .fill(bravo.api);
       await dialog
         .getByRole('button', { name: 'Continue', exact: true })
         .click();
 
-      // bravo refuses every browser-initiated cross-site fetch (HTTP 403
-      // `origin_forbidden`, isTrustedBrowserPairingOrigin,
-      // src-server/runtime/routes/runtime-routes.ts), so this page cannot
-      // identify it, never sends an access request, and points at the
-      // Station's own address instead. A browser cannot read that refusal, so
-      // the dialog says what the page can do, not what the Station said.
-      const help = dialog.getByRole('region', {
-        name: 'Browser connection help',
-      });
+      // bravo's ALLOWED_ORIGINS names this page, so the browser can identify
+      // it: the dialog moves to the destination step and offers the request.
       await expect(
-        help,
+        dialog.getByRole('button', {
+          name: 'Request selected access',
+          exact: true,
+        }),
+        'a Station that allows this page is identified',
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(
+        dialog.getByRole('region', { name: 'Browser connection help' }),
+        'identification succeeded, so no connection help is shown',
+      ).toHaveCount(0);
+      await dialog
+        .getByRole('button', { name: 'Request selected access', exact: true })
+        .click();
+
+      // The device step: this page may not send an access request to another
+      // address, so it knows before it asks and links to the Station's own
+      // address instead.
+      const deviceStep = dialog.getByRole('region', { name: 'Device access' });
+      await expect(
+        deviceStep.getByText('No code? Ask from the Station’s own address'),
         'a browser page must be pointed at the Station’s own address',
       ).toBeVisible({ timeout: 30_000 });
       await expect(
-        help.getByText('Station didn’t send an access request.'),
-      ).toBeVisible();
-      await expect(
-        help.getByRole('link', {
-          name: 'open the destination Station directly',
-        }),
+        deviceStep.getByRole('link', { name: /^Open / }),
         'the fallback link targets the Station that was named',
-      ).toHaveAttribute('href', `http://127.0.0.1:${bravo.serverPort}`);
+      ).toHaveAttribute('href', bravo.api);
+      await expect(
+        deviceStep.getByText(
+          'It opens in a new tab and is saved there, not in Stations you can open here. Use a code to add it here.',
+        ),
+      ).toBeVisible();
       await expect(
         dialog.getByRole('button', { name: 'Request access', exact: true }),
         'a browser page must not offer Request access to another address',
@@ -893,6 +1004,7 @@ test.describe
       });
       await dialog.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(dialog).toHaveCount(0);
+      await page.setViewportSize({ width: 1280, height: 800 });
 
       // Named diagnostic transport (NOT browser pairing): this page could not
       // save the Station by itself, so the saved Station a person would hold
@@ -902,21 +1014,24 @@ test.describe
       // confirm → exchange, the handshake the device-pairing specs prove) and
       // is entered through the row's own manual-credential editor — a real
       // DEVICE credential, never an operator credential.
-      await page.evaluate((endpoint) => {
-        const profiles = JSON.parse(
-          localStorage.getItem('station-connect-connections') ?? '[]',
-        ) as Array<Record<string, unknown>>;
-        profiles.push({
-          id: 'e2e-bravo-home',
-          name: 'Bravo home',
-          url: endpoint,
-          credentialState: 'required',
-        });
-        localStorage.setItem(
-          'station-connect-connections',
-          JSON.stringify(profiles),
-        );
-      }, `http://127.0.0.1:${bravo.serverPort}`);
+      await page.evaluate(
+        ({ endpoint, label }) => {
+          const profiles = JSON.parse(
+            localStorage.getItem('station-connect-connections') ?? '[]',
+          ) as Array<Record<string, unknown>>;
+          profiles.push({
+            id: 'e2e-bravo-home',
+            name: label,
+            url: endpoint,
+            credentialState: 'required',
+          });
+          localStorage.setItem(
+            'station-connect-connections',
+            JSON.stringify(profiles),
+          );
+        },
+        { endpoint: bravo.api, label: BRAVO_SAVED_LABEL },
+      );
       const bravoDevice = await pairBrowserDevice(
         bravo,
         readE2EOperatorCredential(bravo.home),
@@ -929,10 +1044,10 @@ test.describe
         exact: true,
       });
       await stationsDialog
-        .getByRole('button', { name: 'More actions for Bravo home' })
+        .getByRole('button', { name: `More actions for ${BRAVO_SAVED_LABEL}` })
         .click();
       await stationsDialog
-        .getByRole('menu', { name: 'Actions for Bravo home' })
+        .getByRole('menu', { name: `Actions for ${BRAVO_SAVED_LABEL}` })
         .getByRole('menuitem', { name: 'Edit Station' })
         .click();
       await stationsDialog
@@ -948,12 +1063,14 @@ test.describe
       // Canonical activation: the Station menu's own row for it.
       const switchClickTime = Date.now();
       await page.getByTestId(CHIP_TEST_ID).click();
-      await page.getByRole('menuitem', { name: /^Bravo home, / }).click();
+      await page
+        .getByRole('menuitem', { name: new RegExp(`^${BRAVO_SAVED_LABEL}, `) })
+        .click();
       await expect(
         page.getByRole('main').getByText(PROJECT_NAME_B).first(),
         'bravo must become the active authority after switching to it',
       ).toBeVisible({ timeout: 45_000 });
-      await pollChipLabel(page, 'contains', 'Bravo home');
+      await pollChipLabel(page, 'contains', BRAVO_REPORTED_NAME);
       await expect(
         page.getByRole('main').getByText(PROJECT_NAME_A),
       ).toHaveCount(0);
@@ -965,7 +1082,7 @@ test.describe
       // the recorded samples (not just live DOM) before the leak assertion.
       const bravoWindow = await awaitProvenActivationWindow(
         samples,
-        (sample) => sample.chip.includes('Bravo home'),
+        (sample) => sample.chip.includes(BRAVO_REPORTED_NAME),
         (sample) => sample.bravoProject,
         'Alpha home authority collision',
         switchClickTime,
@@ -978,7 +1095,7 @@ test.describe
 
       // Evidence: bravo verified, dark, wide — captured only after the
       // positive settled/active gate.
-      await expectSettledActiveSurface(page, 'Bravo home');
+      await expectSettledActiveSurface(page, BRAVO_REPORTED_NAME);
       await page.screenshot({
         path: testInfo.outputPath('client-authority-bravo-switch-dark.png'),
         fullPage: true,
@@ -1004,10 +1121,10 @@ test.describe
       // Select sequence above (row → chip → reduction); without it the
       // synchronous reduction can run on pre-flip samples while the chip is
       // still settling, even though the reloaded state is correct.
-      await pollChipLabel(page, 'contains', 'Bravo home');
+      await pollChipLabel(page, 'contains', BRAVO_REPORTED_NAME);
       const narrowWindow = await awaitProvenActivationWindow(
         samples,
-        (sample) => sample.chip.includes('Bravo home'),
+        (sample) => sample.chip.includes(BRAVO_REPORTED_NAME),
         (sample) => sample.bravoProject,
         'Alpha home authority collision',
         narrowReloadTime,
@@ -1017,7 +1134,7 @@ test.describe
         narrowWindow.leaks,
         `reload on bravo must never show alpha rows (window of ${narrowWindow.window.length} samples)`,
       ).toEqual([]);
-      await expectSettledActiveSurface(page, 'Bravo home');
+      await expectSettledActiveSurface(page, BRAVO_REPORTED_NAME);
       await page.screenshot({
         path: testInfo.outputPath('client-authority-bravo-narrow-light.png'),
         fullPage: true,
@@ -1030,7 +1147,7 @@ test.describe
       await page.getByTestId(CHIP_TEST_ID).click();
       const alphaSelect = page
         .locator('[data-station-row]')
-        .filter({ hasNotText: 'Bravo home' })
+        .filter({ hasNotText: BRAVO_SAVED_LABEL })
         .first();
       await expect(alphaSelect).toBeVisible({ timeout: 30_000 });
       const switchBackTime = Date.now();
@@ -1039,11 +1156,11 @@ test.describe
         page.getByRole('main').getByText(PROJECT_NAME_A).first(),
         'alpha must become the active authority after switching back',
       ).toBeVisible({ timeout: 45_000 });
-      await pollChipLabel(page, 'notContains', 'Bravo home');
+      await pollChipLabel(page, 'contains', ALPHA_REPORTED_NAME);
+      await pollChipLabel(page, 'notContains', BRAVO_REPORTED_NAME);
       const alphaWindow = await awaitProvenActivationWindow(
         samples,
-        (sample) =>
-          sample.chip.length > 0 && !sample.chip.includes('Bravo home'),
+        (sample) => sample.chip.includes(ALPHA_REPORTED_NAME),
         (sample) => sample.alphaProject,
         'Bravo home authority collision',
         switchBackTime,
@@ -1073,7 +1190,7 @@ test.describe
         {
           time: switchClickTime + 1000,
           documentId: 1,
-          chip: 'Connected · Bravo home',
+          chip: `Connected · ${BRAVO_REPORTED_NAME}`,
           verifying: false,
           alphaProject: true,
           bravoProject: true,
@@ -1081,7 +1198,7 @@ test.describe
         {
           time: switchClickTime + 2000,
           documentId: 1,
-          chip: 'Connected · Bravo home',
+          chip: `Connected · ${BRAVO_REPORTED_NAME}`,
           verifying: false,
           alphaProject: false,
           bravoProject: true,
@@ -1090,7 +1207,7 @@ test.describe
       expect(
         reduceActivationWindow(
           synthetic,
-          (sample) => sample.chip.includes('Bravo home'),
+          (sample) => sample.chip.includes(BRAVO_REPORTED_NAME),
           (sample) => sample.bravoProject,
           'Alpha home authority collision',
           switchClickTime,
@@ -1101,7 +1218,7 @@ test.describe
         () =>
           reduceActivationWindow(
             synthetic.slice(0, 1),
-            (sample) => sample.chip.includes('Bravo home'),
+            (sample) => sample.chip.includes(BRAVO_REPORTED_NAME),
             (sample) => sample.bravoProject,
             'Alpha home authority collision',
             switchClickTime,
@@ -1115,13 +1232,13 @@ test.describe
               {
                 time: switchClickTime + 1000,
                 documentId: 1,
-                chip: 'Connected · Bravo home',
+                chip: `Connected · ${BRAVO_REPORTED_NAME}`,
                 verifying: true,
                 alphaProject: false,
                 bravoProject: false,
               },
             ],
-            (sample) => sample.chip.includes('Bravo home'),
+            (sample) => sample.chip.includes(BRAVO_REPORTED_NAME),
             (sample) => sample.bravoProject,
             'Alpha home authority collision',
             switchClickTime,
@@ -1135,12 +1252,115 @@ test.describe
       if (evidenceDir) {
         mkdirSync(evidenceDir, { recursive: true });
         for (const name of [
-          'client-authority-cross-origin-pairing-refused.png',
+          'client-authority-own-address-fallback.png',
           'client-authority-bravo-switch-dark.png',
           'client-authority-bravo-narrow-light.png',
         ]) {
           cpSync(testInfo.outputPath(name), join(evidenceDir, name));
         }
       }
+    });
+
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
+    test('a destination that disallows this page’s origin: browser connection help, no access request', async ({}, testInfo) => {
+      // Starts a third Station, so it gets the startup budget beforeAll has.
+      testInfo.setTimeout(420_000);
+      const alpha = stations.alpha!;
+      const page = continuityPage!;
+      expect(
+        page.isClosed(),
+        'the previous case’s page must still be open',
+      ).toBe(false);
+      // charlie allows only its own UI, so this page's origin is not one it
+      // answers to. It is recorded before the start so afterAll owns it.
+      const charlie = await allocateLiveStation(
+        'station-client-authority-',
+        'client-authority-charlie',
+      );
+      stations.charlie = charlie;
+      try {
+        await startStation(charlie, true, {
+          logFile: testInfo.outputPath(`${charlie.instance}.log`),
+          environment: {
+            ...sanitizedLaunchEnvironment(),
+            ALLOWED_ORIGINS: charlie.ui,
+          },
+        });
+      } catch (error) {
+        suiteFailed = true;
+        throw error;
+      }
+
+      // Back on the Station this page was served from, as a phone.
+      await page.goto(`${alpha.ui}/projects/${PROJECT_SLUG}`);
+      await expectProjectRowVisible(page, PROJECT_NAME_A);
+      const accessRequestPosts: string[] = [];
+      const failedIdentityReads: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/pairing/access-request')
+        )
+          accessRequestPosts.push(request.url());
+      });
+      page.on('requestfailed', (request) => {
+        if (new URL(request.url()).origin === charlie.api)
+          failedIdentityReads.push(request.url());
+      });
+      const dialog = await openConnectStationFromMobileMenu(page);
+      await dialog
+        .getByRole('textbox', { name: 'Station address', exact: true })
+        .fill(charlie.api);
+      await dialog
+        .getByRole('button', { name: 'Continue', exact: true })
+        .click();
+
+      // The browser cannot read charlie's refusal, so the dialog says what
+      // the page can do: ask the operator to allow it, or open the Station
+      // directly.
+      const help = dialog.getByRole('region', {
+        name: 'Browser connection help',
+      });
+      await expect(
+        help,
+        'a destination that refuses this page is explained, not offered an access request',
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(
+        help.getByText(`--allowed-origin=${alpha.ui}`),
+        'the help names the origin the operator must allow',
+      ).toBeVisible();
+      await expect(
+        help.getByText('Station didn’t send an access request.'),
+      ).toBeVisible();
+      await expect(
+        help.getByRole('link', {
+          name: 'open the destination Station directly',
+        }),
+        'the help link targets the Station that was named',
+      ).toHaveAttribute('href', charlie.api);
+      await expect(
+        dialog.getByRole('button', {
+          name: 'Request selected access',
+          exact: true,
+        }),
+        'an unidentified destination offers no access choices',
+      ).toHaveCount(0);
+      await expect(
+        dialog.getByRole('button', { name: 'Request access', exact: true }),
+      ).toHaveCount(0);
+      expect(
+        failedIdentityReads.length,
+        'the browser’s identity read of charlie must really have been refused',
+      ).toBeGreaterThan(0);
+      expect(
+        accessRequestPosts,
+        'no access request is emitted from this page',
+      ).toEqual([]);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          'client-authority-browser-connection-help.png',
+        ),
+        fullPage: true,
+      });
     });
   });
