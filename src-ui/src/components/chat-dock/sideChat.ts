@@ -12,7 +12,7 @@ export const SIDE_CHAT_NEEDS_REPLY = 'No finished reply yet';
 /** Shown on Add to chat while the side chat's parent has no open tab. */
 export const SIDE_CHAT_OPEN_PARENT = 'Open the parent chat first';
 /** Said when the parent's draft has no room for the reference. */
-export const SIDE_CHAT_DRAFT_FULL = 'No room in the draft';
+const SIDE_CHAT_DRAFT_FULL = 'No room in the draft';
 /** Shown in the composer a side chat is opening from. */
 export const SIDE_CHAT_OPENING = 'Opening the side chat…';
 /**
