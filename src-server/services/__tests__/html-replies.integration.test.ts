@@ -208,19 +208,26 @@ test.each(['acp', 'codex'] as const)(
           metadata: { connectionId: 'fixture-acp', agentSlug: 'fixture-acp' },
         },
       });
-      if (provider === 'codex') {
-        await reply('initialize', { userAgent: 'fixture' });
-        await reply('thread/start', { thread: { id: 'native-visual' } });
-      }
-      await started;
+      await Promise.all([
+        started,
+        (async () => {
+          if (provider === 'codex') {
+            await reply('initialize', { userAgent: 'fixture' });
+            await reply('thread/start', { thread: { id: 'native-visual' } });
+          }
+        })(),
+      ]);
       if (provider === 'acp') expect((await publish()).status).toBe(409);
       const sent = service.dispatch({
         type: 'sendTurn',
         input: { threadId, input: 'Publish a page' },
       });
-      if (provider === 'codex')
-        await reply('turn/start', { turn: { id: 'turn-visual' } });
-      await sent;
+      await Promise.all([
+        sent,
+        provider === 'codex'
+          ? reply('turn/start', { turn: { id: 'turn-visual' } })
+          : Promise.resolve(),
+      ]);
       await vi.waitFor(() =>
         expect(service.stationControlCallingTurn(threadId).kind).toBe('turn'),
       );
