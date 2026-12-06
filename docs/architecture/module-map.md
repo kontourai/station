@@ -5920,6 +5920,9 @@ runtime adopts an instructions/budget amendment or stops a revoked action with
 a reason on its Session and Task ([policy changes](../design/automations.md#policy-changes-and-the-start-mandate)).
 The [operator routes](../../src-server/routes/operations/automations.ts) serve
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../design/automations.md#operator-surface)).
+Behind the `automation-steps` preview a native Task action may run in ordered
+steps: the intent waits in the ledger between steps, and only the operator's
+recorded answer admits the next one ([steps](../design/automations.md#steps)).
 
 [Ledger tests](../../src-server/services/scheduling/__tests__/scheduler-ledger.test.ts),
 [execution tests](../../src-server/services/scheduling/__tests__/builtin-scheduler-execution.test.ts),

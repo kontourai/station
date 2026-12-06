@@ -452,7 +452,9 @@ in Needs you and in the lead's next `get_task_brief`.
   `task_record` lets any Session that may write the Task's memory answer
   one, and nothing stops it. The answer's version records who answered, and
   the Task workspace shows it as "answered by Session X" (or the person).
-  The lead wake names the answering Session too.
+  The lead wake names the answering Session too. The one exception is a
+  stepped automation's own question (a reserved `automation-step-` key):
+  no Session and no ordinary person write can answer or retire it.
 - **A candidate's id taken by another record is a dead end.** If a record
   not written by Task Learning already uses a version's knowledge-record
   id in its store, promote answers `409 task_learning_id_taken`, naming the
