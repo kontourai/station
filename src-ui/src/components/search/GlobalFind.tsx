@@ -28,6 +28,7 @@ import './GlobalFind.css';
 export interface GlobalFindShell {
   commands: PaletteCommand[];
   openChats: readonly OpenChatIdentity[];
+  showSession: (id: string) => void;
   frecency: readonly CommandFrecencyEntry[];
   runCommand: (command: PaletteCommand) => void;
   projects: readonly { slug: string; name?: string }[];
@@ -95,7 +96,7 @@ export function GlobalFind({
   opening: boolean;
   notice: string | null;
   activate: (intent: UnifiedSearchResult['openIntent']) => Promise<void>;
-  openChat: (id: string) => Promise<void>;
+  openChat: (id: string, attached: boolean) => Promise<void>;
   inspector: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -209,8 +210,12 @@ export function GlobalFind({
         title: chat.title || chat.agentSlug,
         group: needle ? 'Chats' : 'Recent chats',
         detail: chat.projectSlug && projectName(chat.projectSlug),
-        action: 'Open chat',
-        activate: () => void openChat(chat.id),
+        action:
+          chat.controlMode === 'read-only-attached'
+            ? 'Read session'
+            : 'Open chat',
+        activate: () =>
+          void openChat(chat.id, chat.controlMode === 'read-only-attached'),
       });
     }
   }

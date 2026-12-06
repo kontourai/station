@@ -189,7 +189,7 @@ export default function WorkspaceSearchPalette({
       }
     }
   }
-  async function openChat(id: string) {
+  async function openChat(id: string, attached: boolean) {
     if (!scope?.isCurrent() || flight.current) return;
     const captured = scope;
     const controller = new AbortController();
@@ -197,6 +197,28 @@ export default function WorkspaceSearchPalette({
     setOpening(true);
     setNotice(null);
     try {
+      if (attached && find) {
+        const { resolveConversationOpen } = await import(
+          '@kontourai/station-sdk/conversation-open'
+        );
+        if (!current(captured, controller)) return;
+        const result = await resolveConversationOpen(id, captured.apiBase, {
+          requestScope: captured,
+          signal: controller.signal,
+        });
+        if (!current(captured, controller)) return;
+        if (
+          result.status === 'resolved' &&
+          result.conversation.id === id &&
+          result.conversation.controlMode === 'read-only-attached'
+        ) {
+          find.showSession(result.currentSessionId);
+          onClose();
+        } else {
+          setNotice('This session is no longer available to read.');
+        }
+        return;
+      }
       const opened = await openChatsStore.openConversation(
         id,
         () => current(captured, controller),

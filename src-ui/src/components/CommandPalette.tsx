@@ -39,7 +39,7 @@ import {
   openChatsStore,
 } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
-import { useShowSurfacePage } from '../contexts/useShowSurface';
+import { useShowSurface, useShowSurfacePage } from '../contexts/useShowSurface';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -201,6 +201,7 @@ const SearchIcon = (
 
 export function CommandPalette() {
   const showSurfacePage = useShowSurfacePage();
+  const showSurface = useShowSurface();
   const [open, setOpen] = useState(false);
   const [initialProject, setInitialProject] = useState<string>();
   const [connectedSearch, setConnectedSearch] = useState(false);
@@ -1128,6 +1129,7 @@ export function CommandPalette() {
         find={{
           commands,
           openChats,
+          showSession: (id) => showSurface('chat', { session: id }),
           frecency,
           runCommand,
           projects,

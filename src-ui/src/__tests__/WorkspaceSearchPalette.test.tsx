@@ -388,6 +388,7 @@ test('Project search sends its scope to the authoritative search route', async (
 
 const findShell: GlobalFindShell = {
   openChats: [],
+  showSession: vi.fn(),
   commands: [
     {
       id: 'action:cobalt',
@@ -574,4 +575,48 @@ test('a Station-wide work search outage reports unavailable with a retry while c
   expect(findShell.runCommand).toHaveBeenCalledWith(
     expect.objectContaining({ id: 'action:cobalt' }),
   );
+});
+
+test('read-only chat selection opens the authorized current session for that conversation', async () => {
+  const chat = {
+    id: 'durable-conversation',
+    agentSlug: 'retired-agent',
+    title: 'Cobalt release',
+    source: 'runtime',
+    controlMode: 'read-only-attached',
+    updatedAt: '2026-09-01',
+    messageCount: 2,
+    mutable: false,
+  };
+  const showSession = vi.fn();
+  const onClose = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [chat], hasMore: false });
+      if (path === '/api/search') return reply(search());
+      expect(path).toBe('/api/conversations/durable-conversation/open');
+      return reply({
+        status: 'resolved',
+        conversation: chat,
+        currentSessionId: 'different-execution',
+        canContinue: false,
+        recoveryActions: [],
+        transcript: { owner: 'runtime', available: true, messageCount: 2 },
+        answerability: { answerable: true },
+      });
+    }),
+  );
+  mount(onClose, undefined, { ...findShell, showSession });
+  fireEvent.click(
+    await screen.findByRole('option', {
+      name: /cobalt release.*read session/i,
+    }),
+  );
+  await waitFor(() =>
+    expect(showSession).toHaveBeenCalledWith('different-execution'),
+  );
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
