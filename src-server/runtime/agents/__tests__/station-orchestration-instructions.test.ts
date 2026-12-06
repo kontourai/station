@@ -345,10 +345,10 @@ describe('composition', () => {
   test('visual replies route through html_preview then html_render by default, with the preview refusal fallback', () => {
     const text = compose(caps()).text;
     // The default route for a chart or visual, before any Artifact skill.
-    expect(text).toContain('use `html_preview` then `html_render`');
+    expect(text).toContain('`html_preview`, then `html_render`');
     // Preview failure still permits publication.
     expect(text).toContain(
-      'On refusal (WebRTC policy or Artifact auth), publish the same HTML with `html_render`; no preview or Chromium needed',
+      'On preview/Artifact refusal, ensure `html_render` succeeds with the same HTML; no Chromium, file-only result or local server',
     );
     // Neither line exists when the visual tools are not offered.
     const without = compose(

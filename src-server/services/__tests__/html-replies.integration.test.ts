@@ -217,7 +217,12 @@ test.each(['acp', 'codex'] as const)(
           }
         })(),
       ]);
-      if (provider === 'acp') expect((await publish()).status).toBe(409);
+      expect((await publish()).status).toBe(409);
+      expect(
+        db
+          .prepare('SELECT COUNT(*) AS n FROM orchestration_html_reply_pages')
+          .get(),
+      ).toEqual({ n: 0 });
       const sent = service.dispatch({
         type: 'sendTurn',
         input: { threadId, input: 'Publish a page' },
@@ -231,7 +236,11 @@ test.each(['acp', 'codex'] as const)(
       await vi.waitFor(() =>
         expect(service.stationControlCallingTurn(threadId).kind).toBe('turn'),
       );
-      const received: string[] = [];
+      const turn = service.stationControlCallingTurn(threadId);
+      if (turn.kind !== 'turn') throw new Error('No current publishing turn');
+      const turnId = turn.turnId;
+      if (provider === 'codex') expect(turnId).toBe('turn-visual');
+      const received: unknown[] = [];
       const unsub = eventBus.subscribe(({ data }) => {
         const event = data?.event;
         if (
@@ -242,7 +251,7 @@ test.each(['acp', 'codex'] as const)(
           'eventId' in event &&
           typeof event.eventId === 'string'
         )
-          received.push(event.eventId);
+          received.push(event);
       });
       try {
         db.exec(
@@ -264,14 +273,23 @@ test.each(['acp', 'codex'] as const)(
         const retry = await publish();
         expect(retry.status).toBe(200);
         expect(await retry.json()).toEqual({ success: true, htmlReply });
-        expect(received).toEqual([htmlReply.pageId]);
+        expect(received).toEqual([
+          expect.objectContaining({
+            eventId: htmlReply.pageId,
+            method: 'tool.completed',
+            provider,
+            threadId,
+            turnId,
+            htmlReply,
+          }),
+        ]);
         if (provider === 'codex') {
           store.appendEvent({
             eventId: 'wrapped-result',
             provider,
             method: 'tool.completed',
             threadId,
-            turnId: 'turn-visual',
+            turnId,
             itemId: 'wrapper',
             toolCallId: 'wrapper',
             toolName: 'functions.exec',
@@ -285,6 +303,7 @@ test.each(['acp', 'codex'] as const)(
           provider,
           method: 'tool.completed',
           threadId,
+          turnId,
           itemId: 'render',
           toolCallId: 'render',
           toolName: 'mcp_station-control_html_render',
@@ -295,6 +314,24 @@ test.each(['acp', 'codex'] as const)(
         const events = store.listEventWindowByTurn(threadId, {
           turnLimit: 1,
         }).events;
+        expect(
+          events.find(({ id }) => id === 'provider-echo')?.payload,
+        ).toMatchObject({
+          turnId,
+          toolName: 'mcp_station-control_html_render',
+          output: { success: true },
+        });
+        if (provider === 'codex') {
+          expect(
+            events.find(({ id }) => id === 'wrapped-result')?.payload,
+          ).toMatchObject({
+            turnId,
+            toolName: 'functions.exec',
+          });
+          expect(
+            events.find(({ id }) => id === 'wrapped-result')?.payload,
+          ).not.toHaveProperty('htmlReply');
+        }
         expect(
           events.flatMap(({ payload }) =>
             payload.method === 'tool.completed' && payload.htmlReply
