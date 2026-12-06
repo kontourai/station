@@ -76,8 +76,11 @@ export function KnowledgeConnectionView() {
     : namedProjects.slice(0, MAX_PROJECT_LINKS);
   const hiddenProjectCount = namedProjects.length - projects.length;
 
-  const { vectorDb: fallbackVectorDb, embeddingProvider: fallbackEmbedding } =
-    getKnowledgeInventory(connections);
+  const {
+    vectorDb: fallbackVectorDb,
+    embeddingProvider: fallbackEmbedding,
+    blockedEmbedding,
+  } = getKnowledgeInventory(connections);
   const vectorDb =
     findModelConnectionById(connections, status?.vectorDb?.id) ??
     fallbackVectorDb;
@@ -126,10 +129,15 @@ export function KnowledgeConnectionView() {
       ? embeddingProvider.config.model
       : embeddingProvider.name
     : null;
-  const changeSearchModelPath = embeddingProvider
+  // Search is off because a model that could make embeddings cannot be used as
+  // saved: name it and send the person to fix it, instead of reading as if
+  // none was ever chosen.
+  const blocked = searchOn ? null : blockedEmbedding;
+  const changeSearchModelTarget = blocked ?? embeddingProvider;
+  const changeSearchModelPath = changeSearchModelTarget
     ? getPathForView({
         type: 'connections-model-edit',
-        id: embeddingProvider.id,
+        id: changeSearchModelTarget.id,
       })!
     : getPathForView({ type: 'connections-models' })!;
 
@@ -177,18 +185,31 @@ export function KnowledgeConnectionView() {
               description={
                 searchOn
                   ? 'Station turns project files and your saved notes into a search index agents can look things up in.'
-                  : 'Search is off until Station has a model that can make search embeddings.'
+                  : blocked
+                    ? `No search model is ready, so search is off. ${blocked.name} can't be used until it's fixed.`
+                    : 'Search is off until Station has a model that can make search embeddings.'
               }
               actions={
                 <Button onClick={() => navigate(changeSearchModelPath)}>
-                  {searchOn ? 'Change search model' : 'Choose a search model'}
+                  {searchOn
+                    ? 'Change search model'
+                    : blocked
+                      ? 'Fix search model'
+                      : 'Choose a search model'}
                 </Button>
               }
             >
               <dl className="page-facts">
                 <dt>Search model</dt>
                 <dd>
-                  {searchModel ? (
+                  {blocked ? (
+                    <>
+                      {blocked.name}
+                      <span className="knowledge-status__quiet">
+                        {' · Not ready'}
+                      </span>
+                    </>
+                  ) : searchModel ? (
                     <>
                       {searchModel}
                       {embeddingProvider && (

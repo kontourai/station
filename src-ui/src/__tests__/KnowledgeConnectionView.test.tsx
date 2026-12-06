@@ -156,6 +156,49 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     expect(screen.getByText('If search is off')).toBeTruthy();
   });
 
+  // A model that can make embeddings but has no server URL is not "never
+  // chosen": the page names it, says it is not ready, and offers to fix it.
+  it('names the search model that is not ready, and offers to fix it instead of choosing one', () => {
+    connectionsQueryData = [
+      {
+        ...ollamaEmbedding,
+        id: 'no-address',
+        type: 'openai-compat',
+        name: 'Office embeddings',
+        config: { baseUrl: '' },
+      },
+    ];
+    knowledgeStatusQueryState = {
+      data: {
+        vectorDb: null,
+        embedding: null,
+        stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
+      },
+    };
+
+    render(<KnowledgeConnectionView />);
+
+    const heading = screen.getByRole('heading', {
+      name: /Agents can search your files/,
+    });
+    expect(within(heading).getByText('Off')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "No search model is ready, so search is off. Office embeddings can't be used until it's fixed.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Search model').nextElementSibling?.textContent,
+    ).toBe('Office embeddings · Not ready');
+    expect(screen.queryByText(/None chosen/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Choose a search model' }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fix search model' }));
+    expect(window.location.pathname).toBe('/customize/providers/no-address');
+  });
+
   // Change 2: the search model, the indexed count and the last update.
   it('shows the search model, how much is indexed from how many projects, and the last update', () => {
     connectionsQueryData = [ollamaEmbedding];
