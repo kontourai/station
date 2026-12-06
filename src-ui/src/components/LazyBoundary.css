@@ -27,3 +27,12 @@
   min-width: 44px;
   min-height: 44px;
 }
+
+/* In the sidebar a failed chunk is the state family's compact row, not the
+   card above: "Couldn't load {surface}", Retry, and Reload behind the row's
+   overflow. The two actions sit together at the row's end. */
+.lazy-boundary__row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-space-label);
+}

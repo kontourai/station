@@ -168,6 +168,29 @@ describe('ProfileMenu', () => {
     }
   });
 
+  test('My access draws its own glyph, not the one Open settings draws', () => {
+    renderMenu();
+
+    const shapeOf = (name: string) =>
+      screen
+        .getByRole('menuitem', { name })
+        .querySelector('.menu-row__glyph path')
+        ?.getAttribute('d');
+    const access = shapeOf('My access');
+    const settings = shapeOf('Open settings');
+    expect(access, 'My access has no glyph').toBeTruthy();
+    expect(settings, 'Open settings has no glyph').toBeTruthy();
+    expect(access).not.toBe(settings);
+    // No two rows of the menu share a mark.
+    const marks = screen
+      .getAllByRole('menuitem')
+      .map((row) =>
+        row.querySelector('.menu-row__glyph path')?.getAttribute('d'),
+      )
+      .filter(Boolean);
+    expect(new Set(marks).size).toBe(marks.length);
+  });
+
   test('names the current view rather than styling it silently', () => {
     renderMenu({ isSettingsActive: true });
 
