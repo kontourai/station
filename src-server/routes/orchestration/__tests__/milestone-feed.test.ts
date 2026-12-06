@@ -894,8 +894,14 @@ describe('authority is asked again as the response is assembled', () => {
 
   test('every row is decided when the response is assembled: access lost while the poll was held is not delivered', async () => {
     const h = harness();
+    // Held from before the poll: a row of `global` the reader is not given
+    // (its conversation is closed to them), so the poll's first look decides
+    // that `global` itself is readable and that this row is not.
+    h.world.closedConversations.add('conversation-of-global');
+    h.publish(feedback('global'));
     const waiting = read(h.root, `${PERSON}?waitMs=20000`);
     await held(h);
+    // While it waits, the reader loses `global` altogether.
     h.world.lostSessions.add('global');
     h.world.closedConversations.add('conversation-of-global-2');
     h.publish(finished('global'));
