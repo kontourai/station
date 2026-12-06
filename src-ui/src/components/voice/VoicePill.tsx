@@ -110,9 +110,21 @@ function useVoiceClosedReason(): string | null {
   return reason;
 }
 
+/** How long the reason stays up after a tap, unless it is dismissed first. */
+const REASON_SHOWN_MS = 6000;
+
 export function VoicePill() {
   const closedReason = useVoiceClosedReason();
   const reasonId = useId();
+  // A hover title never appears on a touch screen, so the reason is also shown
+  // when the closed control is activated: in the pill's own bubble, until
+  // Escape, blur or a few seconds.
+  const [reasonShown, setReasonShown] = useState(false);
+  useEffect(() => {
+    if (!reasonShown) return;
+    const timer = setTimeout(() => setReasonShown(false), REASON_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [reasonShown]);
   const {
     state,
     transcript,
@@ -135,11 +147,24 @@ export function VoicePill() {
           aria-disabled="true"
           aria-describedby={reasonId}
           title={closedReason}
+          onClick={() => setReasonShown(true)}
+          onBlur={() => setReasonShown(false)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setReasonShown(false);
+          }}
         >
           <span className="voice-pill__icon">
             <MicIcon />
           </span>
           <span className="sr-only">Start voice session</span>
+          {reasonShown && (
+            <span
+              role="status"
+              className="voice-pill__transcript voice-pill__transcript--visible voice-pill__transcript--reason"
+            >
+              {closedReason}
+            </span>
+          )}
         </button>
         <span id={reasonId} className="sr-only">
           {closedReason}

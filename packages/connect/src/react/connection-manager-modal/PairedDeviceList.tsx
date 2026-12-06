@@ -167,7 +167,7 @@ function DeviceRow({
             type="button"
             disabled={busy}
             onClick={() => onRemoveRevoked(device)}
-            aria-label={`Remove revoked record for ${device.name}`}
+            aria-label={`Remove the record for ${device.name}`}
             className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
           >
             Remove record

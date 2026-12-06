@@ -285,7 +285,7 @@ describe('PairedDevicesPanel', () => {
     ).toBeNull();
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Remove revoked record for Turned off',
+        name: 'Remove the record for Turned off',
       }),
     );
     await waitFor(() => {
@@ -772,7 +772,7 @@ describe('PairedDevicesPanel', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
-      'Station Desktop can’t revoke a device. Run `station environment access revoke <device>` on the host, then reopen this list.',
+      'Station Desktop can’t remove a device. Run `station environment access revoke <device>` on the host, then reopen this list.',
     );
     expect(alert.textContent).not.toContain('managed by');
   });
@@ -789,7 +789,7 @@ describe('PairedDevicesPanel', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Remove revoked record for Turned off',
+        name: 'Remove the record for Turned off',
       }),
     );
 

@@ -412,7 +412,7 @@ describe('deviceRevokeError', () => {
 
   it('still reports an unexpected status rather than staying silent', () => {
     expect(deviceRevokeError(500)).toBe(
-      'This Station could not revoke that device (HTTP 500).',
+      'This Station could not remove that device (HTTP 500).',
     );
   });
 });

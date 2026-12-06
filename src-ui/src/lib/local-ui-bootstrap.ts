@@ -11,6 +11,22 @@ const FRAGMENT_KEY = 'station-ui-bootstrap';
 const capturedTokens = new Set<string>();
 let sessionResolution: Promise<LocalUiSessionResolution> | undefined;
 
+/**
+ * The Station this browser connected to by a bearer of its own, and that bearer.
+ * When there is one, the identity read is made against that Station with it,
+ * instead of against the page's own address with the browser's cookie.
+ */
+interface LocalUiIdentityTarget {
+  apiBase: string;
+  bearer: string;
+}
+
+/**
+ * Read at each attempt, not once: a bearer saved while the ladder is mid-backoff
+ * is the one the next rung should present.
+ */
+type LocalUiIdentityTargetSource = () => LocalUiIdentityTarget | undefined;
+
 type LocalUiSessionResolution =
   | { kind: 'authenticated' }
   | { kind: 'host-unavailable' }
@@ -205,6 +221,7 @@ function refusalSentence(status: number): string {
 async function readLocalUiIdentity(
   apiBase: string,
   attemptIndex: number,
+  target: LocalUiIdentityTarget | undefined,
 ): Promise<LocalUiSessionResolution> {
   const controller = new AbortController();
   const deadline = setTimeout(
@@ -212,11 +229,27 @@ async function readLocalUiIdentity(
     localUiSessionIdentityDeadlineMs(attemptIndex),
   );
   try {
-    const response = await fetch(`${apiBase}/api/system/identity`, {
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
+    // A device that connected by its own bearer is known to the Station by that
+    // bearer alone: an address the operator only added is never answered from a
+    // cookie, so the read is made at the selected Station, with that bearer and
+    // with no ambient credential. Every other browser is known by its cookie.
+    const response = await fetch(
+      `${target?.apiBase ?? apiBase}/api/system/identity`,
+      target
+        ? {
+            credentials: 'omit',
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${target.bearer}`,
+            },
+            signal: controller.signal,
+          }
+        : {
+            credentials: 'include',
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+          },
+    );
     if (await isStationUiProxyUnavailableResponse(response)) {
       // The Station-owned UI proxy answered, but its sibling host could not.
       // That says nothing about whether this browser's existing HttpOnly
@@ -253,6 +286,7 @@ async function readLocalUiIdentity(
  */
 export function resolveLocalUiSession(
   apiBase: string,
+  identityTarget?: LocalUiIdentityTargetSource,
 ): Promise<LocalUiSessionResolution> {
   const incomingToken = new URLSearchParams(window.location.hash.slice(1)).get(
     FRAGMENT_KEY,
@@ -290,7 +324,11 @@ export function resolveLocalUiSession(
       for (let retry = 0; ; retry += 1) {
         // `retry` is also the attempt's index into the deadline schedule, which
         // escalates: the last rung waits longest because it is the last chance.
-        const resolution = await readLocalUiIdentity(apiBase, retry);
+        const resolution = await readLocalUiIdentity(
+          apiBase,
+          retry,
+          identityTarget?.(),
+        );
         if (resolution.kind !== 'host-unavailable') return resolution;
         // Superseded: answer whatever the last real observation was and stop.
         if (generation !== resolutionGeneration) return resolution;
@@ -339,10 +377,11 @@ export function resolveLocalUiSession(
  */
 export function recheckLocalUiSession(
   apiBase: string,
+  identityTarget?: LocalUiIdentityTargetSource,
 ): Promise<LocalUiSessionResolution> {
   sessionResolution = undefined;
   resolutionGeneration += 1;
-  return resolveLocalUiSession(apiBase);
+  return resolveLocalUiSession(apiBase, identityTarget);
 }
 
 export function resetLocalUiBootstrapForTests(): void {

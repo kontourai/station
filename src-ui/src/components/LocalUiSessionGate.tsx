@@ -43,6 +43,15 @@ const loadUnpairedSampleWorkspace = async () => {
   return { default: module.UnpairedSampleWorkspace };
 };
 
+/** Whether the gate's identity read goes to an address other than this page's own. */
+function readsAnotherOrigin(apiBase: string): boolean {
+  try {
+    return new URL(apiBase).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 interface LocalUiSessionGateProps {
   apiBase: string;
   children: ReactNode;
@@ -80,7 +89,22 @@ export function LocalUiSessionGate({
   const [resolution, setResolution] = useState<
     Awaited<ReturnType<typeof resolveLocalUiSession>> | undefined
   >();
-  const { activeConnection } = useConnections();
+  const { activeConnection, captureCredentialEvidence } = useConnections();
+  // A device connected by a bearer of its own is known to its Station by that
+  // bearer alone (an address the operator only added never answers a cookie),
+  // so the gate asks the selected Station who it is with that bearer. It reads
+  // the connection store at each identity attempt, not this render's copy, so
+  // the bearer saved a moment before Open Station is the one the check sends.
+  const captureEvidence = useRef(captureCredentialEvidence);
+  captureEvidence.current = captureCredentialEvidence;
+  const identityTarget = useCallback(() => {
+    const evidence = captureEvidence.current();
+    return evidence?.credential &&
+      !evidence.brokerRoute &&
+      !evidence.nativeBrokerRoute
+      ? { apiBase: evidence.origin, bearer: evidence.credential }
+      : undefined;
+  }, []);
   const relayRoute = activeConnection?.brokerRoute;
   const relayScopeKey =
     relayRoute && activeConnection
@@ -112,6 +136,8 @@ export function LocalUiSessionGate({
   // Whether the sample opens with the coachmark tour, or just to look around.
   const [sampleTour, setSampleTour] = useState(true);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
+  // The person chose to connect with a code from the host-recovery screen.
+  const [pairingRequested, setPairingRequested] = useState(false);
   const resolutionRequest = useRef(0);
   const [accessStartedAt] = useState(Date.now);
   // Deliberately NOT passed as `useDegradedQueryState`'s `resetKey`: the
@@ -130,7 +156,7 @@ export function LocalUiSessionGate({
     let active = true;
     const resolve = () => {
       const current = ++resolutionRequest.current;
-      const pending = resolveLocalUiSession(apiBase);
+      const pending = resolveLocalUiSession(apiBase, identityTarget);
       sessionCheck.current = { promise: pending, reason: 'launcher' };
       setCheckingRecovery(true);
       void pending
@@ -162,7 +188,7 @@ export function LocalUiSessionGate({
       sessionCheck.current = null;
       window.removeEventListener('hashchange', acceptLauncherLink);
     };
-  }, [apiBase]);
+  }, [apiBase, identityTarget]);
 
   useEffect(() => {
     if (
@@ -256,7 +282,7 @@ export function LocalUiSessionGate({
         (reason === 'pairing' && sessionCheck.current.reason !== 'pairing')
       ) {
         const current = ++resolutionRequest.current;
-        const pending = recheckLocalUiSession(apiBase);
+        const pending = recheckLocalUiSession(apiBase, identityTarget);
         sessionCheck.current = { promise: pending, reason };
         setCheckingRecovery(true);
         void pending
@@ -271,7 +297,7 @@ export function LocalUiSessionGate({
           });
       }
     },
-    [apiBase],
+    [apiBase, identityTarget],
   );
 
   const handleSessionEstablished = useCallback(() => {
@@ -362,7 +388,10 @@ export function LocalUiSessionGate({
       </main>
     );
   }
-  if (effectiveResolution.kind === 'access-required') {
+  if (
+    effectiveResolution.kind === 'access-required' ||
+    (effectiveResolution.kind === 'host-unavailable' && pairingRequested)
+  ) {
     if (sampleOpen) {
       return (
         <section aria-label="Station sample workspace">
@@ -421,6 +450,16 @@ export function LocalUiSessionGate({
         <Button onClick={() => recheckSession()} disabled={checkingRecovery}>
           Retry
         </Button>
+        {/* Discovery that points straight at another address: its Station may
+            refuse a page here the read itself (a credentialed cross-origin
+            read it only answers to its own pages), and a read the browser
+            refuses looks exactly like a Station that is away. The code form
+            needs no credential and no read, so it stays one tap from here. */}
+        {readsAnotherOrigin(apiBase) && (
+          <Button variant="ghost" onClick={() => setPairingRequested(true)}>
+            Connect with a code
+          </Button>
+        )}
       </main>
     );
   }

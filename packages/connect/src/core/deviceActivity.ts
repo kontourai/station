@@ -239,7 +239,7 @@ export interface DeviceActivity {
   lastUsedLabel: string;
   /** "Issued 3 days ago", when the registry recorded an issue timestamp. */
   pairedLabel: string;
-  /** "Revoked 2 hours ago", or null while the device still has access. */
+  /** "Removed 2 hours ago", or null while the device still has access. */
   revokedLabel: string | null;
 }
 
@@ -311,5 +311,5 @@ export function deviceRevokeError(status: number): string {
   if (status === 404) {
     return 'That device is no longer in this Station’s list.';
   }
-  return `This Station could not revoke that device (HTTP ${status}).`;
+  return `This Station could not remove that device (HTTP ${status}).`;
 }
