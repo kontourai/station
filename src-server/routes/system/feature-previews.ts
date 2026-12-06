@@ -1,5 +1,9 @@
 import { Hono } from 'hono';
 import {
+  FeaturePreviewDisabledError,
+  requireFeaturePreview,
+} from '../../services/feature-previews/feature-preview-refusal.js';
+import {
   FeaturePreviewNotOfferedError,
   type FeaturePreviewRegistry,
 } from '../../services/feature-previews/feature-preview-registry.js';
@@ -12,16 +16,60 @@ import {
   validate,
 } from '../schemas/schemas.js';
 
+/**
+ * Previews that graduated, still listed as on for clients released before
+ * they did. Those clients keep a feature's controls behind the preview's
+ * presence (Guided engine setup: the installer pane and the Station-tool
+ * choice), so without the entry they would lose them after their host
+ * upgrades. A current client drops every entry marked `transitional`. It has
+ * no bind and no toggle: it only answers a read. Remove each entry once no
+ * supported client still reads it.
+ */
+const TRANSITIONAL_PREVIEWS = [
+  {
+    id: 'guided-engine-setup',
+    label: 'Guided engine setup',
+    description:
+      'Now part of Station, so it stays on. Install, sign in and choose Station tools on each engine’s page.',
+    enabled: true,
+    transitional: true,
+  },
+] as const;
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
 ) {
   const app = new Hono();
+  const desktopNearby = previews.bind({
+    id: 'desktop-nearby',
+    label: 'Desktop Nearby discovery',
+    description:
+      'Allow a connected Windows desktop to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
+  });
+
+  app.get('/desktop-nearby/admission', (c) => {
+    try {
+      requireFeaturePreview(
+        desktopNearby,
+        'desktop-nearby',
+        'Desktop Nearby discovery',
+      );
+      return c.json({ success: true, data: { enabled: true } });
+    } catch (error) {
+      if (error instanceof FeaturePreviewDisabledError)
+        return c.json(error.refusal, 404);
+      throw error;
+    }
+  });
 
   app.get('/', (c) => {
     try {
-      return c.json({ success: true, data: previews.list() });
+      return c.json({
+        success: true,
+        data: [...previews.list(), ...TRANSITIONAL_PREVIEWS],
+      });
     } catch (error) {
       logger.error('Failed to load feature previews', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);

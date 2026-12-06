@@ -1,7 +1,7 @@
 import type { MobileDeviceSession } from '@kontourai/station-contracts/mobile-device';
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import { authenticatedFetch } from '@kontourai/station-sdk';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -21,8 +21,11 @@ import {
   ArrowRightGlyph,
   CloseGlyph,
   glyph,
+  PhoneGlyph,
+  PlusGlyph,
   SidebarGlyph,
 } from '../components/icons/Glyph';
+import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -50,6 +53,11 @@ import {
   LiveSurfaceViewerControls,
   useAutoHide,
 } from '../live-surface/LiveSurfaceViewerControls';
+import { viewportToFill } from '../workspace-panes/browser-pane/browserDevicePresets';
+import {
+  browserPaneApi,
+  describeBrowserFailure,
+} from '../workspace-panes/browser-pane/browserPaneApi';
 import {
   DeviceFoldSettings,
   DevicePostureControl,
@@ -81,6 +89,7 @@ import { pickAutoFloatCandidate } from './autoFloatCandidate';
 import {
   clampFloatPosition,
   FLOAT_EDGE_GAP,
+  FLOAT_KEYBOARD_STEP,
   FLOAT_MIN_SIZE,
   type FloatFrame,
   type FloatObstacles,
@@ -297,7 +306,9 @@ export function FloatOverChatHost({
   const deviceSource = source?.kind === 'device' ? source : null;
   // The browser reads run to auto-float, or to follow a floated browser;
   // a floated device needs neither.
-  const browserReads = source === null ? autoFloat : source.kind === 'browser';
+  const narrow = useNarrowViewport();
+  const browserReads =
+    narrow || (source === null ? autoFloat : source.kind === 'browser');
   const hostScope = useHostRequestAuthorityScope();
   const { access, sessions } = useBrowserSessionReads(
     apiBase,
@@ -396,6 +407,24 @@ export function FloatOverChatHost({
   }, [deviceSource, deviceRows, deviceError, conversationKey]);
   const list = sessions.data?.list;
   const receivedAt = sessions.data?.receivedAt;
+  const mobileSessions =
+    narrow && access.isSuccess && sessions.isSuccess
+      ? (list ?? []).filter(
+          (session) =>
+            session.projectId === access.data.projectId &&
+            session.projectSlug === projectSlug &&
+            session.principalKey === access.data.principalKey &&
+            session.threadId !== undefined &&
+            threadIds.includes(session.threadId) &&
+            session.state === 'live' &&
+            Boolean(session.surfaceId),
+        )
+      : [];
+  const mobileSession = mobileSessions.reduce<BrowserSessionView | undefined>(
+    (latest, session) =>
+      !latest || session.updatedAt > latest.updatedAt ? session : latest,
+    undefined,
+  );
   // Every poll re-decides, even one whose list is unchanged: a hand-off's
   // grace period can run out between two identical reads.
   const polledAt = sessions.dataUpdatedAt;
@@ -417,7 +446,7 @@ export function FloatOverChatHost({
         openFloat(conversationKey, { ...source, surfaceId: current.surfaceId });
       return;
     }
-    if (!autoFloat || principalKey === null) return;
+    if (narrow || !autoFloat || principalKey === null) return;
     // Read the store, not this render's `source`: a person's float taken in
     // this same commit (the request effect above) must not be replaced by an
     // auto-float decided from the render before it.
@@ -450,6 +479,7 @@ export function FloatOverChatHost({
     list,
     source,
     autoFloat,
+    narrow,
     projectSlug,
     conversationKey,
     principalKey,
@@ -498,10 +528,25 @@ export function FloatOverChatHost({
         float
       />
       {noticeCard}
+      {mobileSession && (
+        <MobileBrowserHandoff
+          key={JSON.stringify([
+            apiBase,
+            hostScope?.authorityKey,
+            conversationKey,
+          ])}
+          candidate={mobileSession}
+          sessions={mobileSessions}
+          apiBase={apiBase}
+          authorityKey={hostScope?.authorityKey ?? ''}
+          transport={transport}
+        />
+      )}
       {browserCandidate && !shownInPane && !ownsBrowserView ? (
         <p role="status">Browser is shown in another view.</p>
       ) : null}
       {source &&
+      !(mobileSession && source.kind === 'browser') &&
       !shownInPane &&
       !deviceHandedOff &&
       (source.kind !== 'browser' || ownsBrowserView)
@@ -549,6 +594,7 @@ export function FloatOverChatHost({
         authorityKey={hostScope?.authorityKey ?? ''}
         transport={transport}
         agentActionsEnabled={access.data?.experiencePreviewEnabled === true}
+        canDrive={access.data?.canDrive !== false}
       />
     );
   }
@@ -559,6 +605,96 @@ interface FloatLayoutMeasure {
   obstacles: FloatObstacles;
   /** Where the chat body sits inside the overlay's positioning ancestor. */
   offset: { left: number; top: number };
+}
+
+function MobileBrowserHandoff({
+  candidate,
+  sessions,
+  apiBase,
+  authorityKey,
+  transport,
+}: {
+  candidate: BrowserSessionView;
+  sessions: readonly BrowserSessionView[];
+  apiBase: string;
+  authorityKey: string;
+  transport: FloatFetch;
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [paneError, setPaneError] = useState<string | null>(null);
+  const openBrowser = useOpenBrowserSessionInRegion();
+  const selected = sessions.find(
+    (session) => session.browserSessionId === selectedId,
+  );
+  const onControlState = useCallback(() => {}, []);
+  const close = () => {
+    setSelectedId(null);
+    setPaneError(null);
+  };
+  const openInPane = () => {
+    if (!openBrowser || !selected) return;
+    const outcome = openBrowser({
+      projectId: selected.projectId,
+      browserSessionId: selected.browserSessionId,
+    });
+    if (outcome.ok) close();
+    else setPaneError(describeOpenInRegionRefusal(outcome.reason));
+  };
+
+  return (
+    <div className="float-over-chat__browser-handoff">
+      <Button
+        onClick={() => {
+          if (openBrowser) {
+            const outcome = openBrowser({
+              projectId: candidate.projectId,
+              browserSessionId: candidate.browserSessionId,
+            });
+            if (outcome.ok) return;
+            setPaneError(describeOpenInRegionRefusal(outcome.reason));
+          }
+          setSelectedId(candidate.browserSessionId);
+        }}
+      >
+        Open browser
+      </Button>
+      {selectedId && (
+        <ResponsiveDialogSurface
+          ariaLabel="Browser"
+          layer="dialog"
+          onClose={close}
+          overlayClassName="float-over-chat__browser-dialog-overlay"
+          panelClassName="float-over-chat__browser-dialog"
+          sheetGesture={false}
+        >
+          <div className="float-over-chat__browser-dialog-header">
+            <strong>{selected ? hostOf(selected.url) : 'Browser'}</strong>
+            <Button onClick={close}>Close browser</Button>
+          </div>
+          {selected && openBrowser && (
+            <Button onClick={openInPane}>Open in Browser pane</Button>
+          )}
+          {paneError && <p role="status">{paneError}</p>}
+          {selected ? (
+            <div className="float-over-chat__browser-dialog-view">
+              <BrowserSessionSurface
+                key={selected.surfaceId}
+                session={selected}
+                apiBase={apiBase}
+                authorityKey={authorityKey}
+                transport={transport}
+                agentActionsEnabled={false}
+                onControlState={onControlState}
+                openInPanel={null}
+              />
+            </div>
+          ) : (
+            <p role="status">This browser tab is no longer live.</p>
+          )}
+        </ResponsiveDialogSurface>
+      )}
+    </div>
+  );
 }
 
 function sameMeasure(a: FloatLayoutMeasure, b: FloatLayoutMeasure): boolean {
@@ -711,6 +847,8 @@ function SourceFloat({
   agentInput,
   openInPanel: open,
   renderSurface,
+  fitViewport,
+  viewportNotice,
 }: {
   anchor: HTMLElement;
   conversationKey: string;
@@ -725,6 +863,8 @@ function SourceFloat({
   agentInput: RecentAgentInput;
   /** Opens the source in a panel; null where no panel can open here. */
   openInPanel: (() => OpenPanelOutcome) | null;
+  fitViewport?: (() => void) | null;
+  viewportNotice?: string | null;
   renderSurface: (
     onControlState: (state: LiveSurfaceControlState) => void,
   ) => ReactNode;
@@ -769,6 +909,9 @@ function SourceFloat({
               FLOAT_EDGE_GAP * 2,
           )}
           label={`Floating ${noun}: ${title}`}
+          openLabel={
+            noun === 'browser' ? 'Open in Browser pane' : 'Open in right panel'
+          }
           text={narrowText}
           agentInput={agentInput}
           notice={notice}
@@ -794,7 +937,8 @@ function SourceFloat({
         label={`Floating ${noun}: ${title}`}
         control={control}
         agentInput={agentInput}
-        notice={notice}
+        notice={notice ?? viewportNotice ?? null}
+        fitViewport={fitViewport}
         canOpen={open !== null}
         onOpen={openInPanel}
         onClose={close}
@@ -815,6 +959,7 @@ function BrowserFloat({
   authorityKey,
   transport,
   agentActionsEnabled,
+  canDrive,
 }: {
   anchor: HTMLElement;
   conversationKey: string;
@@ -826,10 +971,35 @@ function BrowserFloat({
   authorityKey: string;
   transport: FloatFetch;
   agentActionsEnabled: boolean;
+  canDrive: boolean;
 }) {
   const host = hostOf(session.url);
   const openBrowser = useOpenBrowserSessionInRegion();
   const { projectId, browserSessionId } = session;
+  const queryClient = useQueryClient();
+  const viewport = useMutation({
+    mutationFn: () => {
+      const next = viewportToFill(window.innerWidth, window.innerHeight);
+      if (!next)
+        throw new Error('The client window size could not be measured.');
+      return browserPaneApi(apiBase, transport).viewport(
+        browserSessionId,
+        next,
+        session.generation,
+      );
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: [
+          'float-over-chat',
+          apiBase,
+          'sessions',
+          session.projectSlug,
+          authorityKey,
+        ],
+      }),
+  });
+
   const openInPanel = useMemo(() => {
     if (!openBrowser) return null;
     return () => {
@@ -858,6 +1028,12 @@ function BrowserFloat({
       }}
       agentInput={agentInputOf(session, receivedAt)}
       openInPanel={openInPanel}
+      fitViewport={
+        canDrive && !viewport.isPending ? () => viewport.mutate() : null
+      }
+      viewportNotice={
+        viewport.isError ? describeBrowserFailure(viewport.error) : null
+      }
       renderSurface={(onControlState) => (
         <BrowserSessionSurface
           session={session}
@@ -1059,6 +1235,7 @@ function FloatNotice({
 function NarrowFloatNotice({
   maxHeight,
   label,
+  openLabel,
   text,
   agentInput,
   notice,
@@ -1069,6 +1246,7 @@ function NarrowFloatNotice({
   /** The rows above the composer stack: the notice stays off it too. */
   maxHeight: number;
   label: string;
+  openLabel: string;
   text: (agentDriving: boolean) => string;
   /** No live view here, so no lease reading: the same derivation, holder unknown. */
   agentInput: RecentAgentInput;
@@ -1098,7 +1276,7 @@ function NarrowFloatNotice({
           title={canOpen ? undefined : 'No panel can open here'}
           onClick={onOpen}
         >
-          Open in right panel
+          {openLabel}
         </Button>
         <Button size="sm" className="float-over-chat__action" onClick={onClose}>
           Close
@@ -1136,6 +1314,7 @@ function FloatPlayer({
   canOpen,
   onOpen,
   onClose,
+  fitViewport,
   children,
 }: {
   layout: FloatLayoutMeasure;
@@ -1150,13 +1329,13 @@ function FloatPlayer({
   canOpen: boolean;
   onOpen: () => void;
   onClose: () => void;
+  fitViewport?: (() => void) | null;
   children: ReactNode;
 }) {
   useFloatStoreVersion();
-  // On a finger, Full screen is the way to see more; docking into a panel
-  // is a desk's action (the pane's tools beside the chat), so it is offered
-  // only to a fine pointer.
   const coarsePointer = useCoarsePointer();
+  const browser = noun === 'browser';
+  const openLabel = browser ? 'Open in Browser pane' : 'Open in right panel';
   const placement = getFloatPlacement();
   const { container, obstacles } = layout;
   const frame = resolveFloatFrame({
@@ -1350,24 +1529,45 @@ function FloatPlayer({
     setFloatPlacement(getFloatPlacement(), { persist: true });
   };
 
-  const onHandleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (!isFloatArrowKey(event.key)) return;
-    event.preventDefault();
+  const resizeOrMove = (
+    key: Parameters<typeof nudgeFloatFrame>[0]['key'],
+    resize: boolean,
+  ) => {
     const next = nudgeFloatFrame({
       frame,
-      key: event.key,
-      resize: event.shiftKey,
+      key,
+      resize,
       source: sourceSize,
       container,
       obstacles,
     });
     setFloatPlacement(
       {
-        width: event.shiftKey ? chosenWidth(next.width) : placement.width,
+        width: resize ? chosenWidth(next.width) : placement.width,
         position: { x: next.x, y: next.y },
       },
       { persist: true },
     );
+  };
+
+  const resizeWindow = (direction: -1 | 1) => {
+    const next = resolveFloatFrame({
+      width: frame.width + direction * FLOAT_KEYBOARD_STEP,
+      position: { x: frame.x, y: frame.y },
+      source: sourceSize,
+      container,
+      obstacles,
+    });
+    setFloatPlacement(
+      { width: chosenWidth(next.width), position: { x: next.x, y: next.y } },
+      { persist: true },
+    );
+  };
+
+  const onHandleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!isFloatArrowKey(event.key)) return;
+    event.preventDefault();
+    resizeOrMove(event.key, event.shiftKey);
   };
 
   const onChromeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -1537,22 +1737,53 @@ function FloatPlayer({
               }
               trailing={
                 <>
-                  {coarsePointer ? null : (
+                  {!browser && coarsePointer ? null : (
                     <Button
                       size="sm"
                       variant="ghost"
                       className="float-over-chat__action float-over-chat__icon"
-                      aria-label="Open in right panel"
-                      title={
-                        canOpen
-                          ? 'Open in right panel'
-                          : 'No panel can open here'
-                      }
+                      aria-label={openLabel}
+                      title={canOpen ? openLabel : 'No panel can open here'}
                       disabled={!canOpen}
                       onClick={onOpen}
                     >
                       <SidebarGlyph />
                     </Button>
+                  )}
+                  {browser && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="float-over-chat__action float-over-chat__icon"
+                        aria-label="Match my viewport"
+                        title="Match my viewport for everyone watching"
+                        disabled={!fitViewport}
+                        onClick={fitViewport ?? undefined}
+                      >
+                        <PhoneGlyph />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="float-over-chat__action float-over-chat__icon"
+                        aria-label="Make floating window smaller"
+                        title="Make floating window smaller"
+                        onClick={() => resizeWindow(-1)}
+                      >
+                        <MinimizeGlyph />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="float-over-chat__action float-over-chat__icon"
+                        aria-label="Make floating window larger"
+                        title="Make floating window larger"
+                        onClick={() => resizeWindow(1)}
+                      >
+                        <PlusGlyph />
+                      </Button>
+                    </>
                   )}
                   <Button
                     size="sm"
@@ -1593,6 +1824,7 @@ function FloatPlayer({
               role="presentation"
               className={`float-over-chat__resize float-over-chat__resize--${direction}`}
               data-float-resize={direction}
+              title={direction === 'southwest' ? 'Drag to resize' : undefined}
               onPointerDown={(event) => beginGesture(event, direction)}
               onPointerMove={moveGesture}
               onPointerUp={endGesture}

@@ -23,7 +23,11 @@ export { navigationStore } from './navigation-store';
  * is how it says so.
  */
 export type NavigationActions = {
-  navigate: (pathname: string, params?: Record<string, string | null>) => void;
+  navigate: (
+    pathname: string,
+    params?: Record<string, string | null>,
+    options?: { replace?: boolean },
+  ) => void;
   updateParams: (params: Record<string, string | null>) => void;
   setAgent: (slug: string | null) => void;
   setLayoutTab: (layoutSlug: string, tabId: string | null) => void;
@@ -49,7 +53,11 @@ const NavigationContext = createContext<NavigationActions | null>(null);
 export function NavigationProvider({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile();
   const navigate = useCallback(
-    (pathname: string, params?: Record<string, string | null>) => {
+    (
+      pathname: string,
+      params?: Record<string, string | null>,
+      options?: { replace?: boolean },
+    ) => {
       const target = parseNavigationTarget(pathname, window.location.href);
       const explicitChat =
         target.searchParams.has('chat') ||
@@ -65,6 +73,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         revealPage
           ? { ...params, maximize: null, ...(isMobile ? { dock: null } : {}) }
           : params,
+        options,
       );
     },
     [isMobile],

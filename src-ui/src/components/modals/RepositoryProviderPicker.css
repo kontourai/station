@@ -1,25 +1,27 @@
 .repository-provider-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--k-space-2);
   min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
-.repository-provider-picker legend {
-  margin-block-end: var(--k-space-2);
-  color: var(--k-text);
-  font-weight: 600;
+/* The text is the shared `editor-label`; this only lays it out in the row of
+   chips (its bottom margin would lift it off their centre line). */
+.repository-provider-picker > .repository-provider-picker__label {
+  margin-block-end: 0;
+  margin-inline-end: auto;
+  white-space: nowrap;
 }
 
 .repository-provider-picker .button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--k-space-2);
+  gap: var(--k-space-1);
   min-block-size: 44px;
+  padding-inline: var(--k-space-3);
 }
 
 .repository-provider-picker .button[aria-pressed="true"] {
@@ -31,4 +33,19 @@
   flex: none;
   inline-size: 1.125rem;
   block-size: 1.125rem;
+}
+
+.repository-provider-picker__list {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repository-provider-picker__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
 }

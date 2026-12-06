@@ -1,0 +1,7 @@
+{
+  "revision": "a4c7de4356600c405cd3e0203f501cd9d1a75ec5",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Check again now uses what the re-check's look saw, and says Station could not check when no look was made. Checked against useEngineRecheck, NativeEngineInstall and install-check.","inputs":["docs/guides/connections.md","src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

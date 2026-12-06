@@ -135,7 +135,38 @@ export interface ExecutionTarget {
    * which is why it names nothing a caller could use to aim a request.
    */
   expectedEngine?: ResolvedExecutionEngine;
+  /**
+   * A PRECONDITION, never a selector, like `expectedEngine`: the credential
+   * selection the caller was shown and asked for (a sign-in it just finished,
+   * for the default account). The target Environment resolves the credential
+   * selection itself, from the Agent's own pin and the connection's saved
+   * settings, and when that is not what was expected (a saved account became
+   * the one sessions run on, the Agent selects one, the namespace moved, or
+   * the selection cannot be read) the request is refused with
+   * `EXECUTION_CREDENTIAL_CHANGED_CODE` before anything starts. A receiver
+   * from before this field ignores it, so a caller needing the guarantee must
+   * know its receiver's version.
+   */
+  expectedCredential?: ExpectedCredentialSelection;
 }
+
+/**
+ * The credential selection a caller expects: `profileRef` is the saved account
+ * (`null` is the engine's default account) and `namespace` the opaque name of
+ * the credential namespace the default account was read in
+ * (`EngineAccount.namespace`). It names no path.
+ */
+export interface ExpectedCredentialSelection {
+  profileRef: string | null;
+  namespace?: string;
+}
+
+/**
+ * The request's `expectedCredential` did not match the credential selection
+ * the target Environment resolved, or could not be checked. Nothing started;
+ * re-read the account and choose again.
+ */
+export const EXECUTION_CREDENTIAL_CHANGED_CODE = 'execution_credential_changed';
 
 /**
  * The request's `expectedEngine` did not match the engine the target

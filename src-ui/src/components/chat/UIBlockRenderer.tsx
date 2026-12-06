@@ -3,7 +3,6 @@ import type {
   UICodeBlock,
   UIFormBlock,
 } from '@kontourai/station-contracts/ui-block';
-import { Badge } from '@kontourai/ui/react';
 import {
   useCallback,
   useEffect,
@@ -13,6 +12,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { chatFormDraftsStore } from '../../contexts/chat-form-drafts-store';
+import { StatusChip } from '../StatusChip';
 import { useUIBlockActions } from './UIBlockActionsContext';
 
 interface UIBlockRendererProps {
@@ -47,11 +47,9 @@ function UnattestedBadge({ block }: { block: UIBlock }) {
   if (block.attestationState !== 'unattested') return null;
   return (
     <span title={UNATTESTED_TOOLTIP}>
-      <Badge
-        value="Unattested"
-        tone="caution"
-        className="ui-block__unattested-badge"
-      />
+      <StatusChip tone="caution" className="ui-block__unattested-badge">
+        Unattested
+      </StatusChip>
     </span>
   );
 }

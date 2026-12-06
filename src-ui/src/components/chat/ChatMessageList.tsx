@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
 import { useAgents } from '../../contexts/AgentsContext';
@@ -21,10 +21,19 @@ import {
   useStreamCatchingUp,
 } from '../../hooks/orchestration/heldDuringCatchUp';
 import { unansweredApprovalRequests } from '../../hooks/orchestration/pendingRequestRows';
+import type { ReaderPlace } from '../../hooks/orchestration/readerPlace';
+import {
+  readTranscriptReaderPosition,
+  type TranscriptReaderPosition,
+  transcriptWindowCacheGeneration,
+  writeTranscriptReaderPosition,
+} from '../../hooks/orchestration/transcriptWindowCache';
+import type { LoadHistoryTurnResult } from '../../hooks/orchestration/useSessionEventWindow';
 import { useSendMessage } from '../../hooks/useActiveChatSessions';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import type { ChatMessage, ChatSession } from '../../types';
 import type { SavedAnswerQuote } from '../../utils/answer-quotes';
@@ -88,6 +97,7 @@ import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
 import { SubagentTranscriptCard } from './SubagentTranscriptCard';
 import { ToolCallDisplay } from './ToolCallDisplay';
+import { ModelChangeMarker } from './TranscriptChangeMarker';
 import { transcriptMarkerLabel } from './TranscriptMarker';
 import {
   TranscriptTurnRail,
@@ -104,6 +114,11 @@ import {
   TranscriptTurnContext,
 } from './transcript-child-work';
 import { BROWSE_TURNS_EVENT } from './transcript-turn-browser-events';
+import {
+  lastRecordedTurn,
+  modelChangeBetween,
+  transcriptChangeFacts,
+} from './transcriptChangeMarkers';
 import {
   markTranscriptPhase,
   noteTranscriptProgrammaticScroll,
@@ -135,6 +150,8 @@ interface ChatMessageListProps {
   preserveReading?: boolean;
   activeSession: ChatSession;
   scrollControlsTarget?: HTMLElement | null;
+  composerLayoutReservationRef?: React.RefObject<(() => void) | null>;
+  pendingSteerRef?: (element: HTMLDivElement | null) => void;
   /** The canonical window plus sequenced live events already renders this turn. */
   suppressStreamingRow?: boolean;
   fontSize: number;
@@ -169,7 +186,18 @@ interface ChatMessageListProps {
    */
   progressSilenceShownElsewhere?: boolean;
   onLoadOlder?: () => Promise<void>;
-  onLoadTurn?: (turnId: string, signal?: AbortSignal) => Promise<boolean>;
+  onLoadTurn?: (
+    turnId: string,
+    signal?: AbortSignal,
+  ) => Promise<LoadHistoryTurnResult>;
+  readerPositionKey?: string;
+  readerHistory?: 'disabled' | 'waiting' | 'ready';
+  /**
+   * Told where the reader is: away from the end (scrolled up, or holding a
+   * row with the end out of view) and the turn of the first row they see, so
+   * the transcript's window keeps those rows while they read.
+   */
+  onReaderPlaceChange?: (place: ReaderPlace) => void;
   /**
    * archive#1301: when provided, the background-tasks banner below
    * becomes a real tap target opening the Background tasks sheet instead of
@@ -237,6 +265,52 @@ const EMPTY_STYLE: React.CSSProperties = {};
 // (which re-measures on every keystroke) from repeatedly snapping the
 // scroll position even when nothing visually grew.
 const RESIZE_REANCHOR_THRESHOLD_PX = 4;
+
+/**
+ * Every name one message goes by across its copies: the composer's bubble
+ * (`clientId`), the same bubble once its turn starts (`sourceEventId`, its
+ * `turn.started`) and the server's copy, whose id is `<that event>:user`.
+ */
+function userMessageNames(message: ChatMessage): string[] {
+  const names: string[] = [];
+  if (message.id) {
+    names.push(`id:${message.id}`);
+    if (message.id.endsWith(':user'))
+      names.push(`event:${message.id.slice(0, -':user'.length)}`);
+  }
+  if (message.clientId) names.push(`client:${message.clientId}`);
+  if (message.sourceEventId) names.push(`event:${message.sourceEventId}`);
+  if (names.length === 0)
+    names.push(`content:${message.timestamp ?? ''}:${message.content}`);
+  return names;
+}
+/**
+ * The held disclosure as the page has it now, if it is still open: the one
+ * the reader activated or, when its row was drawn again, an open one in that
+ * row. Null when it was closed or went away.
+ */
+function openHeldToggle(
+  scroller: Element,
+  held: { row: Element; toggle: Element },
+): Element | null {
+  const { toggle } = held;
+  if (toggle.isConnected)
+    return toggle.getAttribute('aria-expanded') === 'false' ||
+      (toggle.matches('summary') &&
+        !(toggle.parentElement as HTMLDetailsElement | null)?.open)
+      ? null
+      : toggle;
+  const key = held.row.getAttribute('data-chat-message-key');
+  const row = held.row.isConnected
+    ? held.row
+    : Array.from(scroller.querySelectorAll('[data-chat-message-key]')).find(
+        (candidate) => candidate.getAttribute('data-chat-message-key') === key,
+      );
+  return (
+    row?.querySelector('[aria-expanded="true"], details[open] > summary') ??
+    null
+  );
+}
 // A programmatic scrollTop write dispatches its scroll event asynchronously,
 // so the handler recognizes the write's echo by position for this long. The
 // positional match alone is already safe (a write always targets the position
@@ -264,6 +338,20 @@ const READER_SCROLL_EXTEND_MS = 200;
 // Growth this soon after a press or key inside the transcript is the reader's
 // own doing (a tool card or details they opened): it stays where it opened.
 const READER_INTERACTION_GRACE_MS = 1_000;
+// The names of the reader's messages a transcript remembers, so a message
+// that reappears (a withdrawn bubble uncovering it) is never new again. One
+// message carries up to four; older names leave first.
+const SEEN_USER_NAMES_MAX = 2_000;
+// Keys that move the transcript when it has focus.
+const SCROLL_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+]);
 // How much of a held row must show to read as its header, and the gap left
 // above it when a shorter view brings it back.
 const HELD_ROW_HEADER_PX = 48;
@@ -272,8 +360,22 @@ const HELD_ROW_MARGIN_PX = 8;
 // move it for a few frames) before retaining the revealed row as the reader's.
 const TURN_REVEAL_STABLE_FRAMES = 3;
 const TURN_REVEAL_MAX_FRAMES = 60;
-const STATION_MESSAGE_HASH = /^#station-message=/;
 const EMPTY_MESSAGES: ChatMessage[] = [];
+
+function wheelTargetsTranscript(
+  target: EventTarget | null,
+  scroller: HTMLElement,
+) {
+  let element = target instanceof Element ? target : null;
+  while (element && element !== scroller) {
+    if (element.scrollHeight > element.clientHeight) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow === 'auto' || overflow === 'scroll') return false;
+    }
+    element = element.parentElement;
+  }
+  return element === scroller;
+}
 
 function sameLandmarks(
   left: readonly TranscriptTurnLandmark[],
@@ -315,6 +417,8 @@ function ChatMessageListComponent({
   agents,
   activeSession,
   scrollControlsTarget,
+  composerLayoutReservationRef,
+  pendingSteerRef,
   suppressStreamingRow,
   fontSize,
   layoutHeight,
@@ -332,6 +436,9 @@ function ChatMessageListComponent({
   progressSilenceShownElsewhere,
   onLoadOlder,
   onLoadTurn,
+  readerPositionKey,
+  readerHistory = 'disabled',
+  onReaderPlaceChange,
   onOpenBackgroundTasks,
   liveStatusUnavailable = false,
   owner,
@@ -375,7 +482,7 @@ function ChatMessageListComponent({
       if (signal.aborted) abort();
       else signal.addEventListener('abort', abort, { once: true });
       try {
-        const found = await onLoadTurn(turnId, request.signal);
+        const found = (await onLoadTurn(turnId, request.signal)) === true;
         request.signal.throwIfAborted();
         if (found) setPendingTurnJump(turnId);
         return found;
@@ -480,8 +587,31 @@ function ChatMessageListComponent({
 
   const ownScrollRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = externalScrollContainerRef ?? ownScrollRef;
+  const [reopenPosition, setReopenPosition] = useState(() =>
+    readerPositionKey && !hasChatMessageHash(window.location.hash)
+      ? readTranscriptReaderPosition(readerPositionKey)
+      : undefined,
+  );
+  const [readerLayoutVisible, setReaderLayoutVisible] = useState(true);
+  const coveredBookmarkRef = useRef<TranscriptReaderPosition | undefined>(
+    undefined,
+  );
+  const reopenRequest = useRef<AbortController | undefined>(undefined);
+  const [reopenRead, setReopenRead] = useState<'idle' | 'reading' | 'finished'>(
+    'idle',
+  );
+  const reopenPendingRef = useRef(Boolean(reopenPosition));
+  const preserveBookmarkOnExit = useRef(
+    Boolean(reopenPosition) || hasChatMessageHash(window.location.hash),
+  );
+  const [reopenedAnchor, setReopenedAnchor] = useState<ChatScrollAnchor>();
+  const [reopenedAnchorVersion, setReopenedAnchorVersion] = useState(0);
+  const reopenedAnchorRef = useRef(reopenedAnchor);
+  reopenedAnchorRef.current = reopenedAnchor;
   const visibleAnchorRef = useRef<ChatScrollAnchor | null>(null);
-  const isUserScrolledUpRef = useRef(preserveReading);
+  const isUserScrolledUpRef = useRef(
+    preserveReading || Boolean(reopenPosition),
+  );
   // The transcript's last known position, ours or the reader's: a reader
   // scroll below it is the reader moving up.
   const lastKnownScrollTopRef = useRef<number | null>(null);
@@ -502,7 +632,11 @@ function ChatMessageListComponent({
     at: number;
   } | null>(null);
   const lastClientHeightRef = useRef<number | null>(null);
-  const [isUserScrolledUp, setIsUserScrolledUp] = useState(preserveReading);
+  const readerLayoutHidden = useRef(false);
+  const lastContainerWidthRef = useRef<number | null>(null);
+  const [isUserScrolledUp, setIsUserScrolledUp] = useState(
+    preserveReading || Boolean(reopenPosition),
+  );
   const [scrollAnchorVersion, setScrollAnchorVersion] = useState(0);
   const [readerRestoreRequest, setReaderRestoreRequest] = useState<
     (ChatReaderRestoreRequest & { sessionId: string; version: number }) | null
@@ -543,6 +677,14 @@ function ChatMessageListComponent({
     until: 0,
     /** Content growth before this time follows the reader's own interaction. */
     interactedUntil: 0,
+    /** A mouse or pen button is down on the transcript's own scrollbar. */
+    draggingScrollbar: false,
+    /**
+     * Scrolls before this time are the reader's own movement: wheel, a scroll
+     * key, touch momentum, a scrollbar drag just released. Unlike `until`, a
+     * press on the content (opening a row) does not open it.
+     */
+    scrollUntil: 0,
   });
   // A pinned reader who opened something at the end (a tool row, reasoning)
   // keeps it where it is: the tail, streaming text and new turns included,
@@ -577,6 +719,17 @@ function ChatMessageListComponent({
   const readerActing = useCallback(() => {
     const input = readerInputRef.current;
     return input.touching || input.pressing || performance.now() < input.until;
+  }, []);
+  // Whether a scroll now is the reader moving the transcript: what the hold
+  // listens to. A scroll from layout (content growing or shrinking, the
+  // browser clamping scrollTop, a restore writing it) is not.
+  const readerScrolling = useCallback(() => {
+    const input = readerInputRef.current;
+    return (
+      input.touching ||
+      input.draggingScrollbar ||
+      performance.now() < input.scrollUntil
+    );
   }, []);
   useTranscriptLayoutTrace(messagesContainerRef, activeSession.id, () => ({
     isUserScrolledUp: isUserScrolledUpRef.current,
@@ -786,6 +939,12 @@ function ChatMessageListComponent({
   // The dock supplies the bounded event-window projection. This component
   // owns only that projection's one scroll surface, so it cannot create a
   // second event reader.
+  // chat-24: model changes, fresh contexts and engine switches, derived from
+  // what each turn recorded, so every reader of the chat derives the same rows.
+  const changeFacts = useMemo(
+    () => transcriptChangeFacts(messages),
+    [messages],
+  );
   const transcriptRows = useMemo(() => {
     const projected = projectTranscriptMessages(
       activeSession.id,
@@ -793,14 +952,121 @@ function ChatMessageListComponent({
       previousTranscriptRows.current,
     );
     previousTranscriptRows.current = projected;
+    // A recorded switch that never ran is not a row at all.
+    const shown = projected.some((row) => changeFacts.get(row.index)?.hidden)
+      ? projected.filter((row) => !changeFacts.get(row.index)?.hidden)
+      : projected;
     return projectTranscriptChildRows(
-      projected,
+      shown,
       transcriptChildren,
       approvalEvents,
     );
-  }, [activeSession.id, messages, transcriptChildren, approvalEvents]);
+  }, [
+    activeSession.id,
+    messages,
+    changeFacts,
+    transcriptChildren,
+    approvalEvents,
+  ]);
+  // A turn still streaming outside the rows: its pill shows from the model
+  // its start asked for, so the answer does not move down when it ends.
+  const liveSessionId = activeSession.currentSessionId ?? activeSession.id;
+  // Only what a started turn asked for: `model` can be a composer pick that
+  // was never sent.
+  const liveRequestedModel = activeSession.orchestrationModel;
+  const liveModelChange = useMemo(
+    () =>
+      isStreaming
+        ? modelChangeBetween(lastRecordedTurn(messages, changeFacts), {
+            sessionId: liveSessionId,
+            ...(liveRequestedModel ? { requested: liveRequestedModel } : {}),
+            settled: false,
+          })
+        : undefined,
+    [isStreaming, messages, changeFacts, liveSessionId, liveRequestedModel],
+  );
   const transcriptRowsRef = useRef(transcriptRows);
   transcriptRowsRef.current = transcriptRows;
+  const turnForAnchor = useCallback((key: string) => {
+    const rows = transcriptRowsRef.current;
+    const first = rows.findIndex((row) => row.id === key);
+    for (let index = first; first >= 0 && index < rows.length; index += 1) {
+      const row = rows[index]!;
+      if (row.kind !== 'subagent' && row.message.turnId)
+        return row.message.turnId;
+    }
+    return undefined;
+  }, []);
+  const readerScopeRef = useRef(target?.requestScope);
+  readerScopeRef.current = target?.requestScope;
+  const readerCacheGeneration = useRef(transcriptWindowCacheGeneration());
+  const readerPositionIsCurrent = useCallback(
+    () =>
+      readerCacheGeneration.current === transcriptWindowCacheGeneration() &&
+      readerScopeRef.current?.isCurrent() === true,
+    [],
+  );
+  const currentReaderBookmark = useCallback(() => {
+    if (!isUserScrolledUpRef.current && !readerHoldRef.current) return;
+    const anchor = reopenedAnchorRef.current ?? visibleAnchorRef.current;
+    const turnId = anchor && turnForAnchor(anchor.key);
+    return anchor && turnId ? { ...anchor, turnId } : undefined;
+  }, [turnForAnchor]);
+  useLayoutEffect(() => {
+    if (!readerPositionKey) return;
+    return () => {
+      reopenRequest.current?.abort();
+      const coveredBookmark = coveredBookmarkRef.current;
+      coveredBookmarkRef.current = undefined;
+      if (preserveBookmarkOnExit.current || !readerPositionIsCurrent()) return;
+      const anchor = coveredBookmark ?? currentReaderBookmark();
+      writeTranscriptReaderPosition(readerPositionKey, anchor);
+      if (anchor) {
+        markTranscriptPhase('reader-position-saved', {
+          key: traceKey(anchor.key),
+          offset: anchor.offset,
+        });
+      }
+    };
+  }, [currentReaderBookmark, readerPositionIsCurrent, readerPositionKey]);
+  // Where the reader is, for the window that feeds these rows.
+  const readerAway = isUserScrolledUp || readerHeld;
+  useEffect(() => {
+    void scrollAnchorVersion;
+    if (!onReaderPlaceChange) return;
+    const element = messagesContainerRef.current;
+    let turnId: string | undefined;
+    if (readerAway) {
+      turnId =
+        reopenPosition?.turnId ??
+        (reopenedAnchor ? turnForAnchor(reopenedAnchor.key) : undefined);
+    }
+    if (
+      readerAway &&
+      element?.clientHeight &&
+      !reopenPosition &&
+      !reopenedAnchor
+    ) {
+      const anchor = captureChatScrollAnchor(element);
+      if (readerPositionKey && anchor) visibleAnchorRef.current = anchor;
+      turnId = anchor ? turnForAnchor(anchor.key) : undefined;
+    }
+    onReaderPlaceChange({ away: readerAway, ...(turnId ? { turnId } : {}) });
+  }, [
+    readerAway,
+    scrollAnchorVersion,
+    onReaderPlaceChange,
+    messagesContainerRef,
+    readerPositionKey,
+    reopenPosition,
+    reopenedAnchor,
+    turnForAnchor,
+  ]);
+  // Gone, the list reads nothing: the window must not stay kept for it. Only
+  // on unmount, so a report that merely re-runs never reads as back at the end.
+  const readerPlaceChangeRef = useRef(onReaderPlaceChange);
+  readerPlaceChangeRef.current = onReaderPlaceChange;
+  useEffect(() => () => readerPlaceChangeRef.current?.({ away: false }), []);
   // #342: the user turns, from the whole row model — a virtualized transcript
   // mounts only the rows near the reader. Kept by identity while no turn's
   // summary changes, so streaming text does not re-render the rail.
@@ -817,6 +1083,78 @@ function ChatMessageListComponent({
   const rowIndexById = useMemo(
     () => new Map(transcriptRows.map((row, index) => [row.id, index])),
     [transcriptRows],
+  );
+  const reopeningRow = reopenPosition && rowIndexById.has(reopenPosition.key);
+  const cancelReopen = useCallback(
+    (followTail: boolean, { keepBookmark = false } = {}) => {
+      if (!keepBookmark) preserveBookmarkOnExit.current = false;
+      setReopenedAnchor(undefined);
+      if (!reopenPendingRef.current) return;
+      reopenPendingRef.current = false;
+      reopenRequest.current?.abort();
+      reopenRequest.current = undefined;
+      setReopenPosition(undefined);
+      if (followTail) {
+        isUserScrolledUpRef.current = false;
+        setIsUserScrolledUp(false);
+      }
+    },
+    [],
+  );
+  const [capturedMessageHash, setCapturedMessageHash] = useState<string>();
+  const capturedMessageHashRef = useRef(capturedMessageHash);
+  capturedMessageHashRef.current = capturedMessageHash;
+  const revealFrameRef = useRef<number | undefined>(undefined);
+  const cancelRevealCapture = useCallback(() => {
+    if (revealFrameRef.current === undefined) return;
+    cancelAnimationFrame(revealFrameRef.current);
+    revealFrameRef.current = undefined;
+  }, []);
+  useEffect(() => cancelRevealCapture, [cancelRevealCapture]);
+  const captureAfterVirtualReveal = useCallback(
+    (messageReveal?: { hash: string; rowId: string }) => {
+      cancelRevealCapture();
+      let frames = 0;
+      let stableFrames = 0;
+      let lastTop: number | undefined;
+      const settle = () => {
+        revealFrameRef.current = undefined;
+        const element = messagesContainerRef.current;
+        if (!isUserScrolledUpRef.current) return;
+        if (!element?.clientHeight) return;
+        frames += 1;
+        stableFrames = element.scrollTop === lastTop ? stableFrames + 1 : 0;
+        lastTop = element.scrollTop;
+        if (
+          stableFrames >= TURN_REVEAL_STABLE_FRAMES ||
+          frames >= TURN_REVEAL_MAX_FRAMES
+        ) {
+          const anchor = captureChatScrollAnchor(element);
+          if (messageReveal) {
+            const target = element.querySelector(
+              `[data-chat-message-key="${CSS.escape(messageReveal.rowId)}"]`,
+            );
+            const bounds = element.getBoundingClientRect();
+            const rowBounds = target?.getBoundingClientRect();
+            if (
+              !rowBounds ||
+              rowBounds.bottom <= bounds.top ||
+              rowBounds.top >= bounds.bottom
+            )
+              return;
+            if (anchor && turnForAnchor(anchor.key))
+              preserveBookmarkOnExit.current = false;
+            setCapturedMessageHash(messageReveal.hash);
+          }
+          if (anchor) visibleAnchorRef.current = anchor;
+          setScrollAnchorVersion((version) => version + 1);
+          return;
+        }
+        revealFrameRef.current = requestAnimationFrame(settle);
+      };
+      revealFrameRef.current = requestAnimationFrame(settle);
+    },
+    [cancelRevealCapture, messagesContainerRef, turnForAnchor],
   );
   // History replay keeps its own timeline; the live transcript gets the rail.
   const turnNavigation = !activeSession.replay && turnLandmarks.length > 0;
@@ -837,11 +1175,61 @@ function ChatMessageListComponent({
   const [transcriptRevealHash, setTranscriptRevealHash] = useState(
     () => window.location.hash,
   );
+  const revealHashRef = useRef(transcriptRevealHash);
+  const syncMessageRevealHash = useCallback(
+    (repeat = false) => {
+      const hash = window.location.hash;
+      const previous = revealHashRef.current;
+      if (
+        hash === previous &&
+        (!repeat || hash !== capturedMessageHashRef.current)
+      )
+        return;
+      revealHashRef.current = hash;
+      setTranscriptRevealHash(hash);
+      cancelRevealCapture();
+      if (hasChatMessageHash(hash)) {
+        if (
+          !preserveBookmarkOnExit.current &&
+          readerPositionKey &&
+          readerPositionIsCurrent()
+        ) {
+          const bookmark = currentReaderBookmark();
+          if (
+            bookmark ||
+            (!isUserScrolledUpRef.current && !readerHoldRef.current)
+          )
+            writeTranscriptReaderPosition(readerPositionKey, bookmark);
+        }
+        preserveBookmarkOnExit.current = true;
+        setCapturedMessageHash(undefined);
+      } else if (
+        hasChatMessageHash(previous) &&
+        preserveBookmarkOnExit.current &&
+        readerPositionKey &&
+        readerPositionIsCurrent()
+      ) {
+        const bookmark = readTranscriptReaderPosition(readerPositionKey);
+        reopenPendingRef.current = Boolean(bookmark);
+        isUserScrolledUpRef.current = Boolean(bookmark);
+        visibleAnchorRef.current = bookmark ?? null;
+        setIsUserScrolledUp(Boolean(bookmark));
+        setReopenRead('idle');
+        setReopenPosition(bookmark);
+      }
+    },
+    [
+      cancelRevealCapture,
+      currentReaderBookmark,
+      readerPositionIsCurrent,
+      readerPositionKey,
+    ],
+  );
   useEffect(() => {
-    const onHashChange = () => setTranscriptRevealHash(window.location.hash);
+    const onHashChange = () => syncMessageRevealHash(true);
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [syncMessageRevealHash]);
   // The status pill (or the approval queue) asks for a pending approval's
   // card. A long transcript virtualizes its rows, so the card's row may not
   // be mounted: find the row that carries the request and let the
@@ -862,13 +1250,15 @@ function ChatMessageListComponent({
           ),
       );
       if (!row) return;
+      cancelReopen(false);
+      scrollAnimationRef.current?.cancel();
       isUserScrolledUpRef.current = true;
       setIsUserScrolledUp(true);
       setApprovalRevealRowId(row.id);
     };
     window.addEventListener(REVEAL_APPROVAL_EVENT, onReveal);
     return () => window.removeEventListener(REVEAL_APPROVAL_EVENT, onReveal);
-  }, []);
+  }, [cancelReopen]);
   useEffect(() => {
     if (!approvalRevealRowId) return;
     // One reveal per request: clear it so the next tap can ask again.
@@ -876,6 +1266,7 @@ function ChatMessageListComponent({
     return () => clearTimeout(timer);
   }, [approvalRevealRowId]);
   const requestedMessageRowId = (() => {
+    if (capturedMessageHash === transcriptRevealHash) return undefined;
     const encoded = transcriptRevealHash.match(/^#station-message=(.+)$/)?.[1];
     if (!encoded) return undefined;
     try {
@@ -884,6 +1275,93 @@ function ChatMessageListComponent({
       return undefined;
     }
   })();
+
+  useLayoutEffect(() => {
+    if (!reopenPosition) return;
+    if (requestedMessageRowId) {
+      cancelReopen(false, { keepBookmark: true });
+      return;
+    }
+    if (readerScopeRef.current?.isCurrent() !== true) {
+      cancelReopen(true);
+      return;
+    }
+    if (!reopeningRow && readerHistory === 'disabled') {
+      cancelReopen(true, { keepBookmark: true });
+      return;
+    }
+    const element = messagesContainerRef.current;
+    if (!element?.clientHeight || !readerLayoutVisible || !reopeningRow) return;
+    if (transcriptRows.length <= VIRTUALIZE_AFTER_MESSAGE_COUNT) {
+      if (!restoreChatScrollAnchor(element, reopenPosition)) return;
+      noteProgrammaticScroll(element);
+      setReopenedAnchor(undefined);
+    } else {
+      setReopenedAnchor(reopenPosition);
+    }
+    visibleAnchorRef.current = reopenPosition;
+    markTranscriptPhase('reader-position-restored', {
+      key: traceKey(reopenPosition.key),
+      offset: reopenPosition.offset,
+    });
+    reopenPendingRef.current = false;
+    preserveBookmarkOnExit.current = false;
+    reopenRequest.current?.abort();
+    reopenRequest.current = undefined;
+    setReopenPosition(undefined);
+  }, [
+    cancelReopen,
+    messagesContainerRef,
+    noteProgrammaticScroll,
+    readerHistory,
+    readerLayoutVisible,
+    reopeningRow,
+    reopenPosition,
+    requestedMessageRowId,
+    transcriptRows.length,
+  ]);
+
+  useEffect(() => {
+    if (
+      !reopenPosition ||
+      reopeningRow ||
+      readerHistory !== 'ready' ||
+      !readerLayoutVisible ||
+      !messagesContainerRef.current?.clientHeight
+    )
+      return;
+    if (reopenRead === 'reading') return;
+    if (reopenRead === 'finished' || !hasOlderMessages || !onLoadTurn) {
+      cancelReopen(true);
+      return;
+    }
+    const controller = new AbortController();
+    reopenRequest.current = controller;
+    setReopenRead('reading');
+    const finish = (result: LoadHistoryTurnResult) => {
+      if (controller.signal.aborted) return;
+      reopenRequest.current = undefined;
+      if (result === 'incomplete') {
+        setReopenPosition(undefined);
+        isUserScrolledUpRef.current = false;
+        setIsUserScrolledUp(false);
+      }
+      setReopenRead(result === 'superseded' ? 'idle' : 'finished');
+    };
+    void onLoadTurn(reopenPosition.turnId, controller.signal).then(finish, () =>
+      finish('incomplete'),
+    );
+  }, [
+    cancelReopen,
+    hasOlderMessages,
+    messagesContainerRef,
+    onLoadTurn,
+    readerHistory,
+    readerLayoutVisible,
+    reopeningRow,
+    reopenPosition,
+    reopenRead,
+  ]);
 
   useLayoutEffect(() => {
     const element = messagesContainerRef.current;
@@ -898,6 +1376,7 @@ function ChatMessageListComponent({
       )
         return;
       event.preventDefault();
+      scrollAnimationRef.current?.cancel();
       isUserScrolledUpRef.current = true;
       visibleAnchorRef.current = request.anchor ?? null;
       setIsUserScrolledUp(true);
@@ -933,6 +1412,34 @@ function ChatMessageListComponent({
     messagesContainerRef,
   ]);
 
+  const virtualized = transcriptRows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT;
+  const requestedMessageAvailable =
+    requestedMessageRowId !== undefined &&
+    rowIndexById.has(requestedMessageRowId);
+  const messageRevealOwnsPosition = useRef(requestedMessageAvailable);
+  messageRevealOwnsPosition.current = requestedMessageAvailable;
+  const messageRevealPending = useRef(requestedMessageRowId !== undefined);
+  messageRevealPending.current = requestedMessageRowId !== undefined;
+  useLayoutEffect(() => {
+    if (!requestedMessageRowId) return;
+    cancelReopen(false, { keepBookmark: true });
+    setReaderRestoreRequest(null);
+    if (virtualized && requestedMessageAvailable && readerLayoutVisible) {
+      captureAfterVirtualReveal({
+        hash: transcriptRevealHash,
+        rowId: requestedMessageRowId,
+      });
+    }
+  }, [
+    cancelReopen,
+    captureAfterVirtualReveal,
+    readerLayoutVisible,
+    requestedMessageAvailable,
+    requestedMessageRowId,
+    transcriptRevealHash,
+    virtualized,
+  ]);
+
   // A command-palette transcript result carries the stable runtime message id
   // in the location hash. Re-run when messages arrive, rather than trusting a
   // timer after opening an older session; the asynchronous bounded window may
@@ -941,10 +1448,14 @@ function ChatMessageListComponent({
     // The DOM target can only exist after the projected message count changes.
     void messages.length;
     if (!requestedMessageRowId) return;
+    if (!readerLayoutVisible || !messagesContainerRef.current?.clientHeight)
+      return;
+    scrollAnimationRef.current?.cancel();
     // Disable tail-follow before the child virtualizer receives the anchor.
     // Otherwise its normal new-message policy could undo the reveal.
     isUserScrolledUpRef.current = true;
     setIsUserScrolledUp(true);
+    if (virtualized) return;
     const target = Array.from(
       messagesContainerRef.current?.querySelectorAll<HTMLElement>(
         '[data-chat-message-key]',
@@ -955,8 +1466,21 @@ function ChatMessageListComponent({
     // The reveal is the reader's position now: a later content resize keeps
     // this row, not the one they were on before the link opened.
     const element = messagesContainerRef.current;
-    if (element) visibleAnchorRef.current = captureChatScrollAnchor(element);
-  }, [messages, requestedMessageRowId, messagesContainerRef]);
+    if (!element?.clientHeight) return;
+    const anchor = captureChatScrollAnchor(element);
+    visibleAnchorRef.current = anchor;
+    if (anchor && turnForAnchor(anchor.key))
+      preserveBookmarkOnExit.current = false;
+    setCapturedMessageHash(transcriptRevealHash);
+  }, [
+    messages,
+    requestedMessageRowId,
+    messagesContainerRef,
+    readerLayoutVisible,
+    transcriptRevealHash,
+    turnForAnchor,
+    virtualized,
+  ]);
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
 
   // Keep the view pinned to the bottom as content grows (new messages, live
@@ -989,11 +1513,26 @@ function ChatMessageListComponent({
       }
     });
   }, [writeProgrammaticScroll, messagesContainerRef]);
+  // Only a message of the reader's that is new ends the hold. Its id is not
+  // its identity: the composer's bubble (client id) gains its `turn.started`
+  // event and is then replaced by the server's copy (`<that event>:user`),
+  // so the newest message is the one seen before when any name matches.
+  const seenUserNamesRef = useRef<Set<string> | null>(null);
+  const firstMessageNamesRef = useRef<string[]>([]);
+  // Whether a turn was live before this render's messages arrived.
+  const turnWasLiveRef = useRef(turnLive);
+  const turnLiveRef = useRef(turnLive);
+  turnLiveRef.current = turnLive;
   // A hold belongs to the chat it started in. Declared before the pin below,
-  // so a switched-to chat is pinned in the same pass.
+  // so a switched-to chat is pinned in the same pass. What the last chat's
+  // messages were called is forgotten too: the new chat's first render is
+  // nothing new, as on a fresh mount.
   useLayoutEffect(() => {
     void activeSession.id;
     releaseReaderHold();
+    seenUserNamesRef.current = null;
+    firstMessageNamesRef.current = [];
+    turnWasLiveRef.current = turnLiveRef.current;
   }, [activeSession.id, releaseReaderHold]);
   // What needs the reader ends a hold and brings the end into view: their own
   // message (a send, a queued follow-up delivered) and a request opening. A
@@ -1007,21 +1546,49 @@ function ChatMessageListComponent({
     setIsUserScrolledUp(false);
     return true;
   }, [releaseReaderHold]);
-  let lastUserKey: unknown;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]!;
-    if (message.role !== 'user') continue;
-    lastUserKey =
-      message.id ?? message.clientId ?? message.timestamp ?? message.content;
-    break;
-  }
-  const lastUserKeyRef = useRef(lastUserKey);
   // Before the pin below, which then follows the new message.
   useLayoutEffect(() => {
-    if (lastUserKeyRef.current === lastUserKey) return;
-    lastUserKeyRef.current = lastUserKey;
+    const firstBefore = firstMessageNamesRef.current;
+    firstMessageNamesRef.current = messages[0]
+      ? userMessageNames(messages[0])
+      : [];
+    let index = messages.length - 1;
+    while (index >= 0 && messages[index]!.role !== 'user') index -= 1;
+    const names = index >= 0 ? userMessageNames(messages[index]!) : [];
+    const seen = seenUserNamesRef.current;
+    const remember = () => {
+      const next = seenUserNamesRef.current ?? new Set<string>();
+      for (const name of names) next.add(name);
+      for (const name of next) {
+        if (next.size <= SEEN_USER_NAMES_MAX) break;
+        next.delete(name);
+      }
+      seenUserNamesRef.current = next;
+    };
+    if (!seen || names.some((name) => seen.has(name))) {
+      remember();
+      return;
+    }
+    if (names.length === 0) return;
+    // A bubble sent while a turn runs is a follow-up Station queues: the
+    // send path shows it (its id is its client id) until Station answers,
+    // then withdraws it. It counts once it belongs to a turn: its own turn
+    // starting, or Station delivering it. A steered message counts when the
+    // server's copy arrives.
+    const message = messages[index]!;
+    if (!message.turnId && !message.sourceEventId && turnWasLiveRef.current)
+      return;
+    remember();
+    // Earlier history loaded in front of the window is not new.
+    const formerFirst = messages.findIndex((candidate) =>
+      userMessageNames(candidate).some((name) => firstBefore.includes(name)),
+    );
+    if (formerFirst > index) return;
     releaseHoldToLatest();
-  }, [lastUserKey, releaseHoldToLatest]);
+  }, [messages, releaseHoldToLatest]);
+  useLayoutEffect(() => {
+    turnWasLiveRef.current = turnLive;
+  }, [turnLive]);
   const openRequestKeys = useMemo(
     () =>
       unansweredApprovalRequests(
@@ -1062,21 +1629,54 @@ function ChatMessageListComponent({
   // the projection prepends it. Height correction follows the same anchor
   // contract through the ResizeObserver below; native anchoring is disabled
   // in CSS so there is exactly one owner for both adjustments.
+  const lastAnchoredRows = useRef(transcriptRows);
   useLayoutEffect(() => {
-    // This projection change is the prepend/row-growth trigger.
-    void transcriptRows;
+    const previousRows = lastAnchoredRows.current;
+    lastAnchoredRows.current = transcriptRows;
+    const currentAnchor = <Anchor extends ChatScrollAnchor>(anchor: Anchor) => {
+      if (
+        !readerPositionKey ||
+        requestedMessageRowId ||
+        rowIndexById.has(anchor.key)
+      )
+        return anchor;
+      const previousRow = previousRows.find((row) => row.id === anchor.key);
+      if (!previousRow || previousRow.kind === 'subagent') return anchor;
+      const { turnId, sessionId, role, content } = previousRow.message;
+      if (!turnId || !sessionId || role === 'system') return anchor;
+      const matches = transcriptRows.filter(
+        (row) =>
+          row.kind !== 'subagent' &&
+          row.message.turnId === turnId &&
+          row.message.sessionId === sessionId &&
+          row.message.role === role &&
+          row.message.content === content,
+      );
+      return matches.length === 1 ? { ...anchor, key: matches[0]!.id } : anchor;
+    };
+    if (coveredBookmarkRef.current)
+      coveredBookmarkRef.current = currentAnchor(coveredBookmarkRef.current);
     // The virtualizer owns keyed row+offset preservation for long transcripts.
     // A DOM anchor here can point at a recycled node and fight that correction.
     if (transcriptRows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) return;
     const el = messagesContainerRef.current;
-    if (!el || !isUserScrolledUpRef.current || !visibleAnchorRef.current) {
+    if (!el || !isUserScrolledUpRef.current || !visibleAnchorRef.current)
+      return;
+    const anchor = currentAnchor(visibleAnchorRef.current);
+    if (!el.clientHeight) {
+      visibleAnchorRef.current = anchor;
       return;
     }
-    if (restoreChatScrollAnchor(el, visibleAnchorRef.current)) {
-      noteProgrammaticScroll(el);
-    }
+    if (restoreChatScrollAnchor(el, anchor)) noteProgrammaticScroll(el);
     visibleAnchorRef.current = captureChatScrollAnchor(el);
-  }, [transcriptRows, noteProgrammaticScroll, messagesContainerRef]);
+  }, [
+    transcriptRows,
+    noteProgrammaticScroll,
+    messagesContainerRef,
+    readerPositionKey,
+    requestedMessageRowId,
+    rowIndexById,
+  ]);
 
   // Container resize is the important keyboard/composer path. Keep a reader's
   // scrollTop stable; only an already-pinned conversation follows the bottom.
@@ -1089,6 +1689,10 @@ function ChatMessageListComponent({
     if (!el || typeof ResizeObserver === 'undefined') return;
     visibleAnchorRef.current = captureChatScrollAnchor(el);
     lastClientHeightRef.current = el.clientHeight;
+    let wasVisible = el.clientHeight > 0;
+    setReaderLayoutVisible(wasVisible);
+    lastContainerWidthRef.current = el.offsetWidth;
+    let observedWidth = el.offsetWidth;
     const reanchorGate = createResizeReanchorGate(
       el.clientHeight,
       RESIZE_REANCHOR_THRESHOLD_PX,
@@ -1099,34 +1703,97 @@ function ChatMessageListComponent({
       // before, and re-anchor on the way back whatever the gate says, since
       // an engine may have reset the scroll position meanwhile.
       if (el.clientHeight === 0) {
+        if (wasVisible) {
+          coveredBookmarkRef.current = messageRevealPending.current
+            ? undefined
+            : currentReaderBookmark();
+          if (reopenRequest.current) {
+            reopenRequest.current.abort();
+            reopenRequest.current = undefined;
+            setReopenRead('idle');
+          }
+          wasVisible = false;
+          setReaderLayoutVisible(false);
+        }
         lastClientHeightRef.current = 0;
+        readerLayoutHidden.current =
+          transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT;
         return;
       }
-      const returning = lastClientHeightRef.current === 0;
+      const returning =
+        !wasVisible ||
+        readerLayoutHidden.current ||
+        lastClientHeightRef.current === 0;
+      if (!wasVisible) {
+        wasVisible = true;
+        syncMessageRevealHash();
+        setReaderLayoutVisible(true);
+      }
+      readerLayoutHidden.current = false;
       lastClientHeightRef.current = el.clientHeight;
-      const resized = reanchorGate.shouldReanchor(el.clientHeight);
+      const widthChanged = observedWidth !== el.offsetWidth;
+      observedWidth = el.offsetWidth;
+      lastContainerWidthRef.current = observedWidth;
+      const resized =
+        reanchorGate.shouldReanchor(el.clientHeight) || widthChanged;
+      if (returning && coveredBookmarkRef.current) {
+        const bookmark = coveredBookmarkRef.current;
+        coveredBookmarkRef.current = undefined;
+        if (
+          readerPositionKey &&
+          readerPositionIsCurrent() &&
+          !messageRevealPending.current &&
+          !reopenPendingRef.current
+        ) {
+          writeTranscriptReaderPosition(readerPositionKey, bookmark);
+          preserveBookmarkOnExit.current = true;
+          reopenPendingRef.current = true;
+          setReopenRead('idle');
+          setReopenPosition(bookmark);
+          return;
+        }
+      }
+      if (messageRevealOwnsPosition.current) return;
+      if (scrollAnimationRef.current) return;
       if (!returning && !resized) return;
       if (isUserScrolledUpRef.current || readerHoldRef.current) {
+        const anchor = returning
+          ? (reopenedAnchorRef.current ?? visibleAnchorRef.current)
+          : visibleAnchorRef.current;
         if (
-          visibleAnchorRef.current &&
-          restoreChatScrollAnchor(el, visibleAnchorRef.current)
+          returning &&
+          anchor &&
+          transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT
         ) {
+          setReopenedAnchor(anchor);
+          setReopenedAnchorVersion((version) => version + 1);
+          return;
+        }
+        if (anchor && restoreChatScrollAnchor(el, anchor)) {
           noteProgrammaticScroll(el);
         }
         // What the reader just opened stays visible: a shorter view (the
-        // keyboard opening) brings the held row's header back into it.
-        const held = readerHoldRef.current
-          ? activatedRowRef.current?.row
-          : undefined;
+        // keyboard opening, the pending list appearing) brings the held
+        // row's header back into it, moving it no further than that. A
+        // reader who scrolled away from it is left where they are.
+        const held =
+          readerHoldRef.current && !isUserScrolledUpRef.current
+            ? activatedRowRef.current?.row
+            : undefined;
         if (held?.isConnected) {
           const top =
             held.getBoundingClientRect().top - el.getBoundingClientRect().top;
-          if (top < 0 || top + HELD_ROW_HEADER_PX > el.clientHeight) {
+          const below = top + HELD_ROW_HEADER_PX - el.clientHeight;
+          if (top < 0)
             writeProgrammaticScroll(
               el,
               el.scrollTop + top - HELD_ROW_MARGIN_PX,
             );
-          }
+          else if (below > 0)
+            writeProgrammaticScroll(
+              el,
+              el.scrollTop + below + HELD_ROW_MARGIN_PX,
+            );
         }
       } else {
         writeProgrammaticScroll(el, el.scrollHeight);
@@ -1135,7 +1802,15 @@ function ChatMessageListComponent({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [noteProgrammaticScroll, writeProgrammaticScroll, messagesContainerRef]);
+  }, [
+    currentReaderBookmark,
+    noteProgrammaticScroll,
+    readerPositionIsCurrent,
+    readerPositionKey,
+    writeProgrammaticScroll,
+    messagesContainerRef,
+    syncMessageRevealHash,
+  ]);
 
   // The scroller's own box does not change when its CONTENT grows, and most
   // growth arrives after the pin above has run: the Markdown renderer, code
@@ -1154,29 +1829,32 @@ function ChatMessageListComponent({
       if (el.clientHeight === 0) return;
       // A running glide aims at the live end on every frame already.
       if (scrollAnimationRef.current) return;
-      const toggle = activatedRowRef.current?.toggle;
-      if (
-        readerHoldRef.current &&
-        toggle &&
-        (toggle.getAttribute('aria-expanded') === 'false' ||
-          (toggle.matches('summary') &&
-            !(toggle.parentElement as HTMLDetailsElement | null)?.open))
-      ) {
-        // The reader closed what they were holding. With the end in view
-        // (ignoring the line Scroll to bottom took) the tail is followed
-        // again; past it, they are a reader scrolled up like any other.
-        const shortBy =
-          el.scrollHeight -
-          el.scrollTop -
-          el.clientHeight -
-          Math.max(0, heldClientHeightRef.current - el.clientHeight);
+      const held = readerHoldRef.current ? activatedRowRef.current : null;
+      const toggle = held ? openHeldToggle(el, held) : null;
+      if (held && toggle && toggle !== held.toggle)
+        activatedRowRef.current = { ...held, toggle };
+      if (held && !toggle) {
         releaseReaderHold();
-        if (shortBy > PINNED_TOLERANCE_PX) {
-          isUserScrolledUpRef.current = true;
-          setIsUserScrolledUp(true);
-          visibleAnchorRef.current = captureChatScrollAnchor(el);
-          return;
+        if (held.toggle.isConnected) {
+          // What they were holding was closed in place. With the end in view
+          // (ignoring the line Scroll to bottom took) the tail is followed
+          // again; past it, they are a reader scrolled up like any other.
+          const shortBy =
+            el.scrollHeight -
+            el.scrollTop -
+            el.clientHeight -
+            Math.max(0, heldClientHeightRef.current - el.clientHeight);
+          if (shortBy > PINNED_TOLERANCE_PX) {
+            isUserScrolledUpRef.current = true;
+            setIsUserScrolledUp(true);
+            visibleAnchorRef.current = captureChatScrollAnchor(el);
+            return;
+          }
         }
+        // Otherwise it went away (a finished turn folds its tool rows, a row
+        // is drawn again closed): nothing is left to protect. A reader still
+        // at it follows the end below, as with no hold; one who scrolled
+        // away stays where they are.
       }
       if (!isUserScrolledUpRef.current) {
         // Growth the reader caused (opening a tool card near the end) or that
@@ -1366,6 +2044,7 @@ function ChatMessageListComponent({
   useEffect(() => endOlderRestoreSuppression, [endOlderRestoreSuppression]);
 
   const handleScroll = (e: { currentTarget: HTMLDivElement }) => {
+    if (reopenPendingRef.current || (reopenedAnchor && !readerActing())) return;
     const target = e.currentTarget;
     // A transcript with no height (a short dock gives the composer priority and
     // shrinks it to nothing) cannot be read, so the scroll event its collapse
@@ -1375,26 +2054,21 @@ function ChatMessageListComponent({
     // re-pins or re-anchors it when it has height again.
     if (target.clientHeight === 0) {
       lastClientHeightRef.current = 0;
+      readerLayoutHidden.current = virtualized;
       return;
     }
+    if (readerLayoutHidden.current) return;
     const previousClientHeight = lastClientHeightRef.current;
+    const previousContainerWidth = lastContainerWidthRef.current;
     const resized =
-      previousClientHeight !== null &&
-      Math.abs(target.clientHeight - previousClientHeight) >=
-        RESIZE_REANCHOR_THRESHOLD_PX;
+      (previousClientHeight !== null &&
+        Math.abs(target.clientHeight - previousClientHeight) >=
+          RESIZE_REANCHOR_THRESHOLD_PX) ||
+      (previousContainerWidth !== null &&
+        target.offsetWidth !== previousContainerWidth);
     lastClientHeightRef.current = target.clientHeight;
-    // Every frame of a "Scroll to bottom" glide is our own write, and reader
-    // input cancels the glide before its own scroll arrives. Momentum the
-    // reader started before tapping emits no input event: a scroll that moves
-    // against the glide is theirs and ends it.
-    if (scrollAnimationRef.current) {
-      // (Content that shrank under the glide clamps it to the new end; that
-      // reads as reaching the end below, which pins, the glide's own goal.)
-      const glide = lastProgrammaticScrollRef.current;
-      if (!glide || target.scrollTop >= glide.top - PROGRAMMATIC_SCROLL_ECHO_PX)
-        return;
-      scrollAnimationRef.current.cancel();
-    }
+    lastContainerWidthRef.current = target.offsetWidth;
+    if (scrollAnimationRef.current) return;
     // A dock/keyboard resize can dispatch `scroll` before ResizeObserver gets
     // its turn. Preserve the reader's prior intent during that event: an
     // already-pinned transcript stays pinned, while an intentionally scrolled
@@ -1419,6 +2093,11 @@ function ChatMessageListComponent({
       performance.now() - echo.at <= PROGRAMMATIC_SCROLL_ECHO_MS &&
       Math.abs(target.scrollTop - echo.top) <= PROGRAMMATIC_SCROLL_ECHO_PX
     ) {
+      if (!readerActing()) lastKnownScrollTopRef.current = target.scrollTop;
+      else if (readerPositionKey && isUserScrolledUpRef.current) {
+        const anchor = captureChatScrollAnchor(target);
+        if (anchor) visibleAnchorRef.current = anchor;
+      }
       return;
     }
     // A pinned transcript that lands a little short with no reader input was
@@ -1430,6 +2109,13 @@ function ChatMessageListComponent({
     const acting = readerActing();
     const previousTop = lastKnownScrollTopRef.current;
     lastKnownScrollTopRef.current = target.scrollTop;
+    if (
+      preserveBookmarkOnExit.current &&
+      readerScrolling() &&
+      previousTop !== null &&
+      Math.abs(target.scrollTop - previousTop) > 0.5
+    )
+      preserveBookmarkOnExit.current = false;
     // Momentum keeps scrolling after the finger lifts; while it does, the
     // reader's window stays open.
     if (acting)
@@ -1439,15 +2125,39 @@ function ChatMessageListComponent({
       );
     const shortBy =
       target.scrollHeight - target.scrollTop - target.clientHeight;
+    if (readerHoldRef.current) {
+      // Only the reader ends or leaves a hold. A scroll from layout (content
+      // growing or shrinking under the held row, the browser clamping
+      // scrollTop) neither marks them scrolled up nor counts as their return.
+      if (!readerScrolling()) {
+        showHeldControl(target);
+        return;
+      }
+      readerInputRef.current.scrollUntil = Math.max(
+        readerInputRef.current.scrollUntil,
+        performance.now() + READER_SCROLL_EXTEND_MS,
+      );
+    }
     // Back at the end: the tail is followed again.
     if (shortBy <= 1) releaseReaderHold();
+    const height = measureGrowth(target);
+    const tailMovedWithContent =
+      height > scrollHeightRef.current &&
+      previousTop !== null &&
+      Math.abs(target.scrollTop - previousTop) <= 1 &&
+      shortBy <= height - scrollHeightRef.current + PINNED_TOLERANCE_PX;
     if (
       !isUserScrolledUpRef.current &&
       !readerHoldRef.current &&
       !acting &&
       shortBy > 0 &&
-      shortBy <= PINNED_TOLERANCE_PX
+      (shortBy <= PINNED_TOLERANCE_PX || tailMovedWithContent)
     ) {
+      if (
+        shortBy > PINNED_TOLERANCE_PX &&
+        performance.now() < readerInputRef.current.interactedUntil
+      )
+        return;
       writeProgrammaticScroll(target, target.scrollHeight);
       markTranscriptPhase('clamp-repin', { shortBy });
       return;
@@ -1473,7 +2183,6 @@ function ChatMessageListComponent({
       shortBy > 1 &&
       previousTop !== null &&
       target.scrollTop < previousTop - 0.5;
-    const height = measureGrowth(target);
     const anchored =
       height > scrollHeightRef.current &&
       previousTop !== null &&
@@ -1481,9 +2190,12 @@ function ChatMessageListComponent({
         target.scrollTop - previousTop - (height - scrollHeightRef.current),
       ) <= 1;
     const reachedOldTail =
-      externalScrollContainerRef &&
+      (externalScrollContainerRef || readerScrolling()) &&
       previousTop !== null &&
-      ((tailIntentRef.current && target.scrollTop >= previousTop) ||
+      ((tailIntentRef.current &&
+        (externalScrollContainerRef
+          ? target.scrollTop >= previousTop
+          : target.scrollTop > previousTop && !anchored)) ||
         (target.scrollTop > previousTop &&
           !anchored &&
           shortBy <= growthDeltaRef.current + 2));
@@ -1493,7 +2205,10 @@ function ChatMessageListComponent({
       (shortBy <= (externalScrollContainerRef ? 2 : PINNED_TOLERANCE_PX) ||
         reachedOldTail) &&
       !readerMovingUp;
-    if (reachedOldTail) writeProgrammaticScroll(target, height);
+    if (reachedOldTail) {
+      releaseReaderHold();
+      writeProgrammaticScroll(target, height);
+    }
     isUserScrolledUpRef.current = !isAtBottom;
     setIsUserScrolledUp(!isAtBottom);
     visibleAnchorRef.current = isAtBottom
@@ -1512,6 +2227,17 @@ function ChatMessageListComponent({
     return () => element.removeEventListener('scroll', scroll);
   }, [externalScrollContainerRef]);
 
+  const clearMessageRevealHash = useCallback(() => {
+    if (!hasChatMessageHash(window.location.hash)) return;
+    cancelRevealCapture();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${window.location.search}`,
+    );
+    revealHashRef.current = '';
+    setTranscriptRevealHash('');
+  }, [cancelRevealCapture]);
   const cancelScrollToBottom = useCallback(() => {
     scrollAnimationRef.current?.cancel();
   }, []);
@@ -1530,8 +2256,17 @@ function ChatMessageListComponent({
       preventDefault?: () => void;
     }) => {
       const input = readerInputRef.current;
+      cancelReopen(true, { keepBookmark: true });
       const element = messagesContainerRef.current;
-      if (element && externalScrollContainerRef) {
+      tailIntentRef.current = false;
+      if (
+        element &&
+        (externalScrollContainerRef ||
+          event.type === 'wheel' ||
+          (event.type === 'keydown' &&
+            event.key === 'End' &&
+            event.target === element))
+      ) {
         measureGrowth(element);
         growthDeltaRef.current = 0;
         const distance =
@@ -1551,7 +2286,16 @@ function ChatMessageListComponent({
           keyStep > 0 &&
           distance <= keyStep
         ) {
+          preserveBookmarkOnExit.current = false;
+          cancelTurnNavigation();
+          clearMessageRevealHash();
+          cancelScrollToBottom();
+          endOlderRestoreSuppression();
           event.preventDefault?.();
+          setReaderRestoreRequest(null);
+          visibleAnchorRef.current = null;
+          setScrollAnchorVersion((version) => version + 1);
+          releaseReaderHold();
           tailIntentRef.current = true;
           isUserScrolledUpRef.current = false;
           setIsUserScrolledUp(false);
@@ -1569,7 +2313,9 @@ function ChatMessageListComponent({
               event.deltaMode === 0 &&
               (event.deltaY ?? 0) > 0 &&
               element.scrollTop + (event.deltaY ?? 0) >=
-                element.scrollHeight - element.clientHeight - 2));
+                element.scrollHeight - element.clientHeight - 2 &&
+              (Boolean(externalScrollContainerRef) ||
+                wheelTargetsTranscript(event.target, element))));
       }
       const now = performance.now();
       if (
@@ -1618,11 +2364,25 @@ function ChatMessageListComponent({
         const pointer = event;
         // A secondary press opens a context menu that often swallows the
         // release.
-        if (pointer.pointerType !== 'touch' && pointer.button === 0)
+        if (pointer.pointerType !== 'touch' && pointer.button === 0) {
           input.pressing = true;
+          // A press on the scroller itself, not on a row inside it, is on
+          // its scrollbar: the drag that follows is the reader moving.
+          if (element && event.target === element)
+            input.draggingScrollbar = true;
+        }
         input.interactedUntil = now + READER_INTERACTION_GRACE_MS;
       } else {
         input.until = now + READER_INPUT_GRACE_MS;
+        // Space on a disclosure inside the transcript opens it; on the
+        // scroller itself it pages.
+        if (
+          event.type === 'wheel' ||
+          (event.type === 'keydown' &&
+            SCROLL_KEYS.has(event.key ?? '') &&
+            (event.key !== ' ' || event.target === element))
+        )
+          input.scrollUntil = now + READER_INPUT_GRACE_MS;
         if (event.type === 'keydown')
           input.interactedUntil = now + READER_INTERACTION_GRACE_MS;
       }
@@ -1631,10 +2391,14 @@ function ChatMessageListComponent({
     },
     [
       endOlderRestoreSuppression,
+      cancelTurnNavigation,
+      clearMessageRevealHash,
       cancelScrollToBottom,
+      cancelReopen,
       externalScrollContainerRef,
       messagesContainerRef,
       measureGrowth,
+      releaseReaderHold,
       writeProgrammaticScroll,
     ],
   );
@@ -1664,6 +2428,10 @@ function ChatMessageListComponent({
         input.until,
         performance.now() + TOUCH_MOMENTUM_GRACE_MS,
       );
+      input.scrollUntil = Math.max(
+        input.scrollUntil,
+        performance.now() + TOUCH_MOMENTUM_GRACE_MS,
+      );
     };
     const releasePress = (event: Event) => {
       const input = readerInputRef.current;
@@ -1674,12 +2442,19 @@ function ChatMessageListComponent({
         input.until,
         performance.now() + READER_INPUT_GRACE_MS,
       );
+      if (input.draggingScrollbar)
+        input.scrollUntil = Math.max(
+          input.scrollUntil,
+          performance.now() + READER_INPUT_GRACE_MS,
+        );
+      input.draggingScrollbar = false;
     };
     // Leaving the page or opening a context menu can swallow a release.
     const releaseAll = () => {
       const input = readerInputRef.current;
       input.touching = false;
       input.pressing = false;
+      input.draggingScrollbar = false;
     };
     releaseTouchRef.current = releaseTouch;
     const listeners: Array<[string, (event: Event) => void]> = [
@@ -1688,7 +2463,10 @@ function ChatMessageListComponent({
       ['pointerup', releasePress],
       ['pointercancel', releasePress],
       ['contextmenu', releaseAll],
-      ['blur', releaseAll],
+      // The window losing focus, not an element inside it: a press on the
+      // transcript focuses it, and the blur that follows inside the page
+      // reaches this capturing listener too.
+      ['blur', (event) => !(event.target instanceof Node) && releaseAll()],
     ];
     for (const [type, listener] of listeners)
       window.addEventListener(type, listener, true);
@@ -1700,23 +2478,12 @@ function ChatMessageListComponent({
     };
   }, []);
 
-  // A followed message link holds the transcript on its message until the
-  // reader goes elsewhere. An explicit ask for the latest — like a turn
-  // jump — is elsewhere: strip the hash so the link stops holding after it.
-  const clearMessageRevealHash = useCallback(() => {
-    if (!STATION_MESSAGE_HASH.test(window.location.hash)) return;
-    window.history.replaceState(
-      window.history.state,
-      '',
-      `${window.location.pathname}${window.location.search}`,
-    );
-    setTranscriptRevealHash('');
-  }, []);
   // Glide to the newest message, then hand back to tail-follow. The reader
   // stays "scrolled up" for the glide so the pin and the virtualizer's
   // follow cannot snap it; reader input cancels and leaves them in control.
   const handleScrollToBottom = () => {
     cancelTurnNavigation();
+    cancelReopen(false);
     const el = messagesContainerRef.current;
     if (!el) return;
     // Before the glide, not after it: a message settling mid-glide must not
@@ -1729,11 +2496,10 @@ function ChatMessageListComponent({
       el.focus({ preventScroll: true });
     setReaderRestoreRequest(null);
     visibleAnchorRef.current = null;
+    setScrollAnchorVersion((version) => version + 1);
     scrollAnimationRef.current?.cancel();
     const token = {};
     scrollAnimationTokenRef.current = token;
-    setScrollingToBottom(true);
-    markTranscriptPhase('scroll-to-bottom-start');
     const finish = (completed: boolean) => {
       if (scrollAnimationTokenRef.current !== token) return;
       scrollAnimationTokenRef.current = null;
@@ -1748,6 +2514,11 @@ function ChatMessageListComponent({
       // The glide's own frames skip the scroll handler's release.
       releaseReaderHold();
     };
+    scrollAnimationRef.current = { cancel: () => finish(false) };
+    flushSync(() => setScrollingToBottom(true));
+    composerLayoutReservationRef?.current?.();
+    if (scrollAnimationTokenRef.current !== token) return;
+    markTranscriptPhase('scroll-to-bottom-start');
     const animation = animateScrollToBottom(el, {
       write: (top) => writeProgrammaticScroll(el, top),
       onFinish: finish,
@@ -1763,20 +2534,13 @@ function ChatMessageListComponent({
   useEffect(() => {
     if (turnRevealRowId !== undefined) setTurnRevealRowId(undefined);
   }, [turnRevealRowId]);
-  const turnRevealFrameRef = useRef<number | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (turnRevealFrameRef.current !== undefined)
-        cancelAnimationFrame(turnRevealFrameRef.current);
-    },
-    [],
-  );
   const jumpToTurn = useCallback(
     (turnIndex: number) => {
       cancelTurnNavigation();
       const landmark = turnLandmarksRef.current[turnIndex];
       const element = messagesContainerRef.current;
       if (!landmark || !element) return;
+      cancelReopen(false);
       scrollAnimationRef.current?.cancel();
       // The reader chose an earlier turn: hold the transcript there. Text
       // still streaming must not pull it back to the end (tail-follow and the
@@ -1789,30 +2553,7 @@ function ChatMessageListComponent({
       if (transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
         setTurnRevealRowId(landmark.rowId);
         markTranscriptPhase('turn-jump', { key: traceKey(landmark.rowId) });
-        // Once the reveal has settled, the revealed row is the reader's: a
-        // later measurement above it keeps it in place (`anchorVersion`).
-        if (turnRevealFrameRef.current !== undefined)
-          cancelAnimationFrame(turnRevealFrameRef.current);
-        let frames = 0;
-        let stableFrames = 0;
-        let lastTop: number | undefined;
-        const settle = () => {
-          turnRevealFrameRef.current = undefined;
-          const current = messagesContainerRef.current;
-          if (!current) return;
-          frames += 1;
-          stableFrames = current.scrollTop === lastTop ? stableFrames + 1 : 0;
-          lastTop = current.scrollTop;
-          if (
-            stableFrames >= TURN_REVEAL_STABLE_FRAMES ||
-            frames >= TURN_REVEAL_MAX_FRAMES
-          ) {
-            setScrollAnchorVersion((version) => version + 1);
-            return;
-          }
-          turnRevealFrameRef.current = requestAnimationFrame(settle);
-        };
-        turnRevealFrameRef.current = requestAnimationFrame(settle);
+        captureAfterVirtualReveal();
         return;
       }
       // Every row of a short transcript is mounted: centre the prompt row.
@@ -1843,6 +2584,8 @@ function ChatMessageListComponent({
       clearMessageRevealHash,
       messagesContainerRef,
       cancelTurnNavigation,
+      cancelReopen,
+      captureAfterVirtualReveal,
     ],
   );
   useEffect(() => {
@@ -2116,6 +2859,9 @@ function ChatMessageListComponent({
       anchorKey={messageAnchorKey(msg)}
       owner={owner}
       accountableHuman={accountableHuman}
+      previousEngine={changeFacts.get(idx)?.previousEngine}
+      startedFrom={changeFacts.get(idx)?.startedFrom}
+      afterMarker={changeFacts.get(idx)?.afterMarker === true}
     />
   );
 
@@ -2148,7 +2894,8 @@ function ChatMessageListComponent({
         </div>
       );
     const messageId = (row.message as ChatMessage & { id?: string }).id;
-    return (
+    const modelChange = changeFacts.get(row.index)?.modelChange;
+    const article = (
       <article
         className="chat-message-anchor"
         data-chat-message-key={row.id}
@@ -2179,6 +2926,16 @@ function ChatMessageListComponent({
           {renderMessage(row.message, row.index, row.id)}
         </TranscriptTurnContext.Provider>
       </article>
+    );
+    // The model change is its own item before the answer it explains, read
+    // once and never as part of that answer.
+    return modelChange ? (
+      <>
+        <ModelChangeMarker change={modelChange} />
+        {article}
+      </>
+    ) : (
+      article
     );
   };
 
@@ -2285,8 +3042,13 @@ function ChatMessageListComponent({
     ],
   );
 
+  const readingAwayFromLatest = readerAway && !scrollingToBottom;
+  const canShowDownControls =
+    !touchTurnControls ||
+    !turnNavigation ||
+    turnViewport.latestPromptBelowViewport;
   const scrollToBottomControl =
-    (isUserScrolledUp || readerHeld) && !scrollingToBottom ? (
+    readingAwayFromLatest && canShowDownControls ? (
       <ScrollToBottomButton onClick={handleScrollToBottom} />
     ) : null;
   const scrollControls = scrollToBottomControl;
@@ -2429,7 +3191,12 @@ function ChatMessageListComponent({
                   </div>
                 )}
                 {historyNotice}
-                {transcriptRows.length === 0 && !isStreaming ? (
+                {reopenPosition &&
+                !reopeningRow &&
+                !requestedMessageRowId &&
+                readerHistory !== 'disabled' ? (
+                  <div role="status">Restoring reading position…</div>
+                ) : transcriptRows.length === 0 && !isStreaming ? (
                   emptyState !== undefined ? (
                     emptyState
                   ) : (
@@ -2455,20 +3222,33 @@ function ChatMessageListComponent({
                           }
                           followTick={`${tailContentLength}:${tailPartsLength}`}
                           anchorVersion={scrollAnchorVersion}
-                          revealRowId={
-                            requestedMessageRowId ??
-                            approvalRevealRowId ??
-                            turnRevealRowId ??
-                            currentReaderRestoreRequest?.anchor?.key
+                          preserveAnchor={
+                            !scrollingToBottom && !requestedMessageAvailable
                           }
-                          restoreAnchor={currentReaderRestoreRequest?.anchor}
+                          revealRowId={
+                            requestedMessageRowId
+                              ? readerLayoutVisible
+                                ? requestedMessageRowId
+                                : undefined
+                              : (approvalRevealRowId ??
+                                turnRevealRowId ??
+                                currentReaderRestoreRequest?.anchor?.key)
+                          }
+                          restoreAnchor={
+                            requestedMessageRowId
+                              ? undefined
+                              : (currentReaderRestoreRequest?.anchor ??
+                                reopenedAnchor)
+                          }
                           restoreAnchorVersion={
-                            currentReaderRestoreRequest?.version
+                            currentReaderRestoreRequest?.version ??
+                            reopenedAnchorVersion
                           }
                           // Read at mount only: a reader already in the transcript
                           // when it crosses into virtualization keeps their row.
                           initialAnchor={
-                            isUserScrolledUp ? visibleAnchorRef.current : null
+                            reopenPosition ??
+                            (isUserScrolledUp ? visibleAnchorRef.current : null)
                           }
                         />
                       ) : (
@@ -2478,6 +3258,9 @@ function ChatMessageListComponent({
                           </React.Fragment>
                         ))
                       ))}
+                    {liveModelChange ? (
+                      <ModelChangeMarker change={liveModelChange} />
+                    ) : null}
                     {isStreaming && (
                       <div
                         className="chat-message-anchor"
@@ -2560,6 +3343,7 @@ function ChatMessageListComponent({
                     }
                   />
                 )}
+                {pendingSteerRef && <div ref={pendingSteerRef} />}
                 {/* Room at the end for the composer's floating status row
                 (chat.css shows it). A row of its own, not a pseudo-element,
                 so the tail-follow sees it come and go. */}
@@ -2598,7 +3382,8 @@ function ChatMessageListComponent({
                   nextTurn={nextTurn}
                   onStep={stepToTurn}
                   touchControls={touchTurnControls}
-                  touchStepsShown={isUserScrolledUp}
+                  touchStepsShown={readingAwayFromLatest}
+                  touchNextStepShown={canShowDownControls}
                   conversationId={activeSession.conversationId!}
                   activeStartVisible={turnViewport.activeStartVisible}
                   onAnnounceStep={announceIndexedTurnStep}
@@ -2635,6 +3420,7 @@ function LiveChatMessageList(props: ChatMessageListProps) {
   const agents = useAgents();
   return (
     <ChatMessageListComponent
+      key={props.readerPositionKey}
       {...props}
       sendMessage={sendMessage}
       apiBase={target?.apiBase ?? host.apiBase}

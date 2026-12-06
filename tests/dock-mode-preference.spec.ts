@@ -14,7 +14,6 @@ import {
   installE2EMockedStationConnection,
   installE2EWorkspacePaneCatalog,
 } from './helpers/current-station-contract';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { chooseChatRegionRow, dragDockTo } from './helpers/region-placement';
 
 const STATUS_READY = JSON.stringify({
@@ -215,7 +214,6 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     // The collapsed, empty bar offers the one New chat action, icon-only,
     // and no second "Start a chat" wording (owner, 2026-10).
@@ -256,38 +254,81 @@ test.describe('Dock Mode Preference', () => {
 
   // The current inbox toggle contract unmounts the panel when closed and
   // restores the same landmark when reopened from the tab bar.
-  test('bottom-mode inbox toggle unmounts the panel and opens it again', async ({
+  test('bottom-mode inbox collapses without widening and opens again', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/?dock=open');
     await settleDock(page);
-    await dismissSetupLauncher(page);
     // The bar's inbox toggle is a pressed/unpressed button named for what
-    // it does: "Hide inbox" while open, "Show inbox" (with what is waiting)
+    // it does: "Hide chats" while open, "Show chats" (with what is waiting)
     // while hidden.
-    const hide = page.getByRole('button', { name: 'Hide inbox', exact: true });
-    const show = page.getByRole('button', { name: /^Show inbox/ });
+    const hide = page.getByRole('button', {
+      name: 'Hide chats',
+      exact: true,
+    });
+    const show = page.getByRole('button', { name: /^Show chats/ });
     await expect(hide.or(show)).toBeVisible();
     if (await show.isVisible()) await show.click();
     await expect(hide).toHaveAttribute('aria-pressed', 'true');
-    const landmark = page.getByRole('complementary', { name: 'Inbox chats' });
+    const landmark = page.getByRole('complementary', { name: 'Chats' });
     await expect(landmark).toHaveCount(1);
-    const openBox = await landmark.boundingBox();
-    expect(openBox!.width).toBeGreaterThanOrEqual(240);
-    expect(openBox!.width).toBeLessThanOrEqual(360);
+    const openWidth = await landmark.evaluate(
+      (element) => element.getBoundingClientRect().width,
+    );
+    expect(openWidth).toBeGreaterThanOrEqual(240);
+    expect(openWidth).toBeLessThanOrEqual(360);
+    const collapse = await hide.evaluateHandle(
+      (toggle, width) => ({
+        widths: new Promise<{ first?: number; intermediate?: number }>(
+          (resolve) => {
+            const observer = new MutationObserver(() => {
+              if (toggle.getAttribute('aria-pressed') !== 'false') return;
+              observer.disconnect();
+              const panel = document.querySelector('aside[aria-label="Chats"]');
+              if (!panel) return resolve({});
+              const first = panel.getBoundingClientRect().width;
+              const sample = () => {
+                if (!panel.isConnected) return resolve({ first });
+                const intermediate = panel.getBoundingClientRect().width;
+                if (intermediate > 1 && intermediate < width - 1)
+                  return resolve({ first, intermediate });
+                requestAnimationFrame(sample);
+              };
+              requestAnimationFrame(sample);
+            });
+            observer.observe(toggle, {
+              attributes: true,
+              attributeFilter: ['aria-pressed'],
+            });
+          },
+        ),
+      }),
+      openWidth,
+    );
     // Exiting makes the landmark inert before the DOM node is detached.
-    const panel = page.locator('aside[aria-label="Inbox chats"]');
+    const panel = page.locator('aside[aria-label="Chats"]');
     await hide.click();
-    await expect(panel).toHaveCount(0);
     await expect(show).toHaveAttribute('aria-pressed', 'false');
+    const { first, intermediate } = await collapse.evaluate(
+      ({ widths }) => widths,
+    );
+    expect(first, 'Inbox starts closing from its open width').toBeCloseTo(
+      openWidth,
+      0,
+    );
+    expect(
+      intermediate,
+      'Inbox visibly collapses before detaching',
+    ).toBeDefined();
+    await expect(panel).toHaveCount(0);
     const reopen = await show.evaluateHandle((toggle) => ({
       committed: new Promise<boolean>((resolve) => {
         const observer = new MutationObserver(() => {
           if (toggle.getAttribute('aria-pressed') !== 'true') return;
           observer.disconnect();
-          resolve(
-            Boolean(document.querySelector('aside[aria-label="Inbox chats"]')),
-          );
+          resolve(Boolean(document.querySelector('aside[aria-label="Chats"]')));
         });
         observer.observe(toggle, { attributes: true });
       }),
@@ -315,13 +356,12 @@ test.describe('Dock Mode Preference', () => {
     // Chat is its centre rather than a dock (#928 coding stack).
     await page.goto('/?dock=open&dockSlotPlacement=right');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--right/);
     await expect(
-      page.getByRole('complementary', { name: 'Inbox chats' }),
+      page.getByRole('complementary', { name: 'Chats' }),
     ).toHaveCount(0);
-    // The toggle is the bar's "Hide inbox" / "Show inbox…" button, the one
+    // The toggle is the bar's "Hide chats" / "Show chats…" button, the one
     // `bottom-mode inbox toggle…` above presses. (This used to look for a
     // `menuitemcheckbox` named "chat list" that nothing renders any more, so
     // it passed with the toggle on screen; #3312.)
@@ -337,7 +377,6 @@ test.describe('Dock Mode Preference', () => {
     // Chat is its centre rather than a dock (#928 coding stack).
     await page.goto('/?dock=open&dockSlotPlacement=left');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     const appMain = page.locator('.app__main');
     const dock = page.locator('.chat-dock');
@@ -370,7 +409,7 @@ test.describe('Dock Mode Preference', () => {
       dockBox!.x + dockBox!.width - resizeBox!.width - 2,
     );
     await expect(
-      page.getByRole('complementary', { name: 'Inbox chats' }),
+      page.getByRole('complementary', { name: 'Chats' }),
     ).toHaveCount(0);
   });
 
@@ -385,7 +424,6 @@ test.describe('Dock Mode Preference', () => {
     // Chat is its centre rather than a dock (#928 coding stack).
     await page.goto('/?dock=open&dockSlotPlacement=right');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     const dock = page.locator('.chat-dock');
     await expect(dock).toHaveClass(/chat-dock--right/);
@@ -483,7 +521,6 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await dismissSetupLauncher(page);
     await page.locator('.chat-dock__header').click();
 
     await dragDockTo(page, 'left');
@@ -532,7 +569,6 @@ test.describe('Dock Mode Preference', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--bottom/);
 
     await page.locator('.chat-dock__header').hover();
@@ -558,7 +594,6 @@ test.describe('Dock Mode Preference', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await dismissSetupLauncher(page);
     await page.locator('.chat-dock__header').click();
 
     const handle = page.getByRole('button', { name: 'Move the dock' });
@@ -585,7 +620,6 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
     await page.locator('.chat-dock__header').click();
     await page.locator('.chat-dock__header').hover();
     await page.getByRole('button', { name: 'Move the dock' }).click();
@@ -630,7 +664,6 @@ test.describe('Dock Mode — Mobile', () => {
   }) => {
     await page.goto('/');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     // archive#972 collapsed the mobile chat chrome to the one-row
     // ChatDockMobileHeader, and New/Open/history moved into the header's
@@ -694,7 +727,6 @@ test.describe('Dock Mode — Mobile', () => {
     });
     await page.goto('/projects/dev/layouts/code');
     await settleDock(page);
-    await dismissSetupLauncher(page);
 
     const chatDock = page.locator('.chat-dock');
     await expect(chatDock).toHaveClass(/chat-dock--bottom/);
@@ -735,7 +767,6 @@ test.describe('Dock Mode — Mobile', () => {
     page,
   }) => {
     await page.goto('/');
-    await dismissSetupLauncher(page);
     // The dock is mounted, so the absences below are the phone's policy and
     // not a shell that has not rendered yet.
     await expect(page.getByTestId('chat-dock-mobile-header')).toBeVisible();

@@ -752,7 +752,7 @@ describe('each row opens the existing surface', () => {
     await waitFor(() => expect(card()).not.toBeNull());
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Changed files — 2 on feature\/parser/,
+        name: /^Branch feature\/parser\s*2 changed files/,
       }),
     );
     expect(
@@ -775,7 +775,7 @@ describe('each row opens the existing surface', () => {
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open project — Demo project' }),
+      screen.getByRole('button', { name: /^Workspace Demo project/ }),
     );
     await waitFor(() =>
       expect(navigationStore.getSnapshot().pathname).toMatch(/demo/),
@@ -899,7 +899,7 @@ describe('the chip opens the rows as a sheet', () => {
     await screen.findByRole('dialog', { name: 'This chat' });
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Changed files — 2 on feature\/parser/,
+        name: /^Branch feature\/parser\s*2 changed files/,
       }),
     );
     await waitFor(() =>
@@ -1090,7 +1090,7 @@ describe('linked pull requests', () => {
     ];
     renderDock();
     const row = await screen.findByRole('button', {
-      name: '1 linked pull request — open chat details',
+      name: /^Pull requests\s*#42/,
     });
     expect(row.textContent).toContain('#42');
     expect(row.textContent).toContain('Parser fix');
@@ -1157,7 +1157,7 @@ describe('on a phone', () => {
     await screen.findByRole('dialog', { name: 'This chat' });
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Changed files — 2 on feature\/parser/,
+        name: /^Branch feature\/parser\s*2 changed files/,
       }),
     );
     await waitFor(() =>

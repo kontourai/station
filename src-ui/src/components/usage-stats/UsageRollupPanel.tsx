@@ -8,13 +8,13 @@ import {
   type UsageRollupQuery,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { Badge } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './UsageRollupPanel.css';
+import { StatusChip } from '../StatusChip';
 
 type Days = 7 | 14 | 30;
 type GroupBy = NonNullable<UsageRollupQuery['groupBy']>;
@@ -274,7 +274,9 @@ export function UsageRollupPanel() {
                         </th>
                         <td>
                           {outcome.state === 'available' ? (
-                            <Badge value={taskStatusLabel(outcome.status)} />
+                            <StatusChip>
+                              {taskStatusLabel(outcome.status)}
+                            </StatusChip>
                           ) : (
                             'Outcome unavailable'
                           )}

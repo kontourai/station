@@ -1,0 +1,7 @@
+{
+  "revision": "3735bca13720ba763f2f556545445b2cea838e55",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the header layout fixture models a sustained outage before asserting the red chip label. Phone and desktop layout assertions still measure real Chromium widths. The Station name and accessible status remain available.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx"]}
+  ]
+}

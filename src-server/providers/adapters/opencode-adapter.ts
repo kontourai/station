@@ -340,6 +340,8 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
     engineId: engineId('opencode'),
     connectionBacking: 'acp-registry',
     approvalAcknowledgement: 'engine',
+    // Both transports keep a session-wide grant (`sessionGrantScope: 'all'`).
+    sessionGrantScopes: ['all'],
     // Native sessions apply a catalog-checked model before the next prompt.
     // ACP fallback keeps its original model and refuses a changed selector.
     modelLaunch: {
@@ -1930,6 +1932,9 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
       ...(context?.expectedRequestEventId !== undefined
         ? { expectedRequestEventId: context.expectedRequestEventId }
         : {}),
+      ...(context?.sessionGrantScope !== undefined
+        ? { sessionGrantScope: context.sessionGrantScope }
+        : {}),
     });
   }
 
@@ -2072,6 +2077,14 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
         };
       });
     return [...own, ...overAcp];
+  }
+
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    const native = this.native.get(threadId);
+    return native
+      ? !native.dirty && native.agent === 'plan'
+      : this.overAcp.has(threadId) &&
+          this.inner.isSessionWorkspaceReadOnly?.(threadId) === true;
   }
 
   async hasSession(threadId: string): Promise<boolean> {

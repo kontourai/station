@@ -1,0 +1,49 @@
+{
+  "revision": "5e5a3737cfb36ff9478c6d1033bb8982b5ebce3c",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked against the glossary's new row for a pinned Customize item: this map names no Customize item and no sidebar row, so no claim changes.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked against the glossary's new row for a pinned Customize item: this file's vocabulary is the Pane, Panel and Task workspace terms and names no Customize item or sidebar row, so no claim changes.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Edited the DestinationRegistry section. It now names resolveCustomizePins, says a Customize row still cannot declare a static sidebar slot and is a sidebar entry only for the person who pinned it, lists PinnedRows among the callers and PinnedSidebar.test.tsx among the tests. Checked each claim against destination-registry.ts, useCustomizePins.ts, PinnedRows.tsx and the registry tests (order kept, unknown ids, non-Customize places and a preview that is off are skipped, repeats collapse).","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/AppViewContent.tsx","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the claims that cite CustomizeLanding.tsx: the page says Connections' items are Customize items and describes onboarding flows, not the landing's cards. The landing's new Pin button changes none of it.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked the claims that cite the destination registry: the pane-or-shell criterion and the surface inventory are unchanged. The registry gained a resolver for a person's pins and no new surface or classification.","inputs":["docs/design/pane-or-shell.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the claims that cite the destination registry and the sidebar: place rows open their surface as the page and the registry's exact routes are unchanged. A pinned Customize item is an ordinary route link, not a place row or a pane.","inputs":["docs/design/placement.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Edited the account preferences section to name customizePins: an ordered list of Customize item ids with no Settings row, kept in a sibling .sidebar file so an older server never opens it, replaced whole, an empty list stored as nothing, ids parsed rather than matched to items. Checked against account-preferences.ts (store and contract), its route and the route tests that pin each of those.","inputs":["docs/design/settings-architecture.md","packages/contracts/src/account-preferences.ts","src-server/services/identity/account-preferences.ts","src-ui/src/lib/account-preference-values.ts","src-ui/src/views/customize/CustomizeNav.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Edited the quiet sidebar section, the first-release summary, the global-views-band alternative and the registry paragraph to add a person's pinned Customize items: order, dot, menu, rail, account-scoped, shown with the quiet-sidebar preview on and off. Checked against PinnedRows.tsx, ProjectSidebar.tsx, useCustomizePins.ts, the registry and PinnedSidebar.test.tsx and a running build.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the claims that cite CustomizeLanding.tsx: the skeleton rules for page layouts and DetailHeader are unchanged. The landing's cards gained a Pin button in the corner and no layout kind.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Edited the Customize terms table to add a row for a pinned Customize item and its verbs (Pin, Unpin from sidebar, Move up, Move down), matching the words in the UI. Checked the row against the landing's Pin, the pinned row's menu and the header action.","inputs":["docs/glossary.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the claims that cite CustomizeLanding.tsx: the guide is about Agent grants and sessions and makes no claim about the landing's cards. The Pin adds no agent-facing behaviour.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited the Customize landing paragraph to say every card has a pin in its corner, that a pinned card's pin is filled, that a pinned item is a sidebar row with its own dot, and that the pin is disabled with no signed-in person. Checked against PinToggle.tsx, the landing and the preference route.","inputs":["docs/guides/connections.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the claims that cite the destination registry: previews still gate a surface through the flags the registry filters on. resolveCustomizePins takes the same flags, so a pinned item whose preview is off is skipped, not shown. No claim changes.","inputs":["docs/guides/feature-previews.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the claims that cite CustomizeLanding.tsx: the guide's setup advice does not describe the landing's cards, and the Ask Station button is unchanged. No claim changes.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the claims that cite the destination registry: it still owns root destinations and their advertisement. The new resolver reads the registry and adds no destination. No claim changes.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"A dated audit packet about the sidebar at a recorded commit. The sidebar now draws a person's pinned rows when there are any; the recorded observations and their stated limits are unchanged and still describe that commit.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"A dated follow-up to the sidebar audit at a recorded commit. Pinned rows are new after it; its observations, blobs and limits still describe that commit.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"A dated review of the workspace map at a recorded commit. Pinned Customize rows came after it; its recorded results and fidelity captures still describe that commit.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited the sidebar section to say how to pin a Customize item from its card, what the row shows (its own dot), the row's menu (Unpin from sidebar, Move up, Move down from the ⋯, a right-click or the context-menu key), the header's Unpin from sidebar, and that pins belong to the account. Checked against the landing, the sidebar and a running build.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the claims that cite ProjectSidebar.tsx: Browse apps, the Apps section and Discover with the quiet-sidebar preview on or off are unchanged. Pinned Customize rows sit above Projects, apart from the Apps section.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked the claim that cites ProjectSidebar.tsx: the sidebar's branded name is unchanged. Pinned rows read no branding.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the claims that cite CustomizeLanding.tsx: the example makes no claim about the landing's cards. No claim changes.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

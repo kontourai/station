@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
+import { toastStore } from '../../../contexts/ToastContext';
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
 import { describeStationFailure } from '../../../utils/stationFailure';
 import { FilePartPreview } from '../../chat/FilePartPreview';
@@ -42,7 +43,8 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 vi.mock('../../../contexts/ActiveChatsContext', () => ({
   useActiveChatActions: () => ({ updateChat: vi.fn() }),
 }));
-vi.mock('../../../contexts/ToastContext', () => ({
+vi.mock('../../../contexts/ToastContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../contexts/ToastContext')>()),
   useToast: () => ({ dismissToast: vi.fn() }),
 }));
 
@@ -76,7 +78,7 @@ function Controls({
           )
         }
       >
-        Allow Once
+        Allow once
       </button>
       <MessageDeliveryNote
         state={state}
@@ -205,7 +207,7 @@ test.each(['host', 'direct', 'relay'] as const)(
       </ConversationConnectionProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Allow Once' }));
+    await user.click(screen.getByRole('button', { name: 'Allow once' }));
     await user.click(screen.getByRole('button', { name: 'Check' }));
     await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(calls).toEqual([
@@ -232,6 +234,61 @@ test.each(['host', 'direct', 'relay'] as const)(
     ]);
   },
 );
+
+test('slow Stop requests share one notice until both are acknowledged', async () => {
+  const connection = conversationConnection('host');
+  setClientCredentialResolver(() => ({
+    origin: connection.requestScope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: {
+      ...connection.requestScope,
+      isCurrent: connection.isCurrent,
+    },
+  }));
+  function pendingResponse() {
+    let respond!: (response: Response) => void;
+    const promise = new Promise<Response>((resolve) => {
+      respond = resolve;
+    });
+    return { promise, respond };
+  }
+  const first = pendingResponse();
+  const second = pendingResponse();
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise),
+  );
+  const transport = createConversationTransport(connection);
+  vi.useFakeTimers();
+  try {
+    const stopFirst = transport.stop({ threadId: 'first' });
+    const stopSecond = transport.stop({ threadId: 'second' });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(toastStore.getSnapshot()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(toastStore.getSnapshot()).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('2 actions'),
+      }),
+    ]);
+    first.respond(Response.json({ success: true, data: {} }));
+    await stopFirst;
+    expect(toastStore.getSnapshot()).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('an action'),
+      }),
+    ]);
+    second.respond(Response.json({ success: true, data: {} }));
+    await stopSecond;
+    expect(toastStore.getSnapshot()).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+    toastStore.clear();
+  }
+});
 
 test('a verified relay refusal has Station-aware copy; unverified failure stays uncertain', async () => {
   const connection = conversationConnection('relay');

@@ -102,10 +102,12 @@ each change amends its record in the same pull request:
   where its detected kind "integrations" is shown to people, the word becomes
   tool servers (slice 5.7).
 - [Telemetry tiers](telemetry-tiers.md), "Usage sharing presentation": the
-  first-run dialog becomes a dismissible card that keeps the shown-notice and
-  explicit-action rules (slice 1.8). The
+  first-run dialog becomes a dismissible card that keeps the explicit-action
+  rule. Only Save choice records the notice; closing the card records nothing,
+  because a dismissal is not consent (slice 1.8). The
   [privacy policy working copy](../privacy-policy.md) and the public privacy
-  page it maps to are reviewed in the same slice.
+  page it maps to are reviewed in the same slice; both remain accurate.
+  Amended while building: the old dialog recorded the notice when closed.
 - [Settings architecture](../design/settings-architecture.md) section 4.1:
   one save behaviour across Settings and project settings replaces batched
   Save and Discard (slices 5.17 and 3.10).

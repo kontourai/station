@@ -45,13 +45,13 @@ A project becomes one page with Overview, Chats, Tasks and Files tabs, creating 
 
 ### `projects-01` New project
 
-On a phone: A bottom sheet. The three source choices stack until one is picked, then compact to icon tiles. Targets are 44px.
+On a phone: A bottom sheet. The three source choices stack until one is picked, then compact to icon tiles. Targets are 44px. The foot hint takes its own line above Cancel and Create project. Amended while building: beside the buttons it wrapped to four lines at phone width.
 
 1. **One name field with the icon badge beside it. The separate icon sub-form is gone.** Today an optional emoji opens a whole panel. _(layout; slice 3.1)_
-2. **"Where does the work live?" offers three equal choices: Start empty, A folder, Clone from Git.** Today's Blank vs "From a repository" then split again into Git vs folder. The folder case is the common one and sat two levels deep. _(layout; slice 3.1)_
+2. **"Where does the work live?" offers three equal choices: Start empty, A folder, Clone from Git.** Today's Blank vs "From a repository" then split again into Git vs folder. The folder case is the common one and sat two levels deep. A client of a remote Station offers Start empty and Clone from Git only, as today; with neither a folder nor clone authority the question is not asked. Amended while building: choosing a folder needs a local Station, and remote folder picking is not specified. _(layout; slice 3.1)_
 3. **No Starter layout and no Browse all. Every project opens with Chats and Tasks.** Users met "layout" before they had a project. Backend check: built-in views can exist without a per-project apply. _(layout, backend check first; slice 3.1)_
 4. **"More options" holds the description and Runs on.** It already holds them. "Default environment" is renamed to the Home page's "Runs on". _(copy; slice 3.1)_
-5. **Create is always labelled "Create project". The foot hint says what opens.** Today the button renders empty while pending. _(copy; slice 3.1)_
+5. **Create is always labelled "Create project". The foot hint says what opens.** Today the button renders empty while pending. Until slice 3.3 adds the Chats and Tasks tabs, the hint reads "Opens the project's Overview", and slice 3.3 restores "Opens ready to chat, with a Tasks board". Amended while building: a project made in slice 3.1 opens its Overview and has no Chats view or Tasks board until slice 3.3. _(copy; slice 3.1)_
 
 ### `projects-02` New project from a folder
 
@@ -59,17 +59,19 @@ On a phone: The source tiles collapse to three icon buttons. Autocomplete is nar
 
 1. **The folder field is the only new input. Autocomplete is kept, with a "Git" tag instead of MATCH or FOLDER.** Autocomplete works well today. _(layout; slice 3.1)_
 2. **"Browse…" keeps the folder browser.** The folder browser works well today. _(layout; slice 3.1)_
-3. **A detection line reads "Git repository · branch main · 3 uncommitted changes".** It replaces the git-aware "Recommended starter" with a fact the user cares about. The change count is a new git status count from the server and needs a backend check. _(server work, backend check first; slice 3.1)_
+3. **A detection line reads "Git repository · branch main · 3 uncommitted changes".** It replaces the git-aware "Recommended starter" with a fact the user cares about. The change count is a new git status count from the server and needs a backend check. A folder that is not a Git repository reads "Not a Git repository" (with "· has Git repositories inside" when it holds some), and a path that does not exist reads "That folder doesn't exist on <Station>" under the field. Amended while building: the design specified only the Git line, and the server already answers the other cases. _(server work, backend check first; slice 3.1)_
 4. **The name is filled from the folder ("Taken from the folder name until you edit it").** Today's hint "Follows the working directory" shows even on the Blank path, where it means nothing. _(copy; slice 3.1)_
 5. **The foot says "Station works in this folder. Nothing is moved or copied."** It answers the first worry about pointing an app at your code. _(copy; slice 3.1)_
 
+More options for a folder holds the description and Runs on, as in `projects-01`; "How chats use the folder" is set in Project settings › Workspace (`projects-14`). Amended while building: render 02's summary named a setting New Project does not offer.
+
 ### `projects-03` New project, clone failed
 
-On a phone: The same sheet, with the error block below the URL. It is the longest sheet.
+On a phone: The same sheet, with the source choices compacted to icon tiles and the error block below the URL. It is the longest sheet. Amended while building: render 03-mobile shows the choices stacked, which contradicts `projects-01`; the record wins.
 
 1. **"Clone from: GitHub · GitLab · URL" chips.** Replaces "Choose a repository source" and "Provider". It frees "provider" for model providers. _(copy; slice 3.1)_
 2. **A malformed URL is caught before any request ("That doesn't look like a Git URL"; no screen is specified).** Nothing checks the URL today. This is UI only. _(new screen state; slice 3.1)_
-3. **A failure stays on the form, attached to the URL, with a plain reason, "Use a folder instead" and "Details".** The operation id lives under Details. Today the form is replaced by "Operation: <uuid>" and polls a 404, and Retry is hidden in a menu. Mapping the 400 error to a plain reason needs a backend check. _(new screen state, backend check first; slice 3.1)_
+3. **A failure stays on the form, attached to the URL, with a plain reason, "Use a folder instead" and "Details".** The operation id lives under Details. Today the form is replaced by "Operation: <uuid>" and polls a 404, and Retry is hidden in a menu. Mapping the 400 error to a plain reason needs a backend check. Amended while building: the clone record does not say why it failed, so the form does not guess. A refusal shows the server's own sentence; a failed clone reads "Station couldn't clone this repository." with the record under Details. _(new screen state, backend check first; slice 3.1)_
 4. **The footer says "Nothing was created" and the primary button is "Try again".** Today you cannot tell whether a project exists. _(copy; slice 3.1)_
 
 ### `projects-04` New project, creating
@@ -153,7 +155,7 @@ On a phone: The status button goes full width (44px), with Share and ⋯ beside 
 
 1. **One status button ("● In progress ▾") offers only allowed transitions. The line under the title adds the agent state ("Waiting on you") separately.** Task status and agent state never contradict each other. _(layout; slice 3.8)_
 2. **A disabled Share always explains itself, with a fix link.** The text reads "Sharing needs people added to this Station first. Station › People". Today the only text is a generic tooltip, "Task sharing is unavailable here". Specific reasons are new copy and need the server's refusal causes mapped. _(copy, backend check first; slice 3.8)_
-3. **The pending approval comes first, with Allow once, Always allow here and Deny.** The thing waiting on you is the first thing you should see on the task. _(layout; slice 3.8)_
+3. **The pending approval comes first, with Deny, Allow once and the "Allow for this session" menu, as in `chat-14`.** The thing waiting on you is the first thing you should see on the task. _(layout; slice 3.8)_
 4. **Goal and Done when come from the Plan. The editable checklist is kept, and "Edit plan" goes to Plan.** _(layout; slice 3.8)_
 5. **Activity replaces the empty slots "Blockers: None recorded" and "Ready to review: Nothing kept yet".** Today the task page gives its space to slots that are usually empty. _(layout; slice 3.8)_
 6. **Tabs are Overview, Chat, Plan and Details. "Work chats" folds into a "Linked chats" card. "Conversation" is renamed "Chat".** Chat is the glossary word. Today's Work chats tab is an empty select. _(layout, copy; slice 3.8)_
@@ -270,5 +272,6 @@ On a phone: This screen is phone only.
 - The Review layout is removed for v1 because it renders broken.
 - "You can close this window, Station keeps going" was removed from the creating screen because creation is driven by the browser today. Keeping it going after the window closes is listed as new work.
 - The phone and emulator pane is hidden for v1. "Device" now means something that signs in to Station, and the pane needs hardware most first users will not have.
+- Considered: keeping "Find existing checkouts" in New Project's clone path. Chosen: leaving it in Project settings, because it adds a manual decision to the 3-decision clone path and A folder already reaches a checkout on disk. Slice 3.2 decides whether recovery offers reuse for an interrupted clone. Amended while building: the old form offered it and the agreed design did not mention it.
 - The Boards screens were removed. Today's boards are one built-in kind of app, made with chat.
 - Project settings › Views has its own screen in this record.

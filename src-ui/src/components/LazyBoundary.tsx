@@ -33,23 +33,34 @@ const sharedLazy = new WeakMap<AnyLoad, AnyLazy>();
  * React gets the tracing promise, even when a loader reuses its own native
  * promise. Passing the loader promise through can hang a later lazy mount.
  */
-function traced(load: AnyLoad): AnyLazy {
+function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
   return lazy(() =>
-    load().then((module) => {
-      // A production build minifies `load.name`; it names the loader only
-      // in development.
-      markTranscriptPhase('lazy-chunk-resolved', {
-        loader: load.name || 'anonymous',
-      });
-      return module;
-    }),
+    load().then(
+      (module) => {
+        // A production build minifies `load.name`; it names the loader only
+        // in development.
+        markTranscriptPhase('lazy-chunk-resolved', {
+          loader: load.name || 'anonymous',
+        });
+        return module;
+      },
+      (error: unknown) => {
+        onReject?.();
+        throw error;
+      },
+    ),
   );
+}
+
+function createSharedLazy(load: AnyLoad): AnyLazy {
+  const component = traced(load, () => forgetLazy(load, component));
+  return component;
 }
 
 function lazyFor(load: AnyLoad): AnyLazy {
   let component = sharedLazy.get(load);
   if (!component) {
-    component = traced(load);
+    component = createSharedLazy(load);
     sharedLazy.set(load, component);
   }
   return component;

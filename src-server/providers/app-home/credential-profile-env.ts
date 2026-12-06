@@ -40,6 +40,12 @@ import {
   type ResolvedAppHome,
 } from './app-home-profiles.js';
 import {
+  assertCredentialExpectation,
+  type CredentialExpectation,
+  type CredentialSelection,
+  CredentialSelectionChangedError,
+} from './credential-expectation.js';
+import {
   credentialProfileStorageId,
   ensureCredentialProfileAppHome,
   locateCredentialProfileAppHome,
@@ -135,16 +141,13 @@ const APP_HOME_ENV_FOR: Record<
 };
 
 /**
- * Builds an adapter's `getAppHomeEnv`. Resolution order: an explicit
- * per-call ref, then the connection's active profile, then the legacy
- * `useAppHome` opt-in, else `undefined` (global engine config). Any failure
- * once a profile is selected throws {@link CredentialProfileEnvUnavailableError};
- * failures before selection or on the legacy opt-in degrade to global with a
- * warning, as before.
+ * Resolves an explicit profile or follows the active profile when omitted.
+ * Null selects the default account, including its legacy app-home opt-in.
+ * An explicit default lookup or a selected profile fails closed on error.
  */
 export function createCredentialProfileAppHomeEnvResolver(
   options: CredentialProfileAppHomeEnvOptions,
-): (credentialProfileRef?: string) => Promise<ResolvedAppHome | undefined> {
+): AppHomeEnvResolver {
   const homeOptions = options.homeDir ? { homeDir: options.homeDir } : {};
   return appHomeEnvResolver(options, {
     profileHome: (profileRef) =>
@@ -164,7 +167,7 @@ export function createCredentialProfileAppHomeEnvResolver(
  */
 export function createCredentialProfileAppHomeEnvPeek(
   options: CredentialProfileAppHomeEnvOptions,
-): (credentialProfileRef?: string) => Promise<ResolvedAppHome | undefined> {
+): AppHomeEnvResolver {
   const homeOptions = options.homeDir ? { homeDir: options.homeDir } : {};
   return appHomeEnvResolver(options, {
     profileHome: (profileRef) =>
@@ -310,6 +313,17 @@ export async function credentialProfileEnvForHome(
   throw new CredentialProfileEnvUnavailableError();
 }
 
+/**
+ * What an adapter calls at session start. `expected` is the precondition the
+ * start carries (`ProviderSessionStartInput.expectedCredential`): it is judged
+ * against the settings snapshot the environment is built from, and refuses
+ * with `execution_credential_changed` instead of launching on another account.
+ */
+export type AppHomeEnvResolver = (
+  credentialProfileRef?: string | null,
+  expected?: CredentialExpectation,
+) => Promise<ResolvedAppHome | undefined>;
+
 export interface CredentialProfileAppHomeEnvOptions {
   engine: CredentialProfileAppHomeEngine;
   loadConnectionSettings: () => Promise<
@@ -318,6 +332,17 @@ export interface CredentialProfileAppHomeEnvOptions {
   >;
   warn?: (message: string) => void;
   homeDir?: string;
+  /**
+   * The selection these settings give a start that names no account (the
+   * active saved account, else the default account and its namespace). Needed
+   * to judge an expectation; without it a start that carries one is refused
+   * rather than left unchecked.
+   */
+  selectCredential?: (
+    settings:
+      | { credentialRecovery?: unknown; config?: Record<string, unknown> }
+      | undefined,
+  ) => CredentialSelection;
 }
 
 function appHomeEnvResolver(
@@ -326,16 +351,25 @@ function appHomeEnvResolver(
     profileHome: (profileRef: string) => Promise<{ dir: string }>;
     legacyHome: () => Promise<{ dir: string }>;
   },
-): (credentialProfileRef?: string) => Promise<ResolvedAppHome | undefined> {
+): AppHomeEnvResolver {
   const homeEnvFor = APP_HOME_ENV_FOR[options.engine];
-  return async (credentialProfileRef) => {
+  return async (credentialProfileRef, expected) => {
     let selectedProfileRef = credentialProfileRef;
     try {
       const settings = await options.loadConnectionSettings();
+      // Judged on this very snapshot: the environment below is built from it,
+      // so nothing can change between the check and the selection.
+      if (expected)
+        assertCredentialExpectation(
+          expected,
+          options.selectCredential?.(settings),
+          credentialProfileRef,
+        );
       const profileRef =
-        credentialProfileRef ??
-        normalizeCredentialProfileRegistry(settings?.credentialRecovery)
-          .activeProfileRef;
+        credentialProfileRef === undefined
+          ? normalizeCredentialProfileRegistry(settings?.credentialRecovery)
+              .activeProfileRef
+          : credentialProfileRef;
       selectedProfileRef = profileRef;
       if (profileRef) {
         // Validate the overlay before creating the profile home so a
@@ -353,6 +387,9 @@ function appHomeEnvResolver(
       const { dir } = await homes.legacyHome();
       return { env: homeEnvFor(dir), profileRef: null };
     } catch (error) {
+      if (error instanceof CredentialSelectionChangedError) throw error;
+      if (credentialProfileRef === null)
+        throw new CredentialProfileEnvUnavailableError();
       if (selectedProfileRef) {
         // Server-side diagnostic: the storage id hash, never the raw ref, and
         // offending variable names, never values.
@@ -379,10 +416,77 @@ function appHomeEnvResolver(
           ? error
           : new CredentialProfileEnvUnavailableError();
       }
+      // A start that was shown an account is never left on the global one
+      // because the selection could not be prepared.
+      if (expected) throw new CredentialSelectionChangedError('unreadable');
       options.warn?.(
         `App home profile: failed to resolve the ${options.engine} app-home env; continuing with the global engine config: ${errorMessage(error)}`,
       );
       return undefined;
     }
   };
+}
+
+/**
+ * The same judgment for a read of the settings that is not the app-home
+ * resolver's own: the connection launch environment is built from a second
+ * read, so it checks the expectation against the snapshot it is about to use,
+ * with the same selection and refusal.
+ */
+export function assertSettingsCredentialExpectation(
+  options: Pick<CredentialProfileAppHomeEnvOptions, 'selectCredential'>,
+  settings:
+    | { credentialRecovery?: unknown; config?: Record<string, unknown> }
+    | undefined,
+  credentialProfileRef: string | undefined,
+  expected: CredentialExpectation,
+): void {
+  assertCredentialExpectation(
+    expected,
+    options.selectCredential?.(settings),
+    credentialProfileRef,
+  );
+}
+
+/** What an adapter hands the connection launch so it can refuse a changed selection. */
+export interface ConnectionLaunchGuard {
+  credentialProfileRef?: string;
+  expectedCredential: CredentialExpectation;
+}
+
+/**
+ * An adapter's app-home environment for a fresh session start: the resolver's
+ * answer, with the one failure rule the Claude, Codex and Muse adapters share.
+ *
+ * A start that was shown an account (`expected`) and has nothing to check it
+ * against is refused, and one the resolver refuses stays that refusal. Once a
+ * profile is selected (named here, or the connection's active one, which the
+ * resolver itself refuses on) a failure refuses the start, because running on
+ * the global account would bill an account nobody selected. A failure with no
+ * profile named degrades to the global config through `degrade`, which is
+ * where an adapter says so in its own words. An ordinary start calls the
+ * resolver exactly as it always has.
+ */
+export async function resolveAppHomeEnvForStart(
+  getAppHomeEnv: AppHomeEnvResolver | undefined,
+  credentialProfileRef: string | null | undefined,
+  expected: CredentialExpectation | undefined,
+  degrade: (error: unknown) => void,
+): Promise<ResolvedAppHome | undefined> {
+  if (expected && !getAppHomeEnv)
+    throw new CredentialSelectionChangedError('unreadable');
+  try {
+    return await (expected
+      ? getAppHomeEnv?.(credentialProfileRef, expected)
+      : getAppHomeEnv?.(credentialProfileRef));
+  } catch (error) {
+    if (error instanceof CredentialSelectionChangedError) throw error;
+    if (
+      credentialProfileRef ||
+      error instanceof CredentialProfileEnvironmentError
+    )
+      throw new CredentialProfileEnvironmentError();
+    degrade(error);
+    return undefined;
+  }
 }

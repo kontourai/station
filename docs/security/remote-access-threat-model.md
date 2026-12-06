@@ -26,12 +26,31 @@ filesystem access. See [connected accounts](../guides/connections.md#connect-an-
 ## Nearby discovery and interrupted exchange
 
 Opt-in DNS-SD publication exposes a service name, actual bound API port and
-private IPv4 address with TXT `v=1`, `transport=http`. Its local-operator setting
-does not widen the listener or firewall. DNS-SD names and address records are
+private IPv4 address with TXT `v=1`, `transport=http`, plus an optional canonical
+HTTPS DNS `appOrigin` under the default-off dynamic publication preview.
+Its local-operator setting does not widen the listener or firewall.
+DNS-SD names, address records and HTTPS app-origin hints are
 untrusted hints; a malicious LAN advertiser can supply a plausible name.
-Selection enters exact-origin HTTP consent and host approval before access or a
-saved connection. Browsers do not scan subnets. Native iOS and Android 14+ use the
+Selection enters host approval and identity verification before access or a
+saved connection, with exact-origin unencrypted consent for HTTP. Browsers do
+not scan subnets. Native iOS and Android 14+ use the
 system service browser, with bounded foreground scans and cancellation.
+Windows uses the native DNS-SD provider only after the selected, already-authorized
+Station admits preparation and browsing under the separate, default-off
+`desktop-nearby` Feature Preview. Admission checks that controller's exact origin;
+an advertisement never supplies credential authority. Disabling or unavailable
+admission starts no scan, while QR and address entry remain available. The
+foreground browse and shutdown are bounded; unconfirmed shutdown blocks another
+scan until restart. This does not discover multicast peers across a tailnet or
+change the existing explicit pairing and selected-controller boundaries.
+
+For temporary [native alternate-route admission](../design/station-routes.md#native-host-authorized-alternate-origins),
+the authenticated canonical anchor's owned HTTPS app-origin advertisement is
+authority, not Nearby TXT. A matching fresh public proof is relayable and is
+not standalone authentication. Candidates receive no saved bearer before
+admission; admitted origins remain scoped to the active binding epoch, profile
+revision and ten-minute memory lifetime. The anchor must use HTTPS or numeric
+loopback HTTP; a development exception for remote HTTP must not mint alternates.
 
 Secret-bearing QR invitations retain the strict HTTPS/loopback decoder contract;
 the host UI requires reachable HTTPS/nonloopback for phone invitations. Its
@@ -94,19 +113,28 @@ repository-owned private-tailnet deployment described in the
 [deployment guide](../guides/deployment.md) private, and do not expose it to an
 untrusted network.
 
-Consent decisions are served by a separate listener on its own origin. By
-default review URLs are `http://<request host>:<consent port>`. If
-`STATION_TRUSTED_CONSENT_ORIGIN` names an exact HTTPS origin (for example a
-second Tailscale Serve mapping to the consent port), Station issues review URLs
-at that origin and accepts a decision from it when the request `Host` is that
+Consent decisions are served by a separate listener on its own origin. The
+`dynamic-route-publications` preview is off by default; while off, legacy
+`STATION_TRUSTED_CONSENT_ORIGIN` or port-pinned HTTP behavior remains. When
+enabled, requests resolve the current approval publication: a persisted operator
+HTTPS origin, the legacy environment fallback when no persisted value exists,
+or discovery of a distinct existing Serve approval mapping. An empty persisted
+value selects discovery. Changes take effect without restart; this never
+provisions Serve from the browser. Station issues review URLs at the selected
+HTTPS origin and accepts a decision from it when the request `Host` is that
 name and the `Origin` header equals it exactly, in addition to the existing
 nonce, Fetch Metadata and session checks. The port-pinned
-`http://<host>:<consent port>` path still works alongside it. The HTTPS name
+`http://<host>:<consent port>` path remains a legacy path with the preview off,
+not a fallback when an enabled approval publication is unavailable. The HTTPS name
 must be the same hostname as the app's, because the host-only consent cookie is
 not sent across hostnames and a mismatch fails closed as `unauthenticated`. The setting adds no authority: a different
-HTTPS origin is refused, the origin is not an `ALLOWED_ORIGINS` entry, and a
-malformed value (http, path, userinfo, wildcard, IP literal, port 0, trailing-dot host) stops
-startup. Follow-up, out of scope here: the consent cookie is not `Secure`;
+HTTPS origin is refused and the origin is not an `ALLOWED_ORIGINS` entry.
+Malformed legacy environment configuration still fails startup; malformed
+persisted-origin changes are rejected by the configuration mutation API rather
+than requiring a restart. With the preview enabled, existing review transactions
+stay pinned to their selected origin and cannot move to a new publication;
+unavailable or mismatched publication refuses review. Follow-up, out of scope
+here: the consent cookie is not `Secure`;
 marking it so would break the plain-http consent path. See
 the [deployment guide](../guides/deployment.md#reaching-the-consent-origin-over-https).
 
@@ -118,9 +146,13 @@ review and decision, and a holder of the exact transaction cookie can decide
 that transaction. Browser Origin and Fetch Metadata do not authenticate raw
 HTTP callers. The S4 passkey ceremony below is a stronger, separate authority.
 
-Operator passkey enrollment (#3257, slice S2b) runs on this origin and only when
-`STATION_TRUSTED_CONSENT_ORIGIN` is set; without it enrollment is unavailable
-(an IP-only Station has no remote operator sign-in). A paired browser opens an
+Operator passkey enrollment (#3257, slice S2b) requires the currently selected
+HTTPS approval origin on a DNS name. With the preview enabled this comes from
+the live publication; with it off, the legacy environment setting remains the
+source. Without a suitable origin enrollment is unavailable (an IP-only Station
+has no remote operator sign-in). Pending enrollment requests and ceremonies stay
+bound to their original origin and are refused after the selected origin changes,
+not silently moved. A paired browser opens an
 enrollment request and sees a six-digit code; the host operator types that code
 into `station environment operator passkeys approve <code>`, and only then may
 the WebAuthn registration ceremony run. The host listing never prints the code,
@@ -135,7 +167,7 @@ in `operator-passkey-enrollment.test.ts`:
 - Each registration challenge is single-use (taken before verification, so a
   failed attempt burns it), expires within two minutes, and belongs to one
   confirmed request. One confirmation enrolls one passkey.
-- The expected origin and RP ID come from the configured origin, never from the
+- The expected origin and RP ID come from the selected approval origin, never from the
   request. User verification is required, attestation is `none`, and a
   cross-origin (framed) ceremony is refused. Every state-changing route also
   needs the exact `Origin`, `Sec-Fetch-Site: same-origin`, a JSON content type
@@ -1420,11 +1452,59 @@ reports `DEFAULT_GRANT_PAIRING_SCOPE` for it: the frozen four tokens, excluding
 separate check, not a claim that this credential carries every scope.
 
 The engine sign-in exception admits a currently verified operator to the profile
-index, account metadata, and registered-profile login leaves. A paired device
-needs explicit `engine:login`. Account metadata projects references, labels,
+index, account metadata, and the account-login leaves, and the person at the
+host (the launcher's signed-in session) to the account-login and accounts leaves
+only, not the profile-management ones, and the handler admits that person only
+when no saved profile is addressed: a saved profile's sign-in still needs the
+operator or an explicit `engine:login` grant. One predicate decides this for the
+login routes and for the accounts read's `allowed.signIn`, so the read cannot
+advertise what a route refuses. A paired device needs explicit
+`engine:login`; agents and read-only devices are refused. Account metadata projects references, labels,
 authentication state and observed login support; it excludes paths, commands,
 environment, policy and diagnostics. Current authority is checked before private
-work and publication. No new login route admits a default/global account target.
+work and publication. The account-login leaves also serve an engine's default account (Claude Code and
+Codex, never Muse). What a default login runs and where it writes are not
+steerable by a connection edit: the program is the one Station resolves for the
+engine, its environment is Station's own scrubbed one (Station's boot secrets
+are removed after every overlay) plus the credential namespace Station derives,
+and a connection that keeps a config home of its own, or moves the credential store
+with `CLAUDE_SECURESTORAGE_CONFIG_DIR`, or whose launch authenticates with a Connect
+through proxy key or an explicit credential instead of the engine's CLI login, is refused. A login is
+identified by its engine and canonical credential namespace, and by an attempt
+id the sheet makes, so a cancel is effective before the start has registered
+anything and never reaches another engine or attempt. The attempt is pinned, when
+it starts, to its connection, account, engine and namespace: its status, code and
+cancel use that pin and not the connection's current configuration, and editing the
+namespace settings while it is live is refused. The default account's status check
+runs from the same resolver, never the connection's saved overlay. Which namespace
+a login lands in is chosen by saved connection settings (`useAppHome`, `configHome`,
+and the same selector saved as a variable in the env map), so an edit that changes
+any of them needs sign-in authority (`engine:login` or what the login routes accept
+for the default account; otherwise 403) and is refused (409) while a login for that
+connection is running or still starting. The Connections screen offers the switch
+only to the operator or a device that may manage access, so nothing the screen
+offers is lost; the pin keeps a login that was already started on its namespace.
+Every default-account start, code and cancel names its attempt, a cancellation id
+is remembered only after the caller and target are validated (and scoped to the
+namespace the caller was authorized for), and every manager lookup by id is
+constrained to the pinned namespace and connection. A default-account start also
+names the namespace the person was shown and is refused if it is not the current
+one. The namespace-affecting writes (PUT, and POST naming an existing
+registration) and the sign-in start share one per-connection critical section, so
+a write admitted first cannot commit during the start's capability probe. What a
+held message may run on is enforced where the engine's credential selection is
+made: the first send carries `expectedCredential` and the runtime refuses it, with
+`execution_credential_changed`, when its own selection (the Agent's pin, the
+connection's active saved account, the default account's namespace) differs or
+cannot be read. The check is made again, from the same settings snapshot, where the
+adapter builds the spawn environment (the app-home and the connection launch
+reads), so no change between the early check and the launch can run a held message
+on another account. A replay of the held message from the device's outbox states
+the same account again. The same settings snapshot also says what will authenticate
+the launch: a held first send is refused if the connection was switched to a proxy
+key or an explicit credential after the sign-in was shown, since the account that
+received the sign-in would not be the one the message runs on. Claude's login runs as an
+owned process tree whose stop must be confirmed before a retry is accepted.
 Codex and Muse device codes and Claude browser codes stay within the engine-owned login;
 raw CLI output is private. Saved Claude profiles override both the config root
 and secure-store root so an ambient Keychain namespace cannot select another
@@ -1459,6 +1539,24 @@ binding, from its engine host-auth vault, for a process it launched from a
 built-in descriptor with that binding's delegation arguments; every other
 credential callback is still refused (ADR 0013, narrowed by the
 [engine credential provider decision](../decisions/engine-credential-provider.md)).
+
+An engine installer (the built-in recipes, Claude Code and Codex) is a
+reviewed command run on the host as the account Station runs as. Only the
+Station operator can start, watch or stop one, from the host's own browser or
+from one of the operator's own paired devices; an agent, an internal caller, an
+automation or another device is refused with `operator_only`. Station checks
+the credential each request carries, not who is at the keyboard, so a program
+that holds the operator's credential can do the same. The terminal it runs in
+lives under the reserved `.engine-install` scope, where `operate` is denied at
+the session service, so a client can read what the installer prints but not
+type into it. Stop checks the caller again inside the terminal service's own queue, just before the process is stopped, and the read reports `allowed` and `canStop` only for the pairing tier the start and stop routes require. Every installer starts with a replacement
+environment (an allow-list per operating system, an empty npm user and global
+config, the public registry and only the person's npm `prefix` carried over),
+so Station's keys and the tokens in the operator's shell never reach them. The
+installers still run with that account's access to its own files, and their
+downloads are the vendor's: Station shows the exact command and checks nothing
+about what the vendor serves. Only one npm install runs at a time, for the whole
+attempt. A managed machine's engine policy decides which installers may run.
 
 Remote task engines ([the decision](../decisions/remote-task-engines.md)) are a
 different trust boundary: the work runs on the vendor's machines, so prompts
@@ -2405,8 +2503,12 @@ machine", and the difference is the residue, stated without softening:
   secret and operator credential files. API redaction defends paired
   principals **without** terminal/agent authority (a phone using Developer →
   Logs or a scoped grant that cannot spawn a shell). Agent `read_logs` calls
-  are denied unless an operator grants their verified bound session; the grant
-  is not available to caller-less or weaker-assurance channels.
+  require a verified bound session and operator authorization. The operator
+  can grant access through the existing API. When the personal Station preview
+  is on, the owner can approve one query or grant subsequent reads in the same
+  session from the active chat. Chat-approved reads always use redacted output.
+  Station clears the in-memory grant when the session ends or resets.
+  Caller-less and weaker-assurance channels cannot use either path.
   Scrubbing the token from PTY/engine env closes the cheaper path that used
   to turn `printenv` into an ephemeral `home-possession` principal.
 

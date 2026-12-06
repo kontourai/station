@@ -1,0 +1,17 @@
+{
+  "revision": "d5ba27b257838daa261256b7e3d0abe5d4018154",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Only the list row's accessibility wiring changed: the badge and subtitle are aria-hidden so the row's accessible name is its name alone, and aria-describedby still exposes them as the description. Nothing visible changed. Searched the citing pages: their row claims (one readiness badge beside the name, subtitles that wrap, dated captures) describe what is drawn, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Only the list row's accessibility wiring changed: the badge and subtitle are aria-hidden so the row's accessible name is its name alone, and aria-describedby still exposes them as the description. Nothing visible changed. Searched the citing pages: their row claims (one readiness badge beside the name, subtitles that wrap, dated captures) describe what is drawn, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the list row's accessibility wiring changed: the badge and subtitle are aria-hidden so the row's accessible name is its name alone, and aria-describedby still exposes them as the description. Nothing visible changed. Searched the citing pages: their row claims (one readiness badge beside the name, subtitles that wrap, dated captures) describe what is drawn, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Only the list row's accessibility wiring changed: the badge and subtitle are aria-hidden so the row's accessible name is its name alone, and aria-describedby still exposes them as the description. Nothing visible changed. Searched the citing pages: their row claims (one readiness badge beside the name, subtitles that wrap, dated captures) describe what is drawn, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the list row's accessibility wiring changed: the badge and subtitle are aria-hidden so the row's accessible name is its name alone, and aria-describedby still exposes them as the description. Nothing visible changed. Searched the citing pages: their row claims (one readiness badge beside the name, subtitles that wrap, dated captures) describe what is drawn, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the list row's accessibility wiring changed: the badge and subtitle are aria-hidden so the row's accessible name is its name alone, and aria-describedby still exposes them as the description. Nothing visible changed. Searched the citing pages: their row claims (one readiness badge beside the name, subtitles that wrap, dated captures) describe what is drawn, which is unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]}
+  ]
+}

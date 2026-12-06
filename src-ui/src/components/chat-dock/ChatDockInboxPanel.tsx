@@ -19,7 +19,7 @@ import {
   InboxGroupList,
   type InboxGroupListProps,
 } from './ChatDockInboxRows';
-import { InboxScopeFilter } from './InboxScopeFilter';
+import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
   type InboxPanelControllerOptions,
   useInboxPanelController,
@@ -33,6 +33,7 @@ export interface ChatDockInboxPanelProps {
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
+  taskQuestionsEnabled?: boolean;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
@@ -98,6 +99,7 @@ function ChatDockInboxPanelImpl({
   onOpenSession,
   agentsLoaded,
   authority,
+  taskQuestionsEnabled,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -135,6 +137,7 @@ function ChatDockInboxPanelImpl({
     items,
     open: !exiting,
     authority,
+    taskQuestionsEnabled,
     panelRef,
     openChatSessionIds,
     workFacts,
@@ -147,7 +150,7 @@ function ChatDockInboxPanelImpl({
     onCloseChat,
     onAcknowledgeConversation,
   });
-  const { now, scope, groups, openChatIds, query, setQuery } = controller;
+  const { now, scope, groups, query, setQuery } = controller;
 
   const toggleSection = (id: CollapsibleInboxSectionId) => {
     setDeviceSetting('inboxSections', {
@@ -163,25 +166,32 @@ function ChatDockInboxPanelImpl({
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
-      aria-label="Inbox chats"
+      aria-label="Chats"
       tabIndex={-1}
     >
       <div className="filter-toolbar chat-dock-inbox__toolbar">
         <Input
           type="search"
-          aria-label="Search inbox"
-          placeholder="Search inbox"
+          aria-label="Search chats"
+          placeholder="Search chats"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <InboxScopeFilter scope={scope} inline />
         {onNewChat && <NewChatAction iconOnly onClick={onNewChat} />}
+        {scope.showPullRequestFilter && (
+          <InboxPullRequestFilter
+            className="chat-dock-inbox__pr-filter"
+            value={scope.pullRequestFilter}
+            onChange={scope.setPullRequestFilter}
+          />
+        )}
       </div>
       <div className="chat-dock-inbox__scroll">
         {sync && (sync.failed || sync.refresh?.recovering) && (
           <ErrorState
             variant="compact"
-            title="Couldn’t refresh the inbox."
+            title="Couldn’t refresh the chats."
             description={
               hasAnyItems ? 'Showing the last known list.' : undefined
             }
@@ -227,7 +237,6 @@ function ChatDockInboxPanelImpl({
             groups={groups}
             idPrefix="chat-dock-inbox"
             activeChatSessionId={activeChatSessionId}
-            openChatIds={openChatIds}
             now={now}
             agents={agents}
             gitLocationByThreadId={gitLocationByThreadId}
@@ -261,7 +270,7 @@ function ChatDockInboxPanelImpl({
       </div>
       {sync && (
         <ListRefreshStatus
-          activity="Refreshing inbox…"
+          activity="Refreshing chats…"
           phase={sync.refresh?.phase}
           updating={sync.updating && (hasAnyItems || !sync.pending)}
         />

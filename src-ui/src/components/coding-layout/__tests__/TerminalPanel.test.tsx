@@ -97,9 +97,10 @@ vi.mock('../terminalSessionStore', () => ({
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost', connectionId: 'direct-1' }),
 }));
+const phone = vi.hoisted(() => ({ on: false }));
 vi.mock('../../../hooks/useIsMobile', async (original) => ({
   ...(await original<typeof import('../../../hooks/useIsMobile')>()),
-  useIsMobile: () => false,
+  useIsMobile: () => phone.on,
 }));
 
 type ViewSessionLike = {
@@ -183,6 +184,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  phone.on = false;
   cleanup();
   activeChatsStore.removeChat('chat-a');
   chatDraftsStore.clear('chat-a');
@@ -619,6 +621,49 @@ test('a watch-only view of an exited shell offers no restart', async () => {
     'The shell has exited.',
   );
   expect(screen.queryByRole('button', { name: 'Restart shell' })).toBeNull();
+});
+
+test('a read-only pane whose page already says how it ended shows no "shell has exited" card', async () => {
+  renderTerminal({ readOnly: true, quietEnd: true });
+  const { session } = await connectTerminal();
+  act(() => session.emit({ status: 'exited' }));
+  expect(screen.queryByText('The shell has exited.')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Restart shell' })).toBeNull();
+});
+
+// A deliberate design decision, approved by the design owner (slice 1.10): the
+// phone key bar (Esc, Tab, arrows, Ctrl-C) does nothing in a pane nobody can
+// type into, so no read-only pane shows it. That includes the Coding pane for a
+// terminal a viewer can watch but not operate, which used to show the bar
+// disabled. Both are pinned here so the change is explicit.
+test.each([
+  [
+    'the installer pane (read-only, quiet end)',
+    { readOnly: true, quietEnd: true },
+  ],
+  ['the watch-only Coding pane (read-only)', { readOnly: true }],
+])('on a phone, %s shows no key bar', async (_name, props) => {
+  phone.on = true;
+  renderTerminal(props);
+  await connectTerminal();
+  expect(latestView().touchKeys).toBe(false);
+});
+
+test('on a phone, a pane that can be typed into still shows the key bar', async () => {
+  phone.on = true;
+  renderTerminal();
+  await connectTerminal();
+  expect(latestView().touchKeys).toBe(true);
+});
+
+test('the watch-only Coding pane keeps its shell-ended strip, which only the installer pane drops', async () => {
+  renderTerminal({ readOnly: true });
+  const { session } = await connectTerminal();
+  act(() => session.emit({ status: 'exited' }));
+  expect(screen.getByRole('alert').textContent).toContain(
+    'The shell has exited.',
+  );
 });
 
 // A watch-only pane dropped its session for reads as well as writes, so Add

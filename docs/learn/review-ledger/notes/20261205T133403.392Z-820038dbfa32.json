@@ -1,0 +1,11 @@
+{
+  "revision": "df1406cba148383d08421b6a431faae9070f1ce9",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Re-checked against tests/e2e-manifest.mjs after fixing a quoting slip in the first-run-live rationale; the rationale wording is unchanged from the prior review and this page's claims are unaffected.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Re-checked against tests/e2e-manifest.mjs after fixing a quoting slip in the first-run-live rationale; the rationale wording is unchanged from the prior review and this page's claims are unaffected.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Re-checked against tests/e2e-manifest.mjs after fixing a quoting slip in the first-run-live rationale; the rationale wording is unchanged from the prior review and this page's claims are unaffected.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]}
+  ]
+}

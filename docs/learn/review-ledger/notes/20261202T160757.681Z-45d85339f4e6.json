@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Compared against EngineProxySettings (Providers wording), EngineAccountOverview and EngineSignInPanel as changed. The page's model connection wording is the saved-connection concept, not a UI string, and is unchanged; no stated claim about the changed words.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/EngineProxySettings.tsx","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

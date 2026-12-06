@@ -13,14 +13,7 @@ import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
  * choose after successful reads, it is plain text. Failed discovery keeps
  * the list reachable so its error and retry action are not hidden.
  */
-export function StartStationControl({
-  environmentId,
-  defaultEnvironment,
-  canChoose,
-  projectSelected = false,
-  disabled,
-  onOpen,
-}: {
+interface StationChoiceInput {
   /** The start's explicit Station choice, if any. */
   environmentId?: string;
   /** The Project's saved default, used when nothing is chosen. */
@@ -29,9 +22,19 @@ export function StartStationControl({
   canChoose: boolean;
   /** A Project is selected, so SSH Stations are not offered. */
   projectSelected?: boolean;
-  disabled?: boolean;
-  onOpen: (trigger: HTMLElement) => void;
-}) {
+}
+
+/**
+ * Whether this start can run somewhere else, and the control's words. One
+ * answer for the control and for a caller that hides the row around it when
+ * nothing else can be chosen.
+ */
+export function useStartStationChoice({
+  environmentId,
+  defaultEnvironment,
+  canChoose,
+  projectSelected = false,
+}: StationChoiceInput) {
   const { stations, nameFor, settled, stationsUnavailable } =
     useExecutionStations({
       projectSelected,
@@ -56,6 +59,22 @@ export function StartStationControl({
       stations.length > 1 ||
       !selected ||
       selectedId !== 'current');
+  return { choosable, label };
+}
+
+export function StartStationControl({
+  disabled,
+  onOpen,
+  hideWhenFixed = false,
+  ...input
+}: StationChoiceInput & {
+  disabled?: boolean;
+  onOpen: (trigger: HTMLElement) => void;
+  /** Render nothing when there is nothing else to choose (first-run Home). */
+  hideWhenFixed?: boolean;
+}) {
+  const { choosable, label } = useStartStationChoice(input);
+  if (!choosable && hideWhenFixed) return null;
   if (!choosable)
     return (
       <span className="choice-trigger start-composer__station start-composer__station--fixed">

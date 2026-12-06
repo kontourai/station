@@ -52,6 +52,19 @@ bounded replay queues are local to this single transport owner. See the
 [isolated R4a receipt](../design/outside-agent-mcp-r4a-evidence.md) for executed
 faults, real-client checks and topology/release limits.
 
+The isolated layout composition can also offer `list_project_layouts`.
+It checks the grant's stable Project identity before taking the Project read
+lock, under the lock before reading layouts, and again before publication.
+The result contains layout IDs, slugs, names, types and tab counts for the
+approved Project.
+
+The isolated search composition also offers `search_conversations`. It
+admits native Sessions by stable Project and recorded owner, and restricts
+transcript ranking to those IDs. The worker verifies its SQLite read
+snapshot before querying message content. File transcripts require a
+separate ownership and artifact-binding check. The result reports incomplete
+coverage for file records, host exclusions and read limits.
+
 The isolated active-work composition also offers `list_active_work`. It
 admits rows by the grant's stable Project ID and recorded owner before
 loading projection events or counts. Every Session in a conversation's
@@ -181,6 +194,17 @@ release exposure or the later Connections UI. The future runnable personal-Stati
 setup belongs to R6; these inert endpoints are not an end-user integration example.
 
 
+In the isolated management composition, the **MCP access** panel in
+**Customize → Tools** reads the operator's pending requests, authorized clients and access history. It can copy the MCP URL. The operator can prepare an approval, denial,
+grant change or revocation and complete it on the consent listener with their
+passkey. Approval selects a single Project or work outside Projects and a
+read-only expiry. A grant change can keep or shorten the displayed expiry.
+The panel reports the passkey decision and refreshes the inventory. It lists
+current grants and up to 50 ended grants by approval date. In a paired browser, the
+panel offers operator sign-in when the listener is configured. The native app
+directs the operator to a paired browser. The release guard returns 404 before
+this panel can load inventory.
+
 The negative outside-token audience middleware is live in release builds even
 while `/mcp` itself remains compiled off. It matches only complete 47-character
 outside artifacts (`oat_`/`ort_`/`oac_` plus 43 base64url characters), avoiding
@@ -190,8 +214,10 @@ identifiers, not tokens, so the middleware does not match them. Their prefix
 keeps the host CLI from reading an ID that starts with `--` as a flag. Present invalid
 bearers on the isolated router receive `error="invalid_token"` in the 401
 challenge; anonymous requests retain the resource-metadata challenge without
-that error. Session termination returns HTTP 404 / JSON-RPC `-32001` for a pending
-JSON response, or closes an already-open SSE response, and releases call capacity.
+that error. Session termination before a POST response returns HTTP 404 /
+JSON-RPC `-32001` and releases call capacity. Once the router has returned
+a response, Station closes a revoked stream without sending more data. A held database write lock
+at ingress returns HTTP 503 without waiting to charge the request budget.
 Open GET channels share the session's 30-minute cap since the last HTTP request;
 stream activity does not extend it. Reconnect before that cap. R6 must mount the
 authenticating router in the same change that removes the compiled guard.

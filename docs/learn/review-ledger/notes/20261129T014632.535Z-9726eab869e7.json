@@ -1,0 +1,11 @@
+{
+  "revision": "20fe65b329aecc2fbf4451f1335856adcc050411",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Slice 1.7: the only change it cites since the last review is the HomeView test, which now asserts the first-run Home has no Runs on or folder row. The module map describes no Home start-row detail, so no prose change.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Slice 1.7: the only change it cites since the last review is the HomeView test (first-run Home has no Runs on or folder row). The page's distribution claims do not depend on it, so no prose change.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Slice 1.7: the only change it cites since the last review is the HomeView test (first-run Home has no Runs on or folder row). The plugin guide's Home-role claims are unaffected, so no prose change.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]}
+  ]
+}

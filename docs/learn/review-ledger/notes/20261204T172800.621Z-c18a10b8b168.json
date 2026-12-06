@@ -1,0 +1,7 @@
+{
+  "revision": "4814b35db59d2f8a4ea67a9de746c0e6a4370bcc",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed whole-app UX plan authority/scope, UX-01 entry and UX-02 Chat lanes, and journey proof against the Home-only matrix addition. Existing plan still routes representative assertions without claiming full coverage; new browser fixture tests preserve continuation and newer draft intent with baseline/red/restored evidence. No lane-wide, phone/native, live-provider, performance-target or merge completion is inferred.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

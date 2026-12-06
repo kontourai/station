@@ -1,0 +1,13 @@
+{
+  "revision": "10a52f290d92e67ee166f968a34ea7283b7451a5",
+
+  "notes": [
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"StartComposer gained two optional props (a reason beside a disabled Start; leaving out its own heading) that default off, and one new rule for the reason's text. The New chat start does not pass either, so the screen this capture shows is unchanged. Checked by the composer tests (StartComposer.firstRun, autogrow, files, StartComposerParity) passing. The capture was not retaken.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Same as new-chat-start-before: the optional props are off in this screen, so the composer it shows is unchanged. Composer tests pass; the capture was not retaken.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"HomeStartComposer gained a chooseEngineFirst flag, off on a Project page (it only applies on a first-session Home with nothing installed). The Project start composer is unchanged. ProjectPage and composer parity tests pass; the capture was not retaken.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Same as project-start-before: the new flag is off on a Project page, so the composer shown is unchanged. ProjectPage and composer parity tests pass; the capture was not retaken.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

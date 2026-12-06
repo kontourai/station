@@ -70,6 +70,7 @@ export function useChatStatusPill({
   onRecoveryFocus,
   catchingUp = false,
   apiBase,
+  onOpenAgents,
 }: {
   activeSession: ChatSession;
   sessionSummary?: OrchestrationSessionSummary | null;
@@ -90,6 +91,8 @@ export function useChatStatusPill({
   onResync?: () => void;
   /** Focus the recovered composer without changing its write permission. */
   onRecoveryFocus?: () => boolean;
+  /** Opens this chat's Agents list (pane or phone sheet). */
+  onOpenAgents?: () => void;
 }): { pill: ReactNode; statusInPill: boolean; stopInPill: boolean } {
   const [view, setView] = useState<'loading' | 'mounted' | 'unavailable'>(
     'loading',
@@ -258,6 +261,7 @@ export function useChatStatusPill({
           onResync,
           onRecoveryFocus,
           onMounted,
+          onOpenAgents,
         }}
       />
     ),

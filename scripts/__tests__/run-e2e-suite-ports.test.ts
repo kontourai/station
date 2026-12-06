@@ -2105,6 +2105,7 @@ describe('suiteStationE2EEnv', () => {
     });
     expect(suiteStationE2EEnv('product')).toEqual({
       STATION_E2E_SYSTEM_STATUS_READY: '1',
+      STATION_TELEMETRY_TIER: 'off',
     });
     expect(humanOnlySelection).toEqual([
       'tests/task-room-reload-recovery.spec.ts',
@@ -2134,6 +2135,7 @@ describe('suiteStationE2EEnv', () => {
       expect(suiteStationE2EEnv('smoke-live', selection)).toEqual({
         STATION_E2E_SYSTEM_STATUS_READY: '1',
         STATION_E2E_MUSE_PROVIDER: 'echo',
+        STATION_TELEMETRY_TIER: 'off',
       });
     }
 

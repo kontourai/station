@@ -1,0 +1,25 @@
+{
+  "revision": "8c8bb31ddab87c1496289aff7174ea9d91e0105b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed against orchestration-session-state.ts: the change moves the summary's cut-off flag onto the same turn-scoped terminal fact as its turn end time (a delayed completion of an earlier turn decides neither). The page makes no claim about which completion sets the flag, and nothing else in the summary changes, so it stays accurate.","inputs":["docs/design/chat-composer.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed against orchestration-session-state.ts: the change moves the summary's cut-off flag onto the same turn-scoped terminal fact as its turn end time (a delayed completion of an earlier turn decides neither). The page makes no claim about which completion sets the flag, and nothing else in the summary changes, so it stays accurate.","inputs":["docs/guides/development.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed against orchestration-session-state.ts: the change moves the summary's cut-off flag onto the same turn-scoped terminal fact as its turn end time (a delayed completion of an earlier turn decides neither). The page makes no claim about which completion sets the flag, and nothing else in the summary changes, so it stays accurate.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed against orchestration-session-state.ts: the change moves the summary's cut-off flag onto the same turn-scoped terminal fact as its turn end time (a delayed completion of an earlier turn decides neither). The page makes no claim about which completion sets the flag, and nothing else in the summary changes, so it stays accurate.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed against orchestration-session-state.ts: the change moves the summary's cut-off flag onto the same turn-scoped terminal fact as its turn end time (a delayed completion of an earlier turn decides neither). The page makes no claim about which completion sets the flag, and nothing else in the summary changes, so it stays accurate.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed against orchestration-session-state.ts: the change moves the summary's cut-off flag onto the same turn-scoped terminal fact as its turn end time (a delayed completion of an earlier turn decides neither). The page makes no claim about which completion sets the flag, and nothing else in the summary changes, so it stays accurate.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed against orchestration-session-state.ts: the change moves the summary's cut-off flag onto the same turn-scoped terminal fact as its turn end time (a delayed completion of an earlier turn decides neither). The page makes no claim about which completion sets the flag, and nothing else in the summary changes, so it stays accurate.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed against orchestration-session-state.ts: lastTurnCutOff is now read from the latest turn's own terminal fact, the same one that gives its end time. The reference says it is set while the latest turn completed with finishReason max-tokens and no turn is open after it, which still holds, and a delayed completion of an earlier turn no longer changes it.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Round 6 changed only how the dock registry orders terminal facts (a host-recorded terminal time, never a fallback display time) and that an equal-time summary can add but not clear a cut-off. The placement text (Cut off with a warning mark on the Agents row and chip, N cut off in tallies) still matches the code.","inputs":["docs/design/placement.md","src-ui/src/contexts/background-tasks-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed against background-tasks-store.ts: the change is how delegate cards order terminal facts from snapshots. The page names no status words for these cards, so nothing on it changes.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/background-tasks-store.ts"]}
+  ]
+}

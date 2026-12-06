@@ -14,6 +14,7 @@ import {
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { StationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
+import { pairingDecisionAuthority } from './pairing-decision-authority.js';
 
 type AttentionRouteOptions = NonNullable<
   Parameters<typeof createAttentionRoutes>[1]
@@ -24,12 +25,24 @@ export interface RuntimeAttentionRouteDependencies {
   resolvePrincipal: (c: Context) => { id: string };
   security: CurrentRuntimeRequestPrincipalSecurity & {
     credentialMayDecidePairingRequests(credential: string): boolean;
+    /** The pairing service's own answers, which the decision rules read. */
+    credentialMayManagePairing?(credential: string): boolean;
+    credentialLocality?(credential: string): 'home-possession' | undefined;
+    credentialMintKind?(
+      credential: string,
+    ): 'local-grant' | 'ui-bootstrap' | undefined;
   };
   stationControlDispatchScope: StationControlDispatchScope | undefined;
   /** Absent on a hosted Station, which composes no pull request feedback. */
   pullRequestFeedback?: {
     viewerMayChange(request: Request, conversationId: string): boolean;
   };
+  /**
+   * Whether this request carries a current operator session for the device it
+   * was admitted as. Such a browser decides a pairing request through the
+   * passkey confirmation, whatever its own scope holds, so it is a decider.
+   */
+  operatorSessionCurrent?: (request: Request, credential: string) => boolean;
 }
 
 /**
@@ -81,10 +94,50 @@ export function runtimeAttentionRouteOptions(
     // The attested internal principal (station-control/MCP) bypasses both
     // gates in `configureRuntimeHttp`, so it decides too; an absent
     // principal or an unmapped table entry fails closed.
+    // What the same viewer may do with ONE request, from the approve and
+    // deny routes' own caller and kind rules (`pairingDecisionAuthority`): a
+    // host-issued browser passes the gate above yet is refused a delegation in
+    // both directions, and a device that may only approve cannot keep full
+    // access or running commands.
+    viewerPairingDecisionFor: (request, pending) => {
+      const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (!principal) return { approve: false, deny: false };
+      const { security } = deps;
+      const credential = principal.credential;
+      const device = principal.authority === 'device-credential';
+      const hostBrowser =
+        device && security.credentialMayManagePairing?.(credential) === true;
+      return pairingDecisionAuthority(
+        {
+          internal: principal.kind === 'internal',
+          // The same test the whole-list answer applies.
+          operatorSession:
+            principal.kind !== 'internal' &&
+            deps.operatorSessionCurrent?.(request, credential) === true,
+          operatorCredential:
+            principal.authority === 'operator-credential' &&
+            security.verifyOperatorCredential?.(credential) === true,
+          hostBrowser,
+          localGrant:
+            device &&
+            principal.locality === 'home-possession' &&
+            security.credentialLocality?.(credential) === 'home-possession' &&
+            (security.credentialMintKind?.(credential) === 'local-grant' ||
+              hostBrowser),
+          ownerDevice:
+            device &&
+            principal.standing === 'owner-device' &&
+            security.credentialHasOwnerStanding?.(credential) === true,
+        },
+        pending,
+      );
+    },
     viewerMayDecidePairingRequests: (request) => {
       const principal = getRuntimeAuthenticatedRequestPrincipal(request);
       if (!principal) return false;
       if (principal.kind === 'internal') return true;
+      if (deps.operatorSessionCurrent?.(request, principal.credential))
+        return true;
       if (
         !deps.security.credentialMayDecidePairingRequests(principal.credential)
       )

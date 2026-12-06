@@ -1,0 +1,27 @@
+{
+  "revision": "6be77891662f8ecdfab8c31074bee60894f7f7ad",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Edited the failure-translation paragraph: a 403 also returns refusedBy, and a failed read shows '<Station> refused this device access.' (The source Station for a relay) while sends keep the message sentence. Checked against describeStationFailure, describeReadFailure and their tests.","inputs":["docs/design/station-connection.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited the provider-delete paragraph: an engine address links to the engine's own page (Open it in Engines), settling a delete ignores any read begun before the delete's reply, and a refused read says who refused. Checked each sentence against ProviderSettingsView.tsx, ProviderDetail.tsx, describeReadFailure.ts and the inventory tests.","inputs":["docs/guides/connections.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/README.md","note":"Reviewed against the station-connection.md edit. The index only lists the design page; no claim about failure copy changes.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed against the stationFailure.ts change (an additive refusedBy field on a 403). The module map names the translator's place, not its fields, so no claim changes.","inputs":["docs/architecture/module-map.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed against the stationFailure.ts change. Sends keep their sentence and the composer's claims about refusals are unchanged; only reads gain a new field and sentence.","inputs":["docs/design/chat-composer.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed against the stationFailure.ts change. The guide's claims about a refused message and its Retry concern sends, which keep their sentence; nothing here describes a refused read's wording.","inputs":["docs/user/getting-started.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed against the stationFailure.ts change. The rule that every sink consumes describeStationFailure still holds: describeReadFailure reads the new refusedBy field from it and adds no second translation.","inputs":["src-ui/AGENTS.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed against the ProviderSettingsView.tsx change, which alters only which read settles an unconfirmed delete. The walkthrough's claims about the Providers pages are unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed against the ProviderSettingsView.tsx change. The page's claims about provider deletion in a disposable Station concern the smoke procedure, not which read settles an unconfirmed delete, so nothing changes.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The capture shows a provider's page in its ready state. This round changes only which read settles a delete and the engine link of the not-here state, so what the capture shows is unchanged.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The tour does not open an engine address or a delete. This round changes only those states of a provider's page, so what the recording shows is unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/ProviderSettingsView.tsx"]}
+  ]
+}

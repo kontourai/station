@@ -1,0 +1,11 @@
+{
+  "revision": "06e747d3ccd559c19f7588690afe110e66173b25",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked against the spec change that removes the desktop sharing-card Refresh check and waits on fixture-recorded reads (remote sessions, child instructions) instead of resource-timing entries. testing.md still holds: the Home scenes assert both Install buttons enabled and the remote-work read finished unrefused; the child scenes' childWorkSteering fixture is unchanged. motion.md's reduced-motion capture list is unchanged. usage-telemetry.md describes the sharing card's consent copy, which the spec still photographs and does not assert differently.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked against the spec change that removes the desktop sharing-card Refresh check and waits on fixture-recorded reads (remote sessions, child instructions) instead of resource-timing entries. testing.md still holds: the Home scenes assert both Install buttons enabled and the remote-work read finished unrefused; the child scenes' childWorkSteering fixture is unchanged. motion.md's reduced-motion capture list is unchanged. usage-telemetry.md describes the sharing card's consent copy, which the spec still photographs and does not assert differently.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked against the spec change that removes the desktop sharing-card Refresh check and waits on fixture-recorded reads (remote sessions, child instructions) instead of resource-timing entries. testing.md still holds: the Home scenes assert both Install buttons enabled and the remote-work read finished unrefused; the child scenes' childWorkSteering fixture is unchanged. motion.md's reduced-motion capture list is unchanged. usage-telemetry.md describes the sharing card's consent copy, which the spec still photographs and does not assert differently.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

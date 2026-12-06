@@ -1,4 +1,4 @@
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
@@ -6,6 +6,7 @@ import { nextTabIndex } from '../../utils/tab-navigation';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ACPChatPanel } from '../acp-connections/ACPChatPanel';
 import { AgentGlyph, MessageGlyph, PlayGlyph } from '../icons/Glyph';
+import { StatusChip } from '../StatusChip';
 import { TerminalPanel } from './TerminalPanel';
 import type { TerminalTab } from './types';
 
@@ -191,11 +192,12 @@ export function CodingTerminalPanel({
                     {tab.label}
                   </span>
                   {status && (
-                    <Badge
-                      className="coding-layout__terminal-tab-status"
-                      value={status.text}
+                    <StatusChip
                       tone={status.tone}
-                    />
+                      className="coding-layout__terminal-tab-status"
+                    >
+                      {status.text}
+                    </StatusChip>
                   )}
                 </button>
               )}

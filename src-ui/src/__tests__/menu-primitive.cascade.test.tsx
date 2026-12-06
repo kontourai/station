@@ -16,7 +16,7 @@
  * per-row `borderBottom` and a pair of mouse handlers assigning
  * `style.background` because there was no selector to hang `:hover` on.
  *
- * The claim is that all of them now resolve to the SAME spec: 8px radius, 6px
+ * The claim is that all of them now resolve to the SAME spec: the card radius (10px since the role layer), 6px
  * padding, a 32px row floor, a 12px label inset over a 16px glyph slot, and no
  * per-row rule. Every one of those is a cascade outcome, not a declaration —
  * this file's predecessor (`RegionLayoutMenu.dividers.test.tsx`) exists because
@@ -267,6 +267,7 @@ import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../index.css');
+const CONTROL_CSS_PATH = resolve(HERE, '../components/control-surfaces.css');
 const CHAT_CSS_PATH = resolve(HERE, '../components/chat/chat.css');
 /**
  * The Boards menu's own sheet, composed in beside the two above because it
@@ -508,10 +509,6 @@ function moveMenuChrome(): DockShellChrome {
     dockWidth: 400,
     setDockHeight: noop,
     setDockWidth: noop,
-    previousDockHeight: 320,
-    setPreviousDockHeight: noop,
-    previousDockOpen: true,
-    setPreviousDockOpen: noop,
     isDragging: false,
     setIsDragging: noop,
     dockSnap: 'half',
@@ -531,6 +528,8 @@ function moveMenuChrome(): DockShellChrome {
     selectRegionPane: noop,
     ownsMaximizeShortcut: true,
     applyDockSnap: noop,
+    toggleDockMaximize: noop,
+    restoreDockFromMaximized: noop,
     setRegionOpen: noop,
     commitDesktopBottomHeight: noop,
     commitDockPlacement: noop,
@@ -647,7 +646,7 @@ function fixtureHtml(): string {
     cleanup();
   }
   document.body.innerHTML = '';
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
+  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>
@@ -823,10 +822,10 @@ describe.skipIf(!chromiumAvailable)(
       );
     });
 
-    test('one surface spec: 8px radius, 6px padding, a 4px group gap', () => {
+    test('one surface spec: the card radius (10px), 6px padding, a 4px group gap', () => {
       for (const menu of fine.menus) {
         expect(menu.surface, menu.name).toEqual({
-          radius: 8,
+          radius: 10,
           padding: 6,
           rowGap: 4,
         });

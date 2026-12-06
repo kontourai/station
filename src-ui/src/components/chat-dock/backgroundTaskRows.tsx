@@ -6,6 +6,7 @@ import type { StationConnection } from '../../connections/station-connection';
 // the only change a reader could see.
 
 import type { ChildWorkDisplayStatus } from '@kontourai/station-contracts/child-work';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
@@ -16,7 +17,7 @@ import {
   cacheInclusiveTotalTokens,
   foldUsageEvents,
 } from '@kontourai/station-shared/usage-fold';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import type {
   BackgroundTaskEntry,
@@ -33,8 +34,14 @@ import {
 } from '../../utils/sessionDisplay';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
-import { AgentGlyph, TerminalGlyph } from '../icons/Glyph';
+import {
+  AgentGlyph,
+  ArrowRightGlyph,
+  TerminalGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
+import { StatusChip } from '../StatusChip';
 
 export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
 
@@ -61,14 +68,22 @@ const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
 function outcomeLabel(
   kind: BackgroundTaskEntry['kind'],
   state: BackgroundTaskState,
+  cutOff = false,
 ): string {
+  // A delegate whose latest reply stopped at the output limit is over, but
+  // not whole: it reads as the chat's own status does.
+  if (kind === 'agent' && state === 'completed' && cutOff)
+    return SESSION_STATUS_WORDS.cutOff;
   if (kind === 'agent' && state === 'completed')
     return CHILD_WORK_STATUS_LABEL.completed;
   return OUTCOME_LABEL[state] ?? state;
 }
 
 /** Every status a background-task card or a child-work row can show. */
-export type WorkStatus = BackgroundTaskState | ChildWorkDisplayStatus;
+export type WorkStatus =
+  | BackgroundTaskState
+  | ChildWorkDisplayStatus
+  | 'cut-off';
 
 /**
  * One tone per status, so every successful end reads alike whichever row
@@ -80,6 +95,7 @@ const WORK_STATUS_TONE: Record<WorkStatus, SemanticTone> = {
   completed: 'positive',
   failed: 'negative',
   interrupted: 'caution',
+  'cut-off': 'caution',
   stopped: 'neutral',
   cancelled: 'neutral',
   unresolved: 'neutral',
@@ -97,12 +113,23 @@ export function WorkStatusPill({
   status: WorkStatus;
   label: string;
 }) {
-  return (
-    <Badge
-      value={label}
+  const pill = (
+    <StatusChip
       tone={WORK_STATUS_TONE[status] ?? 'neutral'}
       className={`work-status-pill work-status-pill--${status}`}
-    />
+    >
+      {label}
+    </StatusChip>
+  );
+  // Finished, but its reply stopped short: the warning mark every surface
+  // gives it, beside the word.
+  return status === 'cut-off' ? (
+    <span className="work-status-mark">
+      <WarningGlyph />
+      {pill}
+    </span>
+  ) : (
+    pill
   );
 }
 
@@ -115,12 +142,18 @@ export function TaskRow({
   elapsedMs,
   outcomeChip,
   onOpenTranscript,
+  onOpen,
   agent,
   agents,
   provider,
   station,
 }: {
   entry: BackgroundTaskEntry;
+  /**
+   * The row's work has a chat of its own: a tap opens it, as a
+   * `ChildWorkRow` does, rather than expanding the row's details.
+   */
+  onOpen?: () => void;
   station?: StationConnection;
   agent?: SessionIconAgent;
   agents?: readonly SessionIconAgent[];
@@ -208,17 +241,23 @@ export function TaskRow({
   const unavailable = remote || station?.isCurrent() === false;
   const providerStopRequested =
     stopProviderTask.isPending || stopProviderTask.isSuccess;
+  // Where the work cannot be reached from here, the row explains instead.
+  const opens = Boolean(onOpen) && !unavailable;
 
   return (
     <li className="background-tasks-sheet__row">
       <button
         type="button"
         className="background-tasks-sheet__row-main"
-        // Every row opens: the collapsed row clips its title to one line and
-        // carries no times, so its full title, status and timing are worth a
-        // look even for a tool with no progress text or transcript.
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
+        // A row with a chat opens it. Every other row expands: the collapsed
+        // row clips its title to one line and carries no times, so its full
+        // title, status and timing are worth a look even for a tool with no
+        // progress text or transcript.
+        aria-expanded={opens ? undefined : expanded}
+        aria-label={opens ? `Open ${entry.title}` : undefined}
+        onClick={() =>
+          opens ? onOpen?.() : setExpanded((current) => !current)
+        }
       >
         <span className="background-tasks-sheet__glyph">
           {entry.kind === 'agent' ? (
@@ -252,15 +291,19 @@ export function TaskRow({
         </span>
         {outcomeChip && (
           <WorkStatusPill
-            status={outcomeChip}
-            label={outcomeLabel(entry.kind, outcomeChip)}
+            status={
+              outcomeChip === 'completed' && entry.cutOff === true
+                ? 'cut-off'
+                : outcomeChip
+            }
+            label={outcomeLabel(entry.kind, outcomeChip, entry.cutOff === true)}
           />
         )}
         <span className="background-tasks-sheet__chevron" aria-hidden="true">
-          {expanded ? '▾' : '▸'}
+          {opens ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
         </span>
       </button>
-      {expanded && (
+      {expanded && !opens && (
         <div className="background-tasks-sheet__detail">
           <dl className="background-tasks-sheet__facts">
             <dt>Task</dt>
@@ -290,7 +333,11 @@ export function TaskRow({
                 <dd>
                   {entry.state === 'running'
                     ? 'Running'
-                    : outcomeLabel(entry.kind, entry.state)}
+                    : outcomeLabel(
+                        entry.kind,
+                        entry.state,
+                        entry.cutOff === true,
+                      )}
                 </dd>
               </>
             )}
@@ -332,22 +379,24 @@ export function TaskRow({
           )}
         </div>
       )}
-      {delegateThreadId && (
+      {delegateThreadId && (!opens || isRunningDelegate) && (
         <div className="background-tasks-sheet__task-footer">
           <span className="background-tasks-sheet__task-actions">
-            <button
-              type="button"
-              className="background-tasks-sheet__action"
-              disabled={unavailable}
-              title={
-                unavailable && station
-                  ? `Open on ${station.stationName} to view this transcript`
-                  : undefined
-              }
-              onClick={() => onOpenTranscript(delegateThreadId, entry.title)}
-            >
-              Open chat
-            </button>
+            {!opens && (
+              <button
+                type="button"
+                className="background-tasks-sheet__action"
+                disabled={unavailable}
+                title={
+                  unavailable && station
+                    ? `Open on ${station.stationName} to view this transcript`
+                    : undefined
+                }
+                onClick={() => onOpenTranscript(delegateThreadId, entry.title)}
+              >
+                Open chat
+              </button>
+            )}
             {isRunningDelegate && (
               <button
                 type="button"

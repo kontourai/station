@@ -2,10 +2,12 @@ import {
   type ChildWorkItem,
   type ChildWorkKind,
   type ChildWorkRegistryState,
+  childWorkCutOff,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store';
+import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../../utils/child-work-display';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 
 /**
@@ -820,16 +822,36 @@ export interface WorkCounts {
   commands: number;
   monitors: number;
   tools: number;
+  /**
+   * Of those, the delegated tasks that finished with their latest reply
+   * stopped at the engine's output limit. They are counted above as well:
+   * a list that announces outcomes names them apart from the whole ones.
+   */
+  cutOff: number;
+}
+
+/** Whether a finished row is a delegate whose latest reply stopped at the output limit. */
+export function isCutOffRow(row: AllChatsRow): boolean {
+  return row.kind === 'child'
+    ? childWorkCutOff(row.row.item)
+    : row.entry.cutOff === true && row.entry.state === 'completed';
 }
 
 export function countWork(rows: readonly AllChatsRow[]): WorkCounts {
-  const counts: WorkCounts = { agents: 0, commands: 0, monitors: 0, tools: 0 };
+  const counts: WorkCounts = {
+    agents: 0,
+    commands: 0,
+    monitors: 0,
+    tools: 0,
+    cutOff: 0,
+  };
   const add = (kind: ChildWorkKind) => {
     if (kind === 'agent') counts.agents += 1;
     else if (kind === 'monitor') counts.monitors += 1;
     else counts.commands += 1;
   };
   for (const row of rows) {
+    if (isCutOffRow(row)) counts.cutOff += 1;
     if (row.kind === 'child') add(childWorkKindOf(row.row.item));
     else if (row.workKind) add(row.workKind);
     else if (row.entry.kind === 'agent') counts.agents += 1;
@@ -847,5 +869,8 @@ export function workCountLabel(counts: WorkCounts): string {
     ...part(counts.commands, 'command', 'commands'),
     ...part(counts.monitors, 'monitor', 'monitors'),
     ...part(counts.tools, 'tool', 'tools'),
+    ...(counts.cutOff > 0
+      ? [`${counts.cutOff} ${CHILD_WORK_GROUP_CUT_OFF_LABEL}`]
+      : []),
   ].join(' · ');
 }

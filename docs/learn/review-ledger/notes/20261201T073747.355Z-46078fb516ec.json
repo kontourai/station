@@ -1,0 +1,7 @@
+{
+  "revision": "c9c40743456194326e22ac8c9f45ce0d6295993d",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Read the component diagram and the engine sequence around the two edited lines. The diagram node and note name the inference target a Station engine uses; they now say Provider instead of Model connection. Flow, owners and edges are unchanged and the engine/adapter claims still match the glossary.","inputs":["docs/architecture.md"]}
+  ]
+}

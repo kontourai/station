@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import {
   deriveProjectSlug,
   inferProjectNameFromPath,
+  inferProjectNameFromRepositoryUrl,
+  looksLikeGitUrl,
   normalizeWorkingDirectory,
 } from '../components/modals/project-form-utils';
 import {
@@ -11,9 +13,13 @@ import {
   readProjectContinuationDraft,
 } from '../lib/continue-in-project';
 import type { ProjectRecoveryScope } from '../lib/project-onboarding-recovery';
+import { useNewProjectFolderDetection } from './useNewProjectFolderDetection';
 import { useProjectDraftState } from './useProjectDraftState';
 
-function useProjectDraftValues(partition?: string) {
+/** Where the work lives: the three choices New Project offers. */
+export type NewProjectSource = 'empty' | 'folder' | 'clone';
+
+function useProjectDraftValues(partition?: string, livePartition?: string) {
   const [name, setName] = useProjectDraftState('', partition);
   const [icon, setIcon] = useProjectDraftState('', partition);
   const [iconDisabled, setIconDisabled] = useProjectDraftState(
@@ -22,8 +28,26 @@ function useProjectDraftValues(partition?: string) {
   );
   const [description, setDescription] = useProjectDraftState('', partition);
   const [directory, setDirectory] = useProjectDraftState('', partition);
+  // What was typed for A folder. `directory` is what the project will be
+  // made in, which is empty for Start empty and the finished clone for Clone
+  // from Git, so the typed path lives here and survives a change of source.
+  const [folderPath, setFolderPath] = useProjectDraftState('', partition);
   const [startIntent, setStartIntent] =
     useProjectDraftState<ProjectStartIntent>('blank', partition);
+  const [source, setSource] = useProjectDraftState<NewProjectSource>(
+    'empty',
+    partition,
+  );
+  // A source typed here has not been checked by anyone and may carry a
+  // credential the person pasted by mistake, so it belongs to the live
+  // authority, not to the account's saved-setup partition: it is gone when
+  // the connection changes.
+  const [cloneUrl, setCloneUrl] = useProjectDraftState('', livePartition);
+  const [cloneRef, setCloneRef] = useProjectDraftState('', livePartition);
+  const [cloneSubdirectory, setCloneSubdirectory] = useProjectDraftState(
+    '',
+    livePartition,
+  );
   const [repositoryAcquisition, setRepositoryAcquisition] =
     useProjectDraftState<{
       id: string;
@@ -39,9 +63,19 @@ function useProjectDraftValues(partition?: string) {
     useProjectDraftState<EnvironmentRef>({ kind: 'current' }, partition);
 
   return {
+    cloneRef,
+    cloneSubdirectory,
+    cloneUrl,
     description,
     defaultEnvironment,
     directory,
+    folderPath,
+    setFolderPath,
+    setCloneRef,
+    setCloneSubdirectory,
+    setCloneUrl,
+    setSource,
+    source,
     startIntent,
     setStartIntent,
     repositoryAcquisition,
@@ -85,12 +119,39 @@ export function useNewProjectDraft(
   partition?: string,
   scope?: ProjectRecoveryScope,
 ) {
-  const draft = useProjectDraftValues(partition);
+  const livePartition = scope
+    ? JSON.stringify([scope.apiBase, scope.authorityKey])
+    : undefined;
+  const draft = useProjectDraftValues(partition, livePartition);
   const [continuationId, setContinuationId] = useProjectDraftState<
     string | null
   >(null, partition);
   const normalizedDirectory = normalizeWorkingDirectory(draft.directory);
-  const derivedName = inferProjectNameFromPath(normalizedDirectory);
+  // What the server says about the folder in the field. A name is taken from
+  // the folder once that answer is in, so a half-typed path never names the
+  // project; a server that cannot answer does not stand in the way of naming.
+  const folder = useNewProjectFolderDetection({
+    enabled: isOpen && draft.source === 'folder',
+    normalizedDirectory,
+    partition,
+  });
+  // A clone names the project after its repository, from an address that is
+  // one; the checkout's own folder only appears once the clone finishes and
+  // says nothing the URL did not.
+  const folderNamed =
+    folder.state === 'repo' ||
+    folder.state === 'plain' ||
+    folder.state === 'unanswered';
+  const derivedName =
+    draft.source === 'clone'
+      ? looksLikeGitUrl(draft.cloneUrl)
+        ? inferProjectNameFromRepositoryUrl(draft.cloneUrl)
+        : ''
+      : draft.source === 'folder'
+        ? folderNamed
+          ? inferProjectNameFromPath(normalizedDirectory)
+          : ''
+        : inferProjectNameFromPath(normalizedDirectory);
   const reset = () => {
     setContinuationId(null);
     draft.setName('');
@@ -99,7 +160,12 @@ export function useNewProjectDraft(
     draft.setDescription('');
     draft.setDefaultEnvironment({ kind: 'current' });
     draft.setDirectory('');
+    draft.setFolderPath('');
     draft.setStartIntent('blank');
+    draft.setSource('empty');
+    draft.setCloneUrl('');
+    draft.setCloneRef('');
+    draft.setCloneSubdirectory('');
     draft.setRepositoryAcquisition(null);
     draft.setNameTouched(false);
     draft.setShowIconChoices(false);
@@ -133,7 +199,9 @@ export function useNewProjectDraft(
     if (prefill.description) draft.setDescription(prefill.description);
     if (prefill.directory) {
       draft.setStartIntent('workspace');
+      draft.setSource('folder');
       draft.setDirectory(prefill.directory);
+      draft.setFolderPath(prefill.directory);
     }
   }, [isOpen, partition]);
 
@@ -145,6 +213,7 @@ export function useNewProjectDraft(
     ...draft,
     continuationId,
     derivedName,
+    folder,
     derivedSlug: deriveProjectSlug(resolvedName),
     normalizedDirectory,
     resolvedName,

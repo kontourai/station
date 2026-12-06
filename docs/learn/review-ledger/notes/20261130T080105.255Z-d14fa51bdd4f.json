@@ -1,0 +1,9 @@
+{
+  "revision": "1e6589aebc4a26c6cd79f1fe67ba50d40429fdfa",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed 1e6589aeb against c866d7de2: the registry adds a separate mixed-age Home group with six distinct phase IDs; source/build provenance and the original recent group remain unchanged. Browser-test-evidence module and testing-guide claims remain accurate. Independent baseline/injected/restored browser proof covers both widths; timings are not an application or device qualification.","inputs":["scripts/run-journey-profiles.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed 1e6589aeb against c866d7de2: the registry adds a separate mixed-age Home group with six distinct phase IDs; source/build provenance and the original recent group remain unchanged. Browser-test-evidence module and testing-guide claims remain accurate. Independent baseline/injected/restored browser proof covers both widths; timings are not an application or device qualification.","inputs":["scripts/run-journey-profiles.mjs"]}
+  ]
+}

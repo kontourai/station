@@ -1,0 +1,7 @@
+{
+  "revision": "c9c40743456194326e22ac8c9f45ce0d6295993d",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"Read the Agent and engine paragraph. The only change is one noun (Station's engine uses a provider); the boundaries it explains and its pointer to the glossary are unchanged.","inputs":["CONTEXT.md","docs/contexts/agent-runtime/CONTEXT.md"]}
+  ]
+}

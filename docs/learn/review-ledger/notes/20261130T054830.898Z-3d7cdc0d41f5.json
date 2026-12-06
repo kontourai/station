@@ -1,0 +1,9 @@
+{
+  "revision": "3e31cc89b195cee3f9813331865d68446ebb8451",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked against the code: the GIT_CONFIG rule is now scoped to the acquisition launcher (git-exec.ts, the clone included) and says the install-provenance helper in packages/shared/src/git.ts, which removes only GIT_DIR and GIT_WORK_TREE, is outside it; GIT_CONFIG_GLOBAL is named as the variable set to the empty string.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked: the connections guide reworded one sentence about which git callers drop the legacy GIT_CONFIG variable; this page makes no claim about git environment handling, and its own claims are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

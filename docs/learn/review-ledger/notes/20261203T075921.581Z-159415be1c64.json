@@ -1,0 +1,51 @@
+{
+  "revision": "9afce999c0cb756a03b2c77b5cc5c4c67e6771f2",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added GET /api/system/status?fresh=1 (answers from a discovery that began after the request, waits out one already running) beside the prerequisitesState and 60-second cache paragraph, and named it as what Home reads after POST /acp/registry/recheck. Checked the rest of the status section against system-status-routes.ts: body shape, pending/ready/stale, cliPresence retention and the externalEngines rows are unchanged.","inputs":["docs/reference/api.md","packages/sdk/src/queries.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added requestSystemStatus's fresh option and useFreshSystemStatus next to the status request helpers; checked the neighbouring status, identity and core-update paragraphs: unchanged. The new hook and option are exported from the root entry as described.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","packages/sdk/src/query-domains/systemRuntime.ts","packages/sdk/src/query-domains/systemRuntimeRequests.ts","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added that Check again reads Station's status from a discovery that begins after the re-read rather than the kept one. Checked the neighbouring install and Check again paragraphs against NativeEngineInstall, FoundEngines and the status route: the lookup, the Windows and POSIX PATH sources and the operate-scope refusal are unchanged.","inputs":["docs/guides/connections.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home's first-run paragraph: an install that finished before Home loaded is looked for once; a found built-in engine shows Add and then Sign in; a failed installer check says Station couldn't check this install with Try again. Checked against EngineChoice.tsx, install-check.ts and FoundEngines.tsx.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/architecture.md","note":"sdk index.ts gained one hook export (useFreshSystemStatus). Searched for status, system-status and query-hook claims: the page names no individual SDK hook export and none of its claims change.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"FoundEngines.tsx now reads status after a look from a fresh discovery. Checked the Home first-run and Check again passages (nothing installed, three cards, links): the design is unchanged and says nothing of the status cache.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"sdk index.ts gained one export. Searched for status and system-status hook claims: none; the page does not cite the changed export.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"sdk index.ts gained one export. The pane host contract lists no system-status read; no claim changes.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"api.md gained the ?fresh=1 status paragraph. This page cites the file for terminal routes; none changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"system-status-routes.ts gained an optional fresh read. Searched for status route claims: the page describes configuration, not the status cache; no claim changes.","inputs":["docs/guides/agent-configuration.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"api.md gained the ?fresh=1 status paragraph. Checked where this guide cites the status route: it names the plain read, which behaves as before.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"sdk index.ts and queries.ts gained one hook export. The page names no individual hook; no claim changes.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The status route gained an optional fresh read. The guide says the agent reads status; the plain read is unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"FoundEngines.tsx changed only its recheck's status read. Checked the Home first-run passage: the found-engine list and its steps are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"sdk index.ts and queries.ts gained one hook export; no theming claim changes.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"sdk index.ts and queries.ts gained one hook export; no backend pattern claim changes.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"sdk index.ts and queries.ts gained one hook export; no frontend pattern claim changes.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The status route gained an optional fresh read with the same body. Searched for status contract claims: shape and fields are unchanged.","inputs":["docs/reference/contracts.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The status route gained an optional fresh read. This page cites the file for other behavior; none changed.","inputs":["docs/reference/shared.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/custom-branding/README.md","note":"requestSystemStatus gained an optional third argument. The example calls it with two; unchanged.","inputs":["examples/custom-branding/README.md","packages/sdk/src/query-domains/systemRuntimeRequests.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"sdk index.ts gained one export; the example uses none of the status hooks.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The status route gained an optional fresh read; the example reads the plain status as before.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"sdk index.ts gained one hook export; the README lists no individual status hooks.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]}
+  ]
+}

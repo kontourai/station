@@ -1,0 +1,7 @@
+{
+  "revision": "c25485826cc40d04d04be5fb65e71d8a034e8f1b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Documented the tier-write lock, the plugin hold at flush start and telemetry_consent_failed for telemetryConsent; checked against config.ts and the route tests.","inputs":["docs/reference/api.md"]}
+  ]
+}

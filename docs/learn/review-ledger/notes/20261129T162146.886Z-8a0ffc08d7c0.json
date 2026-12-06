@@ -1,0 +1,17 @@
+{
+  "revision": "6559150fcdaf5476d0b14903d9da97372fd30dce",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Slice 1.7 round 4: section 4.1 now says a default that no listed row carries is named under the links, including while the list is loading or could not be refreshed (the list is not on screen then, so no row carries the tag), and that it says when the default cannot start, as FoundEngines does. The suggestion principle is unchanged.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Slice 1.7 round 4: the source map row now describes about-you-writes.ts as a write owner bound to one Station and session; AboutYouSettings.tsx reads and writes only through it, with every request carrying the authority captured when the choice was made, and FoundEngines.tsx names a default no visible row carries. Persistence tests cited cover two Stations, sign-out and session replacement, stale reads and remounts. No Starter Work claim changed.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Slice 1.7 round 4: the Change default paragraph now says the tag moves when the picked Agent runs on a listed engine, and that a default with no listed row to carry the tag (Station's own assistant, or any default while the list is loading or failed to refresh) is named under the links with the cannot-start wording when it cannot start. Matches FoundEngines. The About you paragraph still matches the component.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Slice 1.7 round 4: the About you paragraph now says a choice is sent only to the Station and session it was made on, and that switching Station or signing out drops one still waiting rather than sending it elsewhere, which the authority-bound write owner does. The in-order, last-choice-kept statement is unchanged and still true.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Slice 1.7 round 4: docs/user/settings.md gained wording on About you being bound to its Station and session. This page links only the Feature previews section of that guide (line 7); that section and its anchor are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Slice 1.7 round 4: docs/user/settings.md gained wording on About you being bound to its Station and session. This page links the Feature previews section (lines 20 and 181); that section, its anchor and the preview table are unchanged, and About you is not a Feature Preview.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

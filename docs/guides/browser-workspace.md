@@ -64,6 +64,18 @@ for the full rules.
 
 ## Browser activity in a conversation
 
+On a phone-sized conversation, **Open browser** opens the latest live tab
+bound to that conversation in a child pane. **Back to Chat** returns to the
+conversation and leaves the tab running. If the full pane cannot open, the
+chat offers a compact browser view. In the pane's **Sessions** list, toggle
+**From this chat** to find tabs associated with the active chat.
+
+On desktop, **Float over chat** in the Browser toolbar moves the same tab
+into chat. Open the floating controls and choose **Open in Browser pane** to
+move it back. Use the size buttons or drag the marked corner to resize just
+the floating window. **Match my viewport** uses this device's browser window
+size and changes the page layout for everyone watching the session.
+
 Enable **Inline browser activity** in **Settings → Advanced → Feature
 previews** to try a browser view beside its tool calls. It is off by default.
 The card uses the existing browser session, profile and control checks. It

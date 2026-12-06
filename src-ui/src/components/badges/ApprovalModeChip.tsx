@@ -16,6 +16,7 @@ import {
 import { useContext, useRef, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedPolicySummary } from '../../contexts/ManagedPolicyContext';
+import { personalApprovalMode } from '../../lib/account-preference-values';
 import {
   type ApprovalMode,
   approvalChoiceIndicators,
@@ -34,6 +35,7 @@ import {
 import { ShieldGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat/chat.css';
+import '../control-surfaces.css';
 
 /**
  * The picker is an overlay behind a tap — nothing about first paint needs it, so
@@ -181,10 +183,9 @@ function ApprovalModeChipContent({
     personalDefault:
       !notApplied &&
       isNewSession &&
-      (engineConnectionId === 'codex' ||
-        engineConnectionId === 'claude' ||
-        engineConnectionId === 'muse')
-        ? account.data?.values.interactiveApprovalModes?.[engineConnectionId]
+      (!target?.station ||
+        target.station.capabilities.personalDefaults.state === 'allowed')
+        ? personalApprovalMode(account.data?.values, engineConnectionId)
         : undefined,
   });
   const appliedMode = isApprovalMode(lastAppliedApprovalMode)

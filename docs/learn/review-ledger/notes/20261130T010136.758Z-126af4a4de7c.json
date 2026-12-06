@@ -1,0 +1,7 @@
+{
+  "revision": "be3f985a6840d391725a4a296872241f87c594a5",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the committed keyboard-shortcut persistence/dispatch paragraph against be3f985a6 and mounted provider regressions: disabled and chord mismatches are rejected before live eligibility, matching chords still read current rules and ownership, and priority/fallthrough are preserved. This documents only dispatch ordering; it adds no OS/native qualification or numeric performance promise.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

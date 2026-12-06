@@ -1,0 +1,7 @@
+{
+  "revision": "270dfb098daf81aa797db2c03f000a495a8a3ae9",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-read the Gallery product assertions hit-target bullet against the audit and its Chromium fixtures. Reworded three claims: will-change names match whatever their case; a scroller's reachable size is the control's best overlap with the scroller's visible box over its scroll range, so a fixed sheet that starts too low leaves its control unreachable; and the only exempt parked control is the skip-link pattern, a link or button wholly outside the viewport that focus brings on screen under a press (the audit focuses it without scrolling and restores focus and scroll), where before beside-or-above geometry alone exempted it. The rest of the section, the findings judge, ceiling and allowlist prose, is unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts","tests/helpers/hit-target-audit.ts"]}
+  ]
+}

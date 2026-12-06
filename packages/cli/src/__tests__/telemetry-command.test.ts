@@ -202,3 +202,17 @@ test('uppercase namespaced plugin items are refused without saving a dead choice
   expect(refused.stderr).toContain('Usage: station telemetry set');
   expect(readFileSync(join(home, 'config/app.json'), 'utf8')).toBe(before);
 }, 60_000);
+
+test('confirm defaults to Lite and supports one command to turn both destinations off', async () => {
+  for (const [args, tier] of [
+    [['confirm'], 'lite'],
+    [['confirm', '--tier', 'off'], 'off'],
+  ] as const) {
+    const result = await run([...args]);
+    expect(result.status, result.stderr).toBe(0);
+    expect((await loader.loadAppConfig()).telemetryTier).toEqual({
+      kontour: tier,
+      operator: tier,
+    });
+  }
+});

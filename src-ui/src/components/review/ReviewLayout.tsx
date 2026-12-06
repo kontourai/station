@@ -259,7 +259,7 @@ export function ReviewLayout({
   }
 
   return (
-    <div className="pane-host" data-first-run-anchor="review">
+    <div className="pane-host">
       {deepLinkMissing && (
         <p role="status">
           That review item is no longer pending in {projectSlug}.
@@ -326,7 +326,7 @@ export function ReviewLayout({
                 </Button>
                 <Button
                   size="sm"
-                  variant="danger-outline"
+                  variant="danger"
                   disabled={bulkPending}
                   onClick={() => setBulkAction('reject')}
                 >

@@ -1,0 +1,19 @@
+{
+  "revision": "fa4e333c203ede1ab18d9d6f27511c4ba1162e21",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed index.css owner-comment corrections and shared-controls extraction. Reduced-motion duration/iteration rules, component exceptions, motion token ownership and route-transition owner are unchanged. No prose change; recorded measurements and captures retain their historical scope, not current device qualification.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed index.css comment-only changes and explicit shared-style imports for live dock/message rendering. Synthetic replay identity, controller/player ownership and effect isolation are unchanged. No prose correction; preserve the recorded browser matrix without treating it as candidate/native qualification.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed entry CSS owner-reference corrections and shared-control extraction. Entry import order, legacy alias values, channel overrides, theme roles, density/motion tokens and coarse-pointer floors remain unchanged. No prose correction; extraction is not token-migration completion or new theme/device qualification.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed recorded index.css dependency against its owner-comment-only changes. Runtime, route, service, adapter, authorization and persistence boundaries have no altered CSS dependency or backend contract. No prose change and no new backend-runtime qualification.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed index.css owner comments and the single shared-control stylesheet with explicit consumer imports. Shared primitive ownership, feature-local derivation, legacy aliases and separate responsive verification remain accurate. No prose change; source ownership is not computed-geometry proof and token debt remains inherited.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed HeaderActions' badge-width comments, which only name the relocated stylesheet owner. Manager opening, Escape, trigger restoration and focus containment code is unchanged. No prose change; blob-equality and browser observations remain tied to their historical revisions rather than this candidate.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed index.css owner-comment corrections against generated icon palette/assets, in-app channel tokens, Dev favicon substitution and startup/native icon staging claims. Executable CSS and artwork selection are unchanged. No prose correction; existing icon coverage still excludes in-app token qualification and no native build/device evidence is refreshed.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]}
+  ]
+}

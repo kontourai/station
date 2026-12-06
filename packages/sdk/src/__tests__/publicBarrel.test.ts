@@ -58,6 +58,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'notificationPreferences',
   'notifications',
   'operatingState',
+  'outsideClients',
   'plugins',
   'projectData',
   'projectS3Sources',
@@ -97,6 +98,8 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  externalSessionHistory:
+    'Published only from the documented external-session-history-query subpath for owner-scoped history discovery and import.',
   learningReview:
     'Published only from the documented learning-review-query subpath; keep scoped owner lifecycle reads and mutations outside the eager root entry.',
   privateInsights:
@@ -143,6 +146,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'station#3819: Activity-only roster query, intentionally published from the `@kontourai/station-sdk/live-activity` subpath to preserve the lazy Activity bundle boundary.',
   resourcePosture:
     'diagnostic-only and consumed by the lazy developer System tab; published only from the `@kontourai/station-sdk/resource-posture` subpath to keep it out of the root entry bundle graph.',
+  storageReport:
+    'Published from the storage-report subpath for Settings diagnostics.',
   setupImports:
     'published only from the `@kontourai/station-sdk/setup-imports-query` subpath to keep the capability-gated setup-import workflow out of the root entry bundle graph.',
   'secret-bindings':

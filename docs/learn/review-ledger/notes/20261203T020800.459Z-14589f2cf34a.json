@@ -1,0 +1,23 @@
+{
+  "revision": "3af3e6b7589aabf9f4ba3a7af419278c58c86463",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the module map's entries for the start composer and Home. Only StartComposer gained two optional props (a reason beside a disabled Start, and leaving out its own heading); nothing the map says about module ownership or dependencies changed.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Its link to the ACP guide is unaffected: the guide's only change is that the install button is named with the Station computer's name instead of 'Station'. No architectural claim about ACP chat changed.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added the nothing-installed arrangement (three cards above the composer, no composer heading or lede, Start disabled with its reason tied by aria-describedby). Checked it against StartComposer, HomeStartComposer and HomeSurface: the reason shows only when the Home passes chooseEngineFirst, and the Agent and model choices are left out then. Every other composer statement is unchanged because the new props default to off.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Section 4.1 now says what Home shows when nothing is installed: three cards, the two links, and the install in a dialog. Checked against FoundEngines (links), EngineChoice and HomeSurface (when it applies: first session, both reads answered, no engine found, nothing else able to run chats).","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/acp.md","note":"One sentence: the install button is now named with the Station computer's name. Checked EngineInstallTerminal: the button reads 'Install <engine> on <computer name>'. The operator, terminal and clean-environment statements around it are untouched.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/guides/connections.md","note":"One sentence: a turned-off engine's installer help now names the Station computer. Checked EngineInstallTerminal: 'Turn this engine on to install it on <computer name>.' The other statements in the section are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"It cites connections.md only for the paired-device sections; the changed sentence is about an install button's label and does not touch relationships between machines.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The row for what Station found on a new Home still names the right files. FoundEngines gained a nothing-installed variant of its links and a recheck, which starter work does not describe; no claim about starter work, About you answers or readiness changed.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added the nothing-installed paragraph to the first-run section: the three cards, the disabled Start and its reason, the install dialog (phone sheet), the operator-only rule with the command to copy for anyone else, Connect a provider, and the two links. Checked each statement against EngineChoice, HomeInstallDialog, EngineInstallTerminal (inDialog), FoundEngines and HomeSurface, and against the fixture shots under lanes/1.10c.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}

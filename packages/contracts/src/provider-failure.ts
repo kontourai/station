@@ -6,6 +6,7 @@ import {
 import { CONFINEMENT_REFUSAL_CODES } from './execution-confinement.js';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from './execution-target.js';
 import { AUTH_RATE_LIMITED_ERROR_CODE } from './http.js';
@@ -85,6 +86,7 @@ import {
   WORKLOAD_MEMORY_PRESSURE_CODE,
 } from './provider.js';
 import { SESSION_ENDED_REJECTION_CODE } from './session-lifecycle.js';
+import { PARALLEL_WRITER_REFUSED_CODE } from './workspace-isolation.js';
 
 export const PROVIDER_PLAN_QUOTA_EXHAUSTED_CODE =
   'provider-plan-quota-exhausted';
@@ -105,6 +107,7 @@ export const CONFINED_FULL_ACCESS_UNAVAILABLE_CODE =
  * port, never a payload or path).
  */
 export const CONFINED_NETWORK_DENIED_CODE = 'confined_network_denied';
+export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
 export const SESSION_START_IN_FLIGHT_CODE = 'session_start_in_flight';
 export const RESOURCE_ENGINE_START_CAPACITY_CODE =
   'resource_engine_start_capacity';
@@ -215,6 +218,8 @@ export const PROVIDER_FAILURE_KINDS = {
   [CONFINED_FULL_ACCESS_UNAVAILABLE_CODE]: 'permission_denied',
   [CONFINED_NETWORK_DENIED_CODE]: 'permission_denied',
   [SESSION_START_IN_FLIGHT_CODE]: 'busy',
+  [WORKTREE_UNAVAILABLE_CODE]: 'permission_denied',
+  [PARALLEL_WRITER_REFUSED_CODE]: 'permission_denied',
   [RESOURCE_ENGINE_START_CAPACITY_CODE]: 'busy',
   [RESOURCE_ENGINE_START_CANCELLED_CODE]: 'cancelled',
   [ADOPTION_CONTINUATION_IN_PROGRESS_CODE]: 'busy',
@@ -275,6 +280,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE]: 'input_unsupported',
   [CLIENT_PROTOCOL_INVALID_ERROR_CODE]: 'input_unsupported',
   [EXECUTION_ENGINE_CHANGED_CODE]: 'conflict',
+  [EXECUTION_CREDENTIAL_CHANGED_CODE]: 'conflict',
   [AUTH_RATE_LIMITED_ERROR_CODE]: 'rate_limited',
   [APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE]: 'permission_denied',
   [FOREGROUND_MESSAGE_INDETERMINATE_CODE]: 'indeterminate',

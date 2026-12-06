@@ -35,6 +35,7 @@ import {
   terminateProcessTree,
 } from '../infra/process-utils.js';
 import {
+  credentialNamespaceKey,
   type EnrolmentAuthState,
   type EnrolmentEngine,
   enrolmentChildEnv,
@@ -47,6 +48,11 @@ import {
   engineLoginCapabilities,
   mechanismEvidence,
 } from './engine-login-capabilities.js';
+import {
+  type LoginAttemptRegistry,
+  type LoginPin,
+  loginAttempts,
+} from './login-attempts.js';
 
 const logger = createLogger({ name: 'device-code-login' });
 
@@ -109,6 +115,8 @@ export interface DeviceCodeChildProcess {
 }
 
 export interface DeviceCodeLoginDeps {
+  /** Which attempts were cancelled by id; the runtime's shared one by default. */
+  attempts?: LoginAttemptRegistry;
   spawnLogin: (
     command: string,
     args: string[],
@@ -120,6 +128,7 @@ export interface DeviceCodeLoginDeps {
   verify: (
     engine: EnrolmentEngine,
     profileDir: string,
+    homeEnv?: Record<string, string>,
   ) => Promise<{ state: EnrolmentAuthState; detail?: string }>;
   now: () => Date;
   /** Returns a cancel function. Injected so deadline tests need no real clock. */
@@ -151,7 +160,8 @@ function defaultDeviceCodeLoginDeps(): DeviceCodeLoginDeps {
     },
     baseEnv: () => augmentedSpawnEnv(),
     capabilities: (engine) => engineLoginCapabilities(engine),
-    verify: (engine, profileDir) => verifyEnrolment(engine, profileDir),
+    verify: (engine, profileDir, homeEnv) =>
+      verifyEnrolment(engine, profileDir, undefined, homeEnv),
     now: () => new Date(),
     schedule: (run, delayMs) => {
       const timer = setTimeout(run, delayMs);
@@ -286,6 +296,12 @@ export function parseDeviceCodePrompt(
 interface LoginSession {
   record: DeviceCodeLoginRecord;
   readonly profileDir: string;
+  /** The home override this login runs and verifies under, when it is not the profile's own. */
+  readonly homeEnv?: Record<string, string>;
+  /** The sheet's id for this attempt, when it sent one. */
+  readonly attemptId?: string;
+  /** The target this attempt was started against; every later step uses it. */
+  readonly pin?: LoginPin;
   child?: DeviceCodeChildProcess;
   /** Set the moment a terminal phase is decided, so a later exit cannot revise it. */
   settled: boolean;
@@ -300,6 +316,10 @@ const CLOSED_REASON =
 interface PendingStart {
   readonly profileDir: string;
   readonly engine: EnrolmentEngine;
+  /** The attempt's identity, pinned when the start began. */
+  readonly key: string;
+  readonly attemptId?: string;
+  readonly pin?: LoginPin;
   cancelled?: DeviceCodeLoginRecord;
 }
 
@@ -326,9 +346,68 @@ export class DeviceCodeLoginManager {
     this.#deps = deps;
   }
 
-  status(profileDir: string): DeviceCodeLoginRecord | undefined {
+  get #attempts(): LoginAttemptRegistry {
+    return this.#deps.attempts ?? loginAttempts();
+  }
+
+  /**
+   * The login for this engine and directory. `engine` is what keeps two engines
+   * apart; without it the first login on that directory answers (the callers
+   * that predate engine-keyed identity).
+   */
+  status(
+    profileDir: string,
+    engine?: EnrolmentEngine,
+    homeEnv?: Record<string, string>,
+  ): DeviceCodeLoginRecord | undefined {
     this.#prune();
-    return this.#sessions.get(profileDir)?.record;
+    return this.#sessionFor(profileDir, engine, homeEnv)?.record;
+  }
+
+  /** An attempt by its id: its record and the target it was pinned to. */
+  findByAttempt(
+    attemptId: string,
+    engine: EnrolmentEngine,
+    profileDir: string,
+    homeEnv?: Record<string, string>,
+  ): { record: DeviceCodeLoginRecord; pin: LoginPin | undefined } | undefined {
+    this.#prune();
+    // The attempt's login in the namespace the caller is authorized for.
+    const session = this.#sessions.get(
+      credentialNamespaceKey(engine, profileDir, homeEnv),
+    );
+    if (session?.attemptId === attemptId)
+      return { record: session.record, pin: session.pin };
+    return undefined;
+  }
+
+  /**
+   * Whether a login for this connection is running or on its way (its target
+   * must not change): a live process, and a start still checking the engine's
+   * capabilities for the namespace it was pinned to.
+   */
+  hasLive(connectionId: string): boolean {
+    for (const session of this.#sessions.values())
+      if (isLive(session.record) && session.pin?.connectionId === connectionId)
+        return true;
+    for (const pending of this.#pending)
+      if (!pending.cancelled && pending.pin?.connectionId === connectionId)
+        return true;
+    return false;
+  }
+
+  #sessionFor(
+    profileDir: string,
+    engine: EnrolmentEngine | undefined,
+    homeEnv: Record<string, string> | undefined,
+  ): LoginSession | undefined {
+    if (engine)
+      return this.#sessions.get(
+        credentialNamespaceKey(engine, profileDir, homeEnv),
+      );
+    for (const session of this.#sessions.values())
+      if (session.profileDir === profileDir) return session;
+    return undefined;
   }
 
   /**
@@ -341,26 +420,52 @@ export class DeviceCodeLoginManager {
    * the session enters the map. A cancel or shutdown that arrives during those
    * awaits has no session to act on, so it is recorded against the pending
    * start and honoured at that re-check.
+   *
+   * `homeEnv` replaces the profile's own config-home override for the login
+   * and for every sign-in check around it. The default account passes the
+   * environment its sessions run under (nothing, when it has no override), so
+   * the CLI signs in where a chat will look for the credential.
    */
   async start(
     engine: EnrolmentEngine,
     profileDir: string,
     isCurrent: () => boolean = () => true,
+    homeEnv?: Record<string, string>,
+    attemptId?: string,
+    pin?: LoginPin,
   ): Promise<DeviceCodeStartResult> {
     this.#prune();
+    if (
+      this.#attempts.isCancelled(
+        attemptId,
+        credentialNamespaceKey(engine, profileDir, homeEnv),
+      )
+    ) {
+      return {
+        kind: 'cancelled',
+        record: this.#cancelledStartRecord(engine),
+      };
+    }
     if (this.#closed) {
       return { kind: 'closed', reason: CLOSED_REASON };
     }
-    const stopRefusal = this.#stopRefusal(profileDir);
+    const key = credentialNamespaceKey(engine, profileDir, homeEnv);
+    const stopRefusal = this.#stopRefusal(key);
     if (stopRefusal) return stopRefusal;
-    const existing = this.#sessions.get(profileDir);
+    const existing = this.#sessions.get(key);
     if (existing && isLive(existing.record)) {
       return { kind: 'existing', record: existing.record };
     }
     if (this.#occupiedLoginSlots() >= DEVICE_CODE_MAX_LIVE_LOGINS) {
       return { kind: 'busy', reason: busyReason() };
     }
-    const pending: PendingStart = { profileDir, engine };
+    const pending: PendingStart = {
+      profileDir,
+      engine,
+      key,
+      ...(attemptId ? { attemptId } : {}),
+      ...(pin ? { pin } : {}),
+    };
     this.#pending.add(pending);
     try {
       return await this.#startAfterChecks(
@@ -368,6 +473,7 @@ export class DeviceCodeLoginManager {
         profileDir,
         pending,
         isCurrent,
+        homeEnv,
       );
     } finally {
       this.#pending.delete(pending);
@@ -379,6 +485,7 @@ export class DeviceCodeLoginManager {
     profileDir: string,
     pending: PendingStart,
     isCurrent: () => boolean,
+    homeEnv: Record<string, string> | undefined,
   ): Promise<DeviceCodeStartResult> {
     const capabilities = await this.#deps.capabilities(engine);
     const interruptedDuringProbe = this.#startInterruption(pending, isCurrent);
@@ -397,7 +504,7 @@ export class DeviceCodeLoginManager {
     // approves the code, and a later "authenticated" could not be told apart
     // from the credential that was already there. Refusing here is what lets
     // `#onExit` read `authenticated` as this login's own result.
-    const current = await this.#currentAuthState(engine, profileDir);
+    const current = await this.#currentAuthState(engine, profileDir, homeEnv);
     const interruptedDuringVerification = this.#startInterruption(
       pending,
       isCurrent,
@@ -419,7 +526,9 @@ export class DeviceCodeLoginManager {
     // below is synchronous, so a check made here holds until the session is in
     // the map: this is where single-flight and the cap are actually enforced,
     // and the checks at the top are only a fast path.
-    const raced = this.#sessions.get(profileDir);
+    const raced = this.#sessions.get(
+      credentialNamespaceKey(engine, profileDir, homeEnv),
+    );
     if (raced && isLive(raced.record)) {
       return { kind: 'existing', record: raced.record };
     }
@@ -430,6 +539,9 @@ export class DeviceCodeLoginManager {
     const startedAt = this.#deps.now();
     const session: LoginSession = {
       profileDir,
+      ...(homeEnv ? { homeEnv } : {}),
+      ...(pending.attemptId ? { attemptId: pending.attemptId } : {}),
+      ...(pending.pin ? { pin: pending.pin } : {}),
       settled: false,
       cancelTimers: [],
       record: {
@@ -442,7 +554,10 @@ export class DeviceCodeLoginManager {
       },
     };
     this.#pending.delete(pending);
-    this.#sessions.set(profileDir, session);
+    this.#sessions.set(
+      credentialNamespaceKey(engine, profileDir, homeEnv),
+      session,
+    );
 
     let baseEnv: Awaited<ReturnType<DeviceCodeLoginDeps['baseEnv']>>;
     try {
@@ -465,7 +580,7 @@ export class DeviceCodeLoginManager {
       return { kind: 'cancelled', record: session.record };
     }
     if (!isCurrent()) {
-      this.cancel(profileDir);
+      this.cancel(profileDir, engine, homeEnv);
       return { kind: 'cancelled', record: session.record };
     }
     const args = [
@@ -478,7 +593,7 @@ export class DeviceCodeLoginManager {
         env: enrolmentChildEnv(
           engine,
           baseEnv,
-          enrolmentHomeEnv(engine, profileDir),
+          homeEnv ?? enrolmentHomeEnv(engine, profileDir),
         ),
       });
     } catch {
@@ -543,14 +658,53 @@ export class DeviceCodeLoginManager {
   }
 
   /** Cancel a pending start or stop a live login and its process tree. */
-  cancel(profileDir: string): DeviceCodeLoginRecord | undefined {
+  cancel(
+    profileDir: string,
+    engine?: EnrolmentEngine,
+    homeEnv?: Record<string, string>,
+    attemptId?: string,
+  ): DeviceCodeLoginRecord | undefined {
+    // By id: remembered first, so a start that has not registered anything yet
+    // still finds itself cancelled, and found by the id, so it is the attempt
+    // the sheet made that is stopped, not a newer one on the same account.
+    if (attemptId)
+      this.#attempts.cancel(
+        attemptId,
+        engine
+          ? credentialNamespaceKey(engine, profileDir, homeEnv)
+          : undefined,
+      );
     let cancelled: DeviceCodeLoginRecord | undefined;
     for (const pending of this.#pending) {
-      if (pending.profileDir !== profileDir || pending.cancelled) continue;
+      if (pending.cancelled) continue;
+      if (
+        attemptId
+          ? pending.attemptId !== attemptId ||
+            (engine !== undefined &&
+              pending.key !==
+                credentialNamespaceKey(engine, profileDir, homeEnv))
+          : engine
+            ? pending.key !==
+              credentialNamespaceKey(engine, profileDir, homeEnv)
+            : pending.profileDir !== profileDir
+      )
+        continue;
       pending.cancelled = this.#cancelledStartRecord(pending.engine);
       cancelled ??= pending.cancelled;
     }
-    const session = this.#sessions.get(profileDir);
+    // By id it is that attempt's login, and only in the namespace the caller is
+    // authorized for.
+    const session = attemptId
+      ? engine
+        ? this.#sessionFor(profileDir, engine, homeEnv)?.attemptId === attemptId
+          ? this.#sessionFor(profileDir, engine, homeEnv)
+          : undefined
+        : [...this.#sessions.values()].find(
+            (s) => s.attemptId === attemptId && s.profileDir === profileDir,
+          )
+      : this.#sessionFor(profileDir, engine, homeEnv);
+    if (attemptId && !session && !cancelled && engine)
+      cancelled = this.#cancelledStartRecord(engine);
     if (!session || !isLive(session.record)) return cancelled;
     this.#stop(session);
     this.#settle(session, { ...session.record, phase: 'cancelled' });
@@ -568,17 +722,22 @@ export class DeviceCodeLoginManager {
   ): DeviceCodeStartResult | undefined {
     const record = pending.cancelled;
     if (record) return { kind: 'cancelled', record };
+    if (this.#attempts.isCancelled(pending.attemptId, pending.key))
+      return {
+        kind: 'cancelled',
+        record: this.#cancelledStartRecord(pending.engine),
+      };
     if (this.#closed || !isCurrent()) {
       return {
         kind: 'cancelled',
         record: this.#cancelledStartRecord(pending.engine),
       };
     }
-    return this.#stopRefusal(pending.profileDir);
+    return this.#stopRefusal(pending.key);
   }
 
-  #stopRefusal(profileDir: string): DeviceCodeStartResult | undefined {
-    const state = this.#stopping.get(profileDir);
+  #stopRefusal(key: string): DeviceCodeStartResult | undefined {
+    const state = this.#stopping.get(key);
     if (!state) return undefined;
     return {
       kind: 'busy',
@@ -595,8 +754,8 @@ export class DeviceCodeLoginManager {
    */
   cancelAll(): void {
     this.#closed = true;
-    for (const profileDir of [...this.#sessions.keys()]) {
-      this.cancel(profileDir);
+    for (const session of [...this.#sessions.values()]) {
+      this.cancel(session.profileDir, session.record.engine, session.homeEnv);
     }
   }
 
@@ -622,7 +781,11 @@ export class DeviceCodeLoginManager {
     // successful write gets a non-zero one. Only the engine knows.
     let verification: { state: EnrolmentAuthState; detail?: string };
     try {
-      verification = await this.#deps.verify(engine, profileDir);
+      verification = await this.#deps.verify(
+        engine,
+        profileDir,
+        session.homeEnv,
+      );
     } catch {
       verification = { state: 'unknown' };
     }
@@ -647,8 +810,8 @@ export class DeviceCodeLoginManager {
 
   #occupiedLoginSlots(): number {
     let count = this.#stopping.size;
-    for (const [profileDir, session] of this.#sessions) {
-      if (isLive(session.record) && !this.#stopping.has(profileDir)) count += 1;
+    for (const [key, session] of this.#sessions) {
+      if (isLive(session.record) && !this.#stopping.has(key)) count += 1;
     }
     return count;
   }
@@ -656,9 +819,10 @@ export class DeviceCodeLoginManager {
   async #currentAuthState(
     engine: EnrolmentEngine,
     profileDir: string,
+    homeEnv: Record<string, string> | undefined,
   ): Promise<EnrolmentAuthState> {
     try {
-      return (await this.#deps.verify(engine, profileDir)).state;
+      return (await this.#deps.verify(engine, profileDir, homeEnv)).state;
     } catch {
       return 'unknown';
     }
@@ -681,12 +845,16 @@ export class DeviceCodeLoginManager {
     const child = session.child;
     if (!child) return;
     session.child = undefined;
-    const { profileDir } = session;
-    this.#stopping.set(profileDir, 'stopping');
+    const key = credentialNamespaceKey(
+      session.record.engine,
+      session.profileDir,
+      session.homeEnv,
+    );
+    this.#stopping.set(key, 'stopping');
     void child.stop().then(
-      () => this.#stopping.delete(profileDir),
+      () => this.#stopping.delete(key),
       (error: unknown) => {
-        this.#stopping.set(profileDir, 'unconfirmed');
+        this.#stopping.set(key, 'unconfirmed');
         logger.warn('Device login process tree did not confirm exit', {
           engine: session.record.engine,
           error: String(error),
@@ -697,11 +865,11 @@ export class DeviceCodeLoginManager {
 
   #prune(): void {
     const nowMs = this.#deps.now().getTime();
-    for (const [profileDir, session] of this.#sessions) {
+    for (const [key, session] of this.#sessions) {
       if (isLive(session.record)) continue;
       const finishedAtMs = session.finishedAtMs ?? nowMs;
       if (nowMs - finishedAtMs >= DEVICE_CODE_RECORD_RETENTION_MS) {
-        this.#sessions.delete(profileDir);
+        this.#sessions.delete(key);
       }
     }
   }

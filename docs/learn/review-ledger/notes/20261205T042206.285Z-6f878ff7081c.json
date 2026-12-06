@@ -1,0 +1,25 @@
+{
+  "revision": "8b0de6b7bd0add838de2f5e868467942676c5155",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced Inbox inputs through ChatDock, MobileInboxPanel and the shared controller: the current inventory/read acknowledgement still updates rows and triggers the same Retry and last-known paths. Shallow memoization changes render work, not request identity or mounted reader behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The embedded Inbox remains inside Chat and the reader stays mounted when covered. The source-scoped eligibility cleanup does not alter placement, focus ownership, or exact opener identity.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked that changes do not alter hiding versus mounting the mobile Inbox, same-document Back, retained draft, list position, or Browse all conversations opening. The paired browser path verifies Back, first visible row and draft restoration; focused controller tests exercise search.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked MobileInboxPanel still subscribes to its own settings and projection, and uses the same touch/desktop action owners. Shallow memoization does not hold stale changed props or remount the list. These checks are in desktop Chromium, not physical touch evidence.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock still calls the same inventory, open/read and acknowledgement owners; stable callback and list identities change none of the route payloads, read fences, failures or stream consumers referenced here.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The touched dock changes are limited to Inbox list identity, its callbacks and drag eligibility ownership. Checked that they do not change configuration precedence, attachment admission/retry or captured send scope.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read useConversationInventoryQuery and its paging/authority callers. Loaded items retain array identity across caller renders but refetch, mutation and new pages still publish changed data; no public shape, cursor, request scope or cancellation change.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeConversations.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the inventory/error/Retry wiring in ChatDock and the shared Inbox controller. Read acknowledgement still uses the rendered content version and the same invalidation; memoization does not reinterpret last-known status or change its recovery owners.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Inbox history and reader switches keep the same navigation and draft owners. A drag from an eligible row survives closing the other chat pane and stops when its last publisher leaves. Composer tests still enforce Station scope and reject forged drags; reference picker and send admission are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked ChatDock still routes to the same shell and Project context for Board work; the changes affect Inventory render inputs and reference eligibility cleanup, not Board or layout placement, draft ownership or proposal actions.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

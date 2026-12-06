@@ -1,0 +1,81 @@
+{
+  "revision": "cec2edd908d70d9b34ad66c0c80cc367125edeb7",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Searched the page for paired-device registry, settled names and pairing-service claims; it describes the ingress deployment and says nothing about them. The change moves the settled-name flag into a file beside the registry and adds a credential-level passthrough; the page's claims are unaffected.","inputs":["deploy/public-ingress/README.md","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for the Settings view, the command palette and the device pairing service. The palette now asks the operator read before offering Device hosts and the Settings view needs that read for sections that do not own it; the pairing service writes settled names to a sidecar file. Found no module-map line that states either, so no passage needed editing.","inputs":["docs/architecture/module-map.md","src-server/services/ssh/device-pairing-service.ts","src-ui/src/components/CommandPalette.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched for the paired-device registry and name handling; the page covers channel and home authority, not device names. The pairing service change (settled names in a sidecar file) does not touch what it says.","inputs":["docs/design/channel-home-authority.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Searched for device names and the registry; the passages found (a Station named in an older delivery) are about delivery, not naming. The pairing service now keeps settled names beside the registry; nothing the page says changes.","inputs":["docs/design/notification-delivery.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Read the passages on host-browser and owner-device standing. The environment security service gained a credentialMayManagePairing passthrough to the pairing service's existing rule and the pairing service moved the settled-name flag to a sidecar file; standing, approval and rename rules are unchanged.","inputs":["docs/design/operator-device-access.md","src-server/runtime/__tests__/operator-credential-host-locality.test.ts","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Searched for operator-only sections and the palette. Device hosts now needs a confirmed operator in the Settings view and in the palette (the operator read must have answered); the page's account of sections and conditionals does not state the old rule of mounting on a failed read.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Read the Device hosts row (line 90): it says the section moves under Developer tools. That still holds, and it is now also shown only to a confirmed operator; the row does not say otherwise.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites docs/reference/api.md for the operator-only terminal and command-execution rules. The api.md edit adds per-request viewerCanApprove and viewerCanDeny to the pairing attention item and does not change the rule at line 190 (isOperatorsOwnDevice).","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Read the Device entry: it names paired-devices.json and says an operator can rename a device. Both remain true; the registry file keeps its name and the settled-name flag lives in a separate file. connect.md now says a delegation's attention item carries its requested scope; the glossary does not state that.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched for the device-pairing attention item and its fields; the page is about Agent configuration and cites the attention source only for other item kinds. The new per-request approve and deny fields do not change it.","inputs":["docs/guides/agent-configuration.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Cites docs/user/settings.md. The edit adds a sentence that Device hosts appears once Station has confirmed the operator; the page says nothing about Device hosts.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Read lines 384-392: 'Let the current Station send work to the destination' requests a delegation grant, which is the direction the page and the Connect a Station dialog now both state (the page's own choice previously read the other way and now matches). Also read the pairing approval passage at 2712; Review and Needs attention behaviour is unchanged for ordinary requests.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched for registry, paired-device and rollback. The matches concern release and service registries and installer rollback scenarios, not the paired-device registry file or its keys. The registry file keeps exactly the keys the earlier release accepts (the settled-name flag moved to a sidecar file), so nothing the page says changes.","inputs":["docs/guides/deployment.md","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Cites docs/user/settings.md for the Developer tools gate. The edit only adds that Device hosts waits for a confirmed operator; the page's preview rules are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched for pairing, device names and the registry; found only transfer-controller claims. The pairing service change does not alter them.","inputs":["docs/guides/home-transfer-controller.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites docs/reference/api.md. The api.md edit documents the new requestKind, viewerCanApprove and viewerCanDeny fields; the page's integration guidance does not describe the pairing attention item.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read the passage on the Paired devices panel (line 125) and searched for the Connect a Station dialog; it does not describe the sender or receiver wording of the consent steps. The dialog now names the Station by the name it reports, which the page does not state.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Searched for device rename, approval and the registry. The pairing service change (settled-name sidecar) does not alter the passkey confirmation rules the page describes.","inputs":["docs/guides/operator-passkeys.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Cites the attention route source; searched for the device-pairing item. The page is about starter work items, and the route change adds an optional per-request decision callback for pairing items only.","inputs":["docs/guides/starter-work.md","src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Read the passage about the private paired-device record and its push subscription. The registry record keeps exactly the keys the earlier release accepts (the settled-name flag is written to a separate file), and the attention item gains optional fields; the page's push claims are unchanged.","inputs":["docs/guides/web-push-notifications.md","src-server/services/projects/attention-projection.ts","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Cites the attention route source. The walkthrough shows a request inspector with Deny and Approve once; the pairing-specific per-request authority fields do not change that walkthrough.","inputs":["docs/learn/walkthroughs.md","src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Read the ConfirmModal example (lines 250-270). ConfirmModal gained an optional overlayClassName prop (for example responsive-sheet); the example's props are still valid and unchanged for its 22 call sites.","inputs":["docs/patterns/frontend.md","src-ui/src/components/modals/ConfirmModal.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the line listing browser/device hosts among the Settings areas (line 81): a plan item, still accurate. The settings catalog change affects only who is offered Device hosts.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched for credential and pairing checks; the page covers smoke confidence for agents. The environment security service's new credentialMayManagePairing passthrough adds no behaviour the page describes.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Edited: the pairing Needs attention item now carries requestedScope and requestKind for a non-account-bound request to a reader who can decide it, with viewerCanApprove and viewerCanDeny per request and the routes' own caller and kind rules. Re-read the confirm, deny, rename and attention passages (lines 8282, 8500-8520) against the code in pairing-decision-authority.ts and the confirm and deny routes. The pairing service change moves the settled-name flag to a sidecar file and does not alter the documented routes.","inputs":["docs/reference/api.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the stationName row (line 85): the name every device shows. Unchanged; the pairing service change concerns device names, not this setting.","inputs":["docs/reference/config.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Edited: a delegation's Needs attention item now carries requestedScope and requestKind 'delegation' with no list to limit it. Re-read lines 549-575 and 1238: the page's choice 'Let this Station send work to it' now matches the dialog's direction. The registry preservation note near line 812 stays true since the earlier release can read the registry after a rename.","inputs":["docs/reference/connect.md","src-server/services/ssh/__tests__/device-pairing-service.test.ts","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Cites packages/contracts/src/attention.ts. The device-pairing item gained optional requestKind, viewerCanApprove and viewerCanDeny and a clarified viewerCanDecide; searched the page for the item's fields and found it lists contract modules rather than item fields, so no passage changed.","inputs":["docs/reference/contracts.md","packages/contracts/src/attention.ts","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched for environment variables the pairing service reads; the settled-name sidecar adds none. No passage affected.","inputs":["docs/reference/env-vars.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Cites the command palette source. The palette now calls usePluginVisibilityQuery, an existing SDK hook, while open with Developer tools on; searched the page for palette and plugin visibility and found no claim that the palette makes no operator request.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Cites the attention projection and card sources. Searched for the device-pairing item; the page documents session reads. The new optional pairing item fields do not change a documented session response.","inputs":["docs/reference/session-api.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Cites the Settings view. Searched for device-hosts and operator sections: the deep-link table is unchanged, and a device-hosts link for a caller not confirmed as operator now selects nothing, as for a refused read.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Cites the Settings view; searched for the sections it changed. The telemetry page describes Privacy & sharing, unaffected by the operator-read rule for Device hosts.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read lines 1208 and 1352-1358: credentialMayManagePairing still admits the host-issued browser with the same limits (device grants only, never a delegation, never a protected scope). The attention read now mirrors those limits per request, and the environment security service only forwards the same predicate.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched for pairing and approval: lines 160-169 describe pairing a phone by code or QR, and the Station name at line 159. None of it changes; the attention route change adds optional fields for device-pairing items only.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Edited the Device hosts section: it now says the section appears once Station has confirmed the operator. Re-read lines 16 and 494-505 against SettingsView and the palette code, which both require the operator read to have answered with Developer tools on.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Capture of a request inspector with Deny and Approve once. Checked against the route change: it covers approval items, not device pairing items; the new fields apply only to device-pairing attention items, so the picture still shows what the product does.","inputs":["docs/learn/media/inspect-request.png","src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Recording of the same inspector. The change adds optional fields to device-pairing items only; it does not change approval items, so the recording still matches the product.","inputs":["docs/learn/media/inspect-request.webm","src-server/routes/orchestration/attention.ts"]}
+  ]
+}

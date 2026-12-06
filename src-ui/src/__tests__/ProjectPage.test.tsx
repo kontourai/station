@@ -198,10 +198,6 @@ vi.mock('../hooks/useGitStatus', () => ({
   useGitLog: sdkMocks.operatorGitLog,
 }));
 
-vi.mock('../hooks/useRecentLayouts', () => ({
-  trackRecentLayout: vi.fn(),
-}));
-
 vi.mock('../contexts/ProjectsContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useScopedProjectPageViewQuery: vi.fn(() => {

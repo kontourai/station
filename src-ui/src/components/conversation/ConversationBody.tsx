@@ -23,7 +23,6 @@ import {
   turnInterruptedContinueClientTurnId,
   turnInterruptedContinuePrompt,
 } from '@kontourai/station-shared/runtime-event-projection';
-import { StatusBadge } from '@kontourai/ui/react';
 import React, {
   type RefObject,
   useCallback,
@@ -57,6 +56,7 @@ import {
 } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
@@ -114,6 +114,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
+import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -158,6 +159,7 @@ import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
 import { ConversationComposer } from './ConversationComposer';
@@ -187,25 +189,53 @@ const SCHEDULE_TOOLS = new Set([
   'propose_job',
 ]);
 
+interface SchedulePart {
+  type?: string;
+  toolName?: string;
+  state?: string;
+  args?: unknown;
+  input?: unknown;
+}
+
+/** Whether a tool call's text names a scheduling tool, by the call object. */
+const callNamesScheduleTool = new WeakMap<object, boolean>();
+
+/**
+ * Whether a call is a scheduling tool, or a script that ran one. A script
+ * tool runs Station Control tools inside a single call, so the stream never
+ * shows the scheduling tool as a call of its own; the script's arguments
+ * name it. The arguments are read once per call: a part that was not
+ * updated keeps its object across stream updates.
+ */
+function mayHaveScheduled(part: SchedulePart): boolean {
+  if (SCHEDULE_TOOLS.has(stationControlToolName(part.toolName) ?? ''))
+    return true;
+  let named = callNamesScheduleTool.get(part);
+  if (named === undefined) {
+    const call = JSON.stringify(part.args ?? part.input ?? '');
+    named = [...SCHEDULE_TOOLS].some((tool) => call.includes(tool));
+    callNamesScheduleTool.set(part, named);
+  }
+  return named;
+}
+
 /**
  * When the chat's schedule may have changed: a turn started or ended (a
- * check-back sent, a stop), or the running turn finished a scheduling tool
- * call. Not every streamed event: the summary's event count moves on every
- * delta, and each move re-read the schedule.
+ * check-back sent, a stop), or the running turn finished a call that
+ * scheduled something. Not every streamed event: the summary's event count
+ * moves on every delta, and each move re-read the schedule.
  */
 export function agentScheduleRefreshKey(
   openTurnId: string | undefined,
-  parts:
-    | readonly { type?: string; toolName?: string; state?: string }[]
-    | undefined,
+  parts: readonly SchedulePart[] | undefined,
 ): string {
   const scheduled = (parts ?? []).filter(
     (part) =>
       part.type === 'tool-invocation' &&
-      SCHEDULE_TOOLS.has(stationControlToolName(part.toolName) ?? '') &&
       part.state !== 'call' &&
       part.state !== 'running' &&
-      part.state !== 'partial-call',
+      part.state !== 'partial-call' &&
+      mayHaveScheduled(part),
   ).length;
   return `${openTurnId ?? 'idle'}:${scheduled}`;
 }
@@ -321,6 +351,7 @@ export interface ConversationTranscriptSnapshot {
 
 export interface ConversationBodyProps {
   transcriptSnapshotRef?: RefObject<ConversationTranscriptSnapshot | null>;
+  readerPositionProject?: string | null;
   owner?: OwnerAttribution | null;
   activeSession: ChatSession;
   workingDirectory?: string | null;
@@ -364,6 +395,8 @@ export interface ConversationBodyProps {
     | 'send'
     | 'undo'
   > & {
+    checkingStatus?: boolean;
+    statusCheckExhausted?: boolean;
     selection?: NonNullable<
       ReturnType<
         typeof import('../chat-dock/useStagedAgentChange').useStagedAgentChange
@@ -608,6 +641,7 @@ export function ConversationBody(
 
 function LiveConversationBody({
   activeSession,
+  readerPositionProject,
   transcriptSnapshotRef,
   workingDirectory,
   activeOrchestrationSession,
@@ -649,6 +683,7 @@ function LiveConversationBody({
 }: ConversationBodyProps) {
   const [scrollControlsTarget, setScrollControlsTarget] =
     useState<HTMLDivElement | null>(null);
+  const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
   const {
     apiBase,
@@ -658,7 +693,7 @@ function LiveConversationBody({
   } = useConversationConnection();
   const visibilityFlags = useSurfaceVisibilityFlags();
   const { transport, transcript, streamStatus, turnInFlight } =
-    useConversationController(activeSession);
+    useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
     ? transcript.settled &&
       !transcript.revalidating &&
@@ -803,6 +838,16 @@ function LiveConversationBody({
   // started it. Only a busy wait this tab sees no turn for (a missed
   // terminal) stays draft-only behind its Check again notice.
   const busyWaitBlocksSend = busyOpen && !turnInFlight;
+  const busyWaitReconcile = useBackgroundStatusReconciliation({
+    active: Boolean(busyWaitBlocksSend && onRetryConversationOpen),
+    resetKey: `${activeSession.id}:${activeSession.conversationId ?? ''}:${activeSession.conversationOpenState?.status ?? ''}`,
+    initialDelayMs: 1_500,
+    intervalsMs: [3_000, 6_000],
+    check: async () => {
+      await onRetryConversationOpen?.();
+      return 'pending' as const;
+    },
+  });
   const resolvingOpen = openPhase === 'resolving';
   // Whether THIS caller may send into this conversation or start a chat, as
   // the server's own boundary answered it on the open read (`callerAccess`).
@@ -932,6 +977,7 @@ function LiveConversationBody({
     onRecoveryFocus: focusRecoveredComposer,
     catchingUp: streamCatchingUp,
     apiBase,
+    onOpenAgents: onOpenBackgroundTasks,
   });
   /*
    * One transitional state for the whole conversation, from the two things
@@ -1287,15 +1333,49 @@ function LiveConversationBody({
       return chatInput.handleSend(undefined, undefined, {
         ambientContext,
         ...(intent === 'steer'
-          ? {}
+          ? { requireSteer: true }
           : { queueOnBusy: true, queueFilesOnBusy: queueTakesFiles }),
       });
     },
     [getComposedContext, chatInput, queueTakesFiles, stagedAgentChange],
   );
-  const nativeSteering =
-    sessionSteeringPlacement(activeSession.orchestrationDurability).state ===
-    'native';
+  const steerPlacement = sessionSteeringPlacement(
+    activeSession.orchestrationDurability,
+  );
+  const nativeSteering = steerPlacement.state === 'native';
+  const [queueToolbar, setQueueToolbar] = useState<HTMLDivElement | null>(null);
+  const [queueEditTarget, setQueueEditTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [queueDraft, setQueueDraft] = useState<{
+    sessionId: string;
+    text: string;
+    saving?: boolean;
+  } | null>(null);
+  const queueEdit =
+    queueDraft?.sessionId === activeSession?.id ? queueDraft : null;
+  const queueEditing = queueEdit !== null;
+  const queueSessionId = activeSession?.id;
+  useEffect(() => {
+    setQueueDraft((draft) =>
+      draft?.sessionId === queueSessionId ? draft : null,
+    );
+  }, [queueSessionId]);
+  useEffect(() => {
+    if (!queueEditing) return;
+    const frame = requestAnimationFrame(() =>
+      chatInput.textareaRef.current?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [queueEditing, chatInput.textareaRef]);
+  const [pendingSteerTarget, setPendingSteerTarget] =
+    useState<HTMLDivElement | null>(null);
+  const steerEffect = nativeSteering
+    ? 'Adds to the running turn'
+    : steerPlacement.state === 'emulated' &&
+        steerPlacement.boundary === 'engine-defined'
+      ? 'Stops the step and continues'
+      : 'Sends at the next safe boundary';
   const steeringUnavailableReason = activeSession.orchestrationDurability
     ? undefined
     : activeOrchestrationSessionRead === 'pending'
@@ -1303,6 +1383,8 @@ function LiveConversationBody({
       : 'Steering unavailable: the host did not report a durability profile.';
   const busyFollowUp =
     turnInFlight &&
+    !stagedAgentChange &&
+    activeSession.conversationActivity?.openTurn?.trigger !== 'provider' &&
     chatInput.attachments.length === 0 &&
     sessionAdapterSupportsSteering(activeSession.orchestrationDurability)
       ? 'steer'
@@ -1856,7 +1938,7 @@ function LiveConversationBody({
                   : chatErrorCode === MCP_SIGN_IN_REQUIRED_CODE
                     ? {
                         label: 'Sign in to tool',
-                        onClick: () => navigate('/connections/tools'),
+                        onClick: () => navigate('/customize/tools'),
                       }
                     : chatErrorCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
                         activeSession.agentConnectionId
@@ -1864,7 +1946,7 @@ function LiveConversationBody({
                           label: 'Sign in',
                           onClick: () =>
                             navigate(
-                              `/connections/engines/${encodeURIComponent(activeSession.agentConnectionId ?? '')}`,
+                              `/customize/engines/${encodeURIComponent(activeSession.agentConnectionId ?? '')}`,
                             ),
                         }
                       : chatErrorCode === ENGINE_MEMORY_EXHAUSTED_CODE
@@ -2177,6 +2259,7 @@ function LiveConversationBody({
           <LazyBoundary
             load={loadChatMessageList}
             pending={CHAT_MESSAGE_LIST_PENDING}
+            shareAcrossMounts
             componentProps={{
               activeSession: renderedSession,
               recordAgents: agents,
@@ -2184,6 +2267,8 @@ function LiveConversationBody({
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
               scrollControlsTarget,
+              composerLayoutReservationRef,
+              pendingSteerRef: setPendingSteerTarget,
               showReasoning,
               showToolDetails,
               renderOverride,
@@ -2215,6 +2300,18 @@ function LiveConversationBody({
               ),
               onLoadOlder: transcript.loadOlder,
               onLoadTurn: transcript.loadTurn,
+              readerPositionKey: transcript.readerPositionKey,
+              readerHistory: !transcript.enabled
+                ? 'disabled'
+                : transcript.settled &&
+                    !transcript.revalidating &&
+                    !transcript.loading &&
+                    !transcript.catchingUp
+                  ? 'ready'
+                  : 'waiting',
+              onReaderPlaceChange: transcript.enabled
+                ? transcript.setReaderPlace
+                : undefined,
               onOpenBackgroundTasks,
               liveStatusUnavailable: activeSession.replay
                 ? observationUnavailable
@@ -2321,6 +2418,25 @@ function LiveConversationBody({
             sessionId: activeSession.id,
             messages: activeSession.queuedMessages,
             metadata: activeSession.queuedMessageMetadata,
+            nextFirst: true,
+            queueToolbar,
+            composerEdit: {
+              target: queueEditTarget,
+              text: queueEdit?.text,
+              start: (text: string) =>
+                setQueueDraft({ sessionId: activeSession.id, text }),
+              finish: () =>
+                setQueueDraft((draft) =>
+                  draft?.sessionId === activeSession.id ? null : draft,
+                ),
+              setSaving: (saving: boolean) =>
+                setQueueDraft((draft) =>
+                  draft?.sessionId === activeSession.id
+                    ? { ...draft, saving }
+                    : draft,
+                ),
+            },
+            pendingSteerTarget,
             outbox: outboxRows,
             // The pill's fact when the server's turn record is here (it
             // survives a reload; the live parts do not), unless the user
@@ -2384,6 +2500,8 @@ function LiveConversationBody({
               ),
             steeringUnavailableReason,
             canSteer:
+              activeSession.conversationActivity?.openTurn?.trigger !==
+                'provider' &&
               Boolean(
                 isExecutionActive ||
                   activeSession.queuedMessageMetadata?.some(
@@ -2701,6 +2819,10 @@ function LiveConversationBody({
             : undefined
         }
       />
+      <DelegationGrantPostureBadge
+        apiBase={apiBase}
+        sessionId={activeOrchestrationSession?.threadId}
+      />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}
       <UsageLimitBanner
@@ -2791,8 +2913,8 @@ function LiveConversationBody({
                     onClick={() =>
                       navigate(
                         agent.unavailableFix?.target
-                          ? `/connections/engines/${encodeURIComponent(agent.unavailableFix.target)}`
-                          : '/connections/engines',
+                          ? `/customize/engines/${encodeURIComponent(agent.unavailableFix.target)}`
+                          : '/customize/engines',
                       )
                     }
                     style={BANNER_LINK_BUTTON_STYLE}
@@ -2932,7 +3054,9 @@ function LiveConversationBody({
         the recovery notice owns. A genuine wait (turn in flight) keeps the
         current draft-only behavior below.
       */}
-      {busyOpen && !turnInFlight ? (
+      {busyOpen &&
+      !turnInFlight &&
+      (!onRetryConversationOpen || busyWaitReconcile.exhausted) ? (
         <div className="session-history-controls" role="status">
           <span>
             Waiting for the active turn to finish. If it already has, check
@@ -2971,10 +3095,9 @@ function LiveConversationBody({
             margin: '0 var(--k-space-3) var(--k-space-2)',
           }}
         >
-          <StatusBadge
-            status="Waiting for another engine to start"
-            tone="caution"
-          />
+          <StatusChip tone="caution">
+            Waiting for another engine to start
+          </StatusChip>
         </div>
       )}
       {turnProgressSilence &&
@@ -3095,47 +3218,62 @@ function LiveConversationBody({
               ) : undefined
             }
             activityRef={setScrollControlsTarget}
+            layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
-            draftText={chatInput.quotedDraftText}
+            queueEditTargetRef={setQueueEditTarget}
+            draftText={queueEdit?.text ?? chatInput.quotedDraftText}
             quoteContext={chatInput.quotes}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
             composerNotice={settled ? SETTLED_COMPOSER_NOTICE : undefined}
             stagedAgentNotice={
               stagedAgentChange
-                ? {
-                    label: stagedAgentChange.pending
-                      ? stagedAgentChange.pending.sending
-                        ? 'Sending Agent change…'
-                        : 'Agent change unconfirmed'
-                      : `Next message: ${stagedSelection?.agent.name} · ${stagedSelection?.executionAgent?.engineDisplayName ?? stagedSelection?.agent.engineDisplayName ?? stagedSelection?.connectionId ?? 'Station'} · ${stagedSelection?.modelId ?? 'Agent default'}`,
-                    onCheck:
-                      stagedAgentChange.pending &&
-                      !stagedAgentChange.pending.sending
-                        ? () =>
-                            void (stagedAgentChange.canWithdraw
-                              ? stagedAgentChange.withdraw()
-                              : stagedAgentChange.send())
-                        : undefined,
-                    checkLabel: stagedAgentChange.canWithdraw
-                      ? 'Withdraw Send'
-                      : stagedAgentChange.canRetry
-                        ? 'Retry Send'
-                        : 'Check status',
-                    onUndo: stagedAgentChange.pending
-                      ? undefined
-                      : stagedAgentChange.undo,
-                  }
+                ? (() => {
+                    const checkingRestored =
+                      Boolean(stagedAgentChange.pending) &&
+                      !stagedAgentChange.pending?.sending &&
+                      !stagedAgentChange.canWithdraw &&
+                      !stagedAgentChange.canRetry &&
+                      stagedAgentChange.statusCheckExhausted === false;
+                    return {
+                      label: stagedAgentChange.pending
+                        ? stagedAgentChange.pending.sending
+                          ? 'Sending Agent change…'
+                          : checkingRestored
+                            ? 'Checking Agent change…'
+                            : 'Agent change unconfirmed'
+                        : `Next message: ${stagedSelection?.agent.name} · ${stagedSelection?.executionAgent?.engineDisplayName ?? stagedSelection?.agent.engineDisplayName ?? stagedSelection?.connectionId ?? 'Station'} · ${stagedSelection?.modelId ?? 'Agent default'}`,
+                      onCheck:
+                        stagedAgentChange.pending &&
+                        !stagedAgentChange.pending.sending &&
+                        !checkingRestored
+                          ? () =>
+                              void (stagedAgentChange.canWithdraw
+                                ? stagedAgentChange.withdraw()
+                                : stagedAgentChange.send())
+                          : undefined,
+                      checkLabel: stagedAgentChange.canWithdraw
+                        ? 'Withdraw Send'
+                        : stagedAgentChange.canRetry
+                          ? 'Retry Send'
+                          : 'Check status',
+                      onUndo: stagedAgentChange.pending
+                        ? undefined
+                        : stagedAgentChange.undo,
+                    };
+                  })()
                 : undefined
             }
             queuedRetryNotice={queuedRetryNotice}
             activeConversationId={activeSession.conversationId}
-            input={chatInput.input}
+            input={queueEdit?.text ?? chatInput.input}
+            editingQueue={queueEditing}
+            queueEditSaving={queueEdit?.saving}
             workingDirectory={workingDirectory}
             mentionProjectSlug={activeSession.projectSlug}
             mentionRequestScope={mentionRequestScope}
             mentionAuthority={mentionAuthority}
-            attachments={chatInput.attachments}
+            attachments={queueEditing ? [] : chatInput.attachments}
             textareaRef={chatInput.textareaRef}
             onEnabledChange={onComposerEnabledChange}
             disabled={
@@ -3160,6 +3298,11 @@ function LiveConversationBody({
             busyFollowUp={busyFollowUp}
             busyQueueTakesFiles={queueTakesFiles}
             busySteeringUnavailableReason={steeringUnavailableReason}
+            queueToolbarRef={setQueueToolbar}
+            followUpPresentation={{
+              effect: steerEffect,
+              showEffect: !nativeSteering,
+            }}
             busySteeringKind={nativeSteering ? 'native' : 'safe-stop'}
             onQueueFollowUp={handleSendWithContext}
             stopPending={!!activeSession.stopPending}
@@ -3293,13 +3436,25 @@ function LiveConversationBody({
             }
             commandQuery={chatInput.commandQuery}
             slashCommands={chatInput.slashCommands}
-            onInputChange={chatInput.handleInputChange}
+            onInputChange={
+              queueEdit
+                ? (text) =>
+                    setQueueDraft({ sessionId: queueEdit.sessionId, text })
+                : chatInput.handleInputChange
+            }
             onSend={handleSendWithContext}
             onCancel={chatInput.handleCancel}
-            onClearInput={chatInput.handleClearInput}
-            selectAttachmentFiles={chatInput.selectAttachmentFiles}
+            onClearInput={
+              queueEdit
+                ? () =>
+                    setQueueDraft({ sessionId: queueEdit.sessionId, text: '' })
+                : chatInput.handleClearInput
+            }
+            selectAttachmentFiles={
+              queueEditing ? undefined : chatInput.selectAttachmentFiles
+            }
             attachmentError={chatInput.attachmentError}
-            attachmentStages={chatInput.attachmentStages}
+            attachmentStages={queueEditing ? [] : chatInput.attachmentStages}
             attachmentNotice={chatInput.attachmentNotice}
             attachUnavailableReason={chatInput.attachUnavailableReason}
             onAttachUnavailable={chatInput.setAttachmentError}

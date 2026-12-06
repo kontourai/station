@@ -31,6 +31,7 @@ import {
   test,
   vi,
 } from 'vitest';
+import { publishDockNewChatDraftOpen } from '../components/chat-dock/dockNewChatDraftPresence';
 import { StartComposer } from '../components/chat-start/StartComposer';
 import { displayableProjectIcon } from '../components/icons/ProjectIcon';
 import { projectAccents } from '../components/project-sidebar/projectAccent';
@@ -68,7 +69,10 @@ vi.mock('../contexts/AccountPreferencesContext', () => ({
     saving: false,
     data: {
       schemaVersion: 1,
-      values: { interactiveApprovalModes: { claude: 'never', codex: 'never' } },
+      values: {
+        interactiveApprovalModes: { claude: 'never', codex: 'never' },
+        interactiveApprovalDefault: state.approvalDefault,
+      },
     },
   }),
 }));
@@ -77,12 +81,18 @@ vi.mock('../contexts/ConfigContext', () => ({
 }));
 
 const state = vi.hoisted(() => ({
+  /** App config as `useConfig` serves it; absent unless a test sets it. */
+  config: undefined as Record<string, unknown> | undefined,
   dockOpen: false,
+  /** The chat the dock shows (`?chat=`), or null for an empty dock. */
+  activeChat: null as string | null,
   agents: [] as unknown[],
   projects: [] as unknown[],
   projectsLoading: false,
   projectsError: false,
   agentConnections: [] as unknown[],
+  acpConnections: [] as unknown[],
+  approvalDefault: undefined as 'ask' | 'never' | undefined,
   /** `GET /api/projects/run-locations`; undefined until it answers. */
   runLocations: undefined as Record<string, unknown> | undefined,
   /** `GET /api/environments/peers`, as this caller may read it. */
@@ -109,6 +119,10 @@ vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => state.device,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  // #5401: no host records a default here; the fixed-order pick applies.
+  useNewChatDefaultCapability: () => ({ data: false }),
+  useRecordNewChatDefaultMutation: () => ({ mutate: () => undefined }),
+  useEngineConnectionsQuery: () => ({ data: undefined, isFetching: false }),
   useFeaturePreviewsQuery: () => ({ data: state.featurePreviews }),
   useSshEnvironmentsQuery: () => ({
     data: state.environments,
@@ -164,7 +178,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: async () => ({}),
   }),
   useACPConnectionsQuery: () => ({
-    data: [],
+    data: state.acpConnections,
     isFetching: false,
     error: null,
     refetch: async () => ({}),
@@ -179,7 +193,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useMaterializeEngineAgentMutation: () => ({ mutateAsync: vi.fn() }),
   telemetry: { track: vi.fn() },
 }));
-vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => undefined }));
+vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => state.config }));
 // The caller's server-reported grant: this Station's operator.
 vi.mock('@kontourai/station-sdk/authority-observation', () => ({
   getAuthorityObservation: async () => ({
@@ -233,6 +247,7 @@ vi.mock('../components/session/SessionModelPicker', () => ({
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
     isDockOpen: state.dockOpen,
+    activeChat: state.activeChat,
     selectedProject: null,
     selectedProjectLayout: null,
     setDockState: vi.fn(),
@@ -285,7 +300,10 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 beforeEach(() => {
+  state.config = undefined;
   state.dockOpen = false;
+  state.activeChat = null;
+  publishDockNewChatDraftOpen(false);
   resetStartChoicesForTests();
   localStorage.clear();
   sessionStorage.clear();
@@ -295,6 +313,8 @@ beforeEach(() => {
   state.projectsLoading = false;
   state.projectsError = false;
   state.agentConnections = [];
+  state.acpConnections = [];
+  state.approvalDefault = undefined;
   state.runLocations = undefined;
   state.peers = [];
   state.chatDefaults = {};
@@ -440,7 +460,8 @@ function HomeWithDockToggle() {
   );
 }
 
-test('Home yields its start surface to the open dock and restores the held draft', () => {
+test('Home yields its start surface to an open dock showing a chat and restores the held draft', () => {
+  state.activeChat = 'chat-1';
   render(<HomeWithDockToggle />);
   fireEvent.change(
     screen.getByRole('textbox', { name: 'What would you like done?' }),
@@ -458,6 +479,31 @@ test('Home yields its start surface to the open dock and restores the held draft
       }) as HTMLTextAreaElement
     ).value,
   ).toBe('Keep my Home draft');
+});
+
+// #5493: an open dock with no chat in it has no composer of its own, so Home
+// keeps its start surface rather than leaving the page with none.
+test('Home keeps its start surface beside an open dock with no chat in it', () => {
+  render(<HomeWithDockToggle />);
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(state.dockOpen).toBe(true);
+  const box = screen.getByRole('textbox', {
+    name: 'What would you like done?',
+  });
+  expect(box.closest('[hidden]')).toBeNull();
+  expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+});
+
+// …and steps aside again for the dock's own New chat draft opened from that
+// empty dock, so the page never shows two start composers.
+test('Home yields to a New chat draft opened in an empty dock, and returns when it closes', () => {
+  render(<HomeWithDockToggle />);
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+  act(() => publishDockNewChatDraftOpen(true));
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+  act(() => publishDockNewChatDraftOpen(false));
+  expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
 });
 
 test('a draft can choose an unavailable profile to configure another execution Station', async () => {
@@ -531,6 +577,35 @@ describe('an Agent that is not set up is never selected for you', () => {
     expect(
       home().queryByRole('region', { name: 'Set up an engine' }),
     ).toBeNull();
+  }, 30_000);
+
+  test('a stale default for new chats is passed over: no missing-Agent alert, and Start still prepares one', async () => {
+    // #5401: the Station default names an Agent this Station no longer has,
+    // and nothing can start. It must read as "nothing chosen", as with no
+    // record at all, not as a missing Agent that blocks Start.
+    state.config = {
+      newChatDefault: { agent: 'deleted-agent', reason: 'chosen' },
+    };
+    state.agents = [MUSE];
+    const { home, starts, cleanupListener } = renderBoth();
+    try {
+      const form = home().getByRole('form', { name: 'Start work' });
+      fireEvent.change(
+        within(form).getByRole('textbox', {
+          name: 'What would you like done?',
+        }),
+        { target: { value: 'Tidy the notes' } },
+      );
+      expect(
+        home().queryByText(/Your previous Agent is no longer available/),
+      ).toBeNull();
+      const start = within(form).getByRole('button', { name: 'Start' });
+      await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false));
+      fireEvent.click(start);
+      await waitFor(() => expect(starts).toHaveLength(1));
+    } finally {
+      cleanupListener();
+    }
   }, 30_000);
 
   test('when nothing can start, setup is one compact card with the reason folded away', async () => {
@@ -717,6 +792,44 @@ describe('Home and the dock start the same way', () => {
     expect(
       await within(setupOf(ui.dock())).findByText('Full access'),
     ).toBeTruthy();
+  });
+
+  test('Home and the dock show the account-wide default for a Station-handled ACP engine', async () => {
+    state.approvalDefault = 'ask';
+    state.agents = [
+      {
+        ...CLAUDE,
+        engineConnectionType: 'acp',
+        execution: { agentConnectionId: 'custom-acp' },
+      },
+    ];
+    state.agentConnections = [
+      {
+        id: 'custom-acp',
+        name: 'Custom ACP',
+        type: 'acp',
+        kind: 'agent',
+        config: {},
+        enabled: true,
+        status: 'ready',
+        capabilities: ['agent-runtime'],
+      },
+    ];
+    state.acpConnections = [
+      {
+        id: 'custom-acp',
+        command: 'kiro-cli',
+        stationApprovalRequests: true,
+      },
+    ];
+    const ui = renderBoth();
+    for (const root of [screen.getByTestId('home'), ui.dock()]) {
+      const permissions = await within(setupOf(root)).findByRole('button', {
+        name: /^Permissions: Ask.*account default/,
+      });
+      expect(permissions).toBeTruthy();
+    }
+    ui.cleanupListener();
   });
 
   test('the Permissions chip picks this start’s mode, and the start carries it', async () => {
@@ -1600,6 +1713,128 @@ describe('Home and the dock start the same way', () => {
     ui.cleanupListener();
   }, 30_000);
 
+  describe('Copy link to this draft (Prompt links preview)', () => {
+    const copied: string[] = [];
+    beforeEach(() => {
+      copied.length = 0;
+      state.featurePreviews = [{ id: 'prompt-links', enabled: true }];
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: {
+          writeText: async (text: string) => {
+            copied.push(text);
+          },
+        },
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function copyLinkFrom(form: HTMLElement) {
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'More start options' }),
+      );
+      const row = await screen.findByRole('menuitem', {
+        name: 'Copy link to this draft',
+      });
+      fireEvent.click(row);
+      return row;
+    }
+
+    test('Home and New Chat both offer it, and each link reads back as its own draft', async () => {
+      const ui = renderBoth();
+      const surfaces = [
+        ['Home request', formOf(screen.getByTestId('home'))],
+        ['Dock request', formOf(ui.dock())],
+      ] as const;
+      for (const [text, form] of surfaces) {
+        fireEvent.change(
+          within(form).getByRole('textbox', {
+            name: 'What would you like done?',
+          }),
+          { target: { value: text } },
+        );
+        await copyLinkFrom(form);
+        await waitFor(() => expect(copied).toHaveLength(1));
+        const url = new URL(copied.pop()!);
+        expect(url.origin).toBe(window.location.origin);
+        expect(url.search).toBe('');
+        expect(new URLSearchParams(url.hash.slice(1)).get('prompt')).toBe(text);
+        // Nothing was started by copying.
+        expect(ui.starts).toHaveLength(0);
+        expect(ui.dockSelect).not.toHaveBeenCalled();
+      }
+      ui.cleanupListener();
+    }, 30_000);
+
+    test('a draft opened the way a link opens it starts nothing and remembers nothing', async () => {
+      const onSelect = vi.fn();
+      const stored = () =>
+        JSON.stringify([
+          Object.entries(localStorage).sort(),
+          Object.entries(sessionStorage).sort(),
+          deviceSettingsStore.get('chatDockProjectSlug'),
+        ]);
+      const before = stored();
+      render(
+        <AuthorityPersistenceContext.Provider
+          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        >
+          <NewChatModal
+            startSurface
+            agents={state.agents as AgentData[]}
+            projects={state.projects as ProjectMetadata[]}
+            activeProjectSlug={null}
+            projectBindable
+            projectAccentBySlug={projectAccents([STATION.slug])}
+            projectIconBySlug={new Map()}
+            initialPrompt="From a link"
+            startSelection={{ context: STATION.slug }}
+            onSelect={onSelect}
+            onClose={vi.fn()}
+          />
+        </AuthorityPersistenceContext.Provider>,
+      );
+      const form = formOf(screen.getByRole('region', { name: 'New chat' }));
+      const field = within(form).getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      await waitFor(() => expect(field.value).toBe('From a link'));
+      // The link's Project is the draft's Project.
+      await waitFor(() =>
+        expect(
+          projectChip(screen.getByRole('region', { name: 'New chat' }))
+            .textContent,
+        ).toContain(STATION.name),
+      );
+      await act(async () => {});
+      expect(onSelect).not.toHaveBeenCalled();
+      // Nothing the person would find changed next time: no remembered Agent,
+      // Project or dock binding was written by opening the draft.
+      expect(stored()).toBe(before);
+    }, 30_000);
+
+    test('an empty draft cannot be copied, and the row says why', async () => {
+      const ui = renderBoth();
+      const row = await copyLinkFrom(formOf(screen.getByTestId('home')));
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+      expect(
+        document.getElementById(row.getAttribute('aria-describedby')!)
+          ?.textContent,
+      ).toBe('Write the request first');
+      expect(copied).toEqual([]);
+      ui.cleanupListener();
+    });
+
+    test('with the preview off, neither composer has the row', () => {
+      state.featurePreviews = [];
+      const ui = renderBoth();
+      expect(
+        screen.queryByRole('button', { name: 'More start options' }),
+      ).toBeNull();
+      ui.cleanupListener();
+    });
+  });
+
   describe("Home's draft survives every way a start or hand-off can end", () => {
     function renderHome() {
       return render(
@@ -2057,8 +2292,10 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
     within(dock).getByRole('textbox', { name: 'What would you like done?' }),
     { target: { value: 'From Home, edited in the dock' } },
   );
+  // The text, and whether the draft holds attachments (it holds none).
   expect(onDraftChange).toHaveBeenLastCalledWith(
     'From Home, edited in the dock',
+    false,
   );
 });
 

@@ -17,7 +17,10 @@ import {
 } from '@kontourai/station-contracts/attention';
 import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
-import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  type Notification,
+  notificationSessionHref,
+} from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
@@ -54,7 +57,10 @@ import {
   type ConversationAcknowledgementStore,
   conversationAcknowledgementKey,
 } from '../orchestration/conversation-acknowledgement-store.js';
-import { collectOpenRequests } from '../orchestration/open-requests.js';
+import {
+  collectOpenRequests,
+  OPEN_REQUEST_EVENT_METHODS,
+} from '../orchestration/open-requests.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import {
   attentionRequestReference,
@@ -85,8 +91,12 @@ import type { ProposedChangeService } from './proposed-change-service.js';
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
 
-/** Bound the cost of readSessionFlowRun (it replays session events) across reads. */
+/** Bound the cost of readSessionFlowRun (it reads session events) across reads. */
 const FLOW_RUN_CACHE_TTL_MS = 5_000;
+
+const OPEN_REQUEST_EVENTS = {
+  eventMethods: OPEN_REQUEST_EVENT_METHODS,
+} as const;
 
 /** See `AttentionProjectionService.gateReviewCache` (#2064 review LOW-4). */
 const GATE_REVIEW_CACHE_TTL_MS = 5_000;
@@ -154,7 +164,7 @@ export class AttentionProjectionService {
 
   /**
    * Bound the cost of resolving the thread's currently-open `request.opened`
-   * events (archive#1185) — `readSession` replays session events, same
+   * events (archive#1185) — `readSession` reads session events, same
    * rationale as `flowRunCache` above. Caches every still-open request on
    * the thread (keyed by `requestId`), not just the latest one, because both
    * `projectLifecycle` (wants the latest) and `projectApproval` (wants one
@@ -339,6 +349,17 @@ export class AttentionProjectionService {
        */
       mayDecidePairingRequests?: boolean;
       /**
+       * Which of Approve and Deny the caller could do for ONE pending request,
+       * with the approve and deny routes' own caller and kind rules (a
+       * delegation is not a host-issued browser's to decide). Absent reads as
+       * the coarse answer above for both.
+       */
+      pairingDecisionFor?: (request: {
+        kind: 'device' | 'delegation';
+        scope: string;
+        requireAccountBinding?: boolean;
+      }) => { approve: boolean; deny: boolean };
+      /**
        * #2323 S5 review M6: whether the caller is the Station operator.
        * Plugin lifecycle proposals are addressed to the operator alone;
        * absent means unknown, which projects none.
@@ -456,6 +477,7 @@ export class AttentionProjectionService {
       readAuthority,
       activeNotifications,
       viewer?.mayDecidePairingRequests ?? false,
+      viewer?.pairingDecisionFor,
     );
 
     const setupItems = await this.projectSetupRequirement(readAuthority);
@@ -646,7 +668,7 @@ export class AttentionProjectionService {
 
   /**
    * Flow gate outcomes, scanned only for Flow-bound sessions that have not
-   * stopped (readSessionFlowRun replays session events, so the scan is
+   * stopped (readSessionFlowRun reads session events, so the scan is
    * bounded and its bindings are cached for FLOW_RUN_CACHE_TTL_MS across
    * reads). "Stopped" is the contract-derived
    * `isSessionLifecycleStateStopped` — completed/failed/canceled, the states
@@ -757,9 +779,12 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
   ): Promise<Map<string, RequestOpenedEvent>> {
     try {
+      // #5739: only the methods `collectOpenRequests` folds. A full read
+      // replays the whole Session for every listed Session on every poll.
       const detail = await this.orchestrationService.readSession(
         threadId,
         authority,
+        OPEN_REQUEST_EVENTS,
       );
       // Every open request regardless of `requestType`: this projection
       // presents both `needs_input` and `review_pending` items, so it wants
@@ -1394,6 +1419,11 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
     activeNotifications: Notification[],
     viewerCanDecide: boolean,
+    decisionFor?: (request: {
+      kind: 'device' | 'delegation';
+      scope: string;
+      requireAccountBinding?: boolean;
+    }) => { approve: boolean; deny: boolean },
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -1415,6 +1445,26 @@ export class AttentionProjectionService {
               notification.source === DEVICE_PAIRING_NOTIFICATION_SOURCE &&
               notification.metadata?.requestId === request.requestId,
           )?.id;
+          // What a device calls itself, and what it asks for, is for the
+          // people who can decide it. Every other reader of this inbox still
+          // learns that a request is waiting (and gets the remedy), but not
+          // whose or what: the audience is decided here, not by hiding it in
+          // the page.
+          // Per request and per action, never one answer for the whole list:
+          // the same viewer may decide an ordinary request and neither
+          // direction of a delegation.
+          const decision = viewerCanDecide
+            ? (decisionFor?.({
+                kind: request.kind ?? 'device',
+                scope: request.scope,
+                ...(request.requireAccountBinding
+                  ? { requireAccountBinding: true }
+                  : {}),
+              }) ?? { approve: true, deny: true })
+            : { approve: false, deny: false };
+          // Decidable when either action is open: a viewer who can do neither
+          // is told one is waiting, not whose or what.
+          const decidable = decision.approve || decision.deny;
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
@@ -1423,23 +1473,38 @@ export class AttentionProjectionService {
               : 'A device is asking to pair',
             body: request.requireAccountBinding
               ? 'A browser is waiting for approval on this Station.'
-              : `${request.deviceName} is waiting for approval on this Station.`,
+              : decidable
+                ? `${request.deviceName} is waiting for approval on this Station.`
+                : 'A device is waiting for approval on this Station.',
             createdAt: timestamp,
             updatedAt: timestamp,
-            deviceName: request.deviceName,
+            deviceName: decidable ? request.deviceName : 'A device',
             ...(request.requireAccountBinding
               ? { requiresAccountBinding: true as const }
               : {}),
-            // Only a request the approver may trim: an ordinary device
-            // request. A delegation or account-bound grant is approved as asked.
-            ...(request.kind !== 'delegation' && !request.requireAccountBinding
-              ? { requestedScope: request.scope }
+            // What it asks for, to a viewer who can decide it. Only an
+            // ordinary device request may be trimmed, so only it carries
+            // `requestedScope` (a client that reads that field offers the
+            // approver boxes to untick, and the route refuses a scope override
+            // for a delegation). A delegation is approved as asked: it is
+            // marked as one and its scope goes in a field no older client
+            // edits. An account-bound grant is reviewed in the connect dialog.
+            ...(decidable && !request.requireAccountBinding
+              ? {
+                  ...(request.kind === 'delegation'
+                    ? { delegationScope: request.scope }
+                    : { requestedScope: request.scope }),
+                  requestKind: request.kind ?? 'device',
+                }
               : {}),
-            // Derived at the HTTP seam from the boundary's own predicate —
-            // see `list()`'s `viewer` option. The card renders Approve/Deny
-            // only when true; a session tier that cannot pass the pairing
-            // family's authorization gets the remedy instead of dead buttons.
-            viewerCanDecide,
+            // Derived at the HTTP seam from the boundary's own predicate and
+            // the approve and deny routes' kind rules — see `list()`'s
+            // `viewer` option. The card renders each action only when its own
+            // flag is true; a viewer who can do neither gets the remedy
+            // instead of dead buttons.
+            viewerCanDecide: decidable,
+            viewerCanApprove: decision.approve,
+            viewerCanDeny: decision.deny,
             openHref: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
             source: {
               requestId: request.requestId,
@@ -1792,30 +1857,11 @@ export function buildSessionFailedItem(
     ...(sessionProjectSlug(session)
       ? { projectSlug: sessionProjectSlug(session) }
       : {}),
-    openHref: failedSessionOpenHref(session),
+    openHref: sessionOpenHref(session),
     source: { threadId: session.threadId },
     engine: session.provider,
     ...(agent ? { agent } : {}),
   };
-}
-
-/**
- * archive#3203: a failed session's "Open session" must land on the one
- * sub-view that renders the failure. `sessionOpenHref`'s project branch opens
- * the CHAT DOCK (`?chat=…&dock=open`), and the dock has no failure surface at
- * all — `failureText` is derived in `useMutableSessionDetailState` and
- * rendered only by `SessionDetailErrors` inside the session detail pane. That
- * mismatch is the reported "it brings me somewhere.. but I don't see an error
- * message".
- *
- * Only this kind is redirected. The dock is the right target for
- * `needs_input`/`review_pending`, which ask the user to answer — that is what
- * the dock's composer is for. A failed session has nothing to answer, so it
- * goes to the same Activity surface deep link project-less sessions already
- * use, where the reason renders in an `role="alert"` banner on arrival.
- */
-function failedSessionOpenHref(session: OrchestrationSessionSummary): string {
-  return activityDeepLink({ sessionId: session.threadId });
 }
 
 /**
@@ -1833,15 +1879,17 @@ function sessionProjectSlug(
 
 function sessionOpenHref(session: OrchestrationSessionSummary): string {
   const projectSlug = sessionProjectSlug(session);
-  if (projectSlug) {
-    // archive#1284 (AC4): `dock=open` so the deep link actually opens the
-    // chat dock instead of landing on the project layout with the dock
-    // still closed (navigation-store.ts's `isDockOpen` reads this param).
-    // The Activity surface deep link below is not a dock target and carries
-    // no `dock=open`.
-    return `/projects/${encodeURIComponent(projectSlug)}?chat=${encodeURIComponent(session.threadId)}&dock=open`;
-  }
-  return activityDeepLink({ sessionId: session.threadId });
+  // The href the session's notifications open (`notificationSessionHref`): the
+  // chat dock on that session, inside its Project when it has one, so a row and
+  // its alert land in the same place.
+  //
+  // A failure takes it too. archive#3203 sent one to the session reader
+  // because the dock rendered none; archive#3213 gave the dock its failure
+  // banner.
+  return notificationSessionHref({
+    sessionId: session.threadId,
+    ...(projectSlug ? { projectSlug } : {}),
+  });
 }
 
 function stringValue(value: unknown): string | undefined {

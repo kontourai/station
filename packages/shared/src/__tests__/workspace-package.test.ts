@@ -32,6 +32,7 @@ import * as packageIo from '../workspace-package-io.js';
 
 const roots: string[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -760,5 +761,195 @@ describe('restored workspace verification', { timeout: 30000 }, () => {
         workspacePaused: false,
       }),
     ).toThrow('--workspace-paused');
+  });
+});
+
+describe('the git the package runner uses (#5721)', () => {
+  const slashed = (path: string) => path.replaceAll('\\', '/');
+  /** A shell command that records it ran, then passes the file through. */
+  const smudgeTo = (marker: string) => `touch '${slashed(marker)}'; cat`;
+  /** The spelling the host reads as the config variable's name. Windows
+   * compares names without case, so the lowercase one is the one that matters
+   * there; git on other hosts reads only the upper-case one. */
+  const spell = (name: string) =>
+    process.platform === 'win32' ? name.toLowerCase() : name;
+
+  /** Commit a `.gitattributes` that routes files to named filter drivers. */
+  function selectFilters(source: string, files: Record<string, string>) {
+    writeFileSync(
+      join(source, '.gitattributes'),
+      `${Object.entries(files)
+        .map(([file, filter]) => `${file} filter=${filter}`)
+        .join('\n')}\n`,
+    );
+    for (const file of Object.keys(files))
+      writeFileSync(join(source, file), `${file}\n`);
+    git(source, ['add', '.']);
+    git(source, [
+      '-c',
+      'user.name=Workspace test',
+      '-c',
+      'user.email=test@example.invalid',
+      'commit',
+      '-m',
+      'select filters',
+    ]);
+  }
+
+  /** A user's global git config, planted where git looks for it. */
+  function plantGlobalConfig(root: string, marker: string) {
+    const home = join(root, 'planted-home');
+    mkdirSync(home, { recursive: true });
+    writeFileSync(
+      join(home, 'included.gitconfig'),
+      [
+        '[user]',
+        '  email = planted-include@example.invalid',
+        '[filter "pkg-review"]',
+        `  smudge = "${smudgeTo(marker)}"`,
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(
+      join(home, '.gitconfig'),
+      [
+        '[user]',
+        '  name = PLANTED-GLOBAL',
+        '[include]',
+        `  path = ${slashed(join(home, 'included.gitconfig'))}`,
+        '[includeIf "gitdir:**"]',
+        `  path = ${slashed(join(home, 'included.gitconfig'))}`,
+        '',
+      ].join('\n'),
+    );
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home);
+    vi.stubEnv('XDG_CONFIG_HOME', join(home, 'xdg'));
+  }
+
+  /** Git skips a checkout-index of a file that is already up to date, so the
+   * files go first and the filter has something to write. */
+  const removeFiles = (source: string, files: string[]) => {
+    for (const file of files) rmSync(join(source, file), { force: true });
+  };
+
+  const plainGit = (cwd: string, args: string[]) =>
+    execFileSync('git', ['-C', cwd, ...args], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+
+  test('runs against a real local repository on every host, reading no global config', () => {
+    const { root, source } = fixture();
+    const marker = join(root, 'planted-filter-ran');
+    selectFilters(source, { 'a.txt': 'pkg-review' });
+    plantGlobalConfig(root, marker);
+
+    // Controls: plain git in this environment DOES read the planted config and
+    // DOES run its filter when it writes a file, so the absences below prove
+    // something.
+    expect(plainGit(source, ['config', '--get', 'user.name']).trim()).toBe(
+      'PLANTED-GLOBAL',
+    );
+    removeFiles(source, ['a.txt']);
+    plainGit(source, ['checkout-index', '-f', '--', 'a.txt']);
+    expect(existsSync(marker), 'control: the planted smudge filter ran').toBe(
+      true,
+    );
+    rmSync(marker);
+
+    // The runner works (it failed on Windows with the null device) ...
+    const top = packageIo
+      .packageGit(source, ['rev-parse', '--show-toplevel'])
+      .toString()
+      .trim();
+    expect(realpathSync(top)).toBe(realpathSync(source));
+    // ... a step that writes a file runs no filter from the planted config ...
+    removeFiles(source, ['a.txt']);
+    packageIo.packageGit(source, ['checkout-index', '-f', '--', 'a.txt']);
+    expect(readFileSync(join(source, 'a.txt'), 'utf8')).toBe('a.txt\n');
+    expect(existsSync(marker)).toBe(false);
+    // ... and no step of it can see the planted key, directly or by include.
+    expect(() =>
+      packageIo.packageGit(source, ['config', '--get', 'user.name']),
+    ).toThrow('Workspace Git operation failed');
+    expect(() =>
+      packageIo.packageGit(source, ['config', '--get', 'user.email']),
+    ).toThrow('Workspace Git operation failed');
+    expect(
+      packageIo
+        .packageGit(source, ['config', '--list', '--show-origin'])
+        .toString(),
+    ).not.toMatch(/PLANTED|planted-include|planted-home/);
+  });
+
+  test('inherited git config variables, in the spelling the host reads, reach no step', () => {
+    const { root, source } = fixture();
+    const markers = {
+      pair: join(root, 'pair-ran'),
+      parameters: join(root, 'parameters-ran'),
+      global: join(root, 'global-ran'),
+    };
+    selectFilters(source, {
+      'a.txt': 'f-pair',
+      'b.txt': 'f-parameters',
+      'c.txt': 'f-global',
+    });
+    const elsewhere = join(root, 'elsewhere.gitconfig');
+    writeFileSync(
+      elsewhere,
+      [
+        '[filter "f-global"]',
+        `  smudge = "${smudgeTo(markers.global)}"`,
+        '[core]',
+        '  eol = lf',
+        '',
+      ].join('\n'),
+    );
+    const quoted = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+    vi.stubEnv(spell('GIT_CONFIG_COUNT'), '1');
+    vi.stubEnv(spell('GIT_CONFIG_KEY_0'), 'filter.f-pair.smudge');
+    vi.stubEnv(spell('GIT_CONFIG_VALUE_0'), smudgeTo(markers.pair));
+    vi.stubEnv(
+      spell('GIT_CONFIG_PARAMETERS'),
+      [
+        quoted(`filter.f-parameters.smudge=${smudgeTo(markers.parameters)}`),
+        quoted('core.eol=crlf'),
+      ].join(' '),
+    );
+    vi.stubEnv(spell('GIT_CONFIG_GLOBAL'), elsewhere);
+
+    // Control: plain git, same environment, runs all three filters.
+    const files = ['a.txt', 'b.txt', 'c.txt'];
+    removeFiles(source, files);
+    plainGit(source, ['checkout-index', '-f', '--', ...files]);
+    for (const [name, marker] of Object.entries(markers))
+      expect(existsSync(marker), `control: ${name} filter ran`).toBe(true);
+    for (const marker of Object.values(markers)) rmSync(marker);
+
+    // Station's runner: none of them, in the spelling the host reads.
+    removeFiles(source, files);
+    packageIo.packageGit(source, [
+      'checkout-index',
+      '-f',
+      '--',
+      'a.txt',
+      'b.txt',
+      'c.txt',
+    ]);
+    // The step did write the files, so the absence is not a skipped step.
+    for (const file of files)
+      expect(readFileSync(join(source, file), 'utf8')).toBe(`${file}\n`);
+    for (const [name, marker] of Object.entries(markers))
+      expect(existsSync(marker), `${name} filter did not run`).toBe(false);
+
+    // The content-policy query keeps the account's global file on purpose,
+    // but never the inherited command-line settings.
+    expect(
+      packageIo
+        .packageGit(source, ['config', 'core.eol'], undefined, true)
+        .toString()
+        .trim(),
+    ).toBe('lf');
   });
 });

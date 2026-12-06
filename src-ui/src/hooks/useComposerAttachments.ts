@@ -712,7 +712,7 @@ export function useComposerAttachments(options: {
         : options.stages.some((stage) => stage.capacityFull)
           ? 'Upload limit reached: 5 unsent uploads at a time. Remove some (here or in another chat) or wait up to 10 minutes.'
           : options.stages.some((stage) => stage.callerUnresolved)
-            ? "This Station couldn't confirm who is uploading. Remove the attachment, then reconnect or pair this device again."
+            ? "This Station couldn't confirm who is uploading. Remove the attachment, then reconnect or connect this device again."
             : hasRetryableStage
               ? options.stages.some(
                   (stage) => stage.state === 'retryable' && stage.expired,

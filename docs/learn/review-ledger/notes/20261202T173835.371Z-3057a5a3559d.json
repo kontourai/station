@@ -1,0 +1,7 @@
+{
+  "revision": "facb538552a054cd5a54466e9d0adc184fb4548b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked against connection-service.ts: one reason string's wording changed (Models to Providers). No module boundary, owner or dependency the map states changed.","inputs":["docs/architecture/module-map.md","src-server/services/connections/connection-service.ts"]}
+  ]
+}

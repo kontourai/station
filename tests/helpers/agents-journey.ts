@@ -244,7 +244,7 @@ export function startingPoint(
   which: 'model' | 'cli' | 'copy',
 ): Locator {
   const label = {
-    model: /^Use a model connection/,
+    model: /^Use a provider/,
     cli: /^Use a connected engine/,
     copy: /^Copy an existing agent/,
   }[which];
