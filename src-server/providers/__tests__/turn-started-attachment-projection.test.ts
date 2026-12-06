@@ -33,6 +33,7 @@ const TURN_STARTED_ADAPTERS = [
   'copilot-sdk-adapter.ts',
   'muse-adapter.ts',
   'ollama-adapter.ts',
+  'remote-task-adapter.ts',
   'station-agent-adapter.ts',
 ] as const;
 
@@ -43,7 +44,7 @@ const ATTACHMENT_FORWARDING_ADAPTERS = [
 ] as const;
 
 describe('turn.started attachment projection inventory (station#4134)', () => {
-  test('every concrete ProviderAdapterShape implementation across production src-server TypeScript registers in the deterministic conformance suite', () => {
+  test('every concrete ProviderAdapterShape implementation across production src-server TypeScript has deterministic conformance coverage', () => {
     // Scan all production directories, including files with no existing import
     // edge. The text prefilter requires sendTurn or ProviderAdapterShape in the
     // file. Implementations assembled solely through aliases, inherited members,
@@ -51,7 +52,11 @@ describe('turn.started attachment projection inventory (station#4134)', () => {
     // name the contract or their required sendTurn method to join this inventory.
     const root = fileURLToPath(new URL('../../..', import.meta.url));
     expect(providerShapeImplementations(root)).toEqual(
-      Object.values(ADAPTER_IMPLEMENTATIONS).sort(),
+      [
+        ...Object.values(ADAPTER_IMPLEMENTATIONS),
+        // The dedicated remote-task suite drives the adapter against vendor fixtures.
+        'providers/adapters/remote-task-adapter.ts#RemoteTaskAdapter',
+      ].sort(),
     );
   }, 120_000);
 
