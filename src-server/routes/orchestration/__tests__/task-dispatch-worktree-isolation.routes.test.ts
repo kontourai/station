@@ -245,6 +245,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     workspace = join(parent, 'repo');
     mkdirSync(workspace);
     git(workspace, 'init', '--quiet', '--initial-branch=main');
+    git(workspace, 'config', 'core.autocrlf', 'false');
     writeFileSync(join(workspace, 'README.md'), 'project\n');
     git(workspace, 'add', 'README.md');
     git(workspace, 'commit', '--quiet', '-m', 'initial');

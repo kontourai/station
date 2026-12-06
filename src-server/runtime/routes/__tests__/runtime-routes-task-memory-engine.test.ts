@@ -122,11 +122,8 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
 
   async function setup() {
     const homeDir = makeTempDir('station-task-memory-engine-');
-    const notifications = new NotificationService(
-      new EventBus(),
-      homeDir,
-      999_999,
-    );
+    const eventBus = new EventBus();
+    const notifications = new NotificationService(eventBus, homeDir, 999_999);
     closers.push(() => notifications.shutdown());
     support.notificationService = notifications;
     __resetStationServerSelfAttestationForTests();
@@ -141,7 +138,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
         get: () => undefined,
         list: () => [],
       } as never,
-      eventBus: new EventBus(),
+      eventBus,
       eventStore: store,
       logger: { debug: vi.fn(), warn: vi.fn(), info: vi.fn() } as never,
     });
@@ -187,6 +184,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     const port = await listening;
     const enabledPreviews = new Set(['pull-request-agent-feedback']);
     const context = deepStub({
+      eventBus,
       featurePreviews: {
         bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
@@ -251,6 +249,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     const configured = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.unshift(() => configured.projectRoomRuntime.close());
     closers.unshift(async () => {
       // The room workers share the orchestration SQLite file.
       const closed = await configured.projectTaskRoomRuntime?.close();
