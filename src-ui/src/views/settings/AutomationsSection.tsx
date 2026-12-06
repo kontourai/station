@@ -131,6 +131,8 @@ function startFailedNote(
   const agent = rule?.action.agentId ?? '';
   if (episode.startFailure === 'task-not-canceled')
     return 'The Agent did not start, and its Task could not be canceled. Cancel that Task before retrying.';
+  if (episode.startFailure === 'step-wait-limit')
+    return 'Not started: too many of this automation’s runs are waiting for an answer. Answer or end one, then retry.';
   if (episode.retryNeedsRuleChange)
     return episode.startFailure === 'agent-own-approval-required'
       ? `Agent ${agent} uses its own approval settings; set the rule's approval to the Agent's own, or change its Agent.`

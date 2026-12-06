@@ -57,7 +57,7 @@
  *   replay old enough to escape it is refused as stale.
  */
 
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -260,6 +260,7 @@ const START_FAILURES: Readonly<Record<string, AutomationStartFailure>> = {
   agent_option_unsupported: 'agent-option-unsupported',
   agent_own_approval_required: 'agent-own-approval-required',
   task_not_canceled: 'task-not-canceled',
+  'step-wait-limit': 'step-wait-limit',
 };
 
 /**
@@ -413,6 +414,11 @@ export type AnswerStepOutcome =
         | 'not-waiting'
         /** A person took over the chat; the run no longer acts. */
         | 'taken-over'
+        /**
+         * The answer names a wait that is not the run's open one (an earlier
+         * question's delayed retry or stale click). Nothing was written.
+         */
+        | 'stale-wait'
         /** A different choice is already recorded for this wait. */
         | 'already-answered'
         | 'unknown-choice'
@@ -484,6 +490,12 @@ export interface AutomationLedger {
     sessionId?: string,
     excludeIntentId?: string,
   ): AutomationActionIntent | undefined;
+  /**
+   * The intents a tick looks at. Three scans, each with its own bound, so
+   * none can crowd out another (#5869): work in flight (`invoking`, `queued`,
+   * `running`, `indeterminate`), runs waiting for a person, and pending
+   * intents. Each is oldest first, at most `ACTION_SCAN_LIMIT` rows.
+   */
   listActionIntents(): AutomationActionIntent[];
   /**
    * Records why a pending intent's claim was held (#4513): its delivery row
@@ -540,6 +552,7 @@ export interface AutomationLedger {
         | 'revocation'
         | 'personTakeoverAt'
         | 'firstTurnId'
+        | 'posture'
       >
     >,
     now: number,
@@ -548,7 +561,8 @@ export interface AutomationLedger {
    * #5869: a stepped run's step `stepIndex` ended, so it now waits for a
    * person. Applies only to a `queued` or `running` intent at that step
    * whose step asks; anything else returns undefined and writes nothing.
-   * Repeating it for a wait already open returns that wait unchanged.
+   * The wait gets a new opaque id. Repeating it for a wait already open
+   * returns that wait unchanged, id included.
    */
   enterStepWait(
     intentId: string,
@@ -557,12 +571,14 @@ export interface AutomationLedger {
   ): AutomationActionIntent | undefined;
   /**
    * #5869: records a person's choice on the open wait. This row is the only
-   * thing that admits the next step; Task memory never does. Refused once
-   * the run is revoked, taken over, ended, or past `stepWaitCeilingMs`.
+   * thing that admits the next step; Task memory never does. The answer
+   * names the wait it answers, compared here, inside the transaction: one
+   * for any other wait is `stale-wait` and writes nothing. Refused once the
+   * run is revoked, taken over, ended, or past `stepWaitCeilingMs`.
    */
   answerStep(
     intentId: string,
-    answer: Readonly<{ choiceId: string; principalId: string }>,
+    answer: Readonly<{ waitId: string; choiceId: string; principalId: string }>,
     now: number,
   ): AnswerStepOutcome;
   /**
@@ -574,8 +590,10 @@ export interface AutomationLedger {
   resumeStep(intentId: string, now: number): ResumeStepOutcome;
   /**
    * #5869: ends a waiting run (a `stop` choice, the wait ceiling, a
-   * revocation, a takeover, a replaced Session). Applies only while
-   * `waiting`; returns whether it did.
+   * revocation, a takeover, a changed posture). Applies only while
+   * `waiting`; returns whether it did. An answer recorded on the wait is
+   * moved to `stepAnswers` in this same transaction (wait id, choice, who,
+   * when), so the settled row keeps what the person chose.
    */
   endStepWait(
     intentId: string,
@@ -722,6 +740,9 @@ function deliveryEffect(
  */
 const LIVE_INTENT_STATES_SQL =
   "('pending','invoking','queued','running','waiting','indeterminate')";
+
+/** Rows each of a tick's three scans reads (see `listActionIntents`). */
+const ACTION_SCAN_LIMIT = 200;
 
 const SEMANTIC_OUTCOMES_SQL = AUTOMATION_SEMANTIC_DEDUPE_OUTCOMES.map(
   (outcome) => `'${outcome}'`,
@@ -1308,11 +1329,19 @@ class SqliteAutomationLedger implements AutomationLedger {
   listActionIntents(): AutomationActionIntent[] {
     return this.transaction(() => {
       this.reconcileDeadClaims(Date.now());
-      const rows = this.db
-        .prepare(
-          "SELECT intent_id, state, body FROM automation_action_intents WHERE state NOT IN ('completed', 'failed', 'stopped', 'refused') ORDER BY CASE WHEN state='pending' THEN 1 ELSE 0 END, created_ms, intent_id LIMIT 200",
-        )
-        .all() as { intent_id: string; state: string; body: string }[];
+      // Each kind of work has its own bounded scan: unanswered waits can
+      // never fill the list ahead of pending intents, nor the reverse.
+      const scan = (states: string) =>
+        this.db
+          .prepare(
+            `SELECT intent_id, state, body FROM automation_action_intents WHERE state IN ${states} ORDER BY created_ms, intent_id LIMIT ${ACTION_SCAN_LIMIT}`,
+          )
+          .all() as { intent_id: string; state: string; body: string }[];
+      const rows = [
+        ...scan("('invoking','queued','running','indeterminate')"),
+        ...scan("('waiting')"),
+        ...scan("('pending')"),
+      ];
       return rows.map((row) => {
         const decoded = decodeAutomationActionIntent(row.body);
         if (decoded.intentId !== row.intent_id || decoded.state !== row.state)
@@ -1364,10 +1393,12 @@ class SqliteAutomationLedger implements AutomationLedger {
       const next = {
         ...current,
         ...update,
-        // Written once: the first turn the action ran never changes.
+        // Written once: the first turn the action ran never changes, and
+        // neither does the posture captured with it.
         ...(current.firstTurnId !== undefined
           ? { firstTurnId: current.firstTurnId }
           : {}),
+        ...(current.posture !== undefined ? { posture: current.posture } : {}),
         updatedAt: now,
       };
       if (!Number.isSafeInteger(now) || now < current.updatedAt)
@@ -1457,14 +1488,17 @@ class SqliteAutomationLedger implements AutomationLedger {
         !automationSteps(current)?.[stepIndex]?.ask
       )
         return undefined;
+      // Opaque and unguessable: it names this question in every answer.
+      const id = randomBytes(16).toString('hex');
       return this.writeStepTransition(
         current,
         {
           ...current,
           state: 'waiting',
           wait: {
+            id,
             stepIndex,
-            questionKey: automationStepQuestionKey(stepIndex),
+            questionKey: automationStepQuestionKey(stepIndex, id),
             openedAt: iso(now),
           },
         },
@@ -1475,7 +1509,7 @@ class SqliteAutomationLedger implements AutomationLedger {
 
   answerStep(
     intentId: string,
-    answer: Readonly<{ choiceId: string; principalId: string }>,
+    answer: Readonly<{ waitId: string; choiceId: string; principalId: string }>,
     now: number,
   ): AnswerStepOutcome {
     return this.transaction(() => {
@@ -1484,6 +1518,9 @@ class SqliteAutomationLedger implements AutomationLedger {
       if (current.personTakeoverAt) return { kind: 'taken-over' };
       if (current.state !== 'waiting' || !current.wait || current.revocation)
         return { kind: 'not-waiting' };
+      // Choice ids repeat between questions; the wait id does not. An
+      // answer for any wait but the open one changes nothing.
+      if (current.wait.id !== answer.waitId) return { kind: 'stale-wait' };
       const choice = automationStepChoice(
         current,
         current.wait.stepIndex,
@@ -1564,7 +1601,7 @@ class SqliteAutomationLedger implements AutomationLedger {
           stepIndex: wait.stepIndex + 1,
           stepAnswers: [
             ...(current.stepAnswers ?? []),
-            { stepIndex: wait.stepIndex, ...answer },
+            { stepIndex: wait.stepIndex, waitId: wait.id, ...answer },
           ],
           ...(current.deadlineAt !== undefined
             ? { deadlineAt: current.deadlineAt + waitedMs }
@@ -1587,10 +1624,27 @@ class SqliteAutomationLedger implements AutomationLedger {
     return this.transaction(() => {
       const current = this.readIntent(intentId);
       if (current?.state !== 'waiting') return false;
-      const { wait: _wait, ...rest } = current;
+      const { wait, ...rest } = current;
       const next = this.writeStepTransition(
         current,
-        { ...rest, state: end.state, reason: end.reason },
+        {
+          ...rest,
+          state: end.state,
+          reason: end.reason,
+          // The person's choice outlives the wait: it settles with the run.
+          ...(wait?.answer
+            ? {
+                stepAnswers: [
+                  ...(current.stepAnswers ?? []),
+                  {
+                    stepIndex: wait.stepIndex,
+                    waitId: wait.id,
+                    ...wait.answer,
+                  },
+                ],
+              }
+            : {}),
+        },
         now,
       );
       if (end.state !== 'completed') {
@@ -1753,10 +1807,44 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
+  /**
+   * #5869: why a stepped run may not start now, or undefined. A stepped run
+   * is counted from its start until it settles (running a step, or waiting
+   * for a person), so the number waiting can never pass the cap later.
+   */
+  private stepWaitLimitReached(intent: AutomationActionIntent): boolean {
+    if (!automationSteps(intent)) return false;
+    const open = (sql: string, ...args: string[]) =>
+      (
+        this.db
+          .prepare(
+            `SELECT COUNT(*) AS count FROM automation_action_intents WHERE state IN ('invoking','queued','running','waiting','indeterminate') AND intent_id <> ? AND json_extract(body, '$.action.steps') IS NOT NULL${sql}`,
+          )
+          .get(intent.intentId, ...args) as { count: number }
+      ).count;
+    return (
+      open('') >= AUTOMATION_EXECUTION_LIMITS.maxWaitingRuns ||
+      open(' AND rule_id = ?', intent.ruleId) >=
+        AUTOMATION_EXECUTION_LIMITS.maxWaitingRunsPerRule
+    );
+  }
+
   claimIntent(
     intent: AutomationActionIntent,
     input: Readonly<{ now: number; maxStartsPerHour: number }>,
   ): AutomationActionReceipt | undefined {
+    // Refused before any claim: a stepped run past the cap starts nothing.
+    // Counted and refused in one transaction.
+    const capped = this.transaction(() => {
+      if (!this.stepWaitLimitReached(intent)) return false;
+      this.updateIntent(
+        intent.intentId,
+        { state: 'refused', reason: 'step-wait-limit' },
+        input.now,
+      );
+      return true;
+    });
+    if (capped) return undefined;
     const claim = this.claimAction({
       episodeKey: intent.episodeKey,
       expectedEpisodeId: intent.episodeId,

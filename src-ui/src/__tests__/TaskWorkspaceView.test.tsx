@@ -1135,7 +1135,17 @@ describe('TaskWorkspaceView', () => {
   });
 
   /** A stepped automation Task, waiting at its first question or not. */
-  const steppedTask = (waiting: boolean) =>
+  const steppedTask = (
+    waiting: boolean,
+    answers?: {
+      stepIndex: number;
+      choiceId: string;
+      label: string;
+      next: 'continue' | 'stop';
+      principalId: string;
+      at: string;
+    }[],
+  ) =>
     graph({
       createdBy: 'automation-rule',
       automation: {
@@ -1145,9 +1155,11 @@ describe('TaskWorkspaceView', () => {
           runId: 'a'.repeat(64),
           stepIndex: waiting ? 0 : 1,
           stepCount: 2,
+          ...(answers ? { answers } : {}),
           ...(waiting
             ? {
                 question: {
+                  waitId: 'b'.repeat(32),
                   text: 'Open a pull request with the fix?',
                   choices: [
                     { id: 'yes', label: 'Open it', next: 'continue' },
@@ -1218,8 +1230,10 @@ describe('TaskWorkspaceView', () => {
       within(asking).getByRole('button', { name: 'Leave it' }),
     ).toBeTruthy();
     fireEvent.click(within(asking).getByRole('button', { name: 'Open it' }));
+    // The button names the wait the Task read showed, not only the choice.
     expect(answerAutomationStep).toHaveBeenCalledWith({
       runId: 'a'.repeat(64),
+      waitId: 'b'.repeat(32),
       choiceId: 'yes',
     });
     // The automation's own record shows the same question, and its steps.
@@ -1235,6 +1249,31 @@ describe('TaskWorkspaceView', () => {
       'Find the cause. Then asks: Open a pull request with the fix? (Open it: continues; Leave it: stops)',
       'Open the pull request.',
     ]);
+  });
+
+  test('a stepped automation shows the choice a person recorded beside the step it answered (#5869)', () => {
+    queryResult.data = steppedTask(false, [
+      {
+        stepIndex: 0,
+        choiceId: 'no',
+        label: 'Leave it',
+        next: 'stop',
+        principalId: 'operator',
+        at: '2026-12-01T10:00:00.000Z',
+      },
+    ]);
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const block = screen.getByRole('region', { name: 'Started by automation' });
+    const items = within(
+      within(block).getByTestId('automation-step-list'),
+    ).getAllByRole('listitem');
+    expect(
+      within(items[0]!).getByTestId('automation-step-answer').textContent,
+    ).toMatch(/^ Answered: Leave it · /);
+    expect(
+      within(items[1]!).queryByTestId('automation-step-answer'),
+    ).toBeNull();
   });
 
   test('a stepped automation that is not waiting offers no answer, and an unstepped one shows no steps (#5869)', () => {

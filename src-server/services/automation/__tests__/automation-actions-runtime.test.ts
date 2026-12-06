@@ -26,6 +26,7 @@ import type {
   ProviderSessionStartInput,
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
+import { automationOperatorProof } from '../../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../../routes/operations/automations.js';
 import {
   createOrchestrationRoutes,
@@ -235,6 +236,12 @@ async function world(
     maxWallRuntimeMs?: number;
     /** The action's ordered steps (#5869); absent means one prompt. */
     steps?: AutomationStep[];
+    /**
+     * The action's turn budget. Default: one turn per step, the least a
+     * rule may state, so a test that needs a second turn (an amendment
+     * notice) says so.
+     */
+    maxTurns?: number;
   } = {},
 ) {
   const ruleModes = options.ruleModes ?? ['live'];
@@ -287,8 +294,7 @@ async function world(
           agentId: FIXTURE_TASK_AGENT,
           instructions: 'Investigate the failure.',
           budget: {
-            // One turn per step: the least a stepped rule may state.
-            maxTurns: options.steps?.length ?? 1,
+            maxTurns: options.maxTurns ?? options.steps?.length ?? 1,
             maxTokens: 20000,
             maxWallRuntimeMs: options.maxWallRuntimeMs ?? 60000,
           },
@@ -1565,7 +1571,8 @@ test.each([false, true])(
 );
 
 test('amending a running rule’s instructions delivers the new text as the Session’s next turn instead of stopping it (#4511)', async () => {
-  const w = await world();
+  // Room in the budget for the notice's own turn.
+  const w = await world({ maxTurns: 2 });
   const intent = await running(w);
   const sessionId = intent.sessionId!;
   const interrupts = vi.spyOn(w.service, 'interruptTurn');
@@ -3466,6 +3473,7 @@ test('answering continue sends step two once, however often the answer or the ti
     kind: 'answered',
     result: {
       runId: intent.intentId,
+      waitId: intent.wait!.id,
       stepIndex: 0,
       choiceId: 'yes',
       next: 'continue',
@@ -4306,12 +4314,28 @@ test('a waiting run holds its episode but no concurrency slot, and takes one aga
   await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
 });
 
-/** The real `/automations` routes over this world, as `principal`. */
+/**
+ * The real `/automations` routes over this world, as `principal` (the
+ * operator's credential unless said otherwise). Who that is, is decided by
+ * the production operator proof from the request's own principal.
+ */
 function stepRoutes(
   w: World,
-  options: { operator?: boolean; stepsPreview?: boolean } = {},
+  options: {
+    principal?: RoutePrincipal;
+    /** The request comes from an agent's tool call. */
+    agent?: boolean;
+    stepsPreview?: boolean;
+  } = {},
 ) {
   const app = new Hono();
+  app.use('*', async (c, next) => {
+    setRuntimeAuthenticatedRequestPrincipal(
+      c.req.raw,
+      options.principal ?? OPERATOR,
+    );
+    await next();
+  });
   app.route(
     '/automations',
     createAutomationRoutes(
@@ -4327,10 +4351,12 @@ function stepRoutes(
               : branches.enabled(),
         },
         answerStep: (input) => w.runtime.answerStep(input),
-        operator: async () => {
-          if (options.operator === false) throw new Error('not the operator');
-          return { id: 'operator-1', assertCurrent: async () => undefined };
-        },
+        operator: automationOperatorProof({
+          hosted: () => false,
+          principalCurrent: () => true,
+          membershipOperator: async () => undefined,
+          operatorId: () => 'operator-1',
+        }),
       },
       { warn: vi.fn() } as never,
     ),
@@ -4338,7 +4364,15 @@ function stepRoutes(
   const post = (path: string, body: unknown) =>
     app.request(path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.agent
+          ? {
+              [STATION_CONTROL_ORIGIN_HEADER]:
+                STATION_CONTROL_ORIGIN_AGENT_TOOL,
+            }
+          : {}),
+      },
       body: JSON.stringify(body),
     });
   return { post };
@@ -4357,6 +4391,7 @@ test('the answer route records the operator’s choice and continues the run; a 
     success: true,
     data: {
       runId: intent.intentId,
+      waitId: intent.wait!.id,
       stepIndex: 0,
       choiceId: 'yes',
       next: 'continue',
@@ -4378,12 +4413,16 @@ test('the answer route records the operator’s choice and continues the run; a 
 test('the answer route refuses anyone who is not the operator in person, and records nothing', async () => {
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
-  const refused = await stepRoutes(w, { operator: false }).post(
-    `/automations/runs/${intent.intentId}/answer`,
-    { waitId: intent.wait!.id, choiceId: 'yes' },
-  );
-  expect(refused.status).toBe(403);
-  expect(await refused.json()).toMatchObject({ code: 'operator_required' });
+  // Another Station's device grant, and the operator's own credential when
+  // an agent's tool call carries it: neither is the operator in person.
+  for (const who of [{ principal: DELEGATION_DEVICE }, { agent: true }]) {
+    const refused = await stepRoutes(w, who).post(
+      `/automations/runs/${intent.intentId}/answer`,
+      { waitId: intent.wait!.id, choiceId: 'yes' },
+    );
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: 'operator_required' });
+  }
   expect(w.ledger.readIntent(intent.intentId)?.wait?.answer).toBeUndefined();
   await w.runtime.tick();
   expect(w.adapter.sends).toHaveLength(1);
@@ -4528,31 +4567,31 @@ test('an intent body that claims a later step without a recorded continue does n
       JSON.stringify({ ...rest, state: 'queued', ...extra }),
     );
   expect(forged({ stepIndex: 1 })).toThrow('Invalid Automation step progress');
+  const recorded = (choiceId: string, named: { waitId?: unknown } = {}) => ({
+    stepIndex: 0,
+    waitId: 'waitId' in named ? named.waitId : intent.wait!.id,
+    choiceId,
+    principalId: 'operator-1',
+    at: new Date().toISOString(),
+  });
+  // A `stop` never carried a run to its next step.
+  expect(forged({ stepIndex: 1, stepAnswers: [recorded('no')] })).toThrow(
+    'Invalid Automation step progress',
+  );
+  // An answer names the wait it answered.
+  for (const waitId of [undefined, 'not-a-wait-id'])
+    expect(
+      forged({ stepIndex: 1, stepAnswers: [recorded('yes', { waitId })] }),
+    ).toThrow('Invalid Automation step progress');
   expect(
-    forged({
-      stepIndex: 1,
-      stepAnswers: [
-        {
-          stepIndex: 0,
-          choiceId: 'no',
-          principalId: 'operator-1',
-          at: new Date().toISOString(),
-        },
-      ],
-    }),
-  ).toThrow('Invalid Automation step progress');
+    forged({ stepIndex: 1, stepAnswers: [recorded('yes')] }),
+  ).not.toThrow();
+  // Only a settled run holds its last wait's answer beside its step.
+  expect(forged({ stepAnswers: [recorded('no')] })).toThrow(
+    'Invalid Automation step progress',
+  );
   expect(
-    forged({
-      stepIndex: 1,
-      stepAnswers: [
-        {
-          stepIndex: 0,
-          choiceId: 'yes',
-          principalId: 'operator-1',
-          at: new Date().toISOString(),
-        },
-      ],
-    }),
+    forged({ state: 'completed', stepAnswers: [recorded('no')] }),
   ).not.toThrow();
   // A wait and its state always go together.
   expect(() =>
@@ -4939,16 +4978,28 @@ test('a posture changed after the answer was applied is refused at turn admissio
 test('a step is placed only in its own Session: one that stopped while the run waited starts no successor', async () => {
   const w = await steppedWorld();
   const intent = await waitingAfterStepOne(w);
-  await w.service.dispatch({
-    type: 'stopSession',
+  // The Session's engine stops while the run waits, as a Stop leaves it.
+  w.adapter.events.push({
+    method: 'session.exited',
+    eventId: 'stopped-while-waiting',
+    provider: w.adapter.provider,
     threadId: intent.sessionId!,
-  });
+    sessionId: intent.sessionId!,
+    createdAt: new Date().toISOString(),
+    reason: 'stopped',
+  } as CanonicalRuntimeEvent);
+  await vi.waitFor(() =>
+    expect(
+      w.eventStore.latestEventByMethods(intent.sessionId!, ['session.exited']),
+    ).toBeTruthy(),
+  );
   // The stopped Session is still the conversation's current one, so every
   // id comparison passes; only the continuation resolver knows it cannot
   // take a turn as itself.
   expect(w.service.currentConversationSessionId(intent.conversationId!)).toBe(
     intent.sessionId,
   );
+  const engineStarts = w.adapter.starts.length;
   expect((await answer(w, intent, 'yes')).kind).toBe('answered');
   await vi.waitFor(() =>
     expect(w.ledger.readIntent(intent.intentId)?.state).not.toMatch(
@@ -4960,7 +5011,8 @@ test('a step is placed only in its own Session: one that stopped while the run w
   expect(
     w.eventStore.conversationSessions(intent.conversationId!),
   ).toHaveLength(1);
-  expect(w.adapter.starts).toHaveLength(1);
+  // No engine was started: not a successor, and not this Session again.
+  expect(w.adapter.starts).toHaveLength(engineStarts);
   expect(w.adapter.sends).toHaveLength(1);
   expect(settled(w, intent)).toMatchObject({
     state: 'failed',

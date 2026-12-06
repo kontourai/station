@@ -84,17 +84,20 @@ export const TASK_MEMORY_LIMITS = Object.freeze({
 export const TASK_RECORD_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
- * Keys with this prefix are Station's own: a stepped automation's questions
- * (#5869). Only the automation runtime writes them. An agent's `task_record`
- * and a person's ordinary record write to such a key are refused, and an
- * answer to one never wakes the Task's lead Session, so nothing a Session
- * or a person writes to Task memory can stand in for the recorded choice
- * that admits an automation's next step.
+ * The mark on a question a stepped automation run wrote itself (#5869): the
+ * run, and the wait the question belongs to. Only the automation runtime's
+ * own write sets it; no record write a Session, a person, an import or a
+ * tool can make carries it, and a field of this name sent with one is not
+ * read. A marked question takes no ordinary write, and an answer to it never
+ * wakes the Task's lead Session, so nothing written to Task memory can stand
+ * in for the recorded choice that admits an automation's next step. A
+ * question's key says nothing about this: only the mark does.
  */
-export const TASK_RECORD_RESERVED_KEY_PREFIX = 'automation-step-' as const;
-
-export function isReservedTaskRecordKey(key: string): boolean {
-  return key.startsWith(TASK_RECORD_RESERVED_KEY_PREFIX);
+export interface TaskRecordAutomationMark {
+  /** The automation run (its intent id). */
+  readonly runId: string;
+  /** The run's wait this question was asked at. */
+  readonly waitId: string;
 }
 
 export type TaskMemoryAuthor =
@@ -130,6 +133,11 @@ export interface TaskMemoryRecord {
   /** Who wrote THIS version: for an open question, who asked it. */
   readonly author: TaskMemoryAuthor;
   readonly createdAt: string;
+  /**
+   * Present exactly when an automation run wrote this version
+   * ({@link TaskRecordAutomationMark}). Read-only: never accepted as input.
+   */
+  readonly automation?: TaskRecordAutomationMark;
 }
 
 /** A write to a keyed record, as an agent's `task_record` or a person sends it. */
@@ -239,8 +247,12 @@ export type TaskMemoryRefusal =
   | { readonly kind: 'action-invalid' }
   | { readonly kind: 'importance-invalid' }
   | { readonly kind: 'key-invalid'; readonly limit: number }
-  /** The key belongs to Station ({@link TASK_RECORD_RESERVED_KEY_PREFIX}). */
-  | { readonly kind: 'key-reserved' }
+  /**
+   * The record is an automation run's own question
+   * ({@link TaskRecordAutomationMark}), which takes no ordinary write; or the
+   * automation runtime's write named a record that is not its own.
+   */
+  | { readonly kind: 'automation-question' }
   | { readonly kind: 'text-required'; readonly action: 'set' | 'answer' }
   | {
       readonly kind: 'text-too-long';
@@ -385,8 +397,8 @@ export function taskMemoryRefusalMessage(refusal: TaskMemoryRefusal): string {
       return 'importance must be "standing" or "on_topic".';
     case 'key-invalid':
       return `key must be a short lowercase slug of letters, digits and single hyphens (for example "storage-engine"), at most ${refusal.limit} characters. Nothing was written.`;
-    case 'key-reserved':
-      return `Keys starting "${TASK_RECORD_RESERVED_KEY_PREFIX}" belong to an automation's own questions. Nothing was written: a person answers one with its choices on the Task.`;
+    case 'automation-question':
+      return 'That question belongs to an automation run. Nothing was written: a person answers it with its choices on the Task.';
     case 'text-required':
       return refusal.action === 'answer'
         ? 'answer needs text: the answer to the question.'

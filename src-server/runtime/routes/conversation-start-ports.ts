@@ -50,6 +50,8 @@ export interface RecordedActorContinuation {
   inputDigest?: string;
   inboxPlacement?: true;
   expectedInboxSessionId?: string;
+  /** #5869: never start a Session for this turn; see the foreground context. */
+  sameSessionOnly?: true;
   automaticBackground?: true;
   dispatchOrigin?: TurnDispatchOrigin;
   /** #4827: forwarded from a queued entry a person typed; see `authoredBy`. */
@@ -142,11 +144,14 @@ export function inboxPlacementStartPort(deps: StartPortDeps) {
     threadId,
     payload,
     clientTurnId,
+    sameSessionOnly,
   }: {
     readonly conversationId: string;
     readonly threadId: string;
     readonly payload: ThreadInboxPayload;
     readonly clientTurnId: string;
+    /** Set by the entry's own placement owner, never read from the payload. */
+    readonly sameSessionOnly?: true;
   }): Promise<SessionStartResult> => {
     // Read before the start: a missing file refuses the entry cleanly.
     const attachments = queuedAttachmentsOf(deps, payload);
@@ -159,6 +164,7 @@ export function inboxPlacementStartPort(deps: StartPortDeps) {
         inputDigest: payload.inputDigest,
         inboxPlacement: true,
         expectedInboxSessionId: payload.expectedInboxSessionId,
+        ...(sameSessionOnly ? { sameSessionOnly: true as const } : {}),
         dispatchOrigin: inboxTurnDispatchOrigin(
           payload,
           taskBound(deps, threadId),

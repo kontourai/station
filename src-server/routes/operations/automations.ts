@@ -88,6 +88,7 @@ export interface AutomationRouteDependencies {
   /** #5869: record and apply a person's choice at a run's open question. */
   answerStep?(input: {
     intentId: string;
+    waitId: string;
     choiceId: string;
     principalId: string;
   }): Promise<AutomationStepAnswerOutcome>;
@@ -185,7 +186,9 @@ const DISPATCH_RULE = dispatchRuleOf(dispatchAction);
 const STEPPED_DISPATCH_RULE = dispatchRuleOf(
   dispatchAction.extend({ steps: ruleSteps.optional() }).strict(),
 );
-const stepAnswer = z.object({ choiceId: slug }).strict();
+/** An answer names the wait it answers, then one of that wait's choices. */
+const stepWaitId = z.string().regex(/^[0-9a-f]{32}$/);
+const stepAnswer = z.object({ waitId: stepWaitId, choiceId: slug }).strict();
 /** A disabled `github-poll` source; shared with the isolated repair surface. */
 export const automationPollSourceSchema = z
   .object({
@@ -267,6 +270,11 @@ const ANSWER_REFUSALS: Record<
   'taken-over': {
     status: 409,
     message: 'A person took over that run’s chat, so it no longer continues.',
+  },
+  'stale-wait': {
+    status: 409,
+    message:
+      'That answer is for a question that is no longer open. Nothing was recorded.',
   },
   'already-answered': {
     status: 409,
@@ -738,13 +746,28 @@ export function createAutomationRoutes(
       const target = c.req.param('target');
       if (!digest.safeParse(target).success)
         throw new RouteRefusal(400, 'Invalid automation run');
-      const input = parse(stepAnswer, await body(c.req.raw));
+      const raw = await body(c.req.raw);
+      // A choice id alone does not say which question it answers: an answer
+      // that names no wait is refused with its own code, before anything
+      // else is read from it.
+      if (
+        !raw ||
+        typeof raw !== 'object' ||
+        (raw as { waitId?: unknown }).waitId === undefined
+      )
+        throw new RouteRefusal(
+          400,
+          'An answer names the question it answers. Nothing was recorded.',
+          'automation_step_wait_required',
+        );
+      const input = parse(stepAnswer, raw);
       if (!deps.answerStep || !operator)
         throw new RouteRefusal(404, 'Automations not found');
       // Re-proved here, immediately before the choice is recorded.
       await operator.assertCurrent();
       const outcome = await deps.answerStep({
         intentId: target,
+        waitId: input.waitId,
         choiceId: input.choiceId,
         principalId: operator.id,
       });
@@ -757,7 +780,9 @@ export function createAutomationRoutes(
             ? 'automation_not_found'
             : outcome.kind === 'preview-disabled'
               ? 'feature_preview_disabled'
-              : outcome.kind,
+              : outcome.kind === 'stale-wait'
+                ? 'automation_step_wait_stale'
+                : outcome.kind,
         );
       }
       return c.json({ success: true, data: outcome.result });

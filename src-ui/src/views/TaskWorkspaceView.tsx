@@ -1542,7 +1542,10 @@ function AutomationMandateSection({
               {automation.steps.stepCount}
             </dt>
             <dd>
-              <AutomationStepList steps={action.steps} />
+              <AutomationStepList
+                steps={action.steps}
+                answers={automation.steps.answers}
+              />
             </dd>
           </div>
         ) : null}

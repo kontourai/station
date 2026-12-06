@@ -89,7 +89,7 @@ const AUTOMATION_ARGS: Record<AutomationOperatorOperation, string[]> = {
   deliveries: ['--limit=5'],
   episodes: [],
   'retry-episode': ['rule-1', '42'],
-  'answer-step': ['a'.repeat(64), 'yes'],
+  'answer-step': ['a'.repeat(64), 'b'.repeat(32), 'yes'],
 };
 const AUTOMATION_TARGETS: Partial<Record<AutomationOperatorOperation, string>> =
   {

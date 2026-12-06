@@ -68,8 +68,11 @@ export function useRetryAutomationEpisode() {
 export function useAnswerAutomationStep() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (answer: { runId: string; choiceId: string }) =>
-      answerAutomationStep(await _getApiBase(), answer),
+    mutationFn: async (answer: {
+      runId: string;
+      waitId: string;
+      choiceId: string;
+    }) => answerAutomationStep(await _getApiBase(), answer),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: AUTOMATIONS_KEY }),

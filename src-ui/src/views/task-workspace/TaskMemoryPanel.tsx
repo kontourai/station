@@ -1,7 +1,6 @@
 import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
   isLiveTaskRecord,
-  isReservedTaskRecordKey,
   TASK_MEMORY_LIMITS,
   type TaskMemoryAuthor,
   type TaskMemoryRecord,
@@ -366,9 +365,13 @@ function TaskRecordItem({
   taskId?: string;
   automationSteps?: AutomationTaskStepsProjection;
 }) {
-  // An automation's own question takes one of its choices; the server
-  // refuses free text for it.
-  const automationQuestion = isReservedTaskRecordKey(record.key);
+  // A question an automation run wrote (the server marks it; the key says
+  // nothing) takes one of its choices, never free text. The buttons show
+  // only on the question of the wait that is open now.
+  const automationQuestion = record.automation !== undefined;
+  const openWait =
+    automationSteps?.question?.waitId === record.automation?.waitId &&
+    automationSteps?.runId === record.automation?.runId;
   return (
     <li className="task-memory__entry" data-testid="task-memory-record">
       <p className="task-memory__text">{record.text}</p>
@@ -391,7 +394,7 @@ function TaskRecordItem({
         <When at={record.createdAt} />
       </p>
       {taskId && record.state === 'open' && automationQuestion ? (
-        automationSteps ? (
+        automationSteps && openWait ? (
           <AutomationStepChoices steps={automationSteps} />
         ) : null
       ) : taskId && record.state === 'open' ? (

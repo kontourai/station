@@ -138,12 +138,14 @@ function renderPanel(automationSteps?: AutomationTaskStepsProjection) {
 }
 
 const RUN = 'a'.repeat(64);
+const WAIT = 'b'.repeat(32);
 /** A stepped automation waiting at its first question. */
 const WAITING: AutomationTaskStepsProjection = {
   runId: RUN,
   stepIndex: 0,
   stepCount: 2,
   question: {
+    waitId: WAIT,
     text: 'Open a pull request with the fix?',
     choices: [
       { id: 'yes', label: 'Open it', next: 'continue' },
@@ -153,16 +155,13 @@ const WAITING: AutomationTaskStepsProjection = {
     expiresAt: '2026-12-08T00:00:00.000Z',
   },
 };
-/** The automation runtime's own question, as it writes it. */
-const askAutomationQuestion = () =>
-  store.writeRecord({
+/** The automation runtime's own question, as it writes and marks it. */
+const askAutomationQuestion = (waitId = WAIT) =>
+  store.writeAutomationQuestion({
     ...write(LEAD),
-    reservedKey: true,
-    write: {
-      kind: 'question',
-      key: 'automation-step-1',
-      text: 'Open a pull request with the fix?',
-    },
+    key: `automation-step-1-${waitId.slice(0, 12)}`,
+    mark: { runId: RUN, waitId },
+    write: { text: 'Open a pull request with the fix?' },
   });
 
 const section = (panel: HTMLElement, name: string) =>
@@ -381,7 +380,8 @@ describe('Task memory panel', () => {
       expect(requests).toContainEqual({
         method: 'POST',
         path: `/automations/runs/${RUN}/answer`,
-        body: { choiceId: 'yes' },
+        // The button answers the wait the Task read named, not just a choice.
+        body: { waitId: WAIT, choiceId: 'yes' },
       }),
     );
     // Nothing was written to Task memory from here.
@@ -475,6 +475,34 @@ describe('Task memory panel', () => {
       within(open).getAllByRole('button', { name: 'Answer' }),
     ).toHaveLength(1);
     expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+  });
+
+  test('an ordinary question keyed like a step question keeps its free-text answer, even while a run waits (#5869)', async () => {
+    store.writeRecord({
+      ...write(LEAD),
+      write: {
+        kind: 'question',
+        key: 'automation-step-1',
+        text: 'Which branch should this target?',
+      },
+    });
+    renderPanel(WAITING);
+    const open = await screen.findByRole('region', { name: /^Open questions/ });
+    await within(open).findByText('Which branch should this target?');
+    // Its own Answer form, and none of the waiting run's buttons.
+    expect(within(open).getByRole('button', { name: 'Answer' })).toBeTruthy();
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    expect(within(open).queryByRole('button', { name: 'Open it' })).toBeNull();
+  });
+
+  test('only the question of the wait that is open now carries the buttons (#5869)', async () => {
+    // A question the run wrote for an earlier wait is still open on the Task.
+    askAutomationQuestion('c'.repeat(32));
+    renderPanel(WAITING);
+    const open = await screen.findByRole('region', { name: /^Open questions/ });
+    await within(open).findByText('Open a pull request with the fix?');
+    expect(screen.queryByTestId('automation-step-choices')).toBeNull();
+    expect(within(open).queryByRole('button', { name: 'Answer' })).toBeNull();
   });
 
   test('an answered question says who answered it, a Session included (F11a)', async () => {

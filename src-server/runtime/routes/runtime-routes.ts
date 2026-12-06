@@ -552,6 +552,7 @@ import { createPersonalLayoutRoutes } from '../../routes/me/personal-layouts.js'
 import { createActionOperationRoutes } from '../../routes/operations/action-operations.js';
 import { createAgentNotificationRoutes } from '../../routes/operations/agent-notifications.js';
 import { createAnalyticsRoutes } from '../../routes/operations/analytics.js';
+import { automationOperatorProof } from '../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../routes/operations/automations.js';
 import { createFeedbackRoutes } from '../../routes/operations/feedback.js';
 import { createInsightsRoutes } from '../../routes/operations/insights.js';
@@ -7398,6 +7399,7 @@ export function configureRuntimeRoutes(
           submissionDigest: input.inputDigest,
           ...(input.inboxPlacement ? { inboxPlacement: true } : {}),
           expectedInboxSessionId: input.expectedInboxSessionId,
+          ...(input.sameSessionOnly ? { sameSessionOnly: true } : {}),
           ...(input.dispatchOrigin
             ? { dispatchOrigin: input.dispatchOrigin }
             : {}),
@@ -14327,22 +14329,17 @@ export function configureRuntimeRoutes(
   // One operator proof for every Automation and isolated-repair mutation: a
   // person acting in person (never an agent session or Station Control),
   // still current, with operator membership; never in hosted mode.
-  const automationOperator = async (request: Request) => {
-    const assertCurrent = async () => {
-      if (
-        isHostedTenantExecutionRequired() ||
-        !isOperatorInPersonNotAgent(request) ||
-        !isRuntimeRequestPrincipalCurrent(
-          request,
-          context.environmentSecurityService,
-        )
-      )
-        throw new Error('Operator access required');
-      await projectMembershipAuthority(request).operator();
-    };
-    await assertCurrent();
-    return { id: getCachedUser().alias, assertCurrent };
-  };
+  const automationOperator = automationOperatorProof({
+    hosted: isHostedTenantExecutionRequired,
+    principalCurrent: (request) =>
+      isRuntimeRequestPrincipalCurrent(
+        request,
+        context.environmentSecurityService,
+      ),
+    membershipOperator: (request) =>
+      projectMembershipAuthority(request).operator(),
+    operatorId: () => getCachedUser().alias,
+  });
   context.app.route(
     '/automations',
     createAutomationRoutes(

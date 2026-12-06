@@ -22,8 +22,6 @@
  * so it was removed rather than left as a promise nothing keeps.
  */
 
-import { TASK_RECORD_RESERVED_KEY_PREFIX } from './task-memory.js';
-
 /** Current version of every persisted Automation record in this module. */
 export const AUTOMATION_SCHEMA_VERSION = 1 as const;
 
@@ -397,13 +395,27 @@ export interface AutomationActionIntent {
   stepIndex?: number;
   /** The open wait after `stepIndex`, present exactly while `waiting`. */
   wait?: AutomationStepWait;
-  /** Each earlier step's recorded choice, oldest first. */
+  /**
+   * Every choice a person recorded, oldest first: one `continue` per step
+   * already left, and, once the run has settled at a wait, that wait's
+   * answer too (a `stop`, or a `continue` the run never acted on). The
+   * settlement writes it in its own transaction, so the choice outlives
+   * the wait whatever happened to the Task's copy of it.
+   */
   stepAnswers?: readonly AutomationStepAnswer[];
+  /**
+   * The approval posture and confinement the run's Session had when its
+   * first turn was placed (#5869), written once with the first turn. A
+   * later step is placed only while the Session's posture still equals it.
+   */
+  posture?: AutomationRunPosture;
 }
 
 /** A person's recorded choice at one step's question (#5869). */
 export type AutomationStepAnswer = Readonly<{
   stepIndex: number;
+  /** The wait it answered ({@link AutomationStepWait.id}). */
+  waitId: string;
   choiceId: string;
   /** Who chose: the operator the answer route proved in person. */
   principalId: string;
@@ -412,21 +424,46 @@ export type AutomationStepAnswer = Readonly<{
 
 /** A stepped action's open wait for a person (#5869). */
 export type AutomationStepWait = Readonly<{
+  /**
+   * Opaque, minted when the wait is entered. An answer names it: choice ids
+   * are unique only within one question, so the id is what ties an answer
+   * to this question and no other.
+   */
+  id: string;
   stepIndex: number;
-  /** The Task question's key, `automation-step-<n>`. */
+  /** The Task question's key ({@link automationStepQuestionKey}). */
   questionKey: string;
   openedAt: string;
   /** Recorded by the answer route; the next tick applies it. */
-  answer?: Omit<AutomationStepAnswer, 'stepIndex'>;
+  answer?: Omit<AutomationStepAnswer, 'stepIndex' | 'waitId'>;
 }>;
 
 /**
- * The Task question key for the wait after step `stepIndex` (zero-based):
- * `automation-step-<n>`, under Task memory's reserved prefix, which only
- * the automation runtime may write.
+ * What a stepped run's Session was allowed when its first turn was placed
+ * (#5869). `approvalMode` is the effective level Station decided (absent
+ * while the engine's own settings decide); `decisionSequence` is the
+ * conversation's recorded approval decision in force then, absent when
+ * there was none; `confinement` is whether the Session ran inside its
+ * workspace or with full access.
  */
-export function automationStepQuestionKey(stepIndex: number): string {
-  return `${TASK_RECORD_RESERVED_KEY_PREFIX}${stepIndex + 1}`;
+export type AutomationRunPosture = Readonly<{
+  approvalMode?: 'ask' | 'auto' | 'never';
+  decisionSequence?: number;
+  confinement: 'workspace' | 'host';
+}>;
+
+/**
+ * The Task question key for the wait `waitId` after step `stepIndex`
+ * (zero-based): `automation-step-<n>-<first 12 characters of the wait id>`.
+ * The key is only a name. What makes the question the run's own is the mark
+ * the automation runtime's write puts on it (`TaskMemoryRecord.automation`),
+ * never the shape of its key.
+ */
+export function automationStepQuestionKey(
+  stepIndex: number,
+  waitId: string,
+): string {
+  return `automation-step-${stepIndex + 1}-${waitId.slice(0, 12)}`;
 }
 
 /**
@@ -451,8 +488,16 @@ export type AutomationTaskStepsProjection = Readonly<{
   /** Zero-based index of the step being run or waited on. */
   stepIndex: number;
   stepCount: number;
+  /**
+   * Every recorded choice, oldest first, with the choice's label from the
+   * run's mandate. Kept after the run settles, so a Stop still reads as
+   * who chose what and when.
+   */
+  answers?: readonly AutomationStepAnswerProjection[];
   /** The open question, while the run waits for a person. */
   question?: Readonly<{
+    /** Names this question in an answer ({@link AutomationStepWait.id}). */
+    waitId: string;
     text: string;
     choices: readonly AutomationStepChoice[];
     openedAt: string;
@@ -463,9 +508,21 @@ export type AutomationTaskStepsProjection = Readonly<{
   }>;
 }>;
 
+/** One recorded choice, as the Task read shows it. */
+export type AutomationStepAnswerProjection = Readonly<{
+  stepIndex: number;
+  choiceId: string;
+  label: string;
+  next: AutomationStepChoice['next'];
+  principalId: string;
+  at: string;
+}>;
+
 /** `POST /automations/runs/:target/answer` result (#5869). */
 export type AutomationStepAnswerResult = Readonly<{
   runId: string;
+  /** The wait the answer was recorded on. */
+  waitId: string;
   stepIndex: number;
   choiceId: string;
   next: AutomationStepChoice['next'];
@@ -604,7 +661,10 @@ export type AutomationRefusalReason =
  * action consumer records the reason its claim was held: `rate-limited`,
  * `rule-active-limit`, `concurrency-limit` and `episode-active` are
  * transient (the action waits and the row moves on when it starts);
- * `episode-exhausted` and `episode-indeterminate` are final for that intent.
+ * `episode-exhausted`, `episode-indeterminate` and `step-wait-limit` are
+ * final for that intent. `step-wait-limit` (#5869): a stepped run was not
+ * started because its rule, or the Station, already has as many stepped
+ * runs open as it may (`maxWaitingRunsPerRule`, `maxWaitingRuns`).
  */
 export const AUTOMATION_SUPPRESSION_REASONS = [
   'episode-active',
@@ -613,6 +673,7 @@ export const AUTOMATION_SUPPRESSION_REASONS = [
   'rate-limited',
   'rule-active-limit',
   'concurrency-limit',
+  'step-wait-limit',
 ] as const;
 
 export type AutomationSuppressionReason =
@@ -748,12 +809,15 @@ export type AutomationEpisodeRecord = Readonly<{
  * `agent-option-unsupported`, the rule's stated approval mode cannot be
  * applied to its Agent; `agent-own-approval-required`, the rule states no
  * mode (so `ask`) and its Agent cannot be told `ask`; `task-not-canceled`,
- * the Task it created could not be canceled and is still there.
+ * the Task it created could not be canceled and is still there;
+ * `step-wait-limit` (#5869), the rule or the Station already had as many
+ * stepped runs open as it may, so this one was not started.
  */
 export type AutomationStartFailure =
   | 'agent-option-unsupported'
   | 'agent-own-approval-required'
-  | 'task-not-canceled';
+  | 'task-not-canceled'
+  | 'step-wait-limit';
 
 /**
  * Why no automation Task can start right now, while that lasts: the
@@ -879,6 +943,14 @@ export const AUTOMATION_EXECUTION_LIMITS = {
    * the run fails with `step_wait_ceiling`.
    */
   stepWaitCeilingMs: 7 * 24 * 60 * 60 * 1000,
+  /**
+   * Stepped runs one rule may have open at once: waiting for a person, or
+   * running a step that will ask. A run past it is refused at start with
+   * `step-wait-limit`.
+   */
+  maxWaitingRunsPerRule: 5,
+  /** Stepped runs the whole Station may have open at once. */
+  maxWaitingRuns: 20,
 } as const;
 
 /**

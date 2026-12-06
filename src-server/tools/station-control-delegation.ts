@@ -7904,6 +7904,7 @@ export async function executeExecutionTargetMessage(
         connectionId?: string;
         modelOverride?: string;
         expectedInboxSessionId?: string;
+        sameSessionOnly?: true;
       },
     ) => {
       // The runtime service always owns this seam. Keep explicitly scoped

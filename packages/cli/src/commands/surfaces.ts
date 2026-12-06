@@ -951,9 +951,12 @@ async function runAutomationCommand(args: string[]) {
     }
     case surface['answer-step'].cli: {
       const runId = requirePositional(parsed, 1, 'run id');
-      const choiceId = requirePositional(parsed, 2, 'choice id');
+      const waitId = requirePositional(parsed, 2, 'wait id');
+      const choiceId = requirePositional(parsed, 3, 'choice id');
       announceMutationTarget(parsed);
-      printFetched(await answerAutomationStep(apiBase, { runId, choiceId }));
+      printFetched(
+        await answerAutomationStep(apiBase, { runId, waitId, choiceId }),
+      );
       return;
     }
     case surface['list-sources'].cli:

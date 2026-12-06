@@ -7351,6 +7351,7 @@ export class OrchestrationService {
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ): Promise<{
     sessionId: string;
@@ -17598,6 +17599,37 @@ export class OrchestrationService {
         this.readStartConfinementStamp(threadId),
       ) === 'host'
     );
+  }
+
+  /**
+   * #5869: what `threadId`'s next turn would be allowed, from durable state
+   * only, exactly as that turn reads it: the conversation's recorded
+   * approval decision (`ApprovalPosture.decision`, which wins over anything
+   * a turn carries), and the confinement that stands
+   * (`ApprovalPosture.standingConfinement` over the start stamp). Reads
+   * only; survives a restart. A stepped automation compares it with what it
+   * captured at its first turn, so nothing recorded while the run waited
+   * for a person can change what its next step runs under.
+   */
+  sessionApprovalStanding(threadId: string): {
+    decision?: { approvalMode: ApprovalMode; sequence: number };
+    confinement: StationConfinement;
+  } {
+    const decision = this.approvalPosture.decision(threadId);
+    return {
+      ...(decision
+        ? {
+            decision: {
+              approvalMode: decision.approvalMode,
+              sequence: decision.sequence,
+            },
+          }
+        : {}),
+      confinement: this.approvalPosture.standingConfinement(
+        threadId,
+        this.readStartConfinementStamp(threadId),
+      ),
+    };
   }
 
   /**

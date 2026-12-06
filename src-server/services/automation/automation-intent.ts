@@ -5,6 +5,7 @@ import type {
   AutomationConfiguration,
   AutomationRevocationCause,
   AutomationRule,
+  AutomationRunPosture,
   AutomationSource,
   AutomationStep,
   AutomationStepAnswer,
@@ -531,6 +532,7 @@ export function decodeAutomationActionIntent(
     if (value[key] !== undefined && !text(value[key], 512))
       throw new Error('Invalid Automation execution binding');
   const progress = decodeStepProgress(value, mandate, isoText);
+  const posture = decodeRunPosture(value.posture);
   if (
     value.taskCreatedAt !== undefined &&
     (typeof value.taskCreatedAt !== 'string' ||
@@ -591,7 +593,42 @@ export function decodeAutomationActionIntent(
     ...(typeof value.firstTurnId === 'string'
       ? { firstTurnId: value.firstTurnId }
       : {}),
+    ...(posture ? { posture } : {}),
     ...progress,
+  };
+}
+
+/** #5869: the posture captured at a stepped run's first turn, closed. */
+function decodeRunPosture(input: unknown): AutomationRunPosture | undefined {
+  if (input === undefined) return undefined;
+  const invalid = () => new Error('Invalid Automation run posture');
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw invalid();
+  const raw = input as Record<string, unknown>;
+  if (
+    Object.keys(raw).some(
+      (key) =>
+        !['approvalMode', 'decisionSequence', 'confinement'].includes(key),
+    ) ||
+    (raw.confinement !== 'workspace' && raw.confinement !== 'host') ||
+    (raw.approvalMode !== undefined &&
+      raw.approvalMode !== 'ask' &&
+      raw.approvalMode !== 'auto' &&
+      raw.approvalMode !== 'never') ||
+    (raw.decisionSequence !== undefined &&
+      (typeof raw.decisionSequence !== 'number' ||
+        !Number.isSafeInteger(raw.decisionSequence) ||
+        raw.decisionSequence < 0))
+  )
+    throw invalid();
+  return {
+    ...(raw.approvalMode !== undefined
+      ? { approvalMode: raw.approvalMode }
+      : {}),
+    ...(raw.decisionSequence !== undefined
+      ? { decisionSequence: raw.decisionSequence }
+      : {}),
+    confinement: raw.confinement,
   };
 }
 
@@ -599,8 +636,10 @@ export function decodeAutomationActionIntent(
  * #5869: a stepped intent's place, read as a closed record. The step index
  * is backed by its answers: step `n` is reachable only with a recorded
  * `continue` choice for every step before it, each naming a choice the
- * action's own steps offer. A body that claims a later step without them
- * does not decode, so it can never authorize one.
+ * action's own steps offer and the wait it answered. A body that claims a
+ * later step without them does not decode, so it can never authorize one.
+ * A run that settled at a wait keeps one more answer, that wait's own (any
+ * of its choices): it records what the person chose and admits nothing.
  */
 function decodeStepProgress(
   value: Record<string, unknown>,
@@ -641,24 +680,44 @@ function decodeStepProgress(
     stepIndex >= steps.length
   )
     throw invalid();
+  const waitId = (input: unknown): input is string =>
+    typeof input === 'string' && /^[0-9a-f]{32}$/.test(input);
+  // Only a settled run may hold its last wait's answer beside the
+  // `continue`s that carried it to its step.
+  const settled =
+    value.state === 'completed' ||
+    value.state === 'failed' ||
+    value.state === 'stopped';
   const rawAnswers = value.stepAnswers ?? [];
-  if (!Array.isArray(rawAnswers) || rawAnswers.length !== stepIndex)
+  if (
+    !Array.isArray(rawAnswers) ||
+    (rawAnswers.length !== stepIndex &&
+      !(settled && rawAnswers.length === stepIndex + 1))
+  )
     throw invalid();
   const stepAnswers = rawAnswers.map((entry: unknown, index) => {
-    if (!closed(entry, ['stepIndex', 'choiceId', 'principalId', 'at']))
+    if (
+      !closed(entry, ['stepIndex', 'waitId', 'choiceId', 'principalId', 'at'])
+    )
       throw invalid();
     const answer = entry as Record<string, unknown>;
+    const choice = steps[index]?.ask?.choices.find(
+      ({ id }) => id === answer.choiceId,
+    );
     if (
       answer.stepIndex !== index ||
+      !waitId(answer.waitId) ||
       !slug(answer.choiceId) ||
       !principal(answer.principalId) ||
       !isoText(answer.at) ||
-      steps[index]?.ask?.choices.find(({ id }) => id === answer.choiceId)
-        ?.next !== 'continue'
+      !choice ||
+      // Every step already left was left by a `continue`.
+      (index < stepIndex && choice.next !== 'continue')
     )
       throw invalid();
     return {
       stepIndex: index,
+      waitId: answer.waitId,
       choiceId: answer.choiceId,
       principalId: answer.principalId,
       at: answer.at,
@@ -667,14 +726,23 @@ function decodeStepProgress(
   let wait: AutomationStepWait | undefined;
   if (waiting !== (value.wait !== undefined)) throw invalid();
   if (value.wait !== undefined) {
-    if (!closed(value.wait, ['stepIndex', 'questionKey', 'openedAt', 'answer']))
+    if (
+      !closed(value.wait, [
+        'id',
+        'stepIndex',
+        'questionKey',
+        'openedAt',
+        'answer',
+      ])
+    )
       throw invalid();
     const raw = value.wait as Record<string, unknown>;
     const ask = steps[stepIndex]?.ask;
     if (
+      !waitId(raw.id) ||
       raw.stepIndex !== stepIndex ||
       !ask ||
-      raw.questionKey !== automationStepQuestionKey(stepIndex) ||
+      raw.questionKey !== automationStepQuestionKey(stepIndex, raw.id) ||
       !isoText(raw.openedAt)
     )
       throw invalid();
@@ -697,6 +765,7 @@ function decodeStepProgress(
       };
     }
     wait = {
+      id: raw.id,
       stepIndex,
       questionKey: raw.questionKey,
       openedAt: raw.openedAt,

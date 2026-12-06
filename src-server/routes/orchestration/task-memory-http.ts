@@ -49,7 +49,7 @@ const REFUSAL_CODES: Record<TaskMemoryRefusal['kind'], string> = {
   'action-invalid': 'task_record_invalid',
   'importance-invalid': 'task_record_invalid',
   'key-invalid': 'task_record_key_invalid',
-  'key-reserved': 'task_record_key_reserved',
+  'automation-question': 'task_record_automation_question',
   'text-required': 'task_record_invalid',
   'text-too-long': 'task_record_text_too_long',
   'reason-required': 'task_record_invalid',

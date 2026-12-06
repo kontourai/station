@@ -324,6 +324,30 @@ test('a Task that could not be canceled is shown and not retried over', () => {
   );
 });
 
+test('a run in steps that was not started because too many are waiting says so, and can be retried (#5869)', () => {
+  episodes.mockReturnValue(
+    ok({
+      episodes: [
+        {
+          ...EPISODE('43', 'open'),
+          attemptCount: 0,
+          startFailed: true,
+          startFailure: 'step-wait-limit',
+        },
+      ],
+    }),
+  );
+  render(<AutomationsSection />);
+  expect(
+    screen.getByText(
+      'Not started: too many of this automation’s runs are waiting for an answer. Answer or end one, then retry.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getAllByRole('button', { name: /^Retry episode/ }),
+  ).toHaveLength(1);
+});
+
 test('each rule shows its effective approval posture', () => {
   rules.mockReturnValue(
     ok({

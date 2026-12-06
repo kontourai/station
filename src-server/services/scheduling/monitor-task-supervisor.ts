@@ -220,14 +220,7 @@ export class MonitorTaskTurnSupervisor {
         ? this.sessions.get(trigger.task.sessionId)
         : undefined;
       if (!session) return [];
-      const usage = this.usage(session);
-      const exceeded =
-        this.deadlinePassed(session) ||
-        session.signal.aborted ||
-        (usage !== undefined &&
-          (usage.turns >= session.limits.maxTurns ||
-            usage.tokens >= session.limits.maxTokens));
-      if (!exceeded) return [];
+      if (!this.exceeded(session)) return [];
       this.stop(session);
       const receipt = this.receipt(trigger);
       // A live token/deadline fence stops the active provider turn now, but
@@ -268,15 +261,24 @@ export class MonitorTaskTurnSupervisor {
     return { allowed: true };
   }
 
+  /**
+   * Whether a limit is reached. The turn count is read from the turns that
+   * completed, whether or not any of them reported token usage: a missing
+   * token total means only that the token limit cannot be judged.
+   */
   private exceeded(session: MonitorSession): boolean {
     const usage = this.usage(session);
     return (
       session.signal.aborted ||
       this.deadlinePassed(session) ||
-      (usage !== undefined &&
-        (usage.turns >= session.limits.maxTurns ||
-          usage.tokens >= session.limits.maxTokens))
+      this.completedTurns(session) >= session.limits.maxTurns ||
+      (usage !== undefined && usage.tokens >= session.limits.maxTokens)
     );
+  }
+
+  /** The Task's completed turns, counted as the usage fold counts them. */
+  private completedTurns(session: MonitorSession): number {
+    return foldUsageEvents(this.taskEvents(session)).turns;
   }
 
   private observeTurnStarted(

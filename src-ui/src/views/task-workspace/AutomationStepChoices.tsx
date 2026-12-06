@@ -16,6 +16,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   'already-answered': 'This was already answered.',
   expired: 'Nobody answered in time. The run stopped.',
   'unknown-choice': 'That choice is no longer offered.',
+  automation_step_wait_stale: 'This question was already settled. Reload.',
+  automation_step_wait_required: 'This question was already settled. Reload.',
   feature_preview_disabled: 'Automation steps are off in Feature previews.',
 };
 
@@ -31,6 +33,8 @@ function refusalText(error: unknown): string {
  * #5869: a stepped automation's open question, with its choices as buttons.
  * The question and the labels are the rule's own words; the server records
  * the choice only for the operator in person, and says so when it refuses.
+ * Each button answers exactly the wait this projection names, so a click on
+ * an earlier question's stale button can never answer a later one.
  * Renders nothing while the run is not waiting.
  */
 export function AutomationStepChoices({
@@ -69,7 +73,11 @@ export function AutomationStepChoices({
                 }
                 pendingLabel="Sending…"
                 onClick={() =>
-                  answer.mutate({ runId: steps.runId, choiceId: choice.id })
+                  answer.mutate({
+                    runId: steps.runId,
+                    waitId: question.waitId,
+                    choiceId: choice.id,
+                  })
                 }
               >
                 {choice.label}

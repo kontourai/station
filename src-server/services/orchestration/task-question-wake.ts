@@ -53,7 +53,6 @@ import {
 } from '@kontourai/station-contracts/session-lifecycle';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
-  isReservedTaskRecordKey,
   TASK_MEMORY_LIMITS,
   type TaskMemoryRecord,
 } from '@kontourai/station-contracts/task-memory';
@@ -167,7 +166,7 @@ export type TaskQuestionWakeSkip =
   /** No lead, the Task is done or canceled, or the lead has stopped. */
   | 'no-live-lead'
   /** An automation's own step question (a reserved key): never told. */
-  | 'reserved';
+  | 'automation-question';
 
 export type TaskQuestionWakeOutcome =
   | { readonly kind: 'skipped'; readonly reason: TaskQuestionWakeSkip }
@@ -285,7 +284,7 @@ function wakeKind(record: TaskMemoryRecord): TaskQuestionWakeSkip | undefined {
   // #5869: an automation's own step question is asked of a person, and its
   // answer is a recorded choice the automation runtime acts on. Telling the
   // lead Session either would be an extra turn nobody admitted.
-  if (isReservedTaskRecordKey(record.key)) return 'reserved';
+  if (record.automation) return 'automation-question';
   if (record.action === 'answer') return undefined;
   if (record.action !== 'set') return 'not-a-wake';
   return record.author.kind === 'session' ? undefined : 'person-opened';
@@ -333,7 +332,8 @@ export class TaskQuestionWake {
       let settled =
         outcome.kind === 'queued' ||
         (outcome.kind === 'skipped' &&
-          (outcome.reason === 'own' || outcome.reason === 'reserved'));
+          (outcome.reason === 'own' ||
+            outcome.reason === 'automation-question'));
       if (outcome.kind === 'skipped' && outcome.reason === 'no-live-lead') {
         const task = this.ports.readTask(input.incarnation.taskId);
         settled =

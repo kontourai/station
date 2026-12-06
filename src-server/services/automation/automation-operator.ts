@@ -16,6 +16,7 @@ import { sourceGrantsRuleAction } from './automation-config-validation.js';
 import {
   automationAuthorityFingerprint,
   automationPolicyFingerprint,
+  automationStepChoice,
   automationSteps,
 } from './automation-intent.js';
 import type {
@@ -182,8 +183,10 @@ export function readAutomationTaskProjection(
 
 /**
  * #5869: where a stepped run stands. The open question and its choices are
- * the rule's own text as captured at start; `expiresAt` is when the wait
- * ends the run if nobody answers.
+ * the rule's own text as captured at start; `waitId` names the question in
+ * an answer; `expiresAt` is when the wait ends the run if nobody answers.
+ * `answers` is every choice the ledger holds, a settled run's last one
+ * included, each with its label from the same captured text.
  */
 function stepsProjection(
   intent: AutomationActionIntent,
@@ -192,13 +195,34 @@ function stepsProjection(
   if (!steps) return undefined;
   const wait = intent.state === 'waiting' ? intent.wait : undefined;
   const ask = wait && steps[wait.stepIndex]?.ask;
+  const answers = (intent.stepAnswers ?? []).flatMap((answer) => {
+    const choice = automationStepChoice(
+      intent,
+      answer.stepIndex,
+      answer.choiceId,
+    );
+    return choice
+      ? [
+          {
+            stepIndex: answer.stepIndex,
+            choiceId: answer.choiceId,
+            label: choice.label,
+            next: choice.next,
+            principalId: answer.principalId,
+            at: answer.at,
+          },
+        ]
+      : [];
+  });
   return {
     runId: intent.intentId,
     stepIndex: intent.stepIndex ?? 0,
     stepCount: steps.length,
+    ...(answers.length > 0 ? { answers } : {}),
     ...(wait && ask
       ? {
           question: {
+            waitId: wait.id,
             text: ask.question,
             choices: ask.choices,
             openedAt: wait.openedAt,

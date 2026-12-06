@@ -56,6 +56,7 @@ import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import type { InitialConversationForkContext } from '../orchestration/conversation-fork-context.js';
 import type { ConversationContextSeedPin } from '../orchestration/conversation-handoff-module.js';
+import { ConversationSameSessionRequiredError } from '../orchestration/conversation-same-session.js';
 import { markCreateRequestStarting } from '../orchestration/create-request-claims.js';
 import {
   assertInheritedDelegationToolBinding,
@@ -136,6 +137,12 @@ export interface ForegroundMessageContext {
   submissionDigest?: string;
   inboxPlacement?: true;
   expectedInboxSessionId?: string;
+  /**
+   * #5869: the turn runs in the conversation's current Session as itself,
+   * or not at all. A continuation that would start a Session (a reserved
+   * child, a handoff's, a successor) is refused before anything starts.
+   */
+  sameSessionOnly?: true;
   /** #4512: forwarded to `sendTurn` and stamped on `turn.started`. */
   dispatchOrigin?: TurnDispatchOrigin;
 }
@@ -613,6 +620,7 @@ export interface ExecutionTargetExecutionDependencies
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ) => Promise<{
     sessionId: string;
@@ -1261,6 +1269,7 @@ export async function executeForegroundMessage(
           {
             provider: resolved.provider,
             expectedInboxSessionId: context?.expectedInboxSessionId,
+            ...(context?.sameSessionOnly ? { sameSessionOnly: true } : {}),
             ...(resolved.engine.kind === 'connection'
               ? { connectionId: resolved.engine.connectionId }
               : {}),
@@ -1276,6 +1285,11 @@ export async function executeForegroundMessage(
             transcriptSeed: initialContext.seed.text,
           }
         : undefined;
+  // #5869: whatever chose it (the resolver refuses before reserving; a
+  // staged handoff or a first-context start is caught here), a turn bound
+  // to its own Session never starts one. Nothing has been launched yet.
+  if (context?.sameSessionOnly && continuation?.startRequired)
+    throw new ConversationSameSessionRequiredError();
   const sessionId = continuation?.sessionId ?? conversationId;
   if (binding && !continuation?.startRequired) {
     const retained = deps.readSessionStartMetadata?.(

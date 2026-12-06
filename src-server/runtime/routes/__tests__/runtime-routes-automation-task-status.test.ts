@@ -12,6 +12,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import type { AutomationEpisodeRecord } from '../../../services/automation/automation-ledger.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 const tasks = vi.hoisted(() => ({ status: 'in-progress' as string }));
@@ -35,7 +39,12 @@ const EPISODE: AutomationEpisodeRecord = {
 const automation = vi.hoisted(() => ({
   taskLive: [] as boolean[],
   /** What the action runtime's `answerStep` was called with (#5869). */
-  answers: [] as { intentId: string; choiceId: string; principalId: string }[],
+  answers: [] as {
+    intentId: string;
+    waitId: string;
+    choiceId: string;
+    principalId: string;
+  }[],
 }));
 
 const runtimeSupport = vi.hoisted(() => {
@@ -64,6 +73,7 @@ vi.mock('../runtime-route-support.js', () => ({
       unavailable: () => undefined,
       answerStep: async (input: {
         intentId: string;
+        waitId: string;
         choiceId: string;
         principalId: string;
       }) => {
@@ -72,6 +82,7 @@ vi.mock('../runtime-route-support.js', () => ({
           kind: 'answered',
           result: {
             runId: input.intentId,
+            waitId: input.waitId,
             stepIndex: 0,
             choiceId: input.choiceId,
             next: 'continue',
@@ -245,7 +256,7 @@ describe('configureRuntimeRoutes — Automation episode Task status wiring', () 
     expect(automation.taskLive).toEqual([true, false]);
   });
 
-  test('the answer route reaches the action runtime with the run, the choice and the operator who chose (#5869)', async () => {
+  test('the answer route reaches the action runtime with the run, the wait, the choice and the operator who chose (#5869)', async () => {
     const app = new Hono();
     app.use('*', async (c, next) => {
       setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
@@ -263,6 +274,7 @@ describe('configureRuntimeRoutes — Automation episode Task status wiring', () 
     await result.kitLifecycleReady;
     automation.answers.length = 0;
     const runId = 'a'.repeat(64);
+    const waitId = 'b'.repeat(32);
     const response = await app.request(
       `/automations/runs/${runId}/answer`,
       {
@@ -271,18 +283,100 @@ describe('configureRuntimeRoutes — Automation episode Task status wiring', () 
           Authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ choiceId: 'yes' }),
+        body: JSON.stringify({ waitId, choiceId: 'yes' }),
       },
       { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
     );
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await response.json()).toEqual({
       success: true,
-      data: { runId, stepIndex: 0, choiceId: 'yes', next: 'continue' },
+      data: { runId, waitId, stepIndex: 0, choiceId: 'yes', next: 'continue' },
     });
     expect(automation.answers).toEqual([
-      { intentId: runId, choiceId: 'yes', principalId: expect.any(String) },
+      {
+        intentId: runId,
+        waitId,
+        choiceId: 'yes',
+        principalId: expect.any(String),
+      },
     ]);
     expect(automation.answers[0]?.principalId).not.toBe('');
   });
+
+  /**
+   * The answer route's operator gate as production composes it
+   * (`automationOperator`: the operator in person, not an agent, with a
+   * current principal). Each of these is authenticated; none is the
+   * operator in person. A Session's own token is turned away one gate
+   * earlier: Station Control's route map has no entry for this route.
+   */
+  test.each([
+    [
+      'a paired device that is not the operator’s own and holds no manage scope',
+      {
+        kind: 'credential',
+        credential: 'paired-device-credential',
+        authority: 'device-credential',
+        deviceId: 'device-1',
+        deviceKind: 'device',
+        source: 'bearer',
+      },
+      {},
+      'operator_required',
+    ],
+    [
+      'the operator’s credential used from an agent’s tool call',
+      {
+        kind: 'credential',
+        credential: OPERATOR_CREDENTIAL,
+        authority: 'operator-credential',
+        source: 'bearer',
+        locality: 'home-possession',
+      },
+      { [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL },
+      'operator_required',
+    ],
+    [
+      'a Session’s own Station token',
+      {
+        kind: 'internal',
+        credential: 'per-boot-internal-token',
+        authority: undefined,
+        source: 'bearer',
+        locality: 'home-possession',
+      },
+      {},
+      'station_control_route_unmapped',
+    ],
+  ] as const)(
+    'the answer route refuses %s before the action runtime is asked (#5869)',
+    async (_name, principal, headers, code) => {
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
+        await next();
+      });
+      const result = configureRuntimeRoutes(
+        runtimeContext(app, tempDir('station-automation-answer-refused-')),
+      );
+      await result.kitLifecycleReady;
+      automation.answers.length = 0;
+      const response = await app.request(
+        `/automations/runs/${'a'.repeat(64)}/answer`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${principal.credential}`,
+            'content-type': 'application/json',
+            ...headers,
+          },
+          body: JSON.stringify({ waitId: 'b'.repeat(32), choiceId: 'yes' }),
+        },
+        { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
+      );
+      expect(response.status, await response.clone().text()).toBe(403);
+      expect(await response.json()).toMatchObject({ success: false, code });
+      expect(automation.answers).toEqual([]);
+    },
+  );
 });
