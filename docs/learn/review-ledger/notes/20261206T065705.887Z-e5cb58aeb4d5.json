@@ -1,0 +1,7 @@
+{
+  "revision": "c291d84aa21158adf1283b8e5cfb8a052b67d23b",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked that Home attention glyphs stop when full-screen chat covers Home, resume on Restore at default motion, and stay quiet under Reduced Motion. The equivalent touch Chromium journey reproduced hidden pulse work with the baseline production assets and passed with the candidate assets in both motion modes. Reviewed before/after full-screen and restored layouts; no physical-device or Safari result is claimed.","inputs":["docs/design/motion.md","src-ui/src/components/inbox-row/InboxRow.css"]}
+  ]
+}
