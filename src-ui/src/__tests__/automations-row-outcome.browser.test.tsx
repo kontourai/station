@@ -96,10 +96,11 @@ for (const [label, width, height] of [
         [standIns],
         {},
         // Which state the fixture draws, read before its script runs.
-        (target) =>
-          target.addInitScript((value) => {
+        async (target) => {
+          await target.addInitScript((value) => {
             (window as unknown as { __state: string }).__state = value;
-          }, state),
+          }, state);
+        },
       );
       try {
         await page.addStyleTag({
