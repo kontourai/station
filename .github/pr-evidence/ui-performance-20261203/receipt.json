@@ -1,0 +1,85 @@
+{
+  "recordedOn": "2026-12-03",
+  "kind": "bounded-inspected-browser-fixture-evidence",
+  "help": {
+    "baselineBuild": "b4b8a2b7cb11aa5e1f1acb4a6c15cdc27fbe5a60",
+    "candidateBuild": "764fa672fb22fafc8ebba0ea7aeddf7ed33d0279",
+    "captureCheckout": "9c904c230923ad94cfec99c05c0f8c4145268ae9",
+    "candidateSourceMismatches": []
+  },
+  "actions": {
+    "baseline": "9c904c230923ad94cfec99c05c0f8c4145268ae9",
+    "candidate": "1ca17c18282238af187290e7900e7761607d1d7a",
+    "specSha256": "3dbfa329c0611f42c5e1cb35e8400315ddec2f4a8ce1846f57f59e0580191f71"
+  },
+  "reset": {
+    "revision": "e167d9d3b2d96b8a705f5bb75046b6577e16c7f9",
+    "before": "CSSOM fault removes portaled mobile reset selector only",
+    "after": "Original selector restored",
+    "beforeHeightPx": 34.375,
+    "afterHeightPx": 44
+  },
+  "limits": "Fixture visuals only; desktop contact sheets inspected as downscaled overviews. Not exact-final-head, native, physical-device, live-provider, whole-Gallery, latency or merge proof.",
+  "files": [
+    {
+      "file": "help-390-light.png",
+      "sha256": "2d9651c44b7b10f6ab6394a4735fd6936178a93a4b4a1308a9f95114e92babb7",
+      "bytes": 155092
+    },
+    {
+      "file": "help-1440-light.png",
+      "sha256": "1b8c1eb93596df56dec8618f31120012a5d4b5042409102e47b63830de33aca2",
+      "bytes": 265129
+    },
+    {
+      "file": "help-390-dark.png",
+      "sha256": "9b4c5031fda94288e1eb1e2239df6b7ee6bdd8e5a2687463e8339c5f86a528e4",
+      "bytes": 149789
+    },
+    {
+      "file": "help-1440-dark.png",
+      "sha256": "bf1db73d7f5d5c7da74f5adb34be20da5d15b8950772a4e7bb76a7a5d8f92350",
+      "bytes": 260510
+    },
+    {
+      "file": "actions-390-light.png",
+      "sha256": "4692601964e8ac7403ed11f198f54e32ef972a48e8e7bff38578c5993693041a",
+      "bytes": 124003
+    },
+    {
+      "file": "actions-390-dark.png",
+      "sha256": "4a20caa6168a60f7f34ea6af321181027771e8b2cb971e53530e35d83ff173f9",
+      "bytes": 122333
+    },
+    {
+      "file": "actions-1440-dark.png",
+      "sha256": "071ee0854a1abb59e2c809cc5b44d37a08128d0f8b84b8834dcce0cc8037d54d",
+      "bytes": 245998
+    },
+    {
+      "file": "actions-1440-light.png",
+      "sha256": "7c3d2b21a68e98951fef4399c081829cb17aee38aeffe62785e02eb044e630ac",
+      "bytes": 247920
+    },
+    {
+      "file": "reset-before-390-light.png",
+      "sha256": "066accbcc4ec4c20795296a1638fa4b8cfaa406d54ada70cc4cc79dabdae4918",
+      "bytes": 15614
+    },
+    {
+      "file": "reset-after-390-light.png",
+      "sha256": "781d9f52111512597c350580784ec4f164e27cc902032365145df2d55b95bb16",
+      "bytes": 15583
+    },
+    {
+      "file": "reset-before-390-dark.png",
+      "sha256": "d75eabbe7e4e3d8ddd68f03187fa9fe6340f1efa162a90a4b6adb694b9fe2c0e",
+      "bytes": 15443
+    },
+    {
+      "file": "reset-after-390-dark.png",
+      "sha256": "48ebf032303e94664d5cb4aa3274432cebbefcf9229b8bd4fcffd46d44106350",
+      "bytes": 15404
+    }
+  ]
+}

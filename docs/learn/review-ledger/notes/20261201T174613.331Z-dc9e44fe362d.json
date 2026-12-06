@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Read the Home first-run passage (rows, Change default, the Default tag) and the allowance sentence. The Default for new chats label is the same words, now drawn by the shared Tag; the allowance rule is unchanged. The cited sources changed only in markup and styling, and the resolver's refused-key fix label (not described here).","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx"]}
+  ]
+}

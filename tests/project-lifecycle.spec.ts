@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test';
-import { STARTER_CATALOG } from './fixtures/project-layout-catalog';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 function json(body: unknown, status = 200) {
@@ -432,14 +431,17 @@ test.describe('Project lifecycle', () => {
     await chooseProject();
     const dialog = page.getByRole('dialog', { name: 'New Project' });
     await expect(
-      dialog.getByRole('radio', { name: /^Blank workspace/ }),
+      dialog.getByRole('radio', { name: /^Start empty/ }),
     ).toBeChecked();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(prompt).toHaveValue('Keep this first message');
 
     await chooseProject();
-    await dialog.getByPlaceholder('My Project').fill('Draft Project');
-    const create = dialog.getByRole('button', { name: 'Create', exact: true });
+    await dialog.locator('#new-project-name').fill('Draft Project');
+    const create = dialog.getByRole('button', {
+      name: 'Create project',
+      exact: true,
+    });
     await expect(create).toBeInViewport({ ratio: 1 });
     await create.click();
     const select = dialog.getByRole('button', { name: 'Select Project' });
@@ -456,7 +458,7 @@ test.describe('Project lifecycle', () => {
     await expect(draft.getByText('notes.txt', { exact: true })).toBeVisible();
   });
 
-  test('Git recommendation applies one canonical starter request before landing the project', async ({
+  test('a Git folder says what was found in it and lands the project with no layout request', async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -466,9 +468,6 @@ test.describe('Project lifecycle', () => {
     page.on('console', (message) => {
       if (message.type() === 'error') consoleErrors.push(message.text());
     });
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill(json({ success: true, data: STARTER_CATALOG })),
-    );
     await page.route('**/api/coding/repos**', (route) =>
       route.fulfill(
         json({
@@ -476,7 +475,15 @@ test.describe('Project lifecycle', () => {
           data: {
             workspace: '/tmp/git-project',
             workspaceIsRepo: true,
-            repos: [{ root: '/tmp/git-project', name: 'git-project' }],
+            repos: [
+              {
+                root: '/tmp/git-project',
+                name: 'git-project',
+                relativePath: '.',
+                branch: 'main',
+              },
+            ],
+            workspaceStatus: { branch: 'main', uncommittedChanges: 3 },
           },
         }),
       ),
@@ -493,23 +500,23 @@ test.describe('Project lifecycle', () => {
     await expect(page).toHaveURL(/\/projects\/new$/);
     const dialog = page.getByRole('dialog', { name: 'New Project' });
     await dialog
-      .getByRole('textbox', { name: 'Project name' })
+      .getByRole('textbox', { name: 'Name', exact: true })
       .fill('Git Project');
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     await page.getByPlaceholder('~/code/my-project').fill('/tmp/git-project/');
 
     await expect(
-      page.getByText('Recommended for this Git directory'),
+      page.getByText('Git repository · branch main · 3 uncommitted changes'),
     ).toBeVisible();
-    const coding = page.getByRole('button', { name: /Coding/ });
-    await expect(coding).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(
+      page.getByText('Recommended for this Git directory'),
+    ).toHaveCount(0);
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
 
-    await expect
-      .poll(() => applyBodies)
-      .toEqual([{ layoutId: 'builtin:coding' }]);
-    await expect(page).toHaveURL(/\/projects\/git-project\/layouts\/coding$/);
+    await expect(page).toHaveURL(/\/projects\/git-project$/);
+    expect(applyBodies).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });

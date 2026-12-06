@@ -53,6 +53,7 @@ async function mount(page: Page, scenario: string) {
     'index.css',
     'components/DetailHeader.css',
     'components/project-sidebar/ProjectSidebar.css',
+    'components/control-surfaces.css',
     'components/chat/chat.css',
   ]) {
     await page.addStyleTag({ path: join(root, 'src-ui/src', file) });

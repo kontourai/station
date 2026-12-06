@@ -358,11 +358,11 @@ export const MANAGED_SETTING_NARROWER_SCOPES: Readonly<Record<string, string>> =
     defaultApprovalMode:
       "A mode a person picks for a conversation, an Agent's own approval default and a person's per-engine default still apply. The hard approval bound is `limits.maxApprovalMode` (#4518).",
     region:
-      "An Agent's own region, then a model connection's region, still apply before this one.",
+      "An Agent's own region, then a provider's region, still apply before this one.",
     defaultModel:
-      "An Agent's own model, the model a person picks for a chat, and a model connection's own default model still apply before this one.",
+      "An Agent's own model, the model a person picks for a chat, and a provider's own default model still apply before this one.",
     defaultLLMProvider:
-      "An Agent's own model connection and the connection a person picks for a chat still apply.",
+      "An Agent's own provider and the one a person picks for a chat still apply.",
     invokeModel: 'An invoke request that names its own model still uses it.',
     structureModel:
       "`approvalGuardian`'s own model, `reviewGuideModel` for review guides, and an invoke request that names a structure model still apply first.",

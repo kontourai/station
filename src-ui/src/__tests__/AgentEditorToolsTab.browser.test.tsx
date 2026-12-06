@@ -12,7 +12,10 @@ import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 import type { Tool } from '../types';
 import { AgentEditorToolsTab } from '../views/agent-editor/AgentEditorToolsTab';
-import { createEmptyAgentForm } from '../views/agent-editor/agentsViewUtils';
+import {
+  buildAgentPayload,
+  createEmptyAgentForm,
+} from '../views/agent-editor/agentsViewUtils';
 import type { AgentFormData } from '../views/agent-editor/types';
 
 function Harness({
@@ -57,6 +60,24 @@ function Harness({
     </QueryClientProvider>
   );
 }
+
+test('saves the Station instructions switch as an explicit opt-out', () => {
+  let latest = { ...createEmptyAgentForm('codex'), slug: 'guidance-agent' };
+  render(
+    <Harness
+      initial={latest}
+      onForm={(form) => {
+        latest = form;
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText('Tool settings'));
+  const toggle = screen.getByRole('switch', { name: 'Station instructions' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(buildAgentPayload(latest).tools?.stationInstructions).toBe(false);
+});
 
 describe('agent editor browser tools switch (D14)', () => {
   test('is on for a new agent and switches the form off and back on', () => {

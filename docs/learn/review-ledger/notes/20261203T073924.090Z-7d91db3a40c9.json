@@ -1,0 +1,7 @@
+{
+  "revision": "a5be32c6850ee77205ae7a2e9f1e1baf11148119",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Changed source: docs/reference/api.md (account-usage for an off connection). Searched for account-usage, credential-usage, allowance and quota: the only allowance hits are the hosted-service cost table, which is unrelated to engine account allowance; nothing to change.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

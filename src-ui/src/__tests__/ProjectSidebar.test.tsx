@@ -227,6 +227,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   // boundary rendered its "Unable to load this part of Station." alert INSIDE
   // the panel while every assertion here still passed. `rendersTheBoardsSection`
   // below is what makes this block load-bearing rather than decorative.
+  // The quiet chunk's footer reads the Customize items' signals for its dot.
+  useAgentsQuery: () => ({ data: [] }),
+  useSkillsQuery: () => ({ data: [] }),
+  useModelConnectionsQuery: () => ({ data: [] }),
+  useEngineConnectionsQuery: () => ({ data: [] }),
+  useIntegrationsQuery: () => ({ data: [] }),
+  useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
+  useACPConnectionsQuery: () => ({ data: [] }),
+  useACPConnectionRegistryQuery: () => ({ data: [] }),
   usePersonalLayoutsQuery: () => ({ data: boards }),
   useCreatePersonalLayoutMutation: () => ({
     mutate: boardCreateSpy,
@@ -240,6 +249,7 @@ vi.mock('@kontourai/station-sdk', () => ({
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
+import { requestNewBoard } from '../components/project-sidebar/new-board-events';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
@@ -437,11 +447,12 @@ describe('ProjectSidebar Boards section mounts (#2062)', () => {
     expect(document.querySelector('.lazy-boundary__error')).toBeNull();
   });
 
-  test('offers the first Personal Board through the mounted section', async () => {
+  test('answers the palette’s New Board through the mounted section, which has no plus of its own', async () => {
     resetState();
     renderSidebar(<ProjectSidebar />);
-    const create = await screen.findByRole('button', { name: 'New Board' });
-    fireEvent.click(create);
+    await screen.findByRole('button', { name: 'Discover' });
+    expect(screen.queryByRole('button', { name: 'New Board' })).toBeNull();
+    act(() => requestNewBoard());
     expect(boardCreateSpy).toHaveBeenCalledWith({
       slug: 'untitled-board',
       name: 'Untitled Board',

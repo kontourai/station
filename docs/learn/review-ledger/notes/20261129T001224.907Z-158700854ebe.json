@@ -1,0 +1,7 @@
+{
+  "revision": "9fdd5ccddc104b0977ccc19b47139276056ae90c",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the frame-registry page against the one added entry: the automation route (full width, a fallback title) is a Record entry like the others, as the page describes. The registry is still a Record over the view union, so no route is left without a decision.","inputs":["src-ui/src/app-shell/page-frame-registry.ts"]}
+  ]
+}

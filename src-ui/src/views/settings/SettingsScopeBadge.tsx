@@ -1,4 +1,4 @@
-import { Badge } from '@kontourai/ui/react';
+import { Tag } from '../../components/Tag';
 
 const SCOPES = {
   account: {
@@ -20,11 +20,7 @@ export function SettingsScopeBadge({
 }) {
   return (
     <span title={description ?? SCOPES[scope].description}>
-      <Badge
-        value={label ?? SCOPES[scope].label}
-        tone="neutral"
-        className={`settings__scope-pill settings__scope-pill--${scope}`}
-      />
+      <Tag>{label ?? SCOPES[scope].label}</Tag>
     </span>
   );
 }

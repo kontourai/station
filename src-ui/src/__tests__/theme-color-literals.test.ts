@@ -37,13 +37,11 @@ function findAll(css: string, pattern: RegExp): string[] {
 const CLEANED = [
   'index.css',
   'components/EnginePicker.css',
-  'components/OnboardingGate.css',
   'components/PathAutocomplete.css',
   'components/acp-connections/ACPConnections.css',
   'components/chat/ConversationHandoff.css',
   'components/chat/chat.css',
   'components/editor-controls.css',
-  'components/first-run/FirstRunHomeChapter.css',
   'components/modals/FolderBrowserModal.css',
   'components/modals/NewProjectModal.css',
   'components/voice/VoiceOrb.css',
@@ -94,12 +92,11 @@ describe('theme color literals', () => {
     expect(offenders(/rgba\(\s*7,\s*10,\s*16\b/g)).toEqual({});
   });
 
-  test.each([
-    'components/OnboardingGate.css',
-    'components/EnginePicker.css',
-    'views/skills-view.css',
-  ])('%s carries no raw color at all', (relative) => {
-    const css = readFileSync(path.join(SRC, relative), 'utf8');
-    expect(findAll(css, RAW_COLOR)).toEqual([]);
-  });
+  test.each(['components/EnginePicker.css', 'views/skills-view.css'])(
+    '%s carries no raw color at all',
+    (relative) => {
+      const css = readFileSync(path.join(SRC, relative), 'utf8');
+      expect(findAll(css, RAW_COLOR)).toEqual([]);
+    },
+  );
 });

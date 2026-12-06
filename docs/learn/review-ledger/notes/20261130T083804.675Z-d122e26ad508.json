@@ -1,0 +1,7 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds the per-home consent lock and a strictly read, exclusively created journal beside the daily state and outbox. No existing file, field or retention rule changed; the page's claims were read against that.","inputs":["src-server/services/telemetry-local-state.ts"]}
+  ]
+}

@@ -68,11 +68,10 @@ function modelCheckCopy(
   level: ConnectionEvidenceLevel,
   check: ConnectionCheckEvidence | null,
 ): ReadinessCopy {
-  if (!enabled) return { summary: 'This model connection is disabled.' };
+  if (!enabled) return { summary: 'This provider is disabled.' };
   if (level === 'discovered') {
     return {
-      summary:
-        'Complete the required setup before testing this model connection.',
+      summary: 'Complete the required setup before testing this provider.',
     };
   }
   if (check?.status === 'passed') {

@@ -1,0 +1,7 @@
+{
+  "revision": "3794ba6e40057605d1732c74d4865d473dc00ca8",
+
+  "notes": [
+    {"path":"docs/guides/deployment.md","note":"Searched for Android SDK, ANDROID_HOME, device helper URL and Host options claims. Any match concerns Android video streaming, WebView, SSH device host prerequisites or Host options in general, all unchanged; the change adds a live Android SDK location setting read by device readiness, adb lookup and hub launch, and registers it at device composition in runtime-routes.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

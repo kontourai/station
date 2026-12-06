@@ -171,12 +171,12 @@
     {
       "path": "docs/learn/media/oauth-mcp-sign-in-comparison.png",
       "kind": "image",
-      "digest": "3f77dece872bd1664c97b800b23f456ff913dfb5dcfbfcc7087f5cd76e8afd69",
+      "digest": "a3ac9eae47a4bee11e2573381d587087ab7349243e13ac71fef15b31a6a308f8",
       "alt": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "caption": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "scenario": "OAuth MCP engine setup",
-      "evidence": "EXECUTED: captured with Playwright Chromium at 1800x1009, dark theme, from an isolated source Station instance (temp home, non-default ports) at the captured revision, with a neutral Workspace MCP integration and a local fake authorization server that answers discovery only. Shows the shared-account panel, the Scopes field prefilled from the integration default and Sign in. Replaces the earlier side-by-side comparison of mounted components: this is a single current capture, with no pre-feature baseline. No sign-in was completed; no live OAuth provider, model turn, native or hosted acceptance.",
-      "capturedRevision": "f83cf85e288326e846f8901bc220a28b6580d87b",
+      "evidence": "EXECUTED: captured in Chrome at 1800 \u00d7 1009 in dark mode from an isolated source Station with a neutral Workspace MCP integration and a local OAuth fixture. Entered workspace.read and checked the Sign in button after scrolling it into view. Cropped to the tool editor. This capture ends before sign-in.",
+      "capturedRevision": "e740af7c1e1bee1dde0f90522ee27bf49d8647ec",
       "documents": [
         "docs/guides/connections.md"
       ]
@@ -496,12 +496,12 @@
     {
       "path": "docs/learn/media/session-goals-after-390-dark.png",
       "kind": "image",
-      "digest": "5b6d96ce775a85133859ad7fc170c024ebc079a09cead8d119a30ed3f72034ee",
+      "digest": "443e3bd59fdffdf3df8e0d22505ecfe7feb38506ad8d22274cbb705d25f3d880",
       "alt": "Chat settings after the Session Goal control, 390px dark theme.",
       "caption": "Session Goal component comparison: after, 390px, dark.",
       "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel and Goal control from captured revision. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
+      "evidence": "Station dev instance from this revision on Windows Playwright Chromium (390x844, reduced motion): the real Chat settings phone sheet opened from Chat actions, with the session-goals preview on. The Goal read, conversation and session record are route fixtures (an engine-owned paused goal); no live engine. The shared sheet drag handle is present; no horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -509,12 +509,12 @@
     {
       "path": "docs/learn/media/session-goals-after-390-light.png",
       "kind": "image",
-      "digest": "fcbe291da4ecc05ea42100071d0ee529f8a13362edaa9b97cd1b5b369ff2327d",
+      "digest": "d23867bd061cfced1c27497d2a7a5e3baef46805fe6755f039ecd54a63992507",
       "alt": "Chat settings after the Session Goal control, 390px light theme.",
       "caption": "Session Goal component comparison: after, 390px, light.",
       "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel and Goal control from captured revision. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
+      "evidence": "Station dev instance from this revision on Windows Playwright Chromium (390x844, reduced motion): the real Chat settings phone sheet opened from Chat actions, with the session-goals preview on. The Goal read, conversation and session record are route fixtures (an engine-owned paused goal); no live engine. The shared sheet drag handle is present; no horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -718,12 +718,12 @@
     {
       "path": "docs/learn/media/updates-after-390-dark.png",
       "kind": "image",
-      "digest": "c0ea65a9258344aba9c10034644af71dfad8d2b0c8f02bb2dc74a01997e1325f",
+      "digest": "494bb13a31f6c7fbdd47efea1e00b0718617de810cbd03190627b0710869b6c3",
       "alt": "Installed and available server changelogs in Updates.",
       "caption": "Installed and available server changelogs in Updates.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture. The four learning-media tests passed and these PNGs were inspected after changelog normalization. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "8b530ce0c6d30c35a7f3fa1bf4a52f80f0b4c901",
+      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "148f721c5cb17a6b5d762e75aae30482fdf2f86a",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -746,12 +746,12 @@
     {
       "path": "docs/learn/media/updates-after-1440-light.png",
       "kind": "image",
-      "digest": "5bdc5f8738a3382e27eeaf9ba6a9e3e7007d62a14991254419c150eb8565c0a1",
+      "digest": "7915818998f90bee29467c3b9db3798c20c8928444b31d5e6023e0f64ecf703a",
       "alt": "Installed and available server changelogs in Updates.",
       "caption": "Installed and available server changelogs in Updates.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture. The four learning-media tests passed and these PNGs were inspected after changelog normalization. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "8b530ce0c6d30c35a7f3fa1bf4a52f80f0b4c901",
+      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "148f721c5cb17a6b5d762e75aae30482fdf2f86a",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -760,12 +760,12 @@
     {
       "path": "docs/learn/media/updates-history-after-390-dark.png",
       "kind": "image",
-      "digest": "e893fd651cb8d8b5c1bf7c5071bac6c32a122b36d45767e0f92af7f86cda72cf",
+      "digest": "8dec4f1a89cfa62d1877e40716749ac35c0f8bf9e4d99a80efdc4e67a28628a9",
       "alt": "Release history selected through the shared release picker.",
       "caption": "Release history selected through the shared release picker.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture. The four learning-media tests passed and these PNGs were inspected after changelog normalization. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "8b530ce0c6d30c35a7f3fa1bf4a52f80f0b4c901",
+      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "148f721c5cb17a6b5d762e75aae30482fdf2f86a",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -774,12 +774,12 @@
     {
       "path": "docs/learn/media/updates-notes-after-390-light.png",
       "kind": "image",
-      "digest": "b68d65ac5b30aa6a4478cb39b92dada2c129adc66708fa064a8acac0ac1fdace",
+      "digest": "94db8e9e539be5db805f273e0ff66b9b42680b6d524d9367c541802ace0819a3",
       "alt": "Installed server release notes in the what\u2019s new dialog.",
       "caption": "Installed server release notes in the what\u2019s new dialog.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture. The four learning-media tests passed and these PNGs were inspected after changelog normalization. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "8b530ce0c6d30c35a7f3fa1bf4a52f80f0b4c901",
+      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "148f721c5cb17a6b5d762e75aae30482fdf2f86a",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -801,12 +801,12 @@
     {
       "path": "docs/learn/media/child-tool-text-after-390-dark.png",
       "kind": "image",
-      "digest": "a4c003cf3aea92eb7817bf343c0a7918eb33b27ca22a0067832e7238cae83589",
+      "digest": "f8332dfe9670e56fafb49688d5b3a6cee31c0751f0d3352cf8e14796782c4ef5",
       "alt": "Child tool result after the missing-text fix at 390px in dark theme.",
       "caption": "After the fix: the reader labels the text unavailable.",
       "scenario": "Read a child transcript with missing tool text",
-      "evidence": "Controlled Chromium product journey at 7916f45466a394055ecb84a5f88f0273698e084c after normal integration of main a92cc325a046. Synthetic child transcript data, committed unavailable-text mapper and asserted account theme. All seven browser cases passed in a 15.0s browser phase, with navigation and touch checks retained. All six merged-head frames at 390/412/1440 in both themes were opened and inspected. This illustrates child transcript text semantics; the surrounding Home data is fixture data. No live-provider, native-shell, physical-device or whole-epic qualification.",
-      "capturedRevision": "7916f45466a394055ecb84a5f88f0273698e084c",
+      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
+      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
       "documents": [
         "docs/user/getting-started.md"
       ]
@@ -827,12 +827,12 @@
     {
       "path": "docs/learn/media/child-tool-text-after-1440-light.png",
       "kind": "image",
-      "digest": "e3c955f4cd5044463e87f3a1bb6e43a84798987fcd3a81cb57df672918e2a53d",
+      "digest": "dfaf0eb0213997356618db605a0ea57ff323f88429495be387b0000d10389221",
       "alt": "Child tool result after the missing-text fix at 1440px in light theme.",
       "caption": "After the fix: the reader labels the text unavailable.",
       "scenario": "Read a child transcript with missing tool text",
-      "evidence": "Controlled Chromium product journey at 7916f45466a394055ecb84a5f88f0273698e084c after normal integration of main a92cc325a046. Synthetic child transcript data, committed unavailable-text mapper and asserted account theme. All seven browser cases passed in a 15.0s browser phase, with navigation and touch checks retained. All six merged-head frames at 390/412/1440 in both themes were opened and inspected. This illustrates child transcript text semantics; the surrounding Home data is fixture data. No live-provider, native-shell, physical-device or whole-epic qualification.",
-      "capturedRevision": "7916f45466a394055ecb84a5f88f0273698e084c",
+      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
+      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
       "documents": [
         "docs/user/getting-started.md"
       ]

@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the HomeView mentions: HomeView no longer mounts the usage disclosure; the card slot sits in HomeSurface. The one telemetry passage (disclosure receipt publication) is about the server receipt and is unaffected.","inputs":["docs/architecture/module-map.md","src-ui/src/views/HomeView.tsx"]}
+  ]
+}

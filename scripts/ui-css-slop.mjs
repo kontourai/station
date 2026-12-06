@@ -19,6 +19,24 @@
  *   counted: component-style-hygiene already counts that reference, and one
  *   edit should fail one gate. Any other fallback hex counts.
  *
+ * - `font-size-literal`: a `font-size` (or the size in a `font` shorthand) that
+ *   is a number with any unit (`13px`, `1em`, `120%`) or a `calc`/`clamp`,
+ *   not a `--st-*` type role, a `--text-*` alias or a keyword. Five sizes
+ *   are the system.
+ * - `heavy-weight`: a `font-weight` (or the weight in a `font` shorthand) of
+ *   650 or more, `bold` or `bolder`. The system has regular, medium and
+ *   strong (400, 500, 600).
+ * - `radius-literal`: a `border-radius` (or a corner longhand) with a length
+ *   in it, even beside a token (`var(--st-radius-control) 17px`). Three radii
+ *   are the system; `0` and a circle (`50%`) are not counted.
+ * - `shadow-literal`: a `box-shadow` with anything in it but `none` and
+ *   elevation tokens. Focus rings and inset lines are baselined, not exempt.
+ *
+ * For those four a literal in the fallback of a `var()` call counts too
+ * (`var(--st-body, 17px)`): a fallback is still a value the role layer does
+ * not own. The four start at today's counts, so they only shrink: a rule that
+ * moves to a role drops its finding, and a new literal fails.
+ *
  * `mask`, `mask-image` and their `-webkit-` forms are skipped for `gradient`
  * and `hex-color`: a mask gradient is an alpha ramp (a fade at a scroll
  * edge), not decoration, and its colors are never painted.
@@ -62,6 +80,93 @@ const HEX_COLOR = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b/i;
 const Z_INDEX_KEYWORD = /^(?:auto|inherit|initial|unset|revert(?:-layer)?)$/i;
 const LOCAL_Z_INDEX = /^(?:-1|0|1)$/;
 const MASK_PROPERTY = /^(?:-webkit-)?mask(?:-|$)/;
+// CSS number syntax: an optional sign, digits with an optional fraction, and an
+// optional exponent (`1e2`, `.5E-1`). An `e` that no digit follows starts the
+// unit instead (`1em`), so the exponent group is tried first and may be empty.
+const CSS_NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
+// A number with a unit of any kind, or a math function.
+const FONT_SIZE_LITERAL = new RegExp(
+  `^${CSS_NUMBER}(?:[a-z]+|%)$|^(?:calc|clamp|min|max)\\(`,
+  'i',
+);
+const HEAVY_KEYWORD = /^(?:bold|bolder)$/i;
+const NUMBER = new RegExp(`^${CSS_NUMBER}$`, 'i');
+const HEAVY_FROM = 650;
+const RADIUS_PROPERTY =
+  /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/;
+const RADIUS_NOT_COUNTED = /^(?:0|0px|50%|100%|inherit|initial|unset|none)$/i;
+const SHADOW_KEYWORD = /^(?:none|inherit|initial|unset)$/i;
+
+/**
+ * A value with every `var(...)` call (balanced) replaced by a space, and the
+ * fallbacks those calls carried: `{ rest, fallbacks }`.
+ */
+function splitVarCalls(value) {
+  const fallbacks = [];
+  let rest = '';
+  let i = 0;
+  for (;;) {
+    const start = value.indexOf('var(', i);
+    if (start === -1) return { rest: rest + value.slice(i), fallbacks };
+    rest += `${value.slice(i, start)} `;
+    let depth = 0;
+    let comma = -1;
+    let end = start + 3;
+    for (; end < value.length; end++) {
+      const char = value[end];
+      if (char === '(') depth++;
+      else if (char === ')' && --depth === 0) break;
+      else if (char === ',' && depth === 1 && comma === -1) comma = end;
+    }
+    if (comma !== -1) fallbacks.push(value.slice(comma + 1, end).trim());
+    i = end + 1;
+  }
+}
+
+/**
+ * Every part of a value that is not a `var()` call: the value with its calls
+ * removed, then the same for each fallback, at any depth. A literal hiding in
+ * a fallback is as much a literal as one written beside the call.
+ */
+function literalCandidates(value) {
+  const { rest, fallbacks } = splitVarCalls(value);
+  return [rest.trim(), ...fallbacks.flatMap(literalCandidates)].filter(Boolean);
+}
+
+/** Whitespace-separated parts of a value, outside any parentheses. */
+function topLevelParts(value) {
+  const parts = [];
+  let depth = 0;
+  let current = '';
+  for (const char of value) {
+    if (char === '(') depth++;
+    else if (char === ')') depth--;
+    if (/\s/.test(char) && depth === 0) {
+      if (current) parts.push(current);
+      current = '';
+    } else current += char;
+  }
+  if (current) parts.push(current);
+  return parts;
+}
+
+const isHeavyWeight = (part) =>
+  HEAVY_KEYWORD.test(part) ||
+  (NUMBER.test(part) && Number.parseFloat(part) >= HEAVY_FROM);
+
+/** The size and weight of a `font` shorthand: `bold 12px/1.4 Family`. */
+function fontShorthandParts(candidate) {
+  const parts = topLevelParts(candidate);
+  const size = parts.findIndex((part) =>
+    FONT_SIZE_LITERAL.test(part.split('/')[0]),
+  );
+  return {
+    size: size !== -1,
+    heavy: parts
+      .slice(0, size === -1 ? parts.length : size)
+      .some(isHeavyWeight),
+  };
+}
 
 /**
  * A value with each legacy-token `var(...)` call removed, balanced, so a hex
@@ -101,6 +206,12 @@ const REMEDIES = Object.freeze({
     'let the motion settle, or keep a loading spinner in the baseline with a reason.',
   'numeric-z-index': 'use a --layer-* role from src-ui/src/tokens.css.',
   'hex-color': 'use a --k-* color token.',
+  'font-size-literal':
+    'use a type role: --st-body, --st-meta, --st-heading, --st-title or --st-hero.',
+  'heavy-weight': 'use --st-w-regular, --st-w-medium or --st-w-strong.',
+  'radius-literal':
+    'use --st-radius-control, --st-radius-card or --st-radius-pill.',
+  'shadow-literal': 'use --st-elev-1 or --st-elev-2, or no shadow.',
 });
 
 /** The slop kinds one declaration carries. */
@@ -127,6 +238,38 @@ export function declarationKinds({ property, value }) {
   }
   if (!custom && !mask && HEX_COLOR.test(withoutLegacyVarCalls(value)))
     kinds.push('hex-color');
+  const literal = value.replace(/\s*!important$/i, '').trim();
+  if (custom) return kinds;
+  // A legacy-token call carries its fallback with it: component-style-hygiene
+  // already counts that reference, so one edit fails one gate.
+  const candidates = literalCandidates(withoutLegacyVarCalls(literal));
+  if (
+    (property === 'font-size' &&
+      candidates.some((part) => FONT_SIZE_LITERAL.test(part))) ||
+    (property === 'font' &&
+      candidates.some((part) => fontShorthandParts(part).size))
+  )
+    kinds.push('font-size-literal');
+  if (
+    (property === 'font-weight' && candidates.some(isHeavyWeight)) ||
+    (property === 'font' &&
+      candidates.some((part) => fontShorthandParts(part).heavy))
+  )
+    kinds.push('heavy-weight');
+  if (
+    RADIUS_PROPERTY.test(property) &&
+    candidates.some((part) =>
+      part
+        .split(/[\s/]+/)
+        .some((piece) => /\d/.test(piece) && !RADIUS_NOT_COUNTED.test(piece)),
+    )
+  )
+    kinds.push('radius-literal');
+  if (
+    property === 'box-shadow' &&
+    candidates.some((part) => !SHADOW_KEYWORD.test(part) && /[^\s,]/.test(part))
+  )
+    kinds.push('shadow-literal');
   return kinds;
 }
 

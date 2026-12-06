@@ -1,0 +1,9 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API reference gained the lock, the journal's tier and receipts, the recovery-pending and busy answers and the narrowed scope of what the journal holds; the page's own claims do not depend on them.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference gained the lock, the journal's tier and receipts, the recovery-pending and busy answers and the narrowed scope of what the journal holds; the page's own claims do not depend on them.","inputs":["docs/reference/api.md"]}
+  ]
+}

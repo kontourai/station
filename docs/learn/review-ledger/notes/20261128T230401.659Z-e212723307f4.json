@@ -1,0 +1,43 @@
+{
+  "revision": "110977f53491b353b4190d4446c5f0d40fc31ab1",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the dependency-review pin update against the security and workflow guidance. Both PR and merge-group dependency review keep their configured inputs, failure threshold, and permissions. CodeQL stays on the reviewed pin pending disposition of the merge-group result.","inputs":[".github/workflows/security-analysis.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the dependency-review exact pin update and the retained CodeQL init/analyze pins against the security workflow. The gate continues to require exact action identities and preserves the existing landing credential fingerprint.","inputs":["scripts/actionlint-gate.mjs"]}
+  ]
+}

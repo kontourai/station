@@ -1,0 +1,7 @@
+{
+  "revision": "bb15f7edd05d81ff4a9685a8e0f390b5140ff4f9",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Home continuity row against the profiling fixture delta: same Home entry, mixed/recent1000session corpus, ordinary Refresh, four successful authorities and draft/focus assertions. New fixed Date and raw metadata improve diagnostic repeatability, not live-account or physical-phone qualification. Existing mocked-response caveat remains accurate; no broader matrix coverage claim added.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

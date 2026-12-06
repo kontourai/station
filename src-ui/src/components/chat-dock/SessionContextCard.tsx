@@ -87,22 +87,33 @@ function Row({
   icon,
   children,
   onSelect,
-  actionLabel,
+  actionHint,
 }: {
   label: string;
   icon?: ReactNode;
   children: ReactNode;
   onSelect?: () => void;
-  /** The row's accessible name when it is a button. */
-  actionLabel?: string;
+  /**
+   * Where a button row goes, said to a screen reader after the words it shows.
+   * The row is named by those words and not by a label of its own, so the name
+   * always carries what is on screen (Label in Name); the spaces keep the
+   * words apart in that name.
+   */
+  actionHint?: string;
 }) {
   const body = (
     <>
       <span className="session-context-card__label">
         {icon}
         {label}
-      </span>
+      </span>{' '}
       <span className="session-context-card__value">{children}</span>
+      {onSelect && actionHint ? (
+        <>
+          {' '}
+          <span className="sr-only">{actionHint}</span>
+        </>
+      ) : null}
     </>
   );
   return (
@@ -111,7 +122,6 @@ function Row({
         <button
           type="button"
           className="session-context-card__action"
-          aria-label={actionLabel}
           onClick={onSelect}
         >
           {body}
@@ -139,11 +149,7 @@ function PullRequestsRow({
     <Row
       label="Pull requests"
       onSelect={onOpenChatDetails}
-      actionLabel={
-        links.error
-          ? 'Pull requests unavailable — open chat details'
-          : `${observed.length} linked pull request${observed.length === 1 ? '' : 's'} — open chat details`
-      }
+      actionHint="Open chat details"
     >
       {links.error ? (
         <span className="session-context-card__gap">
@@ -219,11 +225,7 @@ export function SessionContextRows({
             label="Workspace"
             icon={<FolderGlyph className="session-context-card__glyph" />}
             onSelect={run(workspace.action?.onSelect)}
-            actionLabel={
-              workspace.action
-                ? `${workspace.action.label} — ${workspace.projectName ?? (workspace.managed ? MANAGED_WORKSPACE_LABEL : workspace.directory)}`
-                : undefined
-            }
+            actionHint={workspace.action?.label}
           >
             <span
               className="session-context-card__primary"
@@ -267,11 +269,7 @@ export function SessionContextRows({
             label="Branch"
             icon={<BranchGlyph className="session-context-card__glyph" />}
             onSelect={run(onOpenChanges)}
-            actionLabel={
-              onOpenChanges
-                ? `Changed files — ${changed} on ${gitStatus.branch}`
-                : undefined
-            }
+            actionHint="Open changed files"
           >
             <span className="session-context-card__primary">
               {gitStatus.branch}
@@ -289,18 +287,7 @@ export function SessionContextRows({
           <Row
             label="Activity"
             onSelect={run(onOpenBackgroundTasks)}
-            actionLabel={
-              onOpenBackgroundTasks
-                ? [
-                    status?.text,
-                    backgroundTasksRunning > 0
-                      ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
-                      : 'Background tasks',
-                  ]
-                    .filter(Boolean)
-                    .join(', ')
-                : undefined
-            }
+            actionHint="Open background tasks"
           >
             {status ? (
               <span

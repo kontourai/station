@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the Providers section against ProvidersPage.tsx, PageRow.tsx (link, icon, tag, chevron), PageGroup, provider-rows.ts and the resolver. Changes this round: Update key now comes from the shared readiness resolver (landing card and Providers row agree), a failed or unreachable provider reads red, desktop rows without a fix show a chevron, a proxied subscription names its proxy, and the group headings sit outside their panel. The section now says each of these. The readiness labels list and the landing description are unchanged; the engine page's allowance bar now uses the shared meter with the same words.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/EngineAccountOverview.test.tsx","src-ui/src/views/EngineAccountOverview.tsx","src-ui/src/views/ProviderSettingsView.tsx","src-ui/src/views/customize/CustomizeLanding.tsx","src-ui/src/views/page-layout.css","src-ui/src/views/provider-settings/providerCatalog.tsx","src-ui/src/views/providers/ProvidersPage.tsx"]}
+  ]
+}

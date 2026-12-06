@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import type { Writable } from 'node:stream';
 import { writeJsonFile } from '@kontourai/station-shared/json-file-storage';
 import { z } from 'zod/v3';
 import {
@@ -12,7 +13,10 @@ import {
   type NativeModelChannelRequest,
   NativeModelStdioChannel,
 } from './native-model-stdio-channel.js';
-import type { NativeModelRequest } from './native-model-stdio-protocol.js';
+import {
+  NATIVE_DELEGATION_RPC_PATH,
+  type NativeModelRequest,
+} from './native-model-stdio-protocol.js';
 
 const label = 'station.native-model-owner';
 const digest = /^sha256:[a-f0-9]{64}$/;
@@ -67,6 +71,37 @@ export interface NativeModelContainerOptions {
     input: NativeModelRequest,
     signal: AbortSignal,
   ): NativeModelChannelRequest;
+  /** Separate host broker whose presence offers transport only. */
+  delegationRpc?(
+    input: NativeModelRequest,
+    signal: AbortSignal,
+  ): NativeModelChannelRequest;
+}
+
+type NativeTextLaunchInput = Readonly<{
+  engine: 'claude' | 'codex';
+  modelId: string;
+  /** Server-owned catalog inside the immutable image, never inferred entitlement. */
+  modelCatalogPath?: string;
+  signal: AbortSignal;
+  writePrompt(stdin: Writable): Promise<void>;
+}>;
+
+interface OwnedNativeTextRun {
+  /** Native program result. A later cleanup failure cannot overwrite it. */
+  readonly result: Promise<
+    Readonly<{
+      stdout: string;
+      stderr: string;
+      terminal: Readonly<{
+        code: number | null;
+        signal: NodeJS.Signals | null;
+      }>;
+    }>
+  >;
+  /** Owned exec-client/tree settlement, separate from container removal. */
+  readonly settled: Promise<void>;
+  close(): Promise<void>;
 }
 
 /** Owns only namespace/model-channel lifetime. It does not issue delegation authority. */
@@ -80,6 +115,7 @@ export class NativeModelContainer {
   #id: string | undefined;
   #daemon: string | undefined;
   #channel: NativeModelStdioChannel | undefined;
+  #delegationRpcMounted = false;
   #ready: { port: number; uid: number | null } | undefined;
   #engaged = false;
   #removed = false;
@@ -88,6 +124,9 @@ export class NativeModelContainer {
   #starting: Promise<void> | undefined;
   #retiring = false;
   #createSubmitted = false;
+  #textSubmitted = false;
+  #textSettled = false;
+  #textRun: OwnedNativeTextRun | undefined;
 
   private constructor(private readonly options: NativeModelContainerOptions) {
     const endpoint = new URL(options.endpoint);
@@ -256,26 +295,15 @@ export class NativeModelContainer {
           })();
         return stopping;
       };
+      const { request, delegationRpc } = this.options;
       this.#channel = new NativeModelStdioChannel(
         { input: stdin, output: stdout, settled, stop },
-        (input, signal) => {
-          const admitted = (async () => {
-            if (!this.#engaged || this.#retiring)
-              throw new Error('native_container_not_engaged');
-            await this.#inspect(true);
-            signal.throwIfAborted();
-            if (!this.#engaged || this.#retiring)
-              throw new Error('native_container_not_engaged');
-            return this.options.request(input, signal);
-          })();
-          return {
-            response: admitted.then((owner) => owner.response),
-            settled: admitted.then((owner) => owner.settled),
-            invokeDelivery: async (write) =>
-              (await admitted).invokeDelivery(write),
-          };
-        },
+        (input, signal) => this.#admitRequest(request, input, signal),
+        delegationRpc
+          ? (input, signal) => this.#admitRequest(delegationRpc, input, signal)
+          : undefined,
       );
+      this.#delegationRpcMounted = Boolean(delegationRpc);
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         this.#ready = await Promise.race([
@@ -333,6 +361,27 @@ export class NativeModelContainer {
     };
   }
 
+  #admitRequest(
+    owner: NativeModelContainerOptions['request'],
+    input: NativeModelRequest,
+    signal: AbortSignal,
+  ): NativeModelChannelRequest {
+    const admitted = (async () => {
+      if (!this.#engaged || this.#retiring)
+        throw new Error('native_container_not_engaged');
+      await this.#inspect(true);
+      signal.throwIfAborted();
+      if (!this.#engaged || this.#retiring)
+        throw new Error('native_container_not_engaged');
+      return Reflect.apply(owner, this.options, [input, signal]);
+    })();
+    return {
+      response: admitted.then((request) => request.response),
+      settled: admitted.then((request) => request.settled),
+      invokeDelivery: async (write) => (await admitted).invokeDelivery(write),
+    };
+  }
+
   inspect() {
     return {
       containerId: this.#id,
@@ -341,7 +390,261 @@ export class NativeModelContainer {
       removed: this.#removed,
       modelChannel: this.#channel?.inspect(),
       journalDirectory: this.#directory,
+      nativeText: {
+        submitted: this.#textSubmitted,
+        settled: this.#textSettled,
+      },
     };
+  }
+
+  /** One fixed native text client in the owned namespace. Prompt bytes travel
+   * through stdin under the source owner's delivery port, never argv/env. */
+  async startText(input: NativeTextLaunchInput): Promise<OwnedNativeTextRun> {
+    return this.#startText(input, false);
+  }
+
+  /** Explicit relay configuration. The mounted callback still owns effect admission. */
+  async startBrokeredText(
+    input: NativeTextLaunchInput,
+  ): Promise<OwnedNativeTextRun> {
+    if (!this.#delegationRpcMounted)
+      throw new Error('native_delegation_rpc_unavailable');
+    return this.#startText(input, true);
+  }
+
+  async #startText(
+    input: NativeTextLaunchInput,
+    brokered: boolean,
+  ): Promise<OwnedNativeTextRun> {
+    input = Object.freeze({ ...input });
+    if (
+      input.modelCatalogPath !== undefined &&
+      (input.engine !== 'codex' ||
+        !/^\/station\/[A-Za-z0-9._/-]{1,240}\.json$/.test(
+          input.modelCatalogPath,
+        ) ||
+        input.modelCatalogPath.split('/').includes('..'))
+    )
+      throw new Error('native_text_catalog_invalid');
+    if (
+      !['claude', 'codex'].includes(input.engine) ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(input.modelId)
+    )
+      throw new Error('native_text_selection_invalid');
+    input.signal.throwIfAborted();
+    if (this.#retiring || !this.#engaged || this.#textSubmitted)
+      throw new Error('native_text_admission_closed');
+    await this.#inspect(true);
+    input.signal.throwIfAborted();
+    if (this.#retiring || !this.#engaged || this.#textSubmitted || !this.#id)
+      throw new Error('native_text_admission_closed');
+    const connection = this.connection();
+    const brokerArgs = [
+      '/station/native-model-worker.mjs',
+      '--delegation-rpc-client',
+    ];
+    const environment = {
+      ...(brokered
+        ? {
+            STATION_NATIVE_RPC_URL: `${connection.baseUrl}${NATIVE_DELEGATION_RPC_PATH}`,
+            STATION_NATIVE_RPC_KEY: connection.token,
+          }
+        : {}),
+      ...(input.engine === 'claude'
+        ? {
+            ANTHROPIC_BASE_URL: connection.baseUrl,
+            ANTHROPIC_AUTH_TOKEN: connection.token,
+            ANTHROPIC_API_KEY: '',
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+            CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+            DISABLE_TELEMETRY: '1',
+            DISABLE_ERROR_REPORTING: '1',
+          }
+        : {
+            STATION_ENGINE_PROXY_KEY: connection.token,
+            CODEX_HOME: '/home/native',
+          }),
+    };
+    const args =
+      input.engine === 'claude'
+        ? [
+            '--print',
+            '--input-format',
+            'text',
+            '--output-format',
+            'json',
+            '--model',
+            input.modelId,
+            '--tools',
+            '',
+            '--setting-sources',
+            '',
+            '--max-turns',
+            brokered ? '64' : '1',
+            ...(brokered
+              ? [
+                  '--strict-mcp-config',
+                  '--mcp-config',
+                  JSON.stringify({
+                    mcpServers: {
+                      station_delegation: {
+                        type: 'stdio',
+                        command: '/usr/local/bin/node',
+                        args: brokerArgs,
+                      },
+                    },
+                  }),
+                  '--allowedTools',
+                  'mcp__station_delegation__*',
+                ]
+              : []),
+          ]
+        : [
+            'exec',
+            '--skip-git-repo-check',
+            '--ephemeral',
+            '--json',
+            '--sandbox',
+            'danger-full-access',
+            '-c',
+            'features.shell_tool=false',
+            '-c',
+            'features.multi_agent=false',
+            '-c',
+            'features.goals=false',
+            ...(brokered
+              ? [
+                  '-c',
+                  `mcp_servers.station_delegation={command="/usr/local/bin/node",args=${JSON.stringify(brokerArgs)},env_vars=["STATION_NATIVE_RPC_URL","STATION_NATIVE_RPC_KEY"],required=true}`,
+                ]
+              : []),
+            '-c',
+            'features.view_image=false',
+            '-c',
+            'web_search="disabled"',
+            '-m',
+            input.modelId,
+            ...(input.modelCatalogPath
+              ? [
+                  '-c',
+                  `model_catalog_json=${JSON.stringify(input.modelCatalogPath)}`,
+                ]
+              : []),
+            '-c',
+            'model_provider="station-channel"',
+            '-c',
+            `model_providers.station-channel={name="Confined model channel",base_url=${JSON.stringify(`${connection.baseUrl}/v1`)},wire_api="responses",env_key="STATION_ENGINE_PROXY_KEY"}`,
+            '-',
+          ];
+    this.#textSubmitted = true;
+    const child = spawnOwnedChild(
+      this.options.dockerExecutable,
+      this.#args([
+        'exec',
+        '--interactive',
+        '--user',
+        '10001:10001',
+        ...Object.keys(environment).flatMap((name) => ['--env', name]),
+        this.#id,
+        `/station/${input.engine}`,
+        ...args,
+      ]),
+      {
+        env: { ...this.#environment, ...environment },
+        registryDir: this.#registry,
+      },
+    );
+    let failure: unknown;
+    const completed = new Promise<{
+      code: number | null;
+      signal: NodeJS.Signals | null;
+    }>((resolve) => {
+      child.proc.once('error', (error) => {
+        failure ??= error;
+      });
+      child.proc.once('close', (code, signal) => resolve({ code, signal }));
+    });
+    let closing: Promise<void> | undefined;
+    const stop = () =>
+      (closing ??= (async () => {
+        child.proc.stdin?.destroy();
+        await terminateProcessTree(child.proc, {
+          graceMs: 1000,
+          killConfirmMs: 1000,
+        });
+        await completed;
+        child.release();
+        this.#textSettled = true;
+      })().catch((error) => {
+        closing = undefined;
+        throw error;
+      }));
+    const stdout: Buffer[] = [],
+      stderr: Buffer[] = [];
+    let bytes = 0;
+    for (const [stream, chunks] of [
+      [child.proc.stdout, stdout],
+      [child.proc.stderr, stderr],
+    ] as const)
+      stream?.on('data', (raw: Buffer) => {
+        bytes += raw.length;
+        if (bytes <= 1024 * 1024) chunks.push(Buffer.from(raw));
+        else {
+          failure ??= new Error('native_text_output_limit');
+          void stop().catch(() => {});
+        }
+      });
+    child.proc.stdin?.on('error', (error) => {
+      failure ??= error;
+    });
+    const abort = () => {
+      failure ??= new Error('native_text_aborted');
+      void stop().catch(() => {});
+    };
+    input.signal.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(() => {
+      failure ??= new Error('native_text_deadline');
+      void stop().catch(() => {});
+    }, 60_000);
+    const result = Promise.resolve().then(async () => {
+      try {
+        const stdin = child.proc.stdin;
+        if (!stdin) throw new Error('native_text_stdin_unavailable');
+        if (failure) throw failure;
+        input.signal.throwIfAborted();
+        await input.writePrompt(stdin);
+        if (failure) throw failure;
+        input.signal.throwIfAborted();
+        stdin.end();
+        const terminal = await completed;
+        if (failure) throw failure;
+        if (terminal.code !== 0 || terminal.signal)
+          throw new Error('native_text_failed');
+        const decode = (chunks: Buffer[]) =>
+          new TextDecoder('utf-8', { fatal: true }).decode(
+            Buffer.concat(chunks),
+          );
+        return Object.freeze({
+          stdout: decode(stdout),
+          stderr: decode(stderr),
+          terminal: Object.freeze(terminal),
+        });
+      } finally {
+        clearTimeout(timer);
+        input.signal.removeEventListener('abort', abort);
+      }
+    });
+    const settled = result.then(stop, stop);
+    void settled.catch(() => {});
+    this.#textRun = Object.freeze({
+      result,
+      settled,
+      close: () => {
+        failure ??= new Error('native_text_closed');
+        return stop();
+      },
+    });
+    return this.#textRun;
   }
 
   close(): Promise<void> {
@@ -349,30 +652,45 @@ export class NativeModelContainer {
     this.#engaged = false;
     if (!this.#closing)
       this.#closing = (async () => {
-        let failure: unknown;
-        if (this.#channel)
-          try {
-            await this.#channel.close();
-          } catch (error) {
-            failure = error;
-          }
-        else if (this.#id)
-          try {
-            await this.#remove();
-          } catch (error) {
-            failure = error;
-          }
+        const retirements: Promise<void>[] = [];
+        if (this.#channel) retirements.push(this.#channel.close());
+        else if (this.#id) retirements.push(this.#remove());
+        if (this.#textRun) retirements.push(this.#textRun.close());
+        const failures: unknown[] = [];
+        for (const outcome of await Promise.allSettled(retirements))
+          if (outcome.status === 'rejected') failures.push(outcome.reason);
         await this.#starting?.catch(() => {});
+        // Preserve ownership of pending source delivery even after its exec closes.
+        await this.#textRun?.result.catch(() => {});
         if (!this.#removed) {
-          if (!this.#createSubmitted) this.#removed = true;
-          else if (this.#id) await this.#remove();
-          else {
-            await this.#recoverCreatedIdentity();
-            await this.#remove();
+          try {
+            if (!this.#createSubmitted) this.#removed = true;
+            else if (this.#id) await this.#remove();
+            else {
+              await this.#recoverCreatedIdentity();
+              await this.#remove();
+            }
+          } catch (error) {
+            if (!failures.includes(error)) failures.push(error);
           }
         }
-        await this.#journal(failure ? 'removed-channel-failed' : 'removed');
-        if (failure) throw failure;
+        try {
+          await this.#journal(
+            !this.#removed
+              ? 'cleanup-unconfirmed'
+              : failures.length
+                ? 'removed-channel-failed'
+                : 'removed',
+          );
+        } catch (error) {
+          failures.push(error);
+        }
+        if (failures.length === 1) throw failures[0];
+        if (failures.length > 1)
+          throw new AggregateError(
+            failures,
+            'native_container_retirement_failed',
+          );
       })().catch((error) => {
         this.#closing = undefined;
         throw error;

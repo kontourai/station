@@ -1,8 +1,12 @@
 /** @vitest-environment jsdom */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
+
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 
 let nativePhone = false;
 vi.mock('../../../platform/PlatformProfileContext', () => ({
@@ -53,28 +57,26 @@ describe('Settings device pairing', () => {
     supportUrl = null;
   });
 
-  test('opens the canonical invitation flow instead of advertising a bare address QR', () => {
+  test('points at the Station page instead of offering to pair a device here', () => {
     render(<PairingSection />);
-    fireEvent.click(screen.getByRole('button', { name: '+ Pair device' }));
-    expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
+    // Pairing, people and other Stations are on the Station page now.
+    expect(screen.queryByRole('button', { name: '+ Pair device' })).toBeNull();
+    expect(screen.queryByText(/Invite a phone/)).toBeNull();
     expect(
       screen.queryByRole('switch', { name: /mobile pairing/i }),
     ).toBeNull();
-  });
-
-  test('the pairing action is the section header’s compact action and opens the pairing flow', () => {
-    render(<PairingSection />);
-    const action = screen.getByRole('button', { name: '+ Pair device' });
-    // On the header line, not a row of its own in the body.
-    expect(action.closest('.page-section__header')).toBeTruthy();
-    expect(action.closest('.page-section__body')).toBeNull();
-    // It carries the catalog row, so a Settings deep link lands on it.
-    expect(action.getAttribute('data-catalog-id')).toBe('mobile-pairing');
-    expect(action.id).toBe('mobile-pairing');
-    // Its name is its label; the catalog title is not attached to it.
-    expect(action.getAttribute('title')).toBeNull();
-    fireEvent.click(action);
-    expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
+    const row = document.getElementById('station-page') as HTMLElement;
+    expect(row.getAttribute('data-catalog-id')).toBe('station-page');
+    expect(within(row).getByText('Station')).toBeTruthy();
+    expect(
+      within(row).getByText(
+        'Devices with access, people and other Stations are on the Station page.',
+      ),
+    ).toBeTruthy();
+    const link = within(row).getByRole('link', {
+      name: 'Open the Station page',
+    });
+    expect(link.getAttribute('href')).toBe('/station');
   });
 
   test('a person’s own access tokens sit in the Pairing section', () => {
@@ -90,18 +92,16 @@ describe('Settings device pairing', () => {
     expect(screen.queryByRole('button', { name: '+ Pair device' })).toBeNull();
   });
 
-  test('#4519: a managed policy without remote clients disables pairing, hides nearby discovery and says why', () => {
+  test('#4519: a managed policy without remote clients hides nearby discovery and says why', () => {
     managedClients = ['desktop', 'local-browser'];
     render(<PairingSection />);
-    const action = screen.getByRole('button', { name: '+ Pair device' });
-    expect((action as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(action);
     expect(consumePendingConnectionsModal()).toBeNull();
     expect(screen.queryByTestId('lan-discovery')).toBeNull();
-    const note = screen.getByText(
-      "Acme's policy manages remote access: only this computer can connect to Station. Contact your administrator for help.",
-    );
-    expect(action.getAttribute('aria-describedby')).toBe(note.id);
+    expect(
+      screen.getByText(
+        "Acme's policy manages remote access: only this computer can connect to Station. Contact your administrator for help.",
+      ),
+    ).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Get help' })).toBeNull();
   });
 
@@ -117,13 +117,7 @@ describe('Settings device pairing', () => {
   test('#4519: a policy that lists remote clients leaves pairing alone', () => {
     managedClients = ['desktop', 'local-browser', 'remote'];
     render(<PairingSection />);
-    expect(
-      (
-        screen.getByRole('button', {
-          name: '+ Pair device',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false);
+    expect(screen.queryByText(/policy manages remote access/)).toBeNull();
     expect(screen.getByTestId('lan-discovery')).toBeTruthy();
   });
 

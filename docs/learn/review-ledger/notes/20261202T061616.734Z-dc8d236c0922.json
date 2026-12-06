@@ -1,0 +1,7 @@
+{
+  "revision": "a234a4fc1a3afc1761a25c43fa78b1a0bab7cef8",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Round 3: npm installs run one at a time until the installing process and its children are gone, as the installer route and terminal-sessions.ts now do.","inputs":["docs/guides/acp.md"]}
+  ]
+}

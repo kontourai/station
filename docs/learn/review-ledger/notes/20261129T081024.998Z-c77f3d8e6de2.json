@@ -1,0 +1,17 @@
+{
+  "revision": "c87bfb220d88af8d5e6906e40ccf00c684a9f080",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-checked against the registry after its pin resolution and Customize projection moved into module-level helpers: createDestinationRegistry delegates to them and behaves as before. The claims this page makes about the registry (composition rules, projections, resolveCustomizePins for a person's pins, callers, tests) still hold.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Re-checked against the registry after its pin resolution and Customize projection moved into module-level helpers: createDestinationRegistry delegates to them and behaves as before. The claims this page makes about the registry (composition rules, projections, resolveCustomizePins for a person's pins, callers, tests) still hold.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Re-checked against the registry after its pin resolution and Customize projection moved into module-level helpers: createDestinationRegistry delegates to them and behaves as before. The claims this page makes about the registry (composition rules, projections, resolveCustomizePins for a person's pins, callers, tests) still hold.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Re-checked against the registry after its pin resolution and Customize projection moved into module-level helpers: createDestinationRegistry delegates to them and behaves as before. The claims this page makes about the registry (composition rules, projections, resolveCustomizePins for a person's pins, callers, tests) still hold.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Re-checked against the registry after its pin resolution and Customize projection moved into module-level helpers: createDestinationRegistry delegates to them and behaves as before. The claims this page makes about the registry (composition rules, projections, resolveCustomizePins for a person's pins, callers, tests) still hold.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Re-checked against the registry after its pin resolution and Customize projection moved into module-level helpers: createDestinationRegistry delegates to them and behaves as before. The claims this page makes about the registry (composition rules, projections, resolveCustomizePins for a person's pins, callers, tests) still hold.","inputs":["src-ui/src/app-shell/destination-registry.ts"]}
+  ]
+}

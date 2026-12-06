@@ -2,7 +2,6 @@ import {
   type ConnectionIndicatorState,
   ConnectionStatusDot,
   connectionIndicatorActionLabel,
-  connectionIndicatorLabel,
   connectionIndicatorState,
   useConnectionStatus,
   useConnections,
@@ -26,9 +25,11 @@ import {
 import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { BellGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
+import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
+import type { HelpMenuController } from './HelpMenuController';
+import { HelpMenuSurface } from './HelpMenuSurface';
 import type { HeaderHelpPrompt } from './utils';
 
 /**
@@ -60,15 +61,10 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
-/**
- * Both header dropdowns are the same shape as the notification panel above:
- * each opens with `if (!isOpen) return null`, and its only pre-return hook
- * (`useMenuFocus`) already returns early while closed. Mounting them on open
- * keeps the rendered output identical and keeps their markup out of the
- * first-paint chunk.
- */
 const loadHelpMenu = () =>
-  import('./HelpMenu').then((m) => ({ default: m.HelpMenu }));
+  import('./HelpMenuController').then((module) => ({
+    default: module.HelpMenuController,
+  }));
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 interface HeaderActionsProps {
@@ -80,8 +76,10 @@ interface HeaderActionsProps {
   onCloseHelp: () => void;
   onCloseNotifications: () => void;
   onCloseOverflow: () => void;
-  onHelpPrompt: (prompt: string) => void;
+  onHelpPrompt: Parameters<typeof HelpMenuController>[0]['onSelectPrompt'];
   onOpenConnections: () => void;
+  /** Opens the Station page; the Station menu's Manage Station. */
+  onOpenStation: () => void;
   onOpenProfile: () => void;
   /** Opens the help menu. Never a toggle — see `openHelp` in the view model. */
   onOpenHelp: () => void;
@@ -155,6 +153,30 @@ function ConnectionNameHint({
  * filter once there are enough to need one, so the chord then Enter flips back.
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
+function HelpMenuUnavailable({
+  onClose,
+  onRetry,
+}: {
+  onClose: () => void;
+  onRetry: () => void;
+}) {
+  const retrying = useRef(false);
+  return (
+    <HelpMenuSurface
+      onClose={() => {
+        if (!retrying.current) onClose();
+      }}
+    >
+      <LazyBoundaryError
+        onRetry={() => {
+          retrying.current = true;
+          onRetry();
+        }}
+      />
+    </HelpMenuSurface>
+  );
+}
+
 function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   useKeyboardShortcut(
     'station.switch',
@@ -180,6 +202,7 @@ export function HeaderActions({
   onCloseOverflow,
   onHelpPrompt,
   onOpenConnections,
+  onOpenStation,
   onOpenProfile,
   onOpenHelp,
   onOpenNotifications,
@@ -188,13 +211,8 @@ export function HeaderActions({
 }: HeaderActionsProps) {
   const profile = usePlatformProfile();
   const stationConditions = useStationConditions();
-  const {
-    activeConnection,
-    connections,
-    setActiveConnection,
-    forgetConnection,
-    canForgetConnection,
-  } = useConnections();
+  const { activeConnection, connections, setActiveConnection } =
+    useConnections();
   const activeStationName = useActiveStationName();
   const connectionButtonRef = useRef<HTMLButtonElement>(null);
   const [connectionMenuOpen, setConnectionMenuOpen] = useState(false);
@@ -242,9 +260,13 @@ export function HeaderActions({
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
   const [hasOpenedNotifications, setHasOpenedNotifications] = useState(false);
+  const [hasOpenedHelp, setHasOpenedHelp] = useState(false);
   useEffect(() => {
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
+  useEffect(() => {
+    if (showHelp) setHasOpenedHelp(true);
+  }, [showHelp]);
 
   /**
    * #2081. A plain toggle on `onClick` could not close this
@@ -308,7 +330,7 @@ export function HeaderActions({
   // passes through untouched.
   const hasStation = hasRealSavedConnection(connections);
   const connState: ConnectionIndicatorState =
-    connIndicator === 'connecting' && !hasStation ? 'idle' : connIndicator;
+    connStatus === 'connecting' && !hasStation ? 'idle' : connIndicator;
   // The short visible text beside the dot. `needs-credential` takes
   // archive#3297's own `connectionIndicatorActionLabel` — the short visible
   // word it defines for exactly this ("surfaces with room for one"), so this
@@ -324,14 +346,14 @@ export function HeaderActions({
     {
       idle: 'No Station',
       connected: 'Connected',
-      connecting: 'Reconnecting',
+      connecting: 'Reconnecting…',
       error: "Can't connect",
-      'needs-credential': 'Pair',
+      'needs-credential': 'Needs access',
       // Unreachable in practice — `connectionIndicatorActionLabel` never
       // returns null for these two — kept only so this map stays total over
       // `ConnectionIndicatorState` rather than an unsafe cast.
       'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Needs re-pairing',
+      'needs-repair': 'Station changed',
       busy: 'Station is busy',
     }[connState];
   // Both are suppressed in `idle`: that state asserts there is no Station, so
@@ -339,50 +361,27 @@ export function HeaderActions({
   const isIdle = connState === 'idle';
   // #4402: the seeded "Default" connection reads as the machine's name.
   const connIdentity = isIdle ? undefined : activeStationName;
-  // This is the user's saved connection label, not verified server identity.
+  // The Station's reported name, else this browser's saved label until it
+  // answers (`useActiveStationName`).
   const connDisplayLabel = connIdentity
     ? connIdentity
     : activeConnection?.injectedSource === 'managed-loopback'
       ? 'Local Station'
       : 'Station';
-  // The accessible name must contain the visible text (WCAG 2.5.3), and since
-  // archive#3311 the visible text is state + identity. `connectionIndicatorLabel`
-  // already satisfies that for the states it words — including
-  // `needs-credential`, where it deliberately names the REMEDY ("Pair this
-  // device again") because the control does something different there. The two
-  // it cannot: `connected`, which it collapses to the bare 'Manage Stations'
-  // (correct for a tooltip, but it would drop the visible "Connected"), and
-  // `idle`, which is this component's state. The bare string stays the `title`
-  // (archive#3297's contract and the pointer affordance), so nothing keying on
-  // the tooltip changes.
-  //
-  // `idle` also takes the composed form for the TITLE: upstream words that
-  // state "Not running", which describes a stopped supervised server.
-  const connTitle =
-    connState === 'idle'
-      ? `Manage Stations — ${connStateLabel}`
-      : connectionIndicatorLabel(connState);
+  // The chip is the Station menu's button: dot, the Station's name, then a
+  // state word only when the Station is not connected, then a chevron. A
+  // phone shows the dot and chevron alone, so the accessible name carries the
+  // name and the state (WCAG 2.5.3: it contains every word the chip shows).
+  // With no Station there is no name to show, so the label names the state.
   const compactConn = connState === 'connected';
-  // With no Station there is no name to show: a "Station" label would
-  // contradict the "No Station" state, so the chip label names the state.
   const connChipLabel = isIdle ? connStateLabel : connDisplayLabel;
   const connAccessibleName = [
-    connState === 'connected'
-      ? `Choose Station — ${connStateLabel}`
-      : connTitle,
-    // The phone chip shows this label in every state, so the accessible name
-    // carries it (WCAG 2.5.3). Idle's label is the state already named above.
-    isIdle ? undefined : connChipLabel,
+    connChipLabel,
+    compactConn || isIdle ? undefined : connStateLabel,
+    'Station menu',
   ]
     .filter(Boolean)
-    .join(' · ');
-  // The Station name label renders in every state. On phones it is the only
-  // text, in a fixed-width slot, so a state change never reflows the toolbar
-  // (#4474); the state stays in the dot and accessible name. On desktop the
-  // healthy state shows the compact name, and every state that needs action
-  // shows its state/remedy text instead. The connection manager gives the full
-  // chooser and distinguishes the saved display label from host identity.
-
+    .join(', ');
   const [connectionNameAnchor, setConnectionNameAnchor] =
     useState<HTMLElement | null>(null);
   const connectionHintId = useId();
@@ -423,16 +422,11 @@ export function HeaderActions({
         // the ⋯ overflow. (The full-screen mobile dock hides this whole
         // toolbar; ChatDockMobileConnection is that surface's indicator.)
         className={`app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--${connState}${compactConn ? ' app-toolbar__conn--compact' : ''}`}
-        // ChatDockMobileConnection names itself from the same
-        // `connectionIndicatorLabel`. Before station#1048 it rendered
-        // unconditionally, so on a phone with the dock merely on screen —
-        // collapsed or half-open, the DEFAULT mobile state, not only
-        // full-screen — there were two controls whose accessible name
-        // started "Manage Stations". It is now gated behind the same
-        // toolbar-hidden check this comment's first line describes
-        // (`ChatDockMobileHeader`'s `showConnection`), so the two never
-        // coexist. This is how a test names THIS one, mirroring that
-        // component's own `chat-dock-mobile-connection`.
+        // ChatDockMobileConnection is the full-screen dock's own indicator. It
+        // is gated behind the same toolbar-hidden check (`ChatDockMobileHeader`'s
+        // `showConnection`), so the two never coexist; this is how a test
+        // names THIS one, mirroring that component's own
+        // `chat-dock-mobile-connection`.
         data-testid="app-toolbar-connection"
         ref={connectionButtonRef}
         onMouseDown={connectionToggle.onMouseDown}
@@ -440,19 +434,10 @@ export function HeaderActions({
         aria-expanded={connectionMenuOpen}
         {...connectionGesture}
         aria-describedby={connectionNameAnchor ? connectionHintId : undefined}
-        // archive#1094 kept this disambiguation in a `title`, noting the dot
-        // "can't distinguish an ordinary reconnect from a blocked
-        // (credential-required) one" without expanding its 3-colour contract.
-        // archive#3297 expanded the contract instead: the dot now carries the
-        // state by SHAPE, so the distinction survives on a device with no
-        // hover, and archive#3311 put the state in visible text as well. The
-        // title stays as the pointer convenience it always was.
-        //
-        // #1536 F: except when the chip is collapsed to its dot, where hover
-        // is the only channel left for the identity — the bare "Manage
-        // Stations" would then name no Station at all. Every state that still
-        // renders text keeps the tooltip archive#3297 pinned.
-        title={compactConn ? connAccessibleName : connTitle}
+        // The dot carries the state by shape and the state word by text; the
+        // title is the pointer convenience of the same name, which is also
+        // what a phone's dot-and-chevron chip says to a screen reader.
+        title={connAccessibleName}
         aria-label={connAccessibleName}
       >
         <ConnectionStatusDot status={connState} size={7} />
@@ -466,24 +451,20 @@ export function HeaderActions({
           </span>
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
-        {compactConn ? null : (
-          <>
-            <span
-              className={`app-toolbar__conn-state${
-                connState === 'needs-credential' ||
-                connState === 'awaiting-approval' ||
-                connState === 'needs-repair'
-                  ? ' app-toolbar__conn-state--alert'
+        {compactConn || isIdle ? null : (
+          <span
+            className={`app-toolbar__conn-state${
+              connState === 'needs-credential' || connState === 'needs-repair'
+                ? ' app-toolbar__conn-state--alert'
+                : connState === 'error'
+                  ? ' app-toolbar__conn-state--danger'
                   : ''
-              }`}
-            >
-              {connStateLabel}
-            </span>
-            {connIdentity && (
-              <span className="app-toolbar__conn-name">{connIdentity}</span>
-            )}
-          </>
+            }`}
+          >
+            {connStateLabel}
+          </span>
         )}
+        <ArrowDownGlyph className="choice-caret" />
       </button>
       {connections.length > 1 && (
         <StationSwitchShortcut
@@ -502,20 +483,19 @@ export function HeaderActions({
             activeConnectionId: activeConnection?.id,
             activeStatus: connState,
             activeStatusLabel: connStateLabel,
-            activeReason: connReason,
             activeCheckedAt: connCheckedAt,
+            activeReason: connReason,
             activeDisplayName: connIdentity,
             onSelect: async (connection) => {
               await setActiveConnection(connection.id);
             },
-            onForget: (connection) => forgetConnection(connection.id),
-            canForget: (connection) => canForgetConnection(connection.id),
             onClose: () => setConnectionMenuOpen(false),
+            onRetry: connRecheck,
             onManage: () => {
               connectionButtonRef.current?.focus();
-              onOpenConnections();
+              onOpenStation();
             },
-            onPairPhone: hasLocalStationForProfile(profile)
+            onConnectDevice: hasLocalStationForProfile(profile)
               ? () => {
                   connectionButtonRef.current?.focus();
                   openConnectionsModal({ mode: 'pair-host' });
@@ -555,14 +535,14 @@ export function HeaderActions({
             /* #1132: capped at "9+", because this badge is an in-flow flex
                child of a `flex-shrink: 0` row (`.app-toolbar__actions`), so
                its content width is row width. `min-width: 18px; padding: 0 5px`
-               (chat.css) is a FLOOR, not a ceiling: measured in a real
+               (control-surfaces.css) is a FLOOR, not a ceiling: measured in a real
                Chromium page with the real stylesheets, the badge renders 18px
                at one digit, 23.91px at "99", 28.59px at three digits and
                35.58px at four — and every pixel past 18 pushes the trailing
                controls closer to the viewport edge, which is the whole subject
                of #1132. Capping bounds it at the two-character worst case
                ("9+" measures 23.80px, just inside "99"), which is what makes
-               the breakpoint in chat.css a derived bound rather than an
+               the breakpoint in control-surfaces.css a derived bound rather than an
                assumption about how many notifications a person has.
 
                The exact count is not lost: it is in this button's accessible
@@ -595,9 +575,14 @@ export function HeaderActions({
         )}
       </div>
 
-      {showHelp && (
+      {(showHelp || hasOpenedHelp) && (
         <LazyBoundary
           load={loadHelpMenu}
+          unavailable={(onRetry) =>
+            showHelp ? (
+              <HelpMenuUnavailable onClose={onCloseHelp} onRetry={onRetry} />
+            ) : null
+          }
           componentProps={{
             isOpen: showHelp,
             prompts: helpPrompts,
@@ -636,7 +621,7 @@ export function HeaderActions({
 
       {/* No phone-only Settings gear: Settings is the "Open settings" row of
           the account menu in the sidebar drawer's footer
-          (`SidebarAccountControl` in `ProjectSidebarFooter`), which the
+          (`SidebarAccountControl` in the quiet sidebar's footer), which the
           hamburger beside the brand opens on every viewport — so a phone
           reaches it without spending a permanent slot in the row that runs
           out of width first. That account menu used to sit at this row's

@@ -356,7 +356,35 @@
 
     "src-server/services/orchestration/__tests__/engine-start-capacity-recovery.test.ts",
 
-    "src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts"
+    "src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts",
+
+    "src-ui/src/components/chat/TranscriptVirtualizer.tsx",
+
+    "src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx",
+
+    "src-ui/src/components/status/approvalReveal.ts",
+
+    "src-ui/src/components/chat/DeferredTaskShapingHost.tsx",
+
+    "src-ui/src/components/header/HeaderActions.tsx",
+
+    "src-ui/src/components/header/useHeaderViewModel.ts",
+
+    "src-ui/src/components/header/HelpMenu.tsx",
+
+    "src-ui/src/components/header/HelpMenuController.tsx",
+
+    "src-ui/src/components/header/HelpMenuSurface.tsx",
+
+    "src-ui/src/__tests__/TaskShapingHydration.test.tsx",
+
+    "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
+
+    "src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx",
+
+    "src-ui/src/__tests__/useHeaderViewModel.test.tsx",
+
+    "src-ui/src/__tests__/active-chats-store.test.ts"
   ],
 
   "checks": [

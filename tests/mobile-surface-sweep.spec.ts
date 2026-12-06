@@ -26,16 +26,23 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 const ROUTES: readonly string[] = [
   '/',
   '/agents',
-  '/connections',
+  '/appearance',
+  '/connections/computers',
+  '/customize',
+  '/customize/engines',
+  '/customize/knowledge',
+  '/customize/providers',
+  '/customize/tools',
   '/developer',
   '/developer/telemetry',
   '/guidance',
   '/notifications',
-  '/plugins',
+  '/apps',
   '/profile',
-  '/registry',
+  '/registry/agents',
   '/automations',
   '/settings',
+  '/station',
 ];
 
 /**
@@ -48,7 +55,7 @@ const SPLIT_PANE_ROUTES: ReadonlyArray<{ path: string; item: string }> = [
   { path: '/agents', item: 'E2E Sweep Agent' },
   { path: '/guidance?tab=skills', item: 'e2e-sweep-skill' },
   // The built-in tool server every runtime registers, so no seed is needed.
-  { path: '/connections/tools', item: 'Station Control' },
+  { path: '/customize/tools', item: 'Station Control' },
 ];
 
 const SWEEP_AGENT_SLUG = 'e2e-sweep-agent';
@@ -176,6 +183,49 @@ test.describe('Mobile surface sweep at 390x844', () => {
       });
       await assertNoHorizontalScroll(page, route);
     }
+  });
+
+  test('the Station page pushes to a section and Back returns to its overview', async ({
+    page,
+  }) => {
+    await page.goto('/station');
+    await expect(
+      page.getByRole('link', { name: /^Devices with access\b/ }),
+    ).toBeVisible({ timeout: 30_000 });
+    await assertNoHorizontalScroll(page, '/station');
+    await page
+      .getByRole('link', { name: /^Devices with access\b/ })
+      .first()
+      .tap();
+    await expect(page).toHaveURL((url) => url.pathname === '/station/devices');
+    await expect(
+      page.getByRole('heading', {
+        name: 'Devices with access',
+        level: 1,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await assertNoHorizontalScroll(page, '/station/devices');
+    // Removing a device asks first, in the shared bottom sheet rather than a
+    // dialog floating mid-screen. Nothing is confirmed: the sheet is cancelled.
+    await page
+      .getByRole('button', { name: /^Change access for / })
+      .first()
+      .tap();
+    await page.getByRole('button', { name: 'Remove device' }).tap();
+    const removal = page.getByRole('alertdialog');
+    await expect(removal).toBeVisible();
+    await expect(
+      page.locator('.responsive-sheet').filter({ has: removal }),
+    ).toHaveCount(1);
+    const sheet = await removal.boundingBox();
+    const viewportHeight = page.viewportSize()?.height ?? 0;
+    expect(sheet).not.toBeNull();
+    expect(viewportHeight - (sheet!.y + sheet!.height)).toBeLessThanOrEqual(2);
+    await removal.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(removal).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/station');
   });
 
   test('the project layout chips scroll in one row inside the drawer and keep the 44px floor', async ({

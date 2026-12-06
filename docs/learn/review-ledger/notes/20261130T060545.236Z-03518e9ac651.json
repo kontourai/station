@@ -1,0 +1,7 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Documented the journal, the operator-or-access:manage gate, the no-other-settings rule and bundledConsent for telemetryConsent; checked against config.ts and the route tests.","inputs":["docs/reference/api.md"]}
+  ]
+}

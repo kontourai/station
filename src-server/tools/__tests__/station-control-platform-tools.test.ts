@@ -132,14 +132,13 @@ describe('station-control platform tools (characterization)', () => {
     });
   });
 
-  test('engine setup preview refusal is an MCP error and never navigates', async () => {
+  test('an engine setup refusal is an MCP error and never navigates', async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse(
         {
           success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'guided-engine-setup',
-          error: 'Enable Guided engine setup',
+          code: 'setup_not_available',
+          error: 'Engine setup is not available to this caller',
         },
         404,
       ),
@@ -148,7 +147,7 @@ describe('station-control platform tools (characterization)', () => {
     const result = await tools.open_engine_setup({ id: 'antigravity' });
     expect(result).toMatchObject({ isError: true });
     expect(JSON.parse(result.content[0].text)).toMatchObject({
-      code: 'feature_preview_disabled',
+      code: 'setup_not_available',
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

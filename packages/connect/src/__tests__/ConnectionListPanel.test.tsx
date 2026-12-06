@@ -369,9 +369,7 @@ describe('ConnectionListPanel', () => {
       />,
     );
 
-    expect(
-      screen.queryByText('Connect another device to this Station'),
-    ).toBeNull();
+    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
     // The client-side sections stay: joining another Station and requesting
     // access to one are the phone's real capabilities (station#2205).
@@ -383,9 +381,7 @@ describe('ConnectionListPanel', () => {
 
   it('renders the Station-access section by default so host surfaces are unchanged', () => {
     renderPanel();
-    expect(
-      screen.getByText('Connect another device to this Station'),
-    ).toBeTruthy();
+    expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Paired devices' })).toBeTruthy();
   });
 

@@ -30,7 +30,7 @@
  * the place to introduce the semantics.
  */
 import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settings-registry';
-import { Badge } from '@kontourai/ui/react';
+import { Tag } from './Tag';
 
 interface ProvenanceBadgeProps {
   provenance?: SettingProvenanceEntry;
@@ -39,14 +39,10 @@ interface ProvenanceBadgeProps {
 export function ProvenanceBadge({ provenance }: ProvenanceBadgeProps) {
   if (provenance?.source !== 'env') return null;
   return (
-    <Badge
-      value={
-        provenance.envVar
-          ? `Set by operator: ${provenance.envVar}`
-          : 'Set by operator'
-      }
-      tone="neutral"
-      className="provenance-badge"
-    />
+    <Tag className="provenance-badge">
+      {provenance.envVar
+        ? `Set by operator: ${provenance.envVar}`
+        : 'Set by operator'}
+    </Tag>
   );
 }

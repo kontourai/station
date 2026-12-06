@@ -1,0 +1,7 @@
+{
+  "revision": "df5d9c5b0220cf8289cb7d25224942196e7983c7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed changed Focus paragraph against NewChatModal desktop autofocus owner, RegionChromeBar collapsed reveal, RegionMenu focus owner and useMenuFocus dismissal. Resting draft leaves focus in an already-focused menu without removing dock reveal or changing dismissal; explicit New chat autofocus positive control and real menu Maximize/Restore journey pass. Six frozen Home browser cases at df5d9c5b0 and 113 related mounted tests pass; guard-removal intended failure and clean restored pass retained at ef723d092. Paragraph does not claim task-shaping initialFocusRef, arbitrary popover arbitration or physical phone behavior.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

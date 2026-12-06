@@ -1,0 +1,7 @@
+{
+  "revision": "0e4af48c165b0634928c559c3646dc26d2959561",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Amended the Usage sharing presentation paragraph: no anonymous counts without a notice per destination, confirmed Detailed does not wait for it, and the choice and its receipts are one result on the host. Checked against beginConsent, the publisher service send rules and the route tests.","inputs":["docs/decisions/telemetry-tiers.md"]}
+  ]
+}

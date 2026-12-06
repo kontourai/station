@@ -3,6 +3,10 @@ import { expect, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { e2eOperatorAuthorizationHeaders } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import {
+  openStationDetailsDialog,
+  STATION_CHIP_CONNECTED_NAME,
+} from './helpers/station-chrome';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -94,6 +98,10 @@ async function installTransport(
     bootId: string;
     inFlight: number;
     maxInFlight: number;
+    /** Counts the reachability reads, for a spec that attributes recovery. */
+    identityRequests?: number;
+    /** Holds each reachability read until it settles, once a spec sets it. */
+    gate?: Promise<void>;
   },
 ) {
   await page.route('**/.well-known/station/v1', (route) =>
@@ -132,6 +140,8 @@ async function installTransport(
     }),
   );
   await page.route('**/api/system/identity', async (route) => {
+    state.identityRequests = (state.identityRequests ?? 0) + 1;
+    await state.gate;
     state.inFlight += 1;
     state.maxInFlight = Math.max(state.maxInFlight, state.inFlight);
     await new Promise((resolve) => setTimeout(resolve, 40));
@@ -148,9 +158,50 @@ async function installTransport(
   });
 }
 
+/**
+ * Opens the Station details dialog by the app event the Review Station
+ * actions use. It is a seam for specs about what happens once the dialog is
+ * open; the journey that proves a person can reach it clicks the visible
+ * notice row or Review Station link instead (`reviewStationNoticeFromChip`,
+ * `reviewStationFromStationPage`).
+ */
 async function openStationDetails(page: Page) {
-  await page.getByTestId('app-toolbar-connection').click();
-  await page.getByRole('menuitem', { name: /^Station details/ }).click();
+  await openStationDetailsDialog(page);
+  const details = page.getByRole('dialog', {
+    name: 'Station details',
+    exact: true,
+  });
+  await expect(details).toBeVisible();
+  return details;
+}
+
+/**
+ * Opens the Station details dialog the way a person does with a Station
+ * notice standing: the chip's menu, then its "Review N Station notices" row.
+ * It returns the dialog once it is visible.
+ */
+async function reviewStationNoticeFromChip(page: Page) {
+  await page.getByTestId('app-toolbar-connection').tap();
+  await page
+    .getByRole('button', { name: /^Review \d+ Station notices?$/ })
+    .tap();
+  const details = page.getByRole('dialog', {
+    name: 'Station details',
+    exact: true,
+  });
+  await expect(details).toBeVisible();
+  return details;
+}
+
+/**
+ * The same dialog from the Station page's own Review Station link, which sits
+ * beside the Station's name while it has a notice: chip menu, Manage Station,
+ * then that link.
+ */
+async function reviewStationFromStationPage(page: Page) {
+  await page.getByTestId('app-toolbar-connection').tap();
+  await page.getByRole('menuitem', { name: 'Manage Station' }).tap();
+  await page.getByRole('button', { name: 'Review Station', exact: true }).tap();
   const details = page.getByRole('dialog', {
     name: 'Station details',
     exact: true,
@@ -194,8 +245,11 @@ test.describe('compatibility-aware reconnect', () => {
     state.bootId = 'boot-2';
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
+    // Connected again: the name alone, with no state word before "Station
+    // menu". Every chip state ends in "Station menu", so only the whole name
+    // says the Station recovered.
     await expect(
-      page.getByRole('button', { name: /^Choose Station — Connected/ }),
+      page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
     ).toBeVisible();
     await expect
       .poll(() =>
@@ -217,18 +271,22 @@ test.describe('compatibility-aware reconnect', () => {
     ).toBe(true);
   });
 
-  test('keeps toolbar recheck and Station details reachable on a phone viewport', async ({
+  test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({
     page,
   }) => {
     await seedConnection(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    const state = {
+    const state: Parameters<typeof installTransport>[1] = {
       healthy: true,
       bootId: 'boot-mobile',
       inFlight: 0,
       maxInFlight: 0,
     };
     await installTransport(page, state);
+    // The page's timers are the automatic retry ladder. Install the fake clock
+    // before the page loads so it can be paused once the menu shows, as the
+    // standalone Retry spec does.
+    await page.clock.install();
     await page.goto('/');
     await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
     state.healthy = false;
@@ -241,16 +299,60 @@ test.describe('compatibility-aware reconnect', () => {
     expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(390);
     expect(actionBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(844);
-    const details = await openStationDetails(page);
-    await expect(details).toContainText('No additional Station notices.');
-    await details
-      .getByRole('button', { name: 'Close Station details' })
-      .click();
-    state.healthy = true;
+    // The chip opens the Station menu, which leads with Retry while the
+    // Station cannot connect. This fixture has no notice, so there is no
+    // "Review N Station notices" row to look for.
     await connection.click();
+    // The menu's own Retry: the page has other Retry buttons.
+    const menu = page.locator('.app-toolbar__station-switcher');
+    const retry = menu.getByRole('button', { name: 'Retry', exact: true });
+    await expect(retry).toBeVisible();
+    await expect(
+      menu.getByRole('button', { name: /^Review \d+ Station notices?$/ }),
+    ).toHaveCount(0);
+    // The menu is a lazy chunk and is up. Freeze the page's timers so the
+    // automatic ladder cannot probe on its own, then let whatever the jump
+    // fired finish. Opening a failed Station's menu checks it again, so that
+    // probe finishes before Retry is judged: a probe after the click can then
+    // only be Retry's.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    let lastCount = -1;
+    await expect
+      .poll(
+        () => {
+          const settled = state.identityRequests === lastCount;
+          lastCount = state.identityRequests ?? 0;
+          return settled;
+        },
+        { intervals: [500] },
+      )
+      .toBe(true);
+    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(retry).toBeVisible();
+    // The click's own read is held, so it is seen to be the one that recovers.
+    const requestsBeforeRetry = state.identityRequests ?? 0;
+    let release!: () => void;
+    state.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      await retry.click();
+      await expect
+        .poll(() => state.identityRequests ?? 0)
+        .toBeGreaterThan(requestsBeforeRetry);
+      state.healthy = true;
+    } finally {
+      // A failed assertion must not leave the held read pending: the route
+      // handler would otherwise outlive the test.
+      state.gate = undefined;
+      release();
+    }
+    // The held read has gone out as the click's own. Let the page's timers run
+    // again so the connected state can settle.
+    await page.clock.resume();
     await expect(connection).toHaveAttribute(
       'aria-label',
-      /Choose Station — Connected/,
+      STATION_CHIP_CONNECTED_NAME,
     );
   });
 
@@ -378,7 +480,7 @@ test.describe('compatibility-aware reconnect', () => {
     );
     await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
       'aria-label',
-      /Choose Station — Connected/,
+      STATION_CHIP_CONNECTED_NAME,
     );
     await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
     expect(recoveredStatusRequests).toBeGreaterThanOrEqual(2);
@@ -451,76 +553,136 @@ test.describe('compatibility-aware reconnect', () => {
             );
             const suffix = identityMismatch ? 'notice' : 'healthy';
             const toolId = `phone-tool-${suffix}`;
-            await page.goto('/connections/computers');
+            // The identity mismatch is a transient Station notice, not a
+            // condition that blocks work, so Home's workspace offers no
+            // Review Station action for it. The notice is reached from the
+            // chip's menu and from the Station page, which the unit tests
+            // pin to the same dialog.
+            await page.goto('/');
             const toolbar = page.getByTestId('app-toolbar-connection');
             await expect(toolbar).toHaveAttribute(
               'aria-label',
               identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
-            await toolbar.tap();
-            await page
-              .getByRole('menuitem', { name: /^Station details/ })
-              .tap();
-            const details = page.getByRole('dialog', {
-              name: 'Station details',
-            });
             if (identityMismatch) {
-              await expect(
-                details.getByText(/isn't the one this device paired with/),
-              ).toBeVisible();
+              for (const reach of [
+                reviewStationNoticeFromChip,
+                reviewStationFromStationPage,
+              ]) {
+                const details = await reach(page);
+                await expect(
+                  details.getByText(/isn't the one this device paired with/),
+                ).toBeVisible();
+                await details
+                  .getByRole('button', { name: 'Close Station details' })
+                  .tap();
+                await expect(details).toBeHidden();
+                await page.goto('/');
+              }
             } else {
+              await toolbar.tap();
+              // The menu is a lazy chunk: wait for its surface, or an absent
+              // notice row would be a count taken before anything mounted.
               await expect(
-                details.getByText('No additional Station notices.'),
+                page.getByRole('menu', { name: 'Choose Station' }),
               ).toBeVisible();
+              await expect(
+                page.getByRole('button', {
+                  name: /^Review \d+ Station notices?$/,
+                }),
+              ).toHaveCount(0);
+              await page.keyboard.press('Escape');
             }
-            await details
-              .getByRole('button', { name: 'Close Station details' })
+            await page.goto('/connections/computers');
+            await expect(toolbar).toHaveAttribute(
+              'aria-label',
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
+            );
+
+            // Computers is a retained route for relay invites and sits outside
+            // Customize, so it has no Customize eyebrow. A person on it goes
+            // the way the app offers on a phone: the drawer's Customize entry.
+            await page.getByRole('button', { name: 'Toggle menu' }).tap();
+            await page
+              .getByRole('button', { name: 'Customize', exact: true })
               .tap();
-            await expect(details).toBeHidden();
+            await expect(page).toHaveURL(
+              (url) => url.pathname === '/customize',
+            );
+            await expect(toolbar).toHaveAttribute(
+              'aria-label',
+              identityMismatch
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
+            );
+
+            // Connections is not a destination: its parts are Customize
+            // items. On a phone the Customize list is hidden, so an item is
+            // reached the way a person does it there — up to the Customize
+            // landing (the page eyebrow, when there is one), then the item.
+            const openCustomizeItem = async (title: string) => {
+              // Every Customize item page this walk starts from carries the
+              // eyebrow, and Computers is reached by the drawer; a missing
+              // eyebrow fails here rather than being papered over with a
+              // reload.
+              if (new URL(page.url()).pathname !== '/customize') {
+                if (new URL(page.url()).pathname.startsWith('/connections/')) {
+                  // Computers sits outside Customize and has no eyebrow: take
+                  // the drawer's Customize entry, as a person on it would.
+                  await page.getByRole('button', { name: 'Toggle menu' }).tap();
+                  await page
+                    .getByRole('button', { name: 'Customize', exact: true })
+                    .tap();
+                } else {
+                  await page
+                    .locator('.page__label')
+                    .getByRole('link', { name: 'Customize', exact: true })
+                    .tap();
+                }
+              }
+              await expect(page).toHaveURL(
+                (url) => url.pathname === '/customize',
+              );
+              await page
+                .locator('.customize-landing')
+                .getByRole('link', { name: new RegExp(`^${title}\\b`) })
+                .tap();
+            };
 
             const sections = [
               {
-                title: 'Models',
-                path: '/connections/models',
-                add: 'Add model connection',
-                target: '/connections/models/new',
+                title: 'Providers',
+                path: '/customize/providers',
+                add: 'Add provider',
+                target: '/customize/providers/new',
               },
               {
                 title: 'Engines',
-                path: '/connections/engines',
+                path: '/customize/engines',
                 add: 'Add engine',
-                target: '/connections/engines/new',
+                target: '/customize/engines/new',
               },
               {
                 title: 'Tools',
-                path: '/connections/tools',
+                path: '/customize/tools',
                 add: 'Add tool server',
-                target: '/connections/tools/new',
+                target: '/customize/tools/new',
               },
               {
                 title: 'Knowledge',
-                path: '/connections/knowledge',
+                path: '/customize/knowledge',
                 add: 'Add knowledge source',
                 target: '/settings?view=knowledge',
-              },
-              {
-                title: 'Computers',
-                path: '/connections/computers',
-                add: 'Add computer',
               },
             ];
             for (const section of sections) {
               await test.step(section.title, async () => {
-                const tabs = page.getByRole('tablist', {
-                  name: 'Connection sections',
-                });
-                await tabs
-                  .getByRole('tab', {
-                    name: new RegExp(`^${section.title}\\b`),
-                  })
-                  .tap();
+                // Same walk for each: up to the landing, then in.
+                await openCustomizeItem(section.title);
                 await expect(page).toHaveURL(
                   (url) => url.pathname === section.path,
                 );
@@ -561,25 +723,49 @@ test.describe('compatibility-aware reconnect', () => {
             }
 
             await test.step('Saved model and tool details', async () => {
-              const tabs = page.getByRole('tablist', {
-                name: 'Connection sections',
-              });
-              await tabs.getByRole('tab', { name: /^Models/ }).tap();
+              await openCustomizeItem('Providers');
               await page
                 .getByRole('button', {
-                  name: 'Add model connection',
+                  name: 'Add provider',
                   exact: true,
                 })
                 .tap();
               await page
-                .getByRole('button', { name: /^OpenAI-Compatible/ })
+                .getByRole('button', {
+                  name: 'Add a custom endpoint',
+                  exact: true,
+                })
+                .tap();
+              // The check is answered by the fixture, never by a provider; the
+              // save that follows it is the Station's own, so what it persists
+              // is still asserted below.
+              await page.route('**/api/connections/check', async (route) => {
+                expect(route.request().method()).toBe('POST');
+                await route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      status: 'passed',
+                      checkedAt: new Date().toISOString(),
+                      models: [{ id: 'fixture-model', name: 'fixture-model' }],
+                      modelCount: 1,
+                      testMessage: 'not-sent',
+                    },
+                  },
+                });
+              });
+              await page
+                .getByRole('textbox', { name: 'Address', exact: true })
+                .fill(new URL(`/__e2e_phone/model-${suffix}/v1`, baseURL).href);
+              await page
+                .getByRole('textbox', { name: 'API key', exact: true })
+                .fill('fixture-not-a-real-key');
+              await page
+                .getByRole('button', { name: 'Advanced', exact: true })
                 .tap();
               await page
                 .getByRole('textbox', { name: 'Name', exact: true })
                 .fill(`Phone model ${suffix}`);
-              await page
-                .getByRole('textbox', { name: 'Server URL', exact: true })
-                .fill(new URL(`/__e2e_phone/model-${suffix}/v1`, baseURL).href);
               await page
                 .getByRole('textbox', { name: 'Default model', exact: true })
                 .fill('fixture-model');
@@ -589,16 +775,27 @@ test.describe('compatibility-aware reconnect', () => {
                   new URL(response.url()).pathname === '/api/connections',
               );
               await page
-                .getByRole('button', { name: 'Create', exact: true })
+                .getByRole('button', { name: 'Check and add', exact: true })
                 .tap();
               const created = await createModel;
               expect(created.ok()).toBe(true);
               const {
                 data: { id: modelId },
               } = (await created.json()) as { data: { id: string } };
+              await page
+                .getByRole('button', {
+                  name: 'Open provider page',
+                  exact: true,
+                })
+                .tap();
               await expect(page).toHaveURL(
-                (url) => url.pathname === `/connections/models/${modelId}`,
+                (url) => url.pathname === `/customize/providers/${modelId}`,
               );
+              // The saved provider's settings sit under the page's Advanced.
+              await page
+                .getByRole('button', { name: 'Advanced', exact: true })
+                .first()
+                .tap();
 
               await page.route(
                 `**/api/connections/${modelId}/test`,
@@ -692,7 +889,9 @@ test.describe('compatibility-aware reconnect', () => {
               await enabled.uncheck();
               await expect(enabled).not.toBeChecked();
               await enabled.check();
-              const modelAdvanced = page.getByText('Advanced', { exact: true });
+              const modelAdvanced = page
+                .getByRole('button', { name: 'Advanced', exact: true })
+                .nth(1);
               await modelAdvanced.tap();
               await expect(
                 page.getByRole('combobox', {
@@ -702,17 +901,29 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
               await modelAdvanced.tap();
               const modelPath = `/api/connections/${modelId}`;
-              const updatedModel = page.getByRole('button', {
+              // The Providers overview lists each saved provider as a link
+              // row (2.11); only its editor is a split pane.
+              const updatedModel = page.getByRole('link', {
                 name: new RegExp(`^Renamed model ${suffix}`),
               });
+              const retried = page.waitForRequest(
+                (request) =>
+                  request.method() === 'POST' &&
+                  new URL(request.url()).pathname ===
+                    `/api/connections/${modelId}/test`,
+              );
               await page
-                .getByRole('button', { name: 'Test connection', exact: true })
+                .getByRole('button', { name: 'Retry check', exact: true })
                 .tap();
-              await expect(
-                page.getByText('The fixture provider rejected the API key.'),
-              ).toBeVisible();
+              await retried;
               await page
-                .getByRole('button', { name: 'Delete', exact: true })
+                .getByRole('button', {
+                  name: 'More provider actions',
+                  exact: true,
+                })
+                .tap();
+              await page
+                .getByRole('menuitem', { name: 'Delete provider', exact: true })
                 .tap();
               const deleteModel = page.getByRole('alertdialog');
               await expect(deleteModel).toContainText(`Phone model ${suffix}`);
@@ -733,16 +944,18 @@ test.describe('compatibility-aware reconnect', () => {
               expect(await savedModel.json()).toMatchObject({
                 data: { name: `Renamed model ${suffix}` },
               });
-              await page.getByRole('button', { name: '← Back to list' }).tap();
-              const modelSearch = page.getByPlaceholder(
-                'Search model connections…',
-              );
-              await modelSearch.fill('nothing-matches-this-model');
-              await expect(updatedModel).toHaveCount(0);
-              await modelSearch.clear();
+              await openCustomizeItem('Providers');
+              // The Providers overview is a page of rows with no search box.
+              await expect(updatedModel).toBeVisible();
               await updatedModel.tap();
               await page
-                .getByRole('button', { name: 'Delete', exact: true })
+                .getByRole('button', {
+                  name: 'More provider actions',
+                  exact: true,
+                })
+                .tap();
+              await page
+                .getByRole('menuitem', { name: 'Delete provider', exact: true })
                 .tap();
               const modelDeleted = page.waitForResponse(
                 (response) =>
@@ -756,10 +969,10 @@ test.describe('compatibility-aware reconnect', () => {
               expect(
                 (await page.request.get(modelPath, { headers })).status(),
               ).toBe(404);
-              await expect(page).toHaveURL(/\/connections\/models$/);
+              await expect(page).toHaveURL(/\/customize\/providers$/);
               await expect(updatedModel).toHaveCount(0);
 
-              await tabs.getByRole('tab', { name: /^Tools/ }).tap();
+              await openCustomizeItem('Tools');
               await expect(
                 page.getByRole('button', { name: /^Station Docs\b/ }),
               ).toBeVisible();
@@ -819,7 +1032,7 @@ test.describe('compatibility-aware reconnect', () => {
                 name: new RegExp(`^Renamed tool server ${suffix}`),
               });
               await expect(page).toHaveURL(
-                (url) => url.pathname === `/connections/tools/${toolId}`,
+                (url) => url.pathname === `/customize/tools/${toolId}`,
               );
               await page
                 .getByRole('button', { name: 'Delete', exact: true })
@@ -942,16 +1155,13 @@ test.describe('compatibility-aware reconnect', () => {
               expect(
                 (await page.request.get(toolPath, { headers })).status(),
               ).toBe(404);
-              await expect(page).toHaveURL(/\/connections\/tools$/);
+              await expect(page).toHaveURL(/\/customize\/tools$/);
               await expect(updatedTool).toHaveCount(0);
-              await tabs.getByRole('tab', { name: /^Computers/ }).tap();
+              await page.goto('/connections/computers');
             });
 
             await test.step('Engine setup and Knowledge navigation', async () => {
-              const tabs = page.getByRole('tablist', {
-                name: 'Connection sections',
-              });
-              await tabs.getByRole('tab', { name: /^Engines/ }).tap();
+              await openCustomizeItem('Engines');
               await page
                 .getByRole('button', { name: 'Add engine', exact: true })
                 .tap();
@@ -1022,9 +1232,9 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(custom).toBeVisible();
 
               await page.goBack();
-              await expect(page).toHaveURL(/\/connections\/engines$/);
+              await expect(page).toHaveURL(/\/customize\/engines$/);
 
-              await tabs.getByRole('tab', { name: /^Knowledge/ }).tap();
+              await openCustomizeItem('Knowledge');
               const sections = page.getByRole('navigation', {
                 name: 'Knowledge sections',
               });
@@ -1054,9 +1264,9 @@ test.describe('compatibility-aware reconnect', () => {
               );
               await page.goBack();
               await expect(page).toHaveURL(
-                (url) => url.pathname === '/connections/knowledge',
+                (url) => url.pathname === '/customize/knowledge',
               );
-              await tabs.getByRole('tab', { name: /^Computers/ }).tap();
+              await page.goto('/connections/computers');
             });
 
             await test.step('Computer chooser branches', async () => {
@@ -1166,12 +1376,12 @@ test.describe('compatibility-aware reconnect', () => {
 
               await chooser
                 .getByRole('button', {
-                  name: /^Control this Station from another device/,
+                  name: 'Connect a device',
                 })
                 .tap();
               await expect(
                 page.getByRole('heading', {
-                  name: 'Pair a Device',
+                  name: 'Connect a phone or computer',
                   exact: true,
                 }),
               ).toBeVisible();
@@ -1203,13 +1413,13 @@ test.describe('compatibility-aware reconnect', () => {
               return record.data.config.dataDir ?? '';
             };
             const originalDirectory = await readDataDirectory();
-            await page.goto('/connections/knowledge');
+            await page.goto('/customize/knowledge');
             const toolbar = page.getByTestId('app-toolbar-connection');
             await expect(toolbar).toHaveAttribute(
               'aria-label',
               identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
             const db = page.locator('#section-vector-database');
             const directory = db.getByRole('textbox', {
@@ -1349,14 +1559,14 @@ test.describe('compatibility-aware reconnect', () => {
                 },
               }),
             );
-            await page.goto('/connections/engines');
+            await page.goto('/customize/engines');
             await expect(
               page.getByTestId('app-toolbar-connection'),
             ).toHaveAttribute(
               'aria-label',
               identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
             const engineSearch = page.getByPlaceholder('Search engines…');
             const initialRow = page.getByRole('button', {
@@ -1375,10 +1585,9 @@ test.describe('compatibility-aware reconnect', () => {
             await expect(
               account.getByText('Signed out', { exact: true }),
             ).toBeVisible();
+            // The default account signs in from here too.
             await expect(
-              account.getByText('Add an account to sign in here.', {
-                exact: true,
-              }),
+              account.getByRole('button', { name: 'Sign in', exact: true }),
             ).toBeVisible();
             await account
               .getByRole('button', { name: 'Add account', exact: true })
@@ -1429,14 +1638,14 @@ test.describe('compatibility-aware reconnect', () => {
               account.getByText('This Station · this engine · all accounts'),
             ).toBeVisible();
             await page
-              .getByRole('button', {
-                name: 'Manage proxies in Models',
+              .getByRole('link', {
+                name: 'Manage proxies in Providers',
                 exact: true,
               })
               .tap();
-            await expect(page).toHaveURL(/\/connections\/models$/);
+            await expect(page).toHaveURL(/\/customize\/providers$/);
             await page.goBack();
-            await expect(page).toHaveURL(/\/connections\/engines\/codex$/);
+            await expect(page).toHaveURL(/\/customize\/engines\/codex$/);
             const refreshed = page.waitForResponse(
               (response) =>
                 response.request().method() === 'POST' &&
@@ -1511,7 +1720,7 @@ test.describe('compatibility-aware reconnect', () => {
             expect(engine).toBeNull();
             await expect(confirmation).toBeHidden();
             await page.getByRole('button', { name: '← Back to list' }).tap();
-            await expect(page).toHaveURL(/\/connections\/engines$/);
+            await expect(page).toHaveURL(/\/customize\/engines$/);
             await expect(updated).toHaveCount(0);
           });
 
@@ -1633,8 +1842,8 @@ test.describe('compatibility-aware reconnect', () => {
             ).toHaveAttribute(
               'aria-label',
               identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
             const delegation = page.getByText(
               'Advanced: delegate to another Station',
@@ -1725,13 +1934,10 @@ test.describe('compatibility-aware reconnect', () => {
             await expect(toolbar).toHaveAttribute(
               'aria-label',
               identityMismatch
-                ? /Needs re-pairing/
-                : /Choose Station — Connected/,
+                ? /Station changed/
+                : STATION_CHIP_CONNECTED_NAME,
             );
-            await toolbar.tap();
-            await page
-              .getByRole('menuitem', { name: /^Station details/ })
-              .tap();
+            await openStationDetailsDialog(page);
             if (identityMismatch) {
               const remove = details.getByRole('button', {
                 name: 'Remove connection',
@@ -2047,12 +2253,12 @@ test.describe('compatibility-aware reconnect', () => {
 
               await stations
                 .getByRole('button', {
-                  name: 'Connect another device',
+                  name: 'Connect a device',
                   exact: true,
                 })
                 .tap();
               const invite = page.getByRole('dialog', {
-                name: 'Pair a Device',
+                name: 'Connect a phone or computer',
               });
               await expect(invite).toBeVisible();
               await invite
@@ -2091,10 +2297,7 @@ test.describe('compatibility-aware reconnect', () => {
             });
 
             if (identityMismatch) {
-              await toolbar.tap();
-              await page
-                .getByRole('menuitem', { name: /^Station details/ })
-                .tap();
+              await openStationDetailsDialog(page);
               await page.clock.install();
               await details
                 .getByRole('button', { name: 'Remove connection', exact: true })

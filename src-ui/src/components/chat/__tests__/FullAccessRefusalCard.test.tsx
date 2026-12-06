@@ -16,7 +16,7 @@ import { FullAccessRefusalCard } from '../FullAccessRefusalCard';
 const CLI =
   'npx @kontourai/station-cli@nightly environment access scope e6f3f571 --add approval:full-access';
 const PEOPLE_STEPS = [
-  'As the operator, open Settings, then Devices, then People.',
+  'As the operator, open the Station page, then People.',
   'Find the person this device is tied to and set their group to Admin.',
 ];
 

@@ -1,0 +1,7 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Amended the Save choice sentence: the host stages receipts under a journal that keeps every send closed, writes the preference, then completes the choice, and undoes an interrupted one on the next start. Checked against beginConsent, undoJournal, the publisher admission checks and the consent tests.","inputs":["docs/decisions/telemetry-tiers.md"]}
+  ]
+}

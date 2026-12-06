@@ -173,8 +173,9 @@ authenticated ingress.
 
 ## First steps
 
-1. Open **Customize → Connections** and choose **Add model connection** (a local or
-   hosted model service) or **Add engine** (an installed agent CLI). Startup
+1. Open **Customize**, then **Providers** to choose **Add provider** (a
+   local or hosted model service) or **Engines** to choose **Add engine** (an
+   installed agent CLI). Startup
    can register supported native CLIs and their default Agents; check their
    readiness before starting work. The
    [Connections guide](docs/guides/connections.md#add-an-engine) lists the
@@ -236,7 +237,7 @@ manual and architecture sources.
 
 ## Data and privacy
 
-Networked features have their own settings and destinations: Model connections,
+Networked features have their own settings and destinations: Providers,
 Engines, remote computers, notification services, authentication providers, and
 telemetry exporters can exchange data outside the local home. Some configured
 features make startup or background requests; desktop builds also contact

@@ -1,0 +1,7 @@
+{
+  "revision": "e2c7fff1094060006fdfd28f493a18c4aaec36d6",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"A test's logger literal was typed; no claim depends on it.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-usage-telemetry-late-binding.test.ts"]}
+  ]
+}

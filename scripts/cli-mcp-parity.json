@@ -14,6 +14,21 @@
       "route": "POST /acp/connections/:id/station-tools",
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
+    },
+    "project-parallel-writer-policy": {
+      "route": "GET /config/app",
+      "cli": ["config get"],
+      "tools": ["get_config"]
+    },
+    "storage report": {
+      "route": "GET /api/diagnostics/storage",
+      "cli": ["storage"],
+      "tools": ["storage_report"]
+    },
+    "task resume": {
+      "route": "POST /api/tasks/:taskId/resume",
+      "exempt": "person-only",
+      "reason": "Only the operator in person may resume an ended Task; a CLI call on the host carries the same home credential an agent's shell could, so it cannot present that witness."
     }
   },
   "cli": {
@@ -997,6 +1012,9 @@
       "exempt": "local-host",
       "reason": "Acts on this machine's install, not a Station API."
     },
+    "storage": {
+      "tools": ["storage_report"]
+    },
     "supervisor status": {
       "exempt": "local-host",
       "reason": "Local supervisor process state."
@@ -1087,6 +1105,10 @@
     "tasks show-turn": {
       "missing": 4287,
       "want": "Task_show_turn"
+    },
+    "telemetry confirm": {
+      "exempt": "person-only",
+      "reason": "Product usage sharing requires a person's choice through the authenticated configuration API."
     },
     "telemetry producers": {
       "exempt": "person-only",
@@ -1258,6 +1280,10 @@
     "browser_wait_for": {
       "exempt": "agent-ui",
       "reason": "Reads the person's Browser pane for the bound agent."
+    },
+    "cancel_coordination_subscription": {
+      "exempt": "agent-self",
+      "reason": "Cancels a subscription owned by the verified calling conversation."
     },
     "cancel_wake_up": {
       "exempt": "agent-self",
@@ -1738,6 +1764,10 @@
       "missing": 3427,
       "want": "Claims renew"
     },
+    "request_device_agent_access": {
+      "exempt": "agent-proposal",
+      "reason": "Creates a request in the calling agent’s chat for the Station operator to decide. People can enable access directly in Settings."
+    },
     "respond_to_task_request": {
       "cli": ["delegate respond"]
     },
@@ -1766,11 +1796,14 @@
     },
     "send_to_session": {
       "cli": ["chat"],
-      "note": "Different route and authority: MCP POST /api/orchestration/session-control/send (agent-to-agent, caller required, sender named); `chat --session <id>` is the person's own send via POST /api/orchestration/chat. Issue #3427 says the person send is the intended CLI equivalent. Modes (steer/auto/requestKey) not exposed by CLI."
+      "note": "Different route and authority: MCP POST /api/orchestration/session-control/send (agent-to-agent, caller required, sender named); `chat --session <id>` is the person's own send via POST /api/orchestration/chat. Issue #3427 says the person send is the intended CLI equivalent. Modes (steer/auto/requestKey) not exposed by CLI. The notifyOnSettle and notifyOnAttention parameters require a verified agent Session to receive the wake and have no person-send equivalent."
     },
     "settle_conversation": {
       "cli": ["conversation settle", "conversation reopen"],
       "note": "Both reach PUT /api/conversations/:id/work-state, the person's own Open and Settled inbox record."
+    },
+    "storage_report": {
+      "cli": ["storage"]
     },
     "system_status": {
       "missing": 4284,
@@ -1834,6 +1867,10 @@
     },
     "wait_session": {
       "cli": ["sessions wait"]
+    },
+    "watch_pull_request_status": {
+      "exempt": "agent-self",
+      "reason": "The verified calling Session receives status wakes for a pull request linked in its Project."
     },
     "workload_status": {
       "exempt": "agent-self",

@@ -1,0 +1,7 @@
+{
+  "revision": "4c1b45fbae628cf23ca9d8b24b141b57360dde2b",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the turned-off engine paragraphs against EngineSignInPanel (engineOn: no mount check, no check or reconnect for an earlier finished attempt, Sign in and key save disabled with the stated sentence), EngineInstallTerminal (no install or retry while off, output stays readable) and cli-auth (detect-only lookup starts no login shell). Added the sentences that state those; other claims unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

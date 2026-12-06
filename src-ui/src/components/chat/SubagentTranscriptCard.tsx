@@ -1,6 +1,7 @@
 import {
   CHILD_WORK_SUMMARY_MAX_CHARS,
   type ChildWorkDisplayStatus,
+  childWorkCutOff,
   childWorkDisplayStatus,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
@@ -8,16 +9,18 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import { useId, useState } from 'react';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import {
+  CHILD_WORK_GROUP_CUT_OFF_LABEL,
   CHILD_WORK_GROUP_STATUS_LABEL,
   CHILD_WORK_MODEL_SOURCE_TEXT,
-  CHILD_WORK_STATUS_LABEL,
   childWorkGroupLabel,
   childWorkKindLabel,
   childWorkResultText,
+  childWorkStatusLabel,
   childWorkSummaryLabel,
   childWorkUsageClauses,
   formatChildWorkElapsed,
 } from '../../utils/child-work-display';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { Button } from '../Button';
 import {
@@ -82,9 +85,17 @@ export function subagentSummaryPreview(markdown: string): string {
   return item ? `${first} ${plainMarkdownLine(item)}` : first;
 }
 
-function StatusGlyph({ status }: { status: ChildWorkDisplayStatus }) {
+function StatusGlyph({
+  status,
+  cutOff,
+}: {
+  status: ChildWorkDisplayStatus;
+  cutOff: boolean;
+}) {
   if (status === 'running')
     return <span className="subagent-card__spinner" aria-hidden="true" />;
+  // Finished, but its reply stopped at the output limit: not a plain check.
+  if (cutOff) return <WarningGlyph />;
   if (status === 'completed') return <CheckGlyph />;
   if (status === 'failed') return <CloseGlyph />;
   // A stop someone made is an outcome; the dashed ring is kept for the two
@@ -157,13 +168,16 @@ export function SubagentTranscriptCard({
       ? subagentSummaryPreview(summary) || undefined
       : undefined;
   const usage = childWorkUsageClauses(item.usage);
+  const cutOff = childWorkCutOff(item);
   const status = childWorkDisplayStatus(item);
-  const statusLabel = CHILD_WORK_STATUS_LABEL[status];
+  const statusLabel = childWorkStatusLabel(item);
+  // A cut-off child is not a finished one: it keeps its own styling.
+  const statusKey = cutOff ? 'cut-off' : status;
 
   return (
     <div
       className="subagent-card"
-      data-status={status}
+      data-status={statusKey}
       data-testid="subagent-card"
     >
       <button
@@ -186,9 +200,9 @@ export function SubagentTranscriptCard({
           <span className="subagent-card__headline">
             <strong className="subagent-card__title">{title}</strong>
             <span
-              className={`subagent-card__status subagent-card__status--${status}`}
+              className={`subagent-card__status subagent-card__status--${statusKey}`}
             >
-              <StatusGlyph status={status} />
+              <StatusGlyph status={status} cutOff={cutOff} />
               {statusLabel}
             </span>
           </span>
@@ -214,7 +228,9 @@ export function SubagentTranscriptCard({
                     : undefined
                 }
               >
-                {item.model ? item.model.id : 'model not reported'}
+                {item.model
+                  ? modelIdentityLabel(item.model.id)
+                  : 'model not reported'}
               </span>
             </span>
           )}
@@ -353,9 +369,11 @@ function SubagentCallGroup({
   const groupId = useId();
   const grouped = children.length > 1;
   if (!children.length) return null;
-  const counts = new Map<ChildWorkDisplayStatus, number>();
+  const counts = new Map<ChildWorkDisplayStatus | 'cut-off', number>();
   for (const child of children) {
-    const status = childWorkDisplayStatus(child.item);
+    const status = childWorkCutOff(child.item)
+      ? 'cut-off'
+      : childWorkDisplayStatus(child.item);
     counts.set(status, (counts.get(status) ?? 0) + 1);
   }
 
@@ -365,7 +383,9 @@ function SubagentCallGroup({
       data-grouped={grouped}
       data-finished={
         children.every(
-          (child) => childWorkDisplayStatus(child.item) === 'completed',
+          (child) =>
+            childWorkDisplayStatus(child.item) === 'completed' &&
+            !childWorkCutOff(child.item),
         ) || undefined
       }
     >
@@ -406,7 +426,7 @@ function SubagentCallGroup({
             {[...counts]
               .map(
                 ([status, count]) =>
-                  `${count} ${CHILD_WORK_GROUP_STATUS_LABEL[status]}`,
+                  `${count} ${status === 'cut-off' ? CHILD_WORK_GROUP_CUT_OFF_LABEL : CHILD_WORK_GROUP_STATUS_LABEL[status]}`,
               )
               .join(' · ')}
           </span>

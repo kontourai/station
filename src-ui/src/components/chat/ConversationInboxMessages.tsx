@@ -1,4 +1,3 @@
-import { Badge } from '@kontourai/ui/react';
 import { useMemo } from 'react';
 import {
   useConversationInbox,
@@ -6,6 +5,7 @@ import {
 } from '../../hooks/useConversationInbox';
 import { type HeldMessages, QueuedMessages } from './QueuedMessages';
 import './ConversationInboxMessages.css';
+import { Tag } from '../Tag';
 
 type QueuedMessagesProps = Parameters<typeof QueuedMessages>[0];
 
@@ -32,7 +32,7 @@ export function ConversationInboxMessages({
   const inbox = useConversationInbox(conversationId ?? '', {
     active: conversationActive,
   });
-  const entries = inbox.entries;
+  const { entries, queueSteerTarget } = inbox;
   const visible = useMemo(() => visibleInboxEntries(entries), [entries]);
   const displayEntries = useMemo(
     () =>
@@ -51,6 +51,33 @@ export function ConversationInboxMessages({
       void remove(key).catch(() => undefined);
     },
     onRetry: refresh,
+    ...(queue.nextFirst && inbox.supportsQueueControls
+      ? {
+          updating: inbox.updating,
+          updateError: inbox.updateError,
+          onEdit: (key, previous, message) =>
+            inbox.updateQueue({ kind: 'edit', key, previous, message }),
+          onMove: (key, neighbor, direction) => {
+            void inbox
+              .updateQueue({ kind: 'move', key, neighbor, direction })
+              .catch(() => undefined);
+          },
+          ...(queueSteerTarget
+            ? {
+                onSteer: (source, message) => {
+                  void inbox
+                    .updateQueue({
+                      kind: 'promote',
+                      source,
+                      message,
+                      expectedTurn: queueSteerTarget,
+                    })
+                    .catch(() => undefined);
+                },
+              }
+            : {}),
+        }
+      : {}),
     ...(onResend
       ? {
           onResend: (entry) => {
@@ -76,7 +103,7 @@ export function ConversationInboxMessages({
                 {entry.message}
               </span>
               <span className="conversation-inbox-note__kind">
-                <Badge value="Display only" />
+                <Tag>Display only</Tag>
               </span>
             </div>
           ))}

@@ -23,7 +23,7 @@ passkey review for an ordinary Device request. It does not enable the remote
 CLI or native-app scenarios excluded by the historical D9 decision below.
 
 A separate scoped administration path now accepts an explicitly promoted
-`access:devices` Device for existing-device list/scope/revoke/remove operations,
+`access:devices` Device for existing-device list/scope/rename/revoke/remove operations (a rename by such a Device, the host browser or an owner device reaches an ordinary device record only: never a delegation, the operator's own credentials or its own record),
 including remote CLI and UI requests. It grants no operator identity and uses
 no passkey step-up. Only the operator can grant or remove that permission.
 The [current threat model](../security/remote-access-threat-model.md) and
@@ -164,7 +164,7 @@ list never loads, whatever is pasted.
   `PairedDevicesPanel.tsx:271-291`.
 - Mounted from `packages/connect/src/react/ConnectionManagerModalContent.tsx:1202-1217`.
   `allowManualCredentials` is false on desktop
-  (`src-ui/src/components/OnboardingGate.tsx:879`, `GuidedConnect.tsx:214`).
+  (`src-ui/src/components/OnboardingGate.tsx:857`, `GuidedConnect.tsx:214`).
 
 ### Existing building blocks
 
@@ -304,6 +304,11 @@ Stations (refused in v1, D11), and confirming pairing requests remotely (D9).
    Without `STATION_TRUSTED_CONSENT_ORIGIN`, the listener keeps issuing
    `http://<request host>:<consent port>` review URLs for ordinary consent
    transactions, including loopback `http://localhost:<consent port>`.
+   The default-off [dynamic publication preview](station-routes.md#dynamic-https-publications-preview)
+   extends this legacy configuration: a live saved approval origin or an
+   existing owned Tailscale Serve mapping can provide HTTPS without the startup
+   variable. Requests capture one publication snapshot; pending reviews and
+   WebAuthn ceremonies remain pinned to their original origin and refuse a move.
    Operator passkey enrollment and sign-in, however, run only on the configured
    HTTPS origin; without it they are unavailable (503) on every host, loopback
    included.

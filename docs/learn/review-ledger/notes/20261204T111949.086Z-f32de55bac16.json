@@ -1,0 +1,7 @@
+{
+  "revision": "213db90fb53ad3ae92e33a2df9f0b512138730a5",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed manifest ownership and execution-class claims against invocation-local Home profile JSON writes. The explicit parallel-safety rationale covers only testInfo.outputPath diagnostic artifacts and browser-local routes; no bucket, worker count, smoke selection, live-instance ownership or coverage claim changed. Focused manifest and policy boundary tests passed; Home runtime and independent browser-clock mutation were executed separately.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]}
+  ]
+}

@@ -54,6 +54,7 @@ export class ReceiverExecutionRefusal extends Error {
     readonly code:
       | 'receiver_execution_not_offered'
       | 'receiver_execution_unavailable'
+      | 'receiver_worktree_provisioning_unsupported'
       | 'receiver_execution_forwarding_refused'
       | 'receiver_execution_authority_changed'
       | 'receiver_execution_consent_stale'
@@ -82,6 +83,8 @@ export const RECEIVER_EXECUTION_REFUSAL_COPY: Record<
     'This Station does not currently offer execution for the requested Project resource.',
   receiver_execution_unavailable:
     'The offered Project resource is unavailable.',
+  receiver_worktree_provisioning_unsupported:
+    'This portable execution offer binds an existing checkout. Portable starts cannot provision a worktree for this Project.',
   receiver_execution_authority_changed:
     'Portable execution authority changed before forwarding.',
   receiver_execution_forwarding_refused:

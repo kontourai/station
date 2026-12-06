@@ -1,4 +1,7 @@
-import { sanitizeConnectionConfigHome } from '@kontourai/station-contracts/connection';
+import {
+  appHomeActive,
+  sanitizeConnectionConfigHome,
+} from '@kontourai/station-contracts/connection';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
 import { BOOT_INTERNAL_SECRET_ENV_KEYS } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -73,6 +76,31 @@ export function sanitizeConnectionEnvMap(
     sanitized[rawKey] = rawVal;
   }
   return sanitized;
+}
+
+/** The variables that name an engine's config home, wherever a connection saves them. */
+const NAMESPACE_SELECTOR_ENV =
+  /^(?:CLAUDE_CONFIG_DIR|CLAUDE_SECURESTORAGE_CONFIG_DIR|CODEX_HOME)$/i;
+
+/**
+ * Every saved setting that decides which credential namespace a default-account
+ * login runs in: whether the connection uses Station's app home, a config home
+ * of its own, and the same selector saved as a variable in the env map. An edit
+ * that changes any of them moves where a sign-in lands, so it needs sign-in
+ * authority and waits for a sign-in that is running or starting.
+ */
+export function loginTargetSettings(
+  config: Record<string, unknown> | undefined,
+): string {
+  const env = sanitizeConnectionEnvMap(config?.env);
+  return JSON.stringify([
+    appHomeActive(config),
+    sanitizeConnectionConfigHome(config?.configHome) ?? null,
+    Object.entries(env)
+      .filter(([key]) => NAMESPACE_SELECTOR_ENV.test(key))
+      .map(([key, value]) => [key.toUpperCase(), value])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+  ]);
 }
 
 const CONNECTION_CONFIG_HOME_ENV_KEYS = {

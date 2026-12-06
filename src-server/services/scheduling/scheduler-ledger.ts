@@ -32,12 +32,14 @@ import type {
 } from '@kontourai/station-contracts/external-monitor';
 import {
   AUTOMATION_RUN_POLICY,
+  SCHEDULER_RECENT_OUTCOMES_LIMIT,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
   type SchedulerJob,
   type SchedulerLogEntry,
   type SchedulerProviderStats,
   type SchedulerRowIssue,
+  type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
 import {
   exactProcessIdentity,
@@ -107,6 +109,41 @@ export interface StoredSchedulerJob {
   createdAt: string;
 }
 
+/** Longest failure reason a pause stores. */
+const PAUSE_REASON_MAX_CHARS = 300;
+
+/**
+ * How the `count` newest failed occurrences ended, each occurrence's newest
+ * attempt compared as recorded. `shared` is the one reason they all recorded;
+ * `differed` is true only when every one recorded a reason and they were not
+ * all the same. A run that recorded nothing makes both false: then nothing
+ * shows they agreed or differed.
+ */
+function failureReasons(
+  runs: readonly SchedulerLogEntry[],
+  count: number,
+): { shared?: string; differed: boolean } {
+  const decided = new Set<string>();
+  const reasons = new Set<string>();
+  let missing = false;
+  for (let index = runs.length - 1; index >= 0; index -= 1) {
+    if (decided.size === count) break;
+    const run = runs[index]!;
+    if (run.state === 'running' || run.skipped) continue;
+    const occurrence = runOccurrenceId(run);
+    if (decided.has(occurrence)) continue;
+    decided.add(occurrence);
+    const reason = run.error?.trim() ?? '';
+    if (reason) reasons.add(reason);
+    else missing = true;
+  }
+  if (missing || decided.size < count) return { differed: false };
+  const [only] = reasons;
+  if (reasons.size === 1 && only)
+    return { shared: only.slice(0, PAUSE_REASON_MAX_CHARS), differed: false };
+  return { differed: reasons.size > 1 };
+}
+
 /** Why a targeted occurrence was recorded missed instead of run. */
 const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
   'announcement skipped: late occurrence recorded missed, not failed';
@@ -150,6 +187,16 @@ export function countConsecutiveFailures(
   }
   return count;
 }
+
+/** How a finished run row ended, for the list read's outcome strip. */
+function runOutcome(run: SchedulerLogEntry): SchedulerRunOutcome {
+  if (run.skipped) return 'skipped';
+  if (run.state === 'indeterminate') return 'unknown';
+  return run.success ? 'worked' : 'failed';
+}
+
+/** Run rows read per page while collecting a job's recent outcomes. */
+const RECENT_OUTCOME_PAGE_ROWS = 64;
 
 /** A fatigue disable whose one notification is durably owed or delivered. */
 export type FatigueAnnouncement = Readonly<{
@@ -1407,6 +1454,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         const next = scheduled ? nextOccurrence(scheduled.schedule, now) : null;
         const { createdBy, failureCountResetAt, ...rest } = job;
         const lastSuccessAt = this.lastSuccessUnsafe(jobId);
+        const pausedItself = job.enabled
+          ? undefined
+          : this.pausedItselfUnsafe(jobId, failureCountResetAt);
         return {
           ...rest,
           // Only who created it is public; the replayed actor stays private.
@@ -1424,6 +1474,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             failureCountResetAt,
           ),
           ...(lastSuccessAt ? { lastSuccessAt } : {}),
+          recentOutcomes: this.recentOutcomesUnsafe(jobId, job.name),
+          ...(pausedItself ? { pausedItself } : {}),
           provider: 'built-in',
           unattendedPrincipal: {
             kind: 'scheduled-job' as const,
@@ -1834,6 +1886,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           );
           if (failures < threshold) continue;
           const lastRun = runs.at(-1);
+          const reasons = failureReasons(runs, failures);
           const announcement: FatigueAnnouncement = {
             id: `${row.job_id}:${lastRun ? runOccurrenceId(lastRun) : 'none'}`,
             jobId: row.job_id,
@@ -1852,8 +1905,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           const owed = this.db
             .prepare(
               `INSERT OR IGNORE INTO scheduler_fatigue_announcements(
-                 id, job_id, job_name, failures, created_at
-               ) VALUES (?, ?, ?, ?, ?)`,
+                 id, job_id, job_name, failures, created_at, reason,
+                 reasons_differed
+               ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               announcement.id,
@@ -1861,6 +1915,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               row.name,
               failures,
               new Date().toISOString(),
+              reasons.shared ?? null,
+              reasons.differed ? 1 : 0,
             ) as { changes?: number };
           if (owed.changes === 1) created.push(announcement);
         }
@@ -2079,6 +2135,88 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       runTarget: bound
         ? { ...target, conversationId: bound.conversation_id }
         : target,
+    };
+  }
+
+  /**
+   * The job's latest finished occurrences, oldest first. An occurrence that
+   * retried counts once and its newest attempt decides it; attempts of a live
+   * claim and running receipts have not decided theirs yet. Reads one more
+   * than the limit so `more` is observed, not guessed.
+   */
+  private recentOutcomesUnsafe(
+    jobId: string,
+    name: string,
+  ): NonNullable<SchedulerJob['recentOutcomes']> {
+    const pending = new Set(this.runningLogsUnsafe(name).map(runOccurrenceId));
+    const decided = new Set<string>();
+    const newestFirst: SchedulerRunOutcome[] = [];
+    let before = Number.MAX_SAFE_INTEGER;
+    while (newestFirst.length <= SCHEDULER_RECENT_OUTCOMES_LIMIT) {
+      const rows = this.db
+        .prepare(
+          `SELECT job_id, data, sequence FROM scheduler_logs
+            WHERE job_id = ? AND sequence < ?
+            ORDER BY sequence DESC LIMIT ?`,
+        )
+        .all(jobId, before, RECENT_OUTCOME_PAGE_ROWS) as Array<{
+        job_id: string | null;
+        data: string;
+        sequence: number;
+      }>;
+      for (const row of rows) {
+        const run = this.logFromRow(row);
+        if (run.state === 'running') continue;
+        const occurrence = runOccurrenceId(run);
+        if (pending.has(occurrence) || decided.has(occurrence)) continue;
+        decided.add(occurrence);
+        newestFirst.push(runOutcome(run));
+        if (newestFirst.length > SCHEDULER_RECENT_OUTCOMES_LIMIT) break;
+      }
+      if (rows.length < RECENT_OUTCOME_PAGE_ROWS) break;
+      before = rows.at(-1)!.sequence;
+    }
+    return {
+      outcomes: newestFirst.slice(0, SCHEDULER_RECENT_OUTCOMES_LIMIT).reverse(),
+      more: newestFirst.length > SCHEDULER_RECENT_OUTCOMES_LIMIT,
+    };
+  }
+
+  /**
+   * A disabled job that Station turned off for repeated failures, and that
+   * nobody has turned back on since: its latest fatigue disable is newer than
+   * the last re-enable (`failureCountResetAt`).
+   */
+  private pausedItselfUnsafe(
+    jobId: string,
+    resetAt: string | undefined,
+  ): SchedulerJob['pausedItself'] {
+    const row = this.db
+      .prepare(
+        `SELECT failures, created_at, reason, reasons_differed
+           FROM scheduler_fatigue_announcements
+          WHERE job_id = ? ORDER BY created_at DESC LIMIT 1`,
+      )
+      .get(jobId) as
+      | {
+          failures: number;
+          created_at: string;
+          reason: string | null;
+          reasons_differed: number | null;
+        }
+      | undefined;
+    if (!row) return undefined;
+    const resetMs = resetAt === undefined ? Number.NaN : Date.parse(resetAt);
+    if (Number.isFinite(resetMs) && Date.parse(row.created_at) <= resetMs)
+      return undefined;
+    return {
+      failures: row.failures,
+      at: row.created_at,
+      ...(row.reason ? { reason: row.reason } : {}),
+      // Null on a pause stored before this was recorded: unknown, so absent.
+      ...(row.reasons_differed === null
+        ? {}
+        : { reasonsDiffered: row.reasons_differed === 1 }),
     };
   }
 
@@ -4309,6 +4447,11 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         // Existing migrated schema.
       }
     };
+    // Pauses stored before the reason was kept have none.
+    add('ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reason TEXT');
+    add(
+      'ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reasons_differed INTEGER',
+    );
     add('ALTER TABLE external_monitor_triggers ADD COLUMN task_id TEXT');
     add('ALTER TABLE external_monitor_triggers ADD COLUMN session_id TEXT');
     add('ALTER TABLE external_monitor_triggers ADD COLUMN turn_id TEXT');
@@ -4670,7 +4813,9 @@ const SCHEDULER_LEDGER_SCHEMA = `
     created_at TEXT NOT NULL,
     delivered_at TEXT,
     lease_until_ms INTEGER,
-    lease_token TEXT
+    lease_token TEXT,
+    reason TEXT,
+    reasons_differed INTEGER
   );
   CREATE TABLE IF NOT EXISTS scheduler_ledger_meta (
     key TEXT PRIMARY KEY,

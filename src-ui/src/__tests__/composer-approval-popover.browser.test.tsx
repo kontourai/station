@@ -47,6 +47,9 @@ test('the approval picker replaces Run setup and stays inside the chat column on
       content:
         resolveCssImports(resolve(import.meta.dirname, '../index.css')) +
         resolveCssImports(
+          resolve(import.meta.dirname, '../components/control-surfaces.css'),
+        ) +
+        resolveCssImports(
           resolve(import.meta.dirname, '../components/chat/chat.css'),
         ),
     });

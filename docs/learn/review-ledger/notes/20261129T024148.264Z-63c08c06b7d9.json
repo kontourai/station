@@ -1,0 +1,7 @@
+{
+  "revision": "b2262c80ac5b7c2c4bbd0b2d270fb8aefdc1244c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed b2262c80 scroll regression cases against chat-composer reader ownership: scroller End releases message-link hold and later messages follow, nested textbox/prevented End remain owned by their controls. Full-app virtualized-height behavior is covered separately. Two intended review-regression failures preceded the 66-test pass; browser geometry improved from 251px short to 0px. No input-latency claim.","inputs":["src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx"]}
+  ]
+}

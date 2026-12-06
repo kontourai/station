@@ -605,7 +605,7 @@ test.each([
       expect(disclosure.data.capabilities).toEqual({
         ...expected,
         // Not caller-specific: the baseline a write is compared against.
-        defaults: { kontour: 'lite', operator: 'lite' },
+        defaults: { kontour: 'off', operator: 'off' },
       });
       const status = await readJson<{
         data: { liteInventoryRevision: string };
@@ -663,11 +663,18 @@ test.each([
  */
 test.each([
   {
-    environmentTier: undefined,
+    environmentTier: 'lite',
     policy: undefined,
     doNotTrack: '1',
     baseline: 'lite',
     keepStatus: 200,
+  },
+  {
+    environmentTier: undefined,
+    policy: undefined,
+    doNotTrack: '1',
+    baseline: 'off',
+    keepStatus: 403,
   },
   {
     environmentTier: 'off',

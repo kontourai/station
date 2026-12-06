@@ -41,6 +41,33 @@ interface Entry {
 // Map iteration order is insertion order: the first key is the least
 // recently used one, because every read and write re-inserts its key.
 const entries = new Map<string, Entry>();
+export interface TranscriptReaderPosition {
+  key: string;
+  offset: number;
+  turnId: string;
+}
+
+const readerPositions = new Map<string, TranscriptReaderPosition>();
+
+export function readTranscriptReaderPosition(key: string) {
+  return readerPositions.get(key);
+}
+
+export function writeTranscriptReaderPosition(
+  key: string,
+  position: TranscriptReaderPosition | undefined,
+) {
+  readerPositions.delete(key);
+  if (!position) return;
+  readerPositions.set(key, position);
+  if (readerPositions.size > TRANSCRIPT_WINDOW_CACHE_MAX_ENTRIES) {
+    for (const oldest of readerPositions.keys()) {
+      readerPositions.delete(oldest);
+      break;
+    }
+  }
+}
+
 let totalBytes = 0;
 // Bumped by every clear. A read that started before a clear carries the old
 // generation, and its late write is refused rather than repopulating a cache
@@ -139,6 +166,7 @@ export function writeTranscriptWindow(
 /** Drop every window: a connection, account or authority scope changed. */
 export function clearTranscriptWindowCache(): void {
   entries.clear();
+  readerPositions.clear();
   totalBytes = 0;
   generation += 1;
 }

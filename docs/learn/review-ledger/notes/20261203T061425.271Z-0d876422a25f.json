@@ -1,0 +1,7 @@
+{
+  "revision": "3fe2669543707d5cc8705e551107ab7629b4cf68",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed InboxRow.css at3fe266 and the real ChatDockInboxPanel geometry owner. Narrow fine-pointer card Actions now use the existing responsive touch-target minimum; no animation, transition, swipe, reduced-motion or slim/touch behavior changes. Motion grammar remains accurate, so no prose edit. Enhanced owner test adds320/390/1440 both themes, real menu-plus-Discard targets and hit-testing;24PASS/1fallbackskip67.68s before screenshot-only addition. Width self-fault correctly fails30<43.99; restoration byte-identical. Restored final suite hit a worker-start timeout before any tests; not passing evidence. No native, live-provider, timing or broad Gallery claim. Test file is an unmapped verification owner, not a changed public behavior contract.","inputs":["docs/design/motion.md","src-ui/src/components/inbox-row/InboxRow.css"]}
+  ]
+}

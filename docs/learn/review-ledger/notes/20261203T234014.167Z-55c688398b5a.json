@@ -1,0 +1,7 @@
+{
+  "revision": "16e6ca2e220ef9acc567252623fa10461a29e728",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"control-surfaces.css now carries this branch's phone composer change: the composer's box covers the floating status row's room with padding and an equal negative margin instead of an overflow clip margin. The page's responsive-ownership claims are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

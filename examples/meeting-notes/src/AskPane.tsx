@@ -254,8 +254,8 @@ export function AskPane(_props: LayoutComponentProps) {
           title="No embedding model configured"
           description={
             <>
-              Retrieval-grounded search needs an embedding-capable Model
-              connection. Configure one in Connections → Models, then ask again.
+              Retrieval-grounded search needs an embedding-capable provider.
+              Configure one in Customize → Providers, then ask again.
             </>
           }
           action={

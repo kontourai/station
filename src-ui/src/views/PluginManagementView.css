@@ -229,7 +229,15 @@
 }
 
 /* ── Capabilities ── */
+/* Chips wrap as whole labels: a label never breaks inside, and a row that is
+   too narrow moves a chip to the next line. */
+.plugins__caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
 .plugins__cap {
+  white-space: nowrap;
   font-size: var(--k-text-sm);
   padding: 0.15rem 0.5rem;
   border-radius: 3px;

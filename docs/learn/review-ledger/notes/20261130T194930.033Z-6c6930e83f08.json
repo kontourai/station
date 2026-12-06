@@ -1,0 +1,15 @@
+{
+  "revision": "59c67719e0ff23b167f1b92d0a46adb5ffc1fd63",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Searched the pages that cite this source for claims about running an engine's program to list it, about prerequisite, version, sign-in-status, catalogue, quota or login-help probes, and about boot warm-up; none contradicts the change (an engine that is not added and turned on is found on the path and its sign-in read from files, and nothing is run for it). The connections guide and module map state the rule.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the pages that cite this source for claims about running an engine's program to list it, about prerequisite, version, sign-in-status, catalogue, quota or login-help probes, and about boot warm-up; none contradicts the change (an engine that is not added and turned on is found on the path and its sign-in read from files, and nothing is run for it). The connections guide and module map state the rule.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the pages that cite this source for claims about running an engine's program to list it, about prerequisite, version, sign-in-status, catalogue, quota or login-help probes, and about boot warm-up; none contradicts the change (an engine that is not added and turned on is found on the path and its sign-in read from files, and nothing is run for it). The connections guide and module map state the rule.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the pages that cite this source for claims about running an engine's program to list it, about prerequisite, version, sign-in-status, catalogue, quota or login-help probes, and about boot warm-up; none contradicts the change (an engine that is not added and turned on is found on the path and its sign-in read from files, and nothing is run for it). The connections guide and module map state the rule.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the pages that cite this source for claims about running an engine's program to list it, about prerequisite, version, sign-in-status, catalogue, quota or login-help probes, and about boot warm-up; none contradicts the change (an engine that is not added and turned on is found on the path and its sign-in read from files, and nothing is run for it). The connections guide and module map state the rule.","inputs":["src-server/routes/connections/app-home.ts"]}
+  ]
+}
