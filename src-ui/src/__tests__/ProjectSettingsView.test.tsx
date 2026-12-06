@@ -44,6 +44,9 @@ const sdkMocks = vi.hoisted(() => ({
   peersError: false,
   peersLoading: false,
   modelConnections: [] as Array<Record<string, unknown>>,
+  modelConnectionsError: null as Error | null,
+  modelConnectionsRefetch: vi.fn(),
+  hostName: 'Kontour' as string | undefined,
   iconCandidates: [] as ProjectIconCandidate[],
   iconCandidatesQuery: vi.fn(),
   // `undefined` is the unread config — the picker must not claim a resolved
@@ -58,6 +61,15 @@ const sdkMocks = vi.hoisted(() => ({
   chatDefaultsQuery: vi.fn(),
   // Station-wide previews the host reports, and the checkout freshness read.
   previews: [] as Array<{ id: string; enabled: boolean }>,
+  repository: true,
+  repositoryProvider: 'github',
+  repositoryProviderLabel: 'GitHub',
+  repositoryAutomation: true,
+  repositoryCause: undefined as 'unsupported-forge' | undefined,
+  repositoryError: false,
+  repositoryFetching: false,
+  repositoryRefetch: vi.fn(),
+  setPullRequestWatch: vi.fn(),
   checkoutFreshness: undefined as ProjectCheckoutFreshness | null | undefined,
   checkoutFreshnessError: null as Error | null,
   checkoutFreshnessQuery: vi.fn(),
@@ -92,6 +104,13 @@ vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => navigationMocks.showSurface,
 }));
 
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () =>
+    sdkMocks.hostName
+      ? { hostName: sdkMocks.hostName, deviceClass: 'desktop' }
+      : undefined,
+}));
+
 vi.mock('../hooks/useCloseShortcut', () => ({
   useCloseShortcut: vi.fn(),
 }));
@@ -124,6 +143,9 @@ vi.mock('../components/ModelSelector', () => ({
   ),
 }));
 
+vi.mock('../views/project-settings/AgentFeedbackDefaultsSection', () => ({
+  AgentFeedbackDefaultsSection: () => <p>Agent feedback defaults</p>,
+}));
 vi.mock('../components/PathAutocomplete', () => ({
   PathAutocomplete: ({
     value,
@@ -173,6 +195,29 @@ vi.mock('../views/project-settings/ProjectSourcesSection', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  usePullRequestContextQuery: () => ({
+    data: sdkMocks.repository
+      ? {
+          available: true,
+          provider: sdkMocks.repositoryProvider,
+          providerLabel: sdkMocks.repositoryProviderLabel,
+          automation: {
+            feedback: sdkMocks.repositoryAutomation,
+            taskBranchDiscovery: sdkMocks.repositoryAutomation,
+          },
+          host: 'github.com',
+          repository: { owner: 'acme', name: 'widgets' },
+        }
+      : {
+          available: false,
+          reason: 'No repository attached.',
+          cause: sdkMocks.repositoryCause,
+        },
+    isPending: false,
+    isError: sdkMocks.repositoryError,
+    isFetching: sdkMocks.repositoryFetching,
+    refetch: sdkMocks.repositoryRefetch,
+  }),
   useIntegrationsQuery: () =>
     ({
       data: [],
@@ -254,6 +299,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   })),
   useModelConnectionsQuery: vi.fn(() => ({
     data: sdkMocks.modelConnections,
+    isError: Boolean(sdkMocks.modelConnectionsError),
+    error: sdkMocks.modelConnectionsError,
+    refetch: sdkMocks.modelConnectionsRefetch,
   })),
   // The New chats section names what `last-used` would pick right now.
   useProjectChatDefaultsQuery: (...args: unknown[]) => {
@@ -311,6 +359,47 @@ vi.mock('@kontourai/station-sdk', () => ({
       if (sdkMocks.deleteFailure) throw sdkMocks.deleteFailure;
     },
   })),
+  // #5069/#5070: the Pause, archive, delete and Schedules sections.
+  useProjectLifecycleMutation: () => ({
+    isPending: false,
+    error: null,
+    mutateAsync: async () => ({ interrupted: 0, stillRunning: 0, failed: 0 }),
+  }),
+  useProjectDeletionPreviewQuery: (
+    _slug: string,
+    config?: { enabled?: boolean },
+  ) =>
+    config?.enabled
+      ? {
+          data: {
+            removes: { layouts: 1, knowledgeDocuments: 0, schedules: 0 },
+            stops: { runningSessions: 0 },
+            keeps: { tasks: 0, sessions: 0 },
+          },
+          error: null,
+          isError: false,
+          refetch: vi.fn(),
+        }
+      : { data: undefined, error: null, isError: false, refetch: vi.fn() },
+  useProjectSchedulesCapability: () => ({ data: true }),
+  // #5066: the Pull requests section saves through this mutation.
+  useSetProjectPullRequestWatchMutation: (slug: string) => ({
+    isPending: false,
+    error: null,
+    mutate: (
+      settings: { enabled: boolean; maxFixAttempts: number },
+      options?: { onSuccess?: () => void },
+    ) => {
+      sdkMocks.setPullRequestWatch(slug, settings);
+      options?.onSuccess?.();
+    },
+  }),
+  useSchedulerJobs: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
 }));
 
 import { ProjectSettingsView } from '../views/ProjectSettingsView';
@@ -377,7 +466,13 @@ const CATALOGLESS_MODEL_CONNECTION = {
   config: {},
 };
 
-function renderProjectSettings() {
+function renderProjectSettings(section?: string) {
+  if (section)
+    window.history.replaceState(
+      {},
+      '',
+      `/projects/demo/settings?section=${section}`,
+    );
   return render(<ProjectSettingsView slug="demo" />);
 }
 
@@ -395,6 +490,14 @@ function expectPageFullRoot(container: HTMLElement) {
 // Every suite here renders the Workspace section, so the stale checkout
 // warning's state starts empty for each test.
 beforeEach(() => {
+  sdkMocks.repository = true;
+  sdkMocks.repositoryProvider = 'github';
+  sdkMocks.repositoryProviderLabel = 'GitHub';
+  sdkMocks.repositoryAutomation = true;
+  sdkMocks.repositoryCause = undefined;
+  sdkMocks.repositoryError = false;
+  sdkMocks.repositoryFetching = false;
+  sdkMocks.repositoryRefetch.mockClear();
   sdkMocks.previews = [];
   sdkMocks.checkoutFreshness = undefined;
   sdkMocks.checkoutFreshnessError = null;
@@ -406,6 +509,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/projects/demo/settings');
     sdkMocks.project = projectFixture;
+    sdkMocks.repository = true;
     sdkMocks.isLoading = false;
     sdkMocks.isError = false;
     sdkMocks.error = undefined;
@@ -423,6 +527,9 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     sdkMocks.peerCredentials = [];
     sdkMocks.peersError = false;
     sdkMocks.peersLoading = false;
+    sdkMocks.hostName = 'Kontour';
+    sdkMocks.modelConnectionsError = null;
+    sdkMocks.modelConnectionsRefetch.mockClear();
     sdkMocks.modelConnections = [
       READY_MODEL_CONNECTION,
       SECOND_MODEL_CONNECTION,
@@ -461,12 +568,20 @@ describe('ProjectSettingsView (#250 shell port)', () => {
         screen.getByLabelText('Execution environment') as HTMLSelectElement,
       ),
     ).toBe('inherit');
+    fireEvent.change(screen.getByLabelText('Project settings section'), {
+      target: { value: 'thread-execution' },
+    });
     expect(
       screen.getByRole('option', {
         name: 'Use the Station default (currently: the current checkout)',
       }),
     ).toBeTruthy();
     expect(container.querySelector('#section-danger')).toBeTruthy();
+    // Sections rendered for real here (Agents, Layouts and Knowledge are
+    // mocked; their own tests cover them) carry no eyebrow label.
+    expect(container.querySelectorAll('.page-section__eyebrow')).toHaveLength(
+      0,
+    );
   });
 
   test('clearing the working directory reaches the update instead of retaining the old folder', async () => {
@@ -498,14 +613,29 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     );
   });
 
-  test('a whitespace-only name cannot be saved', () => {
-    renderProjectSettings();
+  test('a whitespace-only name explains the disabled Save across topics and offers repair', () => {
+    renderProjectSettings('basic-info');
     fireEvent.change(screen.getByLabelText('Name *'), {
       target: { value: '   ' },
     });
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
       'disabled',
       true,
+    );
+    fireEvent.change(screen.getByLabelText('Project settings section'), {
+      target: { value: 'model' },
+    });
+    expect(screen.queryByRole('textbox', { name: 'Name *' })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Enter a project name.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Fix Basic info' }));
+    const name = screen.getByRole('textbox', { name: 'Name *' });
+    expect(inputValue(name)).toBe('   ');
+    fireEvent.change(name, { target: { value: 'Repaired name' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
+      'disabled',
+      false,
     );
   });
 
@@ -514,7 +644,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       ...projectFixture,
       defaultEnvironment: { kind: 'saved', id: 'deleted-environment' as any },
     };
-    renderProjectSettings();
+    renderProjectSettings('thread-execution');
 
     expect(
       (screen.getByLabelText('Default environment') as HTMLSelectElement).value,
@@ -530,7 +660,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       defaultEnvironment: { kind: 'saved', id: 'env-unchecked' as any },
     };
     sdkMocks.environmentsError = true;
-    renderProjectSettings();
+    renderProjectSettings('thread-execution');
 
     expect(screen.getByRole('alert').textContent).toContain(
       'Saved environments are unavailable',
@@ -547,7 +677,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       defaultEnvironment: { kind: 'saved', id: environmentId('env-media') },
     };
     sdkMocks.environmentsLoading = true;
-    const { rerender } = renderProjectSettings();
+    const { rerender } = renderProjectSettings('thread-execution');
     expect(screen.getByLabelText('Default environment')).toHaveProperty(
       'value',
       'env-media',
@@ -586,7 +716,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
         updatedAt: 1,
       },
     ];
-    renderProjectSettings();
+    renderProjectSettings('thread-execution');
 
     // No NEW paired-Station selection is offered: the foreground thread
     // path has no portable admission (#480 scope correction).
@@ -613,7 +743,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       { profile: { id: 'media', name: 'Media', environmentId: 'env-media' } },
     ];
     sdkMocks.peersLoading = true;
-    const { rerender } = renderProjectSettings();
+    const { rerender } = renderProjectSettings('thread-execution');
     expect(screen.getByLabelText('Default environment')).toHaveProperty(
       'value',
       'env-peer-b',
@@ -652,7 +782,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       { profile: { id: 'media', name: 'Media', environmentId: 'env-media' } },
     ];
     sdkMocks.peersError = true;
-    renderProjectSettings();
+    renderProjectSettings('thread-execution');
 
     expect(screen.getByLabelText('Default environment')).toHaveProperty(
       'value',
@@ -667,7 +797,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       ...projectFixture,
       defaultEnvironment: { kind: 'saved', id: 'deleted-environment' as any },
     };
-    renderProjectSettings();
+    renderProjectSettings('thread-execution');
 
     fireEvent.change(screen.getByLabelText('Default environment'), {
       target: { value: 'current' },
@@ -691,6 +821,13 @@ describe('ProjectSettingsView (#250 shell port)', () => {
   // had a connection picker, nothing in the UI wrote the first field, so the
   // model it persisted resolved to nothing.
   describe('AI model section', () => {
+    beforeEach(() =>
+      window.history.replaceState(
+        {},
+        '',
+        '/projects/demo/settings?section=model',
+      ),
+    );
     test('disables the model field until a model connection is chosen', () => {
       renderProjectSettings();
 
@@ -862,31 +999,142 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     });
   });
 
-  test('keeps the active section tab fully visible in the horizontal mobile rail', async () => {
-    const scrollIntoView = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
-      configurable: true,
-      value: scrollIntoView,
-    });
-    window.history.replaceState(
-      {},
-      '',
-      '/projects/demo/settings?section=layouts',
+  test('one Pull requests destination includes preview controls and preserves former Agent feedback links', () => {
+    const { unmount } = renderProjectSettings('agent-feedback');
+    expect(screen.queryByRole('link', { name: 'Agent feedback' })).toBeNull();
+    expect(screen.queryByText('Agent feedback defaults')).toBeNull();
+    unmount();
+    sdkMocks.previews = [{ id: 'pull-request-agent-feedback', enabled: true }];
+    renderProjectSettings('agent-feedback');
+    expect(
+      screen
+        .getByRole('link', { name: 'Pull requests' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    expect(screen.queryByRole('link', { name: 'Agent feedback' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Pull requests' })).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get('section')).toBe(
+      'pull-requests',
     );
+    expect(
+      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Agent feedback defaults')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    // It saves on its own, not with the page's Save.
+    expect(
+      screen.getByText('Changes in this section save automatically.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
 
-    renderProjectSettings();
+  test('the Schedules item shows only while the project-schedules preview is on', () => {
+    const off = renderProjectSettings('basic-info');
+    expect(screen.queryByRole('link', { name: 'Schedules' })).toBeNull();
+    expect(
+      Array.from(
+        screen
+          .getByLabelText('Project settings section')
+          .querySelectorAll('option'),
+      ).map((option) => option.textContent),
+    ).not.toContain('Schedules');
+    off.unmount();
+    sdkMocks.previews = [{ id: 'project-schedules', enabled: true }];
+    renderProjectSettings('basic-info');
+    expect(screen.getByRole('link', { name: 'Schedules' })).toBeTruthy();
+  });
 
+  test('section picker shows one topic and keeps hidden project drafts mounted', () => {
+    renderProjectSettings('basic-info');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name *' }), {
+      target: { value: 'Unsaved project name' },
+    });
+    fireEvent.change(screen.getByLabelText('Project settings section'), {
+      target: { value: 'layouts' },
+    });
+
+    expect(new URLSearchParams(window.location.search).get('section')).toBe(
+      'layouts',
+    );
     expect(
       screen
         .getByRole('link', { name: 'Layouts' })
         .getAttribute('aria-current'),
     ).toBe('location');
-    await waitFor(() =>
-      expect(scrollIntoView).toHaveBeenCalledWith({
-        block: 'nearest',
-        inline: 'start',
-      }),
+    expect(screen.queryByRole('textbox', { name: 'Name *' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
+      'disabled',
+      false,
     );
+    expect(
+      screen.queryByRole('textbox', { name: 'Working Directory' }),
+    ).toBeNull();
+    fireEvent.change(screen.getByLabelText('Project settings section'), {
+      target: { value: 'basic-info' },
+    });
+    expect(inputValue(screen.getByRole('textbox', { name: 'Name *' }))).toBe(
+      'Unsaved project name',
+    );
+    expect(screen.getByText('unsaved')).toBeTruthy();
+  });
+
+  test('attributes the working folder to its Station while keeping the raw path intact', () => {
+    renderProjectSettings();
+    const path = screen.getByText('/Users/me/dev/demo').closest('code');
+    expect(path?.textContent).toBe('/Users/me/dev/demo');
+    expect(path?.parentElement?.textContent).toBe('Kontour/Users/me/dev/demo');
+    expect(path?.parentElement?.getAttribute('title')).toBe(
+      'Kontour: /Users/me/dev/demo',
+    );
+  });
+
+  test('keeps a saved unavailable model connection visible and preserved during unrelated edits', async () => {
+    sdkMocks.project = {
+      ...projectFixture,
+      defaultProviderId: 'retired-provider',
+      defaultModel: 'retained-model',
+    };
+    renderProjectSettings('model');
+    expect(inputValue(screen.getByLabelText('Model connection'))).toBe(
+      'retired-provider',
+    );
+    expect(
+      screen.getByRole('option', {
+        name: 'retired-provider — saved connection unavailable',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Default AI Model')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.change(screen.getByLabelText('Name *'), {
+      target: { value: 'Renamed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sdkMocks.updateProject).toHaveBeenCalledWith(
+        expect.objectContaining({
+          defaultProviderId: 'retired-provider',
+          defaultModel: 'retained-model',
+        }),
+      ),
+    );
+  });
+
+  test('model inventory failure offers retry without clearing the saved selection', () => {
+    sdkMocks.project = {
+      ...projectFixture,
+      defaultProviderId: 'retained-provider',
+    };
+    sdkMocks.modelConnectionsError = new Error('Model catalog unavailable');
+    renderProjectSettings('model');
+    expect(screen.getByText('Could not load model connections')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(sdkMocks.modelConnectionsRefetch).toHaveBeenCalledOnce();
+    expect(inputValue(screen.getByLabelText('Model connection'))).toBe(
+      'retained-provider',
+    );
+    expect(sdkMocks.updateProject).not.toHaveBeenCalled();
   });
 
   test('renders loading through canonical Skeleton inside the page root', () => {
@@ -912,7 +1160,8 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     expectPageFullRoot(container);
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText('Could not load project settings')).toBeTruthy();
-    expect(screen.getByText('Project not found')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText('Project not found')).toBeNull();
     expect(screen.queryByLabelText('Loading project')).toBeNull();
     expect(container.querySelectorAll('.skeleton')).toHaveLength(0);
 
@@ -992,6 +1241,13 @@ describe('ProjectSettingsView (#250 shell port)', () => {
    * knowledge.
    */
   describe('New chats', () => {
+    beforeEach(() =>
+      window.history.replaceState(
+        {},
+        '',
+        '/projects/demo/settings?section=new-chat',
+      ),
+    );
     const history: ProjectChatDefaultsView = {
       version: 'station.project-chat-defaults/v1',
       projectSlug: 'demo',
@@ -1030,7 +1286,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       ).toBe('inherit');
       expect(
         screen.getByRole('option', {
-          name: 'Use the Station approval default (currently: Ask first)',
+          name: 'Station default (Ask first)',
         }),
       ).toBeTruthy();
       expect(sdkMocks.chatDefaultsQuery).toHaveBeenCalledWith(
@@ -1148,7 +1404,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
 
   test('the inherit option names the mode the Station default resolves to', () => {
     sdkMocks.stationConfig = { defaultWorkspaceIsolation: 'worktree' };
-    renderProjectSettings();
+    renderProjectSettings('thread-execution');
     expect(
       screen.getByRole('option', {
         name: 'Use the Station default (currently: a fresh git worktree)',
@@ -1158,7 +1414,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
 
   test('the inherit option claims no resolved mode before the config is read', () => {
     sdkMocks.stationConfig = undefined;
-    renderProjectSettings();
+    renderProjectSettings('thread-execution');
     expect(
       screen.getByRole('option', { name: 'Follow the Station default' }),
     ).toBeTruthy();
@@ -1208,7 +1464,8 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toBeTruthy();
     expect(screen.getByText('Could not save project settings')).toBeTruthy();
-    expect(screen.getByText('Name rejected by policy')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText('Name rejected by policy')).toBeNull();
     expect(screen.getByText('unsaved')).toBeTruthy();
   });
 
@@ -1265,21 +1522,22 @@ describe('ProjectSettingsView (#250 shell port)', () => {
 
   test('keeps a failed deletion in context and renders the rejection', async () => {
     sdkMocks.deleteFailure = new Error('Station connection was interrupted');
-    renderProjectSettings();
+    renderProjectSettings('danger');
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Station connection was interrupted',
+      'Try again in a moment.',
     );
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText('Station connection was interrupted')).toBeNull();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(navigationMocks.navigate).not.toHaveBeenCalled();
     expect(navigationMocks.showSurface).not.toHaveBeenCalled();
   });
 
   test('a deleted project lands on the Home surface by name, not on whatever occupies main (#1523)', async () => {
-    renderProjectSettings();
+    renderProjectSettings('danger');
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -1293,16 +1551,17 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     expect(navigationMocks.navigate).not.toHaveBeenCalled();
   });
 
-  test('explains that deleting a Project retains Tasks and chats without a live workspace', () => {
-    renderProjectSettings();
+  test('explains that deleting a Project keeps its Tasks, chats and checkout', () => {
+    renderProjectSettings('danger');
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
 
-    expect(screen.getByRole('dialog').textContent).toContain(
-      'Tasks and chats stay in history',
-    );
-    expect(screen.getByRole('dialog').textContent).toContain(
-      'no longer have a live Project workspace',
+    // #5069: the confirmation counts what Delete removes and keeps.
+    const dialog = screen.getByRole('alertdialog').textContent;
+    expect(dialog).toContain('Removes');
+    expect(dialog).toContain('Project settings, 1 Layout');
+    expect(dialog).toContain(
+      'Keeps0 Tasks, 0 chats, the repository checkout, pushed branches and pull requests',
     );
   });
 
@@ -1480,7 +1739,11 @@ describe('ProjectSettingsView: changing the icon after creation', () => {
   };
 
   beforeEach(() => {
-    window.history.replaceState({}, '', '/projects/demo/settings');
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/demo/settings?section=basic-info',
+    );
     sdkMocks.project = projectFixture;
     sdkMocks.isLoading = false;
     sdkMocks.isError = false;
@@ -1526,6 +1789,22 @@ describe('ProjectSettingsView: changing the icon after creation', () => {
       ),
     );
     expect(screen.queryByText('unsaved')).toBeNull();
+  });
+
+  test('detected notice follows unsaved icon visibility in both directions', () => {
+    sdkMocks.project = {
+      ...projectFixture,
+      icon: undefined,
+      derivedIcon: FAVICON.dataUrl,
+    };
+    renderProjectSettings();
+    openPicker();
+    const notice = 'Detected icon · Choose No icon to hide it.';
+    expect(screen.getByText(notice)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'No icon' }));
+    expect(screen.queryByText(notice)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use detected icon' }));
+    expect(screen.getByText(notice)).toBeTruthy();
   });
 
   test('No icon saves the clear the route understands', async () => {
@@ -1645,5 +1924,151 @@ describe('ProjectSettingsView: changing the icon after creation', () => {
     save();
     await waitFor(() => expect(sdkMocks.updateProject).toHaveBeenCalled());
     expect(sdkMocks.updateProject.mock.calls[0][0]).not.toHaveProperty('icon');
+  });
+});
+
+describe('Pull requests section (#5066)', () => {
+  test('a recognized remote without a PR adapter is not presented as a missing repository', () => {
+    sdkMocks.repository = false;
+    sdkMocks.repositoryCause = 'unsupported-forge';
+    renderProjectSettings('pull-requests');
+    expect(
+      screen.getByText(
+        'Pull request integration is not available for this remote',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Add a repository to use pull requests'),
+    ).toBeNull();
+  });
+  test.each([
+    ['gitlab', 'GitLab'],
+    ['bitbucket', 'Bitbucket'],
+    ['azure-devops', 'Azure DevOps'],
+  ])(
+    'a valid %s repository without automation gets an honest capability state',
+    (provider, label) => {
+      sdkMocks.repositoryProvider = provider;
+      sdkMocks.repositoryProviderLabel = label;
+      sdkMocks.repositoryAutomation = false;
+      renderProjectSettings('pull-requests');
+      expect(
+        screen.getByText(`Automatic feedback is not available for ${label}`),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText('Add a repository to use pull requests'),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
+      ).toBeNull();
+      expect(sdkMocks.setPullRequestWatch).not.toHaveBeenCalled();
+    },
+  );
+  test('a future provider with feedback support uses the same controls', () => {
+    sdkMocks.repositoryProvider = 'another-forge';
+    sdkMocks.repositoryProviderLabel = 'Another forge';
+    sdkMocks.repositoryAutomation = true;
+    renderProjectSettings('pull-requests');
+    expect(
+      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
+    ).toBeTruthy();
+  });
+  beforeEach(() => {
+    sdkMocks.repository = true;
+    sdkMocks.setPullRequestWatch.mockClear();
+    sdkMocks.refetch.mockClear();
+  });
+
+  test('a failed repository refresh hides stale switches and offers Retry', () => {
+    sdkMocks.repositoryError = true;
+    renderProjectSettings('pull-requests');
+    expect(
+      screen.getByText("Could not check the Project's repository"),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(sdkMocks.repositoryRefetch).toHaveBeenCalledOnce();
+  });
+
+  test('a repository recheck hides retained controls until the refreshed result arrives', () => {
+    sdkMocks.repositoryFetching = true;
+    const { rerender } = renderProjectSettings('pull-requests');
+    const section = document.getElementById('section-pull-requests')!;
+    section.focus();
+    expect(document.activeElement).toBe(section);
+    expect(
+      screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
+    ).toBeNull();
+    sdkMocks.repositoryFetching = false;
+    rerender(<ProjectSettingsView slug="demo" />);
+    expect(document.getElementById('section-pull-requests')).toBe(section);
+    expect(document.activeElement).toBe(section);
+    expect(
+      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
+    ).toBeTruthy();
+  });
+
+  test('without a repository, offers Sources instead of irrelevant switches and keeps saved choices', () => {
+    sdkMocks.repository = false;
+    sdkMocks.project = {
+      ...projectFixture,
+      pullRequestWatch: { enabled: true, maxFixAttempts: 7 },
+    };
+    renderProjectSettings('pull-requests');
+    expect(
+      screen.getByText('Add a repository to use pull requests'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('switch', { name: 'Watch Task pull requests' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Sources' }));
+    expect(new URLSearchParams(window.location.search).get('section')).toBe(
+      'resources',
+    );
+    expect(sdkMocks.setPullRequestWatch).not.toHaveBeenCalled();
+    expect(sdkMocks.project?.pullRequestWatch).toEqual({
+      enabled: true,
+      maxFixAttempts: 7,
+    });
+  });
+
+  test('cannot be changed while the pull request agent feedback preview is off', () => {
+    sdkMocks.project = projectFixture;
+    renderProjectSettings('pull-requests');
+    const toggle = screen.getByRole('switch', {
+      name: 'Watch Task pull requests',
+    });
+    expect(toggle).toHaveProperty('disabled', true);
+    expect(
+      screen.getByText(/Turn on Pull request agent feedback/),
+    ).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(sdkMocks.setPullRequestWatch).not.toHaveBeenCalled();
+  });
+
+  test('saves the Project setting as it changes and refreshes the Project', () => {
+    sdkMocks.project = {
+      ...projectFixture,
+      pullRequestWatch: { enabled: false, maxFixAttempts: 3 },
+    };
+    sdkMocks.previews = [{ id: 'pull-request-agent-feedback', enabled: true }];
+    renderProjectSettings('pull-requests');
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Watch Task pull requests' }),
+    );
+    expect(sdkMocks.setPullRequestWatch).toHaveBeenLastCalledWith('demo', {
+      enabled: true,
+      maxFixAttempts: 3,
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Fix attempts' }), {
+      target: { value: '5' },
+    });
+    expect(sdkMocks.setPullRequestWatch).toHaveBeenLastCalledWith('demo', {
+      enabled: false,
+      maxFixAttempts: 5,
+    });
+    expect(sdkMocks.refetch).toHaveBeenCalledTimes(2);
   });
 });

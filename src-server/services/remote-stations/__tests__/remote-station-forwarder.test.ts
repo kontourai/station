@@ -2,17 +2,142 @@ import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { PeerCredentialStore } from '../../peers/peer-credential-store.js';
+import { PeerReadinessService } from '../../peers/peer-readiness-service.js';
 import {
   createRemoteStationForwarder,
   fetchRemoteStation,
+  fetchRemoteStationBytes,
   isRemoteStationTarget,
+  PeerStationNotReadyError,
   REMOTE_STATION_REQUEST_TIMEOUT_MS,
   RemoteStationTimeoutError,
   remoteStationRequestTimeoutMs,
+  streamRemoteStation,
 } from '../remote-station-forwarder.js';
+
+describe('live peer responses', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  test('is incremental, backpressured and guarded at each publication', async () => {
+    let current = true;
+    let upstream: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const cancelled = vi.fn();
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        new ReadableStream<Uint8Array>(
+          {
+            start(controller) {
+              upstream = controller;
+            },
+            cancel: cancelled,
+          },
+          { highWaterMark: 0 },
+        ),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const response = await streamRemoteStation(
+      'https://peer.test/events',
+      {},
+      100,
+      () => current,
+    );
+    const reader = response.body!.getReader();
+    upstream!.enqueue(new Uint8Array([0, 255, 10]));
+    expect((await reader.read()).value).toEqual(new Uint8Array([0, 255, 10]));
+    const waiting = reader.read();
+    current = false;
+    upstream!.enqueue(new Uint8Array([42]));
+    await expect(waiting).rejects.toThrow('authority ended');
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0]![1]).toMatchObject({
+      redirect: 'error',
+      credentials: 'omit',
+    });
+    expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+  });
+
+  test('headers-only deadline does not time out a live body; idle revocation still terminates it', async () => {
+    vi.useFakeTimers();
+    let current = true;
+    const cancelled = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(new ReadableStream({ cancel: cancelled })),
+        ),
+    );
+    const response = await streamRemoteStation(
+      'https://peer.test/events',
+      {},
+      100,
+      () => current,
+    );
+    const reader = response.body!.getReader();
+    await vi.advanceTimersByTimeAsync(101);
+    current = false;
+    const outcome = reader.read();
+    const refused = expect(outcome).rejects.toThrow('authority ended');
+    await vi.advanceTimersByTimeAsync(250);
+    await refused;
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  test('client cancellation aborts upstream and releases the idle timer', async () => {
+    vi.useFakeTimers();
+    const cancelled = vi.fn();
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(new ReadableStream({ cancel: cancelled })),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const response = await streamRemoteStation(
+      'https://peer.test/events',
+      {},
+      100,
+      () => true,
+    );
+    await response.body!.cancel();
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('media preserves arbitrary bytes and refuses overflow', async () => {
+    const bytes = new Uint8Array([0, 128, 255, 13, 10]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => new Response(bytes)),
+    );
+    const response = await fetchRemoteStationBytes(
+      'https://peer.test/attachment',
+      {},
+      1000,
+      () => true,
+      bytes.length,
+    );
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+    await expect(
+      fetchRemoteStationBytes(
+        'https://peer.test/attachment',
+        {},
+        1000,
+        () => true,
+        bytes.length - 1,
+      ),
+    ).rejects.toThrow('byte limit');
+  });
+});
 
 const ENV = 'environment-remote-b';
 // Synthetic bearer assembled from parts so no credential-shaped literal is
@@ -198,6 +323,93 @@ describe('RemoteStationForwarder (#2377 C2b)', () => {
       }),
     ).toBe(false);
     expect(isRemoteStationTarget(null)).toBe(false);
+  });
+});
+
+describe('RemoteStationForwarder refuses a peer that is not ready', () => {
+  /** The peer's handshake answer, served through the real readiness service. */
+  function readinessAnswering(answers: Array<() => Response | Promise<never>>) {
+    const calls: Array<{ url: string; headers: Headers }> = [];
+    const service = new PeerReadinessService({
+      fetch: async (input, init) => {
+        calls.push({ url: String(input), headers: new Headers(init?.headers) });
+        const next = answers[Math.min(calls.length, answers.length) - 1]!;
+        return next();
+      },
+    });
+    return { service, calls };
+  }
+  const online = () =>
+    new Response(JSON.stringify({ schemaVersion: 1, environmentId: ENV }), {
+      status: 200,
+    });
+  const recovering = () =>
+    new Response(JSON.stringify({ ready: false, status: 'unavailable' }), {
+      status: 503,
+    });
+  const refused = () => Promise.reject(new TypeError('fetch failed'));
+
+  test.each([
+    ['recovering', recovering, 'Recovering · server down or restarting'],
+    ['unreachable', refused, 'Unreachable'],
+    [
+      'answering as another Station',
+      () =>
+        new Response(
+          JSON.stringify({ schemaVersion: 1, environmentId: 'env-other' }),
+          { status: 200 },
+        ),
+      'Identity mismatch',
+    ],
+  ] as const)(
+    'a peer that is %s is refused with that reason before any target is minted',
+    async (_name, answer, reason) => {
+      const { service, calls } = readinessAnswering([answer]);
+      const forwarder = createRemoteStationForwarder({
+        ssh: { list: () => [], connect: vi.fn() },
+        peers: await realPeerStore(true),
+        readiness: service,
+      });
+      const refusal = await forwarder.resolve(ENV).catch((error) => error);
+      expect(refusal).toBeInstanceOf(PeerStationNotReadyError);
+      expect(refusal.message).toContain("Paired Station 'Peer B' is not ready");
+      expect(refusal.message).toContain(reason);
+      // Probed at the peer's own handshake, never with its bearer.
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.url).toBe(
+        'https://peer-b.example.test/.well-known/station/v1',
+      );
+      expect(calls[0]!.headers.get('authorization')).toBeNull();
+    },
+  );
+
+  test('an online peer resolves; a cached refusal is never reused, the next resolve probes afresh', async () => {
+    const { service, calls } = readinessAnswering([recovering, online]);
+    const forwarder = createRemoteStationForwarder({
+      ssh: { list: () => [], connect: vi.fn() },
+      peers: await realPeerStore(true),
+      readiness: service,
+    });
+    await expect(forwarder.resolve(ENV)).rejects.toBeInstanceOf(
+      PeerStationNotReadyError,
+    );
+    const target = await forwarder.resolve(ENV);
+    expect(target).toMatchObject({ kind: 'peer', environmentId: ENV });
+    expect(calls).toHaveLength(2);
+    // Online is reused briefly: no third probe.
+    await forwarder.resolve(ENV);
+    expect(calls).toHaveLength(2);
+  });
+
+  test('an SSH profile is never probed as a peer', async () => {
+    const { service, calls } = readinessAnswering([refused]);
+    const forwarder = createRemoteStationForwarder({
+      ssh: { list: () => [sshView()], connect: async () => sshView() },
+      peers: await realPeerStore(true),
+      readiness: service,
+    });
+    expect((await forwarder.resolve(ENV)).kind).toBe('ssh');
+    expect(calls).toHaveLength(0);
   });
 });
 

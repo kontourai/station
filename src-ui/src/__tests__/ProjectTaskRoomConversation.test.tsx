@@ -13,6 +13,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   realGuard: false,
+  authorityCurrent: true,
+  authorityKey: 'owner',
+  historyError: null as Error | null,
   collaboration: false,
   records: [] as ProjectTaskRoomBrowserRecord[],
   historyFetching: false,
@@ -29,23 +32,28 @@ const mocks = vi.hoisted(() => ({
   failedAnswer: false,
   contextText: '',
   requestRecords: [] as { sessionId: string; prompt: string }[],
+  markRead: vi.fn(),
+  throughSeq: undefined as number | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useMarkReadMutation: () => ({ mutate: mocks.markRead }),
   useTaskTurnReferencesQuery: () => ({ data: [] }),
   useCreateTaskReferenceMutation: () => ({
     mutateAsync: mocks.keep,
     isPending: false,
   }),
 }));
-vi.mock('@kontourai/station-sdk/client', () => ({
+vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   continueDelegatedTask: mocks.continue,
   interruptDelegatedTask: mocks.stop,
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station',
-    authorityKey: 'owner',
-    isCurrent: () => true,
+    authorityKey: mocks.authorityKey,
+    draftRecoveryKey: 'owner-partition',
+    isCurrent: () => mocks.authorityCurrent,
   }),
 }));
 vi.mock('../contexts/open-chats-store', () => ({
@@ -84,7 +92,25 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
     },
   }),
   useProjectTaskRoomHistoryQuery: () => ({
-    data: { pages: [{ kind: 'available', records: mocks.records }] },
+    data: {
+      pages: [
+        {
+          kind: 'available',
+          records: mocks.records,
+          ...(mocks.throughSeq === undefined
+            ? {}
+            : {
+                checkpoint: {
+                  throughSeq: mocks.throughSeq,
+                  checkpointDigest: 'c'.repeat(64),
+                  retainedAnchorSeq: 0,
+                  retainedAnchorDigest: 'd'.repeat(64),
+                },
+              }),
+        },
+      ],
+    },
+    error: mocks.historyError,
     isFetching: mocks.historyFetching,
     hasNextPage: mocks.historyHasNext,
     fetchNextPage: mocks.fetchNext,
@@ -128,7 +154,10 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
   }),
 }));
 
-import { ProjectTaskRoomConversation } from '../workspace-panes/ProjectTaskRoomConversation';
+import {
+  ProjectTaskRoomConversation,
+  TaskRoomHistoryDetails,
+} from '../workspace-panes/ProjectTaskRoomConversation';
 
 function mount() {
   return render(
@@ -167,6 +196,8 @@ function record(sequence: number, agent = false): ProjectTaskRoomBrowserRecord {
 afterEach(() => vi.restoreAllMocks());
 
 beforeEach(() => {
+  // Thread drafts persist per tab (useRoomDraft); each test starts clean.
+  sessionStorage.clear();
   mocks.upload.mockReset().mockResolvedValue([
     {
       id: '00000000-0000-4000-8000-000000000001',
@@ -176,6 +207,9 @@ beforeEach(() => {
       size: 8,
     },
   ]);
+  mocks.authorityCurrent = true;
+  mocks.authorityKey = 'owner';
+  mocks.historyError = null;
   mocks.realGuard = false;
   mocks.collaboration = false;
   mocks.records = [];
@@ -192,6 +226,31 @@ beforeEach(() => {
   mocks.continue.mockReset().mockResolvedValue({ sessionId: 'session-1' });
   mocks.openConversation.mockReset().mockResolvedValue(true);
   mocks.stop.mockReset().mockResolvedValue({});
+  mocks.markRead.mockReset();
+  mocks.throughSeq = undefined;
+});
+test('marks the room read through its checkpoint once every page is shown (#4794)', async () => {
+  mocks.records = [record(1), record(2)];
+  mocks.throughSeq = 7;
+  // A page still to read: nothing is marked past what is on screen.
+  mocks.historyHasNext = true;
+  const rendered = mount();
+  expect(mocks.markRead).not.toHaveBeenCalled();
+  mocks.historyHasNext = false;
+  rendered.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProjectTaskRoomConversation
+        taskId="task-1"
+        projectSlug="project"
+        taskCreatedAt="2026-10-01T00:00:00.000Z"
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(mocks.markRead).toHaveBeenCalledOnce());
+  expect(mocks.markRead.mock.calls[0]?.[0]).toEqual({
+    target: { kind: 'task-room', taskId: 'task-1' },
+    version: 7,
+  });
 });
 test('continues reading toward the newest history after a concurrent refresh settles', async () => {
   mocks.records = [record(1)];
@@ -284,6 +343,12 @@ test('running agents have one inline status with functional Watch and Stop', asy
   fireEvent.click(screen.getByRole('button', { name: 'Watch' }));
   expect(mocks.openConversation).toHaveBeenCalledWith('session-1');
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  expect(mocks.stop).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Stop',
+    }),
+  );
   await waitFor(() =>
     expect(mocks.stop).toHaveBeenCalledWith(
       'http://station',
@@ -316,8 +381,11 @@ test.each(['task_room_reply_refused', 'receiver_execution_authority_changed'])(
     });
     fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
     expect(
-      await within(thread).findByText(/Not delivered.*successor/),
+      await within(thread).findByText('Not delivered · Try again in a moment.'),
     ).toBeTruthy();
+    expect(
+      within(thread).queryByText(/This Session has a successor/),
+    ).toBeNull();
     expect(
       (within(thread).getByRole('textbox') as HTMLTextAreaElement).value,
     ).toBe('Do not lose this reply');
@@ -342,7 +410,9 @@ test('an uncertain reply retains its draft and offers full-run inspection', asyn
   });
   fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
   expect(
-    await within(thread).findByText(/Not delivered.*Connection lost/),
+    await within(thread).findByText(
+      'Not delivered · Try again in a moment. Check the full run before resending.',
+    ),
   ).toBeTruthy();
   expect(
     (within(thread).getByRole('textbox') as HTMLTextAreaElement).readOnly,
@@ -397,7 +467,7 @@ test('an unpublished answer remains visible with full-run access when the live t
   mocks.running = true;
   mocks.failedAnswer = true;
   mount();
-  expect(screen.getByText("Answer couldn't be posted ·")).toBeTruthy();
+  expect(screen.getByText("Answer couldn't be posted")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open full run' }));
   expect(mocks.openConversation).toHaveBeenCalledWith('session-1');
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
@@ -524,43 +594,41 @@ test('failed agent requests retain a quiet line and retry the original request i
   );
 });
 
-test('new messages follow only the message scroller and preserve a reader who scrolled up', () => {
+test('new messages follow only the room scroller, and a reader who scrolled up stays put and sees the count', () => {
   mocks.records = [record(1)];
   const view = mount();
-  const list = screen.getByRole('list', { name: 'Task room history' })
-    .parentElement!;
+  const list = screen
+    .getByRole('list', { name: 'Task room history' })
+    .closest<HTMLElement>('.room-conversation__scroller')!;
   Object.defineProperties(list, {
     scrollHeight: { configurable: true, value: 1000 },
     clientHeight: { configurable: true, value: 200 },
   });
-  list.scrollTop = 800;
-  fireEvent.scroll(list);
-  mocks.records = [record(1), record(2)];
-  view.rerender(
-    <QueryClientProvider client={new QueryClient()}>
-      <ProjectTaskRoomConversation
-        taskId="task-1"
-        projectSlug="project"
-        taskCreatedAt="2026-10-01T00:00:00.000Z"
-      />
-    </QueryClientProvider>,
-  );
+  const rerender = (count: number) => {
+    mocks.records = Array.from({ length: count }, (_, index) =>
+      record(index + 1),
+    );
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProjectTaskRoomConversation
+          taskId="task-1"
+          projectSlug="project"
+          taskCreatedAt="2026-10-01T00:00:00.000Z"
+        />
+      </QueryClientProvider>,
+    );
+  };
+  rerender(2);
   expect(list.scrollTop).toBe(1000);
+  // A reader gesture, then the scroll it causes.
+  fireEvent.wheel(list, { deltaY: -600 });
   list.scrollTop = 100;
   fireEvent.scroll(list);
-  mocks.records = [record(1), record(2), record(3)];
-  view.rerender(
-    <QueryClientProvider client={new QueryClient()}>
-      <ProjectTaskRoomConversation
-        taskId="task-1"
-        projectSlug="project"
-        taskCreatedAt="2026-10-01T00:00:00.000Z"
-      />
-    </QueryClientProvider>,
-  );
+  rerender(4);
   expect(list.scrollTop).toBe(100);
-  fireEvent.click(screen.getByRole('button', { name: 'Jump to latest' }));
+  fireEvent.click(screen.getByRole('button', { name: /2 new messages/ }));
   expect(list.scrollTop).toBe(1000);
+  expect(screen.queryByRole('button', { name: /new message/ })).toBeNull();
 });
 
 test('thread Enter sends while Shift+Enter and IME keep the reply draft', async () => {
@@ -590,6 +658,58 @@ test('answers that fit do not show an expansion control', () => {
   mount();
   expect(screen.getByText('A short answer.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+});
+
+test('a thread reply draft survives leaving the Task and stays with its own thread', () => {
+  const second = record(2, true);
+  mocks.records = [
+    record(1, true),
+    {
+      ...second,
+      actor: { ...second.actor, label: 'Builder' },
+      execution: { sessionId: 'session-2', turnId: 'turn-2' },
+    },
+  ];
+  const first = mount();
+  const replyIn = (index: number) =>
+    fireEvent.click(
+      within(
+        screen.getByRole('list', { name: 'Task room history' }),
+      ).getAllByRole('button', { name: 'Reply in thread' })[index],
+    );
+  const field = () =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Reply to this agent',
+    });
+  replyIn(0);
+  fireEvent.change(field(), { target: { value: 'Half-written follow-up' } });
+  first.unmount();
+  mount();
+  replyIn(0);
+  expect(field().value).toBe('Half-written follow-up');
+  fireEvent.click(screen.getByRole('button', { name: 'Close thread' }));
+  replyIn(1);
+  expect(field().value).toBe('');
+});
+
+test('a thread reply draft survives a reload whose authority epoch changes (#4810 review 1)', () => {
+  mocks.records = [record(1, true)];
+  const first = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply in thread' }));
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Reply to this agent' }),
+    { target: { value: 'Keep this across reload' } },
+  );
+  first.unmount();
+  // A reload mints a new activation epoch in the same recovery partition.
+  mocks.authorityKey = 'owner-after-reload';
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply in thread' }));
+  expect(
+    screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Reply to this agent',
+    }).value,
+  ).toBe('Keep this across reload');
 });
 
 test('cancel retains a thread draft, while confirmed discard cannot carry it to another agent', async () => {
@@ -746,4 +866,73 @@ test('a dropped screenshot in an agent thread is sent as an attachment to that s
       },
     },
   ]);
+});
+
+test('an authority change hides retained owner history immediately', () => {
+  mocks.authorityCurrent = true;
+  mocks.records = [record(1)];
+  const view = mount();
+  expect(screen.getByText('Hello room')).toBeTruthy();
+  mocks.authorityCurrent = false;
+  view.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProjectTaskRoomConversation
+        taskId="task-1"
+        projectSlug="project"
+        taskCreatedAt="2026-10-01T00:00:00.000Z"
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByText('Hello room')).toBeNull();
+  expect(
+    screen.getByText('History is not shared with this connection.'),
+  ).toBeTruthy();
+  mocks.authorityCurrent = true;
+});
+
+test('a denied owner page hides retained history, including open threads', () => {
+  mocks.records = [record(1, true)];
+  const view = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply in thread' }));
+  expect(screen.getAllByText('Answer in markdown')).toHaveLength(2);
+  mocks.historyError = Object.assign(new Error('denied'), { status: 403 });
+  view.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProjectTaskRoomConversation
+        taskId="task-1"
+        projectSlug="project"
+        taskCreatedAt="2026-10-01T00:00:00.000Z"
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByText('Answer in markdown')).toBeNull();
+
+  mocks.historyError = null;
+});
+
+test('raw history disclosure removes cached records when its authority retires', () => {
+  mocks.records = [record(1)];
+  const client = new QueryClient();
+  const requestScope = {
+    apiBase: 'http://station',
+    authorityKey: 'owner',
+    isCurrent: () => mocks.authorityCurrent,
+  };
+  const view = render(
+    <QueryClientProvider client={client}>
+      <TaskRoomHistoryDetails taskId="task-1" requestScope={requestScope} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByText('Raw room history'));
+  expect(screen.getByText(/"Hello room"/)).toBeTruthy();
+  mocks.authorityCurrent = false;
+  view.rerender(
+    <QueryClientProvider client={client}>
+      <TaskRoomHistoryDetails taskId="task-1" requestScope={requestScope} />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByText(/"Hello room"/)).toBeNull();
+  expect(
+    screen.getByText('History is not shared with this connection.'),
+  ).toBeTruthy();
 });

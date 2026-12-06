@@ -1,3 +1,5 @@
+import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import { hasCameraApi } from '../core/cameraSupport';
 import { connectionFailureCopy } from '../core/environmentProfiles';
 import type { ConnectionFailureReason, SavedConnection } from '../core/types';
 
@@ -32,7 +34,8 @@ export function getConnectionManagerTitle(
     case 'request-access':
       return 'Request Access';
     case 'pair-device':
-      return 'Scan a pairing code';
+      // Without a camera API this panel opens on code entry, so name that.
+      return hasCameraApi() ? 'Scan a pairing code' : 'Enter a pairing code';
     case 'pair-code':
       return 'Enter a pairing code';
     case 'pair-host':
@@ -40,7 +43,7 @@ export function getConnectionManagerTitle(
     case 'devices':
       return 'Paired Devices';
     case 'discover':
-      return 'Other Stations';
+      return 'Nearby Stations';
   }
 }
 
@@ -154,7 +157,7 @@ export function connectionCardMeta(
   // story — the store's mutations no-op on them.
   if (connection.injected) return null;
   if (isPendingConnection) {
-    return { line: 'Access request pending approval' };
+    return { line: pairingStateCopy('waiting-for-approval').title };
   }
   if (connection.lastError?.reason === 'identity-mismatch') {
     return {

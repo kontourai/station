@@ -3,7 +3,9 @@ import {
   connectionFailureCopy,
   useConnectionStatus,
   useConnections,
+  usePendingPairingApproval,
 } from '@kontourai/station-connect';
+import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
 import {
   useProjectLayoutQuery,
   useProjectLayoutsQuery,
@@ -29,7 +31,6 @@ import {
   isDockOwnedViewType,
   isMobileDockFullscreen as isMobileDockFullscreenState,
 } from './components/chat-dock/mobile-chrome';
-import { StationRouteLearning } from './components/connections/useStationRoutes';
 import { DialogHistoryHostBoundary } from './components/DialogHistoryHost';
 import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
@@ -42,8 +43,12 @@ import {
 } from './components/notifications/StationConditions';
 import { ProjectSidebar } from './components/project-sidebar/ProjectSidebar';
 import { Empty, ErrorState, useRetainedReadFailure } from './components/state';
+import { StationConnectionsProvider } from './connections/StationConnectionsContext';
 import { useAgents } from './contexts/AgentsContext';
-import { useApiBase } from './contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from './contexts/ApiBaseContext';
 import { useConfig } from './contexts/ConfigContext';
 import { KERNEL_RESERVED_SHORTCUTS } from './contexts/kernelReservedShortcuts';
 import { useModels } from './contexts/ModelsContext';
@@ -56,7 +61,9 @@ import { PushNotificationsProvider } from './contexts/PushNotificationsContext';
 import { useRegionModelOptional } from './contexts/RegionModelContext';
 import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
+import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
+import { isMainDesktopWindow } from './platform/native/mainWindow';
 import { foldedDockRegion } from './regions/region-model';
 
 /**
@@ -106,6 +113,11 @@ const loadServerOlderLaunchCheck = () =>
     default: module.ServerOlderLaunchCheck,
   }));
 
+const loadStationRouteLearning = () =>
+  import('./components/connections/useStationRoutes').then((module) => ({
+    default: module.StationRouteLearning,
+  }));
+
 const loadOutboundQueueFlushMount = () =>
   import('./hooks/OutboundQueueFlushMount').then((module) => ({
     default: module.OutboundQueueFlushMount,
@@ -118,8 +130,10 @@ const loadServerEventsMount = () =>
     default: module.ServerEventsMount,
   }));
 
+import { useActiveStationName } from './hooks/useActiveStationName';
 import { useFeatureSettings } from './hooks/useFeatureSettings';
 import { useFocusReporter } from './hooks/useFocusReporter';
+import { useFoldSplit } from './hooks/useFoldSplit';
 import { useIsMobile } from './hooks/useIsMobile';
 import { useKeyboardShortcut } from './hooks/useKeyboardShortcut';
 import { useNotificationOsAlerts } from './hooks/useNotificationOsAlerts';
@@ -173,11 +187,12 @@ function App({
   loadServerEvents?: typeof loadServerEventsMount;
 } = {}) {
   const { apiBase: API_BASE } = useApiBase();
+  const [isSecondaryWindow] = useState(() => !isMainDesktopWindow());
   // The saved connection's display identity for unavailable-state copy —
   // `connectionFailureCopy`'s contract wants the short name the user saved,
   // with the URL as the address it actually tried (archive#3713).
   const { activeConnection } = useConnections();
-  const activeConnectionName = activeConnection?.name;
+  const activeConnectionName = useActiveStationName();
   const activeConnectionUrl = activeConnection?.url;
   const availableModels = useModels();
   const agents = useAgents();
@@ -237,14 +252,16 @@ function App({
   const queryClient = useQueryClient();
   const {
     data: projects = [],
-    isLoading: projectsLoading,
+    isPending: projectsLoading,
     isError: projectsError,
   } = useScopedProjectsQuery();
   const appConfig = useConfig();
   const { settings: featureSettings } = useFeatureSettings();
+  const { stationRoutes } = useDeveloperFeatures();
   const pushNotifications = usePushNotifications({
     enabled: featureSettings.pushNotificationsEnabled,
     apiBase: API_BASE,
+    requestScope: useHostRequestAuthorityScope() ?? null,
   });
   const [showShortcutsCheatsheet, setShowShortcutsCheatsheet] = useState(false);
   const [currentView, setCurrentView] = useState<NavigationView>(() => {
@@ -348,11 +365,14 @@ function App({
     matchedRequestedProject?.slug || projects[0]?.slug || '';
   const {
     data: firstProjectLayouts = [],
-    isLoading: firstProjectLayoutsLoading,
+    isPending: firstProjectLayoutsPending,
     isError: firstProjectLayoutsError,
   } = useProjectLayoutsQuery(firstProjectSlug, {
     enabled: !!firstProjectSlug,
   });
+
+  const firstProjectLayoutsLoading =
+    Boolean(firstProjectSlug) && firstProjectLayoutsPending;
 
   // Apply the `/?project=<name>` deep-link exactly once, after projects (and,
   // when matched, that project's layouts) have loaded. On a match this uses
@@ -455,6 +475,8 @@ function App({
 
   const displayCurrentView: NavigationView =
     window.location.pathname === '/' ? { type: 'home' } : currentView;
+  const isPanePopOut =
+    isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
   const selectedLayoutProjectSlug =
     displayCurrentView.type === 'layout'
       ? displayCurrentView.projectSlug
@@ -500,24 +522,23 @@ function App({
   // This prevents even a loading frame from owning both the dock and the
   // full-screen Chat layout's event listeners/state machine.
   const showAmbientChatDock =
-    displayCurrentView.type !== 'layout' ||
-    (!selectedLayoutUnknown && !isChatWorkspaceLayout);
+    !isPanePopOut &&
+    (displayCurrentView.type !== 'layout' ||
+      (!selectedLayoutUnknown && !isChatWorkspaceLayout));
   /**
-   * A full-screen mobile dock owns the whole viewport (archive#4460: any
-   * occupant, not just Chat — `ChatDockMobileHeader` already carries the app
-   * chrome for the docked case, and the shared `DockShell` behaves
-   * identically regardless of occupant). A project layout owns the visible
-   * view instead, even while a persisted dock snap is being restored on
-   * navigation.
+   * A maximized dock owns the workspace below the toolbar. Layouts that
+   * occupy the workspace themselves do not acquire the ambient dock state.
    */
-  const isAmbientMobileDockFullscreen = isMobileDockFullscreenState({
-    isMobile: isMobileViewport,
-    isDockOpen: renderedDockState ? renderedDockState.visible : isDockOpen,
-    isDockMaximized: renderedDockState
-      ? renderedDockState.maximized
-      : isDockMaximized,
-    isDockOwnedView: isDockOwnedViewType(displayCurrentView.type),
-  });
+  const isAmbientMobileDockFullscreen =
+    !isPanePopOut &&
+    isMobileDockFullscreenState({
+      isMobile: isMobileViewport,
+      isDockOpen: renderedDockState ? renderedDockState.visible : isDockOpen,
+      isDockMaximized: renderedDockState
+        ? renderedDockState.maximized
+        : isDockMaximized,
+      isDockOwnedView: isDockOwnedViewType(displayCurrentView.type),
+    });
   const isMobileDockFullscreen =
     isAmbientMobileDockFullscreen ||
     (isMobileViewport && isChatWorkspaceLayout);
@@ -541,7 +562,7 @@ function App({
     ['cmd', 'shift'],
     'Developer',
     useCallback(() => navigate('/developer'), [navigate]),
-    true,
+    !isPanePopOut,
     10,
   );
 
@@ -558,6 +579,7 @@ function App({
         navigateToView({ type: 'settings' });
       }
     }, [displayCurrentView.type, returnToOutlet, navigateToView]),
+    !isPanePopOut,
   );
 
   useKeyboardShortcut(
@@ -568,6 +590,7 @@ function App({
     useCallback(() => {
       navigateToView({ type: 'project-new' });
     }, [navigateToView]),
+    !isPanePopOut,
   );
 
   useKeyboardShortcut(
@@ -603,7 +626,7 @@ function App({
     useCallback(() => {
       if (parentView) navigateToView(parentView);
     }, [navigateToView, parentView]),
-    parentView !== null,
+    !isPanePopOut && parentView !== null,
     -100,
   );
 
@@ -623,6 +646,7 @@ function App({
       if (!next) return;
       regionModel?.placeSurface('chat', next);
     }, [availableDockSlotPlacements, effectiveDockSlotPlacement, regionModel]),
+    !isPanePopOut,
   );
 
   // SHELL-07: `.content-view` is the shell's one scroll container, so its
@@ -630,6 +654,10 @@ function App({
   // the same key an in-app navigation and a browser Back both land on.
   const contentViewRef = useRef<HTMLDivElement>(null);
   useScrollRestoration(contentViewRef, window.location.pathname);
+  // On a folded display the route outlet keeps its column off the crease
+  // (`.fold-avoid-crease`); a split layout inside it snaps to the crease
+  // itself instead.
+  useFoldSplit(contentViewRef);
 
   // The routed view. Built once: it is what every route other than `/`
   // renders, and what `/` renders once the home surface has resolved.
@@ -642,6 +670,9 @@ function App({
     <DialogHistoryHostBoundary>
       <AppViewContent
         currentView={displayCurrentView}
+        stationUnavailable={
+          connectionStatus === 'error' || connectionStatus === 'idle'
+        }
         agents={agents}
         apiBase={API_BASE}
         availableModels={availableModels}
@@ -712,7 +743,11 @@ function App({
               pending={null}
               componentProps={{}}
             />
-            <div className="app app--with-sidebar">
+            <div
+              className={
+                isPanePopOut ? 'app app--pane-pop-out' : 'app app--with-sidebar'
+              }
+            >
               {/* SHELL-14: the shell chrome is already first in DOM order
               (measured: sidebar → toolbar → route → dock), so the keyboard
               defect was not the order — it was that there is no way PAST the
@@ -732,7 +767,7 @@ function App({
               >
                 Skip to content
               </button>
-              <ProjectSidebar />
+              {!isPanePopOut && <ProjectSidebar />}
               <div
                 className={`app__main${
                   isMobileDockFullscreen
@@ -740,12 +775,20 @@ function App({
                     : ''
                 }`}
               >
-                <Header
-                  currentView={displayCurrentView}
-                  onNavigate={navigateToView}
-                />
+                {!isPanePopOut && (
+                  <Header
+                    currentView={displayCurrentView}
+                    onNavigate={navigateToView}
+                  />
+                )}
                 <ConnectionBannerSource />
-                <StationRouteLearning />
+                {stationRoutes && (
+                  <LazyBoundary
+                    load={loadStationRouteLearning}
+                    componentProps={{}}
+                    pending={null}
+                  />
+                )}
                 <StationDetailsHost />
 
                 {showShortcutsCheatsheet && (
@@ -776,7 +819,10 @@ function App({
                   inert={isAmbientMobileDockFullscreen || undefined}
                   aria-hidden={isAmbientMobileDockFullscreen || undefined}
                 >
-                  <div className="content-view" ref={contentViewRef}>
+                  <div
+                    className="content-view fold-avoid-crease"
+                    ref={contentViewRef}
+                  >
                     {[
                       'home',
                       'task',
@@ -808,11 +854,13 @@ function App({
                 </main>
 
                 {showAmbientChatDock && <RegionShells />}
-                <LazyBoundary
-                  load={loadDeferredAppOverlays}
-                  componentProps={{}}
-                  pending={null}
-                />
+                {!isPanePopOut && (
+                  <LazyBoundary
+                    load={loadDeferredAppOverlays}
+                    componentProps={{}}
+                    pending={null}
+                  />
+                )}
                 <NativeContextMenuGuard />
                 {/* Single floating voice affordance: the S2S pill. The separate STT
               FAB was unmounted here first — having both rendered two floating
@@ -821,7 +869,7 @@ function App({
               deleted, so no caller can bring the second mic back. STT while
               typing remains available via the inline VoiceOrb in the chat
               input. */}
-                {featureSettings.voiceS2SEnabled && (
+                {!isPanePopOut && featureSettings.voiceS2SEnabled && (
                   <LazyBoundary
                     load={loadVoicePill}
                     componentProps={{}}
@@ -856,6 +904,38 @@ function HomeRouteHostUnavailable({
         variant="prominent"
         label="Connect to a Station to get started"
         description="Choose a saved Station or add its address."
+      />
+    );
+  }
+  return <HomeRouteHostFailure reason={reason} host={host} address={address} />;
+}
+
+function HomeRouteHostFailure({
+  reason,
+  host,
+  address,
+}: {
+  reason: ConnectionFailureReason | null;
+  host: string;
+  address: string;
+}) {
+  // The header chip reads this same pending-request fact; without it the
+  // card said "isn't accepting this device" (every probe 401s until approval)
+  // while the header said "Awaiting approval".
+  const pendingApproval = usePendingPairingApproval(address);
+  if (pendingApproval) {
+    return (
+      <Empty
+        variant="prominent"
+        label={
+          pairingStateCopy(
+            pendingApproval.requestKind === 'code'
+              ? 'waiting-for-code-approval'
+              : 'waiting-for-approval',
+            host,
+          ).message
+        }
+        description="This device connects as soon as it is approved."
       />
     );
   }
@@ -907,4 +987,12 @@ function HomeRouteError({
   );
 }
 
-export default App;
+function AppWithStationConnections(props: Parameters<typeof App>[0]) {
+  return (
+    <StationConnectionsProvider>
+      <App {...props} />
+    </StationConnectionsProvider>
+  );
+}
+
+export default AppWithStationConnections;

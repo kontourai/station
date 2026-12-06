@@ -1,4 +1,6 @@
 import { mutateJson } from '@kontourai/station-sdk';
+import { plural } from '../../utils/plural';
+import { StationUiError } from '../../utils/StationUiError';
 
 export type PluginScaffoldTemplateChoice = 'pane' | 'full' | 'provider';
 
@@ -28,10 +30,6 @@ interface ScaffoldEnvelope {
   data?: PluginScaffoldResult;
 }
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
 /**
  * The server's refusal, worded for the person. The server reports what is in
  * the folder only as counts (a member may call it, and the folder is not
@@ -39,11 +37,23 @@ function plural(count: number, noun: string): string {
  */
 function refusalMessage(envelope: ScaffoldEnvelope, status: number): string {
   const base =
-    envelope.error || `Station could not scaffold the plugin (${status})`;
-  if (envelope.presentCount !== undefined) {
+    envelope.code === 'working-directory-not-empty'
+      ? "The Project's folder is not empty"
+      : envelope.code === 'partial-scaffold'
+        ? 'Part of this plugin is already in the Project folder'
+        : `Station could not scaffold the plugin (${status})`;
+  if (
+    Number.isSafeInteger(envelope.presentCount) &&
+    envelope.presentCount !== undefined &&
+    envelope.presentCount >= 0
+  ) {
     return `${base}. ${plural(envelope.presentCount, 'file')} of this plugin ${envelope.presentCount === 1 ? 'is' : 'are'} already there.`;
   }
-  if (envelope.entryCount) {
+  if (
+    Number.isSafeInteger(envelope.entryCount) &&
+    envelope.entryCount !== undefined &&
+    envelope.entryCount > 0
+  ) {
     return `${base}. It holds ${plural(envelope.entryCount, 'item')}.`;
   }
   return base;
@@ -68,7 +78,7 @@ export async function scaffoldProjectPlugin(
     // An unreadable body still has a status to report below.
   }
   if (!response.ok || !envelope.success || !envelope.data) {
-    throw new Error(refusalMessage(envelope, response.status));
+    throw new StationUiError(refusalMessage(envelope, response.status));
   }
   return envelope.data;
 }

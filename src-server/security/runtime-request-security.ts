@@ -16,6 +16,7 @@ import {
 import type { DeploymentAuthenticationService } from '../services/identity/deployment-authentication-service.js';
 import { isOperatorSessionRead } from '../services/identity/operator-sessions.js';
 import type { ClientProtocolPolicy } from './client-protocol-admission.js';
+import type { StationOriginPolicy } from './station-browser-origins.js';
 
 export type RuntimePeerClass = 'loopback' | 'remote' | 'absent';
 export type PairedDeviceLastSeenFrom = 'loopback' | 'lan' | 'tailnet';
@@ -218,7 +219,6 @@ function validNativePrincipalSurface(
     /^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/.test(surface.appIdentifier) &&
     (surface.channel === 'dev' ||
       surface.channel === 'stable' ||
-      surface.channel === 'beta' ||
       surface.channel === 'nightly') &&
     typeof surface.clientInstanceId === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
@@ -463,7 +463,13 @@ export interface RuntimeHttpSecurityOptions {
   resolveGrantedScope: (
     credential: string,
   ) => string | undefined | Promise<string | undefined>;
+  /**
+   * Shorthand for a configured-only {@link StationOriginPolicy}; ignored when
+   * `originPolicy` is present. Production passes `originPolicy`.
+   */
   allowedOrigins?: readonly string[];
+  /** The Station's one browser-origin policy (`stationOriginPolicy`). */
+  originPolicy?: Pick<StationOriginPolicy, 'admits'>;
   /**
    * Test seam for the client-protocol range this host enforces. Production
    * omits it and enforces the same block the public handshake advertises
@@ -1288,9 +1294,14 @@ export class RuntimeMutationBudget {
     mutationClass: RuntimeMutationClass,
     route?: { method: string; path: string },
   ): number {
+    // Room file uploads (Task rooms, and Project rooms and channels, #4812)
+    // carry base64 data URLs up to the chat attachment allowance.
     if (
       route?.method === 'POST' &&
-      /^\/api\/tasks\/[^/]+\/room\/attachments$/.test(route.path)
+      (/^\/api\/tasks\/[^/]+\/room\/attachments$/.test(route.path) ||
+        /^\/api\/projects\/[^/]+\/(?:room|channels\/[^/]+)\/attachments$/.test(
+          route.path,
+        ))
     )
       return CHAT_ATTACHMENT_MAX_COMMAND_JSON_BYTES;
     const upload =

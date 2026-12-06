@@ -8,19 +8,30 @@ import {
   listProjectSharedTasks,
   readProjectSharedTaskDocument,
   readProjectSharedTaskHistory,
+  watchProjectSharedTaskHistory,
 } from '@kontourai/station-sdk/project-shared-tasks';
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
+import {
+  projectTaskHistory,
+  SharedTaskHistoryList,
+} from '../../components/conversation/SharedTaskHistoryList';
 import { IconButton } from '../../components/IconButton';
 import { CloseGlyph, RefreshGlyph } from '../../components/icons/Glyph';
+import {
+  PageFrameActions,
+  useIsPageFramed,
+  usePageHeader,
+} from '../../components/page-frame';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
-import { RoomAvatar } from '../../workspace-panes/ProjectTaskRoomPresence';
+import { nextTabIndex } from '../../utils/tab-navigation';
+import { GuestTaskReply } from './GuestTaskReply';
 import {
   GuestAccountRequired,
   requireGuestAccount,
@@ -57,29 +68,6 @@ async function authorizedRead<Value>(
   }
 }
 
-function SharedMessageText({ text }: { text: string }) {
-  const mention = /^\*\*@(.+?)\*\*\s+/.exec(text);
-  return (
-    <p>
-      {mention ? (
-        <>
-          <span className="task-room-mention">@{mention[1]}</span>{' '}
-          {text.slice(mention[0].length)}
-        </>
-      ) : (
-        text
-      )}
-    </p>
-  );
-}
-
-function historyState(kind: string) {
-  if (kind === 'too-large') return 'Shared history is too large to display.';
-  if (kind === 'unavailable') return 'Shared history is unavailable.';
-  if (kind === 'not-found') return 'This Task is no longer shared.';
-  return 'Shared history is incomplete and cannot be shown as a complete record.';
-}
-
 function documentState(kind: string) {
   if (kind === 'too-large') return 'Shared document is too large to display.';
   if (kind === 'unavailable') return 'Shared document is unavailable.';
@@ -90,16 +78,29 @@ export function GuestSharedTaskView({
   apiBase,
   principalId,
   project,
+  initialShareId,
+  onSelectShare,
   onScopeLost,
 }: {
   apiBase: string;
   principalId: string;
-  project: { id: string; slug: string };
+  project: { id: string; slug: string; name?: string };
+  initialShareId?: string;
+  onSelectShare?: (shareId?: string) => void;
   onScopeLost: () => void;
 }) {
   const client = useQueryClient();
-  const [selectedTaskId, setSelectedTaskId] = useState<string>();
-  const [tab, setTab] = useState('Chat');
+  const [manualTaskId, setManualTaskId] = useState<string>();
+  const [selectedShareId, setSelectedShareId] = useState(initialShareId);
+  const selectShare = useCallback(
+    (shareId?: string) => {
+      setSelectedShareId(shareId);
+      if (!shareId) setManualTaskId(undefined);
+      onSelectShare?.(shareId);
+    },
+    [onSelectShare],
+  );
+  const [tab, setTab] = useState(initialShareId ? 'Brief' : 'Chat');
   const [notice, setNotice] = useState<string>();
   const taskTriggers = useRef(new Map<string, HTMLButtonElement>());
   const onScopeLostRef = useRef(onScopeLost);
@@ -127,8 +128,10 @@ export function GuestSharedTaskView({
     retry: false,
     gcTime: 0,
   });
-  const selected = tasks.data?.find(
-    (candidate) => candidate.task.id === selectedTaskId,
+  const selected = tasks.data?.find((candidate) =>
+    manualTaskId
+      ? candidate.task.id === manualTaskId
+      : candidate.shareId === selectedShareId,
   );
   const selectedKey = selected
     ? [
@@ -177,6 +180,7 @@ export function GuestSharedTaskView({
           selected.task.id,
           {
             ...requestOptions(signal),
+            expectedShareId: selected.shareId,
             ...(pageParam ? { cursor: pageParam } : {}),
           },
         );
@@ -188,20 +192,25 @@ export function GuestSharedTaskView({
     retry: false,
     gcTime: 0,
   });
-  const lastHistoryPage = historyPages.data?.pages.at(-1);
-  const history = {
-    ...historyPages,
-    data:
-      lastHistoryPage?.kind === 'available'
-        ? {
-            ...lastHistoryPage,
-            records:
-              historyPages.data?.pages.flatMap((page) =>
-                page.kind === 'available' ? page.records : [],
-              ) ?? [],
-          }
-        : lastHistoryPage,
-  };
+  const refreshHistory = historyPages.refetch;
+  useEffect(() => {
+    if (!selected || tab !== 'Chat' || !historyPages.isSuccess) return;
+    const controller = new AbortController();
+    const stream = watchProjectSharedTaskHistory(
+      apiBase,
+      selected,
+      () => {
+        if (!controller.signal.aborted) void refreshHistory();
+      },
+      requestOptions(controller.signal),
+    );
+    return () => {
+      controller.abort();
+      stream.close();
+    };
+  }, [apiBase, selected, tab, refreshHistory, historyPages.isSuccess]);
+  const history = historyPages;
+  const historyProjection = projectTaskHistory(history.data?.pages ?? []);
   const document = useQuery({
     queryKey: ['guest-shared-task-document', ...projectKey, ...selectedKey],
     queryFn: ({ signal }) => {
@@ -212,7 +221,7 @@ export function GuestSharedTaskView({
           apiBase,
           project.slug,
           selected.task.id,
-          requestOptions(signal),
+          { ...requestOptions(signal), expectedShareId: selected.shareId },
         );
         if (
           value.kind === 'snapshot' &&
@@ -231,7 +240,7 @@ export function GuestSharedTaskView({
     gcTime: 0,
   });
   const publicationMissing =
-    !!selectedTaskId && tasks.isSuccess && selected === undefined;
+    !!selectedShareId && tasks.isSuccess && selected === undefined;
   const scopeLost =
     publicationMissing ||
     [tasks.error, history.error, document.error].some(
@@ -241,13 +250,14 @@ export function GuestSharedTaskView({
     if (scopeLost) onScopeLostRef.current();
   }, [scopeLost]);
   const taskUnshared =
-    history.data?.kind === 'not-found' || document.data?.kind === 'not-found';
+    historyProjection.outcome === 'not-found' ||
+    document.data?.kind === 'not-found';
   useEffect(() => {
     if (!taskUnshared) return;
-    setSelectedTaskId(undefined);
+    selectShare();
     setNotice('This Task is no longer shared. Shared Tasks were refreshed.');
     void tasks.refetch();
-  }, [taskUnshared, tasks]);
+  }, [taskUnshared, tasks, selectShare]);
   useEffect(
     () => () => {
       for (const queryKey of [
@@ -277,7 +287,22 @@ export function GuestSharedTaskView({
   const refreshTasks = () => {
     setNotice(undefined);
     void tasks.refetch();
+    if (selected) {
+      void history.refetch();
+      void document.refetch();
+    }
   };
+  const framedTask =
+    useIsPageFramed() &&
+    !!initialShareId &&
+    !!selected &&
+    !scopeLost &&
+    tasks.isSuccess;
+  usePageHeader(
+    framedTask
+      ? { title: selected.task.title, eyebrow: project.name, subtitle: '' }
+      : null,
+  );
   if (scopeLost) return null;
   if (tasks.isPending)
     return <SkeletonList count={1} label="Reading shared Tasks" />;
@@ -285,10 +310,15 @@ export function GuestSharedTaskView({
     return (
       <div className="account-entry__shared-state" role="alert">
         <p>Shared Tasks are unavailable.</p>
-        <Button onClick={() => void tasks.refetch()}>Try again</Button>
+        <Button onClick={() => void tasks.refetch()}>Retry</Button>
       </div>
     );
 
+  const refreshAction = (
+    <IconButton aria-label="Refresh shared Tasks" onClick={refreshTasks}>
+      <RefreshGlyph />
+    </IconButton>
+  );
   return (
     <section
       className="account-entry__shared-tasks"
@@ -321,7 +351,8 @@ export function GuestSharedTaskView({
                   }}
                   onClick={() => {
                     setNotice(undefined);
-                    setSelectedTaskId(summary.task.id);
+                    setManualTaskId(summary.task.id);
+                    selectShare(summary.shareId);
                     setTab('Chat');
                   }}
                 >
@@ -337,121 +368,81 @@ export function GuestSharedTaskView({
           className="account-entry__shared-task-detail task-room-guest"
           aria-label={`${selected.task.title} shared content`}
         >
-          <div className="account-entry__shared-task-heading">
-            <h5>{selected.task.title}</h5>
-            <IconButton
-              aria-label="Refresh shared Tasks"
-              onClick={refreshTasks}
-            >
-              <RefreshGlyph />
-            </IconButton>
-            <IconButton
-              aria-label="Close"
-              onClick={() => {
-                const taskId = selected.task.id;
-                setSelectedTaskId(undefined);
-                requestAnimationFrame(() =>
-                  taskTriggers.current.get(taskId)?.focus(),
-                );
-              }}
-            >
-              <CloseGlyph />
-            </IconButton>
-          </div>
+          {framedTask ? (
+            <PageFrameActions>{refreshAction}</PageFrameActions>
+          ) : (
+            <div className="account-entry__shared-task-heading">
+              <h5>{selected.task.title}</h5>
+              {refreshAction}
+              <IconButton
+                aria-label="Close"
+                onClick={() => {
+                  const taskId = selected.task.id;
+                  selectShare();
+                  requestAnimationFrame(() =>
+                    taskTriggers.current.get(taskId)?.focus(),
+                  );
+                }}
+              >
+                <CloseGlyph />
+              </IconButton>
+            </div>
+          )}
           <div
             className="task-room-tabs"
             role="tablist"
             aria-label="Shared Task views"
           >
-            {['Chat', 'Brief'].map((name) => (
-              <Button
-                key={name}
-                role="tab"
-                tabIndex={tab === name ? 0 : -1}
-                aria-selected={tab === name}
-                onClick={() => setTab(name)}
-                onKeyDown={(event) => {
-                  if (
-                    !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
-                      event.key,
-                    )
-                  )
-                    return;
-                  event.preventDefault();
-                  const next =
-                    event.key === 'Home'
-                      ? 'Chat'
-                      : event.key === 'End'
-                        ? 'Brief'
-                        : name === 'Chat'
-                          ? 'Brief'
-                          : 'Chat';
-                  setTab(next);
-                  const tabs =
-                    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-                      '[role="tab"]',
-                    );
-                  tabs?.[next === 'Chat' ? 0 : 1]?.focus();
-                }}
-              >
-                {name}
-              </Button>
-            ))}
-          </div>
-          {(tab === 'Chat' ? history.isPending : document.isPending) && (
-            <SkeletonList count={2} label="Reading shared Task content" />
-          )}
-          {(tab === 'Chat' ? history.isError : document.isError) &&
-            !scopeLost && (
-              <p role="alert">Shared Task content is unavailable.</p>
-            )}
-          {history.data?.kind === 'available' ? (
-            <div
-              className="account-entry__shared-history"
-              hidden={tab !== 'Chat'}
-            >
-              {history.data.hasMore && (
-                <p role="status">More shared messages are available.</p>
-              )}
-              {history.hasNextPage && (
+            {(framedTask ? ['Brief', 'Chat'] : ['Chat', 'Brief']).map(
+              (name, index, names) => (
                 <Button
-                  onClick={() => void history.fetchNextPage()}
-                  pending={history.isFetchingNextPage}
+                  key={name}
+                  role="tab"
+                  tabIndex={tab === name ? 0 : -1}
+                  aria-selected={tab === name}
+                  onClick={() => setTab(name)}
+                  onKeyDown={(event) => {
+                    const next = nextTabIndex(index, names.length, event.key);
+                    if (next === null) return;
+                    event.preventDefault();
+                    setTab(names[next]);
+                    const tabs =
+                      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                        '[role="tab"]',
+                      );
+                    tabs?.[next]?.focus();
+                  }}
                 >
-                  Load more messages
+                  {name}
                 </Button>
-              )}
-              {history.data.records.length === 0 ? (
-                <Empty
-                  variant="compact"
-                  label="Human messages were not published in this page."
-                />
-              ) : (
-                <ol aria-label="Shared messages">
-                  {history.data.records.map((record, index, records) => {
-                    const grouped =
-                      records[index - 1]?.actor.label === record.actor.label;
-                    return (
-                      <li
-                        key={record.sequence}
-                        className={
-                          grouped
-                            ? 'task-room-guest-message--grouped'
-                            : undefined
-                        }
-                      >
-                        {!grouped && <RoomAvatar name={record.actor.label} />}
-                        {!grouped && <strong>{record.actor.label}</strong>}
-                        <SharedMessageText text={record.body.text} />
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </div>
-          ) : history.data && tab === 'Chat' ? (
-            <p role="status">{historyState(history.data.kind)}</p>
-          ) : null}
+              ),
+            )}
+          </div>
+          {tab === 'Chat' && (
+            <SharedTaskHistoryList
+              records={historyProjection.records}
+              readable={
+                !scopeLost && tasks.isSuccess && !tasks.isFetching && !!selected
+              }
+              pending={history.isPending}
+              failed={history.isError}
+              outcome={historyProjection.outcome}
+              hasEarlier={history.hasNextPage}
+              loadingEarlier={history.isFetchingNextPage}
+              onLoadEarlier={() => void history.fetchNextPage()}
+              onRetry={() =>
+                void (history.isFetchNextPageError
+                  ? history.fetchNextPage()
+                  : history.refetch())
+              }
+            />
+          )}
+          {tab === 'Brief' && document.isPending && (
+            <SkeletonList count={2} label="Reading shared document" />
+          )}
+          {tab === 'Brief' && document.isError && (
+            <p role="alert">Shared document is unavailable.</p>
+          )}
           {document.data?.kind === 'snapshot' ? (
             <div
               className="account-entry__shared-document task-room-brief-rendered"
@@ -467,6 +458,16 @@ export function GuestSharedTaskView({
           ) : document.data && tab === 'Brief' ? (
             <p role="status">{documentState(document.data.kind)}</p>
           ) : null}
+          <GuestTaskReply
+            key={selected.shareId}
+            apiBase={apiBase}
+            principalId={principalId}
+            shared={selected}
+            onSent={() => {
+              setTab('Chat');
+              void history.refetch();
+            }}
+          />
         </section>
       )}
     </section>

@@ -18,11 +18,13 @@ import { readBoundedRequestBody } from '../security/bounded-request-body.js';
 import type { HumanController } from '../services/live-surface/control-lease.js';
 import {
   claimHumanControl,
+  closeHumanInputSource,
   dispatchHumanInput,
   keepHumanControlAlive,
   type LiveSurfaceDecision,
   type LiveSurfaceEntry,
   type LiveSurfaceRegistry,
+  openHumanInputSource,
   releaseHumanControl,
 } from '../services/live-surface/registry.js';
 
@@ -108,6 +110,12 @@ const AUTHORIZATION_CONTEXT_QUERY_KEY = 'projectSlug';
 const CODEC_QUERY_KEY = 'codec';
 /** `?agentActions=1` asks for agent action geometry in state records. */
 const AGENT_ACTIONS_QUERY_KEY = 'agentActions';
+/**
+ * `?fold=1` asks for a foldable's `fold` state and display-tagged frames.
+ * Without it the records are the ones an earlier client validates (an
+ * unknown state key or frame key makes it drop the stream and reconnect).
+ */
+const FOLD_QUERY_KEY = 'fold';
 
 const STREAM_QUERY_KEYS: readonly (keyof LiveSurfaceStreamParams)[] = [
   'maxFps',
@@ -122,12 +130,13 @@ const KNOWN_FRAMES_QUERY_KEYS: ReadonlySet<string> = new Set([
   AUTHORIZATION_CONTEXT_QUERY_KEY,
   CODEC_QUERY_KEY,
   AGENT_ACTIONS_QUERY_KEY,
+  FOLD_QUERY_KEY,
 ]);
 
 function failure(
   c: Context,
   code: LiveSurfaceRouteErrorCode,
-  status: 400 | 403 | 404 | 413 | 503,
+  status: 400 | 403 | 404 | 409 | 413 | 503,
   /** The query key a frames request was refused for (#4418). */
   field?: string,
 ) {
@@ -234,7 +243,8 @@ export function createLiveSurfaceRoutes(
         (!STREAM_QUERY_KEYS.includes(key as keyof LiveSurfaceStreamParams) &&
           key !== AUTHORIZATION_CONTEXT_QUERY_KEY &&
           key !== CODEC_QUERY_KEY &&
-          key !== AGENT_ACTIONS_QUERY_KEY) ||
+          key !== AGENT_ACTIONS_QUERY_KEY &&
+          key !== FOLD_QUERY_KEY) ||
         (c.req.queries(key)?.length ?? 0) > 1,
     );
     if (refusedKey !== undefined)
@@ -247,6 +257,9 @@ export function createLiveSurfaceRoutes(
     const agentActions = c.req.query(AGENT_ACTIONS_QUERY_KEY);
     if (agentActions !== undefined && agentActions !== '1')
       return failure(c, 'invalid-request', 400, AGENT_ACTIONS_QUERY_KEY);
+    const fold = c.req.query(FOLD_QUERY_KEY);
+    if (fold !== undefined && fold !== '1')
+      return failure(c, 'invalid-request', 400, FOLD_QUERY_KEY);
     const parsed = parseLiveSurfaceStreamParams({
       maxFps: c.req.query('maxFps'),
       quality: c.req.query('quality'),
@@ -266,6 +279,7 @@ export function createLiveSurfaceRoutes(
         ...(agentActions === '1'
           ? { agentActions: () => options.agentActionsEnabled?.() === true }
           : {}),
+        fold: fold === '1',
         codec:
           codec === 'h264' &&
           entry.hub.producer.capabilities.codecs.includes('h264')
@@ -378,6 +392,7 @@ export function createLiveSurfaceRoutes(
       human,
       batch.epoch,
       batch.events,
+      batch.sourceId,
     );
     return c.json(
       { success: result.ok, data: result },
@@ -405,6 +420,31 @@ export function createLiveSurfaceRoutes(
     if (!request) return failure(c, 'invalid-request', 400);
     if (!options.isRequestPrincipalCurrent(c.req.raw))
       return failure(c, 'access-denied', 403);
+    if (
+      request.action === 'open-input-source' ||
+      request.action === 'close-input-source'
+    ) {
+      const inputAccess = await authorize(c, found.value, ['input']);
+      if (!inputAccess.ok) return inputAccess.response;
+      if (!options.isRequestPrincipalCurrent(c.req.raw))
+        return failure(c, 'access-denied', 403);
+      if (request.action === 'open-input-source') {
+        const sourceId = openHumanInputSource(found.value, human);
+        return sourceId
+          ? c.json({ success: true, data: { sourceId } })
+          : failure(c, 'invalid-request', 409);
+      }
+      const closed = await closeHumanInputSource(
+        found.value,
+        human,
+        request.sourceId,
+      );
+      return closed === null
+        ? failure(c, 'access-denied', 403)
+        : closed
+          ? c.json({ success: true })
+          : failure(c, 'invalid-request', 503);
+    }
     const result: LiveSurfaceLeaseResult =
       request.action === 'claim'
         ? claimHumanControl(found.value, human)

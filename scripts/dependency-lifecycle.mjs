@@ -49,9 +49,32 @@ const allowlistPath = resolve(
   'config/dependency-lifecycle-allowlist.json',
 );
 const LIFECYCLE_HOOKS = ['preinstall', 'install', 'postinstall'];
+const MILLISECONDS_PER_DAY = 86_400_000;
+const EXPIRY_WARNING_DAYS = 14;
 
 function loadPolicy() {
   return JSON.parse(readFileSync(allowlistPath, 'utf8'));
+}
+
+function warnAboutExpiringApprovals(allowlist) {
+  const today = Math.floor(Date.now() / MILLISECONDS_PER_DAY);
+  for (const { path, purl, owner, expiresAt } of allowlist.entries) {
+    const expiryDay =
+      Date.parse(`${expiresAt}T00:00:00.000Z`) / MILLISECONDS_PER_DAY;
+    if (expiryDay < today || expiryDay - today > EXPIRY_WARNING_DAYS) continue;
+    const message = `${path} (${purl}, owner: ${owner}) is approved through ${expiresAt} UTC. Review this approval before it expires.`;
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      const escaped = message
+        .replaceAll('%', '%25')
+        .replaceAll('\r', '%0D')
+        .replaceAll('\n', '%0A');
+      console.warn(
+        `::warning title=Dependency lifecycle approval expiring::${escaped}`,
+      );
+    } else {
+      console.warn(`[dependency-lifecycle] WARN: ${message}`);
+    }
+  }
 }
 
 /**
@@ -97,6 +120,7 @@ export function check({
   // flip together; any mixed state either verifies a file staging never
   // wrote or skips verifying the file the loader actually uses.
   assertNodePtyPrebuildConsistency(allowlist, readNodePtyPrebuildManifest(cwd));
+  if (bootstrap) warnAboutExpiringApprovals(allowlist);
   return allowlist;
 }
 
@@ -300,12 +324,21 @@ export function pnpmCommand(
   cwd = root,
   invocation = pnpmInvocation({ cwd }),
 ) {
-  command(invocation.command, [...invocation.args, ...args], {
-    cwd,
-    timeout: inertInstallTimeout(),
-    env: { npm_config_ignore_scripts: 'true' },
-    ...(invocation.argv0 !== undefined ? { argv0: invocation.argv0 } : {}),
-  });
+  const timeout = inertInstallTimeout();
+  try {
+    command(invocation.command, [...invocation.args, ...args], {
+      cwd,
+      timeout,
+      env: { npm_config_ignore_scripts: 'true' },
+      ...(invocation.argv0 !== undefined ? { argv0: invocation.argv0 } : {}),
+    });
+  } catch (error) {
+    if (error?.code !== 'ETIMEDOUT') throw error;
+    throw new Error(
+      `Inert pnpm command exceeded its ${timeout} ms deadline. Set ${INERT_INSTALL_TIMEOUT_ENV} to override the budget on a slow host.`,
+      { cause: error },
+    );
+  }
 }
 
 /** Refresh resolution only; callers review dependency policy before installing. */
@@ -379,14 +412,25 @@ function confinedFile(packageRoot, relativePath) {
   );
 }
 
-function lifecycleEnvironment(packageRoot, hook) {
+function lifecycleEnvironment(packageRoot, hook, entry) {
   const nodeRoot = resolve(dirname(realpathSync(process.execPath)), '..');
   const useBundledHeaders =
     process.env.GITHUB_ACTIONS === 'true' &&
     !process.env.npm_config_nodedir &&
     existsSync(resolve(nodeRoot, 'include/node/node.h'));
+  // Upstream prebuilds must not override the approved Linux source-build mode.
+  const sourceBuild =
+    process.platform === 'linux' &&
+    entry.name === 'node-pty' &&
+    entry.artifact.proof === 'node-pty-smoke' &&
+    (
+      entry.artifact.platforms?.[`linux/${process.arch}`] ?? [
+        entry.artifact.path,
+      ]
+    ).includes('build/Release/pty.node');
   return {
     ...(useBundledHeaders ? { npm_config_nodedir: nodeRoot } : {}),
+    ...(sourceBuild ? { npm_config_build_from_source: 'true' } : {}),
     npm_config_ignore_scripts: 'true',
     npm_lifecycle_event: hook.name,
     npm_lifecycle_script: hook.command,
@@ -398,11 +442,11 @@ function lifecycleEnvironment(packageRoot, hook) {
   };
 }
 
-function runExactHook(packageRoot, hook) {
+function runExactHook(packageRoot, hook, entry) {
   const nodeScript = /^node ([A-Za-z0-9_./-]+\.m?js)$/.exec(hook.command);
   const prebuildFallback =
     /^node (scripts\/prebuild\.js) \|\| node-gyp rebuild$/.exec(hook.command);
-  const env = lifecycleEnvironment(packageRoot, hook);
+  const env = lifecycleEnvironment(packageRoot, hook, entry);
   if (nodeScript) {
     command(process.execPath, [confinedFile(packageRoot, nodeScript[1])], {
       cwd: packageRoot,
@@ -519,7 +563,7 @@ export function runApprovedHooks(allowlist, { cwd = root } = {}) {
     try {
       for (const hook of entry.hooks) {
         const started = performance.now();
-        runExactHook(packageRoot, hook);
+        runExactHook(packageRoot, hook, entry);
         console.log(
           `[dependency-lifecycle] executed ${entry.lock}:${entry.path}:${hook.name} in ${Math.round(performance.now() - started)}ms`,
         );

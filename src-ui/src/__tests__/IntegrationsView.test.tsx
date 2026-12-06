@@ -176,7 +176,7 @@ describe('IntegrationsView (#771)', () => {
 
     renderView();
 
-    expect(screen.getByText('tool servers unavailable')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('No tool servers yet')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -307,5 +307,27 @@ describe('IntegrationsView (#771)', () => {
     ).toBeTruthy();
     expect(screen.getByText('Not checked yet')).toBeTruthy();
     expect(screen.queryByText('Never probed')).toBeNull();
+  });
+
+  test('keeps the editor and Secret bindings in one scrolling stack', () => {
+    integrations = [
+      {
+        id: 'station-control',
+        kind: 'mcp',
+        displayName: 'Station Control',
+        description: '',
+        enabled: true,
+      },
+    ];
+
+    const { container } = renderView();
+
+    const stack = container.querySelector('.integration-editor-stack');
+    expect(stack?.querySelector('.split-pane')).toBeTruthy();
+    expect(
+      stack?.contains(
+        screen.getByRole('region', { name: 'Advanced: Secret bindings' }),
+      ),
+    ).toBe(true);
   });
 });

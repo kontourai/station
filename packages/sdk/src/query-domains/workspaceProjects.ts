@@ -3,7 +3,6 @@ import type { ProjectIconCandidate } from '@kontourai/station-contracts/project'
 import type {
   ProjectIdentityView,
   ProjectResolutionView,
-  ProjectResourceBindOutcome,
 } from '@kontourai/station-contracts/project-identity';
 import type {
   WorkspaceFileChanges,
@@ -26,6 +25,10 @@ import {
   StationRequestAuthorityError,
 } from '../client/http';
 import { getProjectIdentity } from '../client/project-identity';
+import {
+  captureConnectionReadTarget,
+  connectionQueryKey,
+} from '../connection-read-target';
 
 /** Re-exported at the domain boundary so placement surfaces share one classifier. */
 export {
@@ -35,15 +38,10 @@ export {
 } from '../client/project-identity';
 
 import {
-  applyProjectLayout,
-  bindProjectResource,
-  createProjectLayout,
-  createProject as createProjectRaw,
-  deleteProjectLayout,
-  deleteProject as deleteProjectRaw,
   getProject,
   getProjectChatDefaults,
   getProjectCheckoutFreshness,
+  getProjectDeletionPreview,
   getProjectLayout,
   getProjectResolution,
   isRepositoryBusyError,
@@ -56,12 +54,14 @@ import {
   previewProjectWorkspaceFile,
   readProjectWorkspaceFileChanges,
   reorderProjects as reorderProjectsRaw,
-  updateProject as updateProjectRaw,
 } from '../client/projects';
+import {
+  type CapturedProjectScope,
+  captureProjectScope,
+} from '../project-scope';
 import {
   type MutationOptions,
   type QueryConfig,
-  useApiMutation,
   useApiQuery,
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
@@ -175,38 +175,33 @@ function stableAuthoritySegment(
     : authorityKey;
 }
 
-/** Snapshot of a validated request scope; never retains caller-owned objects. */
-interface CapturedProjectScope {
-  apiBase: string;
-  authorityKey: string;
-}
-
-function captureProjectScope(
-  candidate: ApiRequestScope | undefined,
-): CapturedProjectScope | undefined {
-  return isApiRequestScope(candidate)
-    ? { apiBase: candidate.apiBase, authorityKey: candidate.authorityKey }
-    : undefined;
-}
-
 export function useProjectsQuery(config?: ProjectReadQueryConfig<any>) {
-  const requestScope = captureProjectScope(config?.requestScope);
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
+  const requestScope = captureProjectScope(
+    readTarget?.requestScope ?? config?.requestScope,
+  );
   const scoped = requestScope !== undefined;
   const unavailable = config?.requireRequestScope === true && !scoped;
-  const queryKey = unavailable
+  const legacyQueryKey = unavailable
     ? ['projects', 'list', 'unavailable']
     : scoped
       ? scopedProjectsListKey(requestScope, config?.durableAuthorityId)
       : ['projects'];
+  const queryKey = readTarget
+    ? connectionQueryKey('projects', readTarget, 'list')
+    : legacyQueryKey;
   return useApiQuery(
     queryKey,
     async (signal) => {
       if (unavailable) throw new StationRequestAuthorityError();
       if (scoped)
-        return listProjectViews(requestScope.apiBase, {
-          requestScope,
-          signal,
-        });
+        return listProjectViews(
+          readTarget?.targetApiBase ?? requestScope.apiBase,
+          {
+            requestScope,
+            signal,
+          },
+        );
       const apiBase = await _getApiBase();
       return listProjectViews(apiBase, { signal });
     },
@@ -232,10 +227,13 @@ export const PROJECT_RUN_LOCATIONS_QUERY_KEY_PREFIX = 'project-run-locations';
 export function useProjectRunLocationsQuery(
   config?: ProjectReadQueryConfig<any>,
 ) {
-  const requestScope = captureProjectScope(config?.requestScope);
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
+  const requestScope = captureProjectScope(
+    readTarget?.requestScope ?? config?.requestScope,
+  );
   const scoped = requestScope !== undefined;
   const unavailable = config?.requireRequestScope === true && !scoped;
-  const queryKey = unavailable
+  const legacyQueryKey = unavailable
     ? [PROJECT_RUN_LOCATIONS_QUERY_KEY_PREFIX, 'unavailable']
     : scoped
       ? [
@@ -247,15 +245,21 @@ export function useProjectRunLocationsQuery(
           ),
         ]
       : [PROJECT_RUN_LOCATIONS_QUERY_KEY_PREFIX];
+  const queryKey = readTarget
+    ? connectionQueryKey(PROJECT_RUN_LOCATIONS_QUERY_KEY_PREFIX, readTarget)
+    : legacyQueryKey;
   return useApiQuery(
     queryKey,
     async (signal) => {
       if (unavailable) throw new StationRequestAuthorityError();
       if (scoped)
-        return listProjectRunLocations(requestScope.apiBase, {
-          requestScope,
-          signal,
-        });
+        return listProjectRunLocations(
+          readTarget?.targetApiBase ?? requestScope.apiBase,
+          {
+            requestScope,
+            signal,
+          },
+        );
       const apiBase = await _getApiBase();
       return listProjectRunLocations(apiBase, { signal });
     },
@@ -293,10 +297,13 @@ export function useProjectChatDefaultsQuery(
   slug: string,
   config?: ProjectReadQueryConfig<any>,
 ) {
-  const requestScope = captureProjectScope(config?.requestScope);
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
+  const requestScope = captureProjectScope(
+    readTarget?.requestScope ?? config?.requestScope,
+  );
   const scoped = requestScope !== undefined;
   const unavailable = config?.requireRequestScope === true && !scoped;
-  const queryKey = unavailable
+  const legacyQueryKey = unavailable
     ? [PROJECT_CHAT_DEFAULTS_QUERY_KEY_PREFIX, 'unavailable', slug]
     : scoped
       ? [
@@ -307,15 +314,26 @@ export function useProjectChatDefaultsQuery(
           ),
         ]
       : [PROJECT_CHAT_DEFAULTS_QUERY_KEY_PREFIX, slug];
+  const queryKey = readTarget
+    ? connectionQueryKey(
+        PROJECT_CHAT_DEFAULTS_QUERY_KEY_PREFIX,
+        readTarget,
+        slug,
+      )
+    : legacyQueryKey;
   return useApiQuery(
     queryKey,
     async (signal) => {
       if (unavailable) throw new StationRequestAuthorityError();
       if (scoped)
-        return getProjectChatDefaults(requestScope.apiBase, slug, {
-          requestScope,
-          signal,
-        });
+        return getProjectChatDefaults(
+          readTarget?.targetApiBase ?? requestScope.apiBase,
+          slug,
+          {
+            requestScope,
+            signal,
+          },
+        );
       const apiBase = await _getApiBase();
       return getProjectChatDefaults(apiBase, slug, { signal });
     },
@@ -339,10 +357,13 @@ export function useProjectCheckoutFreshnessQuery(
   slug: string,
   config?: ProjectReadQueryConfig<any>,
 ) {
-  const requestScope = captureProjectScope(config?.requestScope);
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
+  const requestScope = captureProjectScope(
+    readTarget?.requestScope ?? config?.requestScope,
+  );
   const scoped = requestScope !== undefined;
   const unavailable = config?.requireRequestScope === true && !scoped;
-  const queryKey = unavailable
+  const legacyQueryKey = unavailable
     ? [PROJECT_CHECKOUT_FRESHNESS_QUERY_KEY_PREFIX, 'unavailable', slug]
     : scoped
       ? [
@@ -355,15 +376,22 @@ export function useProjectCheckoutFreshnessQuery(
           slug,
         ]
       : [PROJECT_CHECKOUT_FRESHNESS_QUERY_KEY_PREFIX, slug];
+  const queryKey = readTarget
+    ? connectionQueryKey('project-checkout-freshness', readTarget, slug)
+    : legacyQueryKey;
   return useApiQuery(
     queryKey,
     async (signal) => {
       if (unavailable) throw new StationRequestAuthorityError();
       if (scoped)
-        return getProjectCheckoutFreshness(requestScope.apiBase, slug, {
-          requestScope,
-          signal,
-        });
+        return getProjectCheckoutFreshness(
+          readTarget?.targetApiBase ?? requestScope.apiBase,
+          slug,
+          {
+            requestScope,
+            signal,
+          },
+        );
       const apiBase = await _getApiBase();
       return getProjectCheckoutFreshness(apiBase, slug, { signal });
     },
@@ -378,13 +406,14 @@ export function useProjectQuery(
   slug: string,
   config?: ProjectReadQueryConfig<any>,
 ) {
-  const candidate = config?.requestScope;
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
+  const candidate = readTarget?.requestScope ?? config?.requestScope;
   const requestScope = isApiRequestScope(candidate)
     ? { apiBase: candidate.apiBase, authorityKey: candidate.authorityKey }
     : undefined;
   const scoped = requestScope !== undefined;
   const unavailable = config?.requireRequestScope === true && !scoped;
-  const queryKey = unavailable
+  const legacyQueryKey = unavailable
     ? ['projects', slug, 'unavailable']
     : scoped
       ? [
@@ -398,15 +427,22 @@ export function useProjectQuery(
           ),
         ]
       : ['projects', slug];
+  const queryKey = readTarget
+    ? connectionQueryKey('projects', readTarget, 'detail', slug)
+    : legacyQueryKey;
   return useApiQuery(
     queryKey,
     async (signal) => {
       if (unavailable) throw new StationRequestAuthorityError();
       if (scoped)
-        return getProject(requestScope.apiBase, slug, {
-          requestScope,
-          signal,
-        });
+        return getProject(
+          readTarget?.targetApiBase ?? requestScope.apiBase,
+          slug,
+          {
+            requestScope,
+            signal,
+          },
+        );
       const apiBase = await _getApiBase();
       return getProject(apiBase, slug, { signal });
     },
@@ -705,63 +741,6 @@ const REPOSITORY_BUSY_RETRIES = 2;
 const REPOSITORY_BUSY_RETRY_DELAY_MS = 1000;
 
 /**
- * station#1502 slice 4 — §3.6's repair action.
- *
- * Invalidates the resolution query on success so the surface re-reads what the
- * Station can now say, rather than assuming the bind produced `bound`. A
- * REFUSAL rejects with the server's reason and invalidates nothing: nothing
- * was recorded, so nothing changed.
- *
- * The success value is a {@link ProjectResourceBindOutcome}, not a view: the
- * write and the re-read are two facts, and a failed re-read leaves a RECORDED
- * binding whose gap the surface must name rather than report as a failed bind.
- * The invalidation runs either way — it is what recovers from the gap.
- *
- * station#1503 slice 5: the variable is `{ path, resourceId? }`, because a
- * multi-repo project has one repair form PER RESOURCE and each must write the
- * record it is captioned with. `resourceId` is optional so a single-repo
- * project's form is unchanged, and the server refuses an unknown id rather
- * than falling back to the primary.
- */
-export interface BindProjectResourceVariables {
-  path: string;
-  resourceId?: string;
-}
-
-export function useBindProjectResourceMutation(
-  projectSlug: string,
-  options?: MutationOptions<
-    ProjectResourceBindOutcome,
-    BindProjectResourceVariables
-  >,
-  requestScope?: ApiRequestScope,
-) {
-  const scope = captureProjectScope(requestScope);
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (variables: BindProjectResourceVariables) => {
-      if (requestScope !== undefined && !scope)
-        throw new StationRequestAuthorityError();
-      const apiBase = scope?.apiBase ?? (await _getApiBase());
-      return bindProjectResource(
-        apiBase,
-        projectSlug,
-        variables,
-        scope ? { requestScope: scope } : undefined,
-      );
-    },
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ['projects', projectSlug, 'resolution'],
-      });
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) =>
-      options?.onError?.(error as Error, variables),
-  });
-}
-
-/**
  * 4-HOME-009. A named layout that answers 4xx has been answered: asking again
  * cannot change it, and the host's default `retry: 1` kept `LayoutView` on its
  * loading screen for 6-12 seconds over a 404 the server returned immediately
@@ -858,149 +837,6 @@ export function useAvailableProjectLayoutsQuery(
   }, [enabled, query.data?.length, query.error, query.isSuccess, queryClient]);
 
   return query;
-}
-
-export function useApplyProjectLayoutMutation(
-  projectSlug: string,
-  options?: MutationOptions<any, string>,
-) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (layoutId: string) => {
-      const apiBase = await _getApiBase();
-      return applyProjectLayout(apiBase, projectSlug, layoutId);
-    },
-    onSuccess: (data, layoutId) => {
-      queryClient.invalidateQueries({
-        queryKey: ['projects', projectSlug, 'layouts'],
-      });
-      options?.onSuccess?.(data, layoutId);
-    },
-    onError: (error, layoutId) => options?.onError?.(error as Error, layoutId),
-  });
-}
-
-export function useDeleteProjectLayoutMutation(
-  projectSlug: string,
-  options?: MutationOptions<void, string>,
-) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (layoutSlug: string) => {
-      const apiBase = await _getApiBase();
-      await deleteProjectLayout(apiBase, projectSlug, layoutSlug);
-    },
-    onSuccess: (_, layoutSlug) => {
-      queryClient.invalidateQueries({
-        queryKey: ['projects', projectSlug, 'layouts'],
-      });
-      options?.onSuccess?.(undefined, layoutSlug);
-    },
-    onError: (error, layoutSlug) => {
-      options?.onError?.(error as Error, layoutSlug);
-    },
-  });
-}
-
-export function useCreateProjectMutation(requestScope?: ApiRequestScope) {
-  const scope = captureProjectScope(requestScope);
-  return useApiMutation(
-    async (data: {
-      name: string;
-      slug: string;
-      description?: string;
-      icon?: string;
-      workingDirectory?: string;
-      /** Retained acquisition reverified by Station before Project creation. */
-      repositoryAcquisitionId?: string;
-      /** Operator-only durable creation identity; reuse after uncertain responses. */
-      creationRequestId?: string;
-      starterLayoutId?: string | null;
-      /** Per-Project override of the Station's workspace isolation. */
-      defaultWorkspaceIsolation?: 'shared' | 'worktree';
-    }) => {
-      const apiBase = scope?.apiBase ?? (await _getApiBase());
-      return createProjectRaw(
-        apiBase,
-        data,
-        scope ? { requestScope: scope } : undefined,
-      );
-    },
-    { invalidateKeys: [['projects']] },
-  );
-}
-
-export function useCreateProjectLayoutMutation(
-  options?: MutationOptions<
-    any,
-    {
-      projectSlug: string;
-      name: string;
-      slug: string;
-      type: string;
-      icon?: string;
-      description?: string;
-      config?: Record<string, unknown>;
-    }
-  >,
-) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      projectSlug,
-      ...data
-    }: {
-      projectSlug: string;
-      name: string;
-      slug: string;
-      type: string;
-      icon?: string;
-      description?: string;
-      config?: Record<string, unknown>;
-    }) => {
-      const apiBase = await _getApiBase();
-      return createProjectLayout(apiBase, projectSlug, data);
-    },
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ['projects', variables.projectSlug, 'layouts'],
-      });
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) => {
-      options?.onError?.(error as Error, variables);
-    },
-  });
-}
-
-export function useUpdateProjectMutation(
-  options?: MutationOptions<any, { slug: string; [key: string]: any }>,
-) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      slug,
-      ...data
-    }: {
-      slug: string;
-      [key: string]: any;
-    }) => {
-      const apiBase = await _getApiBase();
-      return updateProjectRaw(apiBase, slug, data);
-    },
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
-      queryClient.invalidateQueries({ queryKey: ['projects', variables.slug] });
-      // The selections it returns are the Project's own fields.
-      queryClient.invalidateQueries({
-        queryKey: [PROJECT_CHAT_DEFAULTS_QUERY_KEY_PREFIX],
-      });
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) => {
-      options?.onError?.(error as Error, variables);
-    },
-  });
 }
 
 /**
@@ -1315,39 +1151,19 @@ export function useReorderProjectsMutation<
   };
 }
 
-export function useDeleteProjectMutation(
-  options?: MutationOptions<any, string>,
+/** #5069: the counts Delete's confirmation states. */
+export function useProjectDeletionPreviewQuery(
+  slug: string,
+  config?: QueryConfig<
+    import('@kontourai/station-contracts/project-lifecycle').ProjectDeletionPreview
+  >,
 ) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (slug: string) => {
+  return useApiQuery(
+    ['projects', slug, 'deletion-preview'],
+    async () => {
       const apiBase = await _getApiBase();
-      return deleteProjectRaw(apiBase, slug);
+      return getProjectDeletionPreview(apiBase, slug);
     },
-    onSuccess: (data, slug) => {
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
-      queryClient.removeQueries({ queryKey: ['projects', slug] });
-      options?.onSuccess?.(data, slug);
-    },
-    onError: (error, slug) => {
-      options?.onError?.(error as Error, slug);
-    },
-  });
-}
-
-export function useCreateLayoutMutation(projectSlug: string) {
-  return useApiMutation(
-    async (data: {
-      name: string;
-      slug: string;
-      type: string;
-      icon?: string;
-      description?: string;
-      config?: Record<string, unknown>;
-    }) => {
-      const apiBase = await _getApiBase();
-      return createProjectLayout(apiBase, projectSlug, data);
-    },
-    { invalidateKeys: [['projects', projectSlug, 'layouts']] },
+    { ...config, enabled: !!slug && (config?.enabled ?? true) },
   );
 }

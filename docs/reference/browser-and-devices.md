@@ -40,7 +40,10 @@ tabs, back/forward/reload, the address bar and the driver chip; viewport
 presets, the session list and Browser settings are in **⋯**. Shared local
 servers and the Agent JavaScript permission are in **Settings → Advanced →
 Browser & devices**. A phone viewport preset
-emulates a browser viewport; it is not an iOS/Android device or app test. Use
+emulates a browser viewport; it is not an iOS/Android device or app test.
+The viewport, page zoom and appearance belong to the session, so a change
+reaches every viewer and agent; each pane only scales the shared frame to fit
+itself ([decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)). Use
 the [Device pane](../guides/mobile-device-workspace.md) for simulators and emulators.
 
 If no supported browser is available, the operator can approve the displayed
@@ -58,6 +61,47 @@ may work while nobody watches. Close the server session explicitly when the
 page should stop running. If its browser exits, or Station restarts, retained
 sessions become `needs-reopen`; they are not silently declared live. Reopening
 uses a new browser generation and invalidates the old live-surface reference.
+
+### Viewing a live surface: zoom, full screen and the chat floater
+
+Every live surface (a Browser session or a device) uses one viewer,
+[`LiveSurfaceCanvas`](../../src-ui/src/live-surface/LiveSurfaceCanvas.tsx),
+in the Browser pane, the Device pane and the chat floater.
+
+- **Zoom** changes this view only; the page or device never receives it.
+  (The Browser pane's **⋯ › Zoom** is different: it zooms the page itself.)
+  Pinch with two fingers, or pinch a trackpad (Ctrl+wheel, or Safari's gesture
+  events). Move two fingers to pan. A double tap while zoomed returns to fit.
+  While you only watch, a double tap zooms in 2× at the tap and a mouse drag
+  pans. The percentage badge resets to fit. Taps map to the page pixel shown
+  under the finger at any zoom.
+- **Presses on touch** go out when the finger lifts, moves 8 px, or stays down
+  for 150 ms. A second finger before then cancels the press, so a pinch never
+  clicks the page.
+- **Full screen** (the pane's corner button, or the floater's controls) lays
+  the same viewer over the whole screen, inside the safe area. It uses the
+  Fullscreen API where the platform grants it and a full-viewport layer where
+  it does not. The stream is not restarted. Touch input drives the surface
+  directly. The controls show on entry, hide after 4 s, and come back from the
+  ⋯ handle, a tap while you only watch, or mouse movement. They offer Exit,
+  Take or Release control, the keyboard while you drive, and the surface's own
+  actions: Back, Forward and Reload for a browser, and Home, Back and Recents
+  (Android) or Rotate (iOS) for a device. Below 480 pixels wide they are one
+  row (who is in control, Take or Release, the address or stand picker, More
+  controls and Exit), and the rest are behind More controls. Going full
+  screen or back renews a hold you have; it never takes control. Escape, Exit or the platform
+  leaving full screen returns to where you were; while full screen is on,
+  Escape only leaves it (it does not also go up a level in the app). Zoomed in
+  full screen, the zoom level sits in the bottom corner, clear of the controls.
+- **The chat floater** moves when you drag the picture with one finger or the
+  mouse. While you drive, the picture takes the press and the Move handle
+  moves the floater. A tap, the corner dot, or a mouse hover shows the
+  controls; they hide after 4 s. **Minimize**, or dragging the floater's
+  centre past a side, tucks it into a tab on that side and closes its live
+  view. The tab brings it back. Position, width and the tuck are kept for this
+  device. On a touch screen, Full screen replaces **Open in right panel**. A
+  narrow chat's notice and a page dialog's **Open in pane** still open the
+  panel.
 
 ### Profiles and network reach
 
@@ -116,9 +160,10 @@ create authority.
 Claude Agents receive `station-browser` in-process unless the Agent switches it
 off. With the **Codex browser and device tools** Feature Preview enabled, a
 Codex Agent can receive the same registrations through its Session's dynamic
-tool stream. On resume, Station accepts persisted tool names only when they are
-also in the current authorized catalog; tools added since the thread started
-need a new thread. ACP header-token calls remain `caller-not-bound`. See the
+tool stream; a new Session whose Agent has Station Control also gets that whole
+catalog there, at `bound`, and no header token. On resume, Station accepts
+persisted tool names only when they are also in the current authorized catalog;
+tools added since the thread started need a new thread. ACP header-token calls remain `caller-not-bound`. See the
 [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 for the protocol and evidence limits.
 
@@ -219,6 +264,37 @@ driven the session), which releases the lease explicitly and is recorded as
 person's hold to lapse. Closing the pane does not release the lease; it
 can lapse. A timeout or interrupted operation does not establish that an
 already-sent browser effect was undone.
+
+Human live-view input uses a registered source for the lifetime of that viewer's
+target and transport. `POST /api/live-surfaces/:surfaceId/lease` accepts
+`{action: 'open-input-source'}` and returns `{success: true, data: {sourceId}}`.
+Opening requires the authenticated person's current input and control access;
+it does not claim the control lease. Input batches may carry that `sourceId`
+alongside `epoch` and `events`. The host checks the source's person and device
+before claiming control and again at queued dispatch. Legacy batches without a
+source remain accepted; current viewers fail closed if registration is
+unavailable rather than sending input without teardown protection.
+
+On target/transport change or unmount, the viewer sends
+`{action: 'close-input-source', sourceId}` to the same lease route. The host seals
+the source before waiting for prior input to settle, then cancels only its held
+keys and buttons. Late input from the sealed source is refused; a newer viewer's
+press on the same key is preserved. A button changing pointer type first cancels
+the displaced gesture, so a mouse press cannot hide a still-held touch. Closing
+is not a control-lease release.
+The response waits at most ten seconds for cancellation; a failure or timeout
+does not establish physical release. Failed cleanup retains the held state and
+blocks further input as `surface-wedged` until an authorized whole-surface
+neutral cleanup succeeds. An unrelated empty source close does not clear that
+fence. Registration is bounded to 128 sources per live-surface entry; opening
+also retires idle sources older than five minutes only when they hold no input.
+If input is refused because its source is no longer valid, the viewer discards
+that input and its queued follow-ups. A new person-initiated action registers a
+fresh source; the refused action is never replayed automatically. Replacing the
+viewer's transport also reconnects its frame stream under the new transport.
+Failed registration is discarded too: another user action may register again
+after a refusal or transport failure, without replaying the earlier input.
+The existing producer, authority and control contracts still apply.
 
 **Let agents run JavaScript in this Project's pages** (**Settings → Advanced →
 Browser & devices**) is off by
@@ -415,7 +491,10 @@ reference. Its original request continues without replaying a GET in the
 opener. The pane discovers admitted popups and selects their tabs. Selecting a
 tab does not change an Agent tool's explicit session target. Empty popups that
 never provide a URL, disallowed URLs and popups beyond the profile's twelve
-live/opening-session bound are closed. Browser policy still denies unsupported
+live/opening-session bound are closed. The popup's own document request is
+held until the popup is admitted or refused: a refused popup's request is
+failed, so its document never loads. Before admission, its opener can still write and run script in the popup's initial blank document; that script runs with the opener's own origin and egress, so it gains nothing, and admission gates the popup's own document request. A popup not adopted within 15 seconds is closed and
+its slot released. Browser policy still denies unsupported
 navigation and Station's own listeners; popup adoption does not grant network
 or Agent authority.
 
@@ -440,7 +519,16 @@ check below found no control under 44px.
 On narrow screens, editing the address hides its navigation buttons until
 editing ends, leaving room for the URL. Back and forward occupy space on a fine
 pointer only while the toolbar is hovered or focused. Touch takeover hints say
-**Tap**. The console scrolls within its share of the pane; it does not force the
+**Tap**. Why input did not take effect is a slim banner over the top of the page
+(one line, or two on a narrow phone; never cut off).
+**Retry** is offered only for input the host refused before dispatching any of
+it (`surface-busy`). It is sent once, at the control epoch it was meant for,
+and only while this viewer may still send input. A change of control drops it,
+and so does new input after the kept gesture ends. A kept tap's release joins
+it instead of going out alone. Any other failure (a dispatch error or timeout,
+or a lost response) may already have applied, so the line says the input "may
+not have reached the page" and nothing is sent again. A second finger's lift,
+or a lift after control changed hands, is not a failure. The console scrolls within its share of the pane; it does not force the
 live page beneath the dock. On the standalone Browser route, the page frame
 passes its available height through to both views. The actions menu fits between
 the current toolbar/banner stack and the dock, with its own scroll when needed.
@@ -493,7 +581,10 @@ acquisition/host/producer seams only.
 The tab/navigation and popup-admission changes have service/route and mounted
 UI fixture coverage. This Linux host had no installed Chromium, so its real-host
 suite skipped; these changes have no new real-browser, mobile or native-shell
-receipt. Named/incognito profile management, file transfer, native authentication
+receipt. Later, on macOS, a real Chrome 157 and 158 showed popup adoption never
+finishing: the host waited on `Page.enable` for the popup, which Chromium does
+not answer while the popup's own document request is held. Admission now comes
+before that setup, and the real-host suite has a popup-admission case. Named/incognito profile management, file transfer, native authentication
 handoff, annotations/recordings, document preview and connection admission remain
 separate acceptance work under #90. The epic must remain open until its remaining
 behavior and platform receipts exist.
@@ -526,14 +617,21 @@ chosen simulator runtime for iOS, or Android SDK/emulator tooling and an image
 for Android. This inventory is for simulators/emulators; do not infer physical
 phone support from it.
 
-Device tools additionally need a user-installed Node.js 24 or later with npm
-on the device host. Station resolves the first executable `node` from the user's
-PATH, follows version-manager shims to that installation, and runs its own npm
-CLI and the device hub with that absolute Node path. A later PATH entry cannot
-supply npm for a different installation. The user's PATH is preserved exactly.
-The desktop's private Node still runs Station's bundled services.
+Device tools need Node.js 24 or later with npm on the device host. Station
+first tries the first executable `node` on Station's PATH, following
+version-manager shims to that installation, and uses only the npm inside that
+installation; a later PATH entry cannot supply it. When that Node is missing,
+too old or has no npm, Station uses the Node.js it is running on. A prebuilt
+archive's `runtime/` carries the pinned distribution's own npm
+([archive staging](../../scripts/lib/portable-server-archive.mjs)), so an
+archive install needs no other Node.js or npm, as a service or a foreground
+`station start`. npm and the device hub run with the same absolute Node path.
+The user's PATH is preserved exactly. The desktop's private Node still runs
+Station's bundled services and is never used for device tools.
 
-If Node/npm is missing or Node is too old, setup explains the prerequisite.
+If neither offers a usable Node with npm (an archive built before its runtime
+carried npm, or the desktop app without a Node on PATH), setup asks to update
+Station first, then to install Node.js with npm.
 An installed helper stays blocked until **Check again** succeeds; it does not
 enter a crash/restart loop. Restart Station after changing its inherited PATH.
 An independently configured helper keeps its own prerequisites and lifecycle.
@@ -588,6 +686,13 @@ metered or data-saving connection it asks for at most 5 frames per second at
 quality 50 and 960 pixels on each side. See the
 [stream budget](../../src-ui/src/live-surface/liveSurfaceStreamBudget.ts).
 
+Zoom, full screen and the floater work for a device as they do for a browser;
+see [viewing a live surface](#viewing-a-live-surface-zoom-full-screen-and-the-chat-floater).
+In full screen a device screen is fitted at its own aspect and orientation,
+or, for a foldable with **Rotate picture to fit** on, turned a quarter to fill
+a portrait screen. A browser fitted to its pane fits again on entering and
+leaving full screen.
+
 Devices belong to the operator. An active admin/owner of a Project may view or
 drive only devices shared with that Project, on the named host. Android shares
 resolve to AVD identity rather than treating a reusable emulator serial as a
@@ -601,8 +706,9 @@ The [producer](../../src-server/services/devices/device-live-surface-producer.ts
 separates video and input liveness. iOS video uses MJPEG. Android video goes
 to a browser that can decode it (a Station on loopback, a secure context with
 WebCodecs, and the stream's profile) as H.264, decoded on the viewer's
-machine; a viewer that cannot keep up is switched to images. The pane shows
-"H.264, decoded in this browser". Other viewers get server-side H.264
+machine; a viewer that cannot keep up is switched to images. The viewer does
+not show the codec; its root element carries it as `data-codec` for
+diagnostics. Other viewers get server-side H.264
 decoding when a decoder is available; otherwise a PNG screenshot-poll
 fallback, reported as such. The server decoder runs only while such a viewer
 is open. The decoder uses host ffmpeg even without ffprobe,
@@ -616,7 +722,10 @@ socket accepted bytes, not that the device applied the gesture.
 
 Human input follows the shared control lease and stale-epoch/fence checks.
 The station-control `device_*` tools admit a bound, verified agent Session with
-its recorded owner and Project. The operator may use local devices; active
+its recorded owner and Project, except a Session whose network Station
+restricts ([`confinedNetwork`](config.md#optional-fields)): it is not given
+the tools, and the device-agent route refuses it (`device-network-restricted`,
+#4769). The operator may use local devices; active
 Project admins/owners remain limited to devices shared with that Project. Every
 call rechecks this authority and requires the operator to enable agent device
 access in **Settings → Advanced → Browser & devices**. Disabling that opt-in also revokes existing surface grants. The in-process device grant targets one host/device

@@ -153,7 +153,13 @@ export function createMemoryBriefProvider(
         [root],
         new Response(null, { status: 200 }),
       );
-      if (!guarded.ok) return null;
+      if (
+        !guarded.ok ||
+        !deps.enabled() ||
+        request.signal.aborted ||
+        !deps.isRequestCurrent(request)
+      )
+        return null;
       if (!brief.text) {
         if (key) finish(key, owner);
         if (onAbort) request.signal.removeEventListener('abort', onAbort);

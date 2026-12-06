@@ -245,7 +245,7 @@ export function startingPoint(
 ): Locator {
   const label = {
     model: /^Use a model connection/,
-    cli: /^Use an AI app/,
+    cli: /^Use a connected engine/,
     copy: /^Copy an existing agent/,
   }[which];
   return page.getByRole('button', { name: label });
@@ -253,7 +253,7 @@ export function startingPoint(
 
 /** The one primary action in the editor's DetailHeader while creating. */
 export function createButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Create Agent' });
+  return page.getByRole('button', { name: 'Create agent' });
 }
 
 /**
@@ -264,10 +264,10 @@ export function createButton(page: Page): Locator {
 /** Open the desktop region or mobile dock without matching the inbox toggle. */
 export async function ensureChatDockOpen(page: Page): Promise<void> {
   const expand = page.getByRole('button', {
-    name: /^(?:Expand chat(?: dock)?|Show Chat)$/,
+    name: /^(?:Expand chat(?: dock)?|Full screen chat|Show Chat)$/,
   });
   const collapse = page.getByRole('button', {
-    name: /^(?:Collapse chat(?: dock)?|Hide Chat)$/,
+    name: /^(?:Collapse chat(?: dock)?|Hide Chat|Restore chat size)$/,
   });
   // One button whose name flips with the dock's state. The product can open
   // the dock itself (a chat start) after `expand` resolves and before the

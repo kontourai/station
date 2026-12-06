@@ -51,6 +51,9 @@ and backs off for 15 minutes (a restart tries again).
   `done`/`canceled` within 14 days. A Task record keeps no end time, so an
   ended Task's `updatedAt` stands for it; an edit after the end can extend
   following, never shorten it. Polling never changes a Task's status.
+  Whether a person may resume a `done` Task after a follow-up is an open
+  decision ([proposal](ended-task-resume.md),
+  [record](../decisions/ended-task-resume.md)).
 - **Followed items.** The primary work item and each github.com pull request
   a person kept on the Task (the keep rule close-out uses) in the same
   repository as the primary item, at most ten. A pull request a Session only
@@ -199,7 +202,7 @@ what is risky.
 - An open question on a Task that is not done or canceled puts the Task in
   **Needs you**. The Tasks list carries `openQuestionCount`, and the existing
   Task fold on Home and in the inbox reads it: the Task's word becomes
-  "Task · Needs answer" in the Needs you lane until the question is answered.
+  "Task · Needs input" in the Needs you lane until the question is answered.
 
 Agents cannot change a Task's status, and memory writes never touch it or the
 Task document. Status changes remain person-only, and close-on-merge is

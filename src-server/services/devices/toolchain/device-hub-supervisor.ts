@@ -34,6 +34,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Readable } from 'node:stream';
 import type { DeviceHubProcessState } from '@kontourai/station-contracts/device-toolchain';
+import { errorMessage } from '../../../utils/error-message.js';
+import { sleep } from '../../../utils/sleep.js';
 import { spawnOwnedChild } from '../../infra/process-utils.js';
 import {
   createDeviceHubConnection,
@@ -53,6 +55,7 @@ import {
 } from './device-hub-helpers.js';
 import {
   type DeviceToolRuntime,
+  type DeviceToolRuntimeOptions,
   DeviceToolRuntimeUnavailableError,
   resolveDeviceToolRuntime,
 } from './device-tool-runtime.js';
@@ -219,6 +222,8 @@ export interface DeviceHubSupervisorOptions {
   clearTimer?: (handle: unknown) => void;
   readyTimeoutMs?: number;
   env?: NodeJS.ProcessEnv;
+  /** As for the installer, so the hub runs on the Node that installed it. */
+  bundledNodePath?: DeviceToolRuntimeOptions['bundledNodePath'];
 }
 
 async function defaultProbeReady(
@@ -238,7 +243,7 @@ async function defaultProbeReady(
     } catch {
       // Not listening yet.
     }
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await sleep(200);
   }
   return false;
 }
@@ -259,8 +264,12 @@ interface Running {
 }
 
 export class DeviceHubSupervisor {
+  // `bundledNodePath` is consumed by the default `resolveRuntime` only.
   readonly #options: Required<
-    Omit<DeviceHubSupervisorOptions, 'resolveLaunch' | 'env'>
+    Omit<
+      DeviceHubSupervisorOptions,
+      'resolveLaunch' | 'env' | 'bundledNodePath'
+    >
   > &
     Pick<DeviceHubSupervisorOptions, 'resolveLaunch' | 'env'>;
   #state: DeviceHubProcessState = { state: 'stopped' };
@@ -281,7 +290,10 @@ export class DeviceHubSupervisor {
       spawn: options.spawn ?? spawnOwnedHubChild,
       resolveRuntime:
         options.resolveRuntime ??
-        (() => resolveDeviceToolRuntime(options.env ?? process.env)),
+        (() =>
+          resolveDeviceToolRuntime(options.env ?? process.env, {
+            bundledNodePath: options.bundledNodePath,
+          })),
       probeReady: options.probeReady ?? defaultProbeReady,
       now: options.now ?? Date.now,
       setTimer: options.setTimer ?? ((fn, ms) => setTimeout(fn, ms)),
@@ -414,9 +426,7 @@ export class DeviceHubSupervisor {
         ) {
           this.#state = { state: 'blocked', detail: error.message };
         } else if (generation === this.#generation)
-          this.#scheduleRestart(
-            error instanceof Error ? error.message : String(error),
-          );
+          this.#scheduleRestart(errorMessage(error));
       },
     );
     return attempt;

@@ -19,17 +19,19 @@ Limits, refusal codes, network rules and evidence live in the
 
 ## Open a page
 
-1. Open a **Browser** pane for the Project. An empty pane says **Enter a URL
-   or pick a local server**.
+1. Open a **Browser** pane for the Project.
 2. Type a URL, or plain words to search with DuckDuckGo, or pick a local
-   server. The operator shares local servers with a Project in **Settings →
-   Advanced → Browser & devices**.
+   server. Press Enter or the arrow button to open it. The operator shares
+   local servers with a Project in **Settings → Advanced → Browser & devices**;
+   until then the pane says where to share them. A page opened from a narrow
+   pane, such as a phone, opens at that pane's size; otherwise it opens at
+   1280 × 800.
 3. Use back, forward and reload beside the address bar. **New tab** opens
    another session; closing a tab closes its session, and **Reopen tab**
    starts a new session at the last address.
 
 Links that open a new window appear as new tabs. A phone-sized viewport
-(**⋯ → View → Viewport**) only resizes the page. To test a real app on a
+(**⋯ → View for everyone watching → Viewport**) only resizes the page. To test a real app on a
 simulator, use the [Device pane](mobile-device-workspace.md).
 
 ## Agent authority and human input
@@ -47,11 +49,62 @@ The chip beside the address bar shows who is driving: **Agent** or **You**.
 - Agents cannot run JavaScript in your pages until someone allows it with
   **Let agents run JavaScript in this Project's pages** in **Settings →
   Advanced → Browser & devices**. Only allow it for pages you trust.
+  Even then, Station refuses an agent's JavaScript on a blank tab (a new
+  tab, or one you or an agent sent to `about:blank`), so the agent opens a
+  page first. On Chrome 158, a script there that adds a sandboxed frame makes
+  the browser quit, closing every tab in the pane. The refusal applies on
+  every Chrome version, so an agent cannot write its own HTML into a blank
+  tab to show it to you; it shows generated HTML with `html_preview` or
+  `html_render` instead, where those tools are available.
 
 Codex Agents get the same tools when the **Codex browser and device tools**
 Feature Preview is on. See
 [Agent tools and approvals](../reference/browser-and-devices.md#agent-authority-and-human-input)
 for the full rules.
+
+## Browser activity in a conversation
+
+On a phone-sized conversation, **Open browser** opens the latest live tab
+bound to that conversation. **Close browser** returns to chat and leaves
+the tab running. **Open in Browser pane** selects that same live tab in the
+Project's Browser pane. In the pane's **Sessions** list, toggle **From this
+chat** to find tabs associated with the active chat or the selected tab's
+conversation.
+
+Enable **Inline browser activity** in **Settings → Advanced → Feature
+previews** to try a browser view beside its tool calls. It is off by default.
+The card uses the existing browser session, profile and control checks. It
+does not open a second browser or grant an agent more access.
+
+Browser actions for the same session share one card throughout the agent's
+turn, including pauses for commentary or other tools. The live page and its
+action strip stay together; the current action is highlighted. Tool results,
+failures and pending approvals keep their normal controls in reading order.
+The inline view follows an exact session named by those calls, and only when
+the session belongs to the conversation and your Project profile. Missing
+identity or unavailable access leaves the calls visible without choosing a
+different browser. Conversation adapters without matching Station authority
+do not offer the view.
+
+Use **Float** to keep watching while scrolling, **Bring back** to return to
+the card, or **Open in pane** for the Browser workspace. These placements
+show the same page and login. A visible pane takes precedence over the
+inline view. Hiding a viewer ends its frame subscription, not its browser
+session.
+
+A card's **Take control**, **Release control** and **Full screen** actions use
+the shared live-view controls. When a viewer disappears, it releases its own
+held keys and buttons without ending the browser session or releasing another
+viewer's newer input. If neutral cleanup fails, further input is refused until
+cleanup succeeds; changing placement is not evidence that the page is ready.
+
+A finished activity folds to a compact summary of its actions. Opening the
+current session is separate from inspecting those results; it does not present
+the current page as a historical screenshot. Recording is a separate, explicit action
+with the existing [Browser recording](#record-a-task-walkthrough) controls
+and limits. This preview does not automatically retain a per-turn screen
+replay. See the [implementation plan](../plans/browser-activity-inline.md)
+for the shared owners and promotion evidence.
 
 ## The ⋯ menu
 
@@ -61,7 +114,7 @@ Everything except tabs, navigation, the address bar and the driver chip is in
 | Group | Items |
 | --- | --- |
 | Capture | **Screenshot** (Mod+Shift+S), **Annotate**, **Record** |
-| View | **Zoom**, **Appearance**, **Viewport**, **Rotate viewport** |
+| View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Match this pane** or a preset), **Rotate viewport** |
 | Inspect | **Console**, **Network** |
 | Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…** |
 | (last, on its own) | **Close session** |
@@ -70,6 +123,16 @@ Some items need a Feature Preview in **Settings → Advanced → Feature
 previews**: **Annotate**, **Record** and **Network** need **Browser
 artifacts**; **Zoom**, **Appearance** and **Float over chat** need **Browser
 experience**. See [Browser shortcuts](keyboard-shortcuts.md#browser-shortcuts).
+On a touch screen the menu shows no keyboard shortcuts.
+
+Every **View** item changes the one shared page that every viewer and agent
+sees, and a pane says when someone else changed the page size. Your own pane
+always fits the page to itself and a pinch zooms only your view; see
+[the viewport decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md).
+
+The live page also has a corner **Full screen** button, and a pinch zooms your
+view without zooming the page. See
+[viewing a live surface](../reference/browser-and-devices.md#viewing-a-live-surface-zoom-full-screen-and-the-chat-floater).
 
 - **Screenshot** saves or copies a PNG of the visible page, or attaches it to
   the active chat.
@@ -120,3 +183,46 @@ Hiding or closing the pane does not stop the page; an Agent may keep working.
 Choose **⋯ → Close session** to stop it. If the browser or Station
 restarts, the session shows **needs reopen**; reopening starts a fresh browser
 for it.
+
+A session can also be closed elsewhere, for example by an Agent closing the page
+it opened. The pane then keeps its tab, dimmed with its address bar, and says
+**This session was closed**. **Reopen** opens a new session at the last
+address; **Open a new session** starts from a blank page.
+
+## Troubleshooting
+
+A browser that exits at launch, or starts but does not answer within 30
+seconds, is reported as "The browser could not start, or stopped
+unexpectedly." Station's log has the reason (`browser: Chromium could not
+start`). The sandbox case below has its own message and a **How to fix** link.
+
+### No usable sandbox on Linux
+
+The pane says the Station's Linux host blocks the browser sandbox. Chromium
+needs unprivileged user namespaces for its sandbox, and Ubuntu 23.10 and later
+refuse them through AppArmor (`kernel.apparmor_restrict_unprivileged_userns =
+1`). Chromium then exits at launch with `FATAL ... No usable sandbox!`, and
+Station's log records it as `browser: Chromium could not start`. Station does
+not run Chromium without its sandbox.
+
+Fix it on the Station machine, not the device you view from. Allow user
+namespaces for the browser Station downloads with an AppArmor profile at
+`/etc/apparmor.d/station-chromium`:
+
+```text
+abi <abi/5.0>,
+include <tunables/global>
+
+profile station-chromium @{HOME}/.station/{,instances/*/}browser/chromium/*/chrome-linux64/chrome flags=(unconfined) {
+  userns,
+  @{exec_path} mr,
+  include if exists <local/station-chromium>
+}
+```
+
+Load it with `sudo apparmor_parser -r /etc/apparmor.d/station-chromium`, then
+open the page again. The path globs match every Station instance and Chromium
+version, so the profile survives browser updates. `@{HOME}` is AppArmor's
+home-directory variable; if your Station home is not `.station` in a home
+directory, change the path to match. Prefer this over turning the restriction
+off for the whole machine.

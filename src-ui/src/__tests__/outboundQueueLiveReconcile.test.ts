@@ -130,6 +130,139 @@ describe('live outbox rows survive a killed app and settle by the delivery looku
     return freshRenderer();
   }
 
+  it('failed recovery lookups pause automatic observation and preserve the message without resending', async () => {
+    const queue = await killedMidSend();
+    const lookup = vi.fn(async () => {
+      throw new Error('The requested conversation is unavailable.');
+    });
+    for (let attempt = 0; attempt < 3; attempt++)
+      await queue.outboundDispatch.reconcile(lookup);
+    const [row] = await queue.outboundDispatch.snapshot();
+    expect(row).toMatchObject({
+      status: 'may-have-started',
+      lastError: expect.stringContaining('conversation is unavailable'),
+    });
+    await queue.outboundDispatch.reconcile(lookup);
+    expect(lookup).toHaveBeenCalledTimes(3);
+    const send = vi.fn();
+    await queue.outboundDispatch.flush(send);
+    expect(send).not.toHaveBeenCalled();
+    await expect(
+      queue.outboundDispatch.check(intent.clientTurnId, lookup),
+    ).rejects.toThrow('conversation is unavailable');
+  });
+
+  it('a lookup its caller paused is not one of the three failures that park the message', async () => {
+    const queue = await killedMidSend();
+    const paused = vi.fn(async () => {
+      throw new queue.OutboundLookupPausedError();
+    });
+    for (let attempt = 0; attempt < 4; attempt++)
+      expect(await queue.outboundDispatch.reconcile(paused)).toEqual({
+        received: 0,
+        lookupFailed: 0,
+      });
+    expect(paused).toHaveBeenCalledTimes(4);
+    const [row] = await queue.outboundDispatch.snapshot();
+    expect(row).toMatchObject({ status: 'invoking', awaitingLookup: true });
+    expect(row?.deliveryLookupFailures).toBeUndefined();
+    // Still the lookup's to settle once it can be asked.
+    await queue.outboundDispatch.reconcile(lookupAnswering('started'));
+    expect(await queue.outboundDispatch.snapshot()).toEqual([]);
+  });
+
+  it('manual delivery refresh never releases an automatic resend of an unanswered request', async () => {
+    const queue = await killedMidSend();
+    await queue.outboundDispatch.check(
+      intent.clientTurnId,
+      lookupAnswering('not-received'),
+    );
+    expect((await queue.outboundDispatch.snapshot())[0]?.status).toBe('failed');
+    const send = vi.fn();
+    await queue.outboundDispatch.flush(send);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('pauses only the owning Station when saved message keys collide', async () => {
+    const first = await freshRenderer();
+    const stationA = { apiBase: 'http://a.test', environmentId: 'env-a' };
+    const stationB = { apiBase: 'http://b.test', environmentId: 'env-b' };
+    await first.outboundDispatch.beginLive({ ...intent, station: stationA });
+    await first.outboundDispatch.beginLive({ ...intent, station: stationB });
+    kill();
+    const queue = await freshRenderer();
+    const failedLookup = vi.fn(async () => {
+      throw new Error('Unavailable');
+    });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      expect(
+        await queue.outboundDispatch.reconcile(failedLookup, {
+          station: stationA,
+        }),
+      ).toEqual({ received: 0, lookupFailed: attempt < 2 ? 1 : 0 });
+    }
+    const rows = await queue.outboundDispatch.snapshot();
+    expect(
+      rows.find((row) => row.station?.environmentId === 'env-a'),
+    ).toMatchObject({ status: 'may-have-started', deliveryLookupFailures: 3 });
+    expect(
+      rows.find((row) => row.station?.environmentId === 'env-b'),
+    ).toMatchObject({ status: 'invoking' });
+    expect(
+      rows.find((row) => row.station?.environmentId === 'env-b')
+        ?.deliveryLookupFailures,
+    ).toBeUndefined();
+    const lookup = lookupAnswering('started');
+    await queue.outboundDispatch.check(
+      intent.clientTurnId,
+      lookup,
+      stationA,
+      intent.conversationId,
+    );
+    expect(await queue.outboundDispatch.snapshot()).toEqual([
+      expect.objectContaining({ station: stationB, status: 'invoking' }),
+    ]);
+    await queue.outboundDispatch.reconcile(lookup, { station: stationB });
+    expect(await queue.outboundDispatch.snapshot()).toEqual([]);
+  });
+
+  it.each([
+    'not-received',
+    'started',
+    'received',
+    'queued',
+    'inbox-accepted',
+  ] as const)(
+    'rejects a %s answer for another conversation even with the same message key',
+    async (outcome) => {
+      const queue = await killedMidSend();
+      await queue.outboundDispatch.reconcile(async () => {
+        const identity = {
+          conversationId: 'other-chat',
+          clientTurnId: intent.clientTurnId,
+        };
+        if (outcome === 'inbox-accepted') return { ...identity, outcome };
+        if (outcome === 'started')
+          return {
+            ...identity,
+            outcome,
+            sessionId: 'other-chat',
+            turnId: 'other-turn',
+          };
+        return { ...identity, outcome };
+      });
+      expect(await queue.outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          status: 'invoking',
+          deliveryLookupFailures: 1,
+        }),
+      ]);
+      const send = vi.fn();
+      await queue.outboundDispatch.flush(send);
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
   it('not-received: replays with the identical key, exactly once', async () => {
     const second = await killedMidSend();
     const lookup = lookupAnswering('not-received');
@@ -190,20 +323,35 @@ describe('live outbox rows survive a killed app and settle by the delivery looku
     expect(transport).not.toHaveBeenCalled();
   });
 
-  it('received: left alone and reported, so the caller asks again later', async () => {
-    const second = await killedMidSend();
-    expect(
-      await second.outboundDispatch.reconcile(lookupAnswering('received')),
-    ).toEqual({ received: 1, lookupFailed: 0 });
-    const [row] = await second.outboundDispatch.snapshot();
-    expect(row).toMatchObject({
-      status: 'invoking',
-      deliveryCheck: { outcome: 'received' },
-    });
-    const transport = vi.fn();
-    await second.outboundDispatch.flush(transport);
-    expect(transport).not.toHaveBeenCalled();
-  });
+  it.each(['received', 'queued'] as const)(
+    '%s resets consecutive lookup failures while preserving the send fence',
+    async (outcome) => {
+      const second = await killedMidSend();
+      const failedLookup = async () => {
+        throw new Error('Temporary lookup failure');
+      };
+      await second.outboundDispatch.reconcile(failedLookup);
+      await second.outboundDispatch.reconcile(failedLookup);
+      expect(
+        await second.outboundDispatch.reconcile(lookupAnswering(outcome)),
+      ).toEqual({ received: 1, lookupFailed: 0 });
+      const [row] = await second.outboundDispatch.snapshot();
+      expect(row).toMatchObject({
+        status: 'invoking',
+      });
+      expect(row?.deliveryLookupFailures).toBeUndefined();
+      if (outcome === 'received')
+        expect(row?.deliveryCheck?.outcome).toBe('received');
+      await second.outboundDispatch.reconcile(failedLookup);
+      await second.outboundDispatch.reconcile(failedLookup);
+      expect((await second.outboundDispatch.snapshot())[0]?.status).toBe(
+        'invoking',
+      );
+      const transport = vi.fn();
+      await second.outboundDispatch.flush(transport);
+      expect(transport).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['indeterminate', 'expired', 'unknown'] as const)(
     '%s: kept as possible-effect evidence, never resent',
@@ -1165,6 +1313,25 @@ describe('the queue and its retired list are written together', () => {
     expect(fake.puts).toEqual([]);
   });
 
+  it('an updater that returns the record it was given puts nothing', async () => {
+    const { updateRecordAndRetired } = await import('../lib/outboundQueue');
+    const fake = fakeObjectStore({
+      [QUEUE_KEY]: { turns: ['row'] },
+      'station-outbound-retired-v1': ['old'],
+    });
+    const done = updateRecordAndRetired(
+      fake.objectStore,
+      (record, retired) => ({
+        record,
+        retired,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fake.commit();
+    await done;
+    expect(fake.puts).toEqual([]);
+  });
+
   it('a retired list that cannot be stored aborts the transaction, so the record is not kept alone', async () => {
     const { updateRecordAndRetired } = await import('../lib/outboundQueue');
     const fake = fakeObjectStore(
@@ -1211,6 +1378,44 @@ describe('the queue and its retired list are written together', () => {
     await expect(
       queue.outboundDispatch.beginLive({ ...intent, clientTurnId: 'atomic-1' }),
     ).rejects.toMatchObject({ reason: 'accepted' });
+  });
+
+  it('reading the outbox writes nothing when the read changed nothing', async () => {
+    stubLocks();
+    vi.resetModules();
+    const queue = await import('../lib/outboundQueue');
+    let record: unknown;
+    let retired: unknown;
+    let recordWrites = 0;
+    const separateWrite = async () => {
+      throw new Error('a separate write was made');
+    };
+    queue._setOutboundQueueStorage(
+      {
+        getItem: async (key) => (key === QUEUE_KEY ? record : retired),
+        setItem: separateWrite,
+        updateItem: separateWrite,
+        // As the production transaction does: a record handed back untouched
+        // is not put again.
+        updateWithRetired: async (updater) => {
+          const next = updater(record, retired);
+          if (next.record !== record) recordWrites += 1;
+          record = next.record;
+          retired = next.retired;
+        },
+      },
+      { get: async () => retired, set: separateWrite },
+    );
+    await queue.outboundDispatch.beginLive({
+      ...intent,
+      clientTurnId: 'read-only-1',
+    });
+    expect(recordWrites).toBe(1);
+    const stored = record;
+    expect(await queue.outboundDispatch.open()).toHaveLength(1);
+    expect(await queue.outboundDispatch.snapshot()).toHaveLength(1);
+    expect(recordWrites).toBe(1);
+    expect(record).toBe(stored);
   });
 
   it('the production IndexedDB storage writes a delivery and its retired key in one transaction', async () => {

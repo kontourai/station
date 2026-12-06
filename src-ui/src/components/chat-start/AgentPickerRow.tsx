@@ -55,6 +55,7 @@ function AgentPickerRow({
   modelUnavailable,
   onOpenModel,
   interactionDisabled,
+  selectionOnly = false,
   fixLabel,
   fixDisabled,
   onFix,
@@ -69,6 +70,8 @@ function AgentPickerRow({
   /** Handed the trigger, so the picker returns focus to it on close. */
   onOpenModel: (trigger: HTMLElement) => void;
   interactionDisabled?: boolean;
+  /** Choosing a draft profile does not launch it; its engine may be elsewhere. */
+  selectionOnly?: boolean;
   /** Set when this host knows Enable cannot be the repair — see the cell. */
   fixLabel?: 'Enable' | 'Connect' | 'Set up';
   fixDisabled?: boolean;
@@ -114,9 +117,12 @@ function AgentPickerRow({
         ref={selectedRef}
         data-agent-slug={agent.slug}
         className={`new-chat-modal__agent ${isSelected ? 'new-chat-modal__agent--selected' : ''}`}
-        onMouseEnter={onHover}
+        onMouseMove={(event) => {
+          // Opening the picker can place a row under a stationary cursor.
+          if (!isSelected && (event.movementX || event.movementY)) onHover();
+        }}
         onClick={onSelect}
-        disabled={interactionDisabled || !runnable}
+        disabled={interactionDisabled || (!selectionOnly && !runnable)}
         aria-describedby={
           unavailability ? `agent-${agent.slug}-unavailable` : undefined
         }
@@ -242,6 +248,10 @@ interface AgentPickerGroup {
   agents: AgentData[];
 }
 
+/** Shared by every Agent picker that can come up empty. */
+export const NO_AGENT_SETUP_HINT =
+  'Connect an engine (Claude Code, Codex, OpenCode…) or add a model connection.';
+
 /**
  * The grouped rows of a start picker. Both hosts own their own search,
  * loading and error states around it; this is only the list both share.
@@ -257,6 +267,7 @@ export function AgentPickerGroups({
   modelUnavailableFor,
   onOpenModel,
   interactionDisabled,
+  selectionOnly,
   fixDisabledFor,
   onFix,
 }: {
@@ -270,6 +281,7 @@ export function AgentPickerGroups({
   modelUnavailableFor: (agent: AgentData) => boolean;
   onOpenModel: (agent: AgentData, trigger: HTMLElement) => void;
   interactionDisabled?: boolean;
+  selectionOnly?: boolean;
   fixDisabledFor: (agent: AgentData) => boolean | undefined;
   onFix: (agent: AgentData, route: AgentFixRoute) => void;
 }) {
@@ -300,6 +312,7 @@ export function AgentPickerGroups({
                 modelUnavailable={modelUnavailableFor(agent)}
                 onOpenModel={(trigger) => onOpenModel(agent, trigger)}
                 interactionDisabled={interactionDisabled}
+                selectionOnly={selectionOnly}
                 fixDisabled={fixDisabledFor(agent)}
                 onFix={(route) => onFix(agent, route)}
               />

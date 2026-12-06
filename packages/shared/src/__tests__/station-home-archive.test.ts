@@ -23,6 +23,7 @@ import {
   readStationHomeBackupManifest,
   readStationHomeRecovery,
   restoreStationHomeBackup,
+  restoreStationHomeUpdateBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   StationHomeArchiveError,
@@ -216,6 +217,9 @@ describe('StationHomeArchive', () => {
 
   it('backs up and atomically restores validated home data', () => {
     const fixture = homeFixture();
+    const scratch = join(fixture.home, 'scratch', 'chat', 'work.txt');
+    mkdirSync(join(scratch, '..'), { recursive: true, mode: 0o700 });
+    writeFileSync(scratch, 'private scratch before', { mode: 0o600 });
     const backupDir = join(fixture.root, 'backup');
     const empty = join(fixture.home, 'agents', 'research', 'memory', 'empty');
     mkdirSync(empty, { recursive: true });
@@ -239,6 +243,7 @@ describe('StationHomeArchive', () => {
         STATION_HOME_SCHEMA_FILE,
         'config/app.json',
         'data/orchestration.sqlite',
+        'scratch/chat/work.txt',
       ]),
     );
     expect(backup.manifest.files.map((file) => file.path[0])).not.toContain(
@@ -254,6 +259,7 @@ describe('StationHomeArchive', () => {
       '{"model":"new"}\n',
     );
     rmSync(join(fixture.home, 'agents'), { recursive: true });
+    writeFileSync(scratch, 'private scratch after');
     const restored = restoreStationHomeBackup({
       backupDir,
       homeDir: fixture.home,
@@ -267,8 +273,15 @@ describe('StationHomeArchive', () => {
       true,
     );
     expect(readdirSync(empty)).toEqual([]);
+    expect(readFileSync(scratch, 'utf8')).toBe('private scratch before');
     expect(existsSync(join(empty, 'never-created'))).toBe(false);
     expect(restored.previousHome).toBeDefined();
+    expect(
+      readFileSync(
+        join(restored.previousHome!, 'scratch', 'chat', 'work.txt'),
+        'utf8',
+      ),
+    ).toBe('private scratch after');
     expect(
       readFileSync(join(restored.previousHome!, 'config', 'app.json'), 'utf8'),
     ).toBe('{"model":"new"}\n');
@@ -507,13 +520,17 @@ describe('StationHomeArchive', () => {
   });
 
   it.each(['home', 'update'] as const)(
-    'omits media downloads from a new %s archive at its exact entry cap',
+    'omits media downloads and live engine profiles from a new %s archive',
     (kind) => {
       const parent = root();
       const home = join(parent, 'home');
       ensureStationHomeSchemaSync(home);
       mkdirSync(join(home, 'media-tools'));
       writeFileSync(join(home, 'media-tools', 'tool'), 'local download');
+      const profile = join(home, 'engine-profiles', 'antigravity');
+      mkdirSync(profile, { recursive: true, mode: 0o700 });
+      const sessionLog = join(profile, 'conversation.db');
+      writeFileSync(sessionLog, 'provider-owned session data', { mode: 0o600 });
       const backupDir = join(parent, 'backup');
       const { manifest } =
         kind === 'home'
@@ -532,9 +549,23 @@ describe('StationHomeArchive', () => {
       ]);
       expect(manifest.directories).toEqual([]);
       expect(existsSync(join(backupDir, 'home', 'media-tools'))).toBe(false);
+      expect(existsSync(join(backupDir, 'home', 'engine-profiles'))).toBe(
+        false,
+      );
       expect(readFileSync(join(home, 'media-tools', 'tool'), 'utf8')).toBe(
         'local download',
       );
+      if (kind === 'update') {
+        writeFileSync(sessionLog, 'provider wrote after the snapshot');
+        restoreStationHomeUpdateBackup({
+          homeDir: home,
+          backupDir,
+          maxFiles: 1,
+        });
+        expect(readFileSync(sessionLog, 'utf8')).toBe(
+          'provider wrote after the snapshot',
+        );
+      }
     },
   );
 

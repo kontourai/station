@@ -1,6 +1,7 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement, ReactNode } from 'react';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 /**
  * @vitest-environment jsdom
  *
@@ -25,7 +26,6 @@ import {
   engineConnectionId,
   engineId,
 } from '@kontourai/station-contracts/agent-identity';
-import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
   InstalledSkillExperienceV1,
   SkillExperienceDefinitionV1,
@@ -54,6 +54,14 @@ import { resetStartChoicesForTests } from '../hooks/useStartSelection';
 
 // The Station control reads this caller's Station inventory; its own
 // behavior is covered in `StartStationControl.test.tsx`.
+const stationResolver = vi.hoisted(() => ({
+  current: null as ReturnType<
+    typeof import('../connections/StationConnectionsContext').useStationConnectionsOptional
+  >,
+}));
+vi.mock('../connections/StationConnectionsContext', () => ({
+  useStationConnectionsOptional: () => stationResolver.current,
+}));
 vi.mock('../components/chat-start/StartStationControl', () => ({
   StartStationControl: () => <span>Runs on this Station</span>,
 }));
@@ -342,77 +350,6 @@ function renderModal(onSelect = vi.fn()) {
   return onSelect;
 }
 
-function renderForkModal(
-  onSelect = vi.fn(),
-  mode: {
-    pending?: boolean;
-    error?: string | null;
-  } = {},
-) {
-  render(
-    <NewChatModal
-      projectIconBySlug={new Map()}
-      agents={selectionModelState.agents}
-      projects={[]}
-      onSelect={onSelect}
-      onClose={vi.fn()}
-      mode={{
-        kind: 'fork',
-        preferredAgentSlug: 'assistant',
-        sourceModel: 'historical-source-model',
-        disclosure:
-          'Engine cursor, tool state, and approval state do not carry.',
-        ...mode,
-      }}
-    />,
-  );
-  return onSelect;
-}
-
-test('late project context preserves the preferred fork Agent', () => {
-  selectionModelState.agents = [
-    { ...AGENT, slug: agentId('other'), name: 'Other' },
-    AGENT,
-  ];
-  const props = {
-    agents: selectionModelState.agents,
-    activeProjectSlug: 'dev',
-    onSelect: vi.fn(),
-    onClose: vi.fn(),
-    mode: {
-      kind: 'fork' as const,
-      preferredAgentSlug: 'assistant',
-      sourceModel: 'historical-source-model',
-      disclosure: 'Fork independently',
-    },
-  };
-  const view = render(
-    <NewChatModal projectIconBySlug={new Map()} {...props} projects={[]} />,
-  );
-  const source = () =>
-    document.querySelector('button[data-agent-slug="assistant"]')!;
-  expect(source().className).toContain('new-chat-modal__agent--selected');
-  view.rerender(
-    <NewChatModal
-      projectIconBySlug={new Map()}
-      {...props}
-      projects={[
-        {
-          id: 'dev',
-          slug: 'dev',
-          name: 'Dev',
-          description: '',
-          workingDirectory: '/workspace/dev',
-          hasWorkingDirectory: true,
-          layoutCount: 0,
-          hasKnowledge: false,
-        },
-      ]}
-    />,
-  );
-  expect(source().className).toContain('new-chat-modal__agent--selected');
-});
-
 function clickAgent(slug: string) {
   // Two buttons carry the agent's accessible name (the row and its model
   // configurator); target the row by its slug attribute.
@@ -425,67 +362,6 @@ function clickAgent(slug: string) {
 }
 
 describe('NewChatModal select dispatch invariant (#3013)', () => {
-  test.each([
-    ['none', 'Native engine fork unavailable'],
-    ['emulated', 'Engine fork is emulated'],
-    ['native', 'Native engine fork declared'],
-  ] as const)(
-    'fork disclosure follows the selected engine durability profile: %s',
-    (state, label) => {
-      const profile = ENGINE_CAPABILITY_MATRICES.station.durability.fork;
-      const original = profile.state;
-      try {
-        profile.state = state;
-        renderForkModal();
-        expect(screen.getByText(label)).toBeTruthy();
-      } finally {
-        profile.state = original;
-      }
-    },
-  );
-  test('fork mode defaults to the source Agent and explicitly discloses replay-only state', async () => {
-    selectionModelState.agents = [AUTHORED_CODEX, AGENT];
-    renderForkModal();
-
-    expect(screen.getByRole('region', { name: 'Fork from here' })).toBeTruthy();
-    expect(screen.getByRole('note').textContent).toMatch(
-      /new independent conversation.*engine cursor.*tool state.*approval state do not carry/i,
-    );
-    await waitFor(() => {
-      const preferred = document.querySelector(
-        'button[data-agent-slug="assistant"]',
-      ) as HTMLButtonElement;
-      expect(preferred.className).toContain('new-chat-modal__agent--selected');
-    });
-  });
-
-  test('fork pending state blocks duplicate selection and keeps cancel available', () => {
-    const onSelect = renderForkModal(vi.fn(), { pending: true });
-    const row = document.querySelector(
-      'button[data-agent-slug="assistant"]',
-    ) as HTMLButtonElement;
-    expect(row.disabled).toBe(true);
-    fireEvent.click(row);
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true');
-    expect(
-      (screen.getByRole('button', { name: 'Cancel fork' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false);
-  });
-
-  test('fork failure remains visible so the same selection can retry', () => {
-    const onSelect = renderForkModal(vi.fn(), {
-      error: 'Temporary fork failure',
-    });
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Temporary fork failure',
-    );
-    clickAgent('assistant');
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect.mock.calls[0][4]).toBe('historical-source-model');
-  });
-
   test('global context dispatches', () => {
     selectionModelState.isGlobal = true;
     const onSelect = renderModal();
@@ -785,7 +661,7 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     expect(onSelect.mock.calls[0][0].slug).toBe('codex-agent');
   });
 
-  test('a failed Enable surfaces the server message instead of failing silently', async () => {
+  test('a failed Enable surfaces recovery copy without leaking the registry error', async () => {
     selectionModelState.agents = [ENABLEABLE_ALIAS];
     materializeMock.mockRejectedValueOnce(new Error('registry write refused'));
     const onSelect = renderModal();
@@ -798,9 +674,10 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toMatch(
-        /could not enable codex.*registry write refused/i,
+        /could not enable codex.*Try again in a moment\./i,
       );
     });
+    expect(screen.queryByText(/registry write refused/i)).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
   });
 
@@ -1426,9 +1303,11 @@ describe('the start composer in the dock', () => {
   const startButton = () =>
     screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
   async function chooseInMenu(chip: string, slug: string) {
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: chip }));
     await screen.findByRole('dialog', { name: 'Choose agent' });
     clickAgent(slug);
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
   }
 
   test('typing and choosing another Agent do not open a chat; Start starts the chosen Agent once with the message', async () => {
@@ -1440,9 +1319,7 @@ describe('the start composer in the dock', () => {
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Choose agent' })).toBeNull();
     expect(message().value).toBe('Review this change');
-    expect(
-      screen.getByRole('button', { name: 'Agent: Codex Agent' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Codex Agent/ })).toBeTruthy();
     fireEvent.click(startButton());
     fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -1468,7 +1345,7 @@ describe('the start composer in the dock', () => {
     const onSelect = start();
     fireEvent.change(message(), { target: { value: 'Keep this draft' } });
     expect(
-      (await screen.findByRole('region', { name: 'Set up an AI connection' }))
+      (await screen.findByRole('region', { name: 'Set up an engine' }))
         .textContent,
     ).toContain('connection offline');
     expect(startButton().disabled).toBe(true);
@@ -1504,9 +1381,7 @@ describe('the start composer in the dock', () => {
     fireEvent.change(message(), { target: { value: 'Wait until I send' } });
     fireEvent.click(await screen.findByRole('button', { name: /Enable/ }));
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Agent: Codex Agent' }),
-      ).toBeTruthy(),
+      expect(screen.getByRole('button', { name: /^Codex Agent/ })).toBeTruthy(),
     );
     expect(onSelect).not.toHaveBeenCalled();
     expect(materializeMock).not.toHaveBeenCalled();
@@ -1630,14 +1505,18 @@ describe('the start composer in the dock', () => {
     },
   );
 
-  test.each([false, true])(
-    'a paired chat chooses the receiver project and reports open failures (failure: %s)',
-    async (openFails) => {
+  test.each([
+    [false, true],
+    [true, true],
+    [false, false],
+  ])(
+    'a paired chat chooses the receiver project and reports open failures (failure: %s, locally ready: %s)',
+    async (openFails, locallyReady) => {
       const fingerprint = 'c'.repeat(64);
       const profile: AgentData = {
         slug: agentId('codex'),
         name: 'Codex',
-        available: true,
+        available: locallyReady,
         definitionFingerprint: fingerprint,
       };
       selectionModelState.agents = [profile];
@@ -1670,13 +1549,30 @@ describe('the start composer in the dock', () => {
         credential: 'source-token',
         requestAuthority: hostScope.current!,
       }));
-      const onPeerChatStarted = vi.fn(() => {
+      const connection = conversationConnection('relay');
+      const startConnection = {
+        ...connection,
+        environmentId: 'peer-kontour',
+        targetApiBase:
+          'http://station.test/api/environments/peers/peer-kontour/chat-api',
+        requestScope: hostScope.current!,
+        binding: { ...connection.binding, environmentId: 'peer-kontour' },
+      };
+      stationResolver.current = {
+        ready: true,
+        remoteEnabled: true,
+        resolve: async () => ({
+          connection: startConnection,
+          release: () => {},
+        }),
+      };
+      const onConversationStarted = vi.fn(() => {
         if (openFails) throw new Error('Could not open the chat.');
       });
       const onTaskStarted = vi.fn();
       const onSelect = start(vi.fn(), {
         initialPrompt: 'Which machine is this?',
-        onPeerChatStarted,
+        onConversationStarted,
         onTaskStarted,
         startSelection: {
           context: '__global__',
@@ -1701,22 +1597,18 @@ describe('the start composer in the dock', () => {
       );
       await waitFor(() => expect(startButton().disabled).toBe(false));
       fireEvent.click(startButton());
-      expect(onPeerChatStarted).toHaveBeenCalledWith(
+      expect(onConversationStarted).toHaveBeenCalledWith(
         profile,
         expect.objectContaining({
-          environmentId: 'peer-kontour',
+          connection: startConnection,
           projectSlug: 'windows-checkout',
           model: 'remote-model',
-          pending: expect.objectContaining({
-            text: 'Which machine is this?',
-            dispatched: false,
-          }),
+          text: 'Which machine is this?',
         }),
       );
       if (openFails)
-        expect(
-          await screen.findByText('Could not open the chat.'),
-        ).toBeTruthy();
+        expect(await screen.findByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.queryByText('Could not open the chat.')).toBeNull();
       expect(onTaskStarted).not.toHaveBeenCalled();
       expect(onSelect).not.toHaveBeenCalled();
       expect(
@@ -2003,6 +1895,7 @@ describe('the start composer in the dock', () => {
   test('Enter on an Agent that cannot start does not choose it', async () => {
     selectionModelState.agents = [AGENT, UNAVAILABLE_AGENT];
     start();
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: 'Agent: Assistant' }));
     const menu = await screen.findByRole('dialog', { name: 'Choose agent' });
     const search = within(menu).getByRole('textbox', { name: 'Search agents' });

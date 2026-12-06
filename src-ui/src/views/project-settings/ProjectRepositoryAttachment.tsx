@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { NewProjectRepositorySource } from '../../components/modals/NewProjectRepositorySource';
+import { StationPath } from '../../components/StationPath';
 import { SkeletonBlock } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 
@@ -16,10 +17,12 @@ export function ProjectRepositoryAttachment({
   slug,
   projectId,
   authority,
+  stationName = 'the connected Station',
 }: {
   slug: string;
   projectId: string;
   authority: ApiRequestScope;
+  stationName?: string;
 }) {
   const identity = useProjectIdentityQuery(slug, {
     requestScope: authority,
@@ -62,11 +65,6 @@ export function ProjectRepositoryAttachment({
       className="project-sources__form"
       aria-label="Add repository source"
     >
-      <h3>Add a repository</h3>
-      <p>
-        Choose a repository to add to this Project. You can download a working
-        copy or reuse one on this Station. Existing files stay in place.
-      </p>
       {identity.isError ? (
         <p role="alert">
           Could not read current Project identity. {errorText(identity.error)}{' '}
@@ -76,6 +74,7 @@ export function ProjectRepositoryAttachment({
         <SkeletonBlock count={1} label="Checking current Project identity" />
       ) : (
         <NewProjectRepositorySource
+          expanded
           onBusyChange={setBusy}
           onUseCheckout={(path, _name, acquisitionId) => {
             if (!identity.data || attach.isPending) return;
@@ -87,7 +86,8 @@ export function ProjectRepositoryAttachment({
       {selection && (
         <>
           <p>
-            Selected working copy: <code>{selection.path}</code>
+            Selected checkout:{' '}
+            <StationPath path={selection.path} stationName={stationName} />
           </p>
           <label className="project-sources__consent" htmlFor={checkboxId}>
             <input

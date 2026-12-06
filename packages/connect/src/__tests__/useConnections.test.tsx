@@ -41,6 +41,87 @@ function wrapper(store: ConnectionStore) {
 }
 
 describe('useConnections', () => {
+  it('keeps profile leases independent of selection and fences rotation, rebind and removal', async () => {
+    const store = makeStore();
+    const a = store.add('A', 'https://a.test');
+    const b = store.add('B', 'https://b.test');
+    store.setCredential(a.id, 'a-secret');
+    store.setCredential(b.id, 'b-secret');
+    const { result } = renderHook(() => useConnections(), {
+      wrapper: wrapper(store),
+    });
+    const active = result.current.captureCredentialEvidence();
+    const captured = result.current.captureCredentialEvidenceForConnection(
+      b.id,
+    );
+    if (!captured || !active) throw new Error('missing evidence');
+    expect(captured.credential).toBe('b-secret');
+    await act(() => result.current.setActiveConnection(b.id));
+    expect(result.current.isCredentialEvidenceCurrent(active)).toBe(false);
+    expect(result.current.isConnectionCredentialEvidenceCurrent(captured)).toBe(
+      true,
+    );
+    act(() => store.setCredential(a.id, 'a-new'));
+    expect(result.current.isConnectionCredentialEvidenceCurrent(captured)).toBe(
+      true,
+    );
+    act(() => store.setCredential(b.id, 'b-new'));
+    expect(result.current.isConnectionCredentialEvidenceCurrent(captured)).toBe(
+      false,
+    );
+    const rotated = result.current.captureCredentialEvidenceForConnection(b.id);
+    if (!rotated) throw new Error('missing rotated evidence');
+    act(() => store.update(b.id, { url: 'https://b-new.test' }));
+    expect(result.current.isConnectionCredentialEvidenceCurrent(rotated)).toBe(
+      false,
+    );
+    const rebound = result.current.captureCredentialEvidenceForConnection(b.id);
+    if (!rebound) throw new Error('missing rebound evidence');
+    act(() => store.remove(b.id));
+    expect(result.current.isConnectionCredentialEvidenceCurrent(rebound)).toBe(
+      false,
+    );
+    expect(
+      result.current.captureCredentialEvidenceForConnection(b.id),
+    ).toBeNull();
+  });
+
+  it('distinguishes same-origin profiles without selecting either one', () => {
+    const store = makeStore();
+    const a = store.add('A', 'https://same.test');
+    store.setInjectedConnection({
+      id: 'B',
+      name: 'B',
+      url: a.url,
+      source: 'cli-base',
+    });
+    const { result } = renderHook(() => useConnections(), {
+      wrapper: wrapper(store),
+    });
+    act(() =>
+      store.setInjectedConnection({
+        id: 'B',
+        name: 'B',
+        url: a.url,
+        source: 'cli-base',
+      }),
+    );
+    const first = result.current.captureCredentialEvidenceForConnection(a.id);
+    const second = result.current.captureCredentialEvidenceForConnection('B');
+    if (!first || !second) throw new Error('missing profiles');
+    expect(first.origin).toBe(second.origin);
+    expect(
+      requestAuthorityScopeFromCredentialEvidence(first).authorityKey,
+    ).not.toBe(
+      requestAuthorityScopeFromCredentialEvidence(second).authorityKey,
+    );
+    expect(result.current.isConnectionCredentialEvidenceCurrent(first)).toBe(
+      true,
+    );
+    expect(result.current.isConnectionCredentialEvidenceCurrent(second)).toBe(
+      true,
+    );
+  });
   it('keeps same-origin connections in distinct live authority snapshots', async () => {
     const store = makeStore();
     const { result } = renderHook(() => useConnections(), {
@@ -671,6 +752,78 @@ describe('ConnectionsProvider — seedDefault matrix (D4)', () => {
     expect(result.current.connections).toHaveLength(1);
     expect(result.current.connections[0].name).toBe('Default');
     expect(result.current.apiBase).toBe('http://localhost:3141');
+  });
+
+  it('does not seed a Default over a stored list it cannot parse', async () => {
+    localStorage.clear();
+    const unparseable = '{"formatVersion":9,"rows":[{"name":"Office"}]}';
+    localStorage.setItem('station-connect-connections', unparseable);
+    vi.resetModules();
+    const { ConnectionsProvider, useConnections } = await import(
+      '../react/ConnectionsContext'
+    );
+    const { result } = renderHook(() => useConnections(), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <ConnectionsProvider defaultUrl="http://localhost:3141">
+          {children}
+        </ConnectionsProvider>
+      ),
+    });
+    expect(result.current.connections).toHaveLength(0);
+    // The same-origin Station stays reachable without a saved profile.
+    expect(result.current.apiBase).toBe('http://localhost:3141');
+    expect(localStorage.getItem('station-connect-connections')).toBe(
+      unparseable,
+    );
+  });
+
+  it('keeps the readable saved connections, and the row it cannot read, at load', async () => {
+    localStorage.clear();
+    const unreadable = {
+      id: 'broker-1',
+      name: 'Relay',
+      url: 'https://app.example.com',
+      brokerRoute: {
+        brokerOrigin: 'https://broker.example.com',
+        scope: {
+          stationId: 'station-12345',
+          enrollmentId: 'enroll-12345',
+          routingGeneration: 1,
+          browserOrigin: 'https://ui.example.com',
+          extra: 1,
+        },
+      },
+    };
+    localStorage.setItem(
+      'station-connect-connections',
+      JSON.stringify([
+        { id: 'office-1', name: 'Office', url: 'https://office.example.com' },
+        unreadable,
+        { id: 'default-1', name: 'Default', url: 'http://localhost:3141' },
+      ]),
+    );
+    vi.resetModules();
+    const { ConnectionsProvider, useConnections } = await import(
+      '../react/ConnectionsContext'
+    );
+    const { result } = renderHook(() => useConnections(), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <ConnectionsProvider defaultUrl="http://192.168.1.42:3010">
+          {children}
+        </ConnectionsProvider>
+      ),
+    });
+    expect(result.current.connections.map((item) => item.name)).toEqual([
+      'Office',
+      'Default',
+    ]);
+    // Load-time healing wrote the list; the unreadable row survived it.
+    const persisted = JSON.parse(
+      localStorage.getItem('station-connect-connections') ?? '[]',
+    );
+    expect(persisted).toHaveLength(3);
+    expect(persisted[1]).toEqual(unreadable);
+    expect(persisted[2].url).toBe('http://192.168.1.42:3010');
   });
 
   it('skips origin default seeding when seedDefault is false', async () => {

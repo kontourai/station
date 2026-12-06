@@ -1,12 +1,15 @@
+import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
   type KeyboardEvent,
   type ReactNode,
   type Ref,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import { hasCameraApi } from '../../core/cameraSupport';
 import { connectionFailureCopy } from '../../core/environmentProfiles';
 import type { SavedConnection } from '../../core/types';
 import { ConnectionStatusDot } from '../ConnectionStatusDot';
@@ -19,6 +22,8 @@ import {
   injectedConnectionDotStatus,
   injectedConnectionStateLabel,
 } from '../connection-manager-modal-utils';
+import { requestExpiryLabel } from '../DevicePairingPanel';
+import { usePendingPairingApproval } from '../usePendingPairingApproval';
 
 interface ConnectionListPanelProps {
   connections: SavedConnection[];
@@ -37,6 +42,8 @@ interface ConnectionListPanelProps {
   getStatus: (connection: SavedConnection) => ConnectionStatus;
   /** A live access request owns this row until it reaches a terminal result. */
   pendingConnectionId?: string;
+  /** Stop waiting on the live request that owns `pendingConnectionId`'s row. */
+  onCancelPendingApproval?: () => void;
   onSelect: (connection: SavedConnection) => void;
   onCheck: (connection: SavedConnection) => void;
   onStartEdit: (connection: SavedConnection) => void;
@@ -79,6 +86,7 @@ interface ConnectionListPanelProps {
   hasLocalStation?: boolean;
   onViewDevices: () => void;
   onDiscover: () => void;
+  discoverTriggerRef?: Ref<HTMLButtonElement>;
   /**
    * station#1794 (part A): the "Other Stations" entry point is hidden
    * entirely while no discovery provider is registered
@@ -106,8 +114,10 @@ interface ConnectionListPanelProps {
  */
 function ConnectionRow({
   connection,
+  detailsTriggerRef,
   activeConnectionId,
   pendingConnectionId,
+  onCancelPendingApproval,
   onSelect,
   onCheck,
   onStartEdit,
@@ -125,6 +135,7 @@ function ConnectionRow({
   renderConnectionDetails,
 }: {
   connection: SavedConnection;
+  detailsTriggerRef: Ref<HTMLButtonElement>;
   canEditSharedProfiles?: boolean;
   canRemoveSharedProfiles?: boolean;
   sharedProfilesVisibleToCli?: boolean;
@@ -132,6 +143,7 @@ function ConnectionRow({
   renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
   activeConnectionId?: string;
   pendingConnectionId?: string;
+  onCancelPendingApproval?: () => void;
   onSelect: (connection: SavedConnection) => void;
   onCheck: (connection: SavedConnection) => void;
   onStartEdit: (connection: SavedConnection) => void;
@@ -218,12 +230,15 @@ function ConnectionRow({
   // A supervised local server's dot reflects its lifecycle phase (the
   // browser never health-probes the loopback base); everything else keeps
   // the active-id/health-driven dot.
-  const dotStatus =
-    injectedConnectionDotStatus(connection) ?? getStatus(connection);
-  const meta = connectionCardMeta(
-    connection,
-    connection.id === pendingConnectionId,
-  );
+  const isPendingApproval = connection.id === pendingConnectionId;
+  // An approval wait is not an outage: the Station is unreachable to this
+  // device only because it has no access yet, so the row reads as in
+  // progress rather than "Can't connect".
+  const dotStatus = isPendingApproval
+    ? 'connecting'
+    : (injectedConnectionDotStatus(connection) ?? getStatus(connection));
+  const meta = connectionCardMeta(connection, isPendingApproval);
+  const pendingApproval = usePendingPairingApproval(connection.url);
 
   return (
     <div
@@ -234,6 +249,7 @@ function ConnectionRow({
           type="button"
           className="station-connect-row__select"
           disabled={busy}
+          ref={detailsTriggerRef}
           aria-label={`View details for ${connectionDisplayLabel(connection)}`}
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((open) => !open)}
@@ -263,10 +279,44 @@ function ConnectionRow({
                     : 'Reachable'
                   : dotStatus === 'error'
                     ? "Can't connect"
-                    : 'Connecting'}
+                    : isPendingApproval && meta
+                      ? meta.line
+                      : 'Connecting'}
             </span>
           )}
         </div>
+        {/* The status line above says "Waiting for approval" once; this
+            row adds only what is not said there: how long the request has
+            left, and the one thing to do about it. */}
+        {isPendingApproval &&
+          meta &&
+          (pendingApproval || onCancelPendingApproval) && (
+            <div className="station-connect-row__meta station-connect-row__pending">
+              {pendingApproval && (
+                <span aria-live="off">
+                  {/* The hook's own ticking clock, so this reading and the
+                      hook's expiry decision never disagree. */}
+                  {requestExpiryLabel(
+                    pendingApproval.expiresAt,
+                    pendingApproval.expiresAt - pendingApproval.remainingMs,
+                  )}
+                </span>
+              )}
+              {onCancelPendingApproval && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onCancelPendingApproval();
+                  }}
+                  aria-label={`Stop waiting for ${connectionDisplayLabel(connection)}`}
+                  className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
+                >
+                  Stop waiting
+                </button>
+              )}
+            </div>
+          )}
         {detailsOpen && (
           <div className="station-connect-row__details">
             <button
@@ -296,7 +346,9 @@ function ConnectionRow({
             >
               Edit Station
             </button>
-            {renderConnectionDetails?.(connection)}
+            {/* Station-scoped settings need access this device does not
+                have yet; they return once the request is approved. */}
+            {!isPendingApproval && renderConnectionDetails?.(connection)}
           </div>
         )}
         {isLocalServerDown ? (
@@ -356,7 +408,7 @@ function ConnectionRow({
          * region gets announced as part of the status update, which is not
          * what a live region is for.
          */}
-        {meta && (
+        {meta && !isPendingApproval && (
           <div className="station-connect-row__meta station-connect-row__meta--warning">
             <span role="status">{meta.line}</span>
             {meta.action === 'request-access' && (
@@ -583,6 +635,7 @@ export function ConnectionListPanel({
   allowManualCredentials = true,
   getStatus,
   pendingConnectionId,
+  onCancelPendingApproval,
   onSelect,
   onCheck,
   onStartEdit,
@@ -608,10 +661,24 @@ export function ConnectionListPanel({
   hasLocalStation = true,
   onViewDevices,
   onDiscover,
+  discoverTriggerRef,
   discoveryAvailable,
   listFooterContent,
   renderConnectionDetails,
 }: ConnectionListPanelProps) {
+  const editNameRef = useRef<HTMLInputElement>(null);
+  const detailsTriggersRef = useRef(new Map<string, HTMLButtonElement>());
+  const previousEditingIdRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousEditingIdRef.current;
+    previousEditingIdRef.current = editingId;
+    if (editingId !== null) {
+      if (editingId !== previous) editNameRef.current?.focus();
+    } else if (previous !== null) {
+      const trigger = detailsTriggersRef.current.get(previous);
+      if (trigger) applyReturnFocus([trigger]);
+    }
+  }, [editingId]);
   const selected = connections.find(
     (connection) => connection.id === activeConnectionId,
   );
@@ -664,6 +731,7 @@ export function ConnectionListPanel({
                 )}
               <input
                 type="text"
+                ref={editNameRef}
                 value={editName}
                 aria-label="Station name"
                 disabled={editPending}
@@ -760,9 +828,14 @@ export function ConnectionListPanel({
           ) : (
             <ConnectionRow
               key={connection.id}
+              detailsTriggerRef={(node) => {
+                if (node) detailsTriggersRef.current.set(connection.id, node);
+                else detailsTriggersRef.current.delete(connection.id);
+              }}
               connection={connection}
               activeConnectionId={activeConnectionId}
               pendingConnectionId={pendingConnectionId}
+              onCancelPendingApproval={onCancelPendingApproval}
               onSelect={onSelect}
               onCheck={onCheck}
               onStartEdit={onStartEdit}
@@ -818,7 +891,9 @@ export function ConnectionListPanel({
         >
           <h3>Connect to another computer</h3>
           <p>
-            Use its Station address, or a QR code or pairing code created there.
+            {hasCameraApi()
+              ? 'Use its Station address, or a QR code or pairing code created there.'
+              : 'Use its Station address, or a pairing code created there.'}
           </p>
           <button
             type="button"
@@ -827,13 +902,15 @@ export function ConnectionListPanel({
           >
             {addStationLabel}
           </button>
-          <button
-            type="button"
-            onClick={onScanQr}
-            className="station-connect-btn station-connect-btn--secondary"
-          >
-            Scan a QR code
-          </button>
+          {hasCameraApi() && (
+            <button
+              type="button"
+              onClick={onScanQr}
+              className="station-connect-btn station-connect-btn--secondary"
+            >
+              Scan a QR code
+            </button>
+          )}
           <button
             ref={enterPairingCodeRef}
             type="button"
@@ -844,11 +921,12 @@ export function ConnectionListPanel({
           </button>
           {discoveryAvailable && (
             <button
+              ref={discoverTriggerRef}
               type="button"
               onClick={onDiscover}
               className="station-connect-btn station-connect-btn--secondary"
             >
-              Find other Stations
+              Find nearby Stations
             </button>
           )}
         </section>
@@ -862,7 +940,7 @@ export function ConnectionListPanel({
               <div id="connection-list-pairing-refusal">{pairingRefusal}</div>
             ) : (
               <p>
-                Invite your phone to{' '}
+                Invite another device to{' '}
                 {connections.find(
                   (connection) => connection.id === activeConnectionId,
                 )?.name ?? 'the selected Station'}

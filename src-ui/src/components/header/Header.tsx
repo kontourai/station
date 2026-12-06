@@ -1,3 +1,4 @@
+import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -6,12 +7,39 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
 import { MenuGlyph, SidebarGlyph } from '../icons/Glyph';
+import { CommandPaletteEntry } from './CommandPaletteEntry';
 import { HeaderActions } from './HeaderActions';
 import { LayoutSwitcher } from './LayoutSwitcher';
 import { RegionToolbarControls } from './RegionToolbarControls';
 import { useHeaderViewModel } from './useHeaderViewModel';
 import '../chat/chat.css';
 import './Header.css';
+
+/**
+ * A direct pane route's name, from the same pane-catalog query the route view
+ * reads (one shared cache entry). Nothing until the catalog names it.
+ */
+function PaneCrumb({
+  projectSlug,
+  descriptorId,
+}: {
+  projectSlug: string;
+  descriptorId: string;
+}) {
+  const { data } = useProjectWorkspacePanesQuery(projectSlug);
+  const name = data?.descriptors.find(
+    (descriptor) => descriptor.id === descriptorId,
+  )?.name;
+  if (!name) return null;
+  return (
+    <>
+      <span className="app-toolbar__breadcrumb-sep">/</span>
+      <span aria-current="page" className="app-toolbar__breadcrumb-current">
+        {name}
+      </span>
+    </>
+  );
+}
 
 interface HeaderProps {
   currentView?: NavigationView;
@@ -102,7 +130,13 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           views, the section name (clickable up to its root) for standalone
           views. */}
       {breadcrumb && (
-        <div className="app-toolbar__breadcrumb">
+        <div
+          className={
+            breadcrumb.paneDescriptorId
+              ? 'app-toolbar__breadcrumb app-toolbar__breadcrumb--pane'
+              : 'app-toolbar__breadcrumb'
+          }
+        >
           {breadcrumb.projectSlug ? (
             <>
               <span
@@ -129,6 +163,12 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
                   />
                 </>
               )}
+              {breadcrumb.paneDescriptorId && (
+                <PaneCrumb
+                  projectSlug={breadcrumb.projectSlug}
+                  descriptorId={breadcrumb.paneDescriptorId}
+                />
+              )}
             </>
           ) : breadcrumb.section ? (
             <span
@@ -150,6 +190,8 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       )}
 
       <div className="app-toolbar__spacer" />
+
+      <CommandPaletteEntry />
 
       <HeaderActions
         helpPrompts={helpPrompts}
