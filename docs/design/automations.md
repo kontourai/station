@@ -458,18 +458,21 @@ to be refused at start:
 | --- | --- | --- |
 | Claude | Tool, escalation, browser-server and all-tools grants; the engine is forwarded its own folder, command-rule and edit-mode updates | Hears a one-call accept: keeps and forwards nothing |
 | Codex | Tool and all-tools grants | One-call accept |
-| ACP engines | Tool and all-tools grants; an OpenCode edit grant | One-call accept |
+| ACP engines | Tool and all-tools grants; an OpenCode edit grant; the agent's own memory when it is sent allow-always | One-call accept, sent as allow-once where the agent offers it |
 | Copilot | Its grant list | One-call accept |
 | Station agent | Its approval registry | One-call accept |
 | Muse serve, OpenCode serve | Session grants | One-call accept |
 | Bedrock, Ollama, Muse | Nothing: a session answer is already a one-call approval | Unchanged |
 | Remote task | Nothing: it asks for no approvals | Unchanged |
 
-One engine keeps something after a one-call accept: Claude remembers a
-network host for the rest of the session once it is allowed. The Claude
-adapter reports that, and any update it forwarded to the engine, through
-`holdsStandingSessionGrants`, so the second rule catches it. A parked or
-restarted engine starts with none of these.
+Two engines can keep something after a one-call accept. Claude remembers a
+network host for the rest of the session once it is allowed. An ACP agent
+that offers no allow-once option is sent its allow-always option, and then
+keeps that permission itself. Both adapters report it through
+`holdsStandingSessionGrants`, along with every grant they hold, so the
+second rule catches it. A parked or restarted engine starts with none of
+these. The other adapters do not report: for them the first rule is the
+whole protection.
 
 Actions without steps and ordinary chats keep every grant as before.
 
@@ -619,9 +622,10 @@ Limits and gaps:
 - An engine that outlives a Station restart was not started by the new
   process, so what it runs under cannot be established there: a later step
   on it fails with `step_posture_changed`.
-- Claude's remembered network host is the only permission Station knows of
-  that an engine keeps after a one-call answer. An engine that kept
-  something else without its adapter reporting it would not be seen.
+- Claude's remembered network host and an ACP agent's allow-always are the
+  only permissions Station knows of that an engine keeps after a one-call
+  answer. An engine that kept something else without its adapter reporting
+  it would not be seen.
 - Only a stepped run gives up the slot of an unknown handoff, and only a
   stepped run's respawn is handed its rule's approval mode again. An action
   without steps behaves as before in both.
