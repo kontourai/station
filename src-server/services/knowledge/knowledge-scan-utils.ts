@@ -258,14 +258,16 @@ export async function resolveKnowledgeScanPath(
 }
 
 /**
- * A scan folder Station will not start in. The message is fixed: it is shown to
- * the person who ran the scan, and names no path.
+ * What the person who ran the scan is told when Station will not start in the
+ * folder. Fixed, and it names no path.
  */
+export const SCAN_FOLDER_REFUSED_SENTENCE =
+  "Station can't scan that folder: it is not inside the repository this knowledge namespace names. Nothing was scanned.";
+
+/** A scan folder Station will not start in. */
 export class KnowledgeScanFolderRefusedError extends Error {
   constructor() {
-    super(
-      "Station can't scan that folder: it is not inside the repository this knowledge namespace names. Nothing was scanned.",
-    );
+    super(SCAN_FOLDER_REFUSED_SENTENCE);
     this.name = 'KnowledgeScanFolderRefusedError';
   }
 }
