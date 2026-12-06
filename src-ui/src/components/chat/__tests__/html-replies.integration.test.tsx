@@ -137,7 +137,9 @@ test.each([
             method: 'tool.completed',
             turnId: 'turn-a',
             itemId: 'item-a',
-            toolCallId: publication ? `html-reply:${reference.pageId}` : 'call-a',
+            toolCallId: publication
+              ? `html-reply:${reference.pageId}`
+              : 'call-a',
             toolName,
             status: 'success',
             output: JSON.stringify(result).slice(0, 84),

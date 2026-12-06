@@ -8,13 +8,13 @@ import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { createGateTestRegistry } from '../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { FakeAcpProcess } from '../../providers/__tests__/fake-acp-process.js';
-import { AcpAdapter } from '../../providers/adapters/acp-adapter.js';
-import { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
 import {
   emit,
   FakeCodexProcess,
 } from '../../providers/__tests__/codex-adapter-wire-harness.js';
+import { FakeAcpProcess } from '../../providers/__tests__/fake-acp-process.js';
+import { AcpAdapter } from '../../providers/adapters/acp-adapter.js';
+import { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
 import type { ACPProcess } from '../acp/acp-process.js';
@@ -192,7 +192,10 @@ test.each(['acp', 'codex'] as const)(
     const publish = () =>
       app.request('/render', {
         method: 'POST',
-        body: JSON.stringify({ html: `<p>${'x'.repeat(8874)}</p>`, height: 450 }),
+        body: JSON.stringify({
+          html: `<p>${'x'.repeat(8874)}</p>`,
+          height: 450,
+        }),
       });
     try {
       const started = service.dispatch({
@@ -248,7 +251,8 @@ test.each(['acp', 'codex'] as const)(
         const rendered = await publish();
         expect(rendered.status).toBe(200);
         const htmlReply = htmlReplyReference(await rendered.json());
-        if (!htmlReply) throw new Error('No publication reference was returned');
+        if (!htmlReply)
+          throw new Error('No publication reference was returned');
         const retry = await publish();
         expect(retry.status).toBe(200);
         expect(await retry.json()).toEqual({ success: true, htmlReply });
@@ -302,11 +306,13 @@ test.each(['acp', 'codex'] as const)(
             { stableIds: true },
           );
           expect(
-            messages.flatMap((message) => message.parts).flatMap((part) =>
-              part.type === 'tool-invocation' && part.htmlReply
-                ? [part.htmlReply]
-                : [],
-            ),
+            messages
+              .flatMap((message) => message.parts)
+              .flatMap((part) =>
+                part.type === 'tool-invocation' && part.htmlReply
+                  ? [part.htmlReply]
+                  : [],
+              ),
           ).toEqual([htmlReply]);
           expect(reloaded.htmlReplyPages().read(htmlReply)?.height).toBe(450);
         } finally {
