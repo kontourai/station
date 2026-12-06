@@ -1158,8 +1158,7 @@ server; a separately installed server keeps its own update and restart steps.
 Update policies remain in Settings.
 
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
-the reading time, as does leaving the app. A desktop shows two at a time and a phone
-one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
+the reading time, as does leaving the app. Extra messages wait behind **View all**.
 **Notifications** includes recent local messages and a clear action, separately
 from the server-backed attention inbox. Only messages explicitly approved for safe
 recall survive a reload, on this device and for the selected Station. Actions and
