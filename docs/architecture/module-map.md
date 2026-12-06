@@ -891,8 +891,12 @@ binds one explicit-lifecycle reader to that owner's canonical file. Its fixed
 worker operation reuses TaskGraph validation, ordering, and JsonFileStore's
 missing-primary `.previous` recovery; corrupt primary data never falls back.
 The worker accepts files up to 8 MiB (with a bounded one-byte overflow probe;
-oversize is unavailable, not empty), scans the
-existing bounded Task window, and transfers only a bounded provider page.
+oversize is unavailable, not empty). Project and Task filters select the
+scope before the 1,000-Task content window. An exact query-ID match is selected
+from the whole authorized file before that window and ranks above title and
+message matches. Description snippets center on the match when one exists.
+A larger scope still reports a partial window; only a bounded provider page
+crosses the port.
 One request may execute per reader; there is no queue. The runtime warms both
 workers at composition and awaits the readers needed by each operation before
 starting its read deadlines. Readiness is bounded by the worker's own deadline;
@@ -916,7 +920,9 @@ live in `transcript-search-queries.ts`, reused by EventStore and a read-only
 worker. The worker never constructs EventStore, migrates a database, or receives
 a branded SessionReadAuthority. Missing databases/schema and oversized read
 facts are unavailable, never empty/ownerless success. Candidate content is
-bounded before leaving SQLite; only excerpts/identities cross the worker port.
+bounded before leaving SQLite; excerpts, identities and the current authorized
+conversation title cross the worker port. A missing or oversized title falls
+back to the message role label; it does not invent a conversation name.
 For ACP completions without a final output field, the index and exact reader
 use the text deltas recorded before that completion in the same execution Session
 and turn. Existing indexes recover those replies in bounded backfill windows.
