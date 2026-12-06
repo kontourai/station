@@ -10,13 +10,26 @@
  *   one scope rule (`stationControlScopeRefusal`, the owner's `view`
  *   action), and never a Session that runs `host`, whoever the caller is.
  *
- * Every milestone is decided when it is read, never when it was published,
- * and one the reader may not see is left out without a trace: no error, no
- * count, no gap (the feed's positions are times, not a count).
+ * A reader reads only the feed partitions its own authority admits (its
+ * owner, and tenant on a hosted Station). Inside those, every milestone is
+ * decided when it is delivered, never when it was published:
  *
- * Gated by the `milestone-feed` Feature Preview, selected first on every
- * request and again on every pass of a stream. Off, both leaves answer the
- * typed 404 before reading the caller, the cursor or the feed.
+ * - the Session rule above;
+ * - the conversation rule (`canUserReadConversation`): without it a
+ *   Session's milestone is delivered without its conversation id, and a
+ *   milestone that belongs to the conversation (pull request feedback, a
+ *   scheduled run) is not delivered;
+ * - for a scheduled run, the scheduler's own run-read rule as well.
+ *
+ * Authority is the request's as it stands at delivery. A poll that held open
+ * answers `authorization_expired` when its credential or scope went while it
+ * waited. A stream checks before every frame and once a second while idle,
+ * re-decides each row as it writes it, and ends when the credential goes.
+ *
+ * Gated by the `milestone-feed` Feature Preview. Every request first brings
+ * the feed in line with the preview (`sync`), then selects it. Off, both
+ * leaves answer the typed 404 before reading the caller, the cursor or the
+ * feed, and every open poll and stream ends.
  */
 import {
   MILESTONE_PAGE_DEFAULT_LIMIT,
@@ -28,6 +41,7 @@ import {
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import {
   type HostedTenantRegistry,
+  type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
@@ -36,12 +50,19 @@ import type { StationControlDispatchScope } from '../../runtime/mcp/station-cont
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
-  decodeMilestoneCursor,
-  encodeMilestoneCursor,
-  type MilestoneCursor,
   type MilestoneFeed,
+  type MilestoneReaderRules,
+  type MilestoneRow,
+  type MilestoneRunRecord,
+  milestoneOfRow,
 } from '../../services/orchestration/milestone-feed.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
+import {
+  type OrchestrationStreamPresenceSubject,
+  orchestrationStreamPresenceSubjectForSession,
+  orchestrationStreamPresenceSubjectFromAuthority,
+  sameOrchestrationStreamPresenceSubject,
+} from '../../services/orchestration/orchestration-stream-presence.js';
 import {
   type StationControlScope,
   stationControlRefusal,
@@ -61,17 +82,44 @@ const MILESTONE_FEED_PREVIEW = {
   label: 'Milestone feed',
 } as const;
 
-/** How many milestones one pass of a stream writes before it looks again. */
-const STREAM_BATCH = 100;
+/**
+ * The most rows one stream connection holds at a time: it reads this many,
+ * writes them one by one, then reads again. Everything else waits in the feed.
+ */
+const STREAM_ROWS_HELD = 8;
+/** How often an idle stream asks whether its credential is still good. */
+const STREAM_CURRENCY_CHECK_MS = 1_000;
 
 interface MilestoneFeedRouteDeps {
   feed: MilestoneFeed;
+  /** Bring the feed in line with the preview's choice as it stands now. */
+  sync(): void;
   preview: {
     select<T>(branches: { enabled: () => T; disabled: () => T }): T;
   };
-  orchestrationService: Pick<OrchestrationService, 'canUserReadSession'>;
+  orchestrationService: Pick<
+    OrchestrationService,
+    'canUserReadSession' | 'canUserReadConversation'
+  >;
   resolvePrincipal?: (c: PrincipalResolutionContext) => PrincipalRef;
   hostedTenantRegistry?: HostedTenantRegistry;
+  /**
+   * Whether this request's credential and scope would pass ingress for this
+   * route now (`isRuntimeRequestPrincipalCurrent`, and for an agent its
+   * station-control token). Asked at every delivery.
+   */
+  isRequestCurrent(request: Request): boolean;
+  /**
+   * On a self-hosted Station, the owners whose chats one person reads as
+   * their own (the operator and the approved devices of one account);
+   * `undefined` for a person who reads only their own.
+   */
+  personalOwnerIds?(userId: string): readonly string[] | undefined;
+  /**
+   * The scheduler's own read rule for a run. Absent, no run milestone is
+   * delivered to anyone.
+   */
+  mayReadRun?(c: Context, run: MilestoneRunRecord): boolean;
 }
 
 interface MilestoneFeedPersonDeps extends MilestoneFeedRouteDeps {
@@ -131,10 +179,9 @@ function bounded(
 /** What one request asks for, or the refusal that answers it. */
 function readQuery(
   c: Context,
+  feed: MilestoneFeed,
   cursorValue: string | undefined,
-):
-  | { after?: MilestoneCursor; limit: number; waitMs: number }
-  | { refusal: Response } {
+): { after?: string; limit: number; waitMs: number } | { refusal: Response } {
   const limit = bounded(
     c.req.query('limit'),
     MILESTONE_PAGE_DEFAULT_LIMIT,
@@ -158,9 +205,7 @@ function readQuery(
         `waitMs must be a whole number from 0 to ${MILESTONE_WAIT_MAX_MS}.`,
       ),
     };
-  const after =
-    cursorValue === undefined ? undefined : decodeMilestoneCursor(cursorValue);
-  if (cursorValue !== undefined && !after)
+  if (cursorValue !== undefined && !feed.acceptsCursor(cursorValue))
     return {
       refusal: invalid(
         c,
@@ -168,55 +213,111 @@ function readQuery(
         'after is not a cursor this feed returned. Omit it to read what the feed holds.',
       ),
     };
-  return { ...(after ? { after } : {}), limit, waitMs };
+  return {
+    ...(cursorValue !== undefined ? { after: cursorValue } : {}),
+    limit,
+    waitMs,
+  };
 }
 
 /**
- * One reader: the slot key its polls and streams share, and its rule. The
- * rule remembers each Session's answer for one read only, so a Session with
- * many milestones is decided once per read and a change of access is seen by
- * the next read.
+ * One reader: the slot key its polls and streams share, and its rules. The
+ * rules are made afresh for every read and every frame, so a change of access
+ * is seen by the next delivery; within one read each Session and each
+ * conversation is decided once.
  */
 interface Reader {
   key: string;
-  admitter(): (milestone: Milestone) => boolean;
+  rules(): MilestoneReaderRules;
 }
 
-const perRead =
-  (decide: (sessionId: string) => boolean) =>
-  (): ((milestone: Milestone) => boolean) => {
-    const decided = new Map<string, boolean>();
-    return (milestone) => {
-      let answer = decided.get(milestone.sessionId);
-      if (answer === undefined) {
-        try {
-          answer = decide(milestone.sessionId);
-        } catch {
-          // A Session Station cannot decide is one the reader does not see.
-          answer = false;
-        }
-        decided.set(milestone.sessionId, answer);
-      }
-      return answer;
-    };
+const once = <T>(decide: (id: string) => T) => {
+  const decided = new Map<string, T>();
+  return (id: string): T => {
+    if (!decided.has(id)) decided.set(id, decide(id));
+    return decided.get(id)!;
   };
+};
+
+/**
+ * The partitions an authority reads: its own owner subject, and on a
+ * self-hosted Station those of the one account it shares chats with.
+ */
+function partitionRule(
+  deps: MilestoneFeedRouteDeps,
+  authority: SessionReadAuthority,
+): (partition: OrchestrationStreamPresenceSubject) => boolean {
+  let own: OrchestrationStreamPresenceSubject[] | undefined;
+  return (partition) => {
+    if (!own) {
+      const hosted = orchestrationStreamPresenceSubjectFromAuthority(authority);
+      own =
+        authority.mode === 'hosted'
+          ? hosted
+            ? [hosted]
+            : []
+          : [
+              ...new Set([
+                authority.userId,
+                ...(deps.personalOwnerIds?.(authority.userId) ?? []),
+              ]),
+            ].map((ownerId) =>
+              orchestrationStreamPresenceSubjectForSession(ownerId),
+            );
+    }
+    return own.some((subject) =>
+      sameOrchestrationStreamPresenceSubject(subject, partition),
+    );
+  };
+}
+
+/**
+ * The part of the rule both readers share, after the Session itself was
+ * admitted: the scheduler's rule for a run, and the conversation rule.
+ */
+function deliver(
+  c: Context,
+  deps: MilestoneFeedRouteDeps,
+  row: MilestoneRow,
+  readsConversation: (conversationId: string) => boolean,
+): Milestone | undefined {
+  if (row.run && deps.mayReadRun?.(c, row.run) !== true) return undefined;
+  const conversation =
+    row.conversationId !== undefined && readsConversation(row.conversationId);
+  if (row.scope === 'conversation' && !conversation) return undefined;
+  return milestoneOfRow(row, conversation);
+}
+
+const expired = (c: Context) =>
+  c.json(
+    {
+      success: false,
+      code: 'authorization_expired',
+      error: 'This credential can no longer read milestones.',
+    },
+    403,
+  );
 
 async function answerPoll(
   c: Context,
   deps: MilestoneFeedRouteDeps,
   reader: Reader,
 ): Promise<Response> {
-  const query = readQuery(c, c.req.query('after'));
+  const query = readQuery(c, deps.feed, c.req.query('after'));
   if ('refusal' in query) return query.refusal;
   const outcome = await deps.feed.wait({
     reader: reader.key,
-    admitter: reader.admitter,
+    rules: reader.rules,
     limit: query.limit,
     timeoutMs: query.waitMs,
     signal: c.req.raw.signal,
+    current: () => deps.isRequestCurrent(c.req.raw),
     ...(query.after ? { after: query.after } : {}),
   });
   if (outcome.kind === 'capacity') return capacity(c, outcome.scope);
+  // The same answer a request arriving now would get.
+  if (outcome.kind === 'stopped') return disabled(c);
+  if (outcome.kind === 'revoked') return expired(c);
   if (outcome.kind === 'aborted')
     return c.json(
       {
@@ -226,15 +327,28 @@ async function answerPoll(
       },
       408,
     );
-  const { kind: _kind, ...page } = outcome;
-  return c.json({ success: true, data: page satisfies MilestonePage });
+  const page: MilestonePage = {
+    milestones: outcome.entries.map((entry) => entry.milestone),
+    cursor: outcome.cursor,
+    ...(outcome.missed ? { missed: outcome.missed } : {}),
+  };
+  return c.json({ success: true, data: page });
 }
 
 /**
- * The stream. Each connection holds a cursor and nothing else: what it has
- * not written yet waits in the feed itself, so a slow connection costs no
- * memory of its own. One that falls further behind than the feed holds is
- * written `missed` and closed; the frame's id is where to resume.
+ * The stream. A connection holds its cursor and at most `STREAM_ROWS_HELD`
+ * rows; everything else waits in the feed, so a slow connection costs no
+ * memory of its own.
+ *
+ * Each frame is authorized as it is written: the credential is checked, and
+ * the row is decided again, so nothing queued carries an earlier authority
+ * into a later write. A reader that fell further behind than the feed holds
+ * is written `missed`, whose id is where to resume, and closed.
+ *
+ * A write blocked on a client that is not reading never delays an ending.
+ * When the feed is turned off, the credential goes, or the reader falls
+ * behind while a write is blocked, the connection is given up at once; such
+ * a reader learns it fell behind when it reconnects.
  */
 function answerStream(
   c: Context,
@@ -243,31 +357,70 @@ function answerStream(
 ): Response {
   const query = readQuery(
     c,
+    deps.feed,
     c.req.header('Last-Event-ID') ?? c.req.query('after'),
   );
   if ('refusal' in query) return query.refusal;
   const slot = deps.feed.acquire(reader.key);
   if (slot.kind === 'capacity') return capacity(c, slot.scope);
   const { feed } = deps;
+  const request = c.req.raw;
   return streamSSE(c, async (stream) => {
-    let cursor = query.after;
+    let after = query.after;
     let closed = false;
     let dirty = true;
+    let writing = false;
     let wake: (() => void) | undefined;
+    let settleEnded!: () => void;
+    const ended = new Promise<void>((resolve) => {
+      settleEnded = resolve;
+    });
     const stop = () => {
       closed = true;
+      settleEnded();
       wake?.();
     };
+    /** Whether this connection has no right to another frame. */
+    const mustEnd = () => {
+      try {
+        return !feed.active || !deps.isRequestCurrent(request);
+      } catch {
+        return true;
+      }
+    };
     stream.onAbort(stop);
-    const signal = c.req.raw.signal;
-    signal.addEventListener('abort', stop, { once: true });
+    request.signal.addEventListener('abort', stop, { once: true });
     const unsubscribe = feed.subscribe(() => {
       dirty = true;
+      if (writing && (mustEnd() || feed.isBehind(after, reader.rules().reads)))
+        stop();
       wake?.();
     });
+    const currency = setInterval(() => {
+      if (mustEnd()) stop();
+    }, STREAM_CURRENCY_CHECK_MS);
+    currency.unref?.();
     const stopPings = sseKeepalive(stream);
+    /** Writes one frame if the connection may still have it; false ends it. */
+    const writeAuthorized = async (frame: {
+      event: string;
+      id: string;
+      data: string;
+    }) => {
+      if (closed || stream.aborted || mustEnd()) return false;
+      writing = true;
+      try {
+        await Promise.race([stream.writeSSE(frame), ended]);
+      } catch {
+        // The connection is gone.
+        stop();
+      } finally {
+        writing = false;
+      }
+      return !closed;
+    };
     try {
-      while (!closed && !signal.aborted && !stream.aborted) {
+      reading: while (!closed && !request.signal.aborted && !stream.aborted) {
         if (!dirty) {
           await new Promise<void>((resolve) => {
             wake = resolve;
@@ -276,49 +429,49 @@ function answerStream(
           continue;
         }
         dirty = false;
-        // Turned off while this stream was open: it ends here.
+        deps.sync();
         if (
+          mustEnd() ||
           !deps.preview.select({ enabled: () => true, disabled: () => false })
         )
           break;
         const page = feed.read({
-          admitter: reader.admitter,
-          limit: STREAM_BATCH,
-          ...(cursor ? { after: cursor } : {}),
+          rules: reader.rules,
+          limit: STREAM_ROWS_HELD,
+          entryCursors: true,
+          ...(after ? { after } : {}),
         });
         if (page.missed) {
-          // Resume just before the earliest milestone this reader may read
-          // (it will be shown that one anyway), else from now.
-          const earliest = page.milestones[0];
-          await stream.writeSSE({
+          await writeAuthorized({
             event: 'missed',
-            id: earliest
-              ? encodeMilestoneCursor({
-                  epoch: feed.epoch,
-                  seq: earliest.seq - 1,
-                })
-              : page.cursor,
+            id: page.start,
             data: JSON.stringify(page.missed),
           });
           break;
         }
-        for (const milestone of page.milestones)
-          await stream.writeSSE({
-            event: 'milestone',
-            id: encodeMilestoneCursor({
-              epoch: feed.epoch,
-              seq: milestone.seq,
-            }),
-            data: JSON.stringify(milestone),
-          });
-        cursor = decodeMilestoneCursor(page.cursor);
+        for (const entry of page.entries) {
+          // Decided again now: the batch was formed before this write.
+          const milestone = reader.rules().project(entry.row);
+          if (
+            milestone &&
+            !(await writeAuthorized({
+              event: 'milestone',
+              id: entry.cursor,
+              data: JSON.stringify(milestone),
+            }))
+          )
+            break reading;
+          after = entry.cursor;
+        }
+        after = page.cursor;
         // A full batch may have more behind it.
-        if (page.milestones.length === STREAM_BATCH) dirty = true;
+        if (page.entries.length === STREAM_ROWS_HELD) dirty = true;
       }
     } finally {
+      clearInterval(currency);
       stopPings();
       unsubscribe();
-      signal.removeEventListener('abort', stop);
+      request.signal.removeEventListener('abort', stop);
       slot.release();
     }
   });
@@ -363,17 +516,34 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedPersonDeps) {
     );
     return {
       key: `person:${userId}`,
-      admitter: perRead((sessionId) => {
-        if (!deps.orchestrationService.canUserReadSession(sessionId, authority))
-          return false;
-        const scope = deps.personScope.ofThread(sessionId);
-        if (
-          only !== undefined &&
-          !(scope?.kind === 'project' && scope.id === only)
-        )
-          return false;
-        return deps.personScope.admits(userId, scope);
-      }),
+      rules: () => {
+        const readsSession = once((sessionId) => {
+          if (
+            !deps.orchestrationService.canUserReadSession(sessionId, authority)
+          )
+            return false;
+          const scope = deps.personScope.ofThread(sessionId);
+          if (
+            only !== undefined &&
+            !(scope?.kind === 'project' && scope.id === only)
+          )
+            return false;
+          return deps.personScope.admits(userId, scope);
+        });
+        const readsConversation = once((conversationId) =>
+          deps.orchestrationService.canUserReadConversation(
+            conversationId,
+            authority,
+          ),
+        );
+        return {
+          reads: partitionRule(deps, authority),
+          project: (row) =>
+            readsSession(row.sessionId)
+              ? deliver(c, deps, row, readsConversation)
+              : undefined,
+        };
+      },
     };
   };
 
@@ -385,14 +555,16 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedPersonDeps) {
         reader: Reader,
       ) => Response | Promise<Response>,
     ) =>
-    (c: Context) =>
-      deps.preview.select<Response | Promise<Response>>({
+    (c: Context) => {
+      deps.sync();
+      return deps.preview.select<Response | Promise<Response>>({
         disabled: () => disabled(c),
         enabled: () => {
           const who = reader(c);
           return who instanceof Response ? who : respond(c, deps, who);
         },
       });
+    };
 
   app.get('/', answer(answerPoll));
   app.get('/stream', answer(answerStream));
@@ -404,12 +576,14 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedPersonDeps) {
  * verified station-control caller only, and holds each milestone's Session
  * to the scope rule every agent read applies, with the owner's `view`
  * action. A Session that runs `host` is never returned to an agent, a bound
- * operator's included.
+ * operator's included. A conversation is held to the same rule, as a whole,
+ * before its id or anything that belongs to it is delivered.
  */
 export function createMilestoneFeedAgentRoutes(deps: MilestoneFeedAgentDeps) {
   const app = new Hono();
-  app.get('/milestones', (c) =>
-    deps.preview.select<Response | Promise<Response>>({
+  app.get('/milestones', (c) => {
+    deps.sync();
+    return deps.preview.select<Response | Promise<Response>>({
       disabled: () => disabled(c),
       enabled: () => {
         const authorityOfRequest = stationControlRequestAuthority(c.req.raw);
@@ -426,23 +600,56 @@ export function createMilestoneFeedAgentRoutes(deps: MilestoneFeedAgentDeps) {
           getTenantRequestContext(c.req.raw),
           deps.hostedTenantRegistry,
         );
+        const inScope = (
+          ref:
+            | { kind: 'thread'; threadId: string; remote: false }
+            | { kind: 'conversation'; conversationId: string; remote: false },
+        ) => {
+          const target = deps.stationControlDispatchScope?.target(ref, 'view');
+          return (
+            target !== undefined &&
+            !target.host &&
+            !stationControlScopeRefusal(caller, target)
+          );
+        };
         return answerPoll(c, deps, {
           key: `agent:${caller.sessionId}`,
-          admitter: perRead((sessionId) => {
-            const target = deps.stationControlDispatchScope?.target(
-              { kind: 'thread', threadId: sessionId, remote: false },
-              'view',
+          rules: () => {
+            const readsSession = once(
+              (sessionId) =>
+                inScope({
+                  kind: 'thread',
+                  threadId: sessionId,
+                  remote: false,
+                }) &&
+                deps.orchestrationService.canUserReadSession(
+                  sessionId,
+                  authority,
+                ),
             );
-            return (
-              target !== undefined &&
-              !target.host &&
-              !stationControlScopeRefusal(caller, target) &&
-              deps.orchestrationService.canUserReadSession(sessionId, authority)
+            const readsConversation = once(
+              (conversationId) =>
+                inScope({
+                  kind: 'conversation',
+                  conversationId,
+                  remote: false,
+                }) &&
+                deps.orchestrationService.canUserReadConversation(
+                  conversationId,
+                  authority,
+                ),
             );
-          }),
+            return {
+              reads: partitionRule(deps, authority),
+              project: (row) =>
+                readsSession(row.sessionId)
+                  ? deliver(c, deps, row, readsConversation)
+                  : undefined,
+            };
+          },
         });
       },
-    }),
-  );
+    });
+  });
   return app;
 }

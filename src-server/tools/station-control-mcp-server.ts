@@ -157,6 +157,20 @@ export function offerStationControlToolWhen(
   offeredWhen.set(name, offered);
 }
 
+/**
+ * Whether `name` is offered to a session right now. For a list that is built
+ * once and reused (the native engine's tool metadata): cache the definitions,
+ * and ask this each time a Session's own list is made from them.
+ */
+export function stationControlToolOffered(name: string): boolean {
+  try {
+    return offeredWhen.get(name)?.() !== false;
+  } catch {
+    // A condition that cannot be read withholds its tool.
+    return false;
+  }
+}
+
 export class StationControlToolRegistry {
   private readonly families = new Map<string, RegisteredTool[]>();
 
@@ -178,6 +192,12 @@ export class StationControlToolRegistry {
      */
     private readonly listableFor?: StationControlPolicyCaller['assurance'],
     private readonly disclosure?: StationControlDisclosure,
+    /**
+     * List a tool whose offer condition is false too. Only for a caller that
+     * keeps the definitions and applies {@link stationControlToolOffered}
+     * itself when it makes each Session's list.
+     */
+    private readonly everyOfferedTool?: boolean,
   ) {}
 
   private disclose(name: string, tool: RegisteredTool): RegisteredTool {
@@ -285,7 +305,8 @@ export class StationControlToolRegistry {
   private offers(name: string): boolean {
     if (this.allowedTools && !this.allowedTools.includes(name)) return false;
     if (this.listableFor === undefined) return true;
-    if (offeredWhen.get(name)?.() === false) return false;
+    if (!this.everyOfferedTool && !stationControlToolOffered(name))
+      return false;
     const policy = stationControlToolPolicy(name);
     return !policy || stationControlToolListable(policy, this.listableFor);
   }
@@ -430,6 +451,8 @@ export function createSelectedStationControlMcpServer(
   /** The session credential's assurance; see `StationControlToolRegistry`. */
   listableFor?: StationControlPolicyCaller['assurance'],
   disclosure?: StationControlDisclosure,
+  /** See `StationControlToolRegistry`'s `everyOfferedTool`. */
+  everyOfferedTool?: boolean,
 ): McpServer {
   const server = new McpServer(
     {
@@ -454,6 +477,7 @@ export function createSelectedStationControlMcpServer(
     undefined,
     listableFor,
     disclosure,
+    everyOfferedTool,
   );
   if (profile === 'station-knowledge') {
     registerKnowledgeDataTools(registry);

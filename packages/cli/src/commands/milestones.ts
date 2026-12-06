@@ -27,7 +27,6 @@ import { optionalValueFlag, type ParsedCoreArgs } from './core-api.js';
 /** One milestone as this command documents it. */
 function project(milestone: Milestone) {
   return {
-    seq: milestone.seq,
     kind: milestone.kind,
     sessionId: milestone.sessionId,
     ...(milestone.conversationId
@@ -57,7 +56,7 @@ function line(milestone: Milestone): string {
 
 const missedLine = (missed: MilestonesMissed): string =>
   missed.reason === 'restarted'
-    ? 'Missed milestones: Station restarted since that cursor. Showing what the feed holds now.'
+    ? 'Missed milestones: the feed started over since that cursor (Station restarted, or the feed was turned off). Showing what it holds now.'
     : 'Missed milestones: the feed no longer holds everything since that cursor. Showing what it holds now.';
 
 function parseLimit(parsed: ParsedCoreArgs): number | undefined {
@@ -136,7 +135,7 @@ export async function runMilestonesCommand(
         JSON.stringify({
           milestones: page.milestones.map(project),
           cursor: page.cursor,
-          ...(page.missed ? { missed: page.missed } : {}),
+          ...(page.missed ? { missed: { reason: page.missed.reason } } : {}),
         }),
       );
       return;
@@ -168,7 +167,9 @@ export async function runMilestonesCommand(
         ),
       onMissed: (missed) =>
         jsonMode
-          ? console.log(JSON.stringify({ frame: 'missed', ...missed }))
+          ? console.log(
+              JSON.stringify({ frame: 'missed', reason: missed.reason }),
+            )
           : console.error(missedLine(missed)),
     });
   } finally {

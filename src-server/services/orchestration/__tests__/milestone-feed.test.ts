@@ -1,35 +1,62 @@
-import { MILESTONE_KINDS } from '@kontourai/station-contracts/milestone-feed';
+import {
+  MILESTONE_KINDS,
+  type Milestone,
+} from '@kontourai/station-contracts/milestone-feed';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
-import { describe, expect, test } from 'vitest';
+import type {
+  SchedulerJob,
+  SchedulerLogEntry,
+} from '@kontourai/station-contracts/scheduler';
+import {
+  sessionReadAuthorityFromRequest,
+  tenantId,
+} from '@kontourai/station-contracts/tenancy';
+import { describe, expect, test, vi } from 'vitest';
 import { EventBus } from '../event-bus.js';
 import {
-  decodeMilestoneCursor,
-  encodeMilestoneCursor,
+  type MilestoneFact,
   MilestoneFeed,
-  observeMilestones,
-  observeScheduledRuns,
+  type MilestoneRow,
+  milestoneOfRow,
+  runMilestoneFeed,
+  runtimeEventMilestones,
+  scheduledRunMilestones,
+  settledScheduledRun,
 } from '../milestone-feed.js';
+import {
+  type OrchestrationStreamPresenceSubject,
+  orchestrationStreamPresenceSubjectForSession,
+  orchestrationStreamPresenceSubjectFromAuthority,
+  sameOrchestrationStreamPresenceSubject,
+} from '../orchestration-stream-presence.js';
 
 /** The numbers the API reference states. */
-const CAPACITY = 1_000;
+const PARTITION_CAPACITY = 500;
+const MAX_PARTITIONS = 64;
 const READERS_PER_READER = 4;
 
-const everything = () => () => true;
-const cursorOf = (value: string) => decodeMilestoneCursor(value)!;
+/** A Session id names its owner before the colon: `ana:chat-1`. */
+const ownerOf = (sessionId: string) => sessionId.split(':')[0]!;
+const subject = (owner: string) =>
+  orchestrationStreamPresenceSubjectForSession(owner);
 
-/** A feed on a clock the test owns: each `tick` is one millisecond later. */
-function feedAt(start = 1_800_000_000_000, capacity?: number) {
-  let now = start;
+/** A feed on a clock the test owns, already turned on. */
+function feedAt(
+  options: { partitionCapacity?: number; maxPartitions?: number } = {},
+) {
+  let now = 1_800_000_000_000;
   const feed = new MilestoneFeed({
     now: () => now,
-    ...(capacity ? { capacity } : {}),
-    conversationOf: (sessionId) => `conversation-of-${sessionId}`,
+    ...options,
+    partitionOf: (sessionId) => subject(ownerOf(sessionId)),
+    conversationOf: (sessionId) => `conversation-of-${ownerOf(sessionId)}`,
     projectOf: (sessionId) =>
-      sessionId.startsWith('p1-') ? 'project-1' : undefined,
+      sessionId.includes('p1-') ? 'project-1' : undefined,
   });
+  feed.start();
   return {
     feed,
     tick: (ms = 1) => {
@@ -38,53 +65,93 @@ function feedAt(start = 1_800_000_000_000, capacity?: number) {
   };
 }
 
-const finished = (sessionId: string, turnId: string) =>
-  ({ kind: 'turn.finished', sessionId, turnId }) as const;
+/** A reader who owns everything `owner` owns, and may see every row of it. */
+const reader = (
+  owner: string,
+  sees: (row: MilestoneRow) => boolean = () => true,
+) => ({
+  rules: () => ({
+    reads: (partition: OrchestrationStreamPresenceSubject) =>
+      sameOrchestrationStreamPresenceSubject(partition, subject(owner)),
+    project: (row: MilestoneRow) =>
+      sees(row) ? milestoneOfRow(row, true) : undefined,
+  }),
+});
 
-/** A runtime event as the engines publish it, with everything a turn carries. */
+const TURN = (n: number) => `turn:${String(n).padStart(64, '0')}`;
+const finished = (sessionId: string, n: number): MilestoneFact => ({
+  kind: 'turn.finished',
+  sessionId,
+  turnId: TURN(n),
+});
+const read = (feed: MilestoneFeed, owner: string, after?: string, limit = 50) =>
+  feed.read({ ...reader(owner), limit, ...(after ? { after } : {}) });
+const turnsOf = (page: { entries: readonly { milestone: Milestone }[] }) =>
+  page.entries.map((entry) => entry.milestone.turnId);
+
+/** A runtime event as the engines publish it. */
 const runtimeEvent = (
   fields: Record<string, unknown> & { method: string },
 ): CanonicalRuntimeEvent =>
   ({
     eventId: 'event-1',
     provider: 'codex',
-    threadId: 'session-1',
+    threadId: 'ana:chat-1',
     createdAt: '2026-11-01T10:00:00.000Z',
     ...fields,
   }) as unknown as CanonicalRuntimeEvent;
 
+/** A feed filled from a real bus by the real source, with the preview on. */
+function fromBus() {
+  const bus = new EventBus();
+  const { feed, tick } = feedAt();
+  feed.stop();
+  const state = { on: true };
+  const running = runMilestoneFeed(feed, () => state.on);
+  running.addSource(runtimeEventMilestones(bus));
+  running.sync();
+  const emit = (event: CanonicalRuntimeEvent) =>
+    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event, globalSequence: 1 });
+  return { bus, feed, tick, state, running, emit };
+}
+
 /** What the feed makes of one runtime event published on the bus. */
 function milestoneOf(event: CanonicalRuntimeEvent) {
-  const bus = new EventBus();
-  const feed = new MilestoneFeed();
-  observeMilestones(feed, { enabled: () => true, eventBus: bus });
-  bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event, globalSequence: 1 });
-  const [milestone, ...rest] = feed.read({
-    admitter: everything,
-    limit: 10,
-  }).milestones;
+  const { feed, emit } = fromBus();
+  emit(event);
+  const [entry, ...rest] = read(feed, 'ana').entries;
   expect(rest).toEqual([]);
-  if (!milestone) return undefined;
-  const { seq: _seq, occurredAt: _occurredAt, ...fact } = milestone;
+  if (!entry) return undefined;
+  const { occurredAt: _occurredAt, ...fact } = entry.milestone;
   return fact;
 }
 
 describe('what counts as a milestone', () => {
-  test('a completed turn finished; an aborted one, and an error that names its turn, failed', () => {
+  const base = {
+    sessionId: 'ana:chat-1',
+    conversationId: 'conversation-of-ana',
+  };
+
+  test('a completed turn finished; an error that names its turn failed', () => {
     expect(
-      milestoneOf(runtimeEvent({ method: 'turn.completed', turnId: 'turn-1' })),
-    ).toEqual({
-      kind: 'turn.finished',
-      sessionId: 'session-1',
-      turnId: 'turn-1',
-    });
-    for (const method of ['turn.aborted', 'runtime.error'])
-      expect(milestoneOf(runtimeEvent({ method, turnId: 'turn-1' }))).toEqual({
-        kind: 'turn.failed',
-        sessionId: 'session-1',
-        turnId: 'turn-1',
-      });
+      milestoneOf(runtimeEvent({ method: 'turn.completed', turnId: TURN(1) })),
+    ).toEqual({ ...base, kind: 'turn.finished', turnId: TURN(1) });
+    expect(
+      milestoneOf(runtimeEvent({ method: 'runtime.error', turnId: TURN(1) })),
+    ).toEqual({ ...base, kind: 'turn.failed', turnId: TURN(1) });
   });
+
+  test.each([
+    ['turn.aborted', {}],
+    ['turn.completed', { finishReason: 'cancelled' }],
+  ])(
+    'a stopped turn (%s %o) is turn.stopped, as the Session digest reads it',
+    (method, extra) => {
+      expect(
+        milestoneOf(runtimeEvent({ method, turnId: TURN(1), ...extra })),
+      ).toEqual({ ...base, kind: 'turn.stopped', turnId: TURN(1) });
+    },
+  );
 
   test('an error that names no turn, and one the engine will retry, are not ends', () => {
     expect(
@@ -94,7 +161,7 @@ describe('what counts as a milestone', () => {
       milestoneOf(
         runtimeEvent({
           method: 'runtime.error',
-          turnId: 'turn-1',
+          turnId: TURN(1),
           retriable: true,
         }),
       ),
@@ -113,11 +180,7 @@ describe('what counts as a milestone', () => {
             title: 'Run a command',
           }),
         ),
-      ).toEqual({
-        kind: 'person.needed',
-        sessionId: 'session-1',
-        requestId: 'request-1',
-      });
+      ).toEqual({ ...base, kind: 'person.needed', requestId: 'request-1' });
     },
   );
 
@@ -130,9 +193,26 @@ describe('what counts as a milestone', () => {
   ])('%s is not a milestone', (method) => {
     expect(
       milestoneOf(
-        runtimeEvent({ method, turnId: 'turn-1', requestId: 'request-1' }),
+        runtimeEvent({ method, turnId: TURN(1), requestId: 'request-1' }),
       ),
     ).toBeUndefined();
+  });
+
+  test('an error and the abort that follows it are one end of one turn', () => {
+    const { feed, emit, tick } = fromBus();
+    emit(runtimeEvent({ method: 'runtime.error', turnId: TURN(1) }));
+    tick();
+    emit(runtimeEvent({ method: 'turn.aborted', turnId: TURN(1) }));
+    emit(runtimeEvent({ method: 'turn.completed', turnId: TURN(2) }));
+    expect(
+      read(feed, 'ana').entries.map((entry) => [
+        entry.milestone.kind,
+        entry.milestone.turnId,
+      ]),
+    ).toEqual([
+      ['turn.failed', TURN(1)],
+      ['turn.finished', TURN(2)],
+    ]);
   });
 });
 
@@ -148,9 +228,7 @@ describe('a milestone carries ids and times only', () => {
   };
 
   test('nothing an event says in words reaches the serialized milestone', () => {
-    const bus = new EventBus();
-    const { feed } = feedAt();
-    observeMilestones(feed, { enabled: () => true, eventBus: bus });
+    const { feed, emit } = fromBus();
     const noisy = {
       outputText: SECRETS.outputText,
       title: SECRETS.title,
@@ -170,9 +248,9 @@ describe('a milestone carries ids and times only', () => {
       stopReason: SECRETS.outputText,
     };
     for (const event of [
-      runtimeEvent({ ...noisy, method: 'turn.completed', turnId: 'turn-1' }),
-      runtimeEvent({ ...noisy, method: 'turn.aborted', turnId: 'turn-2' }),
-      runtimeEvent({ ...noisy, method: 'runtime.error', turnId: 'turn-3' }),
+      runtimeEvent({ ...noisy, method: 'turn.completed', turnId: TURN(1) }),
+      runtimeEvent({ ...noisy, method: 'turn.aborted', turnId: TURN(2) }),
+      runtimeEvent({ ...noisy, method: 'runtime.error', turnId: TURN(3) }),
       runtimeEvent({
         ...noisy,
         method: 'request.opened',
@@ -180,21 +258,21 @@ describe('a milestone carries ids and times only', () => {
         requestType: 'approval',
       }),
     ])
-      bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event, globalSequence: 1 });
-    const { milestones } = feed.read({ admitter: everything, limit: 10 });
+      emit(event);
+    const milestones = read(feed, 'ana').entries.map(
+      (entry) => entry.milestone,
+    );
     expect(milestones.map((milestone) => milestone.kind)).toEqual([
       'turn.finished',
-      'turn.failed',
+      'turn.stopped',
       'turn.failed',
       'person.needed',
     ]);
     const serialized = JSON.stringify(milestones);
     for (const [name, secret] of Object.entries(SECRETS))
       expect([name, serialized.includes(secret)]).toEqual([name, false]);
-    // Every field is one this contract names, and every value is an id, a
-    // kind or a time.
+    // Every field is one this contract names: no position among them.
     const allowed = new Set([
-      'seq',
       'kind',
       'sessionId',
       'conversationId',
@@ -210,300 +288,407 @@ describe('a milestone carries ids and times only', () => {
         [],
       );
       expect(MILESTONE_KINDS).toContain(milestone.kind);
-      expect(new Date(milestone.occurredAt).toISOString()).toBe(
-        milestone.occurredAt,
-      );
     }
+  });
+
+  test('an id past the bound, shaped like a path, or written as a sentence is left out', () => {
+    const { feed, emit } = fromBus();
+    emit(
+      runtimeEvent({
+        method: 'request.opened',
+        requestId: 'r'.repeat(513),
+        requestType: 'approval',
+      }),
+    );
+    emit(
+      runtimeEvent({
+        method: 'request.opened',
+        requestId: '../../home/someone/notes.md',
+        requestType: 'approval',
+      }),
+    );
+    emit(
+      runtimeEvent({
+        method: 'request.opened',
+        requestId: 'please approve this now',
+        requestType: 'approval',
+      }),
+    );
+    // An engine's own turn id is free text: only a Station-issued one is kept.
+    emit(
+      runtimeEvent({
+        method: 'turn.completed',
+        turnId: 'Please-read-etc-passwd',
+      }),
+    );
+    emit(
+      runtimeEvent({
+        method: 'turn.completed',
+        turnId: '3b9f0c1e-7a52-4d1b-9c0e-2f6a8b7d4e11',
+      }),
+    );
+    // A Session id that is not an id names nothing: no milestone at all.
+    emit(
+      runtimeEvent({
+        method: 'turn.completed',
+        threadId: 'ana:../../etc',
+        turnId: TURN(9),
+      }),
+    );
+    const milestones = read(feed, 'ana').entries.map(
+      (entry) => entry.milestone,
+    );
+    expect(
+      milestones.map(({ kind, requestId, turnId }) => [
+        kind,
+        requestId,
+        turnId,
+      ]),
+    ).toEqual([
+      ['person.needed', undefined, undefined],
+      ['person.needed', undefined, undefined],
+      ['person.needed', undefined, undefined],
+      ['turn.finished', undefined, undefined],
+      ['turn.finished', undefined, '3b9f0c1e-7a52-4d1b-9c0e-2f6a8b7d4e11'],
+    ]);
+    const serialized = JSON.stringify(milestones);
+    for (const text of ['rrrrrrrr', 'notes.md', 'approve', 'passwd', 'etc'])
+      expect([text, serialized.includes(text)]).toEqual([text, false]);
   });
 
   test('a pull request moment carries its number, never its repository or owner', () => {
     const { feed } = feedAt();
-    const milestone = feed.publish({
+    const row = feed.publish({
       kind: 'pull-request.feedback-waiting',
-      sessionId: 'session-1',
+      scope: 'conversation',
+      sessionId: 'ana:chat-1',
+      conversationId: 'conversation-9',
       pullRequestRef: '5868',
     })!;
-    expect(milestone.pullRequest).toEqual({ ref: '5868' });
-    expect(Object.keys(milestone).sort()).toEqual([
-      'conversationId',
-      'kind',
-      'occurredAt',
-      'pullRequest',
-      'seq',
-      'sessionId',
-    ]);
-  });
-});
-
-describe('the feed is bounded and in memory', () => {
-  test('it holds the newest milestones and drops the oldest past its capacity', () => {
-    const { feed, tick } = feedAt(undefined, 3);
-    for (let n = 1; n <= 5; n += 1) {
-      feed.publish(finished('session-1', `turn-${n}`));
-      tick();
-    }
-    expect(feed.size).toBe(3);
-    expect(
-      feed
-        .read({ admitter: everything, limit: 10 })
-        .milestones.map((milestone) => milestone.turnId),
-    ).toEqual(['turn-3', 'turn-4', 'turn-5']);
+    expect(milestoneOfRow(row, true)).toEqual({
+      kind: 'pull-request.feedback-waiting',
+      sessionId: 'ana:chat-1',
+      conversationId: 'conversation-9',
+      pullRequest: { ref: '5868' },
+      occurredAt: expect.any(String),
+    });
+    // Without the conversation, its id is left out.
+    expect(milestoneOfRow(row, false).conversationId).toBeUndefined();
   });
 
-  test('by default it holds a thousand milestones, however many are published', () => {
+  test('a milestone’s time is the clock when it was published, whatever else was', () => {
     const { feed, tick } = feedAt();
-    for (let n = 0; n < CAPACITY + 50; n += 1) {
-      feed.publish(finished(`session-${n}`, 'turn-1'));
-      tick();
-    }
-    expect(feed.size).toBe(CAPACITY);
-  });
-
-  test('an error and the abort that follows it are one end of one turn', () => {
-    const { feed, tick } = feedAt();
-    feed.publish({ kind: 'turn.failed', sessionId: 's', turnId: 'turn-1' });
-    tick();
-    feed.publish({ kind: 'turn.failed', sessionId: 's', turnId: 'turn-1' });
-    feed.publish(finished('s', 'turn-2'));
+    feed.publish(finished('ana:chat-1', 1));
+    for (let n = 0; n < 5; n += 1) feed.publish(finished('ben:chat-1', n));
+    feed.publish(finished('ana:chat-1', 2));
+    tick(250);
+    feed.publish(finished('ana:chat-1', 3));
     expect(
-      feed
-        .read({ admitter: everything, limit: 10 })
-        .milestones.map((milestone) => [milestone.kind, milestone.turnId]),
+      read(feed, 'ana').entries.map((entry) => entry.milestone.occurredAt),
     ).toEqual([
-      ['turn.failed', 'turn-1'],
-      ['turn.finished', 'turn-2'],
+      '2027-01-15T08:00:00.000Z',
+      '2027-01-15T08:00:00.000Z',
+      '2027-01-15T08:00:00.250Z',
     ]);
   });
 });
 
-describe('a reader that falls behind, or returns after a restart, is told', () => {
-  test('a cursor older than what the feed holds reads `missed: behind` and restarts from the earliest held', () => {
-    const { feed, tick } = feedAt(undefined, 3);
-    feed.publish(finished('session-1', 'turn-1'));
+describe('each owner has a partition of their own', () => {
+  test('another owner’s burst never tells a reader it missed anything, and changes nothing it sees', () => {
+    const quiet = feedAt({ partitionCapacity: 3 });
+    const busy = feedAt({ partitionCapacity: 3 });
+    const pages = [quiet, busy].map(({ feed, tick }) => {
+      const start = read(feed, 'ana').cursor;
+      feed.publish(finished('ana:chat-1', 1));
+      tick(1000);
+      if (feed === busy.feed)
+        for (let n = 0; n < 200; n += 1)
+          feed.publish(finished('ben:chat-1', n));
+      tick(1000);
+      feed.publish(finished('ana:chat-1', 2));
+      return read(feed, 'ana', start);
+    });
+    expect(pages[1]!.missed).toBeUndefined();
+    expect(pages[1]!.entries.map((entry) => entry.milestone)).toEqual(
+      pages[0]!.entries.map((entry) => entry.milestone),
+    );
+    // Ben, who did fall behind in his own partition, is told.
+    expect(busy.feed.size).toBe(2 + 3);
+  });
+
+  test('on a hosted Station the tenant is part of the partition: the same account id in two tenants never meets', () => {
+    const tenants = { a: tenantId('tenant-a'), b: tenantId('tenant-b') };
+    const registry = {
+      tenants: [{ id: tenants.a }, { id: tenants.b }],
+    } as never;
+    let now = 1_800_000_000_000;
+    // A Session id names its tenant, then its owner: `a:ana:chat`.
+    const feed = new MilestoneFeed({
+      now: () => now,
+      partitionCapacity: 3,
+      partitionOf: (sessionId) => {
+        const [tenant, owner] = sessionId.split(':') as ['a' | 'b', string];
+        return orchestrationStreamPresenceSubjectForSession(owner, {
+          tenantId: tenants[tenant],
+          source: 'session',
+        });
+      },
+    });
+    feed.start();
+    const hosted = (tenant: 'a' | 'b') => {
+      const own = orchestrationStreamPresenceSubjectFromAuthority(
+        sessionReadAuthorityFromRequest(
+          'ana',
+          { tenantId: tenants[tenant] },
+          registry,
+        ),
+      )!;
+      return {
+        rules: () => ({
+          reads: (partition: OrchestrationStreamPresenceSubject) =>
+            sameOrchestrationStreamPresenceSubject(partition, own),
+          project: (row: MilestoneRow) => milestoneOfRow(row, true),
+        }),
+      };
+    };
+    feed.publish(finished('a:ana:chat', 1));
+    const start = feed.read({ ...hosted('a'), limit: 10 }).cursor;
+    for (let n = 0; n < 40; n += 1) {
+      now += 1;
+      feed.publish(finished('b:ana:chat', n));
+    }
+    expect(
+      feed.read({ ...hosted('a'), limit: 10, after: start }),
+    ).toMatchObject({ entries: [] });
+    expect(
+      feed.read({ ...hosted('a'), limit: 10, after: start }).missed,
+    ).toBeUndefined();
+    expect(
+      feed
+        .read({ ...hosted('b'), limit: 10 })
+        .entries.every((entry) => entry.milestone.sessionId === 'b:ana:chat'),
+    ).toBe(true);
+    expect(feed.partitionCount).toBe(2);
+  });
+
+  test('a partition holds a fixed number of rows, each partition its own', () => {
+    const { feed, tick } = feedAt();
+    for (let n = 0; n < PARTITION_CAPACITY + 40; n += 1) {
+      feed.publish(finished('ana:chat-1', n));
+      tick();
+    }
+    feed.publish(finished('ben:chat-1', 1));
+    expect(read(feed, 'ana', undefined, 1000).entries).toHaveLength(
+      PARTITION_CAPACITY,
+    );
+    expect(read(feed, 'ben').entries).toHaveLength(1);
+    expect(feed.size).toBe(PARTITION_CAPACITY + 1);
+  });
+
+  test('the feed holds a fixed number of partitions; the one published to least recently goes, and only its reader is told', () => {
+    const { feed, tick } = feedAt({ maxPartitions: 3 });
+    for (const owner of ['ana', 'ben', 'cy']) {
+      feed.publish(finished(`${owner}:chat-1`, 1));
+      tick();
+    }
+    const cursors = Object.fromEntries(
+      ['ana', 'ben', 'cy'].map((owner) => [owner, read(feed, owner).cursor]),
+    );
     tick();
-    const first = feed.read({ admitter: everything, limit: 10 });
+    feed.publish(finished('ben:chat-1', 2));
+    tick();
+    feed.publish(finished('dee:chat-1', 1));
+    expect(feed.partitionCount).toBe(3);
+    // Ana's was the least recently published to.
+    expect(read(feed, 'ana', cursors.ana).missed).toEqual({ reason: 'behind' });
+    expect(read(feed, 'ana', cursors.ana).entries).toEqual([]);
+    expect(read(feed, 'ben', cursors.ben).missed).toBeUndefined();
+    expect(turnsOf(read(feed, 'ben', cursors.ben))).toEqual([TURN(2)]);
+    expect(read(feed, 'cy', cursors.cy).missed).toBeUndefined();
+  });
+
+  test('by default the feed holds sixty-four partitions', () => {
+    const { feed } = feedAt({ partitionCapacity: 1 });
+    for (let n = 0; n < MAX_PARTITIONS + 10; n += 1)
+      feed.publish(finished(`owner-${n}:chat`, 1));
+    expect(feed.partitionCount).toBe(MAX_PARTITIONS);
+  });
+
+  test('a Session with no recorded owner is readable by no one, so its moments are not kept', () => {
+    const feed = new MilestoneFeed({ partitionOf: () => undefined });
+    feed.start();
+    expect(feed.publish(finished('nobody:chat', 1))).toBeUndefined();
+    expect(feed.size).toBe(0);
+  });
+});
+
+describe('a reader that falls behind, or returns after the feed started over, is told', () => {
+  test('a cursor older than what its partition holds reads `missed: behind` and restarts from the earliest held', () => {
+    const { feed, tick } = feedAt({ partitionCapacity: 3 });
+    feed.publish(finished('ana:chat-1', 1));
+    const first = read(feed, 'ana');
     expect(first.missed).toBeUndefined();
     for (let n = 2; n <= 6; n += 1) {
       tick();
-      feed.publish(finished('session-1', `turn-${n}`));
+      feed.publish(finished('ana:chat-1', n));
     }
-    const behind = feed.read({
-      admitter: everything,
-      limit: 10,
-      after: cursorOf(first.cursor),
-    });
-    expect(behind.milestones.map((milestone) => milestone.turnId)).toEqual([
-      'turn-4',
-      'turn-5',
-      'turn-6',
-    ]);
-    expect(behind.missed).toEqual({
-      reason: 'behind',
-      earliestSeq: behind.milestones[0]!.seq,
-    });
-    // The page's own cursor is current again.
-    expect(
-      feed.read({
-        admitter: everything,
-        limit: 10,
-        after: cursorOf(behind.cursor),
-      }),
-    ).toMatchObject({ milestones: [] });
-    expect(
-      feed.read({
-        admitter: everything,
-        limit: 10,
-        after: cursorOf(behind.cursor),
-      }).missed,
-    ).toBeUndefined();
+    expect(feed.isBehind(first.cursor, reader('ana').rules().reads)).toBe(true);
+    const behind = read(feed, 'ana', first.cursor);
+    expect(turnsOf(behind)).toEqual([TURN(4), TURN(5), TURN(6)]);
+    expect(behind.missed).toEqual({ reason: 'behind' });
+    // Its start is where a reader told `missed` resumes: the same rows, and
+    // no second `missed`.
+    const resumed = read(feed, 'ana', behind.start);
+    expect(resumed.missed).toBeUndefined();
+    expect(turnsOf(resumed)).toEqual([TURN(4), TURN(5), TURN(6)]);
+    expect(read(feed, 'ana', behind.cursor)).toMatchObject({ entries: [] });
+    expect(read(feed, 'ana', behind.cursor).missed).toBeUndefined();
   });
 
   test('a reader that keeps up is never told it missed anything', () => {
-    const { feed, tick } = feedAt(undefined, 3);
-    let after = cursorOf(feed.read({ admitter: everything, limit: 10 }).cursor);
-    const seen: string[] = [];
+    const { feed, tick } = feedAt({ partitionCapacity: 3 });
+    let after = read(feed, 'ana').cursor;
+    const seen: (string | undefined)[] = [];
     for (let n = 1; n <= 12; n += 1) {
       tick();
-      feed.publish(finished('session-1', `turn-${n}`));
-      const page = feed.read({ admitter: everything, limit: 10, after });
+      feed.publish(finished('ana:chat-1', n));
+      const page = read(feed, 'ana', after);
       expect(page.missed).toBeUndefined();
-      seen.push(...page.milestones.map((milestone) => milestone.turnId!));
-      after = cursorOf(page.cursor);
+      seen.push(...turnsOf(page));
+      after = page.cursor;
     }
-    expect(seen).toEqual(Array.from({ length: 12 }, (_, n) => `turn-${n + 1}`));
+    expect(seen).toEqual(Array.from({ length: 12 }, (_, n) => TURN(n + 1)));
   });
 
   test('a cursor from before a restart reads `missed: restarted`', () => {
     const before = feedAt();
-    before.feed.publish(finished('session-1', 'turn-1'));
-    const old = cursorOf(
-      before.feed.read({ admitter: everything, limit: 10 }).cursor,
-    );
-    // A restart: a new feed, with a new epoch and nothing held.
+    before.feed.publish(finished('ana:chat-1', 1));
+    const old = read(before.feed, 'ana').cursor;
+    // A restart: a new feed, with a new key and nothing held.
     const after = feedAt();
-    expect(after.feed.epoch).not.toBe(before.feed.epoch);
-    expect(
-      after.feed.read({ admitter: everything, limit: 10, after: old }),
-    ).toEqual({
-      milestones: [],
-      cursor: expect.any(String),
+    expect(after.feed.acceptsCursor(old)).toBe(true);
+    expect(read(after.feed, 'ana', old)).toMatchObject({
+      entries: [],
       missed: { reason: 'restarted' },
     });
-    after.tick();
-    after.feed.publish(finished('session-1', 'turn-2'));
-    const page = after.feed.read({
-      admitter: everything,
-      limit: 10,
-      after: old,
-    });
-    expect(page.missed).toEqual({
-      reason: 'restarted',
-      earliestSeq: page.milestones[0]!.seq,
-    });
+    after.feed.publish(finished('ana:chat-1', 2));
+    const page = read(after.feed, 'ana', old);
+    expect(page.missed).toEqual({ reason: 'restarted' });
+    expect(turnsOf(page)).toEqual([TURN(2)]);
   });
 
   test('a page that fills resumes after its last milestone and loses none', () => {
     const { feed, tick } = feedAt();
     for (let n = 1; n <= 5; n += 1) {
-      feed.publish(finished('session-1', `turn-${n}`));
+      feed.publish(finished('ana:chat-1', n));
       tick();
     }
-    const first = feed.read({ admitter: everything, limit: 2 });
-    const second = feed.read({
-      admitter: everything,
-      limit: 10,
-      after: cursorOf(first.cursor),
-    });
-    expect(
-      [...first.milestones, ...second.milestones].map(
-        (milestone) => milestone.turnId,
-      ),
-    ).toEqual(['turn-1', 'turn-2', 'turn-3', 'turn-4', 'turn-5']);
+    const first = read(feed, 'ana', undefined, 2);
+    const second = read(feed, 'ana', first.cursor);
+    expect([...turnsOf(first), ...turnsOf(second)]).toEqual(
+      [1, 2, 3, 4, 5].map(TURN),
+    );
   });
 
-  test('a cursor this feed never wrote does not decode', () => {
-    expect(decodeMilestoneCursor('not-a-cursor')).toBeUndefined();
-    expect(decodeMilestoneCursor('m1.short.1')).toBeUndefined();
-    const cursor = { epoch: '0123456789abcdef', seq: 1_800_000_000_123 };
-    expect(decodeMilestoneCursor(encodeMilestoneCursor(cursor))).toEqual(
-      cursor,
-    );
+  test('a cursor is opaque: it is not accepted unless this feed wrote it, and says nothing readable', () => {
+    const { feed } = feedAt();
+    for (let n = 1; n <= 7; n += 1) feed.publish(finished('ana:chat-1', n));
+    const a = read(feed, 'ana').cursor;
+    const b = read(feed, 'ana').cursor;
+    // The same position twice is two different strings.
+    expect(a).not.toBe(b);
+    expect(turnsOf(read(feed, 'ana', a))).toEqual([]);
+    for (const forged of [
+      'not-a-cursor',
+      'm1.0123456789abcdef.7',
+      `${a.slice(0, -4)}AAAA`,
+    ])
+      expect([forged.slice(0, 12), feed.acceptsCursor(forged)]).toEqual([
+        forged.slice(0, 12),
+        false,
+      ]);
+    expect(feed.acceptsCursor(a)).toBe(true);
+    const body = Buffer.from(a.split('.')[2]!, 'base64url').toString('latin1');
+    expect(body).not.toContain('[');
+    expect(body).not.toMatch(/\d,\d/u);
   });
 });
 
-describe('a milestone the reader may not see leaves no trace', () => {
-  const visible = () => (milestone: { sessionId: string }) =>
-    milestone.sessionId === 'mine';
+describe('inside a partition, a row the reader may not see leaves no trace in what is returned', () => {
+  const mine = (row: MilestoneRow) => row.sessionId === 'ana:visible';
 
-  test('it is not returned, and the reader is asked once per milestone when it reads', () => {
+  test('it is not returned, and the reader’s rule is asked once per row when it reads', () => {
     const { feed, tick } = feedAt();
-    feed.publish(finished('mine', 'turn-1'));
+    feed.publish(finished('ana:visible', 1));
     tick();
-    feed.publish(finished('theirs', 'turn-1'));
+    feed.publish(finished('ana:hidden', 1));
     tick();
-    feed.publish(finished('mine', 'turn-2'));
+    feed.publish(finished('ana:visible', 2));
     const asked: string[] = [];
     const page = feed.read({
       limit: 10,
-      admitter: () => (milestone) => {
-        asked.push(milestone.sessionId);
-        return milestone.sessionId === 'mine';
-      },
+      rules: () => ({
+        reads: () => true,
+        project: (row) => {
+          asked.push(row.sessionId);
+          return mine(row) ? milestoneOfRow(row, true) : undefined;
+        },
+      }),
     });
-    expect(page.milestones.map((milestone) => milestone.turnId)).toEqual([
-      'turn-1',
-      'turn-2',
-    ]);
-    expect(asked).toEqual(['mine', 'theirs', 'mine']);
+    expect(turnsOf(page)).toEqual([TURN(1), TURN(2)]);
+    expect(asked).toEqual(['ana:visible', 'ana:hidden', 'ana:visible']);
   });
 
-  test('positions are times, so hidden milestones leave no countable gap', () => {
-    // Two readers' worth of history: three seconds of quiet, and three
-    // seconds in which another person's chat finished two hundred turns.
+  test('hidden rows between two visible ones change neither of them', () => {
     const quiet = feedAt();
     const busy = feedAt();
-    for (const { feed, tick } of [quiet, busy]) {
-      feed.publish(finished('mine', 'turn-1'));
-      tick(1_000);
+    const pages = [quiet, busy].map(({ feed, tick }) => {
+      feed.publish(finished('ana:visible', 1));
+      tick(1000);
       if (feed === busy.feed)
-        for (let n = 0; n < 200; n += 1) {
-          feed.publish(finished('theirs', `turn-${n}`));
-          tick(5);
-        }
-      else tick(1_000);
-      tick(1_000);
-      feed.publish(finished('mine', 'turn-2'));
-    }
-    const read = (feed: MilestoneFeed) =>
-      feed
-        .read({ admitter: visible, limit: 10 })
-        .milestones.map(({ seq, occurredAt, turnId }) => ({
-          seq,
-          occurredAt,
-          turnId,
-        }));
-    expect(read(busy.feed)).toEqual(read(quiet.feed));
-    // And a position is exactly the milestone's own time.
-    for (const milestone of busy.feed.read({ admitter: everything, limit: 500 })
-      .milestones)
-      expect(new Date(milestone.seq).toISOString()).toBe(milestone.occurredAt);
-  });
-
-  test('the cursor of a page that ends on a hidden milestone is the clock, not that milestone', () => {
-    const { feed, tick } = feedAt();
-    feed.publish(finished('mine', 'turn-1'));
-    tick(10);
-    const hidden = feed.publish(finished('theirs', 'turn-1'))!;
-    tick(10);
-    const page = feed.read({ admitter: visible, limit: 10 });
-    expect(cursorOf(page.cursor).seq).toBe(hidden.seq + 10);
-    // Nothing published is skipped by resuming from it.
-    tick();
-    feed.publish(finished('mine', 'turn-2'));
-    expect(
-      feed
-        .read({ admitter: visible, limit: 10, after: cursorOf(page.cursor) })
-        .milestones.map((milestone) => milestone.turnId),
-    ).toEqual(['turn-2']);
-  });
-
-  test('`missed` names the earliest milestone the reader may read, never the earliest held', () => {
-    const { feed, tick } = feedAt(undefined, 3);
-    const stale = cursorOf(feed.read({ admitter: visible, limit: 10 }).cursor);
-    for (const sessionId of ['theirs', 'theirs', 'theirs', 'theirs', 'mine']) {
-      tick();
-      feed.publish(finished(sessionId, `turn-${feed.size}-${sessionId}`));
-      tick();
-    }
-    const page = feed.read({ admitter: visible, limit: 10, after: stale });
-    const held = feed.read({ admitter: everything, limit: 10 }).milestones;
-    expect(held[0]!.sessionId).toBe('theirs');
-    expect(page.missed).toEqual({
-      reason: 'behind',
-      earliestSeq: page.milestones[0]!.seq,
+        for (let n = 0; n < 50; n += 1) feed.publish(finished('ana:hidden', n));
+      tick(1000);
+      feed.publish(finished('ana:visible', 2));
+      return feed.read({ ...reader('ana', mine), limit: 10 });
     });
-    expect(page.missed!.earliestSeq).not.toBe(held[0]!.seq);
-    // With nothing the reader may read, it names nothing.
+    expect(pages[1]!.entries.map((entry) => entry.milestone)).toEqual(
+      pages[0]!.entries.map((entry) => entry.milestone),
+    );
+  });
+
+  test('what remains: a reader behind in its own partition is told, even when it could have read none of what it missed', () => {
+    const { feed, tick } = feedAt({ partitionCapacity: 2 });
+    const start = feed.read({ ...reader('ana', mine), limit: 10 }).cursor;
+    for (let n = 0; n < 5; n += 1) {
+      tick();
+      feed.publish(finished('ana:hidden', n));
+    }
     expect(
-      feed.read({ admitter: () => () => false, limit: 10, after: stale })
-        .missed,
-    ).toEqual({ reason: 'behind' });
+      feed.read({ ...reader('ana', mine), limit: 10, after: start }),
+    ).toMatchObject({ entries: [], missed: { reason: 'behind' } });
   });
 });
 
 describe('a poll that holds open', () => {
-  test('answers with the next milestone the reader may see, and not with one it may not', async () => {
-    const { feed, tick } = feedAt();
-    const mine = () => (milestone: { sessionId: string }) =>
-      milestone.sessionId === 'mine';
-    const waiting = feed.wait({
-      reader: 'person:a',
-      admitter: mine,
+  const waitFor = (
+    feed: MilestoneFeed,
+    owner: string,
+    extra: Partial<Parameters<MilestoneFeed['wait']>[0]> = {},
+  ) =>
+    feed.wait({
+      reader: `person:${owner}`,
+      ...reader(owner, (row) => !row.sessionId.endsWith('hidden')),
       limit: 10,
       timeoutMs: 5_000,
+      ...extra,
     });
+
+  test('answers with the next milestone the reader may see, and not with one it may not', async () => {
+    const { feed, tick } = feedAt();
+    const waiting = waitFor(feed, 'ana');
     tick();
-    feed.publish(finished('theirs', 'turn-1'));
+    feed.publish(finished('ana:hidden', 1));
+    feed.publish(finished('ben:chat', 1));
     let settled = false;
     void waiting.then(() => {
       settled = true;
@@ -512,24 +697,43 @@ describe('a poll that holds open', () => {
     expect(settled).toBe(false);
     expect(feed.activeReaders).toBe(1);
     tick();
-    feed.publish(finished('mine', 'turn-1'));
+    feed.publish(finished('ana:visible', 1));
     const outcome = await waiting;
     expect(outcome).toMatchObject({
       kind: 'page',
-      milestones: [{ sessionId: 'mine', turnId: 'turn-1' }],
+      entries: [{ milestone: { sessionId: 'ana:visible', turnId: TURN(1) } }],
     });
     expect(feed.activeReaders).toBe(0);
   });
 
   test('gives up with an empty page when its budget runs out, and frees its slot', async () => {
     const { feed } = feedAt();
-    const outcome = await feed.wait({
-      reader: 'person:a',
-      admitter: everything,
-      limit: 10,
-      timeoutMs: 20,
+    expect(await waitFor(feed, 'ana', { timeoutMs: 20 })).toMatchObject({
+      kind: 'page',
+      entries: [],
     });
-    expect(outcome).toMatchObject({ kind: 'page', milestones: [] });
+    expect(feed.activeReaders).toBe(0);
+  });
+
+  test('delivers nothing once the reader’s credential has gone, however long it has waited', async () => {
+    const { feed, tick } = feedAt();
+    let current = true;
+    const waiting = waitFor(feed, 'ana', { current: () => current });
+    await new Promise((resolve) => setImmediate(resolve));
+    current = false;
+    tick();
+    feed.publish(finished('ana:visible', 1));
+    expect(await waiting).toEqual({ kind: 'revoked' });
+    expect(feed.activeReaders).toBe(0);
+  });
+
+  test('ends at once when the feed is turned off', async () => {
+    const { feed } = feedAt();
+    const waiting = waitFor(feed, 'ana', { timeoutMs: 60_000 });
+    await new Promise((resolve) => setImmediate(resolve));
+    feed.stop();
+    expect(await waiting).toEqual({ kind: 'stopped' });
+    expect(await waitFor(feed, 'ana')).toEqual({ kind: 'stopped' });
     expect(feed.activeReaders).toBe(0);
   });
 
@@ -537,27 +741,13 @@ describe('a poll that holds open', () => {
     const { feed } = feedAt();
     const controller = new AbortController();
     const held = Array.from({ length: READERS_PER_READER }, () =>
-      feed.wait({
-        reader: 'person:a',
-        admitter: everything,
-        limit: 10,
-        timeoutMs: 60_000,
-        signal: controller.signal,
-      }),
+      waitFor(feed, 'ana', { timeoutMs: 60_000, signal: controller.signal }),
     );
-    expect(
-      await feed.wait({
-        reader: 'person:a',
-        admitter: everything,
-        limit: 10,
-        timeoutMs: 60_000,
-      }),
-    ).toEqual({ kind: 'capacity', scope: 'reader' });
-    // Another reader is not held to this one's cap.
-    const other = feed.wait({
-      reader: 'person:b',
-      admitter: everything,
-      limit: 10,
+    expect(await waitFor(feed, 'ana', { timeoutMs: 60_000 })).toEqual({
+      kind: 'capacity',
+      scope: 'reader',
+    });
+    const other = waitFor(feed, 'ben', {
       timeoutMs: 60_000,
       signal: controller.signal,
     });
@@ -572,122 +762,316 @@ describe('a poll that holds open', () => {
   });
 });
 
-describe('the sources', () => {
-  const completed = (threadId: string, turnId: string) => ({
-    event: runtimeEvent({ method: 'turn.completed', threadId, turnId }),
-    globalSequence: 1,
-  });
+describe('the feed follows its preview', () => {
+  const completed = (threadId: string, n: number) =>
+    runtimeEvent({ method: 'turn.completed', threadId, turnId: TURN(n) });
 
-  test('the orchestration event channel fills the feed; other channels do not', () => {
-    const bus = new EventBus();
-    const { feed } = feedAt();
-    observeMilestones(feed, { enabled: () => true, eventBus: bus });
-    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, completed('p1-a', 'turn-1'));
-    bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, completed('p1-a', 'turn-2'));
+  test('on, the orchestration event channel fills it; other channels do not', () => {
+    const { bus, feed, emit } = fromBus();
+    emit(completed('ana:p1-chat', 1));
+    bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, {
+      event: completed('ana:p1-chat', 2),
+    });
     bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {});
-    expect(feed.read({ admitter: everything, limit: 10 }).milestones).toEqual([
+    expect(read(feed, 'ana').entries.map((entry) => entry.milestone)).toEqual([
       {
-        seq: expect.any(Number),
         kind: 'turn.finished',
-        sessionId: 'p1-a',
-        conversationId: 'conversation-of-p1-a',
+        sessionId: 'ana:p1-chat',
+        conversationId: 'conversation-of-ana',
         projectId: 'project-1',
-        turnId: 'turn-1',
+        turnId: TURN(1),
         occurredAt: expect.any(String),
       },
     ]);
   });
 
-  test('while the preview is off nothing is held, and what was held is dropped', () => {
-    const bus = new EventBus();
-    const { feed, tick } = feedAt();
-    let on = true;
-    observeMilestones(feed, { enabled: () => on, eventBus: bus });
-    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, completed('a', 'turn-1'));
-    const before = cursorOf(
-      feed.read({ admitter: everything, limit: 1 }).cursor,
-    );
-    expect(feed.size).toBe(1);
-    on = false;
-    tick();
-    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, completed('a', 'turn-2'));
-    expect(feed.size).toBe(0);
-    on = true;
-    tick();
-    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, completed('a', 'turn-3'));
-    const page = feed.read({ admitter: everything, limit: 10, after: before });
-    expect(page.milestones.map((milestone) => milestone.turnId)).toEqual([
-      'turn-3',
-    ]);
-    // The reader that was following is told it missed some.
-    expect(page.missed?.reason).toBe('behind');
-  });
-
-  test('a moment that happened while the preview was off is a missed one, even when nothing was held', () => {
-    const bus = new EventBus();
-    const { feed, tick } = feedAt();
-    let on = true;
-    observeMilestones(feed, { enabled: () => on, eventBus: bus });
-    const before = cursorOf(
-      feed.read({ admitter: everything, limit: 1 }).cursor,
-    );
-    tick();
-    // Off and on again with nothing in between: nothing was missed.
-    on = false;
-    on = true;
-    expect(
-      feed.read({ admitter: everything, limit: 1, after: before }).missed,
-    ).toBeUndefined();
-    on = false;
-    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, completed('a', 'turn-1'));
-    on = true;
-    expect(
-      feed.read({ admitter: everything, limit: 1, after: before }),
-    ).toMatchObject({ milestones: [], missed: { reason: 'behind' } });
-  });
-
-  test('a scheduled run that targets a chat settles as that chat’s milestone; one with no chat publishes nothing', async () => {
+  test('turned off and on again while idle, nothing is left: not the rows, not a subscription', () => {
+    const subscribed = new Set<unknown>();
+    const bus = {
+      subscribe: (listener: unknown) => {
+        subscribed.add(listener);
+        return () => subscribed.delete(listener);
+      },
+    };
     const { feed } = feedAt();
+    feed.stop();
+    const state = { on: true };
+    const running = runMilestoneFeed(feed, () => state.on);
+    running.addSource(runtimeEventMilestones(bus as never));
+    running.sync();
+    expect(subscribed.size).toBe(1);
+    running.record(finished('ana:chat-1', 1));
+    const before = read(feed, 'ana').cursor;
+    expect(feed.size).toBe(1);
+
+    // The change itself, with no event and no request in between.
+    state.on = false;
+    running.sync();
+    expect([feed.active, feed.size, subscribed.size]).toEqual([false, 0, 0]);
+    // Off, a source that calls in publishes nothing.
+    running.record(finished('ana:chat-1', 2));
+    expect(feed.size).toBe(0);
+
+    state.on = true;
+    running.sync();
+    expect([feed.active, feed.size, subscribed.size]).toEqual([true, 0, 1]);
+    const page = read(feed, 'ana', before);
+    expect(page.entries).toEqual([]);
+    // The reader that was following is told the feed started over.
+    expect(page.missed).toEqual({ reason: 'restarted' });
+  });
+
+  test('work begun before the feed was turned off cannot publish into the next run', async () => {
+    const { feed } = feedAt();
+    feed.stop();
+    const state = { on: true };
+    const running = runMilestoneFeed(feed, () => state.on);
     let send!: (data: string) => void;
-    observeScheduledRuns((fact) => void feed.publish(fact), {
-      subscribe: (listener) => {
-        send = listener;
-        return () => {};
+    let settle!: (run: never) => void;
+    const settledRun = vi.fn(
+      () =>
+        new Promise<never>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    let subscriptions = 0;
+    running.addSource(
+      scheduledRunMilestones({
+        subscribe: (listener) => {
+          subscriptions += 1;
+          send = listener;
+          return () => {
+            subscriptions -= 1;
+          };
+        },
+        settledRun,
+      }),
+    );
+    running.sync();
+    send(JSON.stringify({ event: 'job.completed', job: 'j', id: 'run-1' }));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settledRun).toHaveBeenCalledTimes(1);
+    state.on = false;
+    running.sync();
+    expect(subscriptions).toBe(0);
+    state.on = true;
+    running.sync();
+    // The lookup begun in the earlier run completes now.
+    settle({
+      conversationId: 'conversation-1',
+      sessionId: 'ana:chat-1',
+      run: { job: { name: 'j' } },
+    } as never);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(feed.size).toBe(0);
+  });
+
+  test('nothing the feed or a source throws reaches the publisher', () => {
+    const bus = new EventBus();
+    const feed = new MilestoneFeed({
+      partitionOf: () => {
+        throw new Error('records unavailable');
       },
-      sessionOfJob: async (job) =>
-        job === 'targets-a-chat' ? 'p1-session' : undefined,
     });
-    // The frames as the scheduler broadcasts them.
-    for (const frame of [
-      { event: 'job.started', job: 'targets-a-chat', id: 'run-0-1' },
-      {
-        event: 'job.completed',
-        job: 'targets-a-chat',
-        provider: 'built-in',
-        id: 'run-1-1',
-        success: true,
-        duration_secs: 3,
+    const running = runMilestoneFeed(feed, () => true);
+    running.addSource(runtimeEventMilestones(bus));
+    running.addSource(() => {
+      throw new Error('cannot subscribe');
+    });
+    running.sync();
+    const others: string[] = [];
+    bus.subscribe((frame) => void others.push(frame.event));
+    expect(() =>
+      bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
+        event: completed('ana:chat-1', 1),
+      }),
+    ).not.toThrow();
+    expect(others).toEqual([SERVER_EVENTS.ORCHESTRATION_EVENT]);
+    expect(() => running.record(finished('ana:chat-1', 2))).not.toThrow();
+    // A reader that throws is not the publisher's problem either.
+    feed.subscribe(() => {
+      throw new Error('reader failed');
+    });
+    const good = feedAt();
+    good.feed.subscribe(() => {
+      throw new Error('reader failed');
+    });
+    expect(() => good.feed.publish(finished('ana:chat-1', 1))).not.toThrow();
+  });
+});
+
+describe('a scheduled run', () => {
+  const JOB: SchedulerJob = {
+    name: 'nightly',
+    provider: 'built-in',
+    prompt: 'p',
+    unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
+  };
+  const ENTRY: SchedulerLogEntry = {
+    id: 'run-1',
+    job: 'nightly',
+    jobId: 'job-1',
+    startedAt: '2026-11-01T10:00:00.000Z',
+    success: true,
+  };
+  const scheduler = (
+    job: SchedulerJob,
+    entry: SchedulerLogEntry,
+    output?: string,
+  ) => ({
+    listJobs: async () => [job],
+    getJobLogs: async () => [entry],
+    readOutputRef: vi.fn(async () => {
+      if (output === undefined) throw new Error('no output');
+      return output;
+    }),
+  });
+  const current = (conversationId: string) => `session-of-${conversationId}`;
+
+  test('is attributed to the chat its own record names, not the job’s target when it settles', async () => {
+    // Claimed for chat B; the job was retargeted to chat A while it ran.
+    const settled = await settledScheduledRun(
+      scheduler(
+        { ...JOB, target: { kind: 'conversation', conversationId: 'chat-a' } },
+        {
+          ...ENTRY,
+          runTarget: { kind: 'conversation', conversationId: 'chat-b' },
+        },
+      ),
+      current,
+      'nightly',
+      'run-1',
+    );
+    expect(settled).toMatchObject({
+      conversationId: 'chat-b',
+      sessionId: 'session-of-chat-b',
+      run: {
+        jobId: 'job-1',
+        runTarget: { kind: 'conversation', conversationId: 'chat-b' },
       },
+    });
+  });
+
+  test('a Project schedule’s run is attributed to the Task chat its stored output names', async () => {
+    const source = scheduler(
+      { ...JOB, projectId: 'project-1' },
+      { ...ENTRY, runTarget: null, output: 'runs/run-1.out' },
+      JSON.stringify({
+        projectId: 'project-1',
+        taskId: 'task-1',
+        conversationId: 'conversation-task-1',
+        sessionId: 'session-task-1',
+      }),
+    );
+    expect(
+      await settledScheduledRun(source, current, 'nightly', 'run-1'),
+    ).toMatchObject({
+      conversationId: 'conversation-task-1',
+      sessionId: 'session-of-conversation-task-1',
+      run: { runTarget: null },
+    });
+  });
+
+  test.each([
+    ['a file run', { ...JOB }, { ...ENTRY, runTarget: null }],
+    [
+      'a Project run that stored no output (it failed)',
+      { ...JOB, projectId: 'project-1' },
+      { ...ENTRY, runTarget: null, success: false },
+    ],
+    [
+      'a dedicated target that never started its chat',
+      { ...JOB },
+      { ...ENTRY, runTarget: { kind: 'dedicated', agent: 'a' } },
+    ],
+    ['a run from before targets were recorded', { ...JOB }, { ...ENTRY }],
+  ] as const)(
+    '%s names no chat, so nothing is published',
+    async (_name, job, entry) => {
+      expect(
+        await settledScheduledRun(
+          scheduler(job as SchedulerJob, entry as SchedulerLogEntry),
+          current,
+          'nightly',
+          'run-1',
+        ),
+      ).toBeUndefined();
+    },
+  );
+
+  test('the frames the scheduler broadcasts become conversation-scoped milestones carrying the run’s read facts', async () => {
+    const { feed } = feedAt();
+    const running = runMilestoneFeed(feed, () => true);
+    let send!: (data: string) => void;
+    running.addSource(
+      scheduledRunMilestones({
+        subscribe: (listener) => {
+          send = listener;
+          return () => {};
+        },
+        settledRun: async (job, runId) =>
+          job === 'nightly'
+            ? {
+                conversationId: 'conversation-1',
+                sessionId: 'ana:chat-1',
+                run: { job: JOB, jobId: 'job-1', runTarget: null },
+              }
+            : runId === 'run-throws'
+              ? Promise.reject(new Error('storage unavailable'))
+              : undefined,
+      }),
+    );
+    for (const frame of [
+      { event: 'job.started', job: 'nightly', id: 'run-0' },
+      { event: 'job.completed', job: 'nightly', id: 'run-1', success: true },
       {
         event: 'job.failed',
-        job: 'targets-a-chat',
-        provider: 'built-in',
-        id: 'run-2-1',
+        job: 'nightly',
+        id: 'run-2',
         error: 'The engine said something private',
       },
-      { event: 'job.completed', job: 'file-run', id: 'run-3-1' },
+      { event: 'job.completed', job: 'file-run', id: 'run-3' },
+      { event: 'job.completed', job: 'other', id: 'run-throws' },
     ])
-      send(JSON.stringify(frame));
-    send('not json');
+      expect(() => send(JSON.stringify(frame))).not.toThrow();
+    expect(() => send('not json')).not.toThrow();
     await new Promise((resolve) => setImmediate(resolve));
-    const { milestones } = feed.read({ admitter: everything, limit: 10 });
+    const rows = feed
+      .read({
+        limit: 10,
+        rules: () => ({ reads: () => true, project: (row) => row as never }),
+      })
+      .entries.map((entry) => entry.row);
     expect(
-      milestones.map(({ kind, sessionId, runId }) => [kind, sessionId, runId]),
+      rows.map(({ kind, scope, sessionId, conversationId, runId, run }) => [
+        kind,
+        scope,
+        sessionId,
+        conversationId,
+        runId,
+        run?.jobId,
+      ]),
     ).toEqual([
-      ['run.finished', 'p1-session', 'run-1-1'],
-      ['run.failed', 'p1-session', 'run-2-1'],
+      [
+        'run.finished',
+        'conversation',
+        'ana:chat-1',
+        'conversation-1',
+        'run-1',
+        'job-1',
+      ],
+      [
+        'run.failed',
+        'conversation',
+        'ana:chat-1',
+        'conversation-1',
+        'run-2',
+        'job-1',
+      ],
     ]);
-    expect(JSON.stringify(milestones)).not.toContain('private');
-    expect(JSON.stringify(milestones)).not.toContain('targets-a-chat');
+    // What only the server reads is never part of a milestone.
+    const sent = JSON.stringify(rows.map((row) => milestoneOfRow(row, true)));
+    for (const text of ['private', 'nightly', 'job-1'])
+      expect([text, sent.includes(text)]).toEqual([text, false]);
   });
 });

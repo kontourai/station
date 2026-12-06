@@ -23,13 +23,15 @@ import { describeCliError } from '../cli.js';
  * `missed` close, and reports a refusal with a nonzero exit.
  */
 
+const TURN_1 = `turn:${'1'.padStart(64, '0')}`;
+const TURN_9 = `turn:${'9'.padStart(64, '0')}`;
+
 const milestone = (fields: Record<string, unknown>) => ({
-  seq: 1_800_000_000_000,
   kind: 'turn.finished',
   sessionId: 'session-1',
   conversationId: 'conversation-1',
   projectId: 'project-1',
-  turnId: 'turn-1',
+  turnId: TURN_1,
   occurredAt: '2027-01-15T08:00:00.000Z',
   ...fields,
 });
@@ -137,7 +139,6 @@ describe('station milestones', () => {
             milestones: [
               milestone({}),
               milestone({
-                seq: 1_800_000_000_500,
                 kind: 'person.needed',
                 sessionId: 'session-2',
                 turnId: undefined,
@@ -173,8 +174,8 @@ describe('station milestones', () => {
     ).toEqual([]);
     const lines = printed();
     expect(lines).toHaveLength(3);
-    expect(lines[0]).toMatch(
-      /^2027-01-15T08:00:00\.000Z {2}turn\.finished +session-1 {2}turn turn-1, Project project-1$/,
+    expect(lines[0]).toBe(
+      `2027-01-15T08:00:00.000Z  ${'turn.finished'.padEnd(29)}  session-1  turn ${TURN_1}, Project project-1`,
     );
     expect(lines[1]).toMatch(
       /^2027-01-15T08:00:00\.500Z {2}person\.needed +session-2 {2}request request-9$/,
@@ -197,6 +198,7 @@ describe('station milestones', () => {
               }),
             ],
             cursor: 'm1.0123456789abcdef.abc',
+            // A field an older Station sent is dropped like any other.
             missed: { reason: 'behind', earliestSeq: 1_800_000_000_000 },
             total: 12,
           },
@@ -207,18 +209,17 @@ describe('station milestones', () => {
     expect(JSON.parse(printed().join('\n'))).toEqual({
       milestones: [
         {
-          seq: 1_800_000_000_000,
           kind: 'turn.finished',
           sessionId: 'session-1',
           conversationId: 'conversation-1',
           projectId: 'project-1',
-          turnId: 'turn-1',
+          turnId: TURN_1,
           pullRequest: { ref: '5868' },
           occurredAt: '2027-01-15T08:00:00.000Z',
         },
       ],
       cursor: 'm1.0123456789abcdef.abc',
-      missed: { reason: 'behind', earliestSeq: 1_800_000_000_000 },
+      missed: { reason: 'behind' },
     });
   });
 
@@ -237,7 +238,7 @@ describe('station milestones', () => {
       },
     ];
     await run([]);
-    expect(warned()).toMatch(/Missed milestones: Station restarted/);
+    expect(warned()).toMatch(/Missed milestones: the feed started over/);
     expect(printed()).toEqual([
       'No milestones.',
       'Next: --after=m1.0123456789abcdef.abc',
@@ -266,9 +267,7 @@ describe('station milestones', () => {
   test('--follow prints each milestone as it arrives, carries on from where a closed stream left off, and ends on Ctrl-C with exit 130', async () => {
     streams = [
       (res) => {
-        res.write(
-          frame('milestone', 'cursor-1', milestone({ turnId: 'turn-1' })),
-        );
+        res.write(frame('milestone', 'cursor-1', milestone({ seq: 7 })));
         // The Station closes this reader: it fell behind.
         res.write(
           frame('missed', 'cursor-2', {
@@ -280,7 +279,7 @@ describe('station milestones', () => {
       },
       (res) => {
         res.write(
-          frame('milestone', 'cursor-3', milestone({ turnId: 'turn-9' })),
+          frame('milestone', 'cursor-3', milestone({ turnId: TURN_9 })),
         );
       },
     ];
@@ -290,9 +289,9 @@ describe('station milestones', () => {
     process.emit('SIGINT');
     expect(await following).toBe(130);
     expect(printed().map((line) => JSON.parse(line))).toEqual([
-      expect.objectContaining({ frame: 'milestone', turnId: 'turn-1' }),
-      { frame: 'missed', reason: 'behind', earliestSeq: 1_800_000_000_900 },
-      expect.objectContaining({ frame: 'milestone', turnId: 'turn-9' }),
+      expect.objectContaining({ frame: 'milestone', turnId: TURN_1 }),
+      { frame: 'missed', reason: 'behind' },
+      expect.objectContaining({ frame: 'milestone', turnId: TURN_9 }),
     ]);
     // The first connection resumed from --after, the second from the last
     // frame the first one delivered.

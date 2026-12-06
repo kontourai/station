@@ -132,6 +132,18 @@ export function orchestrationStreamPresenceSubjectForSession(
   );
 }
 
+/**
+ * Whether two subjects name the same owner (and, hosted, the same tenant).
+ * Compares without exposing either key, so a caller that must group by
+ * subject (the milestone feed's partitions) never holds tenant context.
+ */
+export function sameOrchestrationStreamPresenceSubject(
+  a: OrchestrationStreamPresenceSubject,
+  b: OrchestrationStreamPresenceSubject,
+): boolean {
+  return a[presenceSubjectKey] === b[presenceSubjectKey];
+}
+
 export class OrchestrationStreamPresence {
   private readonly countsBySubject = new Map<string, number>();
   private readonly rosterBySubject = new Map<string, RosterRecord>();

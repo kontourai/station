@@ -726,7 +726,15 @@ export function composePullRequestFeedbackRuntime(
       );
     },
     notify: (notice) => {
-      deps.onFeedbackWaiting?.(notice.conversationId, notice.identity.ref);
+      try {
+        deps.onFeedbackWaiting?.(notice.conversationId, notice.identity.ref);
+      } catch (error) {
+        // The feed's failure never costs the person their notice.
+        deps.logger.warn('Pull request feedback milestone not recorded', {
+          conversationId: notice.conversationId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
       const service = notifier;
       if (!service) return;
       schedulePullRequestFeedbackNotice(
