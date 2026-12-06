@@ -2,6 +2,7 @@ import type { AutomationDeliveryPage } from '@kontourai/station-contracts/automa
 import { afterEach, expect, test, vi } from 'vitest';
 import { StationHttpError } from '../client/api-error-message';
 import {
+  answerAutomationStep,
   enableAutomationRule,
   listAutomationDeliveries,
   retryAutomationEpisode,
@@ -175,4 +176,48 @@ test('retry-episode sends the rule and episode as one encoded target (#4513)', a
     'http://station.test/automations/episodes/rule-1%3A42.2/retry',
   );
   expect(fetcher.mock.calls[0]?.[1]?.method).toBe('POST');
+});
+
+test('answer-step posts the choice to the run and returns what it did (#5869)', async () => {
+  const runId = 'a'.repeat(64);
+  const result = { runId, stepIndex: 0, choiceId: 'yes', next: 'continue' };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(Response.json({ success: true, data: result }));
+  vi.stubGlobal('fetch', fetcher);
+  expect(
+    await answerAutomationStep('http://station.test', {
+      runId,
+      choiceId: 'yes',
+    }),
+  ).toEqual(result);
+  expect(String(fetcher.mock.calls[0]?.[0])).toBe(
+    `http://station.test/automations/runs/${runId}/answer`,
+  );
+  expect(fetcher.mock.calls[0]?.[1]?.method).toBe('POST');
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
+    choiceId: 'yes',
+  });
+});
+
+test('answer-step surfaces the server’s refusal instead of a result (#5869)', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          error: 'That run is not waiting for an answer.',
+          code: 'not-waiting',
+        },
+        { status: 409 },
+      ),
+    ),
+  );
+  await expect(
+    answerAutomationStep('http://station.test', {
+      runId: 'a'.repeat(64),
+      choiceId: 'yes',
+    }),
+  ).rejects.toThrow('That run is not waiting for an answer.');
 });

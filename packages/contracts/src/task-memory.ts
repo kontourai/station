@@ -83,6 +83,20 @@ export const TASK_MEMORY_LIMITS = Object.freeze({
 /** A short lowercase slug: `storage-engine`, `retry-policy-2`. */
 export const TASK_RECORD_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/**
+ * Keys with this prefix are Station's own: a stepped automation's questions
+ * (#5869). Only the automation runtime writes them. An agent's `task_record`
+ * and a person's ordinary record write to such a key are refused, and an
+ * answer to one never wakes the Task's lead Session, so nothing a Session
+ * or a person writes to Task memory can stand in for the recorded choice
+ * that admits an automation's next step.
+ */
+export const TASK_RECORD_RESERVED_KEY_PREFIX = 'automation-step-' as const;
+
+export function isReservedTaskRecordKey(key: string): boolean {
+  return key.startsWith(TASK_RECORD_RESERVED_KEY_PREFIX);
+}
+
 export type TaskMemoryAuthor =
   | { readonly kind: 'session'; readonly sessionId: string }
   | { readonly kind: 'person'; readonly principalId: string };
@@ -225,6 +239,8 @@ export type TaskMemoryRefusal =
   | { readonly kind: 'action-invalid' }
   | { readonly kind: 'importance-invalid' }
   | { readonly kind: 'key-invalid'; readonly limit: number }
+  /** The key belongs to Station ({@link TASK_RECORD_RESERVED_KEY_PREFIX}). */
+  | { readonly kind: 'key-reserved' }
   | { readonly kind: 'text-required'; readonly action: 'set' | 'answer' }
   | {
       readonly kind: 'text-too-long';
@@ -369,6 +385,8 @@ export function taskMemoryRefusalMessage(refusal: TaskMemoryRefusal): string {
       return 'importance must be "standing" or "on_topic".';
     case 'key-invalid':
       return `key must be a short lowercase slug of letters, digits and single hyphens (for example "storage-engine"), at most ${refusal.limit} characters. Nothing was written.`;
+    case 'key-reserved':
+      return `Keys starting "${TASK_RECORD_RESERVED_KEY_PREFIX}" belong to an automation's own questions. Nothing was written: a person answers one with its choices on the Task.`;
     case 'text-required':
       return refusal.action === 'answer'
         ? 'answer needs text: the answer to the question.'

@@ -111,6 +111,8 @@ async function setup(options: { memory?: boolean } = {}) {
     runtime,
     bind,
     memory,
+    /** The store itself, for what only the automation runtime may write. */
+    memoryStore: store.taskMemoryStore(),
     get task() {
       return task;
     },
@@ -258,6 +260,67 @@ describe('Task memory authority through the Task room', () => {
       records: [{ key: 'ship', answer: 'Yes.' }],
       history: { total: 1 },
     });
+  });
+
+  test('neither the lead Session nor a person may write an automation’s own step question (#5869)', async () => {
+    const room = await setup();
+    await room.bind(LEAD);
+    const request = new Request('http://station');
+    const key = 'automation-step-1';
+    const refused = {
+      kind: 'refused',
+      refusal: { kind: 'key-reserved' },
+    };
+    // Asking it, as either: refused, nothing written.
+    expect(
+      await room.runtime.writeTaskRecordForSession({
+        sessionId: LEAD,
+        write: { kind: 'question', key, text: 'Continue?' },
+      }),
+    ).toEqual(refused);
+    expect(
+      await room.runtime.writeTaskRecordForPerson({
+        taskId: 'task-1',
+        request,
+        write: { kind: 'question', key, text: 'Continue?' },
+      }),
+    ).toEqual(refused);
+    expect(room.memory().records).toEqual([]);
+    // The automation runtime's own question exists and is open.
+    expect(
+      room.memoryStore.writeRecord({
+        projectId: room.task.projectId,
+        taskId: 'task-1',
+        taskCreatedAt: room.task.createdAt,
+        author: { kind: 'session', sessionId: LEAD },
+        reservedKey: true,
+        write: { kind: 'question', key, text: 'Continue?' },
+      }).kind,
+    ).toBe('recorded');
+    // Answering or retiring it through the ordinary paths is refused too,
+    // for every record kind under the reserved prefix.
+    for (const write of [
+      { kind: 'question', key, action: 'answer', text: 'Yes.' },
+      { kind: 'question', key, action: 'retire', reason: 'Not needed.' },
+      { kind: 'decision', key, text: 'Continue.' },
+    ] as const) {
+      expect(
+        await room.runtime.writeTaskRecordForSession({
+          sessionId: LEAD,
+          write,
+        }),
+      ).toEqual(refused);
+      expect(
+        await room.runtime.writeTaskRecordForPerson({
+          taskId: 'task-1',
+          request,
+          write,
+        }),
+      ).toEqual(refused);
+    }
+    expect(room.memory().records).toEqual([
+      expect.objectContaining({ key, state: 'open', version: 1 }),
+    ]);
   });
 });
 

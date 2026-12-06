@@ -994,6 +994,7 @@ export {
   useAllDiffCommentsQuery,
   useAnalyticsRescanMutation,
   useAnalyzeFeedbackMutation,
+  useAnswerAutomationStep,
   useAnswerSharesQuery,
   useAppHomeProfileQuery,
   useApplyCoreUpdateMutation,

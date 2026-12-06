@@ -1157,7 +1157,10 @@ import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
 } from '../agents/request-delegation.js';
-import type { createAutomationActionsRuntime } from '../automation-actions-runtime.js';
+import {
+  bindAutomationStepsPreview,
+  type createAutomationActionsRuntime,
+} from '../automation-actions-runtime.js';
 import {
   accountBoundProjectRouteMayPass,
   installAccountBoundDeviceGate,
@@ -8041,6 +8044,12 @@ export function configureRuntimeRoutes(
               undefined,
               context.projectService,
             ),
+            // #5869: read at each proposal and each confirmation.
+            stepsEnabled: () =>
+              bindAutomationStepsPreview(context.featurePreviews).select({
+                enabled: () => true,
+                disabled: () => false,
+              }),
             projectSlugForId: (projectId: string) =>
               context.projectService
                 .listProjects()
@@ -14368,6 +14377,12 @@ export function configureRuntimeRoutes(
                   );
               },
               actionsUnavailable: () => automationActions?.unavailable(),
+              stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
+              // No action runtime (no event store): steps are unavailable.
+              answerStep: async (input) =>
+                (await automationActions?.answerStep(input)) ?? {
+                  kind: 'preview-disabled' as const,
+                },
               retryEpisode: (ruleId: string, episodeId: string) =>
                 retryAutomationEpisode({
                   ledger: automationLedger.get(),

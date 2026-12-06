@@ -161,6 +161,7 @@ export {
   useRevokeAnswerShareMutation,
 } from './query-domains/answerShares';
 export {
+  useAnswerAutomationStep,
   useAutomationDeliveries,
   useAutomationEpisodes,
   useAutomationRules,

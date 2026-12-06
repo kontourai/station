@@ -19,8 +19,10 @@
 import {
   checkTaskRecordWrite,
   isLiveTaskRecord,
+  isReservedTaskRecordKey,
   TASK_MEMORY_LIMITS,
   TASK_RECORD_DEFAULT_IMPORTANCE,
+  TASK_RECORD_RESERVED_KEY_PREFIX,
   type TaskLearningDismissal,
   type TaskLearningKind,
   type TaskMemoryAuthor,
@@ -45,6 +47,11 @@ interface WriteContext extends TaskMemoryIncarnation {
   readonly author: TaskMemoryAuthor;
   /** The caller's authority, re-checked inside the write transaction. */
   readonly beforeCommit?: () => boolean;
+  /**
+   * Only the automation runtime sets this, for its own step questions
+   * (#5869). Every other record write to a reserved key is refused.
+   */
+  readonly reservedKey?: true;
 }
 
 export type TaskSummaryUpdateResult =
@@ -680,6 +687,7 @@ export function createSqliteTaskMemoryStore(
           AND a.record_key=v.record_key AND a.version=v.version AND a.action=v.action
         LEFT JOIN task_question_wake_retries r ON r.task_id=v.task_id AND r.task_created_at=v.task_created_at AND r.record_key=v.record_key AND r.version=v.version AND r.action=v.action
         WHERE v.kind='question' AND (v.action='answer' OR (v.action='set' AND v.author_kind='session')) AND a.task_id IS NULL
+        AND substr(v.record_key, 1, ${TASK_RECORD_RESERVED_KEY_PREFIX.length}) <> '${TASK_RECORD_RESERVED_KEY_PREFIX}'
         AND (r.next_at IS NULL OR r.next_at<=?) ORDER BY v.created_at,v.task_id,v.ordinal LIMIT ?`)
           .all(now().getTime(), bound) as (RecordRow & {
           task_created_at: string;
@@ -719,6 +727,8 @@ export function createSqliteTaskMemoryStore(
       const checked = checkTaskRecordWrite(input.write);
       if (!checked.ok) return { kind: 'refused', refusal: checked.refusal };
       const write = checked.write;
+      if (isReservedTaskRecordKey(write.key) !== (input.reservedKey === true))
+        return { kind: 'refused', refusal: { kind: 'key-reserved' } };
       return transact<TaskRecordWriteResult>(input.beforeCommit, () => {
         const refuse = (refusal: TaskMemoryRefusal) => ({
           commit: false,

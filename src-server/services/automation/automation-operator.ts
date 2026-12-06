@@ -3,16 +3,20 @@
  * Routes call these; the ledger owns the transaction.
  */
 
-import type {
-  AutomationConfiguration,
-  AutomationTaskProjection,
-  AutomationEpisodeRecord as PublicEpisodeRecord,
+import {
+  AUTOMATION_EXECUTION_LIMITS,
+  type AutomationActionIntent,
+  type AutomationConfiguration,
+  type AutomationTaskProjection,
+  type AutomationTaskStepsProjection,
+  type AutomationEpisodeRecord as PublicEpisodeRecord,
 } from '@kontourai/station-contracts/automation';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { sourceGrantsRuleAction } from './automation-config-validation.js';
 import {
   automationAuthorityFingerprint,
   automationPolicyFingerprint,
+  automationSteps,
 } from './automation-intent.js';
 import type {
   AutomationEpisodeRecord,
@@ -168,6 +172,43 @@ export function readAutomationTaskProjection(
     ...(intent.revocation ? { revocation: intent.revocation } : {}),
     ...(intent.personTakeoverAt
       ? { personTakeoverAt: intent.personTakeoverAt }
+      : {}),
+    ...(() => {
+      const steps = stepsProjection(intent);
+      return steps ? { steps } : {};
+    })(),
+  };
+}
+
+/**
+ * #5869: where a stepped run stands. The open question and its choices are
+ * the rule's own text as captured at start; `expiresAt` is when the wait
+ * ends the run if nobody answers.
+ */
+function stepsProjection(
+  intent: AutomationActionIntent,
+): AutomationTaskStepsProjection | undefined {
+  const steps = automationSteps(intent);
+  if (!steps) return undefined;
+  const wait = intent.state === 'waiting' ? intent.wait : undefined;
+  const ask = wait && steps[wait.stepIndex]?.ask;
+  return {
+    runId: intent.intentId,
+    stepIndex: intent.stepIndex ?? 0,
+    stepCount: steps.length,
+    ...(wait && ask
+      ? {
+          question: {
+            text: ask.question,
+            choices: ask.choices,
+            openedAt: wait.openedAt,
+            expiresAt: new Date(
+              Date.parse(wait.openedAt) +
+                AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs,
+            ).toISOString(),
+            ...(wait.answer ? { answeredChoiceId: wait.answer.choiceId } : {}),
+          },
+        }
       : {}),
   };
 }

@@ -416,6 +416,79 @@ describe('Task records', () => {
   });
 });
 
+describe('keys reserved for an automation’s step questions (#5869)', () => {
+  test('a write to a reserved key is refused unless the writer holds the reservation, and the reservation covers nothing else', () => {
+    const { memory: store } = setup();
+    const base = { projectId: 'project-1', ...TASK, author: SESSION };
+    const write = {
+      kind: 'question',
+      key: 'automation-step-1',
+      text: 'Continue?',
+    } as const;
+    expect(store.writeRecord({ ...base, write })).toEqual({
+      kind: 'refused',
+      refusal: { kind: 'key-reserved' },
+    });
+    expect(store.listRecords(TASK)).toEqual([]);
+    expect(store.writeRecord({ ...base, reservedKey: true, write }).kind).toBe(
+      'recorded',
+    );
+    // The reservation is for reserved keys only: it is no general pass.
+    expect(
+      store.writeRecord({
+        ...base,
+        reservedKey: true,
+        write: { kind: 'question', key: 'ship', text: 'Ship Friday?' },
+      }),
+    ).toEqual({ kind: 'refused', refusal: { kind: 'key-reserved' } });
+    // A person's ordinary answer and a Session's retirement are refused.
+    expect(
+      store.writeRecord({
+        ...base,
+        author: PERSON,
+        write: {
+          kind: 'question',
+          key: 'automation-step-1',
+          action: 'answer',
+          text: 'Yes.',
+        },
+      }),
+    ).toEqual({ kind: 'refused', refusal: { kind: 'key-reserved' } });
+    expect(store.listOpenQuestions(TASK)).toHaveLength(1);
+  });
+
+  test('a reserved question and its answer never enter the lead-wake outbox; an ordinary one does', () => {
+    const { memory: store } = setup();
+    const base = { projectId: 'project-1', ...TASK };
+    store.writeRecord({
+      ...base,
+      author: SESSION,
+      reservedKey: true,
+      write: { kind: 'question', key: 'automation-step-1', text: 'Continue?' },
+    });
+    store.writeRecord({
+      ...base,
+      author: PERSON,
+      reservedKey: true,
+      write: {
+        kind: 'question',
+        key: 'automation-step-1',
+        action: 'answer',
+        text: 'Open it',
+      },
+    });
+    expect(store.pendingQuestionWakes()).toEqual([]);
+    store.writeRecord({
+      ...base,
+      author: SESSION,
+      write: { kind: 'question', key: 'ship', text: 'Ship Friday?' },
+    });
+    expect(
+      store.pendingQuestionWakes().map(({ record }) => record.key),
+    ).toEqual(['ship']);
+  });
+});
+
 describe('the database holds the shape on its own', () => {
   test('rows are append-only and an invalid shape is refused by the CHECKs', () => {
     const s = setup();

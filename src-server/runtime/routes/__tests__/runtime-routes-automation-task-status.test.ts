@@ -34,6 +34,8 @@ const EPISODE: AutomationEpisodeRecord = {
 
 const automation = vi.hoisted(() => ({
   taskLive: [] as boolean[],
+  /** What the action runtime's `answerStep` was called with (#5869). */
+  answers: [] as { intentId: string; choiceId: string; principalId: string }[],
 }));
 
 const runtimeSupport = vi.hoisted(() => {
@@ -56,6 +58,26 @@ vi.mock('../runtime-route-support.js', () => ({
     },
     automationStore: {
       read: () => ({ sources: [], rules: [] }),
+    },
+    // #5869: the action runtime as composition hands it to the routes.
+    automationActions: {
+      unavailable: () => undefined,
+      answerStep: async (input: {
+        intentId: string;
+        choiceId: string;
+        principalId: string;
+      }) => {
+        automation.answers.push(input);
+        return {
+          kind: 'answered',
+          result: {
+            runId: input.intentId,
+            stepIndex: 0,
+            choiceId: input.choiceId,
+            next: 'continue',
+          },
+        };
+      },
     },
     automationLedger: {
       getExisting: () => undefined,
@@ -221,5 +243,46 @@ describe('configureRuntimeRoutes — Automation episode Task status wiring', () 
     expect(await retry()).toBe(404);
     // The retry asked the ledger with the Task's status at each call.
     expect(automation.taskLive).toEqual([true, false]);
+  });
+
+  test('the answer route reaches the action runtime with the run, the choice and the operator who chose (#5869)', async () => {
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'credential',
+        credential: OPERATOR_CREDENTIAL,
+        authority: 'operator-credential',
+        source: 'bearer',
+        locality: 'home-possession',
+      });
+      await next();
+    });
+    const result = configureRuntimeRoutes(
+      runtimeContext(app, tempDir('station-automation-answer-step-')),
+    );
+    await result.kitLifecycleReady;
+    automation.answers.length = 0;
+    const runId = 'a'.repeat(64);
+    const response = await app.request(
+      `/automations/runs/${runId}/answer`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ choiceId: 'yes' }),
+      },
+      { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { runId, stepIndex: 0, choiceId: 'yes', next: 'continue' },
+    });
+    expect(automation.answers).toEqual([
+      { intentId: runId, choiceId: 'yes', principalId: expect.any(String) },
+    ]);
+    expect(automation.answers[0]?.principalId).not.toBe('');
   });
 });

@@ -3,8 +3,10 @@
  * (epic kontourai/station#3439).
  *
  * An Automation turns an authenticated external event into at most one
- * bounded Station action. This module holds the shapes and published
- * ceilings only; validation, storage and dispatch live in the server
+ * bounded Station action: one Task, one Session, one budget. That action may
+ * be declared as ordered steps; a later step is admitted only by a person's
+ * recorded choice. This module holds the shapes and published ceilings only;
+ * validation, storage and dispatch live in the server
  * (`src-server/services/automation/`).
  *
  * Authority follows the inbound-webhook rule: an omitted grant list is an
@@ -19,6 +21,8 @@
  * There is no `notify` action (#4513): it was validated but never executed,
  * so it was removed rather than left as a promise nothing keeps.
  */
+
+import { TASK_RECORD_RESERVED_KEY_PREFIX } from './task-memory.js';
 
 /** Current version of every persisted Automation record in this module. */
 export const AUTOMATION_SCHEMA_VERSION = 1 as const;
@@ -189,6 +193,36 @@ export type AutomationBudget = Readonly<{
   maxWallRuntimeMs: number;
 }>;
 
+/** What a person may choose at a step's question, and what it does. */
+export type AutomationStepChoice = Readonly<{
+  /** A short lowercase slug, unique within the step. */
+  id: string;
+  /** The button's words; also recorded as the Task question's answer. */
+  label: string;
+  /** `continue` admits the next step; `stop` ends the run there. */
+  next: 'continue' | 'stop';
+}>;
+
+/**
+ * One step of a `dispatch-task` action (#5869). Steps are a fixed linear
+ * list: there are no branches beyond continue or stop, no loops, no
+ * expressions, and a step's output is never passed on as data. Every step
+ * runs in the action's one Task and Session, under the action's one budget
+ * and approval mode. Every step but the last ends in `ask`: the run then
+ * waits, and only a person's recorded choice admits the next step. The last
+ * step ends the run and cannot ask.
+ */
+export type AutomationStep = Readonly<{
+  /** A short lowercase slug, unique within the action. */
+  id: string;
+  /** What the Agent is told when this step starts. */
+  instructions: string;
+  ask?: Readonly<{
+    question: string;
+    choices: readonly AutomationStepChoice[];
+  }>;
+}>;
+
 export type AutomationAction =
   | Readonly<{
       kind: 'dispatch-task';
@@ -196,6 +230,14 @@ export type AutomationAction =
       agentId: string;
       /** Operator instructions; event data is appended separately as untrusted. */
       instructions: string;
+      /**
+       * Ordered steps (#5869, the `automation-steps` preview). Absent: the
+       * action is one prompt, as before. Present: `instructions` opens the
+       * first turn, followed by the first step's own; each later step is
+       * sent only after a person chose `continue` at the step before it.
+       * Steps are authority, not an amendment: changing them stops a run.
+       */
+      steps?: readonly AutomationStep[];
       /**
        * The posture the Task's Agent starts under. Omitted means `ask`: an
        * Agent that cannot be told `ask` is refused before any Task is
@@ -261,6 +303,8 @@ export const AUTOMATION_REVOCATION_CAUSES = [
   'grant-removed',
   'preview-disabled',
   'project-unavailable',
+  /** The `automation-steps` preview was turned off under a stepped run. */
+  'steps-preview-disabled',
 ] as const;
 
 export type AutomationRevocationCause =
@@ -302,6 +346,12 @@ export interface AutomationActionIntent {
     | 'invoking'
     | 'queued'
     | 'running'
+    /**
+     * A stepped action's step ended and its question is open (#5869). No
+     * turn runs and none is admitted but a person's own; the run holds its
+     * episode but no concurrency slot.
+     */
+    | 'waiting'
     | 'completed'
     | 'failed'
     /**
@@ -336,6 +386,47 @@ export interface AutomationActionIntent {
    * to it, and no automation turn is admitted into it.
    */
   personTakeoverAt?: string;
+  /**
+   * The action's first turn, written once (#5869). `turnId` follows the
+   * turn the action is waiting on now (a later step's, an amendment
+   * notice's); the turn and token budgets count from this one, so they span
+   * steps and restarts.
+   */
+  firstTurnId?: string;
+  /** Zero-based index of the step being run; absent (0) before any wait. */
+  stepIndex?: number;
+  /** The open wait after `stepIndex`, present exactly while `waiting`. */
+  wait?: AutomationStepWait;
+  /** Each earlier step's recorded choice, oldest first. */
+  stepAnswers?: readonly AutomationStepAnswer[];
+}
+
+/** A person's recorded choice at one step's question (#5869). */
+export type AutomationStepAnswer = Readonly<{
+  stepIndex: number;
+  choiceId: string;
+  /** Who chose: the operator the answer route proved in person. */
+  principalId: string;
+  at: string;
+}>;
+
+/** A stepped action's open wait for a person (#5869). */
+export type AutomationStepWait = Readonly<{
+  stepIndex: number;
+  /** The Task question's key, `automation-step-<n>`. */
+  questionKey: string;
+  openedAt: string;
+  /** Recorded by the answer route; the next tick applies it. */
+  answer?: Omit<AutomationStepAnswer, 'stepIndex'>;
+}>;
+
+/**
+ * The Task question key for the wait after step `stepIndex` (zero-based):
+ * `automation-step-<n>`, under Task memory's reserved prefix, which only
+ * the automation runtime may write.
+ */
+export function automationStepQuestionKey(stepIndex: number): string {
+  return `${TASK_RECORD_RESERVED_KEY_PREFIX}${stepIndex + 1}`;
 }
 
 /**
@@ -349,6 +440,35 @@ export type AutomationTaskProjection = Readonly<{
   amendments: readonly AutomationAmendment[];
   revocation?: AutomationActionIntent['revocation'];
   personTakeoverAt?: string;
+  /** Present for a stepped action (#5869). */
+  steps?: AutomationTaskStepsProjection;
+}>;
+
+/** Where a stepped automation Task stands, for the person reading it. */
+export type AutomationTaskStepsProjection = Readonly<{
+  /** The run to name when answering (`answer-step`). */
+  runId: string;
+  /** Zero-based index of the step being run or waited on. */
+  stepIndex: number;
+  stepCount: number;
+  /** The open question, while the run waits for a person. */
+  question?: Readonly<{
+    text: string;
+    choices: readonly AutomationStepChoice[];
+    openedAt: string;
+    /** When the wait ends the run if nobody answers. */
+    expiresAt: string;
+    /** Set once a choice is recorded and not yet applied. */
+    answeredChoiceId?: string;
+  }>;
+}>;
+
+/** `POST /automations/runs/:target/answer` result (#5869). */
+export type AutomationStepAnswerResult = Readonly<{
+  runId: string;
+  stepIndex: number;
+  choiceId: string;
+  next: AutomationStepChoice['next'];
 }>;
 
 /**
@@ -746,6 +866,19 @@ export const AUTOMATION_EXECUTION_LIMITS = {
     maxTokens: 2_000_000,
     maxWallRuntimeMs: 4 * 60 * 60 * 1000,
   },
+  /** Steps one `dispatch-task` action may declare (#5869). */
+  maxSteps: 4,
+  /** Choices one step's question may offer. */
+  maxStepChoices: 4,
+  maxStepQuestionLength: 500,
+  maxStepChoiceLabelLength: 64,
+  /** A step id or choice id: a lowercase slug. */
+  maxStepIdLength: 32,
+  /**
+   * How long a stepped run may wait for a person at one question. After it
+   * the run fails with `step_wait_ceiling`.
+   */
+  stepWaitCeilingMs: 7 * 24 * 60 * 60 * 1000,
 } as const;
 
 /**
@@ -772,6 +905,7 @@ export const AUTOMATION_OPERATOR_OPERATIONS = [
   'deliveries',
   'episodes',
   'retry-episode',
+  'answer-step',
 ] as const;
 
 export type AutomationOperatorOperation =
@@ -868,6 +1002,12 @@ export const AUTOMATION_OPERATOR_SURFACE: Readonly<
     method: 'POST',
     path: '/automations/episodes/:target/retry',
   },
+  'answer-step': {
+    cli: 'answer-step',
+    mcp: null,
+    method: 'POST',
+    path: '/automations/runs/:target/answer',
+  },
 };
 
 /**
@@ -922,6 +1062,8 @@ export type AutomationRuleProposalInput = Readonly<{
      */
     approvalMode?: 'ask';
     budget: AutomationBudget;
+    /** Ordered steps (#5869); needs the `automation-steps` preview. */
+    steps?: readonly AutomationStep[];
   }>;
   rateLimit: Readonly<{ maxStartsPerHour: number }>;
 }>;

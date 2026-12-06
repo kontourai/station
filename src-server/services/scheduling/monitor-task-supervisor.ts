@@ -142,6 +142,16 @@ export class MonitorTaskTurnSupervisor {
     return foldPersonWait(this.options.listEvents(sessionId), now);
   }
 
+  /**
+   * Whether a supervised Session's budget is spent: its deadline passed, or
+   * its turns or tokens reached their limit, so no further turn would be
+   * admitted. Reads only; it stops nothing.
+   */
+  limitReached(sessionId: string): boolean {
+    const session = this.sessions.get(sessionId);
+    return session !== undefined && this.exceeded(session);
+  }
+
   abandon(sessionId: string): void {
     const session = this.sessions.get(sessionId);
     if (session?.deadlineTimer) clearTimeout(session.deadlineTimer);
@@ -248,14 +258,7 @@ export class MonitorTaskTurnSupervisor {
   ): { allowed: true } | { allowed: false; reason: string } {
     const session = this.sessions.get(sessionId);
     if (!session) return { allowed: true };
-    const usage = this.usage(session);
-    if (
-      session.signal.aborted ||
-      this.deadlinePassed(session) ||
-      (usage !== undefined &&
-        (usage.turns >= session.limits.maxTurns ||
-          usage.tokens >= session.limits.maxTokens))
-    ) {
+    if (this.exceeded(session)) {
       this.stop(session);
       return {
         allowed: false,
@@ -263,6 +266,17 @@ export class MonitorTaskTurnSupervisor {
       };
     }
     return { allowed: true };
+  }
+
+  private exceeded(session: MonitorSession): boolean {
+    const usage = this.usage(session);
+    return (
+      session.signal.aborted ||
+      this.deadlinePassed(session) ||
+      (usage !== undefined &&
+        (usage.turns >= session.limits.maxTurns ||
+          usage.tokens >= session.limits.maxTokens))
+    );
   }
 
   private observeTurnStarted(

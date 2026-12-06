@@ -127,6 +127,8 @@ const facts = {
   mayNotSend: new Set<string>(),
   /** Runs on each operator check: before the claim, then inside each lock. */
   onOperatorCheck: undefined as (() => void) | undefined,
+  /** The `automation-steps` preview (#5869). */
+  stepsEnabled: false,
 };
 
 const PROJECTS = new Map([
@@ -246,6 +248,7 @@ function compose() {
       automations,
       projectSlugForId: (id) => PROJECTS.get(id),
       projectName: (id) => (id === 'local-project-a' ? 'Project A' : undefined),
+      stepsEnabled: () => facts.stepsEnabled,
       agentDefinition: async (slug) => {
         const agent = AGENTS.get(slug);
         return agent
@@ -373,6 +376,7 @@ beforeEach(() => {
   facts.operator = true;
   facts.mayNotSend.clear();
   facts.onOperatorCheck = undefined;
+  facts.stepsEnabled = false;
   AGENTS.set('writer', WRITER);
 });
 
@@ -1629,4 +1633,162 @@ describe('the turn making the call decides, never an earlier one (#4830 fix roun
       expect(stored(sessionId)).toEqual([]);
     });
   }
+});
+
+describe('a proposed rule may run in steps only behind the Automation steps preview (#5869)', () => {
+  const STEPS = [
+    {
+      id: 'look',
+      instructions: 'Find the cause and report it.',
+      ask: {
+        question: 'Open a pull request with the fix?',
+        choices: [
+          { id: 'yes', label: 'Open it', next: 'continue' },
+          { id: 'no', label: 'Leave it', next: 'stop' },
+        ],
+      },
+    },
+    { id: 'act', instructions: 'Open the pull request.' },
+  ];
+
+  /** The proposal as the chat's list returns it. */
+  const stored = async (sessionId: string, id: string) =>
+    (await agent('bound', sessionId, 'GET', LIST)).body.data.find(
+      (proposal: { id: string }) => proposal.id === id,
+    );
+
+  /** A confirmed source this chat proposed, and the chat's ids. */
+  async function confirmedSource() {
+    const sessionId = nextSession();
+    const conversationId = `conv-${sessionId}`;
+    const source = await agent('bound', sessionId, 'POST', SOURCES, SOURCE);
+    const confirmed = await person(
+      'POST',
+      answer(conversationId, source.body.data.id, 'confirm'),
+      {},
+    );
+    return {
+      sessionId,
+      conversationId,
+      sourceId: confirmed.body.data.createdId as string,
+    };
+  }
+
+  test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {
+    const { sessionId, sourceId } = await confirmedSource();
+    const stepped = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      rule({ sourceId }, { action: action({ steps: STEPS }) }),
+    );
+    const unknown = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      rule({ sourceId }, { action: action({ surprise: true }) }),
+    );
+    expect(stepped.status).toBe(unknown.status);
+    expect(stepped.body).toEqual(unknown.body);
+    expect(stepped.body.code).toBe('automation_proposal_invalid');
+    const plain = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      rule({ sourceId }),
+    );
+    expect(plain.status).toBe(200);
+    expect((await stored(sessionId, plain.body.data.id)).rule.action).toEqual(
+      action(),
+    );
+    expect(plain.body.data.description.opens).not.toContain('steps');
+  });
+
+  test('with the preview on, a stepped rule is proposed, described in Station’s words, and created as proposed', async () => {
+    facts.stepsEnabled = true;
+    const { sessionId, conversationId, sourceId } = await confirmedSource();
+    const proposed = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      rule({ sourceId }, { action: action({ steps: STEPS }) }),
+    );
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    expect(
+      (await stored(sessionId, proposed.body.data.id)).rule.action.steps,
+    ).toEqual(STEPS);
+    // Station's sentence says how many steps and that only an answer
+    // continues; nothing the agent wrote is inside it.
+    expect(proposed.body.data.description.opens).toContain(
+      'The Task runs in 2 steps',
+    );
+    expect(proposed.body.data.description.opens).toContain(
+      'Only your answer starts the next step.',
+    );
+    expect(JSON.stringify(proposed.body.data.description)).not.toContain(
+      'Open a pull request with the fix?',
+    );
+    const confirmed = await person(
+      'POST',
+      answer(conversationId, proposed.body.data.id, 'confirm'),
+    );
+    expect(confirmed.status).toBe(200);
+    expect(
+      configured().rules.find(({ id }) => id === confirmed.body.data.createdId),
+    ).toMatchObject({ mode: 'observe', action: { steps: STEPS } });
+  });
+
+  test('a stepped rule the validator would not store is refused with its problem', async () => {
+    facts.stepsEnabled = true;
+    const { sessionId, sourceId } = await confirmedSource();
+    const refused = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      rule(
+        { sourceId },
+        { action: action({ steps: [STEPS[1], { ...STEPS[1], id: 'again' }] }) },
+      ),
+    );
+    expect(refused.body).toMatchObject({ code: 'automation_proposal_invalid' });
+    expect(JSON.stringify(refused.body.problems)).toContain(
+      'every step but the last needs ask',
+    );
+  });
+
+  test('a stepped rule proposed while the preview was on is not created once it is off', async () => {
+    facts.stepsEnabled = true;
+    const { sessionId, conversationId, sourceId } = await confirmedSource();
+    const proposed = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      rule({ sourceId }, { action: action({ steps: STEPS }) }),
+    );
+    const before = configured().rules.length;
+    facts.stepsEnabled = false;
+    const refused = await person(
+      'POST',
+      answer(conversationId, proposed.body.data.id, 'confirm'),
+    );
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ code: 'automation_proposal_invalid' });
+    expect(configured().rules).toHaveLength(before);
+    // Still open: it can be confirmed once the preview is on, or declined.
+    facts.stepsEnabled = true;
+    expect(
+      (
+        await person(
+          'POST',
+          answer(conversationId, proposed.body.data.id, 'confirm'),
+        )
+      ).status,
+    ).toBe(200);
+  });
 });

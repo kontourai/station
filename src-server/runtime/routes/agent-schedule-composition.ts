@@ -143,6 +143,8 @@ export interface AutomationProposalCompositionDeps {
   proposingTurn(sessionId: string): string | undefined;
   untrustedContent(conversationId: string): Promise<boolean>;
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
+  /** #5869: whether the `automation-steps` preview is on; absent means off. */
+  stepsEnabled?(): boolean;
 }
 
 /** The conversation a recorded wake-up belongs to; the guard's read. */
@@ -540,6 +542,7 @@ export function composeAgentSchedule(
     untrustedContent: async (conversationId) =>
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
+    stepsEnabled: () => proposals?.stepsEnabled?.() === true,
     person,
     operator: async (request) => proposals?.operator(request),
     logger: deps.logger,

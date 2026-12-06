@@ -128,6 +128,8 @@ export interface AutomationProposalRoutesDeps {
   /** The conversation (or a child it delegated to) read untrusted content. */
   untrustedContent(conversationId: string): Promise<boolean>;
   projectName?(projectId: string): string | undefined;
+  /** #5869: whether the `automation-steps` preview is on; absent means off. */
+  stepsEnabled?(): boolean;
   /** The person making a UI request, or undefined when it is not current. */
   person(c: Context): AgentSchedulePerson | undefined;
   /** The operator in person, or undefined. */
@@ -271,6 +273,7 @@ export function createAutomationProposalRoutes(
         proposal: (id) => store.proposal(id),
         ...(deps.projectName ? { projectName: deps.projectName } : {}),
         untrusted,
+        stepsEnabled: deps.stepsEnabled?.() === true,
       });
       if (!result.ok)
         return refusal(c, result.code, result.error, result.problems);
@@ -456,6 +459,23 @@ export function createAutomationProposalRoutes(
       const enable = parsed.data.enable === true;
       if (proposal.state !== 'open')
         return settled(c, store.storedState(proposal.id));
+      // #5869: a stepped rule proposed while its preview was on is not
+      // created once the preview is off.
+      if (
+        proposal.kind === 'rule' &&
+        proposal.rule.action.steps &&
+        deps.stepsEnabled?.() !== true
+      )
+        return c.json(
+          {
+            success: false,
+            code: 'automation_proposal_invalid',
+            error:
+              'This rule runs in steps, and Automation steps are off in Feature previews. Turn them on, or decline it.',
+          },
+          409,
+          NO_STORE,
+        );
       // A rule on a proposed source attaches to the source that source's
       // confirmation created; until then there is nothing to attach to.
       let sourceId: string | undefined;
