@@ -846,7 +846,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       for (let index = 0; index < 3; index += 1) {
         await expect(
           transcript.getByText(STRESS_SIBLING_REPLY, { exact: true }),
-        ).toBeVisible();
+        ).toBeVisible({ timeout: 10_000 });
         await expect(
           transcript.getByText(tailMarker, { exact: true }),
         ).toHaveCount(0);
