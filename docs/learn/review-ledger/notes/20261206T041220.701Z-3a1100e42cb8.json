@@ -1,0 +1,33 @@
+{
+  "revision": "dbfaf9bd8ff3874d0669a77f8f0b4745354ae334",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Anchore action SHA update. The staged release and protected publication retain separate workflow authority.","inputs":["docs/contexts/operations/CONTEXT.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the Anchore action SHA update. Tag-triggered Android build and packaging retain the existing job and signed artifact paths.","inputs":["docs/guides/android-build.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the Anchore action SHA update. Desktop compilation, resource staging, signing, and package output retain their existing release steps.","inputs":["docs/guides/desktop-build.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the Anchore action SHA update. The same cross-platform desktop jobs compile the tray integration.","inputs":["docs/guides/desktop-tray.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the Anchore action SHA update. The signed mobile build and protected store handoff use the existing producer jobs and permissions.","inputs":["docs/guides/mobile-release.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the Anchore action SHA update. The guide records the new action SHA. Both platform scans still consume immutable image digests with Syft 1.51.0 and CycloneDX 1.6.","inputs":["docs/guides/native-releases.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the Anchore action SHA update. The separate Nightly staging pipeline keeps its existing stages and portable SBOM handoff.","inputs":["docs/guides/nightly.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the Anchore action SHA update. The release workflow still selects Stable for tagged builds while Nightly staging selects Nightly.","inputs":["docs/guides/release-channel-ports.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the Anchore action SHA update. The release producer still binds the RC container scan to its image digest and uploads the same release inventory.","inputs":["docs/guides/release-rings.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed the Anchore action SHA update. Release staging and protected publication still exchange the same digest-bound artifacts.","inputs":["docs/guides/releasing.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the Anchore action SHA update. The store submission lanes retain their existing permissions and consume staged release artifacts.","inputs":["docs/guides/store-entry.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the Anchore action SHA update. Store listing input and publication remain owned by the existing workflows.","inputs":["docs/guides/store-listing.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the Anchore action SHA update. The container SBOM source still binds the two platform scans, source SHA, and immutable image digest before building the canonical fragment. The receipt checks match the pinned producer.","inputs":["docs/reference/cli.md",".github/workflows/release.yml","scripts/release-container-sbom-source.mjs"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed the Anchore action SHA update. The desktop icon assets and release build references retain their existing paths.","inputs":["src-desktop/icons/README.md",".github/workflows/release.yml"]}
+  ]
+}
