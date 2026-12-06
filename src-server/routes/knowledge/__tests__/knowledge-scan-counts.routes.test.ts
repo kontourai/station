@@ -414,3 +414,32 @@ test('a folder nested deeper than the walk reads is counted and the scan says it
     counts({ indexed: 3, tooDeepFolders: 1, limited: true }),
   );
 });
+
+test('a scan folder Station refuses answers with its fixed sentence and names no path', async () => {
+  const { KnowledgeScanFolderRefusedError } = await import(
+    '../../../services/knowledge/knowledge-scan-utils.js'
+  );
+  const routes = new Hono().route(
+    '/api/projects/:slug/knowledge',
+    createKnowledgeRoutes({
+      scanDirectories: async () => {
+        throw new KnowledgeScanFolderRefusedError();
+      },
+    } as never),
+  );
+
+  const response = await routes.request('/api/projects/alpha/knowledge/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+
+  expect(response.status).toBe(422);
+  expect(await readJson<{ success: boolean; error: string }>(response)).toEqual(
+    {
+      success: false,
+      error:
+        "Station can't scan that folder: it is not inside the repository this knowledge namespace names. Nothing was scanned.",
+    },
+  );
+});

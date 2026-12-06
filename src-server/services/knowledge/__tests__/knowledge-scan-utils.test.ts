@@ -1,9 +1,12 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -11,17 +14,19 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import type { CheckoutRemoteReader } from '../../projects/checkout-remote-reader.js';
 import { ProjectBindingsStore } from '../../projects/project-binding-store.js';
+import { scanKnowledgeDirectories } from '../knowledge-filesystem.js';
 import type { ScanReadHooks } from '../knowledge-scan-reader.js';
 import {
   applyKnowledgeScanPatterns,
   collectKnowledgeFiles,
+  KnowledgeScanFolderRefusedError,
   normalizeKnowledgeExtension,
   resolveKnowledgeScanPath,
 } from '../knowledge-scan-utils.js';
@@ -155,7 +160,7 @@ describe('knowledge-scan-utils', () => {
           storageDir: '/tmp/ns',
         }),
       ),
-    ).toBe('/tmp/ns');
+    ).toBe(resolve('/tmp/ns'));
   });
 });
 
@@ -450,16 +455,20 @@ describe('resolveKnowledgeScanPath — a namespace anchored to a NAMED repo', ()
 
   test('scans the NAMED repo’s checkout, not the project’s working directory', async () => {
     const harness = await createRepoHarness();
+    mkdirSync(join(harness.webCheckout, 'docs'));
 
     const resolved = await scanRepoRooted(harness, {
       repoId: 'github.com/acme/web',
       path: 'docs',
     });
 
-    expect(resolved).toBe(join(harness.webCheckout, 'docs'));
+    // The verified real path, which is what the walk takes as its trusted root.
+    expect(resolved).toBe(
+      realpathSync.native(join(harness.webCheckout, 'docs')),
+    );
     // The negative half: the project directory (the API checkout) is NOT what
     // a namespace naming the web repo resolves to.
-    expect(resolved).not.toContain(harness.apiCheckout);
+    expect(resolved).not.toContain(realpathSync.native(harness.apiCheckout));
   });
 
   test('`.` names the repo root itself', async () => {
@@ -470,7 +479,88 @@ describe('resolveKnowledgeScanPath — a namespace anchored to a NAMED repo', ()
         repoId: 'github.com/acme/web',
         path: '.',
       }),
-    ).toBe(harness.webCheckout);
+    ).toBe(realpathSync.native(harness.webCheckout));
+  });
+
+  test('a folder the checkout does not hold scans nothing', async () => {
+    const harness = await createRepoHarness();
+
+    expect(
+      await scanRepoRooted(harness, {
+        repoId: 'github.com/acme/web',
+        path: 'docs',
+      }),
+    ).toBeNull();
+  });
+
+  test('a link inside the checkout that stays inside it is followed to its real folder', async () => {
+    const harness = await createRepoHarness();
+    mkdirSync(join(harness.webCheckout, 'real-docs'));
+    symlinkSync(
+      join(harness.webCheckout, 'real-docs'),
+      join(harness.webCheckout, 'docs'),
+      'junction',
+    );
+
+    expect(
+      await scanRepoRooted(harness, {
+        repoId: 'github.com/acme/web',
+        path: 'docs',
+      }),
+    ).toBe(realpathSync.native(join(harness.webCheckout, 'real-docs')));
+  });
+
+  test('a suffix that passes through a link or junction to an outside folder is refused, and nothing outside is listed or stored', async () => {
+    const harness = await createRepoHarness();
+    const outside = tempDir('station-know-outside-');
+    mkdirSync(join(outside, 'inner'), { recursive: true });
+    writeFileSync(
+      join(outside, 'inner', 'secret.md'),
+      '# outside the checkout',
+    );
+    // `docs` is the link; `docs/inner` is then an ordinary folder, which is
+    // what the walk would have trusted as its root.
+    symlinkSync(outside, join(harness.webCheckout, 'docs'), 'junction');
+    const repoRoot = { repoId: 'github.com/acme/web', path: 'docs/inner' };
+
+    await expect(scanRepoRooted(harness, repoRoot)).rejects.toThrow(
+      KnowledgeScanFolderRefusedError,
+    );
+
+    const uploadDocument = vi.fn(async () => ({}));
+    const listDocuments = vi.fn(async () => []);
+    const updateDocument = vi.fn(async () => ({}));
+    const prepareNamespace = vi.fn(async () => undefined);
+    await expect(
+      scanKnowledgeDirectories({
+        projectSlug: 'acme',
+        namespace: 'code',
+        extensions: ['md'],
+        storageAdapter: harness.adapter,
+        workspacePathOptions: {
+          resolverOptions: {
+            homeDir: harness.home,
+            source: harness.adapter,
+            readRemotes: repoAwareRemotes(harness),
+          },
+        },
+        getNamespaceConfig: () => ({
+          id: 'code',
+          label: 'Code',
+          behavior: 'rag',
+          repoRoot,
+        }),
+        uploadDocument,
+        listDocuments,
+        updateDocument,
+        prepareNamespace,
+      }),
+    ).rejects.toThrow(/can't scan that folder/);
+
+    expect(uploadDocument).not.toHaveBeenCalled();
+    expect(updateDocument).not.toHaveBeenCalled();
+    expect(listDocuments).not.toHaveBeenCalled();
+    expect(prepareNamespace).not.toHaveBeenCalled();
   });
 
   test('a namespace with NO repoRoot still resolves the project directory', async () => {
@@ -546,9 +636,12 @@ describe('collectKnowledgeFiles — what a scan leaves out', () => {
       maxEntries?: number;
       extensions?: Set<string>;
       hooks?: ScanReadHooks;
+      /** Runs on the empty folder before the files are written. */
+      setup?: (root: string) => void;
     } = {},
   ) {
     const root = tempDir('knowledge-collect-');
+    options.setup?.(root);
     for (const [path, content] of Object.entries(files)) {
       const full = join(root, ...path.split('/'));
       mkdirSync(join(full, '..'), { recursive: true });
@@ -788,6 +881,104 @@ describe('collectKnowledgeFiles — what a scan leaves out', () => {
 
     expect(walked.unreadable).toBe(0);
     expect(walked.names).toEqual(['kept.md']);
+  });
+
+  /** Makes the scanned folder a Git checkout with `core.ignorecase` as given. */
+  const gitCheckout = (ignoreCase: 'true' | 'false') => (root: string) => {
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: root,
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    git('init', '--quiet');
+    git('config', 'core.ignorecase', ignoreCase);
+  };
+
+  describe('a .gitignore names files the way the checkout’s Git matches them', () => {
+    const rules = ['casenote.md', '*.DRAFT.md', '/Docs/Private.md'].join('\n');
+    const tree = {
+      '.gitignore': rules,
+      'CaseNote.md': '# a name in other case',
+      'sub/CASENOTE.md': '# at depth, in other case',
+      'a.draft.md': '# a suffix in other case',
+      'docs/private.md': '# an anchored path in other case',
+      'kept.md': '# kept',
+    };
+
+    test('with core.ignorecase=true, a name, a suffix and an anchored path match in any case', async () => {
+      const walked = await walkTree(tree, { setup: gitCheckout('true') });
+
+      expect(walked.unreadable).toBe(0);
+      expect(walked.names).toEqual(['kept.md']);
+    });
+
+    test('with core.ignorecase=false the match stays case-sensitive, whatever the file system does', async () => {
+      const walked = await walkTree(tree, { setup: gitCheckout('false') });
+
+      expect(walked.unreadable).toBe(0);
+      expect(walked.names).toEqual([
+        'CaseNote.md',
+        'a.draft.md',
+        'docs/private.md',
+        'kept.md',
+        'sub/CASENOTE.md',
+      ]);
+    });
+
+    /** Whether this host's file system finds `probe.md` as `PROBE.MD`. */
+    function fileSystemIgnoresCase(): boolean {
+      const probe = tempDir('knowledge-case-probe-');
+      writeFileSync(join(probe, 'probe.md'), '#');
+      return existsSync(join(probe, 'PROBE.MD'));
+    }
+
+    test('with no Git setting, the folder’s own file system decides', async () => {
+      const walked = await walkTree(tree);
+
+      expect(walked.unreadable).toBe(0);
+      expect(walked.names.length === 1).toBe(fileSystemIgnoresCase());
+    });
+
+    test('when Station cannot tell which applies, the folder is left out instead of guessed at', async () => {
+      const walked = await walkTree(tree, {
+        hooks: { decideIgnoreCase: () => null },
+      });
+
+      expect(walked.names).toEqual([]);
+      expect(walked.unreadable).toBe(1);
+    });
+
+    test('a checkout whose Git config cannot be read is settled by a case-insensitive file system, and otherwise left out', async () => {
+      const walked = await walkTree(tree, {
+        setup: (root) => {
+          execFileSync('git', ['init', '--quiet'], {
+            cwd: root,
+            stdio: 'ignore',
+            windowsHide: true,
+          });
+          writeFileSync(join(root, '.git', 'config'), '[core\n\tbroken = =\n');
+        },
+      });
+
+      if (fileSystemIgnoresCase()) {
+        expect(walked.names).toEqual(['kept.md']);
+        expect(walked.unreadable).toBe(0);
+      } else {
+        expect(walked.names).toEqual([]);
+        expect(walked.unreadable).toBe(1);
+      }
+    });
+
+    test('a folder with no rules never needs the answer', async () => {
+      const walked = await walkTree(
+        { '.gitignore': '# only a comment\n', 'a.md': '# a' },
+        { hooks: { decideIgnoreCase: () => null } },
+      );
+
+      expect(walked.names).toEqual(['a.md']);
+      expect(walked.unreadable).toBe(0);
+    });
   });
 
   test('a folder deeper than the walk reads is counted, and the walk says it stopped', async () => {

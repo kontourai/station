@@ -55,6 +55,14 @@ export interface ScanReadHooks {
   beforeRead?(path: string): Promise<void> | void;
   /** Runs just before a directory's entries are read. */
   beforeOpenDirectory?(path: string): Promise<void> | void;
+  /**
+   * Answers in place of Git and the file system, whether `.gitignore` names
+   * match without regard to case (`null`: cannot tell), so a test can pin the
+   * answer a host's file system would otherwise fix.
+   */
+  decideIgnoreCase?(
+    directory: string,
+  ): Promise<boolean | null> | boolean | null;
 }
 
 export type ScanFileRead =

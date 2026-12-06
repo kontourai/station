@@ -1,4 +1,4 @@
-import { type Dir, type Dirent, existsSync } from 'node:fs';
+import { type BigIntStats, type Dir, type Dirent, existsSync } from 'node:fs';
 import { lstat, opendir, realpath } from 'node:fs/promises';
 import {
   extname,
@@ -14,6 +14,7 @@ import type {
 } from '@kontourai/station-contracts/knowledge';
 import { isRepoRelativePath } from '@kontourai/station-contracts/project-identity';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { execGit } from '../../utils/git-exec.js';
 import { createLogger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 import {
@@ -223,9 +224,7 @@ export async function resolveKnowledgeScanPath(
       },
     });
     if (repoOutcome.available) {
-      // `.`/`./` name the repo root itself; `join` already collapses them, and
-      // `resolve` keeps the result absolute for the caller's `existsSync`.
-      return resolvePath(join(repoOutcome.path, repoRoot.path));
+      return pinNamedRepoFolder(repoOutcome.path, repoRoot.path);
     }
     if (repoOutcome.state === 'error') throw new Error(repoOutcome.reason);
     return null;
@@ -256,6 +255,61 @@ export async function resolveKnowledgeScanPath(
   // decision 7): there is nothing trustworthy to scan.
   if (outcome.state === 'error') throw new Error(outcome.reason);
   return null;
+}
+
+/**
+ * A scan folder Station will not start in. The message is fixed: it is shown to
+ * the person who ran the scan, and names no path.
+ */
+export class KnowledgeScanFolderRefusedError extends Error {
+  constructor() {
+    super(
+      "Station can't scan that folder: it is not inside the repository this knowledge namespace names. Nothing was scanned.",
+    );
+    this.name = 'KnowledgeScanFolderRefusedError';
+  }
+}
+
+/**
+ * The folder a namespace anchored to a named repo scans, established from the
+ * checkout and not from the joined text: the real path of the checkout is
+ * resolved first, the namespace's relative suffix is resolved under it, and the
+ * result must still lie inside the checkout's real path. A link or junction in
+ * the middle of the suffix would otherwise move the scan's root outside the
+ * checkout while the last folder looked ordinary. The verified real path is what
+ * the walk takes as its trusted root.
+ *
+ * `null` when the checkout or the folder is not there (nothing to scan). Any
+ * other failure to resolve either, and a folder that leaves the checkout, is
+ * refused with a fixed sentence.
+ */
+async function pinNamedRepoFolder(
+  checkout: string,
+  suffix: string,
+): Promise<string | null> {
+  const missing = (error: unknown) => {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ENOTDIR';
+  };
+  let checkoutReal: string;
+  try {
+    checkoutReal = await realpath(checkout);
+  } catch (error) {
+    if (missing(error)) return null;
+    throw new KnowledgeScanFolderRefusedError();
+  }
+  let folderReal: string;
+  try {
+    // `.`/`./` name the repo root itself; `join` already collapses them.
+    folderReal = await realpath(resolvePath(join(checkoutReal, suffix)));
+  } catch (error) {
+    if (missing(error)) return null;
+    throw new KnowledgeScanFolderRefusedError();
+  }
+  if (!isInsideScanRoot(checkoutReal, folderReal)) {
+    throw new KnowledgeScanFolderRefusedError();
+  }
+  return folderReal;
 }
 
 export function normalizeKnowledgeExtension(extension: string): string {
@@ -378,7 +432,7 @@ const UNSUPPORTED_IGNORE_RULE = Symbol('unsupported-ignore-rule');
  * `!` to bring a path back, a trailing `/` for folders only, a leading or
  * inner `/` to anchor a pattern to the file's own folder, `*`, `?` and `**`,
  * and the escapes `\#`, `\!` and `\ ` (a literal `#`, `!` or space). Case
- * matters.
+ * matters, unless `ignoreCase` says the checkout's Git matches without it.
  *
  * A rule that uses anything else (a character class such as `[abc]`, or any
  * other backslash escape) is `UNSUPPORTED_IGNORE_RULE`, not a literal name:
@@ -387,6 +441,7 @@ const UNSUPPORTED_IGNORE_RULE = Symbol('unsupported-ignore-rule');
  */
 function parseIgnoreRule(
   rawLine: string,
+  ignoreCase: boolean,
 ): IgnoreRule | null | typeof UNSUPPORTED_IGNORE_RULE {
   let line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
   // Trailing spaces are dropped unless escaped; leading ones are part of it.
@@ -420,13 +475,17 @@ function parseIgnoreRule(
   const body = line.startsWith('/') ? line.slice(1) : line;
   if (body === '') return null;
 
+  // Where Git matches names without regard to case, the rule's text and the
+  // path are both folded, so one comparison serves either mode.
+  const fold = (text: string) => (ignoreCase ? text.toLowerCase() : text);
   if (!GLOB_METACHARACTERS.test(body)) {
+    const literal = fold(body);
     return {
       negated,
       directoryOnly,
       matches: anchored
-        ? (relativePath) => relativePath === body
-        : (_relativePath, name) => name === body,
+        ? (relativePath) => fold(relativePath) === literal
+        : (_relativePath, name) => fold(name) === literal,
     };
   }
   // `*.log`, the commonest glob: a suffix of the entry's name.
@@ -435,14 +494,14 @@ function parseIgnoreRule(
     body.startsWith('*') &&
     !GLOB_METACHARACTERS.test(body.slice(1))
   ) {
-    const suffix = body.slice(1);
+    const suffix = fold(body.slice(1));
     return {
       negated,
       directoryOnly,
-      matches: (_relativePath, name) => name.endsWith(suffix),
+      matches: (_relativePath, name) => fold(name).endsWith(suffix),
     };
   }
-  const glob = anchored ? body : `**/${body}`;
+  const glob = fold(anchored ? body : `**/${body}`);
   // `globMatch` reads a leading `!` as negation, which a rule has already
   // taken off. A glob that really starts with one cannot be matched here, and
   // a rule that matches nothing would index what Git leaves out.
@@ -450,7 +509,7 @@ function parseIgnoreRule(
   return {
     negated,
     directoryOnly,
-    matches: (relativePath) => globMatch(relativePath, glob),
+    matches: (relativePath) => globMatch(fold(relativePath), glob),
   };
 }
 
@@ -460,12 +519,14 @@ function parseIgnoreRule(
  * read through a path that left the scanned folder, unreadable for any reason
  * other than not existing, or using syntax Station does not interpret. The
  * caller leaves the folder out rather than index files the file may have meant
- * to exclude. Only a file that is not there at all means "no rules".
+ * to exclude, or whose rules need a case decision Station cannot make (see
+ * `decideIgnoreCase`). Only a file that is not there at all means "no rules".
  */
 async function readIgnoreRules(
   directory: string,
   root: string,
   hooks: ScanReadHooks,
+  decideIgnoreCase: (directory: string) => Promise<boolean | null>,
 ): Promise<{ rules: IgnoreRule[] } | { unreadable: true } | null> {
   const path = join(directory, '.gitignore');
   let info: Awaited<ReturnType<typeof lstat>>;
@@ -489,15 +550,96 @@ async function readIgnoreRules(
     hooks,
   );
   if (read.status !== 'read') return { unreadable: true };
-  const rules: IgnoreRule[] = [];
-  for (const line of read.bytes.toString('utf-8').split('\n')) {
-    const rule = parseIgnoreRule(line);
-    if (rule === UNSUPPORTED_IGNORE_RULE) return { unreadable: true };
-    if (!rule) continue;
-    if (rules.length >= MAX_IGNORE_RULES_PER_FILE) return { unreadable: true };
-    rules.push(rule);
+  const lines = read.bytes.toString('utf-8').split('\n');
+  const parse = (ignoreCase: boolean): IgnoreRule[] | null => {
+    const rules: IgnoreRule[] = [];
+    for (const line of lines) {
+      const rule = parseIgnoreRule(line, ignoreCase);
+      if (rule === UNSUPPORTED_IGNORE_RULE) return null;
+      if (!rule) continue;
+      if (rules.length >= MAX_IGNORE_RULES_PER_FILE) return null;
+      rules.push(rule);
+    }
+    return rules;
+  };
+  const sensitive = parse(false);
+  if (!sensitive) return { unreadable: true };
+  // A file with no rules needs no case decision.
+  if (sensitive.length === 0) return { rules: sensitive };
+  const ignoreCase = await decideIgnoreCase(directory);
+  if (ignoreCase === null) return { unreadable: true };
+  return { rules: ignoreCase ? (parse(true) ?? []) : sensitive };
+}
+
+/** Longest the scan waits for Git to say how the checkout treats case. */
+const GIT_CONFIG_TIMEOUT_MS = 15_000;
+
+/**
+ * What `core.ignorecase` is for the folder: `true` or `false` as Git reports
+ * it, `'unset'` when no config file sets it, `null` when Git could not be asked
+ * (not installed, timed out, refused the folder).
+ */
+async function readGitIgnoreCase(
+  directory: string,
+): Promise<boolean | 'unset' | null> {
+  try {
+    const { stdout } = await execGit(
+      ['config', '--type=bool', '--get', 'core.ignorecase'],
+      { cwd: directory, timeout: GIT_CONFIG_TIMEOUT_MS, maxBuffer: 1024 },
+    );
+    const value = stdout.trim();
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return null;
+  } catch (error) {
+    // `git config --get` exits 1 for a key that no config file sets.
+    if ((error as { code?: unknown }).code === 1) return 'unset';
+    logger.debug('Failed to read core.ignorecase during knowledge scan', {
+      error,
+    });
+    return null;
   }
-  return { rules };
+}
+
+/**
+ * Whether `directory`'s file system treats a name's case as the same name,
+ * found by asking for its own `.gitignore` in other case and seeing whether it
+ * is that file. Nothing is written. `directory` holds a `.gitignore`; `null`
+ * when that cannot be told.
+ */
+async function folderIgnoresCase(directory: string): Promise<boolean | null> {
+  let own: BigIntStats;
+  try {
+    own = await lstat(join(directory, '.gitignore'), { bigint: true });
+  } catch {
+    return null;
+  }
+  try {
+    const other = await lstat(join(directory, '.GITIGNORE'), { bigint: true });
+    return own.dev === other.dev && own.ino === other.ino;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? false : null;
+  }
+}
+
+/**
+ * Whether `.gitignore` names and suffixes are matched without regard to case,
+ * as Git matches them for `directory` (a folder holding a `.gitignore`): by its
+ * Git config when that says (`core.ignorecase`, true or false), and otherwise
+ * by whether the folder's file system tells `A.md` from `a.md`. `null` when
+ * Station cannot tell which applies; the caller then leaves the folder out
+ * rather than guess.
+ *
+ * When Git cannot be asked, a case-insensitive file system still settles it as
+ * insensitive (leaving out more than Git would is the lesser harm); a
+ * case-sensitive one does not, because the config may still say otherwise.
+ */
+async function detectIgnoreCase(directory: string): Promise<boolean | null> {
+  const config = await readGitIgnoreCase(directory);
+  if (typeof config === 'boolean') return config;
+  const insensitiveFolder = await folderIgnoresCase(directory);
+  if (config === null) return insensitiveFolder === true ? true : null;
+  return insensitiveFolder;
 }
 
 /** The `.gitignore` files in force for a folder, outermost first. */
@@ -602,6 +744,13 @@ export async function collectKnowledgeFiles(
       limited,
     };
   }
+  // Asked once per scan, the first time a `.gitignore` has rules to apply, and
+  // for the folder that holds it.
+  let ignoreCase: Promise<boolean | null> | undefined;
+  const decideIgnoreCase = (directory: string) =>
+    (ignoreCase ??= hooks.decideIgnoreCase
+      ? Promise.resolve(hooks.decideIgnoreCase(directory))
+      : detectIgnoreCase(directory));
   const isWantedFile = (entry: Dirent): boolean =>
     entry.isFile() && allowedExtensions.has(extname(entry.name).toLowerCase());
 
@@ -627,7 +776,12 @@ export async function collectKnowledgeFiles(
     // Looked for by name, not found in the listing: a folder bigger than the
     // entry bound is only partly listed, and its rules must still apply.
     let inForce = layers;
-    const read = await readIgnoreRules(currentPath, root, hooks);
+    const read = await readIgnoreRules(
+      currentPath,
+      root,
+      hooks,
+      decideIgnoreCase,
+    );
     if (read && 'unreadable' in read) {
       unreadable += 1;
       return;

@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { KnowledgeDocumentExistsError } from '../../services/knowledge/knowledge-documents.js';
 import { observeKnowledgeOperation } from '../../services/knowledge/knowledge-observability.js';
+import { KnowledgeScanFolderRefusedError } from '../../services/knowledge/knowledge-scan-utils.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import {
   getBody,
@@ -21,6 +22,9 @@ function documentErrorResponse(c: Context, error: unknown) {
       { success: false, error: persistence.error },
       persistence.status,
     );
+  }
+  if (error instanceof KnowledgeScanFolderRefusedError) {
+    return c.json({ success: false, error: error.message }, 422);
   }
   if (error instanceof KnowledgeDocumentExistsError) {
     // A conflict the caller can resolve, not the 503 "store needs repair" a

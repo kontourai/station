@@ -128,7 +128,12 @@ scanned folder, in git's order (the last matching rule wins, a deeper file
 overrides a shallower one, `!` brings a path back unless a folder above it is
 left out). It supports blank lines, `#` comments, `!`, a trailing `/` for
 folders only, a leading or inner `/` to anchor, `*`, `?` and `**`, and the
-escapes `\#`, `\!` and `\ `. A rule it does not interpret, a character class
+escapes `\#`, `\!` and `\ `. Names match as git matches them in that folder:
+without regard to case when the checkout's git config says
+`core.ignorecase=true` (or says nothing and the folder's file system treats
+`A.md` and `a.md` as one name), and by exact case otherwise. If Station cannot
+tell which applies, it counts the folder as one it could not use and leaves it
+out. A rule it does not interpret, a character class
 (`[abc]`) or any other backslash escape, means Station cannot tell what git
 would leave out, so the folder holding that `.gitignore` is left out and
 counted. The same holds for a `.gitignore` that cannot be read, is a symbolic
@@ -145,7 +150,10 @@ that) and goes at most eight directories deep, visiting entries in name order;
 when it stops at a limit the result says so, and when folders were too deep it
 says that too. Files after a limit are not indexed until the include patterns
 choose them. It skips empty files, files over 500,000 characters, and symbolic
-links and Windows junctions, which it never follows. It holds on to the folder
+links and Windows junctions, which it never follows. A namespace tied to a
+named repository starts from that checkout's real path: if its folder path
+passes through a link or junction that leads outside the checkout, the scan is
+refused ("Station can't scan that folder") and nothing is listed or stored. It holds on to the folder
 you chose while it reads: each file is opened once and checked against what
 the walk saw, and its real location must still lie inside the chosen folder, so
 a path swapped for a link after the walk is not read; a file that grows past
