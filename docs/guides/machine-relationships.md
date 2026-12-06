@@ -1,6 +1,7 @@
 # Computer relationships: pairing vs. remote work
 
-Station's Connections hub has one **Add computer** entry point. It routes to
+Station's Computers page (`/connections/computers`, hidden for the first release; devices are on
+the Station page at `/station`) has one **Add computer** entry point. It routes to
 device invitations, a Station connection, remote work over SSH, or native
 saved broker-route preparation based on what the user wants to do. The flows differ in **direction**
 (who reaches whom), **trust model**, and **what becomes possible afterward**.
@@ -24,7 +25,7 @@ Station; peer enrollment stores its credential only on the controlling server.
 The peer ceremony requires that server's operator authority and the receiver's
 trusted approval. It does not elevate an ordinary paired device.
 
-**Pair a device** — device reaches Station. Another device (a phone, a
+**Connect a device** — device reaches Station. Another device (a phone, a
 browser, a CLI) is granted a scoped credential and drives **this** Station.
 You go work *on* this Station from that device: full interactivity, limited
 to the access you grant. Station never stores the other device's private
@@ -139,7 +140,7 @@ use `coding:exec`, `approval:full-access`, `access:approve`, `access:devices` an
 back to Admin restores it. Moving a person to Member re-authenticates their
 devices' live terminal and voice connections and takes back any full access
 they had given, as removing the scope does. The operator changes a group
-on the People page (Settings, then Devices) or with
+under **People** on the Station page (open it from **Settings → Devices**) or with
 `PUT /api/pairing/people/:principalId/group`; there is no CLI command for it
 yet. When a Member's device asks for full access, the refusal says the group
 is what stops it and points the operator at People, adding the device's own
@@ -212,7 +213,7 @@ as a device, so revoking a device does not reset it.
 ### People, groups and access tokens
 
 A device approved with a person's verified identity or account is tied to that
-person (#3557). **Settings → Devices → People**, shown only to the operator,
+person (#3557). **People** on the Station page (open it from **Settings → Devices**), shown only to the operator,
 lists everyone with a tied device, a group or a token, what each tied device
 may use, and their personal access tokens.
 
@@ -301,7 +302,8 @@ flow already provides restricted Project catalogue/detail views and bounded,
 read-only access to explicitly published shared Task lists, history, and
 documents. Current membership and publication are rechecked through response
 delivery. A collaborator does not need to contribute a computer, checkout, or
-provider credentials to read that shared work.
+provider credentials to read that shared work. A Commenter can also reply when
+their browser has the **Participate in shared Projects** grant.
 
 The guest entry also mounts Project access controls. Administration requires
 the appropriate current membership plus a separately approved Device
@@ -359,5 +361,5 @@ remain separate acceptance work.
   and [runtime composition](../../src-server/runtime/routes/runtime-routes.ts)
   — generation without tools and the separately stored serve receipt.
 - [docs/reference/connect.md](../reference/connect.md) — device pairing protocol, offers, credentials, revocation.
-- Connections hub → **Add computer** — the single entry point that asks which
+- Computers → **Add computer** — the single entry point that asks which
   relationship you want, then opens the matching flow.

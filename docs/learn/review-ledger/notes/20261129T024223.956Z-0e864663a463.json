@@ -1,0 +1,9 @@
+{
+  "revision": "b2262c80ac5b7c2c4bbd0b2d270fb8aefdc1244c",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Reviewed b2262c80 transcript harness and development/testing claims: canonical connection/open authority and strict unexpected-request auditing are retained; service workers are blocked so page gates actually hold lazy chunks. Added real keyboard End through loaded virtualized history with settled and immediate-handoff cases, not a deterministic pending-measurement race. Clean production audit passed 13 transcript plus 2 mobile Back and 1 motion case, zero retries; screenshots inspected. Historical service-worker-enabled timings are not comparable; no physical-device claim.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed b2262c80 transcript harness and development/testing claims: canonical connection/open authority and strict unexpected-request auditing are retained; service workers are blocked so page gates actually hold lazy chunks. Added real keyboard End through loaded virtualized history with settled and immediate-handoff cases, not a deterministic pending-measurement race. Clean production audit passed 13 transcript plus 2 mobile Back and 1 motion case, zero retries; screenshots inspected. Historical service-worker-enabled timings are not comparable; no physical-device claim.","inputs":["tests/transcript-load-stability.spec.ts"]}
+  ]
+}

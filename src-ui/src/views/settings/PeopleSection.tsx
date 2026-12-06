@@ -22,7 +22,7 @@ import {
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PersonList } from '../../components/people/PersonList';
@@ -36,8 +36,6 @@ import {
   SecretOnce,
   sameScope,
 } from './PersonalTokens';
-import { SettingsSection } from './SettingsSection';
-import { settingsRow } from './settings-catalog';
 import './PeopleSection.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -45,12 +43,11 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
  * Settings › People (#3557): everyone with a device tied to them, the Station
  * group that caps those devices, and their personal access tokens.
  *
- * Operator-only, gated by the SERVER like plugin visibility: the read is
- * admitted for the operator credential and the desktop's local grant, and
- * anything the route refuses (or a Station without the route) renders
- * nothing. Changes need the operator credential itself, so the local grant
- * can list but its changes come back 401 — answered with what to do, not a
- * dead control.
+ * The server admits People reads for the operator credential and the
+ * desktop's local grant. A direct People link explains a denied read.
+ * Changes require the host operator credential or an operator passkey
+ * session with step-up. A valid local grant receives operator guidance
+ * when a group or token change requires that authority.
  */
 
 /** A refused group change, said as what to do next. */
@@ -95,7 +92,34 @@ function matchesFilter(person: StationPerson, needle: string): boolean {
   );
 }
 
-export function PeopleSection() {
+/**
+ * People's frame: the Station page's own column under the page's heading.
+ * (People left Settings: it is a Station page section.)
+ */
+function PeopleFrame({ children }: { children: ReactNode }) {
+  return (
+    <div id="section-people" tabIndex={-1} className="station-people">
+      {children}
+    </div>
+  );
+}
+
+function PeopleReadRefusal() {
+  return (
+    <PeopleFrame>
+      <Empty
+        variant="compact"
+        label="Ask the Station operator to review who can connect."
+      />
+    </PeopleFrame>
+  );
+}
+
+export function PeopleSection({
+  showReadRefusal = false,
+}: {
+  showReadRefusal?: boolean;
+} = {}) {
   useDecisionSurface('people-roles');
   const people = useStationPeopleQuery();
   const mintMutation = useMintStationPersonTokenMutation();
@@ -139,7 +163,12 @@ export function PeopleSection() {
     setFocusSection(false);
   }, [focusSection]);
   const refused = isStationAccessUnavailable(people.error);
-  if (refused && !held) return null;
+  if (refused && !held)
+    return showReadRefusal &&
+      people.error instanceof StationAccessError &&
+      people.error.status === 403 ? (
+      <PeopleReadRefusal />
+    ) : null;
   // The heading is a claim that the caller administers people; it waits for
   // the server's answer rather than appearing and being taken back.
   if (people.isPending && !held) return null;
@@ -169,13 +198,9 @@ export function PeopleSection() {
   }
 
   return (
-    <SettingsSection icon="◐" title="People" id="section-people">
-      <div {...settingsRow('people')} tabIndex={-1} className="people">
+    <PeopleFrame>
+      <div tabIndex={-1} className="people">
         <div className="people__intro">
-          <p>
-            A person’s group caps what every device tied to them may do, and
-            their access tokens never exceed it. The operator is never capped.
-          </p>
           <details className="people__groups-help">
             <summary>What each group allows</summary>
             <dl>
@@ -275,7 +300,7 @@ export function PeopleSection() {
           </>
         )}
       </div>
-    </SettingsSection>
+    </PeopleFrame>
   );
 }
 

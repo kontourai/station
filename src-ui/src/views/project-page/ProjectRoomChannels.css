@@ -248,16 +248,14 @@
     max(180px, calc(var(--responsive-anchor-top, 100dvh) - 20px))
   );
 }
+/* A phone: the shared bottom sheet (`responsive-sheet`, index.css). */
 .room-channel-overlay[data-sheet] {
-  align-items: flex-end;
-  padding: 0;
   background: color-mix(in oklab, var(--k-bg) 55%, transparent);
 }
 .room-channel-overlay[data-sheet] .room-channel-panel {
   --room-channel-panel-width: 100%;
   max-height: min(80dvh, 640px);
   border-width: var(--k-border-thin) 0 0;
-  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

@@ -8,8 +8,9 @@ import {
 } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { activeChatsStore } from '../../contexts/active-chats-store';
+import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { toastStore } from '../../contexts/ToastContext';
-import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import {
   dismissInboxItem,
   dropInboxDismissals,
@@ -23,6 +24,10 @@ import {
 } from '../../utils/inbox-dismissal-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
+import {
+  trackPendingUndo,
+  untrackPendingUndo,
+} from '../undo/UndoableActionShortcut';
 import {
   inboxHideTarget,
   isHostHidden,
@@ -150,13 +155,12 @@ export function useInboxDismissActions(
       : null;
   const restore = (item: HomeWorkItem) => {
     if (currentNamespace.current !== namespace) return;
+    // Unhide on the host whenever the row has a host target, not only when
+    // this device's read already shows it hidden: a local dismissal moved to
+    // the host just now is hidden there before the next read says so.
     const target = hostTarget(item);
-    if (target && Object.hasOwn(workStateRef.current.hidden, target)) {
+    if (target)
       workStateRef.current.hide.mutate({ sessionId: target, hidden: false });
-      if (lastDismissToast) toastStore.dismiss(lastDismissToast);
-      lastDismissToast = null;
-      undoLastDismiss = null;
-    }
     try {
       const current =
         currentItems.current.find(
@@ -169,31 +173,28 @@ export function useInboxDismissActions(
               )),
         ) ?? item;
       restoreInboxItems([current], namespace);
-      if (lastDismissToast) toastStore.dismiss(lastDismissToast);
-      lastDismissToast = null;
-      undoLastDismiss = null;
+      dropInboxUndo();
       setError(null);
     } catch {
       setError('Could not restore this conversation. Try again.');
     }
   };
   return {
+    async dismissSelected(item: HomeWorkItem) {
+      if (currentNamespace.current !== namespace)
+        throw new Error('Station changed');
+      const target = hostTarget(item);
+      if (target) {
+        if (!workState.hide.mutateAsync) throw new Error('Hide unavailable');
+        await workState.hide.mutateAsync({ sessionId: target, hidden: true });
+      } else dismissInboxItem(item, facts?.get(item.id), namespace);
+    },
     dismiss: (item: HomeWorkItem) => {
       const target = hostTarget(item);
       if (target) {
         workState.hide.mutate({ sessionId: target, hidden: true });
-        undoLastDismiss = () => restore(item);
         setError(null);
-        if (lastDismissToast) toastStore.dismiss(lastDismissToast);
-        lastDismissToast = null;
-        try {
-          lastDismissToast = toastStore.show(
-            'Session hidden',
-            undefined,
-            8000,
-            [{ label: 'Undo', onClick: () => restore(item) }],
-          );
-        } catch {}
+        offerInboxUndo('Marked done', () => restore(item));
         return;
       }
       try {
@@ -204,18 +205,34 @@ export function useInboxDismissActions(
       }
       // The dismissal is saved; a toast failure must not report otherwise,
       // and ⌘Z and Restore still reach it.
-      undoLastDismiss = () => restore(item);
       setError(null);
-      if (lastDismissToast) toastStore.dismiss(lastDismissToast);
-      lastDismissToast = null;
-      try {
-        lastDismissToast = toastStore.show(
-          'Conversation dismissed',
-          undefined,
-          8000,
-          [{ label: 'Undo', onClick: () => restore(item) }],
-        );
-      } catch {}
+      offerInboxUndo(localDoneNotice(item, workState.supported), () =>
+        restore(item),
+      );
+    },
+    /**
+     * Mark done where the person's settlement exists: synced across their
+     * devices, with Undo (and ⌘Z) reopening it. Reopen itself needs no Undo.
+     */
+    settle: (conversationId: string, settled: boolean) => {
+      const change = workStateRef.current.change;
+      dropInboxUndo();
+      // The notice follows the server's answer: a settle that failed shows
+      // only its error, never an Undo for something that did not happen.
+      if (!settled || !change.mutateAsync) {
+        change.mutate({ conversationId, settled });
+        return;
+      }
+      void change.mutateAsync({ conversationId, settled: true }).then(
+        () =>
+          offerInboxUndo('Marked done', () =>
+            workStateRef.current.change.mutate({
+              conversationId,
+              settled: false,
+            }),
+          ),
+        () => undefined,
+      );
     },
     restore,
     notice: error ? (
@@ -227,31 +244,95 @@ export function useInboxDismissActions(
 }
 
 let lastDismissToast: string | null = null;
-let undoLastDismiss: (() => void) | null = null;
-/** One registered Undo command for the latest dismissal across inbox hosts. */
+let dismissToastSequence = 0;
+
+/** Closes the latest inbox notice, so its Undo is no longer offered. */
+function dropInboxUndo() {
+  if (lastDismissToast) toastStore.dismiss(lastDismissToast);
+  lastDismissToast = null;
+}
+
+/**
+ * What Mark done says when it could only put the row away on this device
+ * while the person's settlement is on: the work is not done, so the notice
+ * says where it went and what it is still doing. It comes back when it
+ * next changes.
+ */
+function localDoneNotice(item: HomeWorkItem, settlementOn: boolean): string {
+  if (!settlementOn) return 'Marked done';
+  if (item.lifecycleLabel === 'Running')
+    return 'Hidden on this device. It is still running.';
+  if (item.lifecycleLabel === 'Needs attention')
+    return 'Hidden on this device. It still needs you.';
+  return 'Hidden on this device.';
+}
+
+/**
+ * Shows the Undo notice for an inbox action (Mark done, a bulk Mark done,
+ * Discard draft) and enters it in the app's undo stack, so Mod+Z reaches it
+ * through the one registered Undo command, in order with every other
+ * undoable action. It becomes the one latest inbox notice: the one before it
+ * closes, and changing Station closes it. Null when the notice could not be
+ * shown; the action itself is already saved, and Reopen still reaches it.
+ */
+export function offerInboxUndo(
+  message: string,
+  onUndo: () => void,
+): string | null {
+  dropInboxUndo();
+  dismissToastSequence += 1;
+  const id = `inbox-dismiss-${dismissToastSequence}`;
+  try {
+    toastStore.upsert({
+      id,
+      message,
+      tone: 'info',
+      duration: 8000,
+      actions: [{ label: 'Undo', onClick: onUndo }],
+      onDismiss: () => untrackPendingUndo(id),
+    });
+  } catch {
+    return null;
+  }
+  trackPendingUndo(id);
+  lastDismissToast = id;
+  return id;
+}
+
+/**
+ * Drops the latest dismissal's Undo notice when the Station or namespace it
+ * was made for changes, so an Undo for another authority is never offered.
+ */
 export function InboxDismissUndo({ children }: { children: ReactNode }) {
   const { apiBase } = useApiBase();
   const { namespace } = useAuthorityPersistence();
   useEffect(() => {
     void apiBase;
     void namespace;
-    undoLastDismiss = null;
+    dropInboxUndo();
   }, [apiBase, namespace]);
-  useKeyboardShortcut(
-    'inbox.undoDismiss',
-    'z',
-    ['cmd'],
-    'Undo inbox dismissal',
-    () => {
-      if (
-        document.activeElement?.closest(
-          'input, textarea, select, [contenteditable], [role="textbox"], .station-terminal',
-        )
-      )
-        return false;
-      if (!undoLastDismiss) return false;
-      undoLastDismiss();
-    },
-  );
   return children;
+}
+
+/**
+ * Discard draft for this device's unsent composer text: the text, its quotes
+ * and attachments go, and the notice's Undo (or ⌘Z) puts them back.
+ */
+export function discardUnsentDraft(sessionId: string) {
+  const text = chatDraftsStore.get(sessionId);
+  const quotes = chatDraftsStore.getQuotes(sessionId);
+  const chat = activeChatsStore.getSnapshot()[sessionId];
+  const input = chat?.input;
+  const attachments = chat?.attachments;
+  activeChatsStore.clearInput(sessionId);
+  chatDraftsStore.clear(sessionId);
+  offerInboxUndo('Draft discarded', () => {
+    chatDraftsStore.set(sessionId, text);
+    for (const quote of quotes) chatDraftsStore.addQuote(sessionId, quote);
+    if (chat && activeChatsStore.getSnapshot()[sessionId])
+      activeChatsStore.updateChat(sessionId, {
+        input: input ?? text,
+        attachments: attachments ?? [],
+      });
+  });
 }

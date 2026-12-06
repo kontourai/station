@@ -4,6 +4,7 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import {
   ENGINE_MEMORY_EXHAUSTED_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
+  isAcpFamilyEngine,
   isSteerConflictCode,
 } from '@kontourai/station-contracts/provider';
 import { MCP_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider-failure';
@@ -19,12 +20,14 @@ import {
 } from '@kontourai/station-sdk';
 import { listConversationInbox } from '@kontourai/station-sdk/client';
 import {
-  TURN_INTERRUPTED_CONTINUE_PROMPT,
   turnInterruptedContinueClientTurnId,
+  turnInterruptedContinuePrompt,
 } from '@kontourai/station-shared/runtime-event-projection';
 import React, {
+  type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -43,6 +46,7 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useScopedProjectChatDefaultsQuery } from '../../contexts/ProjectsContext';
 import { useWorkObservation } from '../../contexts/work-observation';
 import { BoundBrowserActivityProvider } from '../../float-over-chat/BoundBrowserActivityProvider';
+import { useEngineStartWait } from '../../hooks/orchestration/engineStartWaits';
 import { resyncOrchestrationEventStream } from '../../hooks/orchestration/ensureOrchestrationEventStream';
 import { useStreamCatchingUp } from '../../hooks/orchestration/heldDuringCatchUp';
 import { unansweredApprovalRequests } from '../../hooks/orchestration/pendingRequestRows';
@@ -52,6 +56,7 @@ import {
 } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
@@ -109,6 +114,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
+import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -118,6 +124,7 @@ import type {
   MessageResendRequest,
 } from '../chat/fork-turn-source';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
+import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
 import type { OutboxRows } from '../chat/QueuedMessages';
 import { SessionRewindProvider } from '../chat/SessionRewind';
@@ -152,6 +159,7 @@ import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
 import { ConversationComposer } from './ConversationComposer';
@@ -181,25 +189,53 @@ const SCHEDULE_TOOLS = new Set([
   'propose_job',
 ]);
 
+interface SchedulePart {
+  type?: string;
+  toolName?: string;
+  state?: string;
+  args?: unknown;
+  input?: unknown;
+}
+
+/** Whether a tool call's text names a scheduling tool, by the call object. */
+const callNamesScheduleTool = new WeakMap<object, boolean>();
+
+/**
+ * Whether a call is a scheduling tool, or a script that ran one. A script
+ * tool runs Station Control tools inside a single call, so the stream never
+ * shows the scheduling tool as a call of its own; the script's arguments
+ * name it. The arguments are read once per call: a part that was not
+ * updated keeps its object across stream updates.
+ */
+function mayHaveScheduled(part: SchedulePart): boolean {
+  if (SCHEDULE_TOOLS.has(stationControlToolName(part.toolName) ?? ''))
+    return true;
+  let named = callNamesScheduleTool.get(part);
+  if (named === undefined) {
+    const call = JSON.stringify(part.args ?? part.input ?? '');
+    named = [...SCHEDULE_TOOLS].some((tool) => call.includes(tool));
+    callNamesScheduleTool.set(part, named);
+  }
+  return named;
+}
+
 /**
  * When the chat's schedule may have changed: a turn started or ended (a
- * check-back sent, a stop), or the running turn finished a scheduling tool
- * call. Not every streamed event: the summary's event count moves on every
- * delta, and each move re-read the schedule.
+ * check-back sent, a stop), or the running turn finished a call that
+ * scheduled something. Not every streamed event: the summary's event count
+ * moves on every delta, and each move re-read the schedule.
  */
 export function agentScheduleRefreshKey(
   openTurnId: string | undefined,
-  parts:
-    | readonly { type?: string; toolName?: string; state?: string }[]
-    | undefined,
+  parts: readonly SchedulePart[] | undefined,
 ): string {
   const scheduled = (parts ?? []).filter(
     (part) =>
       part.type === 'tool-invocation' &&
-      SCHEDULE_TOOLS.has(stationControlToolName(part.toolName) ?? '') &&
       part.state !== 'call' &&
       part.state !== 'running' &&
-      part.state !== 'partial-call',
+      part.state !== 'partial-call' &&
+      mayHaveScheduled(part),
   ).length;
   return `${openTurnId ?? 'idle'}:${scheduled}`;
 }
@@ -304,7 +340,18 @@ const CALLER_CANNOT_SEND_REASON =
 const WORKSPACE_REFUSED_WITHOUT_NEW_CHAT_REASON =
   "This chat can only continue in its original workspace, and you can't start a new chat here.";
 
+export interface ConversationTranscriptSnapshot {
+  chatId: string;
+  conversationId?: string;
+  messages: readonly ChatMessage[];
+  requestScope: NonNullable<
+    ReturnType<typeof useConversationConnection>['requestScope']
+  >;
+}
+
 export interface ConversationBodyProps {
+  transcriptSnapshotRef?: RefObject<ConversationTranscriptSnapshot | null>;
+  readerPositionProject?: string | null;
   owner?: OwnerAttribution | null;
   activeSession: ChatSession;
   workingDirectory?: string | null;
@@ -335,6 +382,28 @@ export interface ConversationBodyProps {
   stationApprovalModeDefault?: unknown;
   toolPolicyDelivery?: ToolPolicyDelivery;
   availableModels: SelectableModel[];
+  stagedAgentChange?: Pick<
+    ReturnType<
+      typeof import('../chat-dock/useStagedAgentChange').useStagedAgentChange
+    >,
+    | 'pending'
+    | 'canRetry'
+    | 'canWithdraw'
+    | 'withdraw'
+    | 'changeModel'
+    | 'changeOption'
+    | 'send'
+    | 'undo'
+  > & {
+    checkingStatus?: boolean;
+    statusCheckExhausted?: boolean;
+    selection?: NonNullable<
+      ReturnType<
+        typeof import('../chat-dock/useStagedAgentChange').useStagedAgentChange
+      >['selected']
+    >;
+    models: SelectableModel[];
+  };
   executionModels?: SelectableModel[];
   onExecutionModelSelect?: (model?: SelectableModel) => void;
   modelsLoading?: boolean;
@@ -379,6 +448,11 @@ export interface ConversationBodyProps {
  * message before it, skipping the `[SYSTEM_EVENT]` markers that are themselves
  * stored with a user role (#797).
  *
+ * When the marker and that message both name a turn, they must name the same
+ * one. A failed turn with no prompt of its own (one the engine or an
+ * automation opened) has nothing to send again, and the message before it
+ * belongs to an earlier turn.
+ *
  * Returns the attachments alongside the text: the server now persists the
  * turn's `file` parts, so a resend that carried only the text would silently
  * drop an image the user had attached — a recovery affordance that quietly
@@ -404,6 +478,9 @@ export function findPrecedingUserTurn(
     if (text.startsWith('[SYSTEM_EVENT]')) {
       continue;
     }
+    const markerTurnId = messages[markerIndex]?.turnId;
+    if (markerTurnId && message.turnId && message.turnId !== markerTurnId)
+      return null;
     // Every file part, whether or not this read carried its bytes. Filtering
     // to inline ones here is what made a retry silently text-only once
     // byte-budgeted reads became the steady state (station#3385); resolving
@@ -564,6 +641,8 @@ export function ConversationBody(
 
 function LiveConversationBody({
   activeSession,
+  readerPositionProject,
+  transcriptSnapshotRef,
   workingDirectory,
   activeOrchestrationSession,
   activeOrchestrationSessionRead = 'present',
@@ -583,6 +662,7 @@ function LiveConversationBody({
   stationApprovalModeDefault,
   toolPolicyDelivery,
   availableModels,
+  stagedAgentChange,
   executionModels,
   onExecutionModelSelect,
   modelsLoading = false,
@@ -603,6 +683,7 @@ function LiveConversationBody({
 }: ConversationBodyProps) {
   const [scrollControlsTarget, setScrollControlsTarget] =
     useState<HTMLDivElement | null>(null);
+  const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
   const {
     apiBase,
@@ -612,7 +693,43 @@ function LiveConversationBody({
   } = useConversationConnection();
   const visibilityFlags = useSurfaceVisibilityFlags();
   const { transport, transcript, streamStatus, turnInFlight } =
-    useConversationController(activeSession);
+    useConversationController(activeSession, readerPositionProject);
+  const currentTranscriptMessages = transcript.enabled
+    ? transcript.settled &&
+      !transcript.revalidating &&
+      !transcript.catchingUp &&
+      !transcript.error &&
+      !transcript.upgradeRequired
+      ? transcript.messages
+      : undefined
+    : activeSession.orchestrationSessionStarted
+      ? undefined
+      : activeSession.messages;
+  useLayoutEffect(() => {
+    if (
+      !transcriptSnapshotRef ||
+      !mentionRequestScope ||
+      !currentTranscriptMessages
+    )
+      return;
+    const snapshot = {
+      chatId: activeSession.id,
+      conversationId: activeSession.conversationId,
+      messages: currentTranscriptMessages,
+      requestScope: mentionRequestScope,
+    };
+    transcriptSnapshotRef.current = snapshot;
+    return () => {
+      if (transcriptSnapshotRef.current === snapshot)
+        transcriptSnapshotRef.current = null;
+    };
+  }, [
+    activeSession.id,
+    activeSession.conversationId,
+    currentTranscriptMessages,
+    mentionRequestScope,
+    transcriptSnapshotRef,
+  ]);
   // Open and Settled inbox: this host's own record for this person. A replay
   // or another Station's conversation has none here.
   const settledConversationId =
@@ -667,9 +784,8 @@ function LiveConversationBody({
           credentialState: mentionCredentialEvidence.credentialState,
         })
       : null;
-  const { data: acpConnections = [] } = useACPConnections(
-    !station || station.routeKind === 'host',
-  );
+  const { data: acpConnections = [], isSuccess: acpConnectionsVerified } =
+    useACPConnections(!station || station.routeKind === 'host');
   const activeAcpConnection = useMemo(
     () =>
       acpConnections.find(
@@ -707,13 +823,31 @@ function LiveConversationBody({
   // #2424: `unverified` refuses writes and shows the same recovery notice, but
   // is a failed check rather than a verdict — only `read-only` may say so.
   const unverifiedOpen = openPhase === 'unverified';
-  const recoveryOpen = openPhase === 'read-only' || unverifiedOpen;
+  const removedEngine =
+    (!station || station.routeKind === 'host') &&
+    acpConnectionsVerified &&
+    isAcpFamilyEngine(activeOrchestrationSession?.provider) &&
+    Boolean(activeSession.agentConnectionId) &&
+    !activeAcpConnection &&
+    !turnInFlight;
+  const recoveryOpen =
+    openPhase === 'read-only' || unverifiedOpen || removedEngine;
   const busyOpen = openPhase === 'busy';
   // A chat reopened mid-turn resolves `busy`: it cannot start a continuation,
   // but its open turn still takes Steer or Queue, as it does in the tab that
   // started it. Only a busy wait this tab sees no turn for (a missed
   // terminal) stays draft-only behind its Check again notice.
   const busyWaitBlocksSend = busyOpen && !turnInFlight;
+  const busyWaitReconcile = useBackgroundStatusReconciliation({
+    active: Boolean(busyWaitBlocksSend && onRetryConversationOpen),
+    resetKey: `${activeSession.id}:${activeSession.conversationId ?? ''}:${activeSession.conversationOpenState?.status ?? ''}`,
+    initialDelayMs: 1_500,
+    intervalsMs: [3_000, 6_000],
+    check: async () => {
+      await onRetryConversationOpen?.();
+      return 'pending' as const;
+    },
+  });
   const resolvingOpen = openPhase === 'resolving';
   // Whether THIS caller may send into this conversation or start a chat, as
   // the server's own boundary answered it on the open read (`callerAccess`).
@@ -817,11 +951,25 @@ function LiveConversationBody({
   }, [chatInput.textareaRef]);
   const streamCatchingUp = useStreamCatchingUp(apiBase);
   // Live chat status shares the composer rail; replay keeps its recorded rows.
-  const { pill: statusPill, statusInPill } = useChatStatusPill({
+  const {
+    pill: statusPill,
+    statusInPill,
+    stopInPill,
+  } = useChatStatusPill({
     activeSession,
+    sessionSummary:
+      activeOrchestrationSessionRead === 'error'
+        ? null
+        : activeOrchestrationSession,
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
     enabled: !activeSession.replay,
+    stopControl: turnInFlight && (
+      <ConversationStopControl
+        onCancel={chatInput.handleCancel}
+        stopPending={!!activeSession.stopPending}
+      />
+    ),
     windowRequests,
     observationUnavailable: observationUnavailable || resyncPending,
     resyncPending,
@@ -829,6 +977,7 @@ function LiveConversationBody({
     onRecoveryFocus: focusRecoveredComposer,
     catchingUp: streamCatchingUp,
     apiBase,
+    onOpenAgents: onOpenBackgroundTasks,
   });
   /*
    * One transitional state for the whole conversation, from the two things
@@ -1168,32 +1317,65 @@ function LiveConversationBody({
     ),
   });
 
-  const handleSendWithContext = useCallback((): Promise<void> => {
-    // Ambient context travels OUT-OF-BAND (#685): the server composes it into
-    // the model-facing input only, so the transcript keeps the typed text.
-    // `ambientContextForSend` keeps the `[`-prefix and slash-command
-    // short-circuits (slash commands must reach `useSendMessage` unmodified
-    // so `content.startsWith('/')` still routes them to the slash handler).
-    const ambientContext = ambientContextForSend(
-      getComposedContext(),
-      chatInput.input,
+  const stagedSelection = stagedAgentChange?.selection;
+  const handleSendWithContext = useCallback(
+    (intent?: 'steer'): Promise<void> => {
+      // Ambient context travels OUT-OF-BAND (#685): the server composes it into
+      // the model-facing input only, so the transcript keeps the typed text.
+      // `ambientContextForSend` keeps the `[`-prefix and slash-command
+      // short-circuits (slash commands must reach `useSendMessage` unmodified
+      // so `content.startsWith('/')` still routes them to the slash handler).
+      const ambientContext = ambientContextForSend(
+        getComposedContext(),
+        chatInput.input,
+      );
+      if (stagedAgentChange) return stagedAgentChange.send(ambientContext);
+      return chatInput.handleSend(undefined, undefined, {
+        ambientContext,
+        ...(intent === 'steer'
+          ? { requireSteer: true }
+          : { queueOnBusy: true, queueFilesOnBusy: queueTakesFiles }),
+      });
+    },
+    [getComposedContext, chatInput, queueTakesFiles, stagedAgentChange],
+  );
+  const steerPlacement = sessionSteeringPlacement(
+    activeSession.orchestrationDurability,
+  );
+  const nativeSteering = steerPlacement.state === 'native';
+  const [queueToolbar, setQueueToolbar] = useState<HTMLDivElement | null>(null);
+  const [queueEditTarget, setQueueEditTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [queueDraft, setQueueDraft] = useState<{
+    sessionId: string;
+    text: string;
+    saving?: boolean;
+  } | null>(null);
+  const queueEdit =
+    queueDraft?.sessionId === activeSession?.id ? queueDraft : null;
+  const queueEditing = queueEdit !== null;
+  const queueSessionId = activeSession?.id;
+  useEffect(() => {
+    setQueueDraft((draft) =>
+      draft?.sessionId === queueSessionId ? draft : null,
     );
-    return chatInput.handleSend(undefined, undefined, { ambientContext });
-  }, [getComposedContext, chatInput]);
-  const handleQueueFollowUp = useCallback((): Promise<void> => {
-    const ambientContext = ambientContextForSend(
-      getComposedContext(),
-      chatInput.input,
+  }, [queueSessionId]);
+  useEffect(() => {
+    if (!queueEditing) return;
+    const frame = requestAnimationFrame(() =>
+      chatInput.textareaRef.current?.focus(),
     );
-    return chatInput.handleSend(undefined, undefined, {
-      ambientContext,
-      queueOnBusy: true,
-      ...(queueTakesFiles ? { queueFilesOnBusy: true } : {}),
-    });
-  }, [getComposedContext, chatInput, queueTakesFiles]);
-  const nativeSteering =
-    sessionSteeringPlacement(activeSession.orchestrationDurability).state ===
-    'native';
+    return () => cancelAnimationFrame(frame);
+  }, [queueEditing, chatInput.textareaRef]);
+  const [pendingSteerTarget, setPendingSteerTarget] =
+    useState<HTMLDivElement | null>(null);
+  const steerEffect = nativeSteering
+    ? 'Adds to the running turn'
+    : steerPlacement.state === 'emulated' &&
+        steerPlacement.boundary === 'engine-defined'
+      ? 'Stops the step and continues'
+      : 'Sends at the next safe boundary';
   const steeringUnavailableReason = activeSession.orchestrationDurability
     ? undefined
     : activeOrchestrationSessionRead === 'pending'
@@ -1201,6 +1383,8 @@ function LiveConversationBody({
       : 'Steering unavailable: the host did not report a durability profile.';
   const busyFollowUp =
     turnInFlight &&
+    !stagedAgentChange &&
+    activeSession.conversationActivity?.openTurn?.trigger !== 'provider' &&
     chatInput.attachments.length === 0 &&
     sessionAdapterSupportsSteering(activeSession.orchestrationDurability)
       ? 'steer'
@@ -1212,6 +1396,20 @@ function LiveConversationBody({
   const turnProgressSilence = activeSession.conversationActivity
     ? activeSession.conversationActivity.progressSilence
     : activeOrchestrationSession?.turnProgress?.progressSilence;
+
+  // #4568: Station's record that this chat's engine start is queued behind
+  // another engine start: the Session's summary, or, for a brand-new chat
+  // whose first start has no Session yet, the stream's wait frame for the id
+  // it was sent under. Only while a send is in flight, so a stale read after
+  // the send settled claims nothing; the composer's Stop cancels it.
+  const streamedEngineStartWait = useEngineStartWait(apiBase, [
+    activeSession.currentSessionId,
+    activeSession.conversationId,
+    activeSession.id,
+  ]);
+  const engineStartWait = isTurnInFlight(activeSession)
+    ? (activeOrchestrationSession?.engineStartWait ?? streamedEngineStartWait)
+    : undefined;
 
   // TTS readback when streaming ends
   const prevStatusRef = useRef(isExecutionActive);
@@ -1363,13 +1561,13 @@ function LiveConversationBody({
   sendComposedRef.current = chatInput.sendComposedMessage;
   const continuingInterruptedRef = useRef(new Set<string>());
   const continueInterruptedTurn = useCallback(
-    async (boundaryId: string) => {
+    async (boundaryId: string, prompt: string) => {
       const continuing = continuingInterruptedRef.current;
       if (continuing.has(boundaryId)) return;
       continuing.add(boundaryId);
       try {
         await sendComposedRef.current(
-          TURN_INTERRUPTED_CONTINUE_PROMPT,
+          prompt,
           turnInterruptedContinueClientTurnId(boundaryId),
         );
       } catch (error) {
@@ -1403,7 +1601,15 @@ function LiveConversationBody({
       return boundaryId
         ? {
             label: 'Continue',
-            onClick: () => void continueInterruptedTurn(boundaryId),
+            // The prompt follows the notice's reason: an engine that ended
+            // under a running Station is not a restart.
+            onClick: () =>
+              void continueInterruptedTurn(
+                boundaryId,
+                turnInterruptedContinuePrompt(
+                  interruptionNoticeReason(msg.content),
+                ),
+              ),
           }
         : undefined;
     },
@@ -1732,7 +1938,7 @@ function LiveConversationBody({
                   : chatErrorCode === MCP_SIGN_IN_REQUIRED_CODE
                     ? {
                         label: 'Sign in to tool',
-                        onClick: () => navigate('/connections/tools'),
+                        onClick: () => navigate('/customize/tools'),
                       }
                     : chatErrorCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
                         activeSession.agentConnectionId
@@ -1740,7 +1946,7 @@ function LiveConversationBody({
                           label: 'Sign in',
                           onClick: () =>
                             navigate(
-                              `/connections/engines/${encodeURIComponent(activeSession.agentConnectionId ?? '')}`,
+                              `/customize/engines/${encodeURIComponent(activeSession.agentConnectionId ?? '')}`,
                             ),
                         }
                       : chatErrorCode === ENGINE_MEMORY_EXHAUSTED_CODE
@@ -2053,6 +2259,7 @@ function LiveConversationBody({
           <LazyBoundary
             load={loadChatMessageList}
             pending={CHAT_MESSAGE_LIST_PENDING}
+            shareAcrossMounts
             componentProps={{
               activeSession: renderedSession,
               recordAgents: agents,
@@ -2060,6 +2267,8 @@ function LiveConversationBody({
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
               scrollControlsTarget,
+              composerLayoutReservationRef,
+              pendingSteerRef: setPendingSteerTarget,
               showReasoning,
               showToolDetails,
               renderOverride,
@@ -2091,6 +2300,18 @@ function LiveConversationBody({
               ),
               onLoadOlder: transcript.loadOlder,
               onLoadTurn: transcript.loadTurn,
+              readerPositionKey: transcript.readerPositionKey,
+              readerHistory: !transcript.enabled
+                ? 'disabled'
+                : transcript.settled &&
+                    !transcript.revalidating &&
+                    !transcript.loading &&
+                    !transcript.catchingUp
+                  ? 'ready'
+                  : 'waiting',
+              onReaderPlaceChange: transcript.enabled
+                ? transcript.setReaderPlace
+                : undefined,
               onOpenBackgroundTasks,
               liveStatusUnavailable: activeSession.replay
                 ? observationUnavailable
@@ -2197,6 +2418,25 @@ function LiveConversationBody({
             sessionId: activeSession.id,
             messages: activeSession.queuedMessages,
             metadata: activeSession.queuedMessageMetadata,
+            nextFirst: true,
+            queueToolbar,
+            composerEdit: {
+              target: queueEditTarget,
+              text: queueEdit?.text,
+              start: (text: string) =>
+                setQueueDraft({ sessionId: activeSession.id, text }),
+              finish: () =>
+                setQueueDraft((draft) =>
+                  draft?.sessionId === activeSession.id ? null : draft,
+                ),
+              setSaving: (saving: boolean) =>
+                setQueueDraft((draft) =>
+                  draft?.sessionId === activeSession.id
+                    ? { ...draft, saving }
+                    : draft,
+                ),
+            },
+            pendingSteerTarget,
             outbox: outboxRows,
             // The pill's fact when the server's turn record is here (it
             // survives a reload; the live parts do not), unless the user
@@ -2260,6 +2500,8 @@ function LiveConversationBody({
               ),
             steeringUnavailableReason,
             canSteer:
+              activeSession.conversationActivity?.openTurn?.trigger !==
+                'provider' &&
               Boolean(
                 isExecutionActive ||
                   activeSession.queuedMessageMetadata?.some(
@@ -2577,6 +2819,10 @@ function LiveConversationBody({
             : undefined
         }
       />
+      <DelegationGrantPostureBadge
+        apiBase={apiBase}
+        sessionId={activeOrchestrationSession?.threadId}
+      />
       {/* #3157: the limited conversation's own banner, from the server's
           recovery projection; it re-reads with each snapshot update. */}
       <UsageLimitBanner
@@ -2667,8 +2913,8 @@ function LiveConversationBody({
                     onClick={() =>
                       navigate(
                         agent.unavailableFix?.target
-                          ? `/connections/engines/${encodeURIComponent(agent.unavailableFix.target)}`
-                          : '/connections/engines',
+                          ? `/customize/engines/${encodeURIComponent(agent.unavailableFix.target)}`
+                          : '/customize/engines',
                       )
                     }
                     style={BANNER_LINK_BUTTON_STYLE}
@@ -2754,9 +3000,20 @@ function LiveConversationBody({
             title:
               activeSession.conversationOpenState?.conversation.title ??
               activeSession.title,
-            state: unverifiedOpen
-              ? 'unverified'
-              : activeSession.conversationOpenState?.status,
+            state: removedEngine
+              ? 'engine-disconnected'
+              : unverifiedOpen
+                ? 'unverified'
+                : activeSession.conversationOpenState?.status,
+            onContinue:
+              !unverifiedOpen &&
+              !turnInFlight &&
+              !busyOpen &&
+              !secondaryActions?.handoffDisabled &&
+              callerMayContinue &&
+              (!station || station.routeKind === 'host')
+                ? (onOpenAgentHandoff ?? secondaryActions?.onOpenHandoff)
+                : undefined,
             // Retry re-reads the open (`GET /api/conversations/:id/open`),
             // the read this client already makes to see the chat. Start new
             // chat follows the server's `callerAccess.startChat` (`onNewChat`
@@ -2797,7 +3054,9 @@ function LiveConversationBody({
         the recovery notice owns. A genuine wait (turn in flight) keeps the
         current draft-only behavior below.
       */}
-      {busyOpen && !turnInFlight ? (
+      {busyOpen &&
+      !turnInFlight &&
+      (!onRetryConversationOpen || busyWaitReconcile.exhausted) ? (
         <div className="session-history-controls" role="status">
           <span>
             Waiting for the active turn to finish. If it already has, check
@@ -2827,6 +3086,20 @@ function LiveConversationBody({
         `isTurnInFlight` gates it so a stale projection read after the turn
         settled cannot claim a live stall.
       */}
+      {engineStartWait && (
+        <div
+          role="status"
+          data-testid="chat-dock-engine-start-wait"
+          style={{
+            display: 'flex',
+            margin: '0 var(--k-space-3) var(--k-space-2)',
+          }}
+        >
+          <StatusChip tone="caution">
+            Waiting for another engine to start
+          </StatusChip>
+        </div>
+      )}
       {turnProgressSilence &&
         turnInFlight &&
         activeSession.activityHint?.kind !== 'retrying' && (
@@ -2912,20 +3185,25 @@ function LiveConversationBody({
           )}
           <ConversationComposer
             activity={
-              <>
-                {activeSession.conversationId &&
-                !activeSession.replay &&
-                (!station || station.routeKind === 'host') ? (
+              activeSession.conversationId &&
+              !activeSession.replay &&
+              (!station || station.routeKind === 'host') ? (
+                <>
                   <AgentScheduleNotes
+                    key={activeSession.conversationId}
                     conversationId={activeSession.conversationId}
                     refreshKey={agentScheduleRefreshKey(
                       activeSession.conversationActivity?.openTurn?.turnId,
                       activeSession.streamingMessage?.contentParts,
                     )}
-                  />
-                ) : null}
-                {statusPill}
-              </>
+                  >
+                    {statusInPill ? statusPill : null}
+                  </AgentScheduleNotes>
+                  {!statusInPill && statusPill}
+                </>
+              ) : (
+                statusPill
+              )
             }
             contextMeter={
               showContextMeter && activeSession.conversationId ? (
@@ -2940,20 +3218,62 @@ function LiveConversationBody({
               ) : undefined
             }
             activityRef={setScrollControlsTarget}
+            layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
-            draftText={chatInput.quotedDraftText}
+            queueEditTargetRef={setQueueEditTarget}
+            draftText={queueEdit?.text ?? chatInput.quotedDraftText}
             quoteContext={chatInput.quotes}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
             composerNotice={settled ? SETTLED_COMPOSER_NOTICE : undefined}
+            stagedAgentNotice={
+              stagedAgentChange
+                ? (() => {
+                    const checkingRestored =
+                      Boolean(stagedAgentChange.pending) &&
+                      !stagedAgentChange.pending?.sending &&
+                      !stagedAgentChange.canWithdraw &&
+                      !stagedAgentChange.canRetry &&
+                      stagedAgentChange.statusCheckExhausted === false;
+                    return {
+                      label: stagedAgentChange.pending
+                        ? stagedAgentChange.pending.sending
+                          ? 'Sending Agent change…'
+                          : checkingRestored
+                            ? 'Checking Agent change…'
+                            : 'Agent change unconfirmed'
+                        : `Next message: ${stagedSelection?.agent.name} · ${stagedSelection?.executionAgent?.engineDisplayName ?? stagedSelection?.agent.engineDisplayName ?? stagedSelection?.connectionId ?? 'Station'} · ${stagedSelection?.modelId ?? 'Agent default'}`,
+                      onCheck:
+                        stagedAgentChange.pending &&
+                        !stagedAgentChange.pending.sending &&
+                        !checkingRestored
+                          ? () =>
+                              void (stagedAgentChange.canWithdraw
+                                ? stagedAgentChange.withdraw()
+                                : stagedAgentChange.send())
+                          : undefined,
+                      checkLabel: stagedAgentChange.canWithdraw
+                        ? 'Withdraw Send'
+                        : stagedAgentChange.canRetry
+                          ? 'Retry Send'
+                          : 'Check status',
+                      onUndo: stagedAgentChange.pending
+                        ? undefined
+                        : stagedAgentChange.undo,
+                    };
+                  })()
+                : undefined
+            }
             queuedRetryNotice={queuedRetryNotice}
             activeConversationId={activeSession.conversationId}
-            input={chatInput.input}
+            input={queueEdit?.text ?? chatInput.input}
+            editingQueue={queueEditing}
+            queueEditSaving={queueEdit?.saving}
             workingDirectory={workingDirectory}
             mentionProjectSlug={activeSession.projectSlug}
             mentionRequestScope={mentionRequestScope}
             mentionAuthority={mentionAuthority}
-            attachments={chatInput.attachments}
+            attachments={queueEditing ? [] : chatInput.attachments}
             textareaRef={chatInput.textareaRef}
             onEnabledChange={onComposerEnabledChange}
             disabled={
@@ -2974,15 +3294,26 @@ function LiveConversationBody({
             }
             sendRefused={!callerMayContinue || workspaceRefusedWithoutNewChat}
             turnInFlight={turnInFlight}
+            stopInActivity={stopInPill}
             busyFollowUp={busyFollowUp}
             busyQueueTakesFiles={queueTakesFiles}
             busySteeringUnavailableReason={steeringUnavailableReason}
+            queueToolbarRef={setQueueToolbar}
+            followUpPresentation={{
+              effect: steerEffect,
+              showEffect: !nativeSteering,
+            }}
             busySteeringKind={nativeSteering ? 'native' : 'safe-stop'}
-            onQueueFollowUp={handleQueueFollowUp}
+            onQueueFollowUp={handleSendWithContext}
             stopPending={!!activeSession.stopPending}
             modelSupportsAttachments={modelSupportsAttachments}
             fileAttachmentsSupported={fileAttachmentsSupported}
-            modelProviderLabel={modelProviderLabel}
+            modelProviderLabel={
+              stagedSelection
+                ? (stagedSelection.executionAgent ?? stagedSelection.agent)
+                    .engineDisplayName
+                : modelProviderLabel
+            }
             executionEngineLabel={executionEngineLabel}
             executionEngineId={
               engineIdentity.configurationNamesEngine
@@ -2991,32 +3322,61 @@ function LiveConversationBody({
             }
             agentEngineMove={agentEngineMove}
             modelProviders={modelProviders}
-            currentProviderId={activeSession.providerId}
+            currentProviderId={
+              stagedSelection
+                ? stagedSelection.connectionId
+                : activeSession.providerId
+            }
             fontSize={chatFontSize}
             dockHeight={dockHeight}
-            currentModel={chatInput.currentModel}
+            currentModel={
+              stagedAgentChange
+                ? stagedSelection?.modelId
+                : chatInput.currentModel
+            }
             currentModelSource={
-              activeSession.requestedModel === null
-                ? (activeSession.defaultModelSource ?? 'agent default')
-                : (activeSession.requestedModelSource ??
-                  activeSession.modelSource)
+              stagedSelection
+                ? stagedSelection.modelId
+                  ? 'session override'
+                  : 'agent default'
+                : activeSession.requestedModel === null
+                  ? (activeSession.defaultModelSource ?? 'agent default')
+                  : (activeSession.requestedModelSource ??
+                    activeSession.modelSource)
             }
             canModelSelect={
-              chatInput.canModelSelect || hasExecutionAlternatives
+              stagedAgentChange
+                ? !stagedAgentChange.pending &&
+                  stagedAgentChange.models.length > 0
+                : chatInput.canModelSelect || hasExecutionAlternatives
             }
             modelSelectionReason={chatInput.modelSelectionReason}
             modelsStale={
-              hasExecutionAlternatives ? false : chatInput.modelsStale
+              stagedAgentChange || hasExecutionAlternatives
+                ? false
+                : chatInput.modelsStale
             }
             modelsLoading={modelsLoading}
-            agentDefaultModel={agentDefaultModelId}
+            agentDefaultModel={
+              stagedAgentChange
+                ? ((stagedSelection?.executionAgent ?? stagedSelection?.agent)
+                    ?.execution?.modelId ?? undefined)
+                : (agentDefaultModelId ?? undefined)
+            }
             defaultModelSource={activeSession.defaultModelSource}
-            availableModels={availableModels}
-            pickerModels={pickerModels}
-            currentExecutionAgentId={activeSession.executionAgentId}
+            availableModels={stagedAgentChange?.models ?? availableModels}
+            pickerModels={stagedAgentChange?.models ?? pickerModels}
+            currentExecutionAgentId={
+              stagedAgentChange ? undefined : activeSession.executionAgentId
+            }
             modelQuery={chatInput.modelQuery}
-            agentConnectionId={activeSession.agentConnectionId}
+            agentConnectionId={
+              stagedSelection
+                ? stagedSelection.connectionId
+                : activeSession.agentConnectionId
+            }
             modelRuntimeOptions={
+              stagedSelection?.options ??
               activeSession.requestedProviderOptions ??
               activeSession.providerOptions
             }
@@ -3027,20 +3387,28 @@ function LiveConversationBody({
             }
             agentIcon={agent && <AgentIcon agent={agent} size="small" />}
             agentLabel={
-              agent?.name ?? activeSession.agentName ?? activeSession.agentSlug
+              stagedSelection?.agent.name ??
+              agent?.name ??
+              activeSession.agentName ??
+              activeSession.agentSlug
             }
             agentRoute={
               activeOrchestrationSession?.modelRoute
-                ? `via ${activeOrchestrationSession.modelRoute.label}`
+                ? activeOrchestrationSession.modelRoute.label
                 : undefined
             }
             onOpenAgentHandoff={
               station && station.routeKind !== 'host'
                 ? undefined
-                : (onOpenAgentHandoff ?? secondaryActions?.onOpenHandoff)
+                : stagedAgentChange?.pending
+                  ? undefined
+                  : (onOpenAgentHandoff ?? secondaryActions?.onOpenHandoff)
             }
             agentHandoffTriggerRef={agentHandoffTriggerRef}
-            agentHandoffDisabled={secondaryActions?.handoffDisabled}
+            agentHandoffDisabled={
+              Boolean(stagedAgentChange?.pending) ||
+              secondaryActions?.handoffDisabled
+            }
             agentHandoffDisabledReason={secondaryActions?.handoffDisabledReason}
             executionMode={activeSession.executionMode}
             approvalModeIsNewSession={approvalModeIsNewSession}
@@ -3056,21 +3424,37 @@ function LiveConversationBody({
             approvalModeStationDefault={stationApprovalModeDefault}
             toolPolicyDelivery={toolPolicyDelivery}
             lastAppliedApprovalMode={activeSession.lastAppliedApprovalMode}
+            reportedApprovalReviewer={activeSession.reportedApprovalReviewer}
             approvalModeOverride={sessionApprovalOverride(activeSession)}
             acpSessionModes={advertisedAcpSession.modes}
             acpApproval={acpApproval}
-            acpCurrentModeId={
-              activeSession.currentModeId ?? advertisedAcpSession.currentModeId
+            acpCurrentModeId={activeSession.currentModeId ?? undefined}
+            acpRequestedModeId={
+              typeof activeSession.requestedProviderOptions?.mode === 'string'
+                ? activeSession.requestedProviderOptions.mode
+                : undefined
             }
             commandQuery={chatInput.commandQuery}
             slashCommands={chatInput.slashCommands}
-            onInputChange={chatInput.handleInputChange}
+            onInputChange={
+              queueEdit
+                ? (text) =>
+                    setQueueDraft({ sessionId: queueEdit.sessionId, text })
+                : chatInput.handleInputChange
+            }
             onSend={handleSendWithContext}
             onCancel={chatInput.handleCancel}
-            onClearInput={chatInput.handleClearInput}
-            selectAttachmentFiles={chatInput.selectAttachmentFiles}
+            onClearInput={
+              queueEdit
+                ? () =>
+                    setQueueDraft({ sessionId: queueEdit.sessionId, text: '' })
+                : chatInput.handleClearInput
+            }
+            selectAttachmentFiles={
+              queueEditing ? undefined : chatInput.selectAttachmentFiles
+            }
             attachmentError={chatInput.attachmentError}
-            attachmentStages={chatInput.attachmentStages}
+            attachmentStages={queueEditing ? [] : chatInput.attachmentStages}
             attachmentNotice={chatInput.attachmentNotice}
             attachUnavailableReason={chatInput.attachUnavailableReason}
             onAttachUnavailable={chatInput.setAttachmentError}
@@ -3108,6 +3492,10 @@ function LiveConversationBody({
             onRemoveAttachment={chatInput.handleRemoveAttachment}
             onClearAttachments={chatInput.handleClearAttachments}
             onModelSelect={(model) => {
+              if (stagedAgentChange) {
+                stagedAgentChange.changeModel(model.id);
+                return;
+              }
               if (
                 model.executionAgentId !== activeSession.executionAgentId &&
                 onExecutionModelSelect
@@ -3119,6 +3507,10 @@ function LiveConversationBody({
               }
             }}
             onModelReset={() => {
+              if (stagedAgentChange) {
+                stagedAgentChange.changeModel();
+                return;
+              }
               if (activeSession.executionAgentId) {
                 if (engineResetBlockedReason || !onExecutionModelSelect) return;
                 chatInput.handleModelClose();
@@ -3135,11 +3527,12 @@ function LiveConversationBody({
             }
             onModelClose={chatInput.handleModelClose}
             onModelOpen={
-              hasExecutionAlternatives
+              stagedAgentChange || hasExecutionAlternatives
                 ? chatInput.openModelForExecution
                 : chatInput.handleModelOpen
             }
             onModelRuntimeOptionChange={
+              stagedAgentChange?.changeOption ??
               chatInput.handleModelRuntimeOptionChange
             }
             onApprovalModeChange={chatInput.handleApprovalModeChange}

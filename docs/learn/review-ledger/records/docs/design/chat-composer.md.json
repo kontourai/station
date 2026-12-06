@@ -320,8 +320,6 @@
 
     "src-ui/src/components/inbox-row/inbox-row-actions.ts",
 
-    "src-ui/src/hooks/useInboxSwipe.ts",
-
     "src-ui/src/utils/activity-snooze-store.ts",
 
     "src-ui/src/components/drafts/DiscardDraftButton.tsx",
@@ -344,7 +342,49 @@
 
     "src-ui/src/components/chat/__tests__/BackgroundTaskNoticeCard.test.tsx",
 
-    "tests/chat-settings-and-task-notices.spec.ts"
+    "tests/chat-settings-and-task-notices.spec.ts",
+
+    "src-ui/src/hooks/useConversationInboxSnapshot.ts",
+
+    "src-ui/src/lib/composerForegroundDispatch.ts",
+
+    "src-ui/src/hooks/useSwipeActions.ts",
+
+    "src-ui/src/hooks/orchestration/engineStartWaits.ts",
+
+    "src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts",
+
+    "src-server/services/orchestration/__tests__/engine-start-capacity-recovery.test.ts",
+
+    "src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts",
+
+    "src-ui/src/components/chat/TranscriptVirtualizer.tsx",
+
+    "src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx",
+
+    "src-ui/src/components/status/approvalReveal.ts",
+
+    "src-ui/src/components/chat/DeferredTaskShapingHost.tsx",
+
+    "src-ui/src/components/header/HeaderActions.tsx",
+
+    "src-ui/src/components/header/useHeaderViewModel.ts",
+
+    "src-ui/src/components/header/HelpMenu.tsx",
+
+    "src-ui/src/components/header/HelpMenuController.tsx",
+
+    "src-ui/src/components/header/HelpMenuSurface.tsx",
+
+    "src-ui/src/__tests__/TaskShapingHydration.test.tsx",
+
+    "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
+
+    "src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx",
+
+    "src-ui/src/__tests__/useHeaderViewModel.test.tsx",
+
+    "src-ui/src/__tests__/active-chats-store.test.ts"
   ],
 
   "checks": [

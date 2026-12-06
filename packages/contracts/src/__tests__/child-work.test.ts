@@ -8,6 +8,7 @@ import {
   type ChildWorkDelta,
   type ChildWorkItem,
   type ChildWorkRegistryState,
+  childWorkCutOff,
   childWorkDisplayStatus,
   childWorkForReporter,
   childWorkKey,
@@ -61,7 +62,10 @@ function fold(...deltas: ChildWorkDelta[]): ChildWorkRegistryState {
 
 test('steer controls are bounded and cannot survive settlement or an omitted snapshot', () => {
   const key = item('child', {
-    controls: { stop: 'provider-task-stop', steer: { turnId: 'turn' } },
+    controls: {
+      stop: 'provider-task-stop',
+      steer: { turnId: 'turn', images: true },
+    },
   });
   const running = fold(snapshot(key));
   expect(childWorkForReporter(running, REPORTER)[0].controls).toEqual(
@@ -743,6 +747,34 @@ describe('projectDelegateChildWork', () => {
     createdAt: '2026-09-23T10:00:00.000Z',
   };
   const endedAt = '2026-09-23T10:05:00.000Z';
+
+  // A delegate whose latest reply stopped at the engine's output limit is a
+  // finished child, but not a whole one: the item carries it beside the
+  // status, and a surface words it "Cut off".
+  test('a finished delegate whose latest turn was cut off carries cutOff, and a running or whole one does not', () => {
+    const delegation = { taskId: 'del-1', parentTaskId: 'chat-1' };
+    const finished = {
+      ...base,
+      hasActiveTurn: false,
+      lifecycleState: 'completed',
+      delegation,
+    };
+    const cutOff = projectDelegateChildWork({
+      ...finished,
+      lastTurnCutOff: 'max-tokens',
+    });
+    expect(cutOff).toMatchObject({ status: 'completed', cutOff: true });
+    expect(childWorkCutOff(cutOff!)).toBe(true);
+    expect(projectDelegateChildWork(finished)).not.toHaveProperty('cutOff');
+    expect(
+      projectDelegateChildWork({
+        ...finished,
+        hasActiveTurn: true,
+        lifecycleState: 'running',
+        lastTurnCutOff: 'max-tokens',
+      }),
+    ).not.toHaveProperty('cutOff');
+  });
 
   test('a delegate with a parent is a running child of that parent while its turn is open', () => {
     expect(

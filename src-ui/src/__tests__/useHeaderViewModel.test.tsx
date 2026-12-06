@@ -146,7 +146,9 @@ describe('useHeaderViewModel help launch', () => {
       }),
     );
 
-    act(() => result.current.handleHelpPrompt('Help with this project'));
+    act(() =>
+      result.current.handleHelpPrompt('Help with this project', launchChat),
+    );
 
     await waitFor(() => expect(launchChat).toHaveBeenCalledOnce());
     expect(launchChat).toHaveBeenCalledWith(
@@ -167,7 +169,43 @@ describe('useHeaderViewModel help launch', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  test('navigates to Connections and records no-target without attempting a send', () => {
+  test('an Ask Station prompt starts on the Station Assistant, not the first Agent listed', async () => {
+    const { result } = renderHook(() =>
+      useHeaderViewModel({
+        currentView: undefined,
+        // Catalog order is not a preference: another engine's Agent can be
+        // listed ahead of the built-in one. Both rows are the shape
+        // `/api/agents` returns for an Agent bound to an engine connection.
+        agents: [
+          {
+            slug: 'kiro-cli',
+            name: 'Kiro',
+            execution: { agentConnectionId: 'kiro-cli' },
+          },
+          {
+            slug: 'station',
+            name: 'Station Assistant',
+            execution: { agentConnectionId: 'station' },
+          },
+        ] as any,
+        onNavigate: vi.fn(),
+      }),
+    );
+
+    act(() => result.current.handleHelpPrompt('Check my Station', launchChat));
+
+    await waitFor(() => expect(launchChat).toHaveBeenCalledOnce());
+    expect(launchChat).toHaveBeenCalledWith(
+      'station',
+      'Station Assistant',
+      'Check my Station',
+      undefined,
+      undefined,
+      { provider: 'station-agent' },
+    );
+  });
+
+  test('navigates to Engines and records no-target without attempting a send', () => {
     const { result } = renderHook(() =>
       useHeaderViewModel({
         currentView: undefined,
@@ -176,10 +214,10 @@ describe('useHeaderViewModel help launch', () => {
       }),
     );
 
-    act(() => result.current.handleHelpPrompt('Help'));
+    act(() => result.current.handleHelpPrompt('Help', launchChat));
 
     expect(launchChat).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/connections/engines');
+    expect(navigate).toHaveBeenCalledWith('/customize/engines');
     expect(telemetryTrack).toHaveBeenCalledWith('ui.chat.entry', {
       source: 'header-help',
       outcome: 'no-target',
@@ -209,7 +247,7 @@ describe('useHeaderViewModel help launch', () => {
       }),
     );
 
-    act(() => result.current.handleHelpPrompt('Help'));
+    act(() => result.current.handleHelpPrompt('Help', launchChat));
 
     await waitFor(() =>
       expect(telemetryTrack).toHaveBeenCalledWith('ui.chat.entry', {

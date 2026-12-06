@@ -24,6 +24,38 @@ describe('acp-manager-orchestration helpers', () => {
     expect(probe.probe).not.toHaveBeenCalled();
   });
 
+  test('the sweep skips a probe whose connection was turned off since it was added', async () => {
+    const probe = (lastProbeAt: number) => ({
+      probe: vi.fn().mockResolvedValue(true),
+      isAvailable: () => true,
+      lastProbeAt,
+    });
+    const off = probe(0);
+    const on = probe(0);
+    const config = (id: string, enabled: boolean) => ({
+      id,
+      name: id,
+      command: id,
+      enabled,
+    });
+
+    await runACPManagerProbes({
+      sessions: new Map(),
+      probes: new Map([
+        ['off', off],
+        ['on', on],
+      ]),
+      configs: new Map([
+        ['off', config('off', false)],
+        ['on', config('on', true)],
+      ]),
+      getAvailableConnectionCount: () => 1,
+    });
+
+    expect(off.probe).not.toHaveBeenCalled();
+    expect(on.probe).toHaveBeenCalledOnce();
+  });
+
   test('runACPManagerProbes emits when connection availability changes', async () => {
     let availableCount = 1;
     const emit = vi.fn();
@@ -43,6 +75,24 @@ describe('acp-manager-orchestration helpers', () => {
     });
 
     expect(probe.probe).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith('agents:changed');
+  });
+
+  test('the sweep refreshes clients when a slow engine becomes unavailable', async () => {
+    const emit = vi.fn();
+    const probe = {
+      deadlineMissStreak: 1,
+      probe: async () => {
+        probe.deadlineMissStreak++;
+        return false;
+      },
+    };
+    await runACPManagerProbes({
+      sessions: new Map(),
+      probes: new Map([['opencode', probe]]),
+      eventBus: { emit },
+      getAvailableConnectionCount: () => 0,
+    });
     expect(emit).toHaveBeenCalledWith('agents:changed');
   });
 

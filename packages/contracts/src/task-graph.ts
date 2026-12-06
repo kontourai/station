@@ -1,7 +1,9 @@
+import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
 import { isObjectRecord } from './record-guard.js';
+import type { TaskResumeRecord } from './task-resume.js';
 
 /**
  * Station's task status vocabulary (roadmap #581, part of epic #580).
@@ -658,6 +660,12 @@ export interface TaskRecord {
    * that worktree or the Project checkout is unknown.
    */
   taskWorktreeUnknown?: true;
+  /**
+   * #4511: read projection only, never stored or accepted. The immutable
+   * authority an automation-started Task was created under, from the
+   * server's private intent bound to this exact Task incarnation.
+   */
+  automation?: AutomationTaskProjection;
   /** Provider-neutral source of this task, when it originated from an
    * external work-item provider (e.g. `'github'`). Absent for tasks created
    * directly in Station. */
@@ -688,6 +696,18 @@ export interface TaskRecord {
    * Absent means off.
    */
   closeOnMerge?: boolean;
+  /**
+   * When the Task moved into `done` or `canceled` (#4554), written in the
+   * same store write as that move and never changed by edits. Absent on a
+   * Task that is not ended, and on one that ended before the field existed
+   * (its end time is unknown).
+   */
+  endedAt?: string;
+  /**
+   * Resumes of this incarnation, oldest first (#4554), each written in the
+   * same store write as its `done` -> `ready` move. Absent when none.
+   */
+  resumes?: TaskResumeRecord[];
   /**
    * When a person last reopened this Task on the Project Overview (#5064).
    * The Overview auto-resolves an Idle Task after its Project's quiet

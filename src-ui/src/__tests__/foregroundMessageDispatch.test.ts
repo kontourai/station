@@ -98,6 +98,33 @@ describe('dispatchForeground target', () => {
     });
   });
 
+  // `expectedCredential` is what the person signed in to: a precondition the
+  // server refuses on, so it travels with the first send wherever it goes (a
+  // Station that cannot check it refuses, rather than run unverified).
+  describe('expectedCredential', () => {
+    const expectedCredential = {
+      profileRef: null,
+      namespace: 'ns-default-0001',
+    };
+
+    test('travels in the target with the first send', async () => {
+      await dispatchForeground(baseInput({ expectedCredential }));
+      expect(dispatchedTarget()).toMatchObject({ expectedCredential });
+    });
+
+    test('travels on a Project turn too', async () => {
+      await dispatchForeground(
+        baseInput({ projectSlug: 'alpha', expectedCredential }),
+      );
+      expect(dispatchedTarget()).toMatchObject({ expectedCredential });
+    });
+
+    test('is absent when the chat was not started from a sign-in', async () => {
+      await dispatchForeground(baseInput());
+      expect(dispatchedTarget()).not.toHaveProperty('expectedCredential');
+    });
+  });
+
   test('a Project turn without explicit placement leaves its configured Environment authoritative', async () => {
     await dispatchForeground(baseInput({ projectSlug: 'alpha' }));
 
@@ -273,6 +300,17 @@ describe('dispatchForeground target', () => {
     // and nothing was reported; sending an empty `model` object then would
     // claim an override the engine never received.
     expect(dispatchedTarget()).not.toHaveProperty('model');
+  });
+
+  test('carries a requested ACP mode without overriding the selected model', async () => {
+    await dispatchForeground(
+      baseInput({
+        agentSlug: 'opencode',
+        requestedModel: null,
+        requestedProviderOptions: { mode: 'plan', effort: 'high' },
+      }),
+    );
+    expect(dispatchedTarget().model).toEqual({ options: { mode: 'plan' } });
   });
 
   test('an explicit override is sent with its options', async () => {

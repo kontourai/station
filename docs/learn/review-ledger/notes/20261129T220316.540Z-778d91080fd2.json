@@ -1,0 +1,27 @@
+{
+  "revision": "559dab77ac8e1b035e75f4c93d0f6fd9a46cd6c4",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"It cites notification delivery only for repair notifications; the cut-off wording for a finished turn and the phone card's Cut off row do not touch that claim.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Amended with the design owner's wording: the cut-off push (title and the 'see where the reply stopped' body, matching deliverTurnCompletionPush and the held, writing and replayed episode rows) and the phone card (completed phase kept, row 'Cut off', single alert 'Reply cut off', group 'N agent updates', same episode timing; matches agent-activity-card.ts and the publisher's snapshot cutOff). The iOS finished chip limit is stated.","inputs":["docs/design/notification-delivery.md","src-server/services/notifications/agent-activity-card.ts","src-server/services/notifications/agent-activity-publisher.ts","src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Its child-work status sentence already says a delegate whose latest reply stopped at the output limit reads Cut off with a warning mark on the transcript card and the Agents row; the row now has the glyph, the dock chip reads Cut off the same way, and the Agents groups name cut-off children apart from finished ones. Words and mark match ChildWorkRow, TaskRow and SubagentTranscriptCard.","inputs":["docs/design/placement.md","src-ui/src/__tests__/ChatMessageList.subagentCards.test.tsx","src-ui/src/components/chat-dock/BackgroundTasksSheet.css","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/contexts/background-tasks-store.ts","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx","src-ui/src/workspace-panes/agents/ChildWorkRow.css","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx","src-ui/src/workspace-panes/agents/childWorkSelectors.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Amended the Home role bullet with the design owner's text: no cut-off projection field, Home words Cut off from WorkFacts.cutOff, no grant lapses. Matches the unchanged field list pinned in workspace-home-role.test.ts.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed against agent-activity-publisher.ts: it only copies one more summary fact (lastTurnCutOff) into the card row and snapshot. The guide describes build and release setup for the Live Activity extension and says nothing about row labels or alert titles.","inputs":["docs/guides/mobile-release.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed against agent-activity-publisher.ts: the guide is about native release mechanics; the publisher change adds one optional row fact and does not alter any release claim.","inputs":["docs/guides/native-releases.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed against agent-activity-publisher.ts: no claim about activity card rows or alerts; the change is one optional summary fact.","inputs":["docs/guides/nightly.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed against agent-activity-publisher.ts: no claim about activity card rows or alerts; unaffected.","inputs":["docs/guides/release-rings.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed against agent-activity-publisher.ts: store entry steps do not describe the card; unaffected.","inputs":["docs/guides/store-entry.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed against agent-activity-publisher.ts: its mentions of done concern Task status; the card row label change does not affect them.","inputs":["docs/guides/store-listing.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed against background-tasks-store.ts: the page's subagent and background-work text names no status words; a cut-off delegate chip reading Cut off does not contradict it.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/background-tasks-store.ts"]}
+  ]
+}

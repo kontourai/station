@@ -5,8 +5,6 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'Use a second model to screen approval requests. Adds a model call for each screening.',
   defaultApprovalMode:
     'Permissions for new sessions, including unattended runs. Full access removes the sandbox and approval prompts.',
-  defaultMaxTurns:
-    'Fallback step limit for runs on Station’s own engine. Other engines do not apply it.',
   defaultMaxOutputTokens:
     'Maximum tokens per response. Leave empty to use the model’s limit.',
   defaultWorkspaceIsolation:
@@ -18,7 +16,7 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   usageLimitAutoResume:
     'Resend a Claude Code or Codex turn stopped by a usage limit once the limit resets. Spends quota while you are away.',
   defaultModel:
-    'Fallback model for managed turns after the agent, Project, and model connection defaults.',
+    'Fallback model for managed turns after the agent, Project, and provider defaults.',
   distributionProfile:
     'Choose the layout sources offered to Projects. Changes apply after restarting Station.',
   registryUrl:
@@ -38,6 +36,10 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'Display interactive MCP tool interfaces in sandboxed chat frames.',
   mobileDeviceHubUrl:
     'Local device helper address. Applies after restarting Station.',
+  androidSdkPath:
+    'Android SDK folder for emulators. Applies without restarting Station.',
+  javaHomePath:
+    'Java for Android’s SDK tools. Applies without restarting Station.',
   disableDefaultSkillRegistries:
     'Use only your skill registries after restarting Station.',
   surfaceTrustFromVeritasEvidence:

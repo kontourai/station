@@ -15,6 +15,8 @@ import { describeReadFailure, ErrorState, SkeletonList } from '../state';
 import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
+import { GuardianApprovalReason } from './GuardianApprovalReason';
+
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
@@ -206,12 +208,12 @@ export function useExactRequestDecision(
     typeof receipt.commandId === 'string'
       ? receipt.commandId
       : undefined;
-  const recheck = () => {
-    if (checking || !authority.isCurrent()) return;
+  const recheck = (): Promise<'settled' | 'pending'> => {
+    if (checking || !authority.isCurrent()) return Promise.resolve('pending');
     setChecking(true);
-    void query
+    return query
       .refetch()
-      .then((fresh) => {
+      .then((fresh): 'settled' | 'pending' => {
         if (authority.isCurrent() && fresh.isSuccess && fresh.data) {
           response.reset();
           if (
@@ -223,7 +225,9 @@ export function useExactRequestDecision(
               .findAll({ mutationKey, exact: true }))
               queryClient.getMutationCache().remove(mutation);
           }
+          return 'settled';
         }
+        return 'pending';
       })
       .finally(() => setChecking(false));
   };
@@ -328,6 +332,7 @@ export function RequestInspectionDialog({
         ) : response.isError ? null : result?.state === 'open' ? (
           <>
             <h3>{result.title}</h3>
+            <GuardianApprovalReason reason={result.guardianReason} />
             {result.body ? (
               <p className="request-inspection-detail">{result.body}</p>
             ) : null}

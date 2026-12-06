@@ -1,5 +1,14 @@
-/* Connection manager modal. Ships with @kontourai/station-connect and themes
-   against the host app's tokens, so every var() carries a standalone fallback. */
+/* Resolve the host's accent pair before the button declares its local
+   tokens. Standalone defaults stay inside the modal or discovery panel. */
+:where(
+  .station-connect-modal-panel,
+  .station-connect-discovery,
+  .station-connect-page
+) {
+  --station-connect-action: var(--accent-primary, #2563eb);
+  --station-connect-action-hover: var(--accent-hover-fill, #1d4ed8);
+  --station-connect-action-text: var(--text-on-accent, #fff);
+}
 
 .station-connect-modal-overlay {
   --responsive-visual-viewport-height: 100dvh;
@@ -37,7 +46,9 @@
   color: var(--text-primary, #e5e5e5);
 }
 
-.station-connect-modal-panel :focus-visible {
+.station-connect-modal-panel :focus-visible,
+.station-connect-page :focus-visible,
+.station-connect-btn:focus-visible {
   outline: 2px solid var(--accent-primary, #3b82f6);
   outline-offset: 2px;
 }
@@ -67,7 +78,8 @@
 /* Mirrors src-ui's .responsive-dialog-close contract (PR #575): 44px target,
    SVG glyph, radius-md, border/hover treatment. Duplicated here because this
    package ships independently and must not import src-ui. */
-.station-connect-modal-close {
+.station-connect-modal-close,
+.station-connect-modal-back {
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
@@ -87,7 +99,26 @@
     border-color var(--motion-fast, 0.15s) ease;
 }
 
-.station-connect-modal-close svg {
+.station-connect-modal-back {
+  border-color: transparent;
+  background: transparent;
+}
+
+.station-connect-modal-back:hover {
+  color: var(--text-primary, #e5e5e5);
+  background: var(--bg-hover, #252525);
+}
+
+.station-connect-modal-back svg {
+  transform: scaleX(var(--station-connect-back-direction, 1));
+}
+
+.station-connect-modal-back:dir(rtl) {
+  --station-connect-back-direction: -1;
+}
+
+.station-connect-modal-close svg,
+.station-connect-modal-back svg {
   width: 18px;
   height: 18px;
   fill: none;
@@ -100,6 +131,145 @@
   color: var(--text-primary, #e5e5e5);
   border-color: var(--accent-primary, #3b82f6);
   background: var(--bg-hover, #252525);
+}
+
+/* Nearby discovery */
+
+.station-connect-discovery,
+.station-connect-discovery__candidates {
+  display: flex;
+  flex-direction: column;
+}
+
+.station-connect-discovery {
+  gap: var(--k-space-3, 12px);
+}
+
+.station-connect-discovery__intro,
+.station-connect-discovery__empty,
+.station-connect-discovery__status {
+  color: var(--text-secondary, #999);
+  font-size: var(--k-text-sm, 13px);
+}
+
+.station-connect-discovery__intro,
+.station-connect-discovery__empty {
+  line-height: 1.5;
+}
+
+.station-connect-discovery__intro {
+  margin: 0;
+}
+
+.station-connect-discovery__empty,
+.station-connect-discovery__candidate {
+  border: 1px solid var(--border-primary, #333);
+  border-radius: 8px;
+  padding: var(--k-space-3, 12px);
+}
+
+.station-connect-discovery__toolbar,
+.station-connect-discovery__candidate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--k-space-2, 8px);
+  row-gap: var(--k-space-1, 4px);
+}
+
+.station-connect-discovery__status {
+  flex: 1 1 8rem;
+}
+
+.station-connect-discovery__back {
+  align-self: flex-start;
+}
+
+.station-connect-discovery__candidates {
+  gap: var(--k-space-2, 8px);
+}
+
+.station-connect-discovery__candidate {
+  background: var(--bg-primary, #0a0a0a);
+}
+
+.station-connect-discovery__candidate-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-md, 14px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.station-connect-discovery__candidate-meta,
+.station-connect-discovery__http-warning,
+.station-connect-discovery__identity,
+.station-connect-discovery__saved {
+  font-size: var(--k-text-sm, 13px);
+  line-height: var(--k-leading-normal, 1.45);
+}
+
+.station-connect-discovery__candidate-meta,
+.station-connect-discovery__http-warning {
+  margin: var(--k-space-1, 4px) 0 0;
+}
+
+.station-connect-discovery__candidate-meta,
+.station-connect-discovery__saved,
+.station-connect-discovery__identity dt {
+  color: var(--text-secondary, #999);
+}
+
+.station-connect-discovery__http-warning {
+  color: var(--warning-text, #fbbf24);
+}
+
+.station-connect-discovery__candidate-actions {
+  margin-top: var(--k-space-2, 8px);
+}
+
+.station-connect-discovery__candidate-actions > button,
+.station-connect-discovery__saved {
+  margin-inline-start: auto;
+}
+
+.station-connect-discovery__identity[open] {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.station-connect-discovery__identity > summary {
+  align-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  width: fit-content;
+  cursor: pointer;
+}
+
+.station-connect-discovery__identity > summary:focus-visible {
+  outline: 2px solid var(--accent-primary, #3b82f6);
+  outline-offset: 2px;
+}
+
+.station-connect-discovery__identity dl {
+  display: grid;
+  gap: var(--k-space-1, 4px);
+  margin: 0;
+  padding: var(--k-space-2, 8px);
+  border: 1px solid var(--border-primary, #333);
+  border-radius: 8px;
+}
+
+.station-connect-discovery__identity dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.station-connect-discovery__identity dd + dt {
+  margin-top: var(--k-space-1, 4px);
 }
 
 /* Connection list */
@@ -220,7 +390,14 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-primary, #0a0a0a) 55%, transparent);
   color: var(--text-secondary, #999);
-  font-size: 11px;
+  font-size: 12px;
+}
+
+/* A saved Station still being checked: muted text where Switch will go. */
+.station-connect-row__checking {
+  white-space: nowrap;
+  color: var(--text-secondary, #999);
+  font-size: var(--k-text-sm, 13px);
 }
 
 .station-connect-row__url {
@@ -230,7 +407,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary, #999);
 }
 
@@ -240,7 +417,7 @@
 
 .station-connect-row__meta {
   margin-top: 3px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary, #999);
 }
 
@@ -275,7 +452,7 @@
 
 .station-connect-row__state {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary, #999);
 }
 
@@ -368,7 +545,7 @@
 }
 
 .station-connect-section-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -435,16 +612,17 @@
 }
 
 .station-connect-btn--primary {
+  --accent-primary: var(--station-connect-action);
+  --accent-hover-fill: var(--station-connect-action-hover);
+  --text-on-accent: var(--station-connect-action-text);
   border: none;
-  background: var(--accent-primary, #3b82f6);
+  background: var(--accent-primary);
   color: var(--text-on-accent);
 }
 
 .station-connect-btn--primary:hover:not(:disabled) {
-  background: var(
-    --accent-hover-fill,
-    color-mix(in srgb, var(--accent-primary, #3b82f6) 86%, white 14%)
-  );
+  background: var(--accent-hover-fill);
+  color: var(--text-on-accent);
 }
 
 .station-connect-btn--primary:disabled {
@@ -463,7 +641,21 @@
   background: color-mix(in srgb, var(--text-primary, #e5e5e5) 5%, transparent);
 }
 
-.station-connect-btn--secondary:disabled {
+.station-connect-btn--quiet {
+  min-width: 44px;
+  padding-inline: var(--k-space-3, 12px);
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary, #bbb);
+}
+
+.station-connect-btn--quiet:hover:not([aria-disabled="true"]) {
+  color: var(--text-primary, #e5e5e5);
+  background: var(--bg-hover, #252525);
+}
+
+.station-connect-btn--secondary:disabled,
+.station-connect-btn--quiet[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }
@@ -487,7 +679,7 @@
   min-height: 32px;
   margin-left: 8px;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .station-connect-btn-row {
@@ -647,6 +839,11 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  /* Connect a phone or computer is a full-height sheet on a phone. */
+  .station-connect-modal-panel--sheet {
+    height: 100%;
+  }
+
   /* Android audit: every touch target holds the 44px floor on mobile,
      including the inline endpoint-verify affordance that is compact on
      pointer devices. */
@@ -702,7 +899,7 @@
 }
 
 .station-connect-scope-editor__elevated-header {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   opacity: 0.7;
@@ -719,7 +916,7 @@
 .station-connect-scope-editor__elevated-tag {
   border: 1px solid currentColor;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   margin-left: 6px;
   opacity: 0.75;
@@ -754,4 +951,146 @@
 }
 .station-connect-row__details .station-connect-btn {
   min-height: 44px;
+}
+
+/* The panels on the Station page: the same rows and buttons, in the page's own
+   column with no overlay. The page's labelled form and its quiet links. */
+.station-connect-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  min-width: 0;
+  color: var(--text-primary, #e5e5e5);
+}
+
+.station-connect-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+}
+
+.station-connect-open h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.station-connect-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.station-connect-field__label {
+  color: var(--text-secondary, #a3a3a3);
+  font-size: 0.8125rem;
+}
+
+.station-connect-open__steps {
+  margin: 0;
+  color: var(--text-secondary, #a3a3a3);
+  font-size: 0.875rem;
+}
+
+.station-connect-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-primary, #3b82f6);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+/* On the Station page the saved Stations are one bordered list with dividers,
+   like every other list on the page, not a stack of separate cards. */
+.station-connect-page .station-connect-list {
+  gap: 0;
+  overflow: hidden;
+  border: var(--k-border-thin, 1px) solid
+    var(--k-line, var(--border-primary, #333));
+  border-radius: var(--k-radius-md, 8px);
+}
+
+.station-connect-page .station-connect-row {
+  border: 0;
+  border-radius: 0;
+  border-bottom: var(--k-border-thin, 1px) solid
+    var(--k-line, var(--border-primary, #333));
+}
+
+.station-connect-page .station-connect-row:last-child {
+  border-bottom: 0;
+}
+
+.station-connect-page .station-connect-icon-btn {
+  min-block-size: var(--touch-target-min, 32px);
+  min-inline-size: var(--touch-target-min, 32px);
+}
+
+/* The form to open another Station. */
+.station-connect-open-form__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3, 12px);
+}
+
+.station-connect-page .station-connect-field__label {
+  color: var(--text-primary, #e5e5e5);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.station-connect-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.station-connect-choices__legend {
+  padding: 0;
+  margin-bottom: var(--space-3, 12px);
+  color: var(--text-primary, #e5e5e5);
+  font-size: var(--k-text-md, 1rem);
+  font-weight: 600;
+}
+
+.station-connect-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3, 12px);
+  min-block-size: 44px;
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  border: var(--k-border-thin, 1px) solid
+    var(--k-line, var(--border-primary, #333));
+  border-radius: var(--k-radius-md, 8px);
+  cursor: pointer;
+}
+
+.station-connect-choice input[type="checkbox"] {
+  flex: 0 0 auto;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-top: 2px;
+}
+
+.station-connect-choice__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.station-connect-choice__title {
+  color: var(--text-primary, #e5e5e5);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.station-connect-choice__detail {
+  color: var(--text-secondary, #a3a3a3);
+  font-size: 13px;
 }

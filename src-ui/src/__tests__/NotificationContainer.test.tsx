@@ -149,6 +149,46 @@ describe('NotificationContainer', () => {
     expect(dismissToast).toHaveBeenCalledWith('tool-1');
   });
 
+  test('shows the chat attribution outside the diagnostic disclosure', () => {
+    notifications = [
+      {
+        id: 'chat-notice',
+        message: 'Review required',
+        timestamp: Date.now(),
+        dismissed: false,
+        metadata: {
+          attribution: 'from builder · Fix login',
+          detail: 'Review info',
+        },
+      },
+    ];
+    render(<NotificationContainer />);
+    expect(
+      screen.getByText('from builder · Fix login').closest('details'),
+    ).toBeNull();
+  });
+
+  test('a dismissed toast stays inert through its exit and then leaves the stack', () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(<NotificationContainer />);
+      notifications = notifications.map((item) => ({
+        ...item,
+        dismissed: true,
+      }));
+      view.rerender(<NotificationContainer />);
+
+      const exiting = screen
+        .getByText('Dev Agent failed shell exec')
+        .closest('.toast-stack__item');
+      expect(exiting?.hasAttribute('inert')).toBe(true);
+      act(() => vi.advanceTimersByTime(400));
+      expect(screen.queryByText('Dev Agent failed shell exec')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('keeps diagnostics behind Details and exposes the conversation action as a button', () => {
     const onNavigate = vi.fn();
     notifications = [
@@ -218,7 +258,7 @@ describe('NotificationContainer', () => {
           dismissed: false,
           actions: [
             { label: 'Retry', onClick: vi.fn() },
-            { label: 'Open Plugins', onClick: vi.fn() },
+            { label: 'Open Apps', onClick: vi.fn() },
           ],
         },
       ];
@@ -318,7 +358,7 @@ describe('NotificationContainer', () => {
         timestamp: Date.now(),
         dismissed: false,
         actions: [
-          { label: 'Allow Once', variant: 'primary', onClick: allowOnce },
+          { label: 'Allow once', variant: 'primary', onClick: allowOnce },
           { label: 'Deny', variant: 'danger', onClick: deny },
         ],
       },
@@ -351,7 +391,7 @@ describe('NotificationContainer', () => {
     expect(queuePanel.className).toContain('is-open');
     expect(screen.getByText('Codex wants to use shell exec')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Allow Once' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
     expect(allowOnce).toHaveBeenCalledOnce();
     expect(dismissToast).toHaveBeenCalledWith('approval-1');
   });
@@ -368,7 +408,7 @@ describe('NotificationContainer', () => {
         timestamp: Date.now(),
         dismissed: false,
         actions: [
-          { label: 'Allow Once', variant: 'primary', onClick: vi.fn() },
+          { label: 'Allow once', variant: 'primary', onClick: vi.fn() },
           {
             label: 'Allow Bash for this session',
             variant: 'secondary',
@@ -410,7 +450,7 @@ describe('NotificationContainer', () => {
         timestamp: Date.now(),
         dismissed: false,
         actions: [
-          { label: 'Allow Once', variant: 'primary', onClick: vi.fn() },
+          { label: 'Allow once', variant: 'primary', onClick: vi.fn() },
           { label: 'Deny', variant: 'danger', onClick: vi.fn() },
         ],
       },
@@ -440,7 +480,7 @@ describe('NotificationContainer', () => {
         timestamp: Date.now(),
         dismissed: false,
         actions: [
-          { label: 'Allow Once', variant: 'primary', onClick: vi.fn() },
+          { label: 'Allow once', variant: 'primary', onClick: vi.fn() },
         ],
       },
     ];
@@ -471,7 +511,7 @@ describe('NotificationContainer', () => {
           }}
         >
           <button type="button" className="tool-call__approve-btn">
-            Allow Once
+            Allow once
           </button>
         </div>
         <NotificationContainer />
@@ -482,7 +522,7 @@ describe('NotificationContainer', () => {
     fireEvent.click(pill);
 
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(document.activeElement?.textContent).toBe('Allow Once');
+    expect(document.activeElement?.textContent).toBe('Allow once');
     expect(pill.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -529,7 +569,7 @@ describe('NotificationContainer', () => {
           }}
         >
           <button type="button" className="tool-call__approve-btn">
-            Allow Once
+            Allow once
           </button>
         </div>
         <NotificationContainer />
@@ -561,7 +601,7 @@ describe('NotificationContainer', () => {
           data-approval-id="req-7"
         >
           <button type="button" className="tool-call__approve-btn">
-            Allow Once
+            Allow once
           </button>
         </div>
         <NotificationContainer />
@@ -697,7 +737,7 @@ describe('NotificationContainer', () => {
         timestamp: Date.now(),
         dismissed: false,
         actions: [
-          { label: 'Allow Once', variant: 'primary', onClick: allowOnce },
+          { label: 'Allow once', variant: 'primary', onClick: allowOnce },
         ],
       },
       {
@@ -716,7 +756,7 @@ describe('NotificationContainer', () => {
     queueTrigger.focus();
     fireEvent.click(queueTrigger);
 
-    const allow = screen.getByRole('button', { name: 'Allow Once' });
+    const allow = screen.getByRole('button', { name: 'Allow once' });
     allow.focus();
     fireEvent.click(allow);
     expect(dismissToast).toHaveBeenCalledWith('approval-1');

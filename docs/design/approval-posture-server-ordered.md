@@ -264,6 +264,41 @@ engine with an approval knob, and it resolves in this order:
    - **Owner decision (2026-09-23): this applies to every session start.**
      That includes `station chat`, delegations, inbound webhooks, Discord and
      scheduled jobs, not only chats from the UI.
+   - **Later addition (owner decision 2026-11-28): a delegated Session
+     starts at its delegating chat's level.** Above the Agent's own
+     default, a `delegate_task` start applies the level of the chat that
+     delegated it (`ApprovalPosture.effectiveLevel`: that conversation's
+     recorded decision, a Default resolved for its Agent, else the mode
+     Station last passed its engine). The parent comes only from a
+     delegation context Station derived from the calling Session or attested
+     itself (`caller-derived` or `runtime-attested`, carried exactly as the
+     provenance stamp requires); a `direct-claim` context inherits nothing.
+     It is a start default, never a recorded decision and never a full-access
+     grant, so the delegate's confinement is still its own starter's
+     (`workspace` for an agent): a full-access parent gives full access inside
+     the sandbox as `applicableMode` maps it, and the managed ceiling lowers
+     it like any default. The start stamps the level in the reserved
+     `stationDelegationApprovalDefault` metadata key, and a respawn or a
+     continuation in the same conversation starts from that stamp, so a
+     later change in the parent never reaches the delegate. A carried posture
+     and a recorded decision on the delegate's own conversation still
+     outrank it, and a Default pick there returns to the Agent and Station
+     defaults. `OrchestrationService.delegationApprovalDefault` owns it.
+   - **Same decision: a delegate asks the person.** Its delegation context
+     no longer carries `denyApprovals` by default
+     (`createChildDelegationContext`), so its approval requests are pending
+     requests in the Inbox and its own Session on every engine with an
+     approval channel. On Station's own engine the Station-agent adapter
+     relays each turn to `/chat`, which registers the turn's approval
+     requester against the Agent's runtime key (the built-in `station`
+     Agent's is `default`); until that lookup was fixed, the built-in
+     Agent's relayed turns had no requester and were refused "no approval
+     channel", and the guardian counted them as nobody present. An Agent
+     that wants the old behaviour for its delegates sets
+     `delegation.denyApprovals` (the editor's **Delegated tasks can ask for
+     approval**, off); that still denies their asks and propagates to their
+     own delegates, and the unattended rules (`tools.unattendedAutoApprove`,
+     an enforce-mode guardian defer denying) apply to them.
 
 Later addition (#4518): under a machine's managed
 [approval-mode ceiling](../decisions/managed-policy.md#approval-mode-ceiling),
@@ -490,6 +525,13 @@ A session spawned before this change has nothing recorded.
     approval posture.
   - `isOperatorInPerson` itself is unchanged. Its one other use is the New
     Project form's read-only folder listing.
+  - A delegated Session that inherits its parent's full access (§4.2, owner
+    decision 2026-11-28) gets no grant from it: the level is a start
+    default, the delegation route still refuses an agent-carried posture
+    (`station_control_posture_not_allowed`), and the delegate starts
+    `workspace`, so its `never` runs inside Codex's sandbox, under Claude's
+    observed OS profile (refused where none is available, as for any
+    confined `never`), or as `auto` on ACP.
 - **Where it is enforced.** `routes/orchestration/approval-authority.ts`
   enforces it on every route that can put a session at full access:
   - `/commands` `setApprovalMode`;
@@ -538,7 +580,7 @@ A session spawned before this change has nothing recorded.
   `npx @kontourai/station-cli@nightly` for a nightly Station, and `grant.uiSteps`, the desktop app steps through **Paired devices** →
   the device → **Change access**). When the device is tied to a person in
   the Member group (#3557), `grant.groupLimited` is `{ group: 'member' }`,
-  `grant.uiSteps` are the People steps (as the operator, Settings → Devices →
+  `grant.uiSteps` are the People steps (as the operator, the Station page →
   People, set the person to Admin), and there is no top-level `grant.cli`.
   When the device's own grant also lacks the scope, the command travels as
   `grant.groupLimited.cli` and is appended as a last step ("Then, on the
@@ -681,7 +723,9 @@ A session spawned before this change has nothing recorded.
   meaningful only on an engine with an approval knob.
 - **Precedence at a session start:** the recorded decision, then the Agent's
   default, then the Station's. A Default pick returns to the Agent's default.
-  A member can tighten below it at any time.
+  A member can tighten below it at any time. Since 2026-11-28 a delegated
+  Session's inherited level sits above the Agent's default at its start
+  (§4.2).
 - **A Default pick needs no grant, even where it resolves to full access
   (owner decision, 2026-09-23, fork 1).** A member without
   `approval:full-access` who picks Default on a chat whose Agent (or Station)
@@ -761,6 +805,28 @@ A session spawned before this change has nothing recorded.
 - **A failed read fails the start.** If the Agent's execution config cannot be
   read, the start fails, exactly as the credential-profile pin read beside it
   does. An unreadable default is not the same as no default.
+
+### Standing delegation grants
+
+The [delegation grants decision](../decisions/delegation-grants.md) authorizes
+an operator to grant named delegations confined coding access or full access.
+The local delegation route binds the initiating Station Control caller to its
+exact parent session. Target resolution matches the grant using the resolved
+Agent, model, and Project. A full-access parent must have its own attributed
+host stamp and an applied full-access mode. The inherited capability belongs
+to the child process and is not a new operator host stamp.
+
+The start boundary rechecks the selected grant before invoking the adapter.
+Turn admission rechecks the grant before dispatch and at the provider
+boundary, including prepared-turn replay. When the grant ends, the existing
+child refuses further turns. Start a fresh session so Codex launches with the
+profile required by the current policy.
+
+Standing-grant records are authenticated with a per-home key. The confined
+Codex profile denies access to that key. For confined coding, Station keeps
+the child's objects and refs private and reads shared objects as a read-only
+alternate. The launch record carries the fact that shared Git writes were
+explicitly confirmed whenever they apply.
 
 ### 4.10 Confinement providers (#2494)
 
@@ -904,8 +970,14 @@ Its posture comes from the `sandbox` and `activePermissionProfile` of Codex's
   - `-c sandbox_workspace_write.writable_roots=[]`, for a thread not under
     the profile (a `read-only` review start, or a Codex that does not apply
     it), whose tightening restores the reported workspace baseline.
-  - `-c approvals_reviewer="user"`: with `auto_review` a model, not a person,
-    would approve a sandbox escalation.
+  - `-c approvals_reviewer="user"` selects a person to review escalations.
+    If Codex reports automatic review when starting, resuming, or forking an
+    explicit workspace session, Station refuses the session before announcing
+    it. An omitted reviewer is compatible with older responses and provides
+    no reviewer evidence. The approval sheet shows the current Codex binding's
+    reported reviewer as You, Automatic, or Unknown. Station records changes
+    from the current native thread and restores the newest report on reconnect.
+    Changing the approval mode does not change this reviewer report.
 
   A `-c` override outranks every file layer and applies to every
   configuration load of that process (start, resume, fork): a user or

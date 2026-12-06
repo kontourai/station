@@ -7,6 +7,8 @@ mod android_dns;
 #[cfg(not(mobile))]
 mod bundled_server_state;
 mod channel_ports_generated;
+#[cfg(target_os = "windows")]
+mod desktop_discovery;
 #[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(not(mobile))]
@@ -36,6 +38,7 @@ mod native_http_performance_tests;
 mod native_http_transport;
 mod native_relay_ice;
 mod native_requester_consent;
+mod native_route_authorization;
 #[cfg(not(mobile))]
 mod notification_feed;
 // Proof keys remain host-only; bounded account and Device operations are IPC.
@@ -175,12 +178,16 @@ fn native_app_channel(identifier: &str, dev_build: bool) -> &'static str {
     } else if dev_build || identifier.starts_with("io.kontourai.station.dev.") {
         "dev"
     } else {
-        channel_ports_generated::desktop_channel_from_identifier(identifier).unwrap_or("unsupported")
+        channel_ports_generated::desktop_channel_from_identifier(identifier)
+            .unwrap_or("unsupported")
     }
 }
 
 #[cfg(not(mobile))]
-fn admit_native_startup_channel(identifier: &str, dev_build: bool) -> Result<Option<&'static str>, String> {
+fn admit_native_startup_channel(
+    identifier: &str,
+    dev_build: bool,
+) -> Result<Option<&'static str>, String> {
     match native_app_channel(identifier, dev_build) {
         "dev" => Ok(None),
         "stable" => Ok(Some("stable")),
@@ -409,6 +416,8 @@ fn compile_target_capability_report(identifier: &str) -> NativeCapabilityReport 
 const STATION_CREDENTIAL_SERVICE: &str = "io.kontourai.station";
 #[cfg(not(mobile))]
 const NODE_BRIDGE_TIMEOUT: &str = "Station’s local helper did not respond in time. Exit and try again; if this continues, review the desktop logs.";
+#[cfg(not(mobile))]
+const DESKTOP_PROCESS_IDENTITY_FAILURE: &str = "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station. Your Station folder should be kept intact.";
 #[cfg(not(mobile))]
 const NODE_RUNTIME_FAILURE: &str = "Station’s built-in Node component could not start. Reinstall Station; your data was not changed.";
 const EMPTY_STATION_PROFILE_STORE: &str =
@@ -660,6 +669,8 @@ struct NativeProfileAuthority(std::sync::Arc<std::sync::Mutex<NativeProfileAutho
 #[derive(Default)]
 struct NativeProfileAuthorityState {
     active: Option<AuthorizedProfile>,
+    route_authorization: Option<native_route_authorization::Authorization>,
+    route_refreshing: bool,
     /// Credential references are the native authority identity. Profile names
     /// are renderer metadata and are never an authority key.
     bindings: std::collections::HashMap<String, NativeCredentialBinding>,
@@ -1841,6 +1852,7 @@ fn authorize_active_profile_in_state(
         binding_id: uuid::Uuid::new_v4().to_string(),
         exact_origin: profile_credential_binding(profile)?.exact_origin,
     };
+    state.route_authorization = None;
     state.active = Some(AuthorizedProfile {
         name: profile.name.clone(),
         reference,
@@ -2558,6 +2570,36 @@ fn write_profile_store_genesis_marker(root: &std::path::Path) -> Result<(), Stri
     }
 }
 
+/// Android denies hard links in the app sandbox. Publish the already-synced
+/// file in the same directory, without the overwrite semantics of rename.
+#[cfg(target_os = "android")]
+fn publish_android_profile_genesis(
+    temporary: &std::path::Path,
+    path: &std::path::Path,
+) -> std::io::Result<()> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let source = CString::new(temporary.as_os_str().as_bytes())?;
+    let destination = CString::new(path.as_os_str().as_bytes())?;
+    // SAFETY: both paths are live NUL-terminated C strings for this call.
+    let result = unsafe {
+        libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            source.as_ptr(),
+            libc::AT_FDCWD,
+            destination.as_ptr(),
+            libc::RENAME_NOREPLACE,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
 fn write_empty_station_profile_store(path: &std::path::Path) -> Result<(), String> {
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
@@ -2593,7 +2635,11 @@ fn write_empty_station_profile_store(path: &std::path::Path) -> Result<(), Strin
             .map_err(|error| format!("sync initial saved Station metadata: {error}"))?;
         drop(file);
         // A completed inode is published without replacing an existing store.
-        match std::fs::hard_link(&temporary, path) {
+        #[cfg(target_os = "android")]
+        let publication = publish_android_profile_genesis(&temporary, path);
+        #[cfg(not(target_os = "android"))]
+        let publication = std::fs::hard_link(&temporary, path);
+        match publication {
             Ok(()) => {
                 sync_profile_store_directory(parent)?;
                 Ok(())
@@ -3580,7 +3626,13 @@ fn scoped_profile_for_origin_in_store(
         .ok_or_else(native_request_binding_stale)?;
     if state.transitioning.contains(&key)
         || profile.configuration_state != "configured"
-        || binding.exact_origin != origin
+        || (binding.exact_origin != origin
+            && !state
+                .route_authorization
+                .as_ref()
+                .is_some_and(|authorization| {
+                    authorization.permits(expected_binding_id, store.revision, binding, origin)
+                }))
         || profile_credential_binding(profile).map_err(|_| native_request_binding_stale())?
             != *binding
     {
@@ -6462,11 +6514,8 @@ fn profile_lock_birth_with_current_process_cache(
 fn native_profile_lock_birth(app: &AppHandle, pid: u32) -> Result<Option<String>, String> {
     static CURRENT_BIRTH: std::sync::OnceLock<(u32, String)> = std::sync::OnceLock::new();
     profile_lock_birth_with_current_process_cache(pid, &CURRENT_BIRTH, || {
-        let resource_dir = simplified_sidecar_resource_dir(
-            &app.path()
-                .resource_dir()
-                .map_err(|error| format!("locate packaged process identity authority: {error}"))?,
-        );
+        let resource_dir = desktop_runtime_resource_dir(app)
+            .map_err(|error| format!("locate packaged process identity authority: {error}"))?;
         profile_lock_birth_observation(pid, profile_lock_birth_bridge(&resource_dir, pid))
     })
 }
@@ -6480,7 +6529,9 @@ fn profile_lock_birth_observation(
         Ok(birth) => Ok(Some(birth)),
         Err(RegistryBridgeFailure::Invocation) => Err(NODE_RUNTIME_FAILURE.into()),
         Err(RegistryBridgeFailure::Timeout) => Err(NODE_BRIDGE_TIMEOUT.into()),
-        Err(RegistryBridgeFailure::Protocol) if pid == std::process::id() => Err("Station could not verify its own process identity. Check the desktop log before changing the data folder.".into()),
+        Err(RegistryBridgeFailure::Protocol) if pid == std::process::id() => {
+            Err(DESKTOP_PROCESS_IDENTITY_FAILURE.into())
+        }
         Err(_) => Ok(None),
     }
 }
@@ -7318,7 +7369,9 @@ fn profile_lock_owner_liveness(pid: u32) -> ProfileLockOwnerLiveness {
         // look reclaimable.
         return ProfileLockOwnerLiveness::Ambiguous;
     };
-    Command::new(powershell)
+    let mut command = Command::new(powershell);
+    apply_no_window(&mut command);
+    command
         .args(windows_process_probe_arguments(pid))
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -9990,11 +10043,18 @@ fn execute_registry_bridge_command(
         let _ = stdout_reader.join();
         return Err(error);
     }
-    // All bridge operations use the same bounded parent watchdog. A killed
-    // preparation child leaves a v2 birth-aware profile lock that its next
-    // acquisition can safely reclaim immediately.
-    const BRIDGE_TIMEOUT: Duration = Duration::from_secs(10);
-    let status = match wait_for_registry_bridge_child(&mut child, operation, BRIDGE_TIMEOUT) {
+    // Parent identity probes may need the shared Windows cold-start schedule
+    // (10s + 250ms + 20s). Other operations retain the ordinary watchdog.
+    let timeout = if cfg!(target_os = "windows")
+        && matches!(
+            operation,
+            "profileLockIdentity" | "supervisorIdentity" | "ensureHomeSchemaAndIdentity"
+        ) {
+        Duration::from_secs(35)
+    } else {
+        Duration::from_secs(10)
+    };
+    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout) {
         Ok(status) => status,
         Err(error) => {
             // The waiter reaps on every error path. Keep this explicit before
@@ -10169,11 +10229,34 @@ fn decide_home_ownership_from_runtime(resource_dir: &Path, home: &Path) -> HomeO
 #[cfg(not(mobile))]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// The packaged resource directory must be normalized before Node sees it:
-/// Windows verbatim paths (`\\?\`) are not accepted by Node's module resolver.
-#[cfg(not(mobile))]
-fn simplified_sidecar_resource_dir(resource_dir: &Path) -> PathBuf {
-    dunce::simplified(resource_dir).to_path_buf()
+#[cfg(all(
+    not(mobile),
+    not(all(target_os = "linux", feature = "appimage-runtime"))
+))]
+fn desktop_runtime_resource_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+    // Windows verbatim paths are not accepted by Node's module resolver.
+    Ok(dunce::simplified(&app.path().resource_dir()?).to_path_buf())
+}
+
+#[cfg(all(target_os = "linux", feature = "appimage-runtime"))]
+fn desktop_runtime_resource_dir(_app: &AppHandle) -> tauri::Result<PathBuf> {
+    Ok(appimage_runtime_resource_dir(
+        &tauri::utils::platform::current_exe()?,
+    )?)
+}
+
+// The bundle overlay puts the runtime beside usr/bin, inside the same AppDir
+// as this executable. Anchor it to the executable instead of inherited APPDIR.
+#[cfg(any(
+    all(test, unix),
+    all(target_os = "linux", feature = "appimage-runtime")
+))]
+fn appimage_runtime_resource_dir(executable: &Path) -> std::io::Result<PathBuf> {
+    let bin = executable
+        .parent()
+        .filter(|dir| executable.is_absolute() && dir.ends_with("usr/bin"))
+        .ok_or_else(|| std::io::Error::other("Station AppImage executable is outside usr/bin"))?;
+    Ok(bin.with_file_name("share").join("Station"))
 }
 
 /// Present packaged entrypoint for the desktop-owned Command Station sidecar.
@@ -13307,6 +13390,11 @@ fn desktop_home_preparation_failure_copy(detail: &str) -> (&'static str, &'stati
         ("Station’s built-in Node component could not start", "Reinstall Station to repair its built-in Node component. Your Station data was not changed.")
     } else if detail.contains(NODE_BRIDGE_TIMEOUT) {
         ("Station’s local helper timed out", NODE_BRIDGE_TIMEOUT)
+    } else if detail.contains(DESKTOP_PROCESS_IDENTITY_FAILURE) {
+        (
+            "Station could not verify its desktop process",
+            DESKTOP_PROCESS_IDENTITY_FAILURE,
+        )
     } else {
         ("Station could not validate its home folder", "Station could not validate its data folder. Review the detail below, correct the folder problem without deleting data, then launch Station again.")
     }
@@ -13327,7 +13415,7 @@ fn exit_desktop_home_preparation_failure(
     let app_handle = app.clone();
     app.dialog()
         .message(format!(
-            "No local backend was started.\n\n{}",
+            "Desktop startup stopped before connecting to a local backend.\n\n{}",
             desktop_failure_body(message, detail)
         ))
         .title(title)
@@ -15024,7 +15112,9 @@ pub fn run() {
     let context = tauri::generate_context!();
 
     #[cfg(not(mobile))]
-    if let Err(error) = admit_native_startup_channel(&context.config().identifier, cfg!(debug_assertions)) {
+    if let Err(error) =
+        admit_native_startup_channel(&context.config().identifier, cfg!(debug_assertions))
+    {
         eprintln!("Station startup refused: {error}");
         std::process::exit(1);
     }
@@ -15262,6 +15352,8 @@ If a stable instance is running, this launch will focus its window and exit.",
     let builder = builder.plugin(tauri_plugin_station_agent_activity::init());
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_station_discovery::init());
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(tauri_plugin_station_discovery::init(desktop_discovery::admitted));
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_station_media_intake::init());
     // iOS-only, with its own capability file (ios-fold.json) for the same
@@ -15368,6 +15460,7 @@ If a stable instance is running, this launch will focus its window and exit.",
         credential_vault_delete_unreferenced,
         credential_vault_commit_pairing,
         station_profile_authorize_active,
+        native_route_authorization::station_profile_refresh_routes,
         station_ensure_bundled_local_profile,
         station_local_self_provision,
         station_native_http_request,
@@ -15568,7 +15661,7 @@ If a stable instance is running, this launch will focus its window and exit.",
                         }
                     }
                 }
-                let resource_dir = simplified_sidecar_resource_dir(&app.path().resource_dir()?);
+                let resource_dir = desktop_runtime_resource_dir(app.handle())?;
                 let packaged_channel = admit_native_startup_channel(
                     &app.config().identifier,
                     cfg!(debug_assertions),
@@ -17734,6 +17827,40 @@ mod tests {
             ),
             "ordinary bridge operations retain their bounded kill watchdog"
         );
+    }
+
+    #[cfg(all(not(mobile), windows))]
+    #[test]
+    fn registry_bridge_allows_cold_parent_identity_but_bounds_ordinary_operations() {
+        fn delayed_response() -> Command {
+            let mut command = Command::new(crate::windows_path_trust::powershell_path().unwrap());
+            command
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    r#"[Console]::In.ReadToEnd() | Out-Null; Start-Sleep -Seconds 11; [Console]::Out.Write('{"ok":true}')"#,
+                ])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
+            apply_no_window(&mut command);
+            command
+        }
+        let response = execute_registry_bridge_command(
+            delayed_response(),
+            "profileLockIdentity",
+            serde_json::json!({}),
+        )
+        .expect("a cold parent identity response can arrive after the ordinary 10s watchdog");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&response).unwrap(),
+            serde_json::json!({"ok": true})
+        );
+        assert!(matches!(
+            execute_registry_bridge_command(delayed_response(), "read", serde_json::json!({})),
+            Err(RegistryBridgeFailure::Timeout)
+        ));
     }
 
     #[cfg(not(mobile))]
@@ -20267,11 +20394,16 @@ mod tests {
         assert!(parse_pinned_desktop_port(Some("not-a-port")).is_err());
     }
 
-    #[cfg(not(mobile))]
+    #[cfg(unix)]
     #[test]
-    fn resource_normalization_preserves_regular_paths() {
-        let resource_dir = Path::new("/bundle/resources");
-        assert_eq!(simplified_sidecar_resource_dir(resource_dir), resource_dir);
+    fn appimage_runtime_is_resolved_inside_the_executables_appdir() {
+        let executable = Path::new("/tmp/.mount_station/usr/bin/station");
+        assert_eq!(
+            appimage_runtime_resource_dir(executable).unwrap(),
+            Path::new("/tmp/.mount_station/usr/share/Station"),
+        );
+        assert!(appimage_runtime_resource_dir(Path::new("usr/bin/station")).is_err());
+        assert!(appimage_runtime_resource_dir(Path::new("/tmp/other/bin/station")).is_err());
     }
 
     #[test]
@@ -22401,6 +22533,38 @@ mod tests {
     }
 
     #[test]
+    fn mobile_profile_genesis_preserves_an_existing_legacy_document() {
+        let root = tempfile::tempdir().unwrap();
+        let path = secure_mobile_station_profiles_path(root.path()).unwrap();
+        let existing = r#"{
+          "schemaVersion": 1,
+          "revision": 7,
+          "defaultProfile": "paired",
+          "profiles": [
+            {"schemaVersion":1,"name":"paired","endpoint":"http://127.0.0.1:3842","credentialRef":{"kind":"station-bearer","id":"fixture-ref"},"setupSource":"hosted","configurationState":"configured","createdAt":1,"updatedAt":1}
+          ],
+          "projectProfiles": {}
+        }"#;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options
+            .open(&path)
+            .unwrap()
+            .write_all(existing.as_bytes())
+            .unwrap();
+
+        ensure_mobile_profile_store_genesis(&path).unwrap();
+        write_empty_station_profile_store(&path).unwrap();
+        assert_eq!(read_station_profile_store(&path).unwrap(), existing);
+        assert!(path.with_file_name(".profiles-initialized").is_file());
+    }
+
+    #[test]
     fn credential_access_rejects_nonloopback_http_profiles() {
         let contents = r#"{
           "schemaVersion":1,
@@ -23930,11 +24094,15 @@ mod tests {
         assert_eq!(title, "Station’s built-in Node component could not start");
         assert!(message.contains("Reinstall Station"));
         assert!(!message.contains("folder problem"));
-        assert!(profile_lock_birth_observation(
+        let identity = profile_lock_birth_observation(
             std::process::id(),
-            Err(RegistryBridgeFailure::Protocol)
+            Err(RegistryBridgeFailure::Protocol),
         )
-        .is_err());
+        .unwrap_err();
+        let (title, message) = desktop_home_preparation_failure_copy(&identity);
+        assert_eq!(title, "Station could not verify its desktop process");
+        assert!(message.contains("relaunch Station"));
+        assert!(!message.contains("folder problem"));
         for refusal in [
             RegistryBridgeFailure::Protocol,
             RegistryBridgeFailure::Untrusted,
@@ -25405,11 +25573,23 @@ mod tests {
             native_app_channel("io.kontourai.station.nightly", false),
             "nightly"
         );
-        assert_eq!(native_app_channel("io.kontourai.station.beta", true), "unsupported");
-        assert_eq!(native_app_channel("io.kontourai.station.dev.instance", false), "dev");
+        assert_eq!(
+            native_app_channel("io.kontourai.station.beta", true),
+            "unsupported"
+        );
+        assert_eq!(
+            native_app_channel("io.kontourai.station.dev.instance", false),
+            "dev"
+        );
         #[cfg(not(mobile))]
-        assert_eq!(admit_native_startup_channel("io.kontourai.station.dev.instance", false), Ok(None));
-        assert_eq!(channel_ports_generated::desktop_channel_from_identifier("io.kontourai.station.beta"), None);
+        assert_eq!(
+            admit_native_startup_channel("io.kontourai.station.dev.instance", false),
+            Ok(None)
+        );
+        assert_eq!(
+            channel_ports_generated::desktop_channel_from_identifier("io.kontourai.station.beta"),
+            None
+        );
         assert_eq!(
             pairing_deep_link_channels_generated::native_pairing_deep_link_scheme(
                 "io.kontourai.station.dev.dev.release.7",
@@ -26472,11 +26652,22 @@ mod standalone_storage_order_tests {
         ] {
             let calls = std::cell::Cell::new(0);
             let result = prepare_desktop_station_storage(
-                identifier, debug, home.clone(), &home,
-                |_| { calls.set(calls.get() + 1); Ok(()) },
-                |_| { calls.set(calls.get() + 1); Ok(()) },
+                identifier,
+                debug,
+                home.clone(),
+                &home,
+                |_| {
+                    calls.set(calls.get() + 1);
+                    Ok(())
+                },
+                |_| {
+                    calls.set(calls.get() + 1);
+                    Ok(())
+                },
             );
-            assert!(result.unwrap_err().contains("unsupported native application identity"));
+            assert!(result
+                .unwrap_err()
+                .contains("unsupported native application identity"));
             assert_eq!(calls.get(), 0);
             assert!(!home.exists());
         }

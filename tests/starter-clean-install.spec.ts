@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { RunSummary } from '@kontourai/station-contracts/runs';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { expect, test } from './helpers/authenticated-request';
+import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import {
   closeFixtureServer,
   startOllamaFixture,
@@ -45,9 +46,9 @@ test('fresh Station completes real Work', async ({
     ollamaServer = ollama.server;
 
     await page.goto(baseURL);
-    await expect(page.getByTestId('setup-launcher')).toBeVisible({
-      timeout: 20_000,
-    });
+    // A clean install finds no engine and has no provider, so Home asks for
+    // the one real decision first (`first-run-05`).
+    await assertFirstRunEngineChoice(page, { timeout: 20_000 });
 
     await expect(readData<unknown[]>('/api/projects')).resolves.toEqual([]);
     await expect(readData<unknown[]>('/api/tasks')).resolves.toEqual([]);
@@ -58,53 +59,41 @@ test('fresh Station completes real Work', async ({
       readData<RunSummary[]>('/api/runs?source=schedule'),
     ).resolves.toEqual([]);
 
-    await page.getByRole('button', { name: 'Dismiss setup reminder' }).click();
-    const disclosure = page.getByTestId('first-run-disclosure');
-    await expect(disclosure).toBeVisible({ timeout: 20_000 });
-    await disclosure
-      .getByRole('button', { name: /^(Turn it off|Keep usage telemetry off)$/ })
-      .click();
-    // Intent-first Home (#3082): the usage decision returns to the task and
-    // defers the rest of the run as a resumable snooze, rather than walking
-    // on into the engines chapter.
-    await expect(disclosure).toHaveCount(0);
-    await expect(page.getByTestId('first-run-home-card')).toBeVisible();
-    await expect(page.getByTestId('first-run-engines')).toHaveCount(0);
-    await expect
-      .poll(async () => {
-        const config = await readData<{
-          firstRun?: { status?: string };
-        }>('/config/app');
-        return config.firstRun?.status;
-      })
-      .toBe('skipped');
+    // Home is the whole first run: no launcher, setup card or dialog.
+    await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
+    await expect(page.getByTestId('first-run-home-card')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // Home's start composer is the one way to start a chat (#3371); the
-    // Station Agent's own Connect action on its Agent menu leads to setup.
-    const homeDraft = page.getByRole('form', { name: 'Start work' });
-    await (
-      await runSetupControl(homeDraft, (panel) =>
-        panel.getByRole('button', { name: /^Agent:/ }),
-      )
-    ).click();
-    const agentMenu = page.getByRole('dialog', { name: 'Choose agent' });
-    await expect(agentMenu).toBeVisible();
-    await agentMenu.getByRole('button', { name: 'Connect Station' }).click();
-    await expect(agentMenu).toHaveCount(0);
-    await expect(page).toHaveURL(/\/connections\/models(?:\?|$)/);
-    await page.getByRole('button', { name: 'Add model connection' }).click();
-    await expect(page).toHaveURL(/\/connections\/models\/new(?:\?|$)/);
+    // The engine choice's Station card leads straight to adding a provider;
+    // the composer's Agent menu is not drawn until an engine is chosen.
     await page
-      .locator('.provider-picker-modal')
-      .getByRole('button', { name: /^Ollama/ })
-      .first()
+      .getByTestId('home-engine-choice')
+      .getByRole('button', { name: 'Connect a provider', exact: true })
       .click();
+    await expect(page).toHaveURL(/\/customize\/providers\/new(?:\?|$)/);
+    // The catalogue's Ollama row opens at its address; the check reaches the
+    // fixture Ollama before anything is saved.
+    await page
+      .getByRole('region', { name: 'Run your own' })
+      .getByRole('button', { name: 'Ollama', exact: true })
+      .click();
+    await page.getByLabel('Address').fill(ollama.origin);
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByLabel('Name').fill('Clean Install Ollama');
-    await page.getByLabel('Base URL').fill(ollama.origin);
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(page).toHaveURL(/\/connections\/models\/[^/?]+(?:\?|$)/);
-    await page.getByRole('button', { name: 'Test connection' }).click();
-    await expect(page.getByText('Connection healthy')).toBeVisible();
+    await page.getByRole('button', { name: 'Check and add' }).click();
+    await expect(
+      page.getByText(/Connected\. Clean Install Ollama/),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Open provider page' }).click();
+    await expect(page).toHaveURL(/\/customize\/providers\/[^/?]+(?:\?|$)/);
+    const connectionId = decodeURIComponent(
+      new URL(page.url()).pathname.split('/').pop() ?? '',
+    );
+    // The page's own check answers Ready for the saved provider.
+    await page.getByRole('button', { name: 'Retry check' }).click();
+    await expect(
+      page.getByText('Ready', { exact: true }).first(),
+    ).toBeVisible();
 
     await expect
       .poll(async () => {
@@ -116,34 +105,19 @@ test('fresh Station completes real Work', async ({
       })
       .toBe(true);
 
-    await page.goto(baseURL);
-    await page.getByRole('button', { name: 'Open setup' }).click();
-    const resumedEngines = page.getByTestId('first-run-engines');
-    await expect(resumedEngines).toBeVisible({ timeout: 20_000 });
-    await resumedEngines.getByRole('button', { name: 'Continue' }).click();
-    await page
-      .getByTestId('engine-picker')
-      .getByRole('button', { name: 'Use this engine', exact: true })
-      .click();
-    await page
-      .getByTestId('first-run-about-you')
-      .getByRole('button', { name: 'Start your first chat' })
-      .click();
-    await expect
-      .poll(async () => {
-        const config = await readData<{
-          firstRun?: { status?: string };
-        }>('/config/app');
-        return config.firstRun?.status;
-      })
-      .toBe('completed');
-    const completedConfig = await readData<{ telemetryEnabled?: boolean }>(
+    // Station's own agent runs on that connection. The wizard step that asked
+    // is gone; the choice is the same saved setting Settings writes.
+    const saved = await authenticatedRequest.put('/config/app', {
+      data: { builtinAgentEngineConnectionId: connectionId },
+    });
+    expect(saved.ok(), 'PUT /config/app').toBe(true);
+    const savedConfig = await readData<{ telemetryEnabled?: boolean }>(
       '/config/app',
     );
-    expect(completedConfig.telemetryEnabled).not.toBe(true);
-    const newChat = page.getByRole('region', { name: 'New chat', exact: true });
-    await expect(newChat).toBeVisible();
-    const draft = newChat.getByRole('form', { name: 'Start work' });
+    expect(savedConfig.telemetryEnabled).not.toBe(true);
+    await page.goto(baseURL);
+    const draft = page.getByRole('form', { name: 'Start work' });
+    await expect(draft).toBeVisible();
     // Engine selection saves configuration before deferred activation settles.
     // Prove its authoritative readiness before exercising the first dispatch.
     await expect

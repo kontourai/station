@@ -84,6 +84,7 @@ export type StationControlRoleRequirement =
   | 'operator'
   | 'project'
   | 'self'
+  | 'appearance'
   | 'none';
 
 /** The approval class the auto-approve and platform-mutation gates read. */
@@ -194,6 +195,14 @@ export interface StationControlToolPolicy {
    * naming a tool the agent CAN use instead.
    */
   readonly refusalHint?: string;
+  /**
+   * #4511: the tool's only effect is reading or writing the caller Session's
+   * own Task, which its routes derive from the Session's room execution
+   * binding (no argument names a Task). Only such a tool is admitted for a
+   * caller holding the turn-scoped own-Task grant (`ownTaskId`), and only on
+   * a route every tool of which is marked so.
+   */
+  readonly ownTask?: true;
 }
 
 const get = (path: string): StationControlRoute => ({ method: 'GET', path });
@@ -357,6 +366,10 @@ const DEVICE_AGENT = {
 } as const satisfies StationControlToolPolicy;
 
 export const STATION_CONTROL_TOOL_POLICY = {
+  request_device_agent_access: {
+    ...DEVICE_AGENT,
+    routes: [post('/api/device-agent/request-access')],
+  },
   device_list: DEVICE_AGENT,
   device_open: DEVICE_AGENT,
   device_screenshot: DEVICE_AGENT,
@@ -381,7 +394,10 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // The conversation routes read as the session's owner.
   list_conversations: {
     ...SELF_READ,
-    routes: [get('/agents/:slug/conversations')],
+    routes: [
+      get('/agents/:slug/conversations'),
+      get('/api/conversations/work-state'),
+    ],
   },
   get_conversation_messages: {
     ...SELF_READ,
@@ -499,10 +515,14 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // ── appearance ─────────────────────────────────────────────────────────
   // The person's own custom appearance. An agent reads and proposes; the
   // route refuses it every other step (keep, save, dismiss, report).
-  get_appearance: { ...SELF_READ, routes: [get('/api/me/appearance')] },
+  get_appearance: {
+    ...SELF_READ,
+    role: 'appearance',
+    routes: [get('/api/me/appearance')],
+  },
   propose_appearance: {
     assurance: 'any',
-    role: 'self',
+    role: 'appearance',
     toolClass: 'mutating',
     personOnly: 'never',
     routes: [post('/api/me/appearance/proposal')],
@@ -570,6 +590,27 @@ export const STATION_CONTROL_TOOL_POLICY = {
     role: 'project',
     projectAction: 'view',
     routes: [get('/api/projects/:projectSlug/reviews/:receiptId')],
+  },
+
+  // ── operations: automations (#4513) ───────────────────────────────────
+  // Station-wide operator configuration and its ledger: operator-wide reads.
+  // No Automation mutation has a tool (the contract's `mcp` is null), so an
+  // agent can never create, widen, enable or retry its own triggers.
+  list_automation_sources: {
+    ...OPERATOR_READ,
+    routes: [get('/automations/sources')],
+  },
+  list_automation_rules: {
+    ...OPERATOR_READ,
+    routes: [get('/automations/rules')],
+  },
+  list_automation_deliveries: {
+    ...OPERATOR_READ,
+    routes: [get('/automations/deliveries')],
+  },
+  list_automation_episodes: {
+    ...OPERATOR_READ,
+    routes: [get('/automations/episodes')],
   },
 
   // ── operations: scheduler ──────────────────────────────────────────────
@@ -751,6 +792,10 @@ export const STATION_CONTROL_TOOL_POLICY = {
   },
   // #4470: pure troubleshooting helpers. They answer from the tool (the
   // bundled playbook; a redacted, bounded issue-form link) and call nothing.
+  storage_report: {
+    ...OPERATOR_READ,
+    routes: [get('/api/diagnostics/storage')],
+  },
   get_troubleshoot_playbook: { ...READ, routes: [] },
   draft_troubleshoot_report: { ...READ, routes: [] },
   list_engine_setup: { ...SELF_READ, routes: [get('/acp/setup')] },
@@ -805,18 +850,11 @@ export const STATION_CONTROL_TOOL_POLICY = {
     routes: [get('/api/environments/ssh'), get('/api/environments/peers')],
   },
   list_delegation_targets: {
-    // Decision 1: discovery may reconnect a saved SSH environment. Since
-    // slice C2b the tool asks this Station's route for a saved Environment
-    // (`POST /api/orchestration/delegations/options`), which refuses a
-    // caller that is not a bound operator before it connects anything. The
-    // rest it shares with dispatch, which the server enforces only as
-    // loosely as dispatch.
-    ...OPERATOR_MUTATION,
-    tightenedBy: ['C'],
-    routes: [
-      post('/api/orchestration/delegations/options'),
-      ...DISPATCH_ROUTES,
-    ],
+    // Local discovery shares dispatch's Project scope. A saved Environment
+    // can reconnect an SSH host, so the route requires a bound operator
+    // before it does any remote work.
+    ...DISPATCH,
+    routes: [post('/api/orchestration/delegations/options')],
   },
   list_delegated_tasks: { ...DISPATCH, routes: DISPATCH_ROUTES },
   delegate_task: {
@@ -859,6 +897,22 @@ export const STATION_CONTROL_TOOL_POLICY = {
     toolClass: 'mutating',
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/send')],
+  },
+  cancel_coordination_subscription: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/session-control/cancel-subscription')],
+  },
+  watch_pull_request_status: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/session-control/watch-pull-request')],
   },
   interrupt_session: {
     assurance: 'any',
@@ -1179,6 +1233,7 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // immutable room execution binding; the tool takes no arguments.
   get_task_brief: {
     ...SELF_READ,
+    ownTask: true,
     routes: [get('/api/orchestration/station-control/task-brief')],
   },
   // #5067: the caller's OWN Project Library. The route reads the Project
@@ -1200,6 +1255,7 @@ export const STATION_CONTROL_TOOL_POLICY = {
   task_summary_update: {
     assurance: 'any',
     role: 'self',
+    ownTask: true,
     toolClass: 'bounded-write',
     personOnly: 'never',
     routes: [post('/api/orchestration/station-control/task-summary')],
@@ -1207,6 +1263,7 @@ export const STATION_CONTROL_TOOL_POLICY = {
   task_record: {
     assurance: 'any',
     role: 'self',
+    ownTask: true,
     toolClass: 'bounded-write',
     personOnly: 'never',
     routes: [post('/api/orchestration/station-control/task-record')],
@@ -1244,11 +1301,13 @@ export const STATION_CONTROL_TOOL_POLICY = {
 
   task_thread_list: {
     ...SELF_READ,
+    ownTask: true,
     routes: [get('/api/orchestration/station-control/task-threads')],
   },
   task_thread_reply: {
     assurance: 'any',
     role: 'self',
+    ownTask: true,
     toolClass: 'bounded-write',
     personOnly: 'never',
     routes: [post('/api/orchestration/station-control/task-thread-reply')],
@@ -1422,7 +1481,7 @@ const REFUSAL_MESSAGES: Record<StationControlRefusalCode, string> = {
   station_control_route_unmapped:
     'No station-control tool reaches this Station route, so Station refuses it for internal callers.',
   station_control_posture_not_allowed:
-    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode, else the Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
+    "An agent may not choose the approval mode of a Session it starts or continues. Send the request without one. Without an approval mode, the Session uses the conversation's recorded mode; a new delegated task starts at your own chat's approval level, and any other new Session at its Agent's saved default, else this Station's default. Ask the person to change the mode in Station if it needs to differ.",
   // The copy when the reason is not known (the spawn-side recheck, whose
   // refusal crosses the dispatch as a code only).
   station_control_network_restricted:
@@ -1474,6 +1533,9 @@ export interface StationControlPolicyCaller {
   /** Its own session, and that session's conversation when it has one. */
   readonly sessionId?: string;
   readonly conversationId?: string;
+  readonly appearanceOwnerId?: string;
+  /** The turn-scoped own-Task grant; see `StationControlToolPolicy.ownTask`. */
+  readonly ownTaskId?: string;
   readonly principal?: {
     readonly id: string;
     readonly elevationEligible: boolean;
@@ -1746,11 +1808,21 @@ function evaluatePolicyRequirements(
     return stationControlRefusal('station_control_assurance_insufficient');
   // Decision 2: a principal-scoped action reads or writes as the principal
   // the session acts for; a session with no recorded owner acts for no one.
+  // #4511: a Session that acts for no one, in the running turn a person
+  // typed after taking it over, may use the tools that only read or write
+  // its own Task, and nothing else on that account.
   if (
-    (policy.role === 'self' || policy.role === 'project') &&
-    !caller.principal
+    !caller.principal &&
+    !(policy.role === 'self' && policy.ownTask && caller.ownTaskId) &&
+    (policy.role === 'self' ||
+      policy.role === 'project' ||
+      (policy.role === 'appearance' && !caller.appearanceOwnerId))
   )
-    return stationControlRefusal('station_control_role_required');
+    return {
+      code: 'station_control_role_required',
+      message:
+        'This session has no verified person to act for. Ask from the original chat or have the person complete the action in Station.',
+    };
   if (policy.role === 'operator') {
     const principal = caller.principal;
     const isOperator =
@@ -1860,6 +1932,22 @@ export interface StationControlRouteMatch {
  * is not `GET /api/connections/:id`), the way the router resolves it.
  * `HEAD` is a `GET`.
  */
+/**
+ * #4511: whether every tool that reaches this route only reads or writes the
+ * caller's own Task, so the own-Task grant may pass the scope rule there.
+ */
+export function stationControlOwnTaskRoute(
+  method: string,
+  path: string,
+): boolean {
+  const match = matchStationControlRoute(method, path);
+  return (
+    !!match &&
+    match.policies.length > 0 &&
+    match.policies.every((policy) => policy.ownTask === true)
+  );
+}
+
 export function matchStationControlRoute(
   method: string,
   path: string,
@@ -2085,10 +2173,10 @@ export function stationControlToolPolicy(
  * (boards, claims, wake-ups, Task records, knowledge records), or an action a
  * person completes or approves (`terminal_run`, `propose_job`,
  * `propose_automation_source`, `propose_automation_rule`,
- * `propose_plugin_install`), or a notice to the person (`notify_user`).
+ * `propose_plugin_install`, `request_device_agent_access`), or a notice to the person (`notify_user`).
  *
  * Withheld, because Station would act outside the session's sandbox for it:
- * the device tools (a simulator, emulator or phone with its own network);
+ * device control (a simulator, emulator or phone with its own network);
  * `html_render` and `html_preview` (Station's Chromium); starting, steering
  * or reading other sessions (`send_message`, `delegate_task`,
  * `fork_conversation`, `run_independent_review` and the Task tools), whose
@@ -2148,6 +2236,7 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'read_logs',
     'read_monitoring_events',
     'get_troubleshoot_playbook',
+    'storage_report',
     'draft_troubleshoot_report',
     'navigate_to',
     'list_projects',
@@ -2183,6 +2272,7 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'list_providers',
     'list_plugins',
     'propose_plugin_install',
+    'request_device_agent_access',
     'validate_plugin',
     'check_plugin_updates',
     'get_answer_assessment_target',

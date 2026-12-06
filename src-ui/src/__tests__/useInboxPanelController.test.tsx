@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import type { InboxPanelControllerOptions } from '../components/chat-dock/useInboxPanelController';
+import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../contexts/navigation-store';
@@ -72,6 +73,10 @@ function Harness({
   const [open, setOpen] = useState(true),
     [station, setStation] = useState('station-a'),
     [failed, setFailed] = useState(loadError);
+  const refresh = useListRefresh({
+    scope: station,
+    refresh: async () => setFailed(false),
+  });
   const authority = {
     apiBase: 'http://' + station,
     authorityKey: station,
@@ -108,7 +113,7 @@ function Harness({
   return (
     <>
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
-        Inbox
+        Chats
       </button>
       <button
         type="button"
@@ -136,11 +141,7 @@ function Harness({
           exiting={!open}
           onCloseChat={() => {}}
           onOpenHistory={() => {}}
-          sync={{
-            failed,
-            refreshing: false,
-            onRefresh: () => setFailed(false),
-          }}
+          sync={{ failed, pending: false, updating: false, refresh }}
         />
       ) : (
         <MobileInboxPanel
@@ -150,7 +151,7 @@ function Harness({
           triggerRef={triggerRef}
           onClose={() => setOpen(false)}
           loadError={failed}
-          onRetryLoad={() => setFailed(false)}
+          refresh={refresh}
         />
       )}
     </>
@@ -199,11 +200,11 @@ test('mobile search focuses when mounted and never steals a later keyboard selec
     frames.push(callback);
     return frames.length;
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Search inbox' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
   const search = screen.getByRole('searchbox');
   expect(document.activeElement).toBe(search);
   const row = screen.getByRole('button', {
-    name: 'First selection, Workshop, Station: Receiver Station',
+    name: /^First selection(?=.*Workshop)(?=.*Receiver Station)/,
   });
   row.focus();
   act(() =>
@@ -223,16 +224,16 @@ test("following the project page keeps another Station's same-slug project out",
     vi.fn<Open>(async () => true),
   );
   expect(
-    screen.getByRole('button', { name: 'Second selection, Workshop' }),
+    screen.getByRole('button', { name: /^Second selection\b/ }),
   ).toBeTruthy();
   expect(
     screen.queryByRole('button', {
-      name: 'First selection, Workshop, Station: Receiver Station',
+      name: /^First selection\b/,
     }),
   ).toBeNull();
 });
 
-test('mobile restores focus when the host closes Inbox while opening its reader', async () => {
+test('mobile restores focus when the host closes Chats while opening its reader', async () => {
   mount(
     'mobile',
     vi.fn<Open>(async () => true),
@@ -240,14 +241,12 @@ test('mobile restores focus when the host closes Inbox while opening its reader'
     false,
     true,
   );
-  const trigger = screen.getByRole('button', { name: 'Inbox' });
+  const trigger = screen.getByRole('button', { name: 'Chats' });
   trigger.focus();
   const user = userEvent.setup();
-  await user.click(
-    screen.getByRole('button', { name: 'Second selection, Workshop' }),
-  );
+  await user.click(screen.getByRole('button', { name: /^Second selection\b/ }));
   await waitFor(() => expect(document.activeElement).toBe(trigger));
-  expect(screen.queryByRole('region', { name: 'Inbox' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull();
 });
 
 for (const layout of ['desktop', 'mobile'] as const) {
@@ -280,11 +279,11 @@ for (const layout of ['desktop', 'mobile'] as const) {
       const { acknowledge } = mount(layout, open);
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       );
       fireEvent.click(
-        screen.getByRole('button', { name: 'Second selection, Workshop' }),
+        screen.getByRole('button', { name: /^Second selection\b/ }),
       );
       const firstActivation = open.mock.calls[0]?.[7];
       expect(firstActivation?.isCurrent?.()).toBe(true);
@@ -315,7 +314,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       const { failures, acknowledge } = mount(layout, open);
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Toggle panel' }));
@@ -324,7 +323,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       expect(window.location.search).toBe('');
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Switch Station' }));
@@ -342,46 +341,46 @@ for (const layout of ['desktop', 'mobile'] as const) {
       mount(layout, async () => true);
       const user = userEvent.setup();
       if (layout === 'mobile')
-        await user.click(screen.getByRole('button', { name: 'Search inbox' }));
+        await user.click(screen.getByRole('button', { name: 'Search chats' }));
       await user.type(screen.getByRole('searchbox'), 'second');
       expect(
         screen.queryByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeNull();
       expect(
-        screen.getByRole('button', { name: 'Second selection, Workshop' }),
+        screen.getByRole('button', { name: /^Second selection\b/ }),
       ).toBeTruthy();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'reviewer');
       expect(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeTruthy();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'Workshop');
       expect(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeTruthy();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'Receiver Station');
       expect(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeTruthy();
       expect(
-        screen.queryByRole('button', { name: 'Second selection, Workshop' }),
+        screen.queryByRole('button', { name: /^Second selection\b/ }),
       ).toBeNull();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'missing');
       expect(screen.getByRole('button', { name: 'Clear filter' })).toBeTruthy();
       expect(
         screen.queryByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeNull();
     },
@@ -408,7 +407,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       );
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       );
       await waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
@@ -426,7 +425,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       );
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       );
       await waitFor(() => expect(failures).toHaveBeenCalledOnce());
@@ -444,7 +443,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       });
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       );
       await waitFor(() => expect(failures).toHaveBeenCalledOnce());
@@ -461,58 +460,65 @@ for (const layout of ['desktop', 'mobile'] as const) {
       let view = mount(layout, async () => true);
       const user = userEvent.setup();
       if (layout === 'mobile') {
-        await user.click(
-          screen.getByRole('button', { name: 'Details for First selection' }),
+        fireEvent.contextMenu(
+          screen.getByRole('button', { name: /^First selection\b/ }),
         );
-        await user.click(await screen.findByRole('button', { name: '1 hour' }));
+        await user.click(screen.getByRole('button', { name: 'Details' }));
+        await user.click(
+          await screen.findByRole('button', { name: /^In 1 hour,/ }),
+        );
       } else {
         await user.click(
-          screen.getByRole('button', { name: 'Snooze First selection' }),
+          screen.getByRole('button', { name: 'Actions for First selection' }),
         );
-        await user.click(screen.getByRole('menuitem', { name: '1 hour' }));
+        await user.click(screen.getByRole('menuitem', { name: /^In 1 hour,/ }));
       }
       expect(readSnoozes(NOW, 'principal-a').first).toBe(NOW + 3600000);
       expect(readSnoozes(NOW, 'principal-b')).toEqual({});
       await user.click(screen.getByRole('button', { name: 'Snoozed · 1' }));
       if (layout === 'mobile') {
-        await user.click(
-          screen.getByRole('button', { name: 'Details for First selection' }),
+        fireEvent.contextMenu(
+          screen.getByRole('button', { name: /^First selection\b/ }),
         );
+        await user.click(screen.getByRole('button', { name: 'Details' }));
         await user.click(
-          await screen.findByRole('button', { name: 'Unsnooze' }),
+          await screen.findByRole('button', { name: 'Wake now' }),
         );
-      } else
+      } else {
         await user.click(
-          screen.getByRole('button', { name: 'Unsnooze First selection' }),
+          screen.getByRole('button', { name: 'Actions for First selection' }),
         );
+        await user.click(screen.getByRole('menuitem', { name: 'Wake now' }));
+      }
       expect(readSnoozes(NOW, 'principal-a')).toEqual({});
       if (layout === 'mobile') {
-        await user.click(
-          screen.getByRole('button', { name: 'Details for First selection' }),
+        fireEvent.contextMenu(
+          screen.getByRole('button', { name: /^First selection\b/ }),
         );
+        await user.click(screen.getByRole('button', { name: 'Details' }));
         await user.click(
-          await screen.findByRole('button', { name: 'Dismiss from inbox' }),
+          await screen.findByRole('button', { name: 'Mark done' }),
         );
-      } else
+      } else {
         await user.click(
-          screen.getByRole('button', {
-            name: 'Dismiss First selection from inbox',
-          }),
+          screen.getByRole('button', { name: 'Actions for First selection' }),
         );
+        await user.click(screen.getByRole('menuitem', { name: 'Mark done' }));
+      }
       expect(Object.keys(readInboxDismissals('principal-a'))).toHaveLength(1);
       expect(readInboxDismissals('principal-b')).toEqual({});
       await user.click(screen.getByRole('button', { name: 'Undo dismissal' }));
       expect(readInboxDismissals('principal-a')).toEqual({});
       expect(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeTruthy();
       view.unmount();
       view = mount(layout, async () => true, 'principal-b');
       expect(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeTruthy();
     },
@@ -527,7 +533,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       mount(layout, async () => true, 'principal-a', true);
       expect(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -536,7 +542,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
       );
       expect(
         screen.getByRole('button', {
-          name: 'First selection, Workshop, Station: Receiver Station',
+          name: /^First selection\b/,
         }),
       ).toBeTruthy();
     },
@@ -605,9 +611,9 @@ for (const remote of [false, true]) {
       );
       const mounted = renderWithIsolatedConnections(view(draft));
       fireEvent.click(
-        screen.getByRole('button', { name: 'Snooze Promoted chat' }),
+        screen.getByRole('button', { name: 'Actions for Promoted chat' }),
       );
-      fireEvent.click(screen.getByRole('menuitem', { name: '1 hour' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /^In 1 hour,/ }));
       expect(readSnoozes(NOW, 'principal-a')[draft.id]).toBe(NOW + 3600000);
       const durable = {
         ...draft,

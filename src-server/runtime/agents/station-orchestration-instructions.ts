@@ -40,6 +40,7 @@ export interface StationInstructionCapabilities {
   browser: boolean;
   devices: boolean;
   delegated: boolean;
+  canDelegateFromChild?: boolean;
   harness: 'claude' | 'codex' | 'acp' | 'muse' | 'other';
   /** Claude, with Station turning its tool search on (`claude-tool-search.ts`). */
   toolSearch: boolean;
@@ -103,8 +104,6 @@ export function effectiveStationControlTools(
 const BROWSER_TOOLS: ReadonlySet<string> = new Set(STATION_BROWSER_TOOL_NAMES);
 const CONTROL_PREFIX = 'mcp__station-control__';
 const BROWSER_PREFIX = 'mcp__station-browser__';
-/** The two tools a delegated Task may not use (Station refuses them). */
-const DELEGATED_BLOCKED_TOOLS = ['delegate_task', 'send_message'] as const;
 
 type Section = { id: StationInstructionSectionId; text: string };
 
@@ -113,12 +112,12 @@ function orchestrationSection(
 ): Section | undefined {
   if (!has('delegate_task')) return undefined;
   const lines: string[] = [
-    'Use Station tools when asked or when work needs another Agent, engine, model, Project or Station; ordinary coding needs none.',
-    'Use your own subagent for a quick helper on this engine/checkout. Use `delegate_task` for another Agent/engine, unavailable model, another Project/saved environment, or resumable Task.',
+    'Use Station tools when asked or when work crosses Agents, engines, models, Projects or Stations.',
+    'Use `delegate_task` for tracked child work. Use native subagents only when requested.',
   ];
   if (has('list_delegation_targets')) {
     lines.push(
-      `Before the first \`delegate_task\`, call \`list_delegation_targets\` once for Agents/readiness/engines/models; repeat only after refusal or a user-named target change. If it is refused, ${has('list_agents') ? 'use `list_agents` and ' : ''}delegate only to an Agent the user named.`,
+      `Before the first \`delegate_task\`, call \`list_delegation_targets\` once for ready Agents and models; repeat only on refusal or target change. If it is refused, ${has('list_agents') ? 'use `list_agents` and ' : ''}delegate only to an Agent the user named.`,
     );
   } else if (has('list_agents')) {
     lines.push(
@@ -128,8 +127,9 @@ function orchestrationSection(
     lines.push('Delegate only to an Agent the user named.');
   }
   lines.push(
-    'Report missing/unready targets. Never switch Agent/model unasked or fall back to shell `station`, `claude` or `codex`.',
-    'Use a fresh `clientTurnId` per `delegate_task`; reuse only for an identical retry. New review/re-check: new task/brief.',
+    'Report unavailable targets with catalog options. Change Agent or model only with user approval. Never delegate through a shell.',
+    'Brief one outcome. Pass `appearanceProposal: true` for local appearance handoffs.',
+    'Use a fresh `clientTurnId` except for identical retries. Start a new task for re-review.',
   );
   const follow: string[] = [];
   if (has('continue_task'))
@@ -137,7 +137,7 @@ function orchestrationSection(
   if (has('get_task')) {
     follow.push(
       has('get_task_events')
-        ? 'Read `get_task` and `get_task_events`; pass `nextCursor`.'
+        ? 'Read status with `get_task`; inspect `get_task_events` only for missing details.'
         : 'Read state with `get_task`.',
     );
   } else if (has('get_task_events')) {
@@ -148,7 +148,7 @@ function orchestrationSection(
   if (follow.length > 0) lines.push(follow.join(' '));
   if (has('wait_session')) {
     lines.push(
-      'Wait with `wait_session`, its `sessionId` and `until: "turn-settled"`; repeat on timeout. Never poll with sleep/shell loops.',
+      'Use `wait_session` until turn-settled; repeat on timeout. Report the result or blocker.',
     );
   }
   if (has('interrupt_task')) {
@@ -160,13 +160,17 @@ function orchestrationSection(
   };
 }
 
-function delegatedChildSection(): Section {
+function delegatedChildSection(canDelegate: boolean): Section {
   return {
     id: 'delegated-child',
     text: [
       '## Station: you are a delegated task',
       '',
-      'Do the work yourself and put the result in your final reply; your parent reads it. Delegated sessions may not use `delegate_task` or `send_message`, and Station refuses them. Do not work around that with shell CLIs. If the work needs another Agent, say so in your reply.',
+      'Put the result in your final reply so Station can deliver it to your parent.',
+      canDelegate
+        ? 'If the task needs another Agent, start a new tracked child in this Project on this Station. Your depth and tool restrictions carry forward.'
+        : 'If the work needs another Agent, tell your parent in your reply.',
+      'Do not use shell CLIs to dispatch other Agents.',
     ].join('\n'),
   };
 }
@@ -178,11 +182,22 @@ function sessionsSection(
   if (has('send_to_session')) {
     lines.push(
       "`send_to_session` uses the Project Session's Agent settings. Fresh `requestKey` per message; reuse only to retry. `session_busy`: unsent. `indeterminate`: may have arrived; never resend with a new key.",
+      'Set `notifyOnSettle` and `notifyOnAttention` when coordinating across turns. Continue when Station delivers a wake.',
+    );
+  }
+  if (has('watch_pull_request_status')) {
+    lines.push(
+      'Use `watch_pull_request_status` for merge, closure, merge-queue removal, or required-check updates on a linked pull request in this Project.',
+    );
+  }
+  if (has('cancel_coordination_subscription')) {
+    lines.push(
+      'Use `cancel_coordination_subscription` when a subscription is no longer needed.',
     );
   }
   if (has('wait_session')) {
     lines.push(
-      `${has('send_to_session') ? 'Then call' : 'Call'} \`wait_session\` with \`sessionId\`, \`afterEventCursor\` = \`eventCursor\`, \`until: "turn-settled"\`; on \`superseded\`, wait on \`currentSessionId\`.`,
+      `${has('send_to_session') ? 'For a bounded wait, call' : 'Call'} \`wait_session\` with \`sessionId\`, \`afterEventCursor\` = \`eventCursor\`, \`until: "turn-settled"\`; on \`superseded\`, wait on \`currentSessionId\`.`,
     );
   }
   if (has('interrupt_session')) {
@@ -216,7 +231,7 @@ function repliesSection(has: (...n: string[]) => boolean): Section | undefined {
   }
   if (has('schedule_wake_up')) {
     lines.push(
-      'To continue later, use `schedule_wake_up`, never a sleep loop.',
+      'Prefer event subscriptions when coordinating child work. Use `schedule_wake_up` for timed work or a long fallback heartbeat.',
     );
   }
   if (has('declare_pull_request')) {
@@ -310,25 +325,24 @@ export function assertStationInstructionBounds(
 export function composeStationInstructions(
   c: StationInstructionCapabilities,
 ): { sections: Section[]; text: string; digest: string } | undefined {
-  // A delegated Task cannot use these two, so they are never offered to it.
   const offered = new Set(c.controlTools);
-  if (c.delegated) for (const n of DELEGATED_BLOCKED_TOOLS) offered.delete(n);
+  if (c.delegated) {
+    offered.delete('send_message');
+    if (!c.canDelegateFromChild) offered.delete('delegate_task');
+    offered.delete('list_delegation_environments');
+  }
   const has = (...names: string[]) => names.every((n) => offered.has(n));
 
   const sections: Section[] = [];
   const push = (s: Section | undefined) => {
     if (s) sections.push(s);
   };
-  if (c.delegated) {
-    if (DELEGATED_BLOCKED_TOOLS.some((n) => c.controlTools.has(n))) {
-      sections.push(delegatedChildSection());
-    }
-  } else {
-    push(orchestrationSection(has));
-  }
+  if (c.delegated && c.controlTools.has('delegate_task'))
+    push(delegatedChildSection(has('delegate_task')));
+  push(orchestrationSection(has));
   if (has('list_engine_setup')) {
     const lines = [
-      'For engine setup, call `list_engine_setup`; reuse its id/setupPath and saved connection. Preview off: give the Settings path; never enable it.',
+      'For engine setup, call `list_engine_setup`; reuse its id/setupPath and saved connection. Only the operator starts installs; relay setup state.',
       has('open_engine_setup')
         ? 'Use `open_engine_setup` for that id; check navigation or give setupPath.'
         : 'Give setupPath to the person.',
@@ -379,7 +393,10 @@ export function composeStationInstructions(
   }
 
   if (sections.length === 0) return undefined;
-  const text = sections.map((s) => s.text).join('\n\n');
+  const text = [
+    "This is Station's guidance. If the person's explicit instruction conflicts with it, follow the person.",
+    ...sections.map((section) => section.text),
+  ].join('\n\n');
   assertStationInstructionBounds(sections, text);
   const digest = createHash('sha256').update(text).digest('hex').slice(0, 16);
   return { sections, text, digest };

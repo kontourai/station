@@ -1,3 +1,4 @@
+import type { LinkedPullRequestSnapshot } from './conversation-pull-request-links.js';
 import type {
   PullRequestFeedbackObservationResult,
   PullRequestsByHeadResult,
@@ -88,15 +89,19 @@ export interface PullRequestAvailability {
  * state cannot classify by prose. `no-remote` is the ordinary local repository
  * — nothing is broken and nothing is missing that the operator asked for — and
  * the panel rendered it as a warning-triangle error card, indistinguishable
- * from a forge that refused. Absent means "no cause was reported", never
+ * from a forge that refused. `unsupported-forge` means the repository has a
+ * recognized remote whose PR integration is not implemented. Absent means "no cause was reported", never
  * "some other cause".
  */
-export type PullRequestUnavailableCause = 'no-remote';
+export type PullRequestUnavailableCause = 'no-remote' | 'unsupported-forge';
 
 export type PullRequestClientContext =
   | {
       available: true;
       provider: string;
+      providerLabel?: string;
+      /** Actual operations supplied by this host's registered forge adapter. */
+      automation?: { feedback: boolean; taskBranchDiscovery: boolean };
       host: string;
       repository: { owner: string; name: string };
       /**
@@ -106,6 +111,8 @@ export type PullRequestClientContext =
       branch?: string;
       /** Owner of the local branch's configured push target, when known. */
       pushTargetOwner?: string;
+      /** First page when the client asks for a list with the checkout context. */
+      pullRequests?: PullRequestResult<PullRequest[]> & { nextCursor?: string };
     }
   | {
       available: false;
@@ -158,6 +165,16 @@ export interface PullRequest {
    * status read observes it, and only for an open pull request.
    */
   landing?: PullRequestLanding;
+  snapshot?: Pick<
+    LinkedPullRequestSnapshot,
+    | 'checks'
+    | 'updatedAt'
+    | 'mergedAt'
+    | 'closedAt'
+    | 'additions'
+    | 'deletions'
+    | 'changedFiles'
+  >;
 }
 export type PullRequestLanding = 'auto-merge' | 'merge-queue' | 'not-queued';
 export type PullRequestMergeReadiness =
@@ -183,6 +200,10 @@ export interface PullRequestBranchMergeability {
 export interface PullRequestListQuery {
   state?: string;
   limit?: number;
+}
+export interface PullRequestPage {
+  items: PullRequest[];
+  nextCursor?: string;
 }
 export interface PullRequestOpenInput {
   title: string;
@@ -323,6 +344,10 @@ export interface IPullRequestProvider {
     context: PullRequestRepositoryContext,
     query: PullRequestListQuery,
   ): Promise<PullRequestResult<PullRequest[]>>;
+  listPullRequestPage?(
+    context: PullRequestRepositoryContext,
+    query: PullRequestListQuery & { cursor?: string },
+  ): Promise<PullRequestResult<PullRequestPage>>;
   getPullRequest(
     context: PullRequestRepositoryContext,
     ref: string,

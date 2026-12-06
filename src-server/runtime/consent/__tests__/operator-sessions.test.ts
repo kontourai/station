@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { parsePairingScope } from '@kontourai/station-contracts/environment-security';
+import {
+  DEFAULT_GRANT_PAIRING_SCOPE,
+  parsePairingScope,
+} from '@kontourai/station-contracts/environment-security';
 import * as fileLocks from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -14,6 +17,7 @@ import { fetchPairedDevices } from '../../../../packages/sdk/src/query-domains/d
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenticator.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import * as outsideGuard from '../../../security/outside-agent-release-guard.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundRuntimeLocalOperator,
@@ -56,6 +60,8 @@ async function build(
     origin?: string | null;
     hosted?: boolean;
     accountBound?: boolean;
+    firstScope?: string;
+    resolveOrigin?: () => string | null;
   } = {},
 ) {
   const home = makeTemp('station-operator-session-');
@@ -122,7 +128,7 @@ async function build(
   }
   const first = pair(
     'Operator browser',
-    'orchestration:read',
+    options.firstScope ?? 'orchestration:read',
     'device',
     options.accountBound,
   );
@@ -132,7 +138,9 @@ async function build(
   const origin = options.origin === undefined ? ORIGIN : options.origin;
   const sessionService = new OperatorSessionService({
     registry,
-    origin,
+    get origin() {
+      return options.resolveOrigin ? options.resolveOrigin() : origin;
+    },
     now: () => clock.now,
     identifyDevice: (credential) => security.identifyDevice(credential),
     epoch: () =>
@@ -441,12 +449,16 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
       false,
       true,
     );
-    for (const [cookie, status] of [
-      [`__Host-station-device=${h.operator.credential}`, 404],
-      [`__Host-station-device=${desktop.credential}`, 401],
-      [`__Host-station-device=${h.first.credential}`, 403],
-      [signed.cookie, 404],
-      ['', 401],
+    for (const [cookie, status, code] of [
+      [`__Host-station-device=${h.operator.credential}`, 404, undefined],
+      [
+        `__Host-station-device=${desktop.credential}`,
+        403,
+        'operator_session_required',
+      ],
+      [`__Host-station-device=${h.first.credential}`, 403, undefined],
+      [signed.cookie, 404, undefined],
+      ['', 401, undefined],
     ] as const) {
       const unknown = await h.read(
         cookie,
@@ -457,6 +469,8 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
         `/api/pairing/device-access-transactions/${id}`,
       );
       expect(unknown.status).toBe(status);
+      if (code)
+        expect(await unknown.clone().json()).toMatchObject({ error: { code } });
       expect(guarded.status).toBe(unknown.status);
       expect(Buffer.from(await guarded.arrayBuffer())).toEqual(
         Buffer.from(await unknown.arrayBuffer()),
@@ -528,6 +542,50 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
     expect(own.status).toBe(200);
     expect(await own.json()).toMatchObject({
       passkeys: [{ id: signed.passkey.id }],
+    });
+  });
+
+  test('outside review leaves prefer a current browser operator session over ordinary Device scope', async () => {
+    const clients = '/api/outside-agent/clients';
+    const revoke = '/api/outside-agent/grants/isolated-grant/revoke';
+    const guard = outsideGuard.outsideAgentReleaseGuard;
+    vi.spyOn(outsideGuard, 'outsideAgentReleaseGuard').mockImplementation(
+      async (c, next) => {
+        if (
+          (c.req.method === 'GET' && c.req.path === clients) ||
+          (c.req.method === 'POST' && c.req.path === revoke)
+        ) {
+          await next();
+          return;
+        }
+        return guard(c, next);
+      },
+    );
+    const h = await build({ firstScope: DEFAULT_GRANT_PAIRING_SCOPE });
+    const authority = (request: Request) => ({
+      authority: getRuntimeAuthenticatedRequestPrincipal(request)?.authority,
+    });
+    h.api.get(clients, (c) => c.json(authority(c.req.raw)));
+    h.api.post(revoke, (c) => c.json(authority(c.req.raw)));
+    const session = await h.signIn();
+    const deviceCookie = session.cookie.split(';')[0];
+    expect(await (await h.read(deviceCookie, clients)).json()).toEqual({
+      authority: 'device-credential',
+    });
+    expect(await (await h.read(session.cookie, clients)).json()).toEqual({
+      authority: 'operator-session',
+    });
+    expect(
+      await (
+        await h.api.request(revoke, {
+          method: 'POST',
+          headers: { cookie: session.cookie, origin: APP },
+        })
+      ).json(),
+    ).toEqual({ authority: 'operator-session' });
+    h.clock.now += OPERATOR_SESSION_IDLE_MS;
+    expect(await (await h.read(session.cookie, clients)).json()).toEqual({
+      authority: 'device-credential',
     });
   });
 
@@ -778,6 +836,20 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
     expect(() => h.sessionService.renderNonce(h.first.credential)).toThrow(
       'rate_limited',
     );
+  });
+
+  test('a sign-in nonce cannot move to a newly published approval origin', async () => {
+    let origin: string | null = ORIGIN;
+    const h = await build({ resolveOrigin: () => origin });
+    await h.enroll();
+    const nonce = h.sessionService.renderNonce(h.first.credential);
+    origin = 'https://new.example.test';
+    expect(h.sessionService.signInUrl).toBe(`${origin}/operator/sign-in`);
+    await expect(
+      h.sessionService.options(nonce, h.first.credential),
+    ).rejects.toMatchObject({ code: 'challenge_invalid' });
+    origin = null;
+    expect(h.sessionService.signInUrl).toBeNull();
   });
 
   test('consent-origin sign-out consumes its nonce, clears the cookie, and ends reads', async () => {
@@ -1594,6 +1666,42 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     ).toBe('confirmed');
   });
 
+  test('an operator session can deny a pending request without a passkey, and the denied request is gone', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const offer = h.pairing.createOffer({
+      endpoint: APP,
+      scope: 'orchestration:read',
+    });
+    const pending = h.pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'New browser',
+      source: 'pairing-code',
+      requesterPosition: 'unproven',
+    });
+    const response = await h.api.request(
+      `/api/pairing/requests/${pending.requestId}`,
+      {
+        method: 'DELETE',
+        headers: { cookie: signed.cookie, origin: APP },
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      requestId: pending.requestId,
+      status: 'denied',
+    });
+    expect(
+      h.pairing
+        .listRequests()
+        .some(
+          (item) =>
+            item.requestId === pending.requestId && item.status === 'pending',
+        ),
+    ).toBe(false);
+  });
+
   test('a passkey review cannot approve a request denied after review began', async () => {
     const h = await build();
     const signed = await h.signIn();
@@ -1666,8 +1774,10 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
         headers,
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      expect(result.status).toBe(401);
-      expect(await result.json()).toEqual({ error: 'authentication_required' });
+      expect(result.status).toBe(403);
+      expect(await result.json()).toMatchObject({
+        error: { code: 'operator_credential_required' },
+      });
     }
   });
 
@@ -2007,6 +2117,65 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       ).toBeUndefined();
     },
   );
+
+  test('renaming a device from an operator session waits for the passkey: 202 changes nothing, the assertion commits the name once and replay refuses', async () => {
+    const h = await build(),
+      signed = await h.signIn();
+    const namePath = `/api/pairing/devices/${h.second.device.id}/name`;
+    const nameOf = () =>
+      h.pairing.listDevices().find((d) => d.id === h.second.device.id)?.name;
+    const original = nameOf();
+    expect(original).not.toBe('Work laptop');
+
+    // The operator session alone cannot rename: the Station asks for a
+    // passkey and the name stays as it was.
+    const transaction = await requestChange(h, signed, 'POST', namePath, {
+      name: 'Work laptop',
+    });
+    expect(nameOf()).toBe(original);
+    expect(transaction.reviewUrl).toContain(ORIGIN);
+
+    // Approving it commits exactly the requested name.
+    const review = await reviewChange(h, signed, transaction.id);
+    expect((await commitChange(h, signed, transaction.id, review)).status).toBe(
+      200,
+    );
+    expect(nameOf()).toBe('Work laptop');
+    const status = await readJson<{ status: string }>(
+      await h.read(
+        signed.cookie,
+        `/api/pairing/device-access-transactions/${transaction.id}`,
+      ),
+    );
+    expect(status.status).toBe('approved');
+
+    // One assertion, one change: replaying the same approval is refused and a
+    // second rename needs its own passkey check.
+    expect((await commitChange(h, signed, transaction.id, review)).status).toBe(
+      409,
+    );
+    const next = await requestChange(h, signed, 'POST', namePath, {
+      name: 'Another name',
+    });
+    expect(nameOf()).toBe('Work laptop');
+    expect(next.id).not.toBe(transaction.id);
+  });
+
+  test('a rename approved after the device was removed applies nothing', async () => {
+    const h = await build(),
+      signed = await h.signIn();
+    const namePath = `/api/pairing/devices/${h.second.device.id}/name`;
+    const transaction = await requestChange(h, signed, 'POST', namePath, {
+      name: 'Work laptop',
+    });
+    const review = await reviewChange(h, signed, transaction.id);
+    h.pairing.revokeDevice(h.second.device.id, 'operator-credential');
+    const result = await commitChange(h, signed, transaction.id, review);
+    expect(result.status).not.toBe(200);
+    expect(
+      h.pairing.listDevices().find((d) => d.id === h.second.device.id)?.name,
+    ).not.toBe('Work laptop');
+  });
 
   test('one assertion commits one device change, response effect matches the direct body and replay refuses', async () => {
     const h = await build(),
@@ -2704,23 +2873,43 @@ describe('S4 authority matrix for the independent host and Device paths', () => 
         environment,
       );
       expect(list.status).toBe(authority === 'internal' ? 401 : 200);
-      for (const [method, path] of [
-        ['GET', '/api/pairing/device-access-transactions/unknown'],
-        ['PUT', '/api/pairing/people/human:test:casey/group'],
-        ['POST', '/api/pairing/people/human:test:casey/tokens'],
-        ['DELETE', '/api/pairing/people/human:test:casey/tokens/unknown'],
-        ['DELETE', '/api/pairing/operator-passkeys/unknown'],
-      ]) {
+      for (const [method, path, localGrantRefusal] of [
+        [
+          'GET',
+          '/api/pairing/device-access-transactions/unknown',
+          'operator_session_required',
+        ],
+        [
+          'PUT',
+          '/api/pairing/people/human:test:casey/group',
+          'operator_credential_required',
+        ],
+        [
+          'POST',
+          '/api/pairing/people/human:test:casey/tokens',
+          'operator_credential_required',
+        ],
+        [
+          'DELETE',
+          '/api/pairing/people/human:test:casey/tokens/unknown',
+          'operator_credential_required',
+        ],
+        ['DELETE', '/api/pairing/operator-passkeys/unknown', undefined],
+      ] as const) {
         const response = await h.api.request(
           path,
           { method, headers },
           environment,
         );
-        expect(response.status).toBe(authority === 'ui-bootstrap' ? 403 : 401);
-        expect(await response.json()).toEqual(
+        const code =
           authority === 'ui-bootstrap'
-            ? { error: { code: 'insufficient_scope' } }
-            : { error: 'authentication_required' },
+            ? 'insufficient_scope'
+            : authority === 'local-grant'
+              ? localGrantRefusal
+              : undefined;
+        expect(response.status, path).toBe(code ? 403 : 401);
+        expect(await response.json(), path).toMatchObject(
+          code ? { error: { code } } : { error: 'authentication_required' },
         );
       }
       const scope = await h.api.request(

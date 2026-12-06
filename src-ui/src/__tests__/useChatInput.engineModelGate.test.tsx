@@ -175,6 +175,25 @@ describe('useChatInput engine capability model gate', () => {
     vi.clearAllMocks();
   });
 
+  test('stages the ACP mode without changing the confirmed session mode', () => {
+    mockAgent = opencodeAgent;
+    activeChatsStore.initChat(SESSION_ID, {
+      agentSlug: 'opencode',
+      agentName: 'OpenCode',
+      title: 'Mode',
+    });
+    activeChatsStore.updateChat(SESSION_ID, { currentModeId: 'build' });
+    const { result } = renderChatInput({
+      runtimeConnection: opencodeConnection,
+    });
+
+    act(() => result.current.handleAcpSessionModeChange('plan'));
+    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
+      currentModeId: 'build',
+      requestedProviderOptions: { mode: 'plan' },
+    });
+  });
+
   test('changes and clears a speed tier without retaining the legacy Fast override', () => {
     mockAgent = null;
     activeChatsStore.initChat(SESSION_ID, {
@@ -210,7 +229,7 @@ describe('useChatInput engine capability model gate', () => {
     ).toEqual({ serviceTier: null });
   });
 
-  test('a Station-mode chat backed by a user-named model connection can select models', () => {
+  test('a Station-mode chat backed by a user-named provider can select models', () => {
     mockAgent = null;
     activeChatsStore.initChat(SESSION_ID, {
       agentSlug: 'station',

@@ -1,5 +1,8 @@
 /** @vitest-environment jsdom */
 
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -21,8 +24,12 @@ import {
   vi,
 } from 'vitest';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
-import { resetStartChoicesForTests } from '../hooks/useStartSelection';
+import {
+  resetStartChoicesForTests,
+  seedHomeStartProjectForTests,
+} from '../hooks/useStartSelection';
 import { writeSnooze } from '../utils/activity-snooze-store';
 import { TERMINAL_LINGER_MS } from '../views/home/home-lane-model';
 import * as homeLanes from '../views/home/useHomeWorkLanes';
@@ -36,6 +43,16 @@ import { peerRecordSummary } from './fixtures/peer-delegation-record';
 const platformRef = vi.hoisted(() => ({ mobile: false }));
 beforeEach(() => {
   platformRef.mobile = false;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 vi.mock('../platform/PlatformProfileContext', async (importOriginal) => {
   const actual =
@@ -106,6 +123,7 @@ const fixtures = vi.hoisted(() => ({
   >,
   projectsLoading: false,
   sessions: [] as any[],
+  conversationInventory: Array.of<ConversationListItem>(),
   tasks: [] as any[],
   chats: {} as Record<string, any>,
   agents: [{ slug: 'codex-agent', name: 'Codex', model: 'gpt-5.3-codex' }],
@@ -143,6 +161,8 @@ const fixtures = vi.hoisted(() => ({
   })),
   tasksRefetch: vi.fn(),
   inventoryRefetch: vi.fn(),
+  remoteSessionsError: null as Error | null,
+  remoteSessionsRefetch: vi.fn(),
   remoteSessionsResult: undefined as
     | {
         environments: any[];
@@ -201,7 +221,6 @@ vi.mock('../contexts/open-chats-store', async () => {
       ),
     openChatsStore: {
       focus: vi.fn(),
-      openCollection: vi.fn(),
       registerNavigation: ({ focus }: any) => {
         openChatsStore.focus = focus;
         return vi.fn();
@@ -211,6 +230,10 @@ vi.mock('../contexts/open-chats-store', async () => {
 });
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // The first-run start asks whether Station can record a default for new chats.
+  useNewChatDefaultCapability: () => ({ data: false }),
+  useGitStatusQuery: () => ({ data: undefined, isLoading: false }),
+  useSessionInventoryQuery: () => ({ data: undefined, isLoading: false }),
   // #4695: a live Session row reads its agent-reported plan; none here.
   useOrchestrationSessionActivityQuery: () => ({ data: undefined }),
   // #4519: the connected Station has no managed policy.
@@ -248,7 +271,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     },
   }),
   useConversationInventoryQuery: () => ({
-    data: [],
+    data: fixtures.conversationInventory,
     isError: false,
     isLoading: false,
     refetch: fixtures.inventoryRefetch,
@@ -291,7 +314,12 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   // archive#1097: pending by default (`data: undefined`) — proves the local
   // list above never waits on this.
-  useRemoteSessionsQuery: () => ({ data: fixtures.remoteSessionsResult }),
+  useRemoteSessionsQuery: () => ({
+    data: fixtures.remoteSessionsResult,
+    error: fixtures.remoteSessionsError,
+    isError: fixtures.remoteSessionsError !== null,
+    refetch: fixtures.remoteSessionsRefetch,
+  }),
   // Home mounts StarterWorkCard whenever first run is `completed`, which every
   // test here is. The card's own states belong to
   // `components/home/__tests__/StarterWorkCard.test.tsx`; here it is settled on
@@ -334,11 +362,16 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock('@kontourai/station-sdk/client', () => ({
+vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
+  StationHttpError: (
+    await importOriginal<typeof import('@kontourai/station-sdk/client')>()
+  ).StationHttpError,
   // U1: the layouts read Home makes before routing a row to its Coding layout.
   listProjectLayouts: (_apiBase: string, slug: string) => {
-    fixtures.listProjectLayouts(slug);
-    return Promise.resolve(fixtures.layoutsBySlug[slug] ?? []);
+    return (
+      fixtures.listProjectLayouts(slug) ??
+      Promise.resolve(fixtures.layoutsBySlug[slug] ?? [])
+    );
   },
 }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -347,7 +380,6 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => fixtures.agents,
   useAgentsLoaded: () => fixtures.agentsLoaded,
-  useAgentsSettled: () => true,
 }));
 vi.mock('../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({
@@ -359,12 +391,10 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     setDeviceSetting: fixtures.setDeviceSetting,
   }),
 }));
-// Home mounts the first-run chapter (UX audit RT-02). These fixtures put the
-// home in the state every test in this file assumes — one that has already
-// been set up — so the chapter renders nothing and Home is what is asserted.
-// `FirstRunHomeChapter.test.tsx` owns the chapter's own behaviour.
+// A home whose first run was never answered, as a fresh home reads: nothing
+// about it may put a dialog, a card or a tour on Home.
 vi.mock('../contexts/ConfigContext', () => ({
-  useConfig: () => ({ firstRun: { status: 'completed' } }),
+  useConfig: () => ({ firstRun: { status: 'pending' } }),
   useConfigSettled: () => true,
   useConfigActions: () => ({
     updateConfig: vi.fn(),
@@ -375,16 +405,32 @@ vi.mock('../contexts/ConfigContext', () => ({
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] }, isLoading: false }),
 }));
-vi.mock('../contexts/onboarding-setup-store', () => ({
-  useOnboardingSetupState: () => ({
-    isBlockingFullScreen: false,
-    launcherWouldShow: false,
+// What Station found is read through the SDK's engine queries, which
+// `FoundEngines.test.tsx` owns. Home's own part is wiring: the lede it hands
+// the composer and the two links it routes.
+vi.mock('../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({
+    rows: [],
+    lede: 'Station found two coding engines on Test Host, both signed in. You can start right away.',
   }),
-  firstRunChapterPresence: { set: () => {} },
+  FoundEngines: ({
+    onAddProject,
+    onConnectElse,
+  }: {
+    onAddProject: () => void;
+    onConnectElse: () => void;
+  }) => (
+    <nav aria-label="Next steps">
+      <button type="button" onClick={onAddProject}>
+        Add a project
+      </button>
+      <button type="button" onClick={onConnectElse}>
+        Connect something else
+      </button>
+    </nav>
+  ),
 }));
-// The chapter asks the disclosure whether the run has anything to disclose,
-// and that reaches a real API base. Answered here rather than stood up: this
-// home is `completed`, so the chapter renders nothing either way.
+// The disclosure reaches a real API base. Answered here rather than stood up.
 vi.mock('../components/UsageTelemetryDisclosure', () => ({
   useUsageTelemetryDisclosureState: () => ({
     data: undefined,
@@ -393,7 +439,7 @@ vi.mock('../components/UsageTelemetryDisclosure', () => ({
     outstanding: false,
   }),
   UsageTelemetryDisclosureStep: () => null,
-  dismissUsageTelemetryDisclosure: vi.fn(),
+  UsageTelemetryDisclosure: () => null,
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ selectedProject: null }),
@@ -489,6 +535,73 @@ function continueRow(): HTMLElement {
 }
 
 describe('HomeView', () => {
+  test.each(['ready', 'closed'] as const)(
+    'shows an idle delegation with %s transport under Just finished until its result is read',
+    (transportStatus) => {
+      const endedAt = '2026-11-18T20:00:00Z';
+      vi.useFakeTimers({ now: new Date('2026-11-18T20:01:00Z') });
+      const conversationId = 'task:directory-delegation';
+      const title = 'Directory delegation proof';
+      fixtures.sessions = [
+        {
+          threadId: conversationId,
+          conversationId,
+          provider: 'codex',
+          assignedAgentSlug: 'codex-agent',
+          displayTitle: title,
+          status: transportStatus,
+          lifecycleState: 'idle',
+          hasActiveTurn: false,
+          createdAt: '2026-11-18T19:59:00Z',
+          updatedAt: endedAt,
+          lifecycleChangedAt: endedAt,
+          delegation: { taskId: conversationId },
+          isLoaded: true,
+          isPersisted: true,
+          answerability: { answerable: true },
+          eventCount: 4,
+        },
+      ];
+      const inventory: ConversationListItem = {
+        id: conversationId,
+        title,
+        source: 'runtime',
+        agentSlug: agentId('codex-agent'),
+        createdAt: '2026-11-18T19:59:00Z',
+        updatedAt: endedAt,
+        lifecycleState: 'idle',
+        lifecycleChangedAt: endedAt,
+        messageCount: 2,
+        mutable: false,
+        answerability: { answerable: true },
+        readState: { version: 19, seenVersion: 0, unread: true },
+      };
+      fixtures.conversationInventory = [inventory];
+      const props = { continuation: null, onNavigate: vi.fn() };
+      const first = renderHomeView(props);
+      expect(queryContinue()).toBeNull();
+      expect(
+        within(
+          screen.getByRole('region', { name: /^Just finished/ }),
+        ).getByText(title),
+      ).toBeTruthy();
+
+      first.unmount();
+      fixtures.conversationInventory = [
+        {
+          ...inventory,
+          acknowledgedAt: endedAt,
+          readState: { version: 19, seenVersion: 19, unread: false },
+        },
+      ];
+      renderHomeView(props);
+      expect(within(continueRow()).getByText(title)).toBeTruthy();
+      expect(
+        screen.queryByRole('region', { name: /^Just finished/ }),
+      ).toBeNull();
+    },
+  );
+
   test('real Home render errors keep Retry and Close without an initial recovery signal', async () => {
     const signal = vi.fn();
     const unsubscribe = subscribeRequiredSlotFailures(signal);
@@ -557,6 +670,7 @@ describe('HomeView', () => {
     fixtures.selectedContextResolved = true;
     fixtures.selectionInputs = [];
     fixtures.sessions = [];
+    fixtures.conversationInventory = [];
     fixtures.tasks = [];
     fixtures.chats = {};
     fixtures.continueDecoy = false;
@@ -789,7 +903,38 @@ describe('HomeView', () => {
    * is still focused first (the same shared action as every other row), and
    * a project with no Coding layout, or no project, stays in the dock.
    */
-  test('opening a row whose project has a Coding layout routes to that layout after focusing the chat', async () => {
+  test.each([
+    'current selection',
+    'cold focus',
+    'unrelated presentation update',
+    'another route',
+    'away and back',
+    'cleared chat selection',
+    'later pointer input',
+    'later keyboard input',
+    'another Home action',
+    'unmounted Home',
+    'retired authority',
+    'absent authority',
+  ] as const)('a delayed Home Coding layout honors %s', async (selection) => {
+    navigationStore.navigate('/', { chat: 'previous-thread', dock: null });
+    const previousAuthority = authorityRef.current;
+    let authorityCurrent = true;
+    authorityRef.current = {
+      apiBase: 'http://station.test',
+      authorityKey: 'home-continuation-authority',
+      isCurrent: () => authorityCurrent,
+    };
+    if (selection === 'absent authority') authorityRef.current = undefined;
+    let resolveLayouts!: (
+      layouts: Array<{ slug: string; type: string }>,
+    ) => void;
+    const layouts = new Promise<Array<{ slug: string; type: string }>>(
+      (resolve) => {
+        resolveLayouts = resolve;
+      },
+    );
+    fixtures.listProjectLayouts.mockReturnValueOnce(layouts);
     fixtures.continueDecoy = true;
     fixtures.layoutsBySlug = {
       station: [
@@ -818,17 +963,21 @@ describe('HomeView', () => {
       },
     ];
     const focus = vi.fn();
+    if (selection !== 'cold focus') {
+      focus.mockImplementationOnce(() => {
+        navigationStore.updateParams({ chat: 'coding-thread', dock: 'open' });
+      });
+    }
     const unregister = openChatsStore.registerNavigation({
       focus,
-      openCollection: vi.fn(),
     });
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    const home = renderHomeView({ continuation: null, onNavigate });
     // The row itself, by keyboard: Enter on the focused row is a click.
     const row = within(
       screen.getByRole('region', { name: 'Recent work' }),
     ).getByRole('button', {
-      name: 'Lives in Coding, station',
+      name: /^Lives in Coding\b/,
     });
     row.focus();
     fireEvent.click(row);
@@ -837,15 +986,56 @@ describe('HomeView', () => {
       conversationId: 'coding-thread',
       agentSlug: 'codex-agent',
     });
-    await waitFor(() =>
-      expect(onNavigate).toHaveBeenCalledWith({
-        type: 'layout',
-        projectSlug: 'station',
-        layoutSlug: 'coding',
-      }),
-    );
     expect(fixtures.listProjectLayouts).toHaveBeenCalledWith('station');
-    unregister();
+    expect(onNavigate).not.toHaveBeenCalled();
+    try {
+      await act(async () => {
+        if (selection === 'another route' || selection === 'away and back') {
+          navigationStore.navigate('/settings');
+          if (selection === 'away and back') navigationStore.navigate('/');
+        } else if (selection === 'cleared chat selection') {
+          navigationStore.updateParams({ chat: null });
+        } else if (selection === 'cold focus') {
+          navigationStore.updateParams({ chat: 'coding-thread' });
+          navigationStore.updateParams({ dock: 'open' });
+        } else if (selection === 'unrelated presentation update') {
+          navigationStore.updateParams({ fontSize: '16' });
+        } else if (selection === 'later pointer input') {
+          fireEvent.pointerDown(row);
+        } else if (selection === 'later keyboard input') {
+          fireEvent.keyDown(row, { key: 'Tab' });
+        } else if (selection === 'another Home action') {
+          fireEvent.click(continueRow());
+          expect(focus).toHaveBeenLastCalledWith({
+            sessionId: 'continue-decoy',
+          });
+        } else if (selection === 'unmounted Home') {
+          home.unmount();
+        } else if (selection === 'retired authority') {
+          authorityCurrent = false;
+        }
+        resolveLayouts(fixtures.layoutsBySlug.station);
+        await layouts;
+      });
+      if (
+        selection === 'current selection' ||
+        selection === 'cold focus' ||
+        selection === 'unrelated presentation update'
+      ) {
+        expect(onNavigate).toHaveBeenCalledExactlyOnceWith({
+          type: 'layout',
+          projectSlug: 'station',
+          layoutSlug: 'coding',
+        });
+      } else {
+        expect(onNavigate).not.toHaveBeenCalled();
+      }
+    } finally {
+      unregister();
+      home.unmount();
+      authorityRef.current = previousAuthority;
+      navigationStore.navigate('/', { chat: null, dock: null, fontSize: null });
+    }
   });
 
   test('a row whose project has no Coding layout stays in the dock', async () => {
@@ -873,14 +1063,13 @@ describe('HomeView', () => {
     const focus = vi.fn();
     const unregister = openChatsStore.registerNavigation({
       focus,
-      openCollection: vi.fn(),
     });
     const onNavigate = vi.fn();
     renderHomeView({ continuation: null, onNavigate });
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Recent work' })).getByRole(
         'button',
-        { name: 'Stays in the dock, station' },
+        { name: /^Stays in the dock\b/ },
       ),
     );
     expect(focus).toHaveBeenCalledTimes(1);
@@ -927,13 +1116,11 @@ describe('HomeView', () => {
     const focus = vi.fn();
     const unregister = openChatsStore.registerNavigation({
       focus,
-      openCollection: vi.fn(),
     });
     renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const continueButton = continueRow();
     expect(continueButton.textContent).toContain('Task-first home');
-    // The work row's own metadata: the agent and the project.
-    expect(continueButton.textContent).toContain('Codex · Station');
+    expect(continueButton.textContent).toMatch(/Station\s+Codex/);
     fireEvent.click(continueButton);
     expect(focus).toHaveBeenCalledTimes(1);
     expect(focus).toHaveBeenCalledWith({ sessionId: 'newest' });
@@ -943,7 +1130,7 @@ describe('HomeView', () => {
   // #3312: with work on the page the start composer is the compact one, and
   // its Agent chip names the Agent and Model Start will run on: the default
   // selection (`useNewChatSelectionModel`) for the context the start path
-  // opens in (`useNewChatStartContext`), so changing that selection changes
+  // opens in (Home's own project pick), so changing that selection changes
   // the chip.
   const workSession = () => ({
     threadId: 'work-thread',
@@ -1015,17 +1202,30 @@ describe('HomeView', () => {
     });
   });
 
-  // #3312 review HIGH: Start runs in the dock's remembered project once the
-  // user has opened one, so Home resolves its identity in that context, not
-  // the route's (on `/` there is none). `revalidateSelection` matches the
-  // input `NewChatModal` passes for a `startWithDefault` request.
+  // #3312 review HIGH: Home resolves its identity in the context Start opens
+  // in. That is the project picked in Home's own chip, never the dock's
+  // remembered binding, which opening any project rebinds silently.
+  // `revalidateSelection` matches the input `NewChatModal` passes for a
+  // `startWithDefault` request.
   test.each([
-    ['a dock bound to a project with a directory', 'station', 'station'],
-    ['a dock bound to nothing', null, '__global__'],
-    ['a dock bound to a project that is gone', 'deleted', '__global__'],
+    ['a project picked on Home', 'station', null, 'station'],
+    ['nothing picked on Home', undefined, null, '__global__'],
+    [
+      'nothing picked on Home, the dock remembers a project',
+      undefined,
+      'station',
+      '__global__',
+    ],
+    ['a pick that is gone', 'deleted', null, '__global__'],
+    [
+      'a pick that differs from what the dock remembers',
+      '__global__',
+      'station',
+      '__global__',
+    ],
   ])(
     'Home resolves its start identity in the context Start opens in: %s',
-    (_name, binding, expected) => {
+    (_name, picked, binding, expected) => {
       fixtures.projects = [
         {
           id: 'p1',
@@ -1035,6 +1235,7 @@ describe('HomeView', () => {
         } as any,
       ];
       fixtures.chatDockProjectSlug = binding;
+      seedHomeStartProjectForTests(picked);
       renderHomeView({ continuation: null, onNavigate: vi.fn() });
       expect(fixtures.selectionInputs.length).toBeGreaterThan(0);
       for (const input of fixtures.selectionInputs) {
@@ -1315,7 +1516,6 @@ describe('HomeView', () => {
     const focus = vi.fn();
     const unregister = openChatsStore.registerNavigation({
       focus,
-      openCollection: vi.fn(),
     });
     renderHomeView({ continuation: null, onNavigate });
 
@@ -1375,7 +1575,6 @@ describe('HomeView', () => {
     const focus = vi.fn();
     const unregister = openChatsStore.registerNavigation({
       focus,
-      openCollection: vi.fn(),
     });
     renderHomeView({ continuation: null, onNavigate });
 
@@ -1421,53 +1620,59 @@ describe('HomeView', () => {
     ).toBeNull();
   });
 
-  test.each([false, true])(
-    'guides a confirmed empty Station to its first chat and keeps all Project starts available (mobile: %s)',
-    (mobile) => {
-      platformRef.mobile = mobile;
-      fixtures.projects = [];
-      const onNavigate = vi.fn();
-      renderHomeView({ continuation: null, onNavigate });
-      expect(
-        screen.getByRole('heading', { name: 'Start your first conversation' }),
-      ).toBeTruthy();
-      expect(screen.queryByText('Nothing here yet')).toBeNull();
-      expect(
-        screen.getAllByRole('textbox', { name: 'What would you like done?' }),
-      ).toHaveLength(1);
-      const agentsCard = screen.getByRole('button', {
-        name: /View available agents/,
-      });
-      // #4405 (A46): the card opens the Agents page, so its copy must not
-      // send the person to "the composer above" instead.
-      expect(agentsCard.textContent).not.toContain('composer above');
-      expect(agentsCard.textContent).toContain('See the agents ready');
-      fireEvent.click(agentsCard);
-      expect(onNavigate).toHaveBeenLastCalledWith({ type: 'agents' });
-      const project = screen.getByRole('button', { name: /New Project/ });
-      expect(project.textContent).toContain(
-        mobile
-          ? 'Repository, documents, tools or blank'
-          : 'Repository, folder, documents or tools',
-      );
-      if (mobile) expect(project.textContent).not.toContain('folder');
-      fireEvent.click(project);
-      expect(onNavigate).toHaveBeenLastCalledWith({ type: 'project-new' });
-      expect(
-        screen.getByText(/ordinary chats can start without a Project/),
-      ).toBeTruthy();
-    },
-  );
-
-  test('routes a confirmed empty Station without agents to engine setup', () => {
+  test('a confirmed empty Station leads with its first conversation, what Station found, and two plain links', () => {
     fixtures.projects = [];
-    fixtures.agents = [];
     const onNavigate = vi.fn();
     renderHomeView({ continuation: null, onNavigate });
+    expect(
+      screen.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole('textbox', { name: 'What would you like done?' }),
+    ).toHaveLength(1);
+    // The lede names the computer, in the composer, under the heading.
+    expect(
+      screen
+        .getByRole('form', { name: 'Start work' })
+        .textContent?.includes('Station found two coding engines on Test Host'),
+    ).toBe(true);
+    // The numbered setup cards are gone; so is the wizard's re-entry card.
+    expect(screen.queryByText(/Choose your AI/)).toBeNull();
+    expect(screen.queryByText(/Add a Project, if you need one/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /New Project/ })).toBeNull();
+    expect(screen.queryByText('Finish setup')).toBeNull();
+    // The machine is named in the lede and the header: no "Runs on" row when
+    // nothing else can be chosen, and the project picker sits in the composer bar.
+    expect(screen.queryByText(/^Runs on /)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /this chat.s folder/ }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole('form', { name: 'Start work' })
+        .querySelector('.start-composer__tools .start-composer__project'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a project' }));
+    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'project-new' });
     fireEvent.click(
-      screen.getByRole('button', { name: /Set up an agent engine/ }),
+      screen.getByRole('button', { name: 'Connect something else' }),
     );
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-engines' });
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      type: 'connections-engines',
+    });
+  });
+
+  test('a Home with work keeps its "Runs on" row', () => {
+    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    expect(screen.getByText(/^Runs on /)).toBeTruthy();
+  });
+
+  test('a fresh home never opens a dialog or leaves Home on its own', () => {
+    fixtures.projects = [];
+    const onNavigate = vi.fn();
+    renderHomeView({ continuation: null, onNavigate });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   test('uses the canonical actionable empty state for first work', () => {
@@ -1707,15 +1912,16 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
         name: `Details for ${ITEM_TITLE}`,
       }),
     ).toBeNull();
-    // The one row action is the snooze choice, in the hover slot.
-    const snooze = within(recent).getByRole('button', {
-      name: `Snooze ${ITEM_TITLE}`,
+    // The one row action is its ⋯ menu, which holds the snooze list, in the
+    // hover slot.
+    const actions = within(recent).getByRole('button', {
+      name: `Actions for ${ITEM_TITLE}`,
     });
-    expect(snooze.getAttribute('aria-haspopup')).toBe('menu');
-    expect(snooze.closest('.inbox-row__actions')).not.toBeNull();
+    expect(actions.getAttribute('aria-haspopup')).toBe('menu');
+    expect(actions.closest('.inbox-row__actions')).not.toBeNull();
   });
 
-  test('a coarse pointer keeps the 44px touch chrome with Details and one action', () => {
+  test('a coarse pointer opens Details and snooze choices from the row', async () => {
     fixtures.continueDecoy = true;
     const media = window.matchMedia as unknown as ReturnType<typeof vi.fn>;
     media.mockImplementation((query: string) => ({
@@ -1733,19 +1939,17 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       const recent = screen.getByRole('region', { name: 'Recent work' });
       const [row] = within(recent).getAllByTestId('inbox-row');
       expect(row.className).toContain('inbox-row--touch');
+      const open = within(row).getByRole('button', {
+        name: new RegExp('^' + ITEM_TITLE),
+      });
+      expect(within(row).getAllByRole('button')).toHaveLength(1);
+      fireEvent.contextMenu(open);
+      const details = await screen.findByRole('dialog', {
+        name: `Details for ${ITEM_TITLE}`,
+      });
       expect(
-        within(recent).getByRole('button', {
-          name: `Details for ${ITEM_TITLE}`,
-        }),
+        within(details).getByRole('button', { name: /^In 1 hour,/ }),
       ).toBeTruthy();
-      expect(
-        within(recent).getByRole('button', { name: `Snooze ${ITEM_TITLE}` }),
-      ).toBeTruthy();
-      expect(
-        within(row)
-          .queryAllByRole('button')
-          .filter((button) => button.closest('.inbox-row__actions')),
-      ).toHaveLength(2);
     } finally {
       media.mockImplementation(() => ({
         matches: false,
@@ -1766,18 +1970,24 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
     const recent = screen.getByRole('region', { name: 'Recent work' });
 
     fireEvent.click(
-      within(recent).getByRole('button', { name: `Snooze ${ITEM_TITLE}` }),
+      within(recent).getByRole('button', {
+        name: `Actions for ${ITEM_TITLE}`,
+      }),
     );
 
     const menu = await screen.findByRole('menu', {
-      name: `Snooze ${ITEM_TITLE}`,
+      name: `Actions for ${ITEM_TITLE}`,
     });
     const clickedAt = Date.now();
-    fireEvent.click(within(menu).getByRole('menuitem', { name: '1 hour' }));
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: /^In 1 hour,/ }),
+    );
 
     // The row left the active lane for the snoozed shelf.
     expect(
-      within(recent).queryByRole('button', { name: `Snooze ${ITEM_TITLE}` }),
+      within(recent).queryByRole('button', {
+        name: `Actions for ${ITEM_TITLE}`,
+      }),
     ).toBeNull();
     expect(
       within(recent).getByRole('button', { name: 'Snoozed · 1' }),
@@ -1852,7 +2062,9 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
         vi.advanceTimersByTime(TERMINAL_LINGER_MS + 60_000);
       });
 
-      const earlier = screen.getByRole('region', { name: 'Earlier' });
+      const earlier = screen.getByRole('region', {
+        name: 'Earlier in Station',
+      });
       for (let index = 1; index <= 5; index += 1) {
         expect(within(earlier).getByText(`Completed ${index}`)).toBeTruthy();
       }
@@ -1873,7 +2085,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
         within(earlier)
           .getAllByRole('heading')
           .map((heading) => heading.textContent),
-      ).toEqual(['Earlier']);
+      ).toEqual(['Earlier in Station']);
       expect(
         within(earlier)
           .getAllByText(/^Completed \d$/)
@@ -1907,7 +2119,9 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
         vi.advanceTimersByTime(TERMINAL_LINGER_MS + 60_000);
       });
 
-      const earlier = screen.getByRole('region', { name: 'Earlier' });
+      const earlier = screen.getByRole('region', {
+        name: 'Earlier in Station',
+      });
       expect(
         within(earlier).getByText('Repair the settled failure'),
       ).toBeTruthy();
@@ -1949,6 +2163,8 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     fixtures.tasks = [];
     fixtures.chats = {};
     fixtures.continueDecoy = false;
+    fixtures.remoteSessionsError = null;
+    fixtures.remoteSessionsRefetch.mockClear();
     fixtures.remoteSessionsResult = undefined;
   });
 
@@ -2033,7 +2249,6 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     const focus = vi.fn();
     const unregister = openChatsStore.registerNavigation({
       focus,
-      openCollection: vi.fn(),
     });
     renderHomeView({ continuation: null, onNavigate });
     const recent = screen.getByRole('region', { name: 'Recent work' });
@@ -2099,6 +2314,50 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     ).toBeNull();
   });
 
+  test.each([false, true])(
+    'explains denied remote inventory alongside local work when present (%s)',
+    (hasLocalWork) => {
+      fixtures.projects = [];
+      fixtures.continueDecoy = hasLocalWork;
+      if (hasLocalWork) fixtures.sessions = [REMOTE_SESSION];
+      fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
+        code: 'insufficient_scope',
+      });
+      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+
+      const recent = within(
+        screen.getByRole('region', { name: 'Recent work' }),
+      );
+      expect(recent.getByRole('alert').textContent).toContain(
+        'Ask the Station operator for access to remote work.',
+      );
+      expect(recent.queryByText('Nothing here yet')).toBeNull();
+      expect(
+        recent.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      expect(recent.queryAllByTestId('inbox-row')).toHaveLength(
+        hasLocalWork ? 1 : 0,
+      );
+      expect(
+        screen.queryAllByRole('heading', {
+          name: 'Start your first conversation',
+        }),
+      ).toHaveLength(hasLocalWork ? 0 : 1);
+    },
+  );
+
+  test('can retry a temporary remote-inventory failure on a fresh Station', () => {
+    fixtures.projects = [];
+    fixtures.remoteSessionsError = new StationHttpError(503);
+    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    expect(
+      screen.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry remote work' }));
+    expect(fixtures.remoteSessionsRefetch).toHaveBeenCalledOnce();
+  });
+
   // a remote fetch failure (a connected environment the server could
   // not reach in time) still never blocks the local list, and degrades to
   // an unobtrusive note rather than an error state.
@@ -2134,7 +2393,8 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     ).toBeTruthy();
   });
 
-  test('shows an actionable pairing note when a connected SSH tunnel lacks a usable peer bearer', () => {
+  test('shows a pairing note and first-conversation guidance on a fresh Station', () => {
+    fixtures.projects = [];
     fixtures.remoteSessionsResult = {
       environments: [],
       unavailable: [],
@@ -2155,6 +2415,10 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     expect(
       screen.getByText(/Add or replace its pairing credential/i),
     ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
   });
 
   // the local-first invariant — omitting/defaulting remote data

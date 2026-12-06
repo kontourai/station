@@ -249,6 +249,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
   ) => OrchestrationStreamPresenceSubject | undefined;
   /** #5072: the Project a session recorded at its start. */
   let projectOf: (threadId: string) => string | undefined;
+  let chatTitleOf: (threadId: string) => string | undefined;
   let logger: {
     warn: ReturnType<
       typeof vi.fn<(message: string, meta?: Record<string, unknown>) => void>
@@ -263,6 +264,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
     resolveSessionPresenceSubject = () =>
       orchestrationStreamPresenceSubjectForSession('owner-1');
     projectOf = () => undefined;
+    chatTitleOf = () => undefined;
     logger = {
       warn: vi.fn<(message: string, meta?: Record<string, unknown>) => void>(),
     };
@@ -285,6 +287,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
       {
         setTimer: timers.setTimer,
         resolveProjectId: (threadId) => projectOf(threadId),
+        resolveChatTitle: (threadId) => chatTitleOf(threadId),
       },
     );
     await notificationService.start();
@@ -422,6 +425,24 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
     );
   });
 
+  test('an ACP request-limit stop delivers attention instead of a finished notice', async () => {
+    await emit('orchestration:event', {
+      event: baseEvent({
+        provider: 'acp',
+        method: 'turn.completed',
+        finishReason: 'other',
+        stopReason: 'max_turn_requests',
+      }),
+    });
+    expect(await notificationService.list()).toEqual([
+      expect.objectContaining({
+        category: 'turn-failed',
+        title: 'Your agent needs attention',
+        priority: 'high',
+      }),
+    ]);
+  });
+
   test('schedules a "failed" notification for turn.aborted', async () => {
     await emit('orchestration:event', {
       event: baseEvent({ method: 'turn.aborted', reason: 'crashed' }),
@@ -464,7 +485,60 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
       expect.objectContaining({
         category: 'turn-stopped',
         title: 'Your agent stopped',
-        body: 'Agent stopped in session thread-1',
+        body: 'Open the chat to see where work stopped.',
+        priority: 'normal',
+      }),
+      expect.anything(),
+    );
+  });
+
+  test('a Codex abort followed by its interrupted terminal only notifies Stop', async () => {
+    const schedule = vi
+      .spyOn(notificationService, 'scheduleEnveloped')
+      .mockResolvedValue({} as never);
+    const event = (overrides: Record<string, unknown>) =>
+      baseEvent({ provider: 'codex', ...overrides });
+    await emit('orchestration:event', {
+      event: event({ method: 'turn.started' }),
+    });
+    await emit('orchestration:event', {
+      event: event({
+        method: 'session.stop-settled',
+        outcome: 'cooperative',
+        initiatedBy: 'user',
+      }),
+    });
+    await emit('orchestration:event', {
+      event: event({ method: 'turn.aborted', reason: 'interrupted' }),
+    });
+    await emit('orchestration:event', {
+      event: event({ method: 'turn.completed', finishReason: 'cancelled' }),
+    });
+    expect(schedule).toHaveBeenCalledExactlyOnceWith(
+      'turn-completion',
+      expect.objectContaining({ category: 'turn-stopped' }),
+      expect.anything(),
+    );
+  });
+
+  test('a turn cut off at the output limit names its chat and points to where the reply stopped', async () => {
+    chatTitleOf = (id) =>
+      id === 'thread-1' ? 'Review the importer' : undefined;
+    const schedule = vi
+      .spyOn(notificationService, 'scheduleEnveloped')
+      .mockResolvedValue({} as never);
+    await emit('orchestration:event', {
+      event: baseEvent({ method: 'turn.started' }),
+    });
+    await emit('orchestration:event', {
+      event: baseEvent({ finishReason: 'max-tokens' }),
+    });
+    expect(schedule).toHaveBeenCalledWith(
+      'turn-completion',
+      expect.objectContaining({
+        category: 'turn-completed',
+        title: "Your agent's reply was cut off",
+        body: 'Open “Review the importer” to see where the reply stopped.',
         priority: 'normal',
       }),
       expect.anything(),
@@ -477,7 +551,9 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
       turnId: 'provider:p',
     };
 
-    test('its completion notifies "Your agent replied"', async () => {
+    test('its completion names the chat and points to the reply', async () => {
+      chatTitleOf = (id) =>
+        id === 'thread-1' ? 'Review the importer' : undefined;
       const schedule = vi
         .spyOn(notificationService, 'scheduleEnveloped')
         .mockResolvedValue({} as never);
@@ -493,7 +569,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
         expect.objectContaining({
           category: 'turn-completed',
           title: 'Your agent replied',
-          body: 'Agent replied in session thread-1',
+          body: 'Open “Review the importer” to read the reply.',
           priority: 'normal',
           dedupeTag: 'turn-completion:thread-1:provider:p',
         }),
@@ -521,7 +597,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
         expect.objectContaining({
           category: 'turn-failed',
           title: "Your agent's reply failed",
-          body: "Your agent's reply on its own failed in session thread-1",
+          body: 'Open the chat to review the error.',
         }),
         expect.anything(),
       );
@@ -867,7 +943,8 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
     });
     const [notification] = await notificationService.list();
     expect(notification.body).not.toContain('THE SECRET ANSWER IS 42');
-    expect(notification.body).toContain('thread-1');
+    expect(notification.body).toBe('Open the chat to see the result.');
+    expect(notification.metadata?.threadId).toBe('thread-1');
   });
 
   test('ignores non-terminal orchestration events (e.g. content deltas)', async () => {
@@ -1473,6 +1550,29 @@ describe('wireTurnCompletionNotifications: one finished alert per completion epi
     expect(titles()).toEqual(['Your agent finished']);
   });
 
+  // A turn the engine stopped at its output limit is over but incomplete: its
+  // push must not announce a finish.
+  test('a turn cut off at the output limit is pushed as a cut-off reply, not a finish', async () => {
+    await emit({ method: 'turn.started' });
+    await emit({ finishReason: 'max-tokens' });
+    await elapse();
+    expect(titles()).toEqual(["Your agent's reply was cut off"]);
+    expect(schedule.mock.calls[0]?.[1]).toMatchObject({
+      category: 'turn-completed',
+      body: 'Open the chat to see where the reply stopped.',
+      dedupeTag: 'turn-completion:thread-1:turn-1',
+    });
+  });
+
+  test('a cut-off reply followed by a whole one in the same episode reads as a finish', async () => {
+    await emit({ method: 'turn.started' });
+    await emit({ finishReason: 'max-tokens' });
+    await emit({ method: 'turn.started', turnId: 'turn-2' });
+    await emit({ turnId: 'turn-2', finishReason: 'stop' });
+    await elapse();
+    expect(titles()).toEqual(['Your agent finished']);
+  });
+
   test('a running subagent holds "finished" until it settles, then one alert goes out', async () => {
     facts.set('thread-1', {
       childWork: {
@@ -1773,6 +1873,24 @@ describe('wireTurnCompletionNotifications: episode record and restart', () => {
     await second.elapse();
     expect(await second.finished()).toHaveLength(1);
     expect(second.episodes.isPending('thread-1')).toBe(false);
+  });
+
+  test('a cut-off finish held across a restart is still pushed as a cut-off reply', async () => {
+    holding.add('thread-1');
+    const first = await boot();
+    first.emit({ method: 'turn.started' });
+    first.emit({ finishReason: 'max-tokens' });
+    await first.elapse();
+    for (const unwire of unwires.splice(0)) unwire();
+    await first.notifications.shutdown();
+
+    const second = await boot();
+    holding.delete('thread-1');
+    await second.elapse();
+    await second.elapse();
+    expect(await second.finished()).toEqual([
+      expect.objectContaining({ title: "Your agent's reply was cut off" }),
+    ]);
   });
 
   test('an unreadable saved record replays nothing and says so, and the next finish still goes out', async () => {

@@ -1,0 +1,9 @@
+{
+  "revision": "05455630a2f527e30a6b61a380e622eadc805599",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the short-dock reservation and sibling-resize explanation against ChatInputArea sizing/reservation, chat.css and the extended composer-sizing browser owner. The fixture now fixes flex allocation and asserts an actual 80px dock body before checking clamp, typing non-overlap and restored-space recovery. That extreme constraint can grant a zero draft floor; it does not establish readability or Send hit-testing. The documented two-line priority and remeasurement policy is unchanged, so no prose change is needed. Test-only repair; no speedup or physical-device qualification.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Home/mobile-chat-composer coverage and mocked-browser limitation against the repaired refused-send owner, its setVisualViewport helper, ChatInputArea and dock CSS. The case keeps a 375x667 layout viewport, explicitly supplies a 465px keyboard-constrained visual viewport, and retains refusal visibility, attachment, two-line and overlap assertions while bounding the draft to the visual viewport. This establishes the missing short-dock prerequisite, not a product change. The matrix already distinguishes fixture-backed mobile geometry from real devices, so no prose change is needed; native keyboard and physical-phone behavior remain unqualified.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

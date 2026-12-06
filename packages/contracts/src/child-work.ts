@@ -65,6 +65,16 @@ export type ChildWorkTerminalDisplayStatus = Exclude<
   'running'
 >;
 
+/**
+ * Whether `item` finished but its reply stopped at the engine's output limit:
+ * a surface words it "Cut off" instead of its completed status.
+ */
+export function childWorkCutOff(
+  item: Pick<ChildWorkItem, 'status' | 'cutOff'>,
+): boolean {
+  return item.status === 'completed' && item.cutOff === true;
+}
+
 /** The status a surface shows for `item` (see {@link ChildWorkDisplayStatus}). */
 export function childWorkDisplayStatus(
   item: Pick<ChildWorkItem, 'status' | 'endedBy'>,
@@ -396,8 +406,20 @@ export interface ChildWorkTranscriptPage {
   endOffset?: number;
 }
 
+/** Structured image input is rejected by hosts that only understand text steering. */
+export type ChildSteerMessage =
+  | string
+  | {
+      text: string;
+      attachmentRefs: import('./attachment-staging.js').StagedAttachmentReference[];
+    };
+
 /** Station-owned child instructions, independently paged from provider history. */
 export interface ChildWorkInstruction {
+  attachments?: Pick<
+    import('./attachment-staging.js').StagedAttachmentReference,
+    'name' | 'digest' | 'clientAttachmentId'
+  >[];
   childId: string;
   turnId: string;
   clientInputId: string;
@@ -438,6 +460,15 @@ export interface ChildWorkItem extends ChildWorkKey {
   status: ChildWorkStatus;
   /** Only on an `unresolved` child: what ended it (see {@link ChildWorkEndedBy}). */
   endedBy?: ChildWorkEndedBy;
+  /**
+   * Only on a `completed` item whose latest reply stopped at the engine's
+   * output limit, so its reply is incomplete. Today only a Station delegate
+   * sets it, from `lastTurnCutOff` on its session summary; an engine
+   * sub-agent producer may set it once its engine reports that stop. Carried
+   * beside the status, never as a status of its own, so a client built before
+   * it keeps reading "completed". Read through {@link childWorkCutOff}.
+   */
+  cutOff?: true;
   parent?: ChildWorkParent;
   /** 1 for a top-level spawn, N+1 inside a depth-N child. Absent when unreported. */
   depth?: number;
@@ -481,7 +512,7 @@ export interface ChildWorkItem extends ChildWorkKey {
   /** A stop seam Station has actually wired for this child. */
   controls?: {
     stop?: 'delegate-interrupt' | 'provider-task-stop';
-    steer?: { turnId: string };
+    steer?: { turnId: string; images?: true };
   };
 }
 
@@ -737,6 +768,7 @@ function normalizeItem(item: ChildWorkItem): ChildWorkItem {
   // Meaningful only on an `unresolved` child; a known value only.
   if (item.status === 'unresolved' && item.endedBy === 'engine-exit')
     next.endedBy = 'engine-exit';
+  if (item.status === 'completed' && item.cutOff === true) next.cutOff = true;
   if (item.parent) next.parent = item.parent;
   if (depth !== undefined) next.depth = depth;
   if (item.title !== undefined) next.title = item.title;
@@ -775,7 +807,12 @@ function normalizeItem(item: ChildWorkItem): ChildWorkItem {
     turnId.length <= 512 &&
     turnId.trim() === turnId &&
     new TextEncoder().encode(turnId).length <= 512
-      ? { turnId }
+      ? {
+          turnId,
+          ...(item.controls?.steer?.images === true
+            ? { images: true as const }
+            : {}),
+        }
       : undefined;
   if (item.controls?.stop || steer) {
     next.controls = {
@@ -1213,6 +1250,8 @@ export interface DelegateChildWorkSource {
   createdAt?: string;
   hasActiveTurn?: boolean;
   lifecycleState?: string;
+  /** The session's latest turn completed at the engine's output limit. */
+  lastTurnCutOff?: 'max-tokens';
   delegation?: {
     taskId: string;
     parentTaskId?: string;
@@ -1268,13 +1307,17 @@ export function projectDelegateChildWork(
   if (!delegation) return undefined;
   const running = summary.hasActiveTurn === true;
   const peer = delegation.environmentKind === 'peer';
+  const status = running
+    ? 'running'
+    : delegateTerminalStatus(summary.lifecycleState);
   return normalizeItem({
     producer: 'station-delegate',
     reporterThreadId: summary.threadId,
     childId: summary.threadId,
-    status: running
-      ? 'running'
-      : delegateTerminalStatus(summary.lifecycleState),
+    status,
+    ...(status === 'completed' && summary.lastTurnCutOff
+      ? { cutOff: true as const }
+      : {}),
     ...(delegation.parentTaskId
       ? { parent: { taskId: delegation.parentTaskId } }
       : {}),

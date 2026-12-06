@@ -1,0 +1,11 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"No edit; re-reviewed because its inputs changed.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"No edit; re-reviewed because its inputs changed.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"No edit; re-reviewed because its inputs changed.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

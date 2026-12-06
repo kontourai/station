@@ -1,0 +1,11 @@
+{
+  "revision": "4d3a628b669f26ce9c7f3921e9c60e8fc2a6d031",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Re-read the Code-health prevention section against the changed gate. The added sentence states what the gate now does: with fallow 3.48 clone regions present, introduced and inherited duplication are checked against the regions, each group must sit in exactly one region, and a report without regions keeps the per-group check. Checked against scripts/code-health-gate.mjs duplicationRegionCounts and its tests, and against the fallow 3.48.0 source for clone_regions. The unused-export blocking rule, baseline handling and advisory wording are unchanged and still accurate. No other prose change needed.","inputs":["docs/guides/code-quality.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Read the whole 71-line guide against the change to scripts/code-health-gate.mjs. The only gate claim is the fallow-baselines row: the gate reads the baselines from the base revision, so a change cannot loosen its own allowance. That is unchanged; the edit only changes how duplication attribution is counted. No prose change needed.","inputs":["docs/guides/repository-layout.md","scripts/code-health-gate.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Re-read the whole file against scripts/code-health-gate.mjs and docs/guides/code-quality.md. It routes the new-versus-inherited code-health report and the code-quality guide; the gate still blocks introduced unused exports and types and still gives advisory findings an evidence-backed disposition. The change only fixes the unit duplication attribution is validated against. No instruction depends on the old per-group count. No prose change needed.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","scripts/code-health-gate.mjs"]}
+  ]
+}

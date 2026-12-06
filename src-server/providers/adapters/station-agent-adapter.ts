@@ -432,6 +432,9 @@ function finishReason(
   if (value === 'stop' || value === 'tool-calls' || value === 'max-tokens') {
     return value;
   }
+  // The agent's stream carries the model SDK's own vocabulary, where a reply
+  // stopped at the output limit is `length`: Station calls that max-tokens.
+  if (value === 'length') return 'max-tokens';
   if (value === 'cancelled' || value === 'canceled' || value === 'aborted') {
     return 'cancelled';
   }
@@ -809,12 +812,15 @@ export function mapStationAgentStreamEvent(options: {
       requestId,
       requestType: 'approval',
       title: stringField(event.tool) ?? toolName ?? 'Allow tool call',
+      ...(stringField(event.guardianReason)
+        ? { guardianReason: stringField(event.guardianReason) }
+        : {}),
       ...(purpose ? { purpose } : {}),
       ...(stringField(event.toolDescription)
         ? { description: stringField(event.toolDescription) }
         : {}),
       payload: {
-        ...(toolName ? { toolName } : {}),
+        ...(toolName ? { toolName } : { suppressAlwaysAllowRule: true }),
         ...(stringField(event.server)
           ? { server: stringField(event.server) }
           : {}),
@@ -838,7 +844,7 @@ export function mapStationAgentStreamEvent(options: {
       requestType: 'approval',
       title: `${form.requester} needs your input`,
       ...(form.message ? { description: form.message } : {}),
-      payload: { inputRequest: form },
+      payload: { inputRequest: form, suppressAlwaysAllowRule: true },
     });
     return { approvalOpened: { requestId, elicitation: true } };
   }

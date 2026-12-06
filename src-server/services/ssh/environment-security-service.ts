@@ -808,6 +808,17 @@ export class EnvironmentSecurityService {
     );
   }
 
+  /**
+   * The host-issued browser or an owner device: it manages device access but is
+   * held to device grants only. The pairing service owns the rule; this is its
+   * credential-level answer for readers that hold only this service.
+   */
+  credentialMayManagePairing(candidate: string): boolean {
+    return (
+      this.#devicePairingService?.credentialMayManagePairing(candidate) ?? false
+    );
+  }
+
   get devicePairing(): DevicePairingService {
     if (!this.#devicePairingService) {
       throw new EnvironmentSecurityRecordError(
@@ -819,6 +830,7 @@ export class EnvironmentSecurityService {
 
   async getPublicHandshake(
     peerChatEnabled = false,
+    sharedProjectRooms = false,
   ): Promise<PublicStationHandshake> {
     const { environmentId } = await this.initialize();
     return {
@@ -842,6 +854,7 @@ export class EnvironmentSecurityService {
       capabilities: resolveStationCapabilityFlags({
         hosted: this.#hosted,
         peerChatEnabled,
+        sharedProjectRooms,
       }),
     };
   }

@@ -144,7 +144,11 @@ function classifySnapshot(
   ) {
     return 'needs-action';
   }
-  if (snapshot.status === 'queued' || snapshot.status === 'running') {
+  if (
+    snapshot.status === 'queued' ||
+    snapshot.status === 'running' ||
+    snapshot.status === 'stalled'
+  ) {
     return 'active';
   }
   // A status value this CLI version does not know is honest unknown, not a guess.

@@ -1,0 +1,11 @@
+{
+  "revision": "3ba2063c76ac5a9b34f3d923fa6c816b56bf4837",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked against this round's api.md edit: it changes only the provider check route's destination wording and catalogue filter. This page cites the API reference for the terminal socket transport only, so nothing changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked against this round's api.md and sdk.md edits: they cover the provider check route, ModelConnectionCheckInput and the failed-save error type. This guide makes no claim about provider checks or the connection hooks, so nothing changed.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked against this round's sdk.md edit: it adds ModelConnectionCheckInput and the failed-save error type to the connection hook paragraph. These agent instructions state no rule that depends on either, so nothing changed.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

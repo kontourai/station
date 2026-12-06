@@ -57,12 +57,12 @@ jobs:
     #
     # Pinned by digest, not by tag: a `vX.Y.Z-noble` tag can be republished, and a
     # rebuilt base image is a different renderer wearing the same name.
-    # Bump this in lockstep with lock-resolved `@playwright/test` (1.65.0).
+    # Bump this in lockstep with lock-resolved `@playwright/test` (1.65.1).
     # Review renderer differences separately; baseline changes need their own
     # reviewed commit.
     runs-on: ubuntu-22.04
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       # --ipc=host is Playwright's documented remedy for Chromium crashing on
       # the 64MB /dev/shm a container job gets by default.
       #
@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
-          curl --fail --silent --show-error --connect-timeout 10 --max-time 60 \
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \
             "https://raw.githubusercontent.com/${BOOTSTRAP_SOURCE_REPOSITORY}/${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \
             --output "$bootstrap"
           printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"

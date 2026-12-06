@@ -1414,64 +1414,55 @@ describe('FilePreviewPane', () => {
   });
 
   test('goes to a rendered line and refuses one outside the rendered lines', () => {
-    const scrolled: string[] = [];
-    (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView =
-      function (this: HTMLElement) {
-        scrolled.push(this.id);
-      };
-    try {
-      previewQuery.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: {
-          path: 'notes/short.txt',
-          status: 'ready',
-          renderKind: 'text',
-          content: Array.from({ length: 40 }, (_, i) => `row ${i + 1}`).join(
-            '\n',
-          ),
-        },
-      });
-      renderPaneAt('notes/short.txt');
-      // Closed until asked for: no line input in the pane's chrome.
-      expect(screen.queryByRole('form', { name: 'Go to line' })).toBeNull();
-      chooseMenuAction('Go to line…');
-      const input = screen.getByLabelText('Line');
-      expect(document.activeElement).toBe(input);
-      fireEvent.change(input, { target: { value: '41' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Go' }));
-      expect(
-        screen.getByText('Line 41 is not among the rendered lines 1–40.'),
-      ).toBeTruthy();
-      expect(scrolled).toEqual([]);
-      fireEvent.change(input, { target: { value: '37' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Go' }));
-      expect(scrolled.at(-1)).toBe('file-preview-file-preview:test-line-37');
-      expect(document.activeElement).toBe(
-        screen.getByRole('link', { name: 'Link to line 37' }),
-      );
-      // A successful jump closes the popover.
-      expect(screen.queryByRole('form', { name: 'Go to line' })).toBeNull();
+    previewQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        path: 'notes/short.txt',
+        status: 'ready',
+        renderKind: 'text',
+        content: Array.from(
+          { length: 40 },
+          (_, index) => `row ${index + 1}`,
+        ).join('\n'),
+      },
+    });
+    renderPaneAt('notes/short.txt');
+    // Closed until asked for: no line input in the pane's chrome.
+    expect(screen.queryByRole('form', { name: 'Go to line' })).toBeNull();
+    chooseMenuAction('Go to line…');
+    const input = screen.getByLabelText('Line');
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: '41' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(
+      screen.getByText('Line 41 is not among the rendered lines 1–40.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Go to line' })).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: '37' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('link', { name: 'Link to line 37' }),
+    );
+    // A successful jump closes the popover.
+    expect(screen.queryByRole('form', { name: 'Go to line' })).toBeNull();
 
-      // Shift+⌘G / Shift+Ctrl+G is the browser's; it opens nothing.
-      fireEvent.keyDown(screen.getByRole('link', { name: 'Link to line 37' }), {
-        key: 'G',
-        ctrlKey: true,
-        shiftKey: true,
-      });
-      expect(screen.queryByRole('form', { name: 'Go to line' })).toBeNull();
-      // ⌘G / Ctrl+G from inside the pane opens it again; Escape closes it.
-      fireEvent.keyDown(screen.getByRole('link', { name: 'Link to line 37' }), {
-        key: 'g',
-        ctrlKey: true,
-      });
-      const reopened = screen.getByRole('form', { name: 'Go to line' });
-      fireEvent.keyDown(screen.getByLabelText('Line'), { key: 'Escape' });
-      expect(reopened.isConnected).toBe(false);
-    } finally {
-      delete (HTMLElement.prototype as { scrollIntoView?: unknown })
-        .scrollIntoView;
-    }
+    // Shift+⌘G / Shift+Ctrl+G is the browser's; it opens nothing.
+    fireEvent.keyDown(screen.getByRole('link', { name: 'Link to line 37' }), {
+      key: 'G',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.queryByRole('form', { name: 'Go to line' })).toBeNull();
+    // ⌘G / Ctrl+G from inside the pane opens it again; Escape closes it.
+    fireEvent.keyDown(screen.getByRole('link', { name: 'Link to line 37' }), {
+      key: 'g',
+      ctrlKey: true,
+    });
+    const reopened = screen.getByRole('form', { name: 'Go to line' });
+    fireEvent.keyDown(screen.getByLabelText('Line'), { key: 'Escape' });
+    expect(reopened.isConnected).toBe(false);
   });
 
   test('copies the workspace-relative path and reports a refused clipboard', async () => {

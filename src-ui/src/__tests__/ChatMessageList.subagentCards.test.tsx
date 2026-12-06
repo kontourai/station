@@ -31,6 +31,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../contexts/AgentsContext', () => ({
@@ -81,6 +82,7 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
 }));
 
 import { ChatMessageList } from '../components/chat/ChatMessageList';
+import { CheckGlyph, WarningGlyph } from '../components/icons/Glyph';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { backgroundTasksStore } from '../contexts/background-tasks-store';
@@ -236,7 +238,11 @@ function progress() {
 }
 
 /** `task_updated` completed, then `task_notification` with the result. */
-function settles(summary: string, item = runningChild) {
+function settles(
+  summary: string,
+  item = runningChild,
+  source?: NonNullable<ChildWorkItem['result']>['source'],
+) {
   const identity = {
     parent: item.parent,
     title: item.title,
@@ -263,6 +269,7 @@ function settles(summary: string, item = runningChild) {
       status: 'completed',
       result: {
         summary,
+        ...(source ? { source } : {}),
         handle: {
           kind: 'transcript-file',
           path: `/tmp/claude/tasks/${item.childId}.output`,
@@ -272,6 +279,23 @@ function settles(summary: string, item = runningChild) {
       identity: { ...identity, endedAt: '2026-10-14T14:42:05.000Z' },
     }),
   ];
+}
+
+/**
+ * The same settle with the child's latest reply stopped at the engine's
+ * output limit: `cutOff` rides the settle's identity, as
+ * `childWorkSettleFromItem` restates a settled item.
+ */
+function settlesCutOff(item = runningChild) {
+  const [first] = settles('The review stops mid-sentence and', item);
+  if (first?.event.method !== 'child-work.updated')
+    throw new Error('the settle fixture changed shape');
+  const delta = first.event.delta;
+  if (delta.kind !== 'settle') throw new Error('expected a settle');
+  return childWork(ENDED_AT, {
+    ...delta,
+    identity: { ...delta.identity, cutOff: true },
+  });
 }
 
 function history65() {
@@ -446,6 +470,37 @@ describe('subagent transcript cards', () => {
     activeChatsStore.removeChat('chat-tab');
     vi.unstubAllGlobals();
     _setApiBase('');
+  });
+
+  // A settle carrying the cut-off fact, as an engine sub-agent producer would
+  // send it once one reports it (none does today; delegates reach the Agents
+  // list, not this card). The fold and the card read it at the spawning call.
+  // A child that finished whole keeps its check.
+  test('a child whose settle says its reply was cut off reads Cut off with the warning mark, at the spawning call', async () => {
+    windowEvents.current = [...spawningTurn(), settlesCutOff()];
+    renderTranscript();
+    const card = await findCard();
+    expect(screen.getAllByTestId('subagent-card')).toHaveLength(1);
+    expect(card.getAttribute('data-status')).toBe('cut-off');
+    expect(within(card).getByText('Cut off')).toBeTruthy();
+    expect(within(card).queryByText('Run finished')).toBeNull();
+    const status = card.querySelector('.subagent-card__status svg');
+    expect(status?.outerHTML).toBe(renderToStaticMarkup(<WarningGlyph />));
+    expect(status?.outerHTML).not.toBe(renderToStaticMarkup(<CheckGlyph />));
+  });
+
+  test('the same child settled whole keeps Run finished and its check', async () => {
+    windowEvents.current = [
+      ...spawningTurn(),
+      ...settles('The review is complete.'),
+    ];
+    renderTranscript();
+    const card = await findCard();
+    expect(card.getAttribute('data-status')).toBe('completed');
+    expect(within(card).getByText('Run finished')).toBeTruthy();
+    expect(card.querySelector('.subagent-card__status svg')?.outerHTML).toBe(
+      renderToStaticMarkup(<CheckGlyph />),
+    );
   });
 
   // Observable invariant at the mounted caller: the independent input child
@@ -1245,6 +1300,8 @@ describe('subagent transcript cards', () => {
       ...windowEvents.current,
       ...settles(
         '**Verdict: merge as-is.** I found no blockers.\n\nEvery required check passed.',
+        runningChild,
+        'provider-summary',
       ),
     ];
     view.rerender();
@@ -1254,11 +1311,14 @@ describe('subagent transcript cards', () => {
     expect(within(card).queryByText('Running')).toBeNull();
     // The first settle's reported end (17m 04s after the reported start).
     expect(within(card).getByText('17m 4s')).toBeTruthy();
+    expect(within(card).getByText('Provider summary:')).toBeTruthy();
     expect(
       within(card).getByText('Verdict: merge as-is. I found no blockers.'),
     ).toBeTruthy();
 
     fireEvent.click(within(card).getByRole('button', { expanded: false }));
+    expect(within(card).queryByText('Provider summary:')).toBeNull();
+    expect(within(card).getByText('Provider summary')).toBeTruthy();
     expect(
       await within(card).findByText('Every required check passed.'),
     ).toBeTruthy();

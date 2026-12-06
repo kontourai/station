@@ -49,6 +49,7 @@ export interface RecordedActorContinuation {
   attachments?: ChatAttachmentInput[];
   inputDigest?: string;
   inboxPlacement?: true;
+  expectedInboxSessionId?: string;
   automaticBackground?: true;
   dispatchOrigin?: TurnDispatchOrigin;
   /** #4827: forwarded from a queued entry a person typed; see `authoredBy`. */
@@ -157,6 +158,7 @@ export function inboxPlacementStartPort(deps: StartPortDeps) {
         automaticBackground: payload.automaticBackground,
         inputDigest: payload.inputDigest,
         inboxPlacement: true,
+        expectedInboxSessionId: payload.expectedInboxSessionId,
         dispatchOrigin: inboxTurnDispatchOrigin(
           payload,
           taskBound(deps, threadId),
@@ -196,6 +198,7 @@ export function scheduledDedicatedStartPort(deps: {
     agent,
     workspace,
     message,
+    title,
     clientTurnId,
     conversationId,
     actor,
@@ -208,6 +211,7 @@ export function scheduledDedicatedStartPort(deps: {
           ...(workspace ? { workspace } : {}),
         },
         message,
+        startTitle: title,
         clientTurnId,
         conversationId,
         userId: actor.userId,

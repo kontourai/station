@@ -24,10 +24,11 @@ import type { WorkAttentionKind, WorkFacts } from './work-facts';
  *   files an awaiting session ahead of an active one even while its turn is
  *   still open, and a chat's pending approval is read before its running
  *   state. This function does not re-decide it.
- * - THE FACTS (`WorkFacts`, derived beside the item) only choose the words
- *   inside that family: which thing is owed, which tool is running. They
- *   are optional, and the lane is the same with or without them, which is
- *   why the partition can call this with the item alone.
+ * - THE FACTS (`WorkFacts`, derived beside the item) refine the status:
+ *   which thing is owed, which tool is running, and which cleanup is in flight. They
+ *   also identify a resumable delegation whose completed result has been read.
+ *   Its Done status stays intact when it returns to open work. Unknown
+ *   cleanup stays visible in the idle lane when nothing is in flight.
  *
  * Rungs, in the order a reader should expect them down an inbox:
  *
@@ -37,8 +38,8 @@ import type { WorkAttentionKind, WorkFacts } from './work-facts';
  *  elsewhere                                     (Idle)
  *  N sub-agents, owned cleanup, no progress, running, scheduled (Running)
  *  draft                                         (Drafts)
- *  done                                          (finished)
- *  idle                                          (Idle)
+ *  done                       (finished, or idle after a resumable result is read)
+ *  idle, unknown cleanup alone                  (Idle)
  *
  * THE ONLY SOURCE OF STATUS WORDS. Every list, card, sheet, pane, banner and
  * strip that names a conversation's state renders `word` (or `line`) from
@@ -73,6 +74,7 @@ export type WorkStatusRung =
   | 'running'
   | 'draft'
   | 'done'
+  | 'cutOff'
   | 'idle';
 
 /**
@@ -178,6 +180,9 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         lane: 'needsYou',
         tone: 'attention',
         word: SESSION_STATUS_WORDS[kind],
+        ...(facts?.attentionStartedAt !== undefined
+          ? { since: facts.attentionStartedAt }
+          : {}),
       };
     }
     case 'Failed':
@@ -211,7 +216,12 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
       if (ownedState && ownedState !== 'running')
         return {
           rung: 'childWork',
-          lane: 'running',
+          lane:
+            ownedState === 'unknown' &&
+            !facts?.ownedWorkInFlight &&
+            !facts?.activity
+              ? 'idle'
+              : 'running',
           tone: ownedState === 'unknown' ? 'caution' : 'active',
           word: OWNED_WORK_STATUS_WORDS[ownedState],
           detail:
@@ -277,11 +287,26 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         word: SESSION_STATUS_WORDS.draft,
       };
     case 'Completed':
+      // A turn that completed at the engine's output limit is over, but its
+      // reply is incomplete: worth a look, never "Done".
+      // Either way a read result of a resumable delegation returns to open
+      // work, as Done does.
       return {
-        rung: 'done',
-        lane: 'finished',
-        tone: 'neutral',
-        word: SESSION_STATUS_WORDS.done,
+        ...(facts?.cutOff
+          ? {
+              rung: 'cutOff' as const,
+              tone: 'caution' as const,
+              word: SESSION_STATUS_WORDS.cutOff,
+            }
+          : {
+              rung: 'done' as const,
+              tone: 'neutral' as const,
+              word: SESSION_STATUS_WORDS.done,
+            }),
+        lane:
+          facts?.resumableDelegationResult && item.unread === false
+            ? 'idle'
+            : 'finished',
       };
     default:
       return {
@@ -293,9 +318,21 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
   }
 }
 
+export function hasUnseenDelegationResult(
+  item: HomeWorkItem,
+  facts?: WorkFacts,
+): boolean {
+  return (
+    facts?.resumableDelegationResult === true &&
+    item.unread === true &&
+    item.lifecycleLabel === 'Completed' &&
+    rungFor(item, facts).lane === 'finished'
+  );
+}
+
 /**
  * `facts` are the item's `WorkFacts`, derived beside it; without them the
- * line says only what the lifecycle label says, and the lane is the same.
+ * line and lane follow the recorded lifecycle.
  */
 export function workStatus(
   item: HomeWorkItem,

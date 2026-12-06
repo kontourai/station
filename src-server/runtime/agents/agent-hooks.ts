@@ -130,17 +130,23 @@ export interface AgentHooksDeps {
  * remains for non-stream callers and focused hook tests.
  */
 export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
-  requestApproval?: (tool: ToolCallContext) => Promise<boolean>;
+  requestApproval?: (
+    tool: ToolCallContext,
+    guardianReason?: string,
+  ) => Promise<boolean>;
   registerApprovalRequester(
     conversationId: string,
-    requester: (tool: ToolCallContext) => Promise<boolean>,
+    requester: (
+      tool: ToolCallContext,
+      guardianReason?: string,
+    ) => Promise<boolean>,
   ): () => void;
 } {
   const autoApprove = deps.spec.tools?.autoApprove || [];
   const unattendedAutoApprove = deps.spec.tools?.unattendedAutoApprove;
   const approvalRequesters = new Map<
     string,
-    (tool: ToolCallContext) => Promise<boolean>
+    (tool: ToolCallContext, guardianReason?: string) => Promise<boolean>
   >();
   // #3483: turns that have read content an integration classifies untrusted.
   const untrustedContent =
@@ -155,10 +161,16 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
     );
 
   let hooks: IAgentHooks & {
-    requestApproval?: (tool: ToolCallContext) => Promise<boolean>;
+    requestApproval?: (
+      tool: ToolCallContext,
+      guardianReason?: string,
+    ) => Promise<boolean>;
     registerApprovalRequester(
       conversationId: string,
-      requester: (tool: ToolCallContext) => Promise<boolean>,
+      requester: (
+        tool: ToolCallContext,
+        guardianReason?: string,
+      ) => Promise<boolean>,
     ): () => void;
   };
   const evaluatePreToolPolicy = createStagedPreToolPolicyEvaluator({
@@ -271,7 +283,10 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
       if (decision.behavior === 'allow') return true;
       if (decision.behavior === 'deny') return decision.denial;
       if (decision.behavior === 'ask' && requester) {
-        if (await requester(tool)) {
+        const approved = decision.guardianReason
+          ? await requester(tool, decision.guardianReason)
+          : await requester(tool);
+        if (approved) {
           // #3483: the person approved this call; the station-control
           // guard applies the same permission and reads this approval.
           const provenance = provenanceOf(tool);
@@ -379,7 +394,7 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
     },
 
     afterInvocation: async (ctx) => {
-      const { invocation, usage, toolCallCount } = ctx;
+      const { invocation, usage, toolCallCount, error } = ctx;
       untrustedContent.clear(invocation);
       if (!invocation.conversationId) return;
 
@@ -387,7 +402,18 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
         const adapter = deps.memoryAdapters.get(invocation.agentSlug);
         if (!adapter) return;
 
-        if (!usage) return;
+        // Station counts the turn and its tool calls itself, so a model that
+        // reports no usage still has a turn. Its token counts and cost stay
+        // absent ("not reported"). A failed invocation with nothing reported
+        // records nothing, as before.
+        // A usage object can arrive with every figure absent (a provider
+        // that sent no usage); that is nothing reported.
+        const reported =
+          usage !== undefined &&
+          [usage.promptTokens, usage.completionTokens, usage.totalTokens].some(
+            (value) => value !== undefined,
+          );
+        if (!reported && error) return;
 
         const conversation = await adapter.getConversation(
           invocation.conversationId,
@@ -400,9 +426,15 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
         )
           return;
 
-        const agentSpec = await deps.configLoader.loadAgent(
-          invocation.agentSlug,
-        );
+        // The built-in Station agent has no agent file to load; its spec is
+        // the one these hooks were built with. Throwing here dropped every
+        // turn's stats for that agent.
+        let agentSpec: AgentSpec;
+        try {
+          agentSpec = await deps.configLoader.loadAgent(invocation.agentSlug);
+        } catch {
+          agentSpec = deps.spec;
+        }
         let modelId =
           deps.spec.execution?.modelId ||
           agentSpec.execution?.modelId ||
@@ -423,15 +455,17 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
             // Usage persistence remains available for legacy provider state.
           }
         }
-        const cost = await calculateUsageCost(
-          modelId,
-          usage,
-          deps.modelCatalog,
-          providerType,
-          deps.appConfig,
-          deps.logger,
-          region,
-        );
+        const cost = usage
+          ? await calculateUsageCost(
+              modelId,
+              usage,
+              deps.modelCatalog,
+              providerType,
+              deps.appConfig,
+              deps.logger,
+              region,
+            )
+          : null;
 
         // Get existing stats
         const existingStats = conversation.metadata?.stats as any;
@@ -452,7 +486,7 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
           existingStats,
           existingModelStats: (conversation.metadata?.modelStats ||
             {}) as Record<string, any>,
-          usage,
+          usage: usage ?? {},
           toolCallCount,
           modelId,
           latestUserMessageText,
@@ -471,15 +505,16 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
           },
         });
 
-        await enrichLastMessage(
-          adapter,
-          invocation,
-          modelId,
-          providerType,
-          usage,
-          cost,
-          deps,
-        );
+        if (usage)
+          await enrichLastMessage(
+            adapter,
+            invocation,
+            modelId,
+            providerType,
+            usage,
+            cost,
+            deps,
+          );
       } catch (error) {
         deps.logger.error('Failed to update conversation stats', { error });
       }

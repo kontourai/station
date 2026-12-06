@@ -37,8 +37,11 @@ export interface ExternalEngineReadinessProjection {
     /** A catalogue Engine whose command was not found on the host. */
     | 'not_installed';
   /**
-   * How to install it on the host's platform. Present only on a
-   * `not_installed` row whose catalogue entry carries a recipe.
+   * How to install it on the host's platform. Present on a `not_installed`
+   * catalogue row whose entry carries a recipe, and on a Claude Code or Codex
+   * row (reason `missing_prerequisites`) whose program a completed lookup found
+   * missing (not one that failed to look, is turned off, that is there but did
+   * not pass its version check, or that the managed policy does not allow).
    */
   install?: ACPEngineInstallRecipe;
 }
@@ -71,6 +74,20 @@ export interface DevicePresentation {
   deviceClass: DeviceClass;
   /** What the host machine calls itself. Never guessed from the request. */
   hostName: string;
+  /**
+   * What this Station is called: the name its operator saved, else
+   * `hostName`. One name for every device. Absent from an older server, which
+   * has only `hostName`.
+   */
+  stationName?: string;
+}
+
+/** Last measured CLI presence, separate from permission to launch an engine. */
+export interface CliPresenceEvidence {
+  state: 'present' | 'absent' | 'unknown';
+  freshness: 'observed' | 'retained' | 'unknown';
+  observedAt: string | null;
+  source: 'path' | null;
 }
 
 /**
@@ -240,13 +257,19 @@ export type ServiceUpdateProgress =
  * a check finds it. Downloading never restarts the server; only an explicit
  * apply (or apply-when-idle) does.
  */
-export type ServerUpdateDownloadPolicy = 'never' | 'after-24h' | 'immediately';
+export const UPDATE_DOWNLOAD_POLICIES = [
+  'never',
+  'after-24h',
+  'immediately',
+] as const;
+export type UpdateDownloadPolicy = (typeof UPDATE_DOWNLOAD_POLICIES)[number];
+export const DEFAULT_UPDATE_DOWNLOAD_POLICY: UpdateDownloadPolicy = 'after-24h';
 
+export type ServerUpdateDownloadPolicy = UpdateDownloadPolicy;
 export const SERVER_UPDATE_DOWNLOAD_POLICIES: readonly ServerUpdateDownloadPolicy[] =
-  ['never', 'after-24h', 'immediately'];
-
-export const DEFAULT_SERVER_UPDATE_DOWNLOAD_POLICY: ServerUpdateDownloadPolicy =
-  'after-24h';
+  UPDATE_DOWNLOAD_POLICIES;
+export const DEFAULT_SERVER_UPDATE_DOWNLOAD_POLICY =
+  DEFAULT_UPDATE_DOWNLOAD_POLICY;
 
 /**
  * The server's own view of its update (#3851 slice 4), served by
@@ -349,6 +372,11 @@ export interface WorkloadBudgetStatus {
     totalMemoryMaxBytes: number;
     swapMaxBytes: number;
     tasksMax: number;
+  };
+  /** Aggregate hard memory ceiling while enforced. */
+  slice?: {
+    unit: string;
+    memoryMaxBytes: number;
   };
   sources?: { memory: WorkloadBudgetSource; totalMemory: WorkloadBudgetSource };
   settings: { memoryMiB?: number; totalMemoryMiB?: number };
@@ -462,3 +490,21 @@ export type WorkloadHolderUnplacedReason =
   | 'holder-unavailable'
   | 'not-in-scope'
   | 'holder-gone';
+
+export interface StorageReportStore {
+  path: string;
+  fileBytes: number;
+  walBytes: number;
+  growth1DayBytes: number | null;
+  growth7DaysBytes: number | null;
+  warnings: ('size' | 'daily_growth')[];
+  pages: { count: number; size: number; freelistCount: number } | null;
+  largestTables: { name: string; bytes: number; rows: number }[] | null;
+}
+
+export interface StorageReport {
+  sampledAt: number;
+  inventoryComplete: boolean;
+  stores: StorageReportStore[];
+  largestSessions: { sessionId: string; estimatedBytes: number }[] | null;
+}

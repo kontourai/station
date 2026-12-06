@@ -942,6 +942,12 @@ export interface DevicePairingAccessRequestResponse {
   proof: string;
   requestId: string;
   expiresAt: number;
+  /**
+   * The name the Station accepted the request under, which differs from the
+   * requested one when that was taken (`Browser (2)`). Absent from a Station
+   * that predates it; a client then shows the name it asked for.
+   */
+  deviceName?: string;
   accountCandidate?: DeviceAccountBindingCandidate;
   requireAccountBinding?: true;
   /**
@@ -1104,6 +1110,14 @@ export interface PairedDevice {
    */
   connectedClients?: ConnectedClientProjection | null;
   /**
+   * Device lists only: whether THE CALLER OF THIS READ could rename this
+   * device, derived with the rename route's own rules (the operator, its
+   * passkey or a device allowed to manage device access; never a delegated
+   * caller's own record or one the operator's credentials are stamped on).
+   * Optional because an older Station does not send it: read it as `false`.
+   */
+  viewerCanRename?: boolean;
+  /**
    * #4519: device lists only. Present while a managed policy that allows no
    * remote clients keeps this unrevoked device from authenticating. It is
    * not revocation and is never persisted: `revocation` is unchanged, and
@@ -1133,6 +1147,17 @@ export interface WebPushSubscription {
     p256dh: string;
     auth: string;
   };
+}
+
+/** Canonical input to the SHA-256 registration check, never a wire payload. */
+export function webPushRegistrationFingerprintInput(
+  subscription: WebPushSubscription,
+): string {
+  return JSON.stringify([
+    subscription.endpoint,
+    subscription.keys.p256dh,
+    subscription.keys.auth,
+  ]);
 }
 
 export interface DevicePairingExchangeRequest {
@@ -1225,6 +1250,11 @@ export interface StationCapabilityFlags {
    * kept Task outputs in one list. Absent on hosted deployments.
    */
   projectLibrary?: boolean;
+  /**
+   * #5401: `POST /config/new-chat-default` records the Station's default
+   * for new chats (`AppConfig.newChatDefault`).
+   */
+  newChatDefault?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**
@@ -1236,6 +1266,8 @@ export interface StationCapabilityFlags {
   conversationStationHandoff?: boolean;
   /** Child steering and its separately paged instruction history. */
   childWorkSteering?: boolean;
+  /** The personal Station supports the Session groups preview API. The operator controls whether it is enabled. */
+  cliSessionGroups?: boolean;
   /** Consented private terminal outcome reads. */
   privateOperationalOutcomes?: boolean;
   /**
@@ -1248,6 +1280,12 @@ export interface StationCapabilityFlags {
   scheduledConversationTarget?: boolean;
   /** #5070: the scheduler accepts a job `projectId` (runs as a Task). */
   projectSchedules?: boolean;
+  /**
+   * The scheduler stores and renames a job's `displayName`, and derives a
+   * slug when a create names none. An older host drops the field without
+   * saying so, so a client offers renaming only with this flag.
+   */
+  schedulerJobDisplayName?: boolean;
   /** SSH environment management (`src-server/services/ssh/`, `/api/ssh-environments`). */
   sshEnvironments?: boolean;
   /**
@@ -1314,6 +1352,16 @@ export interface StationCapabilityFlags {
    * without them answers 404; a client keeps the per-room stream instead.
    */
   projectRoomLive?: boolean;
+  /**
+   * #5063: the `#general` coordinator's routes: its cards
+   * (`GET /api/projects/:slug/room/coordinator`), Start
+   * (`POST …/coordinator/proposals/:proposalId/start`), the status sweep
+   * (`POST …/coordinator/sweep`) and the Project's limits
+   * (`PUT /api/projects/:slug/room-coordinator`). A host without them answers
+   * 404; a client shows no card or sweep. The preview still decides whether
+   * they answer.
+   */
+  projectRoomCoordinator?: boolean;
   /**
    * Scoped pairing (archive#1098): pairing grants and device sessions carry
    * an OAuth-style scope string, enforced by a single route -> required-scope
@@ -1444,6 +1492,13 @@ export interface StationCapabilityFlags {
    * agent" only on this flag.
    */
   troubleshootPrepare?: boolean;
+  /**
+   * #4554: `GET` and `POST /api/tasks/:taskId/resume` exist, so the Station
+   * operator in person can resume an ended Task. A static fact about this
+   * build: whether the route answers is the `task-resume` Feature Preview's,
+   * which refuses with `task_resume_unavailable`. Withdrawn in hosted mode.
+   */
+  taskResume?: boolean;
   /**
    * #4710: `GET /api/analytics/usage-rollup` honours local `connectionId`
    * and `modelConnectionId` filters and groupings, and accepts every provider

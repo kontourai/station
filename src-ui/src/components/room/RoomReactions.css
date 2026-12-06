@@ -126,9 +126,8 @@
   );
 }
 
+/* A phone: the shared bottom sheet (`responsive-sheet`, index.css). */
 .room-sheet-overlay[data-sheet] {
-  align-items: flex-end;
-  padding: 0;
   background: color-mix(in oklab, var(--k-bg) 55%, transparent);
 }
 
@@ -137,7 +136,6 @@
   max-height: min(70dvh, 560px);
   overflow: hidden;
   border-width: var(--k-border-thin) 0 0;
-  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

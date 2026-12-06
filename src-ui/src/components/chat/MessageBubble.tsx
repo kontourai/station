@@ -1,6 +1,9 @@
+import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
-import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
-import { Badge } from '@kontourai/ui/react';
+import {
+  isSupportedTurnProvenanceEnvelope,
+  type TurnProvenanceEngine,
+} from '@kontourai/station-contracts/turn-provenance';
 import {
   Fragment,
   memo,
@@ -79,6 +82,8 @@ import { TaskProposalCard } from './TaskProposalCard';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
+import '../control-surfaces.css';
+import { StatusChip } from '../StatusChip';
 
 // The Task picker owns SDK queries, mutations, dialog primitives, and its own
 // styles. Keep that optional interaction out of the first-paint chat bundle;
@@ -151,7 +156,7 @@ export interface MessageBubbleSession {
    * `ChatMessageList.statusShownElsewhere`. */
   activityShownElsewhere?: boolean;
   /**
-   * The phone transcript folds a SETTLED assistant row's tool work into one
+   * The transcript folds a settled assistant row's tool work into one
    * row (`MessageContent`'s `foldWork`). Only a caller that knows which row
    * is still the open turn sets this; without it no row folds.
    */
@@ -228,7 +233,13 @@ interface MessageBubbleProps {
     agentSlug: string,
     approvalId: string,
     toolName: string,
-    action: 'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny',
+    action:
+      | 'once'
+      | 'trust'
+      | 'trust-server'
+      | 'trust-rule'
+      | 'trust-all'
+      | 'deny',
     approvalThreadId?: string,
     approvalEventId?: string,
   ) => Promise<ToolApprovalOutcome>;
@@ -241,6 +252,15 @@ interface MessageBubbleProps {
   owner?: OwnerAttribution | null;
   /** Display-only human accountability, shown in the expanded provenance. */
   accountableHuman?: string | null;
+  /**
+   * chat-24: on an engine-switch or fresh-context row, the engine the last
+   * recorded turn before it ran on (`transcriptChangeFacts`).
+   */
+  previousEngine?: TurnProvenanceEngine;
+  /** chat-24: on a switch row, how the fresh context before it started. */
+  startedFrom?: ConversationContextBoundaryPolicy;
+  /** chat-24: the row directly follows a drawn switch or fresh context. */
+  afterMarker?: boolean;
 }
 
 function MessageBubbleComponent({
@@ -262,7 +282,23 @@ function MessageBubbleComponent({
   anchorKey,
   owner,
   accountableHuman,
+  previousEngine,
+  startedFrom,
+  afterMarker = false,
 }: MessageBubbleProps) {
+  const isLastMessage = idx === activeSession.messageCount - 1;
+  const rowIsLiveTurn =
+    (activeSession.liveTurnId !== undefined &&
+      msg.turnId === activeSession.liveTurnId) ||
+    (activeSession.liveTailRow === true && isLastMessage);
+  const rowKey =
+    msg.role === 'assistant' && msg.id && msg.sessionId
+      ? JSON.stringify([activeSession.id, msg.sessionId, msg.id])
+      : undefined;
+  // A row that settles on screen keeps its existing Markdown keys.
+  const [initialHistoryRowKey] = useState(() =>
+    msg.turnEnded && !rowIsLiveTurn ? rowKey : undefined,
+  );
   const { developerToolsEnabled } = useDeviceSettings();
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
@@ -355,7 +391,13 @@ function MessageBubbleComponent({
   const handleContentToolApproval = useCallback(
     (
       part: MessageContentPart,
-      action: 'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny',
+      action:
+        | 'once'
+        | 'trust'
+        | 'trust-server'
+        | 'trust-rule'
+        | 'trust-all'
+        | 'deny',
     ) => {
       if (!onToolApproval)
         return Promise.reject(new Error('This chat cannot answer requests.'));
@@ -414,13 +456,25 @@ function MessageBubbleComponent({
     (part) => part.type === 'conversation-handoff',
   )?.conversationHandoff;
   if (handoff) {
-    return <ConversationHandoffBoundary handoff={handoff} agents={agents} />;
+    return (
+      <ConversationHandoffBoundary
+        handoff={handoff}
+        agents={agents}
+        previousEngine={previousEngine}
+        startedFrom={startedFrom}
+      />
+    );
   }
   const contextBoundary = msg.contentParts?.find(
     (part) => part.type === 'conversation-context-boundary',
   )?.conversationContextBoundary;
   if (contextBoundary) {
-    return <ConversationContextBoundary boundary={contextBoundary} />;
+    return (
+      <ConversationContextBoundary
+        boundary={contextBoundary}
+        previousEngine={previousEngine}
+      />
+    );
   }
   const transcriptMarker = transcriptMarkerLabel(msg.contentParts);
   if (transcriptMarker) {
@@ -440,7 +494,6 @@ function MessageBubbleComponent({
   if (msg.role === 'assistant' && !hasVisibleContent && !endedEmpty)
     return null;
 
-  const isLastMessage = idx === activeSession.messageCount - 1;
   const isStreamingMessage = isLastMessage && msg.role === 'assistant';
 
   const isAssistant = msg.role === 'assistant';
@@ -449,17 +502,8 @@ function MessageBubbleComponent({
   const sender = msg.role === 'user' ? msg.sender : undefined;
   const providerSender =
     msg.sender?.kind === 'provider' ? msg.sender : undefined;
-  // A row is the open turn when it carries the live turn's id, or when the
-  // live turn renders as the last row instead of the streaming shell.
-  const rowIsLiveTurn =
-    (activeSession.liveTurnId !== undefined &&
-      msg.turnId === activeSession.liveTurnId) ||
-    (activeSession.liveTailRow === true && isLastMessage);
   const foldWork =
-    isMobile &&
-    isAssistant &&
-    activeSession.foldSettledWork === true &&
-    !rowIsLiveTurn;
+    isAssistant && activeSession.foldSettledWork === true && !rowIsLiveTurn;
   // The meta row's time is the turn's own terminal event time, read from the
   // turn's envelope: `msg.timestamp` can be a client-clock fill-in on some
   // load paths, and a historical row must never state one as its time.
@@ -616,7 +660,7 @@ function MessageBubbleComponent({
   // row's ⋯ trigger (`inlineCopy` below), so none of the desktop sites renders
   // there: one copy per row, never a second one inside the sheet.
   const copyLabel =
-    msg.role === 'user'
+    msg.role === 'user' && !sender && !stationAuthored && !msg.fromPrompt
       ? 'Copy your message'
       : isAssistant
         ? 'Copy answer'
@@ -1099,6 +1143,7 @@ function MessageBubbleComponent({
           <div className="message-details__lead">{renderList(sheetStart)}</div>
           <div className="message-details__actions">{renderList(sheetEnd)}</div>
         </div>
+        {basisChip}
         {sheetAfter}
       </MessageDetails>
     ) : null;
@@ -1136,7 +1181,6 @@ function MessageBubbleComponent({
   // the user's bubble keeps its controls beside it.
   const mobileDetails = isAssistant ? (
     <div className="message-meta">
-      {basisChip}
       {inlineCopy}
       {inlineBranch}
       {details}
@@ -1169,7 +1213,7 @@ function MessageBubbleComponent({
         data-message-mobile={isMobile}
         style={agentAccentStyle(sender)}
       >
-        <IncomingAgentCause sender={sender}>
+        <IncomingAgentCause sender={sender} origin={msg.stationOrigin}>
           <MessageContent
             contentParts={msg.contentParts}
             textContent={textContent}
@@ -1179,6 +1223,7 @@ function MessageBubbleComponent({
             isStreamingMessage={false}
             callerAccess={activeSession.callerAccess}
           />
+          {inlineCopy}
           {metadataControls}
           {metadataIdentity}
           {metadataAfter}
@@ -1191,7 +1236,12 @@ function MessageBubbleComponent({
       className={`message-row ${msg.role === 'user' && !sender ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
         // Phone: a thin rule opens every exchange after the first. A steer is
         // more input on the same turn, not a new exchange.
-        isMobile && msg.role === 'user' && idx > 0 && !continuesTurn
+        // A change marker right above already opens it (chat-24).
+        isMobile &&
+        msg.role === 'user' &&
+        idx > 0 &&
+        !continuesTurn &&
+        !afterMarker
           ? ' message-row--exchange-start'
           : ''
       }`}
@@ -1235,7 +1285,7 @@ function MessageBubbleComponent({
         {...(sender
           ? {
               role: 'group' as const,
-              'aria-label': incomingMessageLabel(sender),
+              'aria-label': incomingMessageLabel(sender, msg.stationOrigin),
               'data-agent-sender-session': sender.sessionId,
             }
           : {})}
@@ -1246,12 +1296,14 @@ function MessageBubbleComponent({
           ) : (
             <IncomingAgentHeader sender={providerSender} />
           ))}
-        {sender && !isMobile && <IncomingAgentHeader sender={sender} />}
+        {sender && !isMobile && (
+          <IncomingAgentHeader sender={sender} origin={msg.stationOrigin} />
+        )}
         {!isMobile && metadataControls}
         {!isMobile && metadataIdentity}
         {rewound ? (
           <div className="message__rewound-badge">
-            <Badge value="Rewound" tone="neutral" />
+            <StatusChip tone="neutral">Rewound</StatusChip>
           </div>
         ) : null}
         {stationAuthored ? (
@@ -1292,6 +1344,9 @@ function MessageBubbleComponent({
               {hasTurnFooter && !isMobile ? turnFooterBar : null}
             </div>
           ) : null}
+          {msg.role === 'user' && msg.steer && (
+            <span className="chat-steer-mark">Steer</span>
+          )}
           <HostImagesContext.Provider value={settledHostImages(msg.hostImages)}>
             <MessageContent
               sessionId={answerSessionId}
@@ -1311,6 +1366,11 @@ function MessageBubbleComponent({
                   : msg.contentParts
               }
               messageKey={anchorKey}
+              pagedHistoryRowKey={
+                rowKey === initialHistoryRowKey
+                  ? initialHistoryRowKey
+                  : undefined
+              }
               textContent={
                 taskProposal
                   ? textContent.replace(
@@ -1340,6 +1400,13 @@ function MessageBubbleComponent({
             />
           )}
         </div>
+        {msg.role === 'assistant' && msg.turnCutOff === 'max-tokens' ? (
+          // The engine stopped at its output limit, so the reply above ends
+          // mid-way even though the turn completed.
+          <p className="message__cut-off-note" role="note">
+            This reply was cut off at the model’s output limit.
+          </p>
+        ) : null}
         {msg.role === 'user' && msg.steerInterruptedRun && (
           <div className="message__steer-note">
             Sent by stopping the step that was running

@@ -7,12 +7,15 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 import type { Tool } from '../types';
 import { AgentEditorToolsTab } from '../views/agent-editor/AgentEditorToolsTab';
-import { createEmptyAgentForm } from '../views/agent-editor/agentsViewUtils';
+import {
+  buildAgentPayload,
+  createEmptyAgentForm,
+} from '../views/agent-editor/agentsViewUtils';
 import type { AgentFormData } from '../views/agent-editor/types';
 
 function Harness({
@@ -57,6 +60,24 @@ function Harness({
     </QueryClientProvider>
   );
 }
+
+test('saves the Station instructions switch as an explicit opt-out', () => {
+  let latest = { ...createEmptyAgentForm('codex'), slug: 'guidance-agent' };
+  render(
+    <Harness
+      initial={latest}
+      onForm={(form) => {
+        latest = form;
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText('Tool settings'));
+  const toggle = screen.getByRole('switch', { name: 'Station instructions' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(buildAgentPayload(latest).tools?.stationInstructions).toBe(false);
+});
 
 describe('agent editor browser tools switch (D14)', () => {
   test('is on for a new agent and switches the form off and back on', () => {
@@ -124,6 +145,7 @@ test('added sources use one compact row and can be removed without changing anot
   let latest = createEmptyAgentForm();
   latest.tools.mcpServers = ['docs', 'reports'];
   latest.tools.available = ['docs_read', 'reports_read'];
+  latest.tools.unattendedAutoApprove = ['*', 'mcp/docs/*', 'reports_read'];
   render(
     <Harness
       initial={latest}
@@ -137,7 +159,16 @@ test('added sources use one compact row and can be removed without changing anot
     />,
   );
   expect(screen.queryByText('Select shown')).toBeNull();
+  const approvals = within(
+    screen.getByRole('region', { name: 'Unattended approvals' }),
+  );
+  expect(
+    approvals.getAllByRole('listitem').map((item) => item.textContent),
+  ).toEqual(['* (all tools)', 'mcp/docs/*', 'reports_read']);
+  expect(approvals.getByText('mcp/docs/*')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Remove Docs' }));
+  expect(approvals.queryByText('mcp/docs/*')).toBeNull();
+  expect(approvals.getByText('reports_read')).toBeTruthy();
   expect(latest.tools.mcpServers).toEqual(['reports']);
   expect(latest.tools.available).toEqual(['reports_read']);
 });

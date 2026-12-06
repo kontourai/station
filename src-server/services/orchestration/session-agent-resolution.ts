@@ -28,7 +28,9 @@
  * delivery-capable provider.
  */
 
+import { createHash } from 'node:crypto';
 import {
+  type AgentDelegationContext,
   type AgentSpec,
   BUILTIN_STATION_AGENT_MCP_SERVER_IDS,
 } from '@kontourai/station-contracts/agent';
@@ -60,6 +62,7 @@ import {
   selectedMcpTools,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { stationEnablesClaudeToolSearch } from '../../runtime/agents/claude-tool-search.js';
+import { isDelegatedToolAllowed } from '../../runtime/agents/delegation.js';
 import { STATION_CAPABILITY_DISCOVERY_GUIDANCE } from '../../runtime/agents/station-capability-discovery.js';
 import {
   composeStationInstructions,
@@ -71,6 +74,7 @@ import { builtinStationApiServerId } from '../../runtime/bootstrap/station-contr
 import { SC_AUTO_APPROVED_TOOLS } from '../../runtime/tools/runtime-control-tools.js';
 import { agentCapabilityUndelivered } from '../../telemetry/metrics.js';
 import { stationControlToolCatalog } from '../../tools/station-control-mcp-server.js';
+import { markCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
 import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-server.js';
 import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
 import { ToolLibraryRefusal } from '../plugins/tool-library-service.js';
@@ -101,12 +105,6 @@ interface SessionAgentResolverOptions {
    */
   isCoordinatorSession?: (threadId: string) => boolean;
   coordinatorGenerationForSession?: (threadId: string) => number;
-  /**
-   * The `station-orchestration-instructions` Feature Preview. Read at each
-   * resolution, never cached: off (or absent) stamps no receipt and attaches
-   * no `stationInstructions`.
-   */
-  stationInstructionsEnabled?: () => boolean;
   /**
    * #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted` (the
    * `codex-tool-families` preview and a qualified Codex version). Asked only
@@ -311,16 +309,14 @@ class ToolApprovalDeliveryError extends Error {}
 
 /**
  * Station-owned orchestration instructions for this session, composed from
- * the station-control tools it is actually offered. Preview-gated, and only
- * when station-control resolved onto the definition.
+ * the station-control tools it is actually offered, when enabled for the Agent.
  *
  * Channel: Claude with an authored prompt appends after it
  * (`definition.stationInstructions`); setting an append with no authored
  * prompt would flip Claude to the preset prompt, so Claude without one, and
  * every engine whose matrix names `instructionsInFirstTurn`, receipts the
- * first turn instead. A resumed engine thread gets NO first-turn stamp (it
- * would duplicate into the thread). Claude's append is per-process, so it is
- * re-attached on resume.
+ * first turn instead. First-turn guidance is due only for a fresh native
+ * transcript. Claude's append is per-process and is reattached on resume.
  */
 async function resolveStationInstructions(args: {
   options: SessionAgentResolverOptions;
@@ -331,7 +327,17 @@ async function resolveStationInstructions(args: {
   spec: AgentSpec;
 }): Promise<void> {
   const { options, input, definition, report, authoredPrompt, spec } = args;
-  if (options.stationInstructionsEnabled?.() !== true) return;
+  if (spec.tools?.stationInstructions === false) {
+    report.stationInstructions = {
+      version: 1,
+      sections: [],
+      bytes: 0,
+      channel: 'none',
+      delivered: false,
+      reason: 'agent-disabled',
+    };
+    return;
+  }
   const control = definition.toolServers?.find(
     (server) => server.id === 'station-control',
   );
@@ -346,7 +352,19 @@ async function resolveStationInstructions(args: {
   // resume fallback never reaches this.
   const codexBoundCatalog = boundChannel && !control.coordinatorDerived;
   const assurance = stationControlAssuranceFor(provider, codexBoundCatalog);
-  if (!assurance) return;
+  if (!assurance) {
+    if (provider === 'opencode') {
+      report.stationInstructions = {
+        version: 1,
+        sections: [],
+        bytes: 0,
+        channel: 'none',
+        delivered: false,
+        reason: 'opencode-assurance-unavailable',
+      };
+    }
+    return;
+  }
   const catalog = stationControlToolCatalog().map((tool) => tool.name);
   const controlTools = effectiveStationControlTools(
     control,
@@ -364,11 +382,22 @@ async function resolveStationInstructions(args: {
   // Device tools are bound-only, so they are in `controlTools` exactly when
   // the session's station-control is `bound` (Claude, or Codex's bound
   // catalog), narrowed by the same allow/disable lists.
+  const delegation = input.metadata?.delegation as
+    | AgentDelegationContext
+    | undefined;
   const composed = composeStationInstructions({
     controlTools,
     browser: browserAllowed && (provider === 'claude' || boundChannel),
     devices: controlTools.has('device_open'),
-    delegated: Boolean(input.metadata?.delegation),
+    delegated: Boolean(delegation),
+    canDelegateFromChild:
+      delegation?.mode === 'isolated-child' &&
+      delegation.depth < delegation.maxDepth &&
+      isDelegatedToolAllowed({
+        delegation,
+        toolName: 'station-control_delegate_task',
+        toolNameMapping: new Map(),
+      }),
     harness,
     // Only when Station itself turns tool search on: under the harness
     // default, Claude Code decides and names the tools it defers.
@@ -394,7 +423,6 @@ async function resolveStationInstructions(args: {
   const base = {
     version: 1 as const,
     sections: composed.sections.map((section) => section.id),
-    digest: composed.digest,
   };
   if (
     provider === 'claude' &&
@@ -402,19 +430,33 @@ async function resolveStationInstructions(args: {
     definition.systemPrompt !== undefined
   ) {
     definition.stationInstructions = composed.text;
-    report.stationInstructions = { ...base, channel: 'system-prompt-append' };
+    report.stationInstructions = {
+      ...base,
+      channel: 'system-prompt-append',
+      digest: composed.digest,
+      bytes: Buffer.byteLength(composed.text),
+      appendText: composed.text,
+    };
     return;
   }
-  if (input.resumeCursor !== undefined) return;
+  // ACP can fall back to a fresh native session. Its adapter publishes the
+  // prepared first-turn receipt only once it knows that a resume failed.
+  if (input.resumeCursor !== undefined && provider !== 'acp') return;
   const firstTurnChannel =
     provider === 'claude' ||
     ENGINE_CAPABILITY_MATRICES[provider]?.instructionsInFirstTurn?.state ===
       'session';
   if (!firstTurnChannel) return;
+  const firstTurnText = wrapFirstTurnStationInstructions(composed.text);
   report.stationInstructions = {
     ...base,
     channel: 'first-turn',
-    firstTurnText: wrapFirstTurnStationInstructions(composed.text),
+    digest: createHash('sha256')
+      .update(firstTurnText)
+      .digest('hex')
+      .slice(0, 16),
+    bytes: Buffer.byteLength(firstTurnText),
+    firstTurnText,
   };
 }
 
@@ -644,6 +686,14 @@ export function createSessionAgentResolver(
                 if (!exemptBuiltinStationControl) {
                   return { ok: false, reason: 'secret-boundary-env' };
                 }
+              }
+              if (
+                !captured &&
+                input.provider === 'claude' &&
+                authoredToolServers.length ===
+                  BUILTIN_STATION_AGENT_MCP_SERVER_IDS.length
+              ) {
+                markCanonicalStationDocsDelivery(definition, toolDef, authored);
               }
               return {
                 ok: true,

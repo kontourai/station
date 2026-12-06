@@ -1,6 +1,6 @@
 import { type Dir, mkdirSync } from 'node:fs';
 import { lstat, mkdtemp, opendir, realpath, rm } from 'node:fs/promises';
-import { devNull, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
@@ -9,6 +9,7 @@ import type {
   RepositoryAcquisition,
   RepositoryAcquisitionRequest,
 } from '@kontourai/station-contracts/project';
+import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { z } from 'zod/v3';
 import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
@@ -86,9 +87,11 @@ function validateSource(
       'Repository source contains control characters.',
     );
   if (isLocalGitSource(source)) {
+    // Anything without a scheme or host reads as a local path here, including
+    // a mistyped URL, so the reason names both accepted forms.
     if (!isAbsolute(source))
       throw new RepositoryAcquisitionInputError(
-        'A local mirror must use an absolute path.',
+        'Use an HTTPS or SSH repository URL, or an absolute path to a local mirror.',
       );
   } else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(source)) {
     let url: URL;
@@ -97,24 +100,32 @@ function validateSource(
     } catch {
       throw new RepositoryAcquisitionInputError('Repository URL is malformed.');
     }
+    if (!['https:', 'ssh:'].includes(url.protocol)) {
+      throw new RepositoryAcquisitionInputError(
+        'Use an HTTPS or SSH repository URL. Other URL schemes are not accepted.',
+      );
+    }
     if (
-      !['https:', 'ssh:'].includes(url.protocol) ||
       url.password ||
       url.search ||
       url.hash ||
-      (url.protocol === 'https:' && url.username) ||
-      !url.hostname ||
-      url.pathname === '/'
+      (url.protocol === 'https:' && url.username)
     ) {
       throw new RepositoryAcquisitionInputError(
         'Use an HTTPS or SSH repository URL without embedded credentials, query or fragment.',
+      );
+    }
+    // A special scheme reports an empty path as '/', ssh:// as ''.
+    if (!url.hostname || url.pathname === '/' || url.pathname === '') {
+      throw new RepositoryAcquisitionInputError(
+        'Include the host and the repository path in the URL.',
       );
     }
   } else if (
     !/^(?:[a-zA-Z0-9._-]+@)?[a-zA-Z0-9.-]+:[a-zA-Z0-9._/-]+$/.test(source)
   ) {
     throw new RepositoryAcquisitionInputError(
-      'Use an HTTPS or SSH repository URL, or an absolute local mirror path.',
+      'Use an HTTPS or SSH repository URL, or an absolute path to a local mirror.',
     );
   }
   if (
@@ -130,6 +141,16 @@ function validateSource(
     );
   }
 }
+
+/**
+ * Every git step after the clone except the first remote read: they answer
+ * from the checkout's own files and need neither the account's credentials
+ * nor its proxy, so they read no global or system configuration. Only the
+ * clone (credential helpers, proxy) and the first remote read after it (the
+ * clone identity check) keep the ordinary environment; `connections.md` names
+ * them.
+ */
+const OFFLINE_GIT_ENV: NodeJS.ProcessEnv = { ...NO_GLOBAL_GIT_CONFIG_ENV };
 
 async function workingDirectory(
   record: RepositoryAcquisition,
@@ -350,6 +371,7 @@ export class RepositoryAcquisitionService {
       const repository = await requireProjectRepository(
         record.checkoutPath,
         record.checkoutPath,
+        { env: OFFLINE_GIT_ENV },
       );
       const checkout = await lstat(record.checkoutPath);
       if (
@@ -358,12 +380,17 @@ export class RepositoryAcquisitionService {
         repository.top !== (await realpath(record.checkoutPath))
       )
         throw new Error('Checkout root changed.');
-      const config = await checkRepositoryConfig(record.checkoutPath, 'read');
+      const config = await checkRepositoryConfig(
+        record.checkoutPath,
+        'read',
+        [],
+        OFFLINE_GIT_ENV,
+      );
       if (!config.ok) throw new Error('Checkout configuration was refused.');
       const options = {
         cwd: record.checkoutPath,
         timeout: 10000,
-        env: { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' },
+        env: { ...OFFLINE_GIT_ENV },
       };
       const commit = (
         await execGit(['rev-parse', '--verify', 'HEAD^{commit}'], options)
@@ -396,7 +423,9 @@ export class RepositoryAcquisitionService {
       } finally {
         await rm(indexDirectory, { recursive: true, force: true });
       }
-      const remotes = await readCheckoutRemotes(record.checkoutPath);
+      const remotes = await readCheckoutRemotes(record.checkoutPath, {
+        env: OFFLINE_GIT_ENV,
+      });
       if (
         commit !== record.resolvedCommit ||
         status.trim() ||
@@ -512,12 +541,18 @@ export class RepositoryAcquisitionService {
             assertCurrent,
             cwd: checkoutPath,
             timeout: 10000,
+            env: { ...OFFLINE_GIT_ENV },
           })
         ).stdout.trim();
         assertCurrent();
         if (!/^[a-f0-9]{40,64}$/.test(commit))
           throw new Error('Commit could not be resolved.');
-        const config = await checkRepositoryConfig(checkoutPath, 'read');
+        const config = await checkRepositoryConfig(
+          checkoutPath,
+          'read',
+          [],
+          OFFLINE_GIT_ENV,
+        );
         assertCurrent();
         if (!config.ok) throw new Error('Checkout configuration was refused.');
         await execGit(['checkout', '--detach', commit, '--'], {
@@ -525,7 +560,7 @@ export class RepositoryAcquisitionService {
           cwd: checkoutPath,
           timeout: 30000,
           // Acquisition materializes bytes; installed filters require separate setup consent.
-          env: { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' },
+          env: { ...OFFLINE_GIT_ENV },
         });
         assertCurrent();
         const selectedDirectory = await workingDirectory(acquiring);
@@ -545,7 +580,7 @@ export class RepositoryAcquisitionService {
           ...acquiring,
           phase: 'failed',
           error:
-            'Repository acquisition failed. Check source access and the requested branch or tag, then retry explicitly.',
+            'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
           updatedAt: new Date().toISOString(),
         };
         return await this.publish(failed, assertCurrent);

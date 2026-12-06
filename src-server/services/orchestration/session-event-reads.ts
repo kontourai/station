@@ -2,6 +2,7 @@ import type { ChildWorkSessionView } from '@kontourai/station-contracts/child-wo
 import type { ConversationContextBoundaryTranscriptMarker } from '@kontourai/station-contracts/conversation-context-boundary';
 import type {
   ConversationTurnActivity,
+  EngineStartWaitObservation,
   OrchestrationConversationEventWindow,
   OrchestrationSessionDetail,
   OrchestrationSessionEventPage,
@@ -30,6 +31,7 @@ import type { SessionReadScope } from './orchestration-service.js';
 import {
   buildOrchestrationSessionSummary,
   type ConversationDraftFacts,
+  eventSequencesOf,
 } from './orchestration-session-state.js';
 import type { TurnProgressTracker } from './turn-progress-tracker.js';
 
@@ -76,6 +78,10 @@ interface SessionEventReadsDeps {
     authority: SessionReadScope,
   ) => boolean;
   readTurnProgress: TurnProgressTracker['read'];
+  /** #4568: a person's engine start queued behind another, by thread. */
+  readEngineStartWait?: (
+    threadId: string,
+  ) => EngineStartWaitObservation | undefined;
   /** #2456: the child-work projection's process-local read for a thread. */
   readChildWork?: (
     threadId: string,
@@ -222,9 +228,11 @@ export class SessionEventReads {
           persisted,
           loaded,
           events: projectionEvents.map((event) => event.payload),
+          eventSequences: eventSequencesOf(projectionEvents),
           eventCount: this.deps.eventStore?.countEventsByThread(threadId),
           ...conversationDraftFactsOption(this.deps.eventStore, threadId),
           turnProgress: this.deps.readTurnProgress(threadId),
+          engineStartWait: this.deps.readEngineStartWait?.(threadId),
           readChildWork: this.deps.readChildWork,
           readOwnedWork: this.deps.readOwnedWork,
           ...this.conversationActivityOption(threadId),
@@ -342,9 +350,11 @@ export class SessionEventReads {
       persisted,
       loaded,
       events: projectionEvents.map((event) => event.payload),
+      eventSequences: eventSequencesOf(projectionEvents),
       eventCount: this.deps.eventStore?.countEventsByThread(threadId),
       ...conversationDraftFactsOption(this.deps.eventStore, threadId),
       turnProgress: this.deps.readTurnProgress(threadId),
+      engineStartWait: this.deps.readEngineStartWait?.(threadId),
       readChildWork: this.deps.readChildWork,
       readOwnedWork: this.deps.readOwnedWork,
       ...this.conversationActivityOption(threadId),
@@ -579,7 +589,7 @@ export class SessionEventReads {
   }
 
   readEventStreamEpoch(): string | undefined {
-    return this.deps.eventStore?.streamEpoch();
+    return this.deps.eventStore?.eventStreamEpoch();
   }
 
   /**

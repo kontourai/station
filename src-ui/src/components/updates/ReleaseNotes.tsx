@@ -185,23 +185,30 @@ export function ReleaseNotes({
 export function ReleaseHistory({
   active = true,
   nativeApp = false,
+  kind,
 }: {
   active?: boolean;
   nativeApp?: boolean;
+  kind?: 'app' | 'server';
 }) {
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState('');
   const id = useId();
   const query = useStationReleaseHistoryQuery(active && expanded);
-  const releases = nativeApp
-    ? query.data
-        ?.slice()
-        .sort(
-          (a, b) =>
-            Number(b.tag.startsWith('desktop-')) -
-            Number(a.tag.startsWith('desktop-')),
-        )
-    : query.data;
+  const releases = query.data?.filter((entry) => {
+    if (kind === 'server') return !entry.tag.startsWith('desktop-');
+    if (kind === 'app')
+      return (
+        entry.tag.startsWith('desktop-') || !entry.version.includes('-nightly.')
+      );
+    return true;
+  });
+  if (nativeApp && !kind)
+    releases?.sort(
+      (a, b) =>
+        Number(b.tag.startsWith('desktop-')) -
+        Number(a.tag.startsWith('desktop-')),
+    );
   const release =
     releases?.find((entry) => entry.tag === selected) ?? releases?.[0];
   return (
@@ -211,7 +218,11 @@ export function ReleaseHistory({
         onToggle={() => setExpanded(!expanded)}
         controls={id}
       >
-        Previous versions and changelogs
+        {kind === 'app'
+          ? 'App releases'
+          : kind === 'server'
+            ? 'Server releases'
+            : 'Previous versions and changelogs'}
       </DisclosureToggle>
       {expanded && (
         <div id={id} className="content-stack">
@@ -230,7 +241,7 @@ export function ReleaseHistory({
             />
           )}
           {query.data &&
-            (query.data.length ? (
+            (releases?.length ? (
               <>
                 <Field label="Release" htmlFor={`${id}-release`}>
                   <Select
@@ -250,10 +261,14 @@ export function ReleaseHistory({
             ) : (
               <Empty
                 label="Nothing here yet"
-                description="Versioned releases have not been published yet."
+                description={
+                  kind
+                    ? 'There are no matching entries in recent releases.'
+                    : 'Versioned releases have not been published yet.'
+                }
               />
             ))}
-          {!query.data?.length && (
+          {!releases?.length && (
             <a
               href={STATION_RELEASE_HISTORY_URL}
               target="_blank"

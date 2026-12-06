@@ -828,8 +828,6 @@
 
     "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
 
-    "src-ui/src/components/setup/ExistingSetupImportStepper.tsx",
-
     "src-ui/src/contexts/ApiBaseContext.tsx",
 
     "src-ui/src/contexts/KeyboardShortcutsContext.tsx",
@@ -1772,7 +1770,47 @@
 
     "src-server/routes/evidence/task-code-reviews.ts",
 
-    "src-ui/src/components/chat/BrowserTurnActivity.tsx"
+    "src-ui/src/components/chat/BrowserTurnActivity.tsx",
+
+    "src-ui/src/__tests__/shortcuts-cheatsheet-layout.browser.test.tsx",
+
+    "src-server/services/projects/project-room-coordinator.ts",
+
+    "src-server/services/projects/project-room-coordinator-store.ts",
+
+    "src-server/runtime/routes/project-room-coordinator-runtime.ts",
+
+    "src-server/runtime/routes/project-room-agent-runtime.ts",
+
+    "packages/shared/src/station-home-store-registry.ts",
+
+    "packages/sdk/src/query-domains/projectRooms.ts",
+
+    "src-ui/src/hooks/orchestration/engineStartWaits.ts",
+
+    "src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts",
+
+    "src-ui/src/hooks/useChatInput.ts",
+
+    "src-server/services/orchestration/__tests__/engine-start-capacity-recovery.test.ts",
+
+    "src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts",
+
+    "src-ui/src/components/setup/CodexPromptImportDialog.tsx",
+
+    "src-server/services/orchestration/session-tool-restriction.ts",
+
+    "src-server/services/orchestration/__tests__/retained-session-sync.test.ts",
+
+    "src-server/services/orchestration/cli-session-group.ts",
+
+    "src-ui/src/components/chat/DeferredTaskShapingHost.tsx",
+
+    "src-ui/src/__tests__/TaskShapingHydration.test.tsx",
+
+    "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
+
+    "src-ui/src/__tests__/active-chats-store.test.ts"
   ],
 
   "checks": [

@@ -1,4 +1,9 @@
 /** @vitest-environment jsdom */
+import {
+  ConnectionStore,
+  ConnectionsProvider,
+} from '@kontourai/station-connect';
+import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import type { ServerUpdateState } from '@kontourai/station-contracts/system-status';
 import type { CoreUpdateStatus } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -39,6 +44,7 @@ function render(ui: ReactElement) {
 }
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn() }));
+let nativeOwnerId: string | undefined;
 vi.mock('../../../build-info', async (importActual) => ({
   ...(await importActual<typeof import('../../../build-info')>()),
   readClientReleaseVersion: () => '0.1.11-nightly.20261105.1',
@@ -55,6 +61,7 @@ vi.mock('../../../platform/useBundledServerStatus', () => ({
   useBundledServerStatus: () => ({
     ownership: context.kind === 'embedded-sidecar' ? 'sidecar' : 'service',
     apiBase: context.apiBase,
+    instanceId: nativeOwnerId,
   }),
 }));
 vi.mock(
@@ -168,6 +175,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   deviceSettingsStore.reset('showReleaseNotesAfterUpdate');
+  deviceSettingsStore.resetMany([
+    'developerToolsEnabled',
+    'experimentalStationUpdatesEnabled',
+  ]);
+  nativeOwnerId = undefined;
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('{}', { status: 404 })),
@@ -240,6 +252,79 @@ test('an informational server notice does not advertise an available update on t
   ).toBeTruthy();
 });
 
+test('the preview shows the local service while another Station is selected and switching never applies an update', async () => {
+  const values = new Map<string, string>();
+  const store = new ConnectionStore({
+    storage: {
+      get: (key) => values.get(key) ?? null,
+      set: (key, value) => values.set(key, value),
+      remove: (key) => values.delete(key),
+    },
+  });
+  const remote = store.add('bmedia', 'https://bmedia.example.test');
+  store.setActive(remote.id);
+  nativeOwnerId = 'desktop-win';
+  context.kind = 'remote-server';
+  const reported = '0.2.0-nightly.2026112701';
+  const handshake = new URL(
+    PUBLIC_STATION_HANDSHAKE_PATH,
+    'http://127.0.0.1:4378',
+  );
+  const fetcher = vi.fn(async (url: URL | string) =>
+    String(url) === handshake.href
+      ? Response.json({
+          schemaVersion: 1,
+          environmentId: 'desktop-win',
+          compatibility: {
+            serverVersion: reported,
+            protocolVersion: 1,
+            minClientProtocol: 1,
+          },
+        })
+      : new Response(null, { status: 404 }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  installFakeNativeUpdater(native, desktopUpdateFixture('idle'));
+  render(
+    <ConnectionsProvider
+      store={store}
+      injectedConnection={{
+        id: 'desktop-win',
+        name: 'desktop-win',
+        source: 'managed-loopback',
+        status: 'running',
+        url: 'http://127.0.0.1:4378',
+        ownerId: 'desktop-win',
+      }}
+    >
+      <UpdatesControl onNavigate={vi.fn()} />
+    </ConnectionsProvider>,
+  );
+  act(() => openUpdates());
+  await screen.findByRole('heading', { name: 'Desktop app' });
+  expect(screen.queryByText('desktop-win')).toBeNull();
+  expect(fetcher).not.toHaveBeenCalledWith(handshake, expect.anything());
+  act(() => {
+    deviceSettingsStore.set('developerToolsEnabled', true);
+    deviceSettingsStore.set('experimentalStationUpdatesEnabled', true);
+  });
+  const panel = screen.getByRole('dialog', { name: 'Updates' });
+  expect(within(panel).getByRole('heading', { name: 'This app' })).toBeTruthy();
+  expect(await within(panel).findByText(reported)).toBeTruthy();
+  expect(within(panel).getByText(/Runs on this computer/)).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledWith(
+    handshake,
+    expect.objectContaining({ credentials: 'omit' }),
+  );
+  fireEvent.click(
+    within(panel).getByRole('button', { name: 'Switch to check: desktop-win' }),
+  );
+  await waitFor(() => expect(store.getActive()?.id).toBe('desktop-win'));
+  expect(serverAction).not.toHaveBeenCalled();
+  act(() => deviceSettingsStore.set('developerToolsEnabled', false));
+  expect(within(panel).queryByRole('heading', { name: 'Stations' })).toBeNull();
+});
+
 test('one panel offers independently labelled app and server downloads, and opening it starts neither', async () => {
   const fake = installFakeNativeUpdater(
     native,
@@ -261,7 +346,9 @@ test('one panel offers independently labelled app and server downloads, and open
   expect(
     within(panel).getByRole('heading', { name: 'Server · Test Station' }),
   ).toBeTruthy();
-  expect(within(panel).queryByLabelText('Automatic download')).toBeNull();
+  expect(
+    within(panel).queryByLabelText('Automatic desktop app download'),
+  ).toBeNull();
   fireEvent.click(
     within(panel).getByRole('button', { name: 'Download server update' }),
   );
@@ -451,7 +538,7 @@ test.each(
         ? 'Restart server'
         : 'Update server';
     const confirmationTitle = desktop
-      ? 'Restart Station to install 0.1.12?'
+      ? 'Restart Station to update?'
       : target === 'staged-server'
         ? 'Restart the server into 0.8.0-nightly.2?'
         : 'Update and restart the server?';
@@ -584,7 +671,7 @@ test.each([false, true])(
     const first = render(<UpdatesControl onNavigate={vi.fn()} />);
     expect(await screen.findByText('New workspace features')).toBeTruthy();
     const dialog = screen.getByRole('dialog', {
-      name: `Updated to Station ${current.currentVersion}`,
+      name: `Station app updated to ${current.currentVersion}`,
     });
     const preference = within(dialog).getByRole('switch', {
       name: 'Show changelog after updates',
@@ -616,7 +703,7 @@ test.each([false, true])(
     else
       expect(
         await screen.findByRole('dialog', {
-          name: 'Updated to Station 0.1.13',
+          name: 'Station app updated to 0.1.13',
         }),
       ).toBeTruthy();
   },
@@ -700,7 +787,7 @@ test('server upgrades open the installed server changelog and another server nev
   const view = render(<UpdatesControl onNavigate={vi.fn()} />);
   expect(
     await screen.findByRole('dialog', {
-      name: 'Updated server 0.8.0-nightly.1',
+      name: 'Test Station updated to 0.8.0-nightly.1',
     }),
   ).toBeTruthy();
   expect(await screen.findByText('Installed server changes')).toBeTruthy();
@@ -716,7 +803,9 @@ test('server upgrades open the installed server changelog and another server nev
     </QueryClientProvider>,
   );
   expect(
-    screen.queryByRole('dialog', { name: 'Updated server 0.8.0-nightly.1' }),
+    screen.queryByRole('dialog', {
+      name: 'Test Station updated to 0.8.0-nightly.1',
+    }),
   ).toBeNull();
   context.apiBase = original;
 });
@@ -767,17 +856,19 @@ test('simultaneous app and server upgrades mount one changelog dialog at a time'
   render(<UpdatesControl onNavigate={vi.fn()} />);
   await screen.findByText('App changes');
   const appDialog = screen.getByRole('dialog', {
-    name: `Updated to Station ${app.currentVersion}`,
+    name: `Station app updated to ${app.currentVersion}`,
   });
   expect(
-    screen.queryByRole('dialog', { name: 'Updated server 0.8.0-nightly.1' }),
+    screen.queryByRole('dialog', {
+      name: 'Test Station updated to 0.8.0-nightly.1',
+    }),
   ).toBeNull();
   fireEvent.click(
     await within(appDialog).findByRole('button', { name: /^Done$/ }),
   );
   await screen.findByText('Queued server changes');
   const serverDialog = screen.getByRole('dialog', {
-    name: 'Updated server 0.8.0-nightly.1',
+    name: 'Test Station updated to 0.8.0-nightly.1',
   });
   expect(within(serverDialog).getByText('Queued server changes')).toBeTruthy();
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -813,13 +904,13 @@ test.each(['version', 'origin'])(
       );
       render(<UpdatesControl onNavigate={vi.fn()} />);
       await screen.findByRole('dialog', {
-        name: 'Updated to Station 0.1.11-nightly.20261105.1',
+        name: 'Station web app updated to 0.1.11-nightly.20261105.1',
       });
       await screen.findByText('Browser upgrade changes');
       fireEvent.click(
         within(
           screen.getByRole('dialog', {
-            name: 'Updated to Station 0.1.11-nightly.20261105.1',
+            name: 'Station web app updated to 0.1.11-nightly.20261105.1',
           }),
         ).getByRole('button', { name: /^Done$/ }),
       );

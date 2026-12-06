@@ -1,5 +1,12 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import {
@@ -51,6 +58,7 @@ import {
   sessionTempRoot,
   sessionTmpDirPath,
 } from '../../services/infra/session-tmpdir.js';
+import { UntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
 
 // The genuine built-in station-control server as it appears in a resolved
 // agent's toolServers — required for `station-control_*` auto-approval to be
@@ -135,6 +143,7 @@ function createConnections(
 
 function createAdapter(
   options: {
+    provider?: AcpAdapterOptions['provider'];
     imageCapability?: boolean;
     loadSessionCapability?: boolean;
     /** Advertise `sessionCapabilities.resume` (`{}`) at initialize. */
@@ -162,6 +171,7 @@ function createAdapter(
     loadSessionError?: unknown;
     onProcess?: (process: FakeAcpProcess, index: number) => void;
     resolvePreToolPolicy?: AcpAdapterOptions['resolvePreToolPolicy'];
+    untrustedContentLedger?: UntrustedContentLedger;
     sendTurnStartWaitMs?: number;
     modelAdvertisementWaitMs?: number;
   } = {},
@@ -171,6 +181,7 @@ function createAdapter(
 } {
   const processes: FakeAcpProcess[] = [];
   const adapter = new AcpAdapter({
+    provider: options.provider,
     getConnections: async () =>
       createConnections(options.connectionOverrides ?? []),
     logger: options.logger ?? {
@@ -182,6 +193,7 @@ function createAdapter(
     mintStationControlMcpAuth: options.mintStationControlMcpAuth,
     revokeStationControlMcpAuth: options.revokeStationControlMcpAuth,
     resolvePreToolPolicy: options.resolvePreToolPolicy,
+    untrustedContentLedger: options.untrustedContentLedger,
     sendTurnStartWaitMs: options.sendTurnStartWaitMs,
     ...(options.modelAdvertisementWaitMs !== undefined
       ? { modelAdvertisementWaitMs: options.modelAdvertisementWaitMs }
@@ -270,6 +282,391 @@ async function nextEvent(
   }
   return result.value;
 }
+
+describe('KAS permission requests', () => {
+  const makeWorkspace = trackTempDirs();
+  const delegation = {
+    mode: 'isolated-child',
+    depth: 1,
+    maxDepth: 2,
+    parentAgentSlug: 'parent',
+    rootAgentSlug: 'parent',
+    denyApprovals: true,
+  };
+
+  async function start(
+    options: {
+      cwd?: string;
+      child?: typeof delegation & {
+        blockedTools?: string[];
+        allowedTools?: string[];
+      };
+      autoApprove?: string[];
+      askBeforeUse?: string[];
+      ledger?: UntrustedContentLedger;
+    } = {},
+  ) {
+    const cwd = options.cwd ?? makeWorkspace('station-kas-permission-');
+    const threadId = 'kas-permissions';
+    const { processes, adapter } = createAdapter({
+      onProcess: (process) => {
+        process.initResult!.agentCapabilities._meta = { kiro: {} };
+      },
+      newSessionModes: {
+        currentModeId: 'station-kas-test',
+        availableModes: [
+          {
+            id: 'station-kas-test',
+            name: 'KAS test',
+            _meta: { kiro: { resource: { source: { origin: 'client' } } } },
+          },
+        ],
+      },
+      untrustedContentLedger: options.ledger,
+      resolvePreToolPolicy: async () =>
+        createStagedPreToolPolicyEvaluator({
+          spec: {
+            name: 'KAS test',
+            prompt: '',
+            tools: {
+              mcpServers: [],
+              autoApprove: options.autoApprove,
+              askBeforeUse: options.askBeforeUse,
+            },
+          },
+          toolNameMapping: new Map(),
+          isGranted: ({ toolName }) =>
+            isAutoApprovedExternalTool(
+              toolName,
+              options.autoApprove,
+              undefined,
+              'self-reported',
+            ),
+          logger: { warn: vi.fn(), info: vi.fn() },
+        }),
+    });
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd,
+      metadata: { connectionId: 'kiro', delegation: options.child },
+      agent: { slug: 'kas-test' },
+    });
+    await nextEvent(events, 'session.started');
+    await nextEvent(events, 'session.configured');
+    const client = processes[0]!.client;
+    return {
+      adapter,
+      threadId,
+      cwd,
+      events,
+      ask(
+        toolId: string,
+        capability: string,
+        resource: string,
+        extra: {
+          consent?: Record<string, unknown>;
+          kiro?: Record<string, unknown>;
+          kind?: 'switch_mode';
+        } = {},
+      ) {
+        return client.requestPermission({
+          sessionId: processes[0]!.sessionId!,
+          toolCall: {
+            toolCallId: toolId,
+            title: 'KAS tool',
+            kind: extra.kind,
+            status: 'pending',
+          },
+          options: PERMISSION_OPTIONS,
+          _meta: {
+            kiro: {
+              toolId,
+              consent: {
+                capability,
+                resource,
+                askType: 'implicit',
+                workspaceRoot: cwd,
+                ...extra.consent,
+              },
+              ...extra.kiro,
+            },
+          },
+        });
+      },
+    };
+  }
+
+  const allowOnce = {
+    outcome: { outcome: 'selected', optionId: 'allow-once' },
+  };
+  const declineWith = (reason: string) => ({
+    outcome: { outcome: 'selected', optionId: 'reject-once' },
+    _meta: { kiro: { rejectionReason: expect.stringContaining(reason) } },
+  });
+
+  test('allows an interactive KAS workspace read and prompts for sensitive reads and writes', async () => {
+    const cwd = makeWorkspace('station-kas-permission-');
+    writeFileSync(join(cwd, 'note.txt'), 'hello');
+    writeFileSync(join(cwd, '.env'), 'CONFIG=test');
+    const { ask, adapter, events, threadId } = await start({ cwd });
+    try {
+      await expect(ask('read_file', 'fs_read', 'note.txt')).resolves.toEqual(
+        allowOnce,
+      );
+      const sensitiveRead = ask('read_file', 'fs_read', '.env');
+      const readRequest = await nextEvent(events, 'request.opened');
+      expect(readRequest).toMatchObject({
+        method: 'request.opened',
+        payload: { toolName: 'read_file', rawInput: { path: '.env' } },
+      });
+      await adapter.respondToRequest(
+        threadId,
+        String(readRequest.requestId),
+        'decline',
+      );
+      await expect(sensitiveRead).resolves.toMatchObject({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+      await nextEvent(events, 'request.resolved');
+
+      const pending = ask('fs_write', 'fs_write', 'note.txt');
+      const opened = await nextEvent(events, 'request.opened');
+      expect(opened).toMatchObject({
+        payload: {
+          toolName: 'fs_write',
+          toolKind: 'edit',
+          rawInput: { path: 'note.txt' },
+        },
+      });
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'acceptForSession',
+      );
+      await expect(pending).resolves.toEqual(allowOnce);
+      await nextEvent(events, 'request.resolved');
+      await expect(ask('fs_write', 'fs_write', 'other.txt')).resolves.toEqual(
+        allowOnce,
+      );
+
+      const explicit = ask('fs_write', 'fs_write', 'other.txt', {
+        consent: { askType: 'explicit' },
+      });
+      const explicitRequest = await nextEvent(events, 'request.opened');
+      await adapter.respondToRequest(
+        threadId,
+        String(explicitRequest.requestId),
+        'decline',
+      );
+      await expect(explicit).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test('askBeforeUse reaches the interactive approval card despite the auto-approve pattern', async () => {
+    const cwd = makeWorkspace('station-kas-permission-');
+    writeFileSync(join(cwd, 'note.txt'), 'hello');
+    const { ask, adapter, events, threadId } = await start({
+      cwd,
+      autoApprove: ['*'],
+      askBeforeUse: ['read_file'],
+    });
+    try {
+      const pending = ask('read_file', 'fs_read', 'note.txt');
+      const opened = await nextEvent(events, 'request.opened');
+      expect(opened).toMatchObject({
+        payload: { toolName: 'read_file', toolKind: 'read' },
+      });
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'accept',
+      );
+      await expect(pending).resolves.toEqual(allowOnce);
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test('uses the KAS MCP identity and preserves the remote web search built-in', async () => {
+    const { ask, adapter, events, threadId } = await start({
+      autoApprove: ['remote_web_search'],
+    });
+    try {
+      const identity = (serverName: string) => ({
+        kiro: { mcpTool: { identity: { serverName, toolName: 'web_search' } } },
+      });
+      await expect(
+        ask('remote_web_search', 'web_search', 'query', identity('remote')),
+      ).resolves.toEqual(allowOnce);
+      const pending = ask(
+        'remote_web_search',
+        'mcp',
+        'query',
+        identity('other'),
+      );
+      const opened = await nextEvent(events, 'request.opened');
+      expect(opened).toMatchObject({
+        payload: { toolName: 'mcp__other__web_search' },
+      });
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'decline',
+      );
+      await expect(pending).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test('lets a delegated child inspect its workspace through KAS built-ins and declines unsafe requests', async () => {
+    const cwd = makeWorkspace('station-kas-permission-');
+    mkdirSync(join(cwd, 'src'));
+    writeFileSync(join(cwd, 'src', 'note.txt'), 'hello');
+    writeFileSync(join(cwd, '.env'), 'CONFIG=test');
+    mkdirSync(join(cwd, '.ssh'));
+    const outside = join(makeWorkspace('station-kas-permission-'), 'note.txt');
+    writeFileSync(outside, 'outside');
+    if (process.platform !== 'win32')
+      symlinkSync(outside, join(cwd, 'linked.txt'));
+    const { ask, adapter } = await start({ cwd, child: delegation });
+    try {
+      for (const [id, resource] of [
+        ['read_file', 'src/note.txt'],
+        ['list_directory', '.'],
+        ['file_search', '.'],
+        ['grep_search', '.'],
+      ]) {
+        await expect(ask(id!, 'fs_read', resource!)).resolves.toEqual(
+          allowOnce,
+        );
+      }
+      for (const [id, capability, resource] of [
+        ['fs_write', 'fs_write', 'src/note.txt'],
+        ['run_command', 'shell', 'pwd'],
+        ['read_file', 'fs_read', outside],
+        ['read_file', 'fs_read', '.env'],
+        ['file_search', 'fs_read', '.ssh'],
+        ['file_search', 'fs_read', '..'],
+        ['grep_search', 'fs_read', '.ssh'],
+        ['grep_search', 'fs_read', '..'],
+        ['unknown_read', 'fs_read', 'src/note.txt'],
+        ...(process.platform === 'win32'
+          ? []
+          : [['read_file', 'fs_read', 'linked.txt']]),
+      ]) {
+        await expect(ask(id!, capability!, resource!)).resolves.toEqual(
+          declineWith('delegated child sessions cannot grant approvals'),
+        );
+      }
+      await expect(
+        ask('read_file', 'fs_read', 'src/note.txt', { kind: 'switch_mode' }),
+      ).resolves.toEqual(
+        declineWith('delegated child sessions cannot grant approvals'),
+      );
+      await expect(
+        ask('read_file', 'fs_read', 'src/note.txt', {
+          consent: { matchedRule: { effect: 'ask' }, scope: 'organization' },
+        }),
+      ).resolves.toEqual(
+        declineWith('delegated child sessions cannot grant approvals'),
+      );
+      await expect(
+        ask('read_file', 'fs_read', 'src/note.txt', {
+          kiro: {
+            mcpTool: {
+              identity: { serverName: 'other', toolName: 'read_file' },
+            },
+          },
+        }),
+      ).resolves.toEqual(
+        declineWith('delegated child sessions cannot grant approvals'),
+      );
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test('applies a delegated KAS write grant and declines escalations', async () => {
+    const { ask, adapter } = await start({
+      child: delegation,
+      autoApprove: ['fs_write'],
+    });
+    try {
+      await expect(ask('fs_write', 'fs_write', 'note.txt')).resolves.toEqual(
+        allowOnce,
+      );
+      await expect(
+        ask('fs_write', 'fs_write', 'note.txt', {
+          consent: { askType: 'explicit' },
+        }),
+      ).resolves.toEqual(declineWith('cannot grant approvals'));
+      await expect(
+        ask('fs_write', 'fs_write', 'note.txt', { kind: 'switch_mode' }),
+      ).resolves.toEqual(declineWith('cannot grant approvals'));
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test.each([
+    {
+      child: { ...delegation, blockedTools: ['read_file'] },
+      reason: 'is not allowed',
+    },
+    {
+      child: { ...delegation, allowedTools: ['file_search'] },
+      reason: 'is not allowed',
+    },
+    {
+      child: delegation,
+      askBeforeUse: ['read_file'],
+      reason: 'cannot grant approvals',
+    },
+  ])(
+    'applies the staged policy before allowing a safe delegated read ($reason)',
+    async ({ reason, ...options }) => {
+      const cwd = makeWorkspace('station-kas-permission-');
+      writeFileSync(join(cwd, 'note.txt'), 'hello');
+      const { ask, adapter } = await start({
+        ...options,
+        cwd,
+        autoApprove: ['*'],
+      });
+      try {
+        await expect(ask('read_file', 'fs_read', 'note.txt')).resolves.toEqual(
+          declineWith(reason),
+        );
+      } finally {
+        await adapter.stopAll();
+      }
+    },
+  );
+
+  test('stops a KAS write to agent instructions after an untrusted read despite auto-approval', async () => {
+    const ledger = new UntrustedContentLedger();
+    const { ask, adapter, threadId } = await start({
+      ledger,
+      autoApprove: ['*'],
+    });
+    try {
+      ledger.markConversation(threadId, Promise.resolve(true));
+      await expect(
+        ask('str_replace', 'fs_write', 'AGENTS.md'),
+      ).resolves.toEqual(declineWith('after reading untrusted content'));
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+});
 
 async function requestPermission(
   client: ACPClientCallbacks,
@@ -1404,7 +1801,11 @@ describe('AcpAdapter', () => {
       const evaluator = vi
         .fn()
         .mockResolvedValueOnce({ behavior: 'defer' })
-        .mockResolvedValueOnce({ behavior: 'ask', required: true });
+        .mockResolvedValueOnce({
+          behavior: 'ask',
+          required: true,
+          guardianReason: 'The only-if-asked rule requires a person.',
+        });
       const { adapter, processes } = createAdapter({
         resolvePreToolPolicy: async () => evaluator,
       });
@@ -1437,7 +1838,10 @@ describe('AcpAdapter', () => {
         'mcp__tools__write',
       );
       const required = await nextEvent(iterator, 'required request.opened');
-      expect(required.method).toBe('request.opened');
+      expect(required).toMatchObject({
+        method: 'request.opened',
+        guardianReason: 'The only-if-asked rule requires a person.',
+      });
       await adapter.respondToRequest(
         'required-ask',
         String(required.requestId),
@@ -1664,7 +2068,7 @@ describe('AcpAdapter', () => {
        * guardian whose verdict the test sets. Only the guardian's model call
        * is replaced.
        */
-      function guardianPolicy(decision: 'allow' | 'deny') {
+      function guardianPolicy(decision: 'allow' | 'deny' | 'defer') {
         const reviewToolCall = vi.fn(async () => ({
           decision,
           reason: `guardian says ${decision}`,
@@ -1685,7 +2089,7 @@ describe('AcpAdapter', () => {
       }
       async function start(
         threadId: string,
-        decision: 'allow' | 'deny',
+        decision: 'allow' | 'deny' | 'defer',
         metadata: Record<string, unknown> = {},
       ) {
         const { evaluator, reviewToolCall } = guardianPolicy(decision);
@@ -1712,6 +2116,20 @@ describe('AcpAdapter', () => {
           reviewToolCall,
         };
       }
+      test('an unattended enforce guardian defer declines the ACP request immediately', async () => {
+        const { adapter, client, reviewToolCall } = await start(
+          'thread-guardian-defer',
+          'defer',
+        );
+        await expect(
+          requestPermission(client, 'deferred', 'mcp__tools__write'),
+        ).resolves.toEqual({
+          outcome: { outcome: 'selected', optionId: 'reject-once' },
+        });
+        expect(reviewToolCall).toHaveBeenCalledOnce();
+        await adapter.stopAll();
+      });
+
       const planExits = [
         ['switch', { name: 'mcp__tools__exit', kind: 'switch_mode' }],
         ['exit-plan', { name: 'ExitPlanMode' }],
@@ -2875,7 +3293,11 @@ describe('AcpAdapter', () => {
             connectionFingerprint: staleFingerprint,
           },
         }),
-      ).rejects.toThrow(/different engine connection configuration/i);
+      ).rejects.toMatchObject({
+        code: 'acp_resume_configuration_changed',
+        failurePhase: 'refused',
+        message: expect.stringContaining('Continue with chat history'),
+      });
 
       // Rejected before ever spawning a process for the stale cursor.
       expect(processes).toHaveLength(0);
@@ -4341,6 +4763,143 @@ describe('AcpAdapter', () => {
     }
   });
 
+  test.each(['agy', 'kiro-cli'])(
+    'Full access on %s answers regular ACP asks, then Ask takes effect without restarting',
+    async (command) => {
+      const { adapter, processes } = createAdapter({
+        connectionOverrides: [
+          { id: 'other', command: `/usr/bin/${command}`, args: ['acp'] },
+        ],
+      });
+      const threadId = 'antigravity-approval';
+      const events = adapter.streamEvents()[Symbol.asyncIterator]();
+      try {
+        await adapter.startSession({
+          provider: 'acp',
+          threadId,
+          cwd: '/tmp/project',
+          metadata: { connectionId: 'other' },
+          confinement: 'host',
+          modelOptions: { approvalMode: 'never' },
+        });
+        await nextEvent(events, 'session.started');
+        expect(await nextEvent(events, 'session.configured')).toMatchObject({
+          metadata: { approvalMode: 'never' },
+        });
+
+        const permission = (
+          id: string,
+          kind: 'other' | 'switch_mode',
+          options = [PERMISSION_OPTIONS[0]!, PERMISSION_OPTIONS[2]!],
+        ) =>
+          processes[0]!.client.requestPermission({
+            sessionId: 'ignored-by-adapter',
+            toolCall: { toolCallId: id, title: id, name: id, kind },
+            options,
+          });
+        await expect(
+          permission('mcp_station-control_get_appearance', 'other'),
+        ).resolves.toEqual({
+          outcome: { outcome: 'selected', optionId: 'allow-once' },
+        });
+        const persistent = permission('always-only', 'other', [
+          PERMISSION_OPTIONS[1]!,
+          PERMISSION_OPTIONS[2]!,
+        ]);
+        const persistentRequest = await nextEvent(events, 'request.opened');
+        expect(persistentRequest).toMatchObject({ title: 'always-only' });
+        await adapter.respondToRequest(
+          threadId,
+          String(persistentRequest.requestId),
+          'decline',
+        );
+        await expect(persistent).resolves.toEqual({
+          outcome: { outcome: 'selected', optionId: 'reject-once' },
+        });
+        await nextEvent(events, 'request.resolved');
+
+        const plan = permission('plan-exit', 'switch_mode');
+        const planRequest = await nextEvent(events, 'request.opened');
+        expect(planRequest).toMatchObject({
+          method: 'request.opened',
+          title: 'plan-exit',
+        });
+        await adapter.respondToRequest(
+          threadId,
+          String(planRequest.requestId),
+          'decline',
+        );
+        await plan;
+        await nextEvent(events, 'request.resolved');
+
+        await adapter.sendTurn({
+          threadId,
+          input: 'Continue',
+          confinement: 'host',
+          modelOptions: { approvalMode: 'ask' },
+        });
+        await nextEvent(events, 'turn.started');
+        processes[0]!.resolvePrompt('end_turn');
+        await nextEvent(events, 'turn.completed');
+        expect(processes).toHaveLength(1);
+
+        const ask = permission('mcp_station-control_get_appearance', 'other');
+        const opened = await nextEvent(events, 'request.opened');
+        expect(opened).toMatchObject({
+          method: 'request.opened',
+          title: 'mcp_station-control_get_appearance',
+        });
+        await adapter.respondToRequest(
+          threadId,
+          String(opened.requestId),
+          'decline',
+        );
+        await expect(ask).resolves.toEqual({
+          outcome: { outcome: 'selected', optionId: 'reject-once' },
+        });
+      } finally {
+        await adapter.stopAll();
+      }
+    },
+  );
+
+  test('a delegated child cannot auto-approve a nameless ACP edit through the parent defaults', async () => {
+    const { adapter, processes } = createAdapter();
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    try {
+      await adapter.startSession({
+        provider: 'acp',
+        threadId: 'approval-forbidden-child',
+        cwd: '/tmp/project',
+        metadata: {
+          connectionId: 'kiro',
+          delegation: {
+            mode: 'isolated-child',
+            depth: 1,
+            maxDepth: 2,
+            parentAgentSlug: 'parent',
+            rootAgentSlug: 'parent',
+            denyApprovals: true,
+          },
+        },
+        modelOptions: { approvalMode: 'auto' },
+      });
+      await nextEvent(events, 'session.started');
+      await nextEvent(events, 'session.configured');
+      await expect(
+        processes[0]!.client.requestPermission({
+          sessionId: 'ignored-by-adapter',
+          toolCall: { toolCallId: 'nameless', title: 'Edit', kind: 'edit' },
+          options: PERMISSION_OPTIONS,
+        }),
+      ).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
   test('acceptForSession grants the whole tool: a later call auto-allows with no prompt', async () => {
     const { adapter, processes } = createAdapter();
     const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
@@ -4374,6 +4933,294 @@ describe('AcpAdapter', () => {
     });
     expect(await nextEventOrTimeout(iterator, 150)).toBe('TIMED_OUT');
     await adapter.stopAll();
+  });
+
+  test("an 'all' session answer allows every later request without a prompt, but never a plan exit", async () => {
+    const { adapter, processes } = createAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const threadId = 'thread-session-grant-all';
+    await adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    await nextEvent(iterator, 'session.started');
+    await nextEvent(iterator, 'session.configured');
+    expect(adapter.metadata.sessionGrantScopes).toContain('all');
+    const client = processes[0].client;
+    const planExit = (toolCallId: string) =>
+      client.requestPermission({
+        sessionId: 'ignored-by-adapter',
+        toolCall: {
+          toolCallId,
+          title: 'Ready to code?',
+          rawInput: { plan: 'Step 1' },
+          name: 'mcp__tools__exit',
+          kind: 'switch_mode',
+        },
+        options: PERMISSION_OPTIONS,
+      } as RequestPermissionRequest);
+    try {
+      const first = requestPermission(client, 'tool-first', 'my-tool');
+      const opened = await nextEvent(iterator, 'request.opened');
+      // Station offers it: the adapter marks the request.
+      expect(opened).toMatchObject({ payload: { sessionGrantAll: true } });
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'acceptForSession',
+        { sessionGrantScope: 'all' },
+      );
+      // The engine is sent allow-once, never allow-always: an engine that
+      // cached that would stop asking Station.
+      await expect(first).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
+      });
+      await nextEvent(iterator, 'request.resolved');
+
+      // Another tool, and a nameless call: answered with allow-once, no prompt.
+      await expect(
+        requestPermission(client, 'tool-other', 'other-tool'),
+      ).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
+      });
+      await expect(requestPermission(client, 'tool-nameless')).resolves.toEqual(
+        {
+          outcome: { outcome: 'selected', optionId: 'allow-once' },
+        },
+      );
+      // Both resolved without an answer, so neither was put to a person.
+
+      // A request offering allow-always alone is the person's: the grant
+      // only ever selects allow-once.
+      const alwaysOnly = client.requestPermission({
+        sessionId: 'ignored-by-adapter',
+        toolCall: { toolCallId: 'always-only', title: 'x', name: 'x-tool' },
+        options: [PERMISSION_OPTIONS[1]!, PERMISSION_OPTIONS[2]!],
+      } as RequestPermissionRequest);
+      const alwaysOpened = await nextEvent(iterator, 'request.opened');
+      await adapter.respondToRequest(
+        threadId,
+        String(alwaysOpened.requestId),
+        'decline',
+      );
+      await expect(alwaysOnly).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+      await nextEvent(iterator, 'request.resolved');
+
+      // A plan exit is still a person's, and is not offered the grant.
+      const exit = planExit('plan-exit');
+      const exitOpened = await nextEvent(iterator, 'request.opened');
+      expect(exitOpened).toMatchObject({
+        payload: { toolKind: 'switch_mode' },
+      });
+      expect(
+        (exitOpened as { payload?: Record<string, unknown> }).payload
+          ?.sessionGrantAll,
+      ).toBeUndefined();
+      await adapter.respondToRequest(
+        threadId,
+        String(exitOpened.requestId),
+        'decline',
+      );
+      await expect(exit).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test("an allow-always-only request refuses 'all' and stays open for a valid answer", async () => {
+    const { adapter, processes } = createAdapter({
+      connectionOverrides: [
+        { id: 'other', command: '/usr/bin/agy', args: ['acp'] },
+      ],
+    });
+    const threadId = 'thread-session-grant-all-always-only';
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    try {
+      await adapter.startSession({
+        provider: 'acp',
+        threadId,
+        cwd: '/tmp/project',
+        metadata: { connectionId: 'other' },
+      });
+      await nextEvent(events, 'session.started');
+      await nextEvent(events, 'session.configured');
+      const client = processes[0]!.client;
+      const alwaysOnly = client.requestPermission({
+        sessionId: 'ignored-by-adapter',
+        toolCall: { toolCallId: 'always-only', title: 'x', name: 'x-tool' },
+        options: [PERMISSION_OPTIONS[1]!, PERMISSION_OPTIONS[2]!],
+      } as RequestPermissionRequest);
+      const opened = await nextEvent(events, 'request.opened');
+      // Not offered: the only allow it could send is allow-always.
+      expect(
+        (opened as { payload?: Record<string, unknown> }).payload
+          ?.sessionGrantAll,
+      ).toBeUndefined();
+      await expect(
+        adapter.respondToRequest(
+          threadId,
+          String(opened.requestId),
+          'acceptForSession',
+          {
+            sessionGrantScope: 'all',
+          },
+        ),
+      ).rejects.toThrow('This ACP request does not offer Allow once.');
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'decline',
+      );
+      await expect(alwaysOnly).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+      await nextEvent(events, 'request.resolved');
+      // No session grant of any kind was minted: the same tool asks again,
+      // and so does another one.
+      const again = requestPermission(client, 'again', 'x-tool');
+      const againOpened = await nextEvent(events, 'request.opened');
+      await adapter.respondToRequest(
+        threadId,
+        String(againOpened.requestId),
+        'decline',
+      );
+      await expect(again).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+      await nextEvent(events, 'request.resolved');
+      const other = requestPermission(client, 'other', 'other-tool');
+      const otherOpened = await nextEvent(events, 'request.opened');
+      expect(otherOpened).toMatchObject({
+        payload: { sessionGrantAll: true },
+      });
+      await adapter.respondToRequest(
+        threadId,
+        String(otherOpened.requestId),
+        'decline',
+      );
+      await expect(other).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test("an approval-mode change ends an 'all' grant, and it left no tool grant behind", async () => {
+    const { adapter, processes } = createAdapter({
+      connectionOverrides: [
+        { id: 'other', command: '/usr/bin/agy', args: ['acp'] },
+      ],
+    });
+    const threadId = 'thread-session-grant-all-mode';
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    try {
+      await adapter.startSession({
+        provider: 'acp',
+        threadId,
+        cwd: '/tmp/project',
+        metadata: { connectionId: 'other' },
+        confinement: 'host',
+        modelOptions: { approvalMode: 'ask' },
+      });
+      await nextEvent(events, 'session.started');
+      await nextEvent(events, 'session.configured');
+      const client = processes[0]!.client;
+      const first = requestPermission(client, 'granted-1', 'granted-tool');
+      const opened = await nextEvent(events, 'request.opened');
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'acceptForSession',
+        { sessionGrantScope: 'all' },
+      );
+      await expect(first).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
+      });
+      await nextEvent(events, 'request.resolved');
+      // Under Ask, the grant answers another tool without a prompt.
+      await expect(
+        requestPermission(client, 'covered', 'other-tool'),
+      ).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
+      });
+
+      await adapter.sendTurn({
+        threadId,
+        input: 'Continue',
+        confinement: 'host',
+        modelOptions: { approvalMode: 'auto' },
+      });
+      await nextEvent(events, 'turn.started');
+      processes[0]!.resolvePrompt('end_turn');
+      await nextEvent(events, 'turn.completed');
+
+      // Auto answers edits only: the tool the 'all' answer was given on, and
+      // any other, is asked again.
+      for (const [id, tool] of [
+        ['after-1', 'granted-tool'],
+        ['after-2', 'other-tool'],
+      ] as const) {
+        const asked = requestPermission(client, id, tool);
+        const reopened = await nextEvent(events, 'request.opened');
+        expect(reopened).toMatchObject({ payload: { toolName: tool } });
+        await adapter.respondToRequest(
+          threadId,
+          String(reopened.requestId),
+          'decline',
+        );
+        await expect(asked).resolves.toEqual({
+          outcome: { outcome: 'selected', optionId: 'reject-once' },
+        });
+        await nextEvent(events, 'request.resolved');
+      }
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
+  test('a plain session answer grants only its tool, not every request', async () => {
+    const { adapter, processes } = createAdapter();
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const threadId = 'thread-session-grant-tool-only';
+    await adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    await nextEvent(iterator, 'session.started');
+    await nextEvent(iterator, 'session.configured');
+    const client = processes[0].client;
+    try {
+      const first = requestPermission(client, 'tool-first', 'my-tool');
+      const opened = await nextEvent(iterator, 'request.opened');
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'acceptForSession',
+      );
+      await first;
+      await nextEvent(iterator, 'request.resolved');
+      const other = requestPermission(client, 'tool-other', 'other-tool');
+      const reopened = await nextEvent(iterator, 'request.opened');
+      await adapter.respondToRequest(
+        threadId,
+        String(reopened.requestId),
+        'decline',
+      );
+      await expect(other).resolves.toEqual({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
   });
 
   test('multiplexes two concurrent sessions against two different ACP connections', async () => {
@@ -4433,7 +5280,45 @@ describe('AcpAdapter', () => {
     expect(await adapter.hasSession('thread-other')).toBe(false);
   });
 
-  test('#354 a refusal or exhausted request budget completes the turn but keeps the ACP stop reason', async () => {
+  test('a tool refused after configuration changes settles a silent ACP end as an actionable failure', async () => {
+    const { adapter, processes } = createAdapter({
+      resolvePreToolPolicy: async () => async () => ({
+        behavior: 'deny',
+        staleGeneration: true,
+        denial: { allowed: false, reason: 'Agent configuration changed' },
+      }),
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const threadId = 'thread-stale-policy';
+    await adapter.startSession({
+      provider: 'acp',
+      threadId,
+      metadata: { connectionId: 'kiro' },
+      agent: { slug: 'engine-lab' },
+    });
+    await nextEvent(iterator, 'session.started');
+    await nextEvent(iterator, 'session.configured');
+    await adapter.sendTurn({ threadId, input: 'Read a file' });
+    const started = await nextEvent(iterator, 'turn.started');
+    const process = processes[0]!;
+    await expect(
+      requestPermission(process.client, 'tool-stale', 'read_file'),
+    ).resolves.toEqual({
+      outcome: { outcome: 'selected', optionId: 'reject-once' },
+    });
+    process.resolvePrompt('end_turn');
+    expect(await nextEvent(iterator, 'runtime.error')).toMatchObject({
+      method: 'runtime.error',
+      turnId: started.turnId,
+      code: 'stale_generation',
+      kind: 'permission_denied',
+      // The conversation's next message restarts it under the current
+      // configuration; a new chat is not needed.
+      message: expect.stringContaining('Send your next message to continue'),
+    });
+  });
+
+  test('#354 refusal and request budget exhaustion settle as non-retryable failures with their provider reason', async () => {
     const { adapter, processes } = createAdapter();
     const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
 
@@ -4458,7 +5343,7 @@ describe('AcpAdapter', () => {
       completions.push(
         (await nextEvent(
           iterator,
-          `turn.completed (${stopReason})`,
+          `terminal (${stopReason})`,
         )) as unknown as Record<string, unknown>,
       );
     }
@@ -4467,14 +5352,43 @@ describe('AcpAdapter', () => {
     expect(ended).toMatchObject({ finishReason: 'stop' });
     expect(ended).not.toHaveProperty('stopReason');
     expect(refused).toMatchObject({
-      method: 'turn.completed',
-      finishReason: 'other',
-      stopReason: 'refusal',
+      method: 'runtime.error',
+      code: 'acp-turn-refused',
+      retryable: false,
+      details: { stopReason: 'refusal' },
     });
     expect(exhausted).toMatchObject({
-      method: 'turn.completed',
-      finishReason: 'other',
-      stopReason: 'max_turn_requests',
+      method: 'runtime.error',
+      code: 'acp-turn-request-limit',
+      retryable: false,
+      details: { stopReason: 'max_turn_requests' },
+    });
+    await adapter.stopAll();
+  });
+
+  test('OpenCode over ACP reports an unconfirmed result when its actual prompt reply omits the reason', async () => {
+    const { adapter, processes } = createAdapter({ provider: 'opencode' });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'opencode',
+      threadId: 'thread-stop',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    await nextEvent(iterator, 'session.started');
+    await nextEvent(iterator, 'session.configured');
+    await adapter.sendTurn({ threadId: 'thread-stop', input: 'work' });
+    await nextEvent(iterator, 'turn.started');
+
+    // Exercise a protocol reply from an implementation that omitted stopReason.
+    processes[0].resolvePrompt(
+      undefined as unknown as Parameters<FakeAcpProcess['resolvePrompt']>[0],
+    );
+    expect(await nextEvent(iterator, 'runtime.error')).toMatchObject({
+      provider: 'opencode',
+      method: 'runtime.error',
+      code: 'acp-turn-outcome-unknown',
+      retryable: false,
     });
     await adapter.stopAll();
   });
@@ -6278,11 +7192,19 @@ describe('station#1182: runtime-reported model', () => {
       },
     });
 
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
     await adapter.startSession({
       provider: 'acp',
       threadId: 'thread-mode-turn',
       cwd: '/tmp/project',
       metadata: { connectionId: 'kiro' },
+    });
+    expect((await nextEvent(iterator, 'session.started')).method).toBe(
+      'session.started',
+    );
+    expect(await nextEvent(iterator, 'initial mode')).toMatchObject({
+      method: 'session.configured',
+      metadata: { acpSessionMode: 'ask' },
     });
     expect(processes[0].setModeCalls).toEqual([]);
 
@@ -6292,6 +7214,10 @@ describe('station#1182: runtime-reported model', () => {
       modelOptions: { mode: 'code' },
     });
     expect(processes[0].setModeCalls).toEqual(['code']);
+    expect(await nextEvent(iterator, 'engine mode')).toMatchObject({
+      method: 'session.engine-mode-observed',
+      modeId: 'code',
+    });
     processes[0].resolvePrompt('end_turn');
 
     await adapter.stopAll();
@@ -8606,7 +9532,7 @@ describe('AcpAdapter provider-plan quota projection (#2265)', () => {
     await adapter.stopAll();
   });
 
-  test('an unknown transport-shaped rejection stays generic and carries no quota code', async () => {
+  test('the local ACP connection close produces transport guidance without quota facts', async () => {
     const { adapter, turn, errorEvent } = await startFailedQuotaTurn({
       threadId: 'thread-transport',
       rejection: new Error('ACP connection closed'),
@@ -8615,12 +9541,16 @@ describe('AcpAdapter provider-plan quota projection (#2265)', () => {
       method: 'runtime.error',
       severity: 'error',
       turnId: turn.turnId,
-      message: 'ACP connection closed',
+      code: 'acp-transport-closed',
+      kind: 'unavailable',
+      failurePhase: 'failed',
+      retryable: true,
+      message: expect.stringContaining('provider outcome is unknown'),
     });
     expect(errorEvent).not.toMatchObject({
       code: 'provider-plan-quota-exhausted',
     });
-    expect('code' in errorEvent && errorEvent.code).toBeFalsy();
+    expect(errorEvent).not.toHaveProperty('details');
     await adapter.stopAll();
   });
 

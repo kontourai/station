@@ -98,11 +98,13 @@ export const shellStubs: Plugin = {
 };
 
 let cachedCss: string | undefined;
-function appCss(): string {
+export function appCss(): string {
   if (cachedCss) return cachedCss;
   const css = [
     'src-ui/src/index.css',
+    'src-ui/src/components/ActionOverflowMenu.css',
     'src-ui/src/components/chat/chat.css',
+    'src-ui/src/components/control-surfaces.css',
     'src-ui/src/components/chat/TranscriptTurnRail.css',
   ]
     .map((path) => resolveCssImports(resolve(ROOT, path)))

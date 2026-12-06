@@ -1,0 +1,25 @@
+{
+  "revision": "0e4af48c165b0634928c559c3646dc26d2959561",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Adds beginConsent (a choice's receipts applied with delivery held, restored on failure), a delivery hold, and the operator's effective endpointConfigured in the status. No change to what is collected, how it is identified, or where it is sent; the privacy inventory is unchanged and the page's claims were read against that.","inputs":["src-server/services/usage-telemetry-service.ts"]}
+  ]
+}

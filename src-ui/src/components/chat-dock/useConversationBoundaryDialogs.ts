@@ -1,6 +1,12 @@
-import { useConversationContextBoundaryStatusQuery } from '@kontourai/station-sdk';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentData } from '../../contexts/AgentsContext';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { chatBelongsToStation } from '../../connections/station-state';
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
 import type { ChatSession, FileAttachment } from '../../types';
 import {
@@ -8,11 +14,16 @@ import {
   isSessionExecutionActive,
 } from '../../utils/execution';
 import type { SelectableModel } from '../../utils/modelCapabilities';
-import { agentRunnability } from '../agent-runnability';
 import {
-  readConversationContextBoundaryUiState,
-  writeConversationContextBoundaryUiState,
+  type ContextBoundaryAuthority,
+  observeContextBoundary,
+  useContextBoundaryRecovery,
 } from './conversationContextBoundaryUiState';
+
+interface ForkSourceView {
+  id: string;
+  conversationId?: string;
+}
 
 export interface ForkFollowUp {
   mode: 'regenerate' | 'edit';
@@ -30,22 +41,27 @@ export interface ForkFollowUp {
  * and the fork attempt's abort/generation bookkeeping all read the same
  * active session.
  *
- * `ConversationBoundaryDialogs` renders the handoff and context-reset
- * dialogs from this object; the fork members are consumed by the dock's
- * `ChatDockModalStack` and its transcript fork affordance.
+ * `ConversationBoundaryDialogs` renders the handoff, fork and context-reset
+ * dialogs from this object; the dock's `runFork` drives the fork members.
  */
 export function useConversationBoundaryDialogs({
-  agents,
   apiBase,
   activeSession,
   allSessions,
+  contextBoundaryAuthority,
+  forkScope,
+  forkViewId,
 }: {
-  agents: AgentData[];
   apiBase: string;
   activeSession: ChatSession | null;
   allSessions: ChatSession[];
+  contextBoundaryAuthority?: ContextBoundaryAuthority;
+  forkScope?: string;
+  forkViewId?: string;
 }) {
-  const handoffReturnFocusRef = useRef<HTMLButtonElement | null>(null);
+  const handoffReturnFocusRef = useRef<
+    HTMLButtonElement | HTMLTextAreaElement | null
+  >(null);
   const [handoffSource, setHandoffSource] = useState<{
     id: string;
     agentSlug: string;
@@ -71,12 +87,16 @@ export function useConversationBoundaryDialogs({
     providerId?: string;
     providerType?: string;
     sourceSessionId?: string;
-    idempotencyKey: string;
     /**
      * #4406: what the fork does once open — Regenerate sends the message
      * again, Edit and resend puts it in the composer.
      */
     followUp?: ForkFollowUp;
+    /**
+     * Regenerate / Edit and resend with a runnable Agent: the fork runs
+     * without the dialog, which appears only if it fails.
+     */
+    quiet?: boolean;
   } | null>(null);
   const [forkOperation, setForkOperation] = useState<{
     pending: boolean;
@@ -84,76 +104,97 @@ export function useConversationBoundaryDialogs({
   }>({ pending: false, error: null });
   const forkAbortRef = useRef<AbortController | null>(null);
   const forkGenerationRef = useRef(0);
-  const cancelFork = useCallback(() => {
+  const forkIntentRef = useRef<{
+    view: ForkSourceView;
+    scope: string | undefined;
+    isAuthorityCurrent: () => boolean;
+    selectingDestination: boolean;
+    unsubscribe: () => void;
+  } | null>(null);
+  const retireFork = useCallback(() => {
     forkGenerationRef.current += 1;
+    forkIntentRef.current?.unsubscribe();
+    forkIntentRef.current = null;
     forkAbortRef.current?.abort();
     forkAbortRef.current = null;
+  }, []);
+  useLayoutEffect(() => retireFork, [retireFork]);
+  const cancelFork = useCallback(() => {
+    retireFork();
     setForkOperation({ pending: false, error: null });
     setForkSource(null);
+  }, [retireFork]);
+  const isForkIntentCurrent = useCallback(() => {
+    const intent = forkIntentRef.current;
+    if (!intent?.isAuthorityCurrent()) return false;
+    const chat = activeChatsStore.getSnapshot()[intent.view.id];
+    return Boolean(
+      chat &&
+        chatBelongsToStation(chat) &&
+        chat.conversationId === intent.view.conversationId,
+    );
   }, []);
-  const forkEligibleAgents = useMemo(() => {
-    if (!forkSource) return agents;
-    return agents
-      .filter((agent) => agentRunnability(agent).runnable)
-      .sort((left, right) => {
-        if (left.slug === forkSource.agentSlug) return -1;
-        if (right.slug === forkSource.agentSlug) return 1;
-        return 0;
-      });
-  }, [agents, forkSource]);
+  useLayoutEffect(() => {
+    const intent = forkIntentRef.current;
+    if (
+      intent &&
+      (!isForkIntentCurrent() ||
+        (!intent.selectingDestination &&
+          (intent.scope !== forkScope ||
+            (forkViewId && forkViewId !== intent.view.id))))
+    ) {
+      cancelFork();
+    }
+  }, [cancelFork, forkScope, forkViewId, isForkIntentCurrent]);
+  const beginForkIntent = (
+    view: ForkSourceView,
+    isAuthorityCurrent: () => boolean,
+  ) => {
+    cancelFork();
+    forkIntentRef.current = {
+      view,
+      scope: forkScope,
+      isAuthorityCurrent,
+      selectingDestination: false,
+      // Observe removal before a close/reopen can reuse the same local ID.
+      unsubscribe: activeChatsStore.subscribe(() => {
+        if (!isForkIntentCurrent()) cancelFork();
+      }),
+    };
+    return forkGenerationRef.current;
+  };
+  const moveForkIntentToLiveView = (view: ForkSourceView) => {
+    if (forkIntentRef.current) forkIntentRef.current.view = view;
+  };
+  const selectForkDestination = () => {
+    if (forkIntentRef.current)
+      forkIntentRef.current.selectingDestination = true;
+  };
   const [contextResetSource, setContextResetSource] = useState<{
     id: string;
   } | null>(null);
 
   const activeConversationId = activeSession?.conversationId ?? '';
-  const [contextBoundaryStored, setContextBoundaryStored] = useState(() =>
-    activeConversationId
-      ? readConversationContextBoundaryUiState(activeConversationId)
-      : null,
-  );
+  const open = activeSession?.conversationOpenState;
+  const contextBoundarySessionId =
+    open?.status === 'fresh-context-ready' &&
+    open.conversation.id === activeConversationId
+      ? open.predecessorSessionId
+      : (activeSession?.currentSessionId ?? activeSession?.id);
+  const scope =
+    contextBoundaryAuthority && activeConversationId && contextBoundarySessionId
+      ? {
+          ...contextBoundaryAuthority,
+          conversationId: activeConversationId,
+          sessionId: contextBoundarySessionId,
+        }
+      : undefined;
+  const { candidate: contextBoundaryCandidate, boundary: contextBoundary } =
+    useContextBoundaryRecovery(scope, apiBase);
   useEffect(() => {
-    setContextBoundaryStored(
-      activeConversationId
-        ? readConversationContextBoundaryUiState(activeConversationId)
-        : null,
-    );
-    const onStorage = () =>
-      setContextBoundaryStored(
-        activeConversationId
-          ? readConversationContextBoundaryUiState(activeConversationId)
-          : null,
-      );
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, [activeConversationId]);
-  // The SDK owns this read (`useConversationContextBoundaryStatusQuery`), and
-  // `ConversationContextResetDialog` — the dock's own overlay for the same
-  // conversation — already calls it. This used to be a second, hand-rolled
-  // query against the same endpoint under a different key, so a dock with the
-  // dialog open ran two caches and two two-second timers over one status.
-  // Same call shape as the dialog's, so both observe one cache entry.
-  const contextBoundaryStatusQuery = useConversationContextBoundaryStatusQuery(
-    activeConversationId,
-    contextBoundaryStored?.idempotencyKey ?? '',
-    apiBase,
-    { enabled: Boolean(contextBoundaryStored), refetchInterval: 2_000 },
-  );
-  useEffect(() => {
-    if (!contextBoundaryStored || !contextBoundaryStatusQuery.data) return;
-    if (
-      contextBoundaryStored.status === contextBoundaryStatusQuery.data.status &&
-      contextBoundaryStored.boundaryId ===
-        contextBoundaryStatusQuery.data.boundaryId &&
-      contextBoundaryStored.policy === contextBoundaryStatusQuery.data.policy
-    )
-      return;
-    setContextBoundaryStored(
-      writeConversationContextBoundaryUiState(
-        contextBoundaryStored.idempotencyKey,
-        contextBoundaryStatusQuery.data,
-      ),
-    );
-  }, [contextBoundaryStatusQuery.data, contextBoundaryStored]);
+    if (scope && contextBoundaryCandidate && contextBoundary)
+      observeContextBoundary(scope, contextBoundaryCandidate, contextBoundary);
+  }, [scope, contextBoundaryCandidate, contextBoundary]);
 
   // The queue publishes every durable transition through its own
   // subscription, so this reads a cached projection and is told when it
@@ -167,25 +208,35 @@ export function useConversationBoundaryDialogs({
       turn.conversationId === activeSession?.conversationId ||
       turn.sessionId === activeSession?.id,
   ).length;
-  const contextBoundaryStatus =
-    contextBoundaryStatusQuery.data?.status ?? contextBoundaryStored?.status;
+  const contextBoundaryStatus = contextBoundary?.status;
   const contextBoundaryLabel =
-    contextBoundaryStatus === 'reserved'
-      ? `Next message: ${(contextBoundaryStatusQuery.data?.policy ?? contextBoundaryStored?.policy) === 'empty-next-cold-start' ? 'starts fresh' : 'continues'}`
-      : contextBoundaryStatus === 'claimed'
-        ? 'Reset in progress'
-        : contextBoundaryStatus === 'indeterminate'
-          ? 'Reset unconfirmed, check the chat'
-          : contextBoundaryStatus === 'failed'
-            ? 'Reset failed, retry available'
-            : undefined;
+    contextBoundaryCandidate &&
+    !contextBoundaryCandidate.legacy &&
+    !contextBoundaryStatus
+      ? 'Check reset status'
+      : contextBoundaryStatus === undefined &&
+          !activeSession?.orchestrationSessionStarted &&
+          !activeSession?.conversationOpenPending &&
+          !activeSession?.conversationOpenFailed &&
+          open?.status === 'fresh-context-ready' &&
+          open.conversation.id === activeSession?.conversationId &&
+          open.canContinue &&
+          open.callerAccess?.continue !== false
+        ? 'Next message starts fresh'
+        : contextBoundaryStatus === 'reserved'
+          ? `Next message: ${contextBoundary?.policy === 'empty-next-cold-start' ? 'starts fresh' : 'continues'}`
+          : contextBoundaryStatus === 'claimed'
+            ? 'Reset in progress'
+            : contextBoundaryStatus === 'indeterminate'
+              ? 'Reset unconfirmed, check the chat'
+              : contextBoundaryStatus === 'failed'
+                ? 'Reset failed, retry available'
+                : undefined;
   const hasLocalDeferredMessages = Boolean(
     activeSession?.queuedMessages?.length ||
       activeSession?.queuedMessageFailure ||
       activeSession?.unsentMessages?.length,
   );
-  const contextBoundarySessionId =
-    activeSession?.currentSessionId ?? activeSession?.id;
   // One reason gates every boundary action this hook owns: continuing with
   // another Agent, switching engines, and replacing engine context. The words
   // therefore name no single action; each surface supplies its own subject.
@@ -204,7 +255,7 @@ export function useConversationBoundaryDialogs({
               : undefined;
 
   const openConversationHandoff = useCallback(
-    (returnFocusTarget: HTMLButtonElement | null) => {
+    (returnFocusTarget: HTMLButtonElement | HTMLTextAreaElement | null) => {
       if (!activeSession?.conversationId) return;
       handoffReturnFocusRef.current = returnFocusTarget;
       setHandoffSource({
@@ -217,11 +268,14 @@ export function useConversationBoundaryDialogs({
   );
 
   const openExecutionHandoff = useCallback(
-    (model?: SelectableModel) => {
+    (
+      model?: SelectableModel,
+      returnFocusTarget?: HTMLTextAreaElement | null,
+    ) => {
       if (!activeSession?.conversationId) return;
       // The engine picker owns no button to return to; the dialog returns
       // focus to the composer instead.
-      handoffReturnFocusRef.current = null;
+      handoffReturnFocusRef.current = returnFocusTarget ?? null;
       setHandoffSource({
         id: activeSession.conversationId,
         agentSlug: activeSession.agentSlug,
@@ -264,10 +318,13 @@ export function useConversationBoundaryDialogs({
     forkAbortRef,
     forkGenerationRef,
     cancelFork,
-    forkEligibleAgents,
+    beginForkIntent,
+    isForkIntentCurrent,
+    moveForkIntentToLiveView,
+    selectForkDestination,
     contextResetSource,
     setContextResetSource,
-    setContextBoundaryStored,
+    contextBoundaryAuthority,
     contextBoundaryLabel,
     contextBoundarySessionId,
     hasLocalDeferredMessages,

@@ -6,6 +6,7 @@ import {
   acpApprovalControl,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import {
   type ACPFirstHandshakeListener,
   addACPManagerConnection,
@@ -28,6 +29,9 @@ import type { AcpSessionListing } from './acp-session-listing.js';
 export class ACPManager {
   private probes = new Map<string, ACPProbe>();
   private configs = new Map<string, ACPConnectionConfig>();
+  private periodicProbesStarted = false;
+  private probeLifecycle = 0;
+  private shutdownsInFlight = 0;
   private probeTimer: ReturnType<typeof setInterval> | null = null;
   private firstHandshakeListener?: ACPFirstHandshakeListener;
   /** Connections whose cold first-contact continuation is still running. */
@@ -58,13 +62,34 @@ export class ACPManager {
     configs: ACPConnectionConfig[],
     initiator: ACPProbeInitiator = 'request',
   ): Promise<void> {
+    const lifecycle = this.shutdownsInFlight === 0 ? this.probeLifecycle : null;
     await Promise.all(
       configs.map((config) => this.addConnection(config, initiator)),
     );
-    // startAll runs again on every registry refresh; a stale timer would keep
-    // sweeping alongside the new one.
+    if (lifecycle !== this.probeLifecycle) return;
+    this.periodicProbesStarted = true;
+    this.clearProbeTimer();
+    this.reconcileProbeTimer();
+  }
+
+  private clearProbeTimer(): void {
     if (this.probeTimer) clearInterval(this.probeTimer);
-    this.probeTimer = setInterval(() => void this.runProbes(), 60_000);
+    this.probeTimer = null;
+  }
+
+  private reconcileProbeTimer(): void {
+    if (!this.periodicProbesStarted || this.probes.size === 0) {
+      this.clearProbeTimer();
+    } else {
+      this.probeTimer ??= setInterval(() => {
+        const startedAt = beginSyncWork();
+        try {
+          void this.runProbes();
+        } finally {
+          endSyncWork('timer.acp-probe-sweep', startedAt);
+        }
+      }, 60_000);
+    }
   }
 
   /**
@@ -93,7 +118,25 @@ export class ACPManager {
     });
   }
 
+  /**
+   * Reads the CURRENT effective ACP switch (the persisted setting, never a
+   * value captured at boot) before every periodic probe round. Probing runs
+   * the engine's program, so while the switch is off the round starts
+   * nothing; the probes are kept, and the first due round after it is turned
+   * back on probes again. A read that fails counts as off: nothing is
+   * started on a guess.
+   */
+  setSwitchReader(read: () => Promise<boolean>): void {
+    this.readSwitch = read;
+  }
+
+  private readSwitch?: () => Promise<boolean>;
+
   private async runProbes(): Promise<void> {
+    if (this.readSwitch) {
+      const on = await this.readSwitch().catch(() => false);
+      if (!on) return;
+    }
     await runACPManagerProbes({
       sessions: new Map(),
       probes: this.probes,
@@ -110,27 +153,40 @@ export class ACPManager {
     config: ACPConnectionConfig,
     initiator: ACPProbeInitiator = 'request',
   ): Promise<boolean> {
+    // A connection that is turned off is never probed, by boot, a registry
+    // reload or the periodic sweep: probing runs the engine's program. One
+    // that was on loses its probe, so its sweep stops with it. An explicit
+    // Add or Retry answers for a turned-off engine before it gets here
+    // (`connectNewACPConnection`).
+    if (config.enabled === false) {
+      this.continuing.delete(config.id);
+      if (this.probes.has(config.id)) await this.removeConnection(config.id);
+      return false;
+    }
     // A registry reload re-adds every saved connection. Replacing a probe
     // whose first start is still running would dispose it mid-start and its
     // success could never register; the same config keeps that probe.
-    if (
-      this.continuing.has(config.id) &&
-      isDeepStrictEqual(this.configs.get(config.id), config)
-    ) {
-      return false;
+    if (isDeepStrictEqual(this.configs.get(config.id), config)) {
+      if (this.continuing.has(config.id)) return false;
+      // A check of the same setup should carry forward its probe history.
+      if (initiator === 'request') return this.reconnect(config.id);
     }
     this.continuing.delete(config.id);
-    return addACPManagerConnection({
-      config,
-      initiator,
-      probes: this.probes,
-      configs: this.configs,
-      logger: this.logger,
-      ...(this.createProbe ? { createProbe: this.createProbe } : {}),
-      managedWorkspaceHomeDir: this.managedWorkspaceHomeDir,
-      eventBus: this.eventBus,
-      removeConnection: (id) => this.removeConnection(id),
-    });
+    try {
+      return await addACPManagerConnection({
+        config,
+        initiator,
+        probes: this.probes,
+        configs: this.configs,
+        logger: this.logger,
+        ...(this.createProbe ? { createProbe: this.createProbe } : {}),
+        managedWorkspaceHomeDir: this.managedWorkspaceHomeDir,
+        eventBus: this.eventBus,
+        removeConnection: (id) => this.removeConnection(id),
+      });
+    } finally {
+      this.reconcileProbeTimer();
+    }
   }
 
   async removeConnection(id: string): Promise<void> {
@@ -140,6 +196,7 @@ export class ACPManager {
       probes: this.probes,
       configs: this.configs,
     });
+    this.reconcileProbeTimer();
   }
 
   async reconnect(id: string): Promise<boolean> {
@@ -173,15 +230,21 @@ export class ACPManager {
   }
 
   async shutdown(): Promise<void> {
+    this.probeLifecycle++;
+    this.shutdownsInFlight++;
+    this.periodicProbesStarted = false;
     const probeTimer = this.probeTimer;
     this.probeTimer = null;
-    const timers = await shutdownACPManager({
-      probeTimer,
-      cullTimer: null,
-      probes: this.probes,
-      configs: this.configs,
-    });
-    this.probeTimer = timers.probeTimer;
+    try {
+      await shutdownACPManager({
+        probeTimer,
+        cullTimer: null,
+        probes: this.probes,
+        configs: this.configs,
+      });
+    } finally {
+      this.shutdownsInFlight--;
+    }
   }
 
   isConnected(): boolean {

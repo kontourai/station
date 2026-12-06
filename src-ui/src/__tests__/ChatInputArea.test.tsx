@@ -25,6 +25,7 @@ import {
   endConversationReferenceDrag,
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
+import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
@@ -145,8 +146,140 @@ function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   return props;
 }
 
+function accountSendMode(
+  mode?: 'steer' | 'queue',
+  status: React.ContextType<
+    typeof AccountPreferencesContext
+  >['status'] = 'account',
+): React.ContextType<typeof AccountPreferencesContext> {
+  return {
+    status,
+    data: { schemaVersion: 1, values: { chatDefaultSendMode: mode } },
+    saving: false,
+    retrying: false,
+    waitingForConnection: false,
+    error: false,
+    conflict: false,
+    save: vi.fn(),
+    retry: vi.fn(),
+  };
+}
+
 describe('ChatInputArea', () => {
-  test('keeps Send and Stop available during a turn, steering natively by default', () => {
+  test('follows the account default until choosing a mode for this Session', async () => {
+    const props = chatInputAreaProps({
+      turnInFlight: true,
+      busyFollowUp: 'steer',
+      onQueueFollowUp: vi.fn(),
+    });
+    const account = accountSendMode('steer');
+    const view = (value: typeof account, sessionId = 'first') => (
+      <AccountPreferencesContext.Provider value={value}>
+        <ChatInputArea {...props} sessionId={sessionId} />
+      </AccountPreferencesContext.Provider>
+    );
+    const { rerender } = render(view(accountSendMode('steer', 'loading')));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Queue' }),
+    ).toBeTruthy();
+    rerender(view(account));
+    const mode = screen.getByRole('button', { name: 'Send mode: Steer' });
+    const send = screen.getByRole('button', { name: /^Send$/ });
+    expect(mode.nextElementSibling).toBe(send);
+    expect(mode.querySelector('svg path')?.getAttribute('d')).toMatch(
+      /M2\.5 4\.5.*M2\.5 11\.5/,
+    );
+    await act(async () => fireEvent.click(send));
+    expect(props.onSend).toHaveBeenCalledWith('steer');
+
+    rerender(view(accountSendMode('queue')));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Queue' }),
+    ).toBeTruthy();
+    rerender(view(account));
+    fireEvent.click(screen.getByRole('button', { name: 'Send mode: Steer' }));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Queue' }),
+    ).toBeTruthy();
+    expect(account.save).not.toHaveBeenCalled();
+
+    rerender(view(account, 'second'));
+    expect(screen.queryByRole('dialog', { name: 'Send mode' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Steer' }),
+    ).toBeTruthy();
+    rerender(view(account, 'first'));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Steer' }),
+    ).toBeTruthy();
+  });
+
+  test.each<[string, Partial<React.ComponentProps<typeof ChatInputArea>>]>([
+    ['unsupported steering', { busyFollowUp: 'queue' }],
+    [
+      'attached file',
+      {
+        attachments: [
+          {
+            id: 'file',
+            name: 'test.txt',
+            type: 'text/plain',
+            size: 4,
+            data: 'dGVzdA==',
+          },
+        ],
+      },
+    ],
+    [
+      'staged attachment',
+      {
+        attachmentStages: [
+          {
+            name: 'test.txt',
+            mimeType: 'text/plain',
+            clientAttachmentId: 'file',
+            size: 4,
+            state: 'complete',
+            progress: 100,
+          },
+        ],
+      },
+    ],
+  ])(
+    'queues with a saved Steer default when the draft has %s',
+    async (_, overrides) => {
+      const props = chatInputAreaProps({
+        turnInFlight: true,
+        busyFollowUp: 'steer',
+        busyQueueTakesFiles: true,
+        onQueueFollowUp: vi.fn(),
+      });
+      const account = accountSendMode('steer');
+      const view = (
+        options: Partial<React.ComponentProps<typeof ChatInputArea>> = {},
+      ) => (
+        <AccountPreferencesContext.Provider value={account}>
+          <ChatInputArea {...props} {...options} />
+        </AccountPreferencesContext.Provider>
+      );
+      const { rerender } = render(view(overrides));
+      expect(
+        screen.getByRole('button', { name: 'Send mode: Queue' }),
+      ).toBeTruthy();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: /^Send$/ })),
+      );
+      expect(props.onQueueFollowUp).toHaveBeenCalledOnce();
+      expect(props.onSend).not.toHaveBeenCalled();
+      expect(account.save).not.toHaveBeenCalled();
+      rerender(view());
+      expect(
+        screen.getByRole('button', { name: 'Send mode: Steer' }),
+      ).toBeTruthy();
+    },
+  );
+
+  test('queues with Send on a native steering engine and keeps Stop available', () => {
     const onQueueFollowUp = vi.fn(async () => {});
     const onSend = vi.fn(async () => {});
     renderChatInputArea({
@@ -156,11 +289,11 @@ describe('ChatInputArea', () => {
       onSend,
     });
     expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe(
-      'Steer this turn…',
+      'Queue a follow-up…',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(onSend).toHaveBeenCalledOnce();
-    expect(onQueueFollowUp).not.toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onQueueFollowUp).toHaveBeenCalledOnce();
     expect(
       screen.getByRole('button', { name: 'Stop the current turn' }),
     ).toBeTruthy();
@@ -172,7 +305,7 @@ describe('ChatInputArea', () => {
     expect(composer?.contains(screen.getByRole('textbox'))).toBe(true);
   });
 
-  test('an explicit Queue choice wins over the native steer default', () => {
+  test('switching back to Queue clears an explicit Steer choice', () => {
     const onQueueFollowUp = vi.fn(async () => {});
     const onSend = vi.fn(async () => {});
     renderChatInputArea({
@@ -182,9 +315,7 @@ describe('ChatInputArea', () => {
       onSend,
     });
     fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Queue for next turn' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send mode: Steer' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(onQueueFollowUp).toHaveBeenCalledOnce();
     expect(onSend).not.toHaveBeenCalled();
@@ -982,7 +1113,7 @@ describe('ChatInputArea', () => {
     expect(props.onCancel).toHaveBeenCalled();
   });
 
-  test('the Send dropdown selects native steer and keyboard submission follows that choice', () => {
+  test('the Send mode toggle selects native steer and keyboard submission follows that choice', () => {
     const onQueueFollowUp = vi.fn(async () => {});
     const onSend = vi.fn(async () => {});
     renderChatInputArea({
@@ -992,13 +1123,33 @@ describe('ChatInputArea', () => {
       onSend,
     });
     fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Steer this turn' }));
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
     expect(onSend).toHaveBeenCalledOnce();
     expect(onQueueFollowUp).not.toHaveBeenCalled();
   });
 
-  test('safe stop-and-send is named distinctly from native steering', () => {
+  test.each([
+    { input: '', visible: false },
+    { input: 'A follow-up', visible: true },
+  ])(
+    'the desktop Steer/Queue picker takes no room until there is a draft ($visible)',
+    ({ input, visible }) => {
+      renderChatInputArea({
+        input,
+        turnInFlight: true,
+        busyFollowUp: 'steer',
+        onQueueFollowUp: vi.fn(),
+      });
+      expect(
+        Boolean(screen.queryByRole('button', { name: /^Send mode:/ })),
+      ).toBe(visible);
+      expect(
+        screen.getByRole('button', { name: 'Stop the current turn' }),
+      ).toBeTruthy();
+    },
+  );
+
+  test('safe stop-and-send is available through the inline toggle', () => {
     renderChatInputArea({
       turnInFlight: true,
       busyFollowUp: 'steer',
@@ -1007,10 +1158,11 @@ describe('ChatInputArea', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
     expect(
-      screen.getByRole('button', {
-        name: 'Steer when safe',
-      }),
-    ).toBeTruthy();
+      screen
+        .getByRole('button', { name: 'Send mode: Steer' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.queryByRole('dialog', { name: 'Send mode' })).toBeNull();
   });
 
   test.each([
@@ -1225,7 +1377,7 @@ describe('ChatInputArea', () => {
     expect(
       screen.getByText('Existing models, if shown, may be out of date.'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('option', { name: /Claude Sonnet/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Claude Sonnet/ }));
     expect(onModelSelect).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'claude-sonnet' }),
     );
@@ -1295,7 +1447,7 @@ describe('ChatInputArea', () => {
     ).toBe('Big Pickle');
     expect(
       modelButton.querySelector('.chat-input__chip-caption')?.textContent,
-    ).toBe('Engine & model');
+    ).toBe('Model');
     // The source moved from a second visible line into the accessible name:
     // that subline is what made this pill two rows tall on a phone, and the
     // override state stays visible via the pill's own variant class.
@@ -1661,7 +1813,7 @@ describe('ChatInputArea', () => {
 
     // Start an escalation on session A — opens the mode sheet and picks full
     // access, which must land on the confirm step rather than applying.
-    if (!screen.queryByRole('dialog', { name: 'Run setup' }))
+    if (!screen.queryByRole('dialog', { name: 'Agent & model' }))
       fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
     // The mode sheet is lazy-loaded; wait for it rather than the Suspense null.
@@ -2535,20 +2687,20 @@ test('on a phone, choosing another engine closes Run setup; another model of the
       onModelSelect,
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    expect(screen.getByRole('dialog', { name: 'Run setup' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
-        'option',
-        { name: /Claude Opus/ },
+        'button',
+        { name: /^Claude Opus/ },
         { timeout: 5_000 },
       ),
     );
-    expect(screen.getByRole('dialog', { name: 'Run setup' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('option', { name: /GPT Six/ }));
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
     expect(onModelSelect).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: 'gpt-6' }),
     );
-    expect(screen.queryByRole('dialog', { name: 'Run setup' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),

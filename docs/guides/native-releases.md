@@ -81,9 +81,10 @@ the authoritative lock graph rather than guessing from installed layout.
 `@cyclonedx/cyclonedx-npm` remains pinned to `6.0.1`; `src-desktop/Cargo.toml`
 records the matching `cargo-cyclonedx` tool pin `0.5.9`. The container producer
 also pins `anchore/sbom-action` at
-`3ad7283483fc7af8ff2b4ea19663c2d5ca935e26` and Syft `1.51.0`: after push it
+`66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c` and Syft `1.51.0`: after push it
 scans `ghcr.io/kontourai/station@sha256:...` (never a mutable tag) as
-CycloneDX JSON. Its nonempty package inventory is bound to the recorded image
+CycloneDX 1.6 JSON, the version the release validator requires. Its nonempty
+package inventory is bound to the recorded image
 digest, source SHA, and two-platform descriptor, transferred as a runner
 scratch artifact, and converted to the canonical `container/image` fragment.
 Scratch source is never admitted to `release-assets` or uploaded to the draft;
@@ -136,6 +137,17 @@ signing notice from the inventory and appends it to the generated changelog and 
 claims, a Windows claim that differs from its receipt, missing bytes, duplicate
 variants, source/tag disagreement, invalid checksums, and missing updater
 signatures.
+
+Release Stage invokes the same `npm run build:desktop` wrapper as Windows
+Nightly. It supplies the Stable signing and version overlays. The wrapper
+appends the generated WiX resource overlay, which uses shallow source paths.
+The runtime planner separately shortens installed dependency paths without
+changing Node's required versions, and refuses Windows dependency paths that
+cannot fit beneath a 45-character installation root. The generated installer
+path budget covers all resource destinations and is consumed by the NSIS preinstall
+hook, which rejects a longer root before its runtime cleanup. This hook does not
+govern MSI custom installation roots. See [desktop staging](desktop-build.md)
+for the runtime layout and pruning contract.
 
 The release tag is also the native application version authority. The root
 `package.json` records one stable release-train base (`X.Y.Z`); preflight
@@ -244,7 +256,42 @@ replaces `latest.json` last. It records separate macOS and Windows claims for
 that one provider operation; the two desktop outcomes must agree. The Android
 job records its own provider claim — `reported_success` from a provider readback, or `unknown`
 with the run reference when its provider step did not succeed — as a
-per-platform state artifact.
+per-platform state artifact. The Play readback
+(`scripts/query-google-play-release.mjs`, which the protected verifier also
+runs) reads the internal track and bundles through a temporary edit that it
+never commits. Each attempt builds a new client, acquires its access token as
+its own time-limited stage (`authenticate`, `acquire-client`,
+`acquire-token`), creates its own edit, reads it and deletes it; nothing read in
+one attempt is reused. The token stage needs its own limit because
+google-auth-library sends the external-account STS exchange with no timeout of
+its own: a stalled exchange is abandoned at the limit, and the command exits
+explicitly so the abandoned socket cannot keep it running. A timeout, a network
+failure, a 408, a 429 (waiting for `Retry-After` when it is longer) or a 5xx is
+retried after 2 s and then 5 s, up to three attempts. Each phase is limited to
+15 s and never past a 60 s budget, and no attempt starts with less than 10 s
+left. An edit cleanup that starts at the deadline still gets 5 s, so the
+readback ends within 65 s; the verifier allows it 90 s, and the workflow step
+allows 3 minutes, after which the unknown claim is recorded. Still fail-closed:
+any other HTTP status (a 403 or 404 means the identity or grant is wrong), an
+observation the parser rejects, a spent budget, and a cleanup that fails after
+a failed read, unless both failures are of a retryable class (one stall is
+likely to cover the read and its cleanup), in which case the attempt is retried
+like any other. A cleanup that fails after a good read is a stderr warning that
+names the phase and the edit, because an uncommitted edit never changes the
+live app. Google's edits documentation says Play invalidates an open edit when
+the same account next creates one; that is not verified here. If it holds, an
+attempt whose create is abandoned client-side but still lands at Play after the
+next attempt's create could invalidate the later attempt's edit, and its read
+would fail with an HTTP status that is not retried; the message names the
+phase, the attempt and the status, so such a failure is recognisable. When the
+verifier's 90 s limit on the readback trips, it reports that the adapter did not
+finish and includes the adapter's stderr lines. Each failure names the phase
+and the attempt, never the provider's own error text.
+Not verified: stable releases upload a different package with the same service
+account, and if Play's one-open-edit rule spans apps, a readback's edit (up to
+three on the retry path) could invalidate an overlapping stable upload's edit.
+Four Nightly runs (43418305981, 43530636495, 44019513466 and 44705853565) went
+red because a single 15 s attempt stalled after a committed upload.
 
 The protected verifier (`protected-finalize`) runs whenever at least one of
 Android or the shared desktop release published. It joins all three platform
@@ -423,6 +470,9 @@ run time. This is only an available configured subset, and fleet/CLI
 completion remains `NOT_VERIFIED`.
 
 ## macOS installer disk image
+
+Tagged builds ask Tauri to produce only the application bundle. The release
+packager seals that app and owns disk image creation.
 
 Stable RC/final and Nightly disk images open as an installer window: fixed
 660×400 icon view, toolbar, sidebar, path bar and status bar hidden, 128-point
@@ -622,20 +672,14 @@ safe for the staged vendor executables in the Node dependency tree.
 
 The release job therefore builds `.deb` and `.rpm` first with the ordinary
 `tauri.linux.conf.json` resource layout. It then invokes Tauri again for only
-the AppImage with `tauri.linux-appimage.conf.json`. The merge overlay deletes
-only the inherited server and raw `node_modules` resources, then colocates them
-at `usr/share/Station/dist-server` and `usr/share/Station/node_modules`.
-`usr/lib/Station` remains free of the vendor tree.
-
-**Current source mismatch:** the
-[AppImage overlay](../../src-desktop/tauri.linux-appimage.conf.json) places the
-server and dependencies under `usr/share/Station`, but the
-[native host](../../src-desktop/src/lib.rs) currently joins both the registry
-bridge and sidecar entrypoint directly under Tauri's `resource_dir()/dist-server`.
-The pinned `tauri-utils` 2.10.1 resolves the AppImage resource directory under
-`usr/lib/<package>`. No alternate `usr/share/Station` lookup is present in those
-callers. Package-layout checks alone therefore do not establish a working
-AppImage startup; this source mismatch needs repair and an actual Linux launch.
+the AppImage with `tauri.linux-appimage.conf.json`. The merge overlay moves
+the server, Node dependencies, examples, and schemas to `usr/share/Station`
+and enables the Rust `appimage-runtime` feature. The
+[native host](../../src-desktop/src/lib.rs) resolves that runtime relative to
+the executable in the same AppDir. The registry bridge, desktop sidecar,
+and tray build label use this path. The packaging check extracts the AppImage
+and verifies the resource layout and build identity. A working startup still
+requires a launch on Linux.
 
 The staged server and `node_modules` are adjacent for ordinary Node module
 resolution once the correct entrypoint is selected. Desktop releases also ship
@@ -692,7 +736,7 @@ before any protected signing run:
 npm run dependencies:ci
 npm run build:sdk && npm run build:connect
 npm run tauri -- build --target x86_64-unknown-linux-gnu --bundles deb,rpm
-npm run tauri -- build --target x86_64-unknown-linux-gnu --bundles appimage --config tauri.linux-appimage.conf.json
+npm run tauri -- build --target x86_64-unknown-linux-gnu --bundles appimage --config "$PWD/src-desktop/tauri.linux-appimage.conf.json"
 
 appimage=$(find src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage -maxdepth 1 -name '*.AppImage' -print -quit)
 test -n "$appimage"
@@ -701,6 +745,7 @@ test ! -e squashfs-root/usr/lib/Station/node_modules
 test ! -e squashfs-root/usr/lib/Station/dist-server
 test -f squashfs-root/usr/share/Station/dist-server/command-station.js
 test -d squashfs-root/usr/share/Station/node_modules/@kontourai/flow-agents
+test -d squashfs-root/usr/share/Station/schemas/agent-plugins
 rm -rf squashfs-root
 ```
 
@@ -728,13 +773,70 @@ TAURI_SIGNING_PRIVATE_KEY="$(cat "$test_root/updater.key")" \
 TAURI_SIGNING_PRIVATE_KEY_PASSWORD=test-only \
   npm run tauri -- build --target x86_64-unknown-linux-gnu --bundles appimage \
   --config "$test_root/tauri.release.conf.json" \
-  --config tauri.linux-appimage.conf.json
+  --config "$PWD/src-desktop/tauri.linux-appimage.conf.json"
 ```
 
 Never publish artifacts signed by that disposable key. The protected tag
 workflow and its signing secrets remain `NOT_VERIFIED` until GitHub Actions can
 run that exact release lane; local test signing proves neither protected
 signing nor draft-release publication.
+
+## Rehearse the Mac App Store sandbox locally
+
+Build with the rehearsal overlay, then stage a separate ad-hoc signed copy.
+Use a fresh output directory. The stage command checks the rehearsal bundle
+identity and signs its private Node executable and process birth helper to
+inherit the app's sandbox.
+
+```sh
+npm run dependencies:ci
+npm run build:sdk && npm run build:connect
+npm run build:desktop -- --no-sign --bundles app \
+  --config "$PWD/src-desktop/tauri.macos-store-rehearsal.conf.json"
+node ops/release/macos-store-stage.mjs \
+  "src-desktop/target/release/bundle/macos/Station Store Rehearsal.app" \
+  "$PWD/dist-macos-store-rehearsal"
+```
+
+The rehearsal uses a separate bundle identifier and pairing scheme. It has
+no direct-download updater configuration. The bundled process birth probe
+uses a PID-specific macOS query and emits the same UTC start-time fingerprint
+as normal desktop Station. An unavailable birth still stops lock admission.
+
+Verify the packaged app's startup with an isolated home in its app container.
+Store delivery also needs the production bundle identity, Apple installer
+signing, and acceptance of agent tools, workspace access, credential storage
+and pairing in the sandbox. The rehearsal's ad-hoc signature is for local
+testing.
+
+## Stage the Mac App Store candidate
+
+Set the repository variable `STATION_MAC_APP_STORE_STAGE=enabled` when the
+protected `native-release` environment contains the Mac installer certificate
+and provisioning profile. **Release: Stage** runs the Mac TestFlight job after
+the advisory gate and exact-source qualification for an immutable RC tag. The
+job builds for Apple Silicon on macOS 12 or later with the Stable bundle ID
+and pairing scheme. The Mac App Store owns updates for this package. The bundled
+host uses the [official release telemetry endpoint](release-rings.md#author-telemetry-in-official-builds)
+and the Station operator’s sharing choice.
+
+The job reuses the Apple Distribution identity and App Store Connect key from
+Stable iOS. Add these inputs to `native-release`:
+
+- `APPLE_MAC_STORE_INSTALLER_CERTIFICATE_BASE64` for the Mac Installer Distribution PKCS#12.
+- `APPLE_MAC_STORE_INSTALLER_CERTIFICATE_PASSWORD` for that PKCS#12.
+- `APPLE_MAC_STORE_PROVISIONING_PROFILE_BASE64` for the macOS App Store profile for `io.kontourai.station`.
+
+The workflow signs the bundled executables, verifies the sandboxed app and
+installer, and retains the attested package before upload. Apple build lookups
+use `MAC_OS`, so macOS and iOS can share a candidate number. Keep the Mac
+package digest, upload response, and processed build and group receipts together
+when verifying tester availability. If the build number is already occupied,
+inspect its original delivery evidence before sending new bytes.
+
+The GitHub draft and the Mac TestFlight job have independent outcomes. App Store
+review and public release use the App Store Connect macOS version after
+acceptance testing.
 
 ## Required protected environments and secrets
 

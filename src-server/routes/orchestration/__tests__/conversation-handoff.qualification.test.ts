@@ -10,6 +10,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import {
   CONVERSATION_HANDOFF_CARRIED_FIELDS,
+  CONVERSATION_HANDOFF_REFUSAL_CODES,
   CONVERSATION_HANDOFF_RESET_FIELDS,
 } from '@kontourai/station-contracts/orchestration';
 import {
@@ -84,11 +85,22 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
 
   test.each([
     {
-      label: 'Claude Code to Codex',
+      label: 'Staged Claude Code to Codex with a selected model',
+      staged: true,
       source: CLAUDE,
       target: CODEX,
       nativeReturn: false,
       preserveProfile: false,
+    },
+    {
+      label:
+        'Handoff refusals against the conversation state carry stable codes',
+      staged: true,
+      source: CLAUDE,
+      target: CODEX,
+      nativeReturn: false,
+      preserveProfile: false,
+      refusalCodes: true,
     },
     {
       label: 'Codex to Claude Code',
@@ -225,6 +237,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
       source,
       target,
       preserveProfile,
+      staged = false,
       nativeReturn,
       failReturnSeed = false,
       repeatNativeReturn = false,
@@ -239,6 +252,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
         | 'turn.aborted'
         | undefined,
       rebindBeforeDispatch = false,
+      refusalCodes = false,
     }) => {
       const targetProfileId = preserveProfile ? source.agent : target.agent;
       const targetRef = preserveProfile
@@ -271,6 +285,11 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
         nativeReturn,
         ownership,
       );
+      if (staged)
+        targetAdapter.metadata.capabilities = [
+          ...targetAdapter.metadata.capabilities,
+          'image-input',
+        ];
       const createService = () =>
         new OrchestrationService({
           adapterRegistry: continuityRegistry([sourceAdapter, targetAdapter]),
@@ -370,6 +389,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
               ...(input.modelId ? { modelId: input.modelId } : {}),
               idempotencyKey: input.idempotencyKey,
               messageDigest: input.messageDigest,
+              stagedHandoff: input.stagedHandoff,
             },
           );
           if (
@@ -476,6 +496,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
           },
           executionDeps,
         );
+      let stagedPreviewEnabled = false;
       const createApp = () => {
         const routes = createOrchestrationRoutes(service, {
           delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(
@@ -489,6 +510,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
               { ...input, userId: OWNER },
               executionDeps,
             ),
+          stagedHandoffEnabled: () => stagedPreviewEnabled,
           handoffConversation: (input) =>
             executeForegroundMessage(
               {
@@ -496,6 +518,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
                 userId: OWNER,
                 handoffIntent: createConversationHandoffIntent(
                   input.idempotencyKey,
+                  input.stagedHandoff,
                 ),
               },
               executionDeps,
@@ -541,6 +564,11 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
         expect(store.conversationSessions(conversationId)).toHaveLength(0);
       }
 
+      sourceAdapter.turnShape = {
+        toolCalls: 1,
+        toolOutputBytes: 80,
+        deltas: 0,
+      };
       const started = await post('/api/orchestration/chat', {
         conversationId,
         clientTurnId: 'initial-send',
@@ -560,21 +588,280 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
       });
 
       const idempotencyKey = `handoff-${source.provider}-to-${target.provider}`;
+      const handoffPath = `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/${staged ? 'staged-handoff' : 'handoff'}`;
       const handoffBody = {
         message: ' Continue and recall the token. ',
         idempotencyKey,
+        ...(staged
+          ? {
+              attachments: [
+                {
+                  kind: 'image',
+                  name: 'pixel.png',
+                  mimeType: 'image/png',
+                  size: 68,
+                  dataUrl:
+                    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2foAAAAASUVORK5CYII=',
+                },
+              ],
+              stagedHandoff: {
+                expectedCurrentSessionId: conversationId,
+                contextPolicy: 'continue-from-history',
+              },
+            }
+          : {}),
         target: {
           environment: { kind: 'current' },
           agent: targetRef,
+          ...(staged
+            ? {
+                expectedEngine: {
+                  kind: 'connection',
+                  connectionId: target.connectionId,
+                },
+                model: { override: 'gpt-5.4' },
+              }
+            : {}),
         },
       };
+      if (staged) {
+        const disabled = await post(handoffPath, handoffBody);
+        expect(disabled.status).toBe(404);
+        expect(await disabled.json()).toMatchObject({
+          code: 'feature_preview_disabled',
+        });
+        expect(store.conversationSessions(conversationId)).toHaveLength(1);
+        stagedPreviewEnabled = true;
+
+        const withdrawnKey = 'withdraw-before-reservation';
+        const withdrawalPath = `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoffs/${withdrawnKey}`;
+        const withdrawn = await app.request(withdrawalPath, {
+          method: 'DELETE',
+        });
+        expect(withdrawn.status, await withdrawn.clone().text()).toBe(200);
+        expect(await withdrawn.json()).toMatchObject({
+          data: { outcome: 'withdrawn' },
+        });
+        const lateSend = await post(handoffPath, {
+          ...handoffBody,
+          idempotencyKey: withdrawnKey,
+        });
+        expect(lateSend.status).toBe(409);
+        expect(await lateSend.json()).toMatchObject({
+          code: 'conversation_handoff_withdrawn',
+        });
+        expect(store.conversationSessions(conversationId)).toHaveLength(1);
+        expect(targetAdapter.starts).toHaveLength(0);
+        const dedicatedOverride = await post(handoffPath, {
+          ...handoffBody,
+          target: {
+            ...handoffBody.target,
+            agent: {
+              kind: 'agent-execution-override',
+              agent: source.agent,
+              executionAgent: target.agent,
+            },
+          },
+        });
+        expect(dedicatedOverride.status).toBe(409);
+        expect(await dedicatedOverride.json()).toMatchObject({
+          error: expect.stringContaining('Choose a different Agent'),
+        });
+        expect(store.conversationSessions(conversationId)).toHaveLength(1);
+        expect(targetAdapter.starts).toHaveLength(0);
+
+        const unsupportedAttachment = await post(handoffPath, {
+          ...handoffBody,
+          attachments: [
+            {
+              kind: 'file',
+              name: 'note.txt',
+              mimeType: 'text/plain',
+              size: 4,
+              dataUrl: 'data:text/plain;base64,bm90ZQ==',
+            },
+          ],
+        });
+        expect(unsupportedAttachment.status).toBe(409);
+        expect(await unsupportedAttachment.json()).toMatchObject({
+          error: expect.stringContaining('does not support file attachments'),
+        });
+        expect(store.conversationSessions(conversationId)).toHaveLength(1);
+        expect(targetAdapter.starts).toHaveLength(0);
+
+        const stale = await post(handoffPath, {
+          ...handoffBody,
+          stagedHandoff: {
+            ...handoffBody.stagedHandoff,
+            expectedCurrentSessionId: 'superseded-session',
+          },
+        });
+        expect(stale.status).toBe(409);
+        expect(await stale.json()).toMatchObject({
+          code: CONVERSATION_HANDOFF_REFUSAL_CODES.sessionChanged,
+          error: expect.stringContaining('The current Session changed'),
+        });
+        expect(store.conversationSessions(conversationId)).toHaveLength(1);
+        expect(targetAdapter.starts).toHaveLength(0);
+
+        const repointed = await post(handoffPath, {
+          ...handoffBody,
+          target: {
+            ...handoffBody.target,
+            expectedEngine: {
+              kind: 'connection',
+              connectionId: source.connectionId,
+            },
+          },
+        });
+        expect(repointed.status).toBe(409);
+        expect(await repointed.json()).toMatchObject({
+          code: 'execution_engine_changed',
+        });
+        expect(store.conversationSessions(conversationId)).toHaveLength(1);
+        expect(targetAdapter.starts).toHaveLength(0);
+        const inbox = store.threadInboxStore();
+        const queuedAt = Date.now();
+        const queued = inbox.submit({
+          conversationId,
+          clientTurnId: 'queued-for-source',
+          payload: {
+            message: 'This message was queued before switching Agents.',
+            actor: { userId: OWNER },
+          },
+          now: queuedAt,
+        });
+        expect(queued.kind).toBe('accepted');
+        const blocked = await post(handoffPath, handoffBody);
+        expect(blocked.status).toBe(409);
+        expect(await blocked.json()).toMatchObject({
+          code: 'conversation_handoff_predecessor_busy',
+          error: expect.stringContaining('queued messages'),
+        });
+        expect(store.conversationSessions(conversationId)).toHaveLength(1);
+        expect(targetAdapter.starts).toHaveLength(0);
+        inbox.cancel(conversationId, 'queued-for-source', queuedAt + 1);
+        if (refusalCodes) {
+          try {
+            // A context change reserved and not yet sent: a staged handoff
+            // naming the reserved Session still meets it.
+            await service.reserveConversationContextBoundary(
+              conversationId,
+              INTERNAL_SESSION_READ_SCOPE,
+              {
+                policy: 'continue-from-history',
+                idempotencyKey: 'pending-context-change',
+                expectedCurrentSessionId: conversationId,
+                actorId: OWNER,
+              },
+            );
+            const reservedTail = store
+              .conversationSessions(conversationId)
+              .at(-1)!.sessionId;
+            expect(reservedTail).not.toBe(conversationId);
+            const pending = await post(handoffPath, {
+              ...handoffBody,
+              idempotencyKey: 'handoff-during-context-change',
+              stagedHandoff: {
+                ...handoffBody.stagedHandoff,
+                expectedCurrentSessionId: reservedTail,
+              },
+            });
+            expect(pending.status, await pending.clone().text()).toBe(409);
+            expect(await pending.json()).toMatchObject({
+              code: CONVERSATION_HANDOFF_REFUSAL_CODES.contextChangePending,
+            });
+            // A handoff reserved at that change and not started yet.
+            await service.prepareConversationHandoff(
+              conversationId,
+              INTERNAL_SESSION_READ_SCOPE,
+              {
+                agentId: target.agent,
+                provider: target.provider,
+                environmentId: ENVIRONMENT,
+                connectionId: target.connectionId,
+                idempotencyKey: 'reserved-first',
+                messageDigest: 'a'.repeat(64),
+              },
+            );
+            const plainPath = `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoff`;
+            const plainBody = {
+              message: 'Continue on the other engine.',
+              target: { environment: { kind: 'current' }, agent: target.agent },
+            };
+            const reused = await post(plainPath, {
+              ...plainBody,
+              idempotencyKey: 'reserved-first',
+            });
+            expect(reused.status, await reused.clone().text()).toBe(409);
+            expect(await reused.json()).toMatchObject({
+              code: CONVERSATION_HANDOFF_REFUSAL_CODES.idempotencyConflict,
+            });
+            const second = await post(plainPath, {
+              ...plainBody,
+              idempotencyKey: 'second-handoff',
+            });
+            expect(second.status, await second.clone().text()).toBe(409);
+            expect(await second.json()).toMatchObject({
+              code: CONVERSATION_HANDOFF_REFUSAL_CODES.awaitingTarget,
+            });
+            // An ordinary send to the reserved target, not through the
+            // handoff, meets the same reservation on `/chat`.
+            const ordinary = await post('/api/orchestration/chat', {
+              conversationId,
+              clientTurnId: 'ordinary-after-reservation',
+              message: 'An ordinary follow-up.',
+              target: { environment: { kind: 'current' }, agent: target.agent },
+            });
+            expect(ordinary.status, await ordinary.clone().text()).toBe(409);
+            expect(await ordinary.json()).toMatchObject({
+              code: CONVERSATION_HANDOFF_REFUSAL_CODES.awaitingTarget,
+            });
+            expect(targetAdapter.starts).toHaveLength(0);
+          } finally {
+            await service.shutdown();
+            store.close();
+          }
+          return;
+        }
+      }
       targetAdapter.failNextTranscriptSeed = failFirstHandoffSeed !== undefined;
       if (failFirstHandoffSeed)
         targetAdapter.seedFailureMethod = failFirstHandoffSeed;
-      const handoff = await post(
-        `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoff`,
-        handoffBody,
-      );
+      if (
+        !staged &&
+        !nativeReturn &&
+        !preserveProfile &&
+        !dropHandoffSeedWitness
+      ) {
+        const readFacts = store.readTurnDigestFacts.bind(store);
+        const duringCapture = vi.spyOn(store, 'readTurnDigestFacts');
+        duringCapture.mockImplementationOnce((...args) => {
+          store.appendEvent({
+            provider: source.provider,
+            threadId: conversationId,
+            turnId: `${source.provider}-handoff-turn-1`,
+            eventId: 'tool-reported-during-handoff-capture',
+            createdAt: new Date().toISOString(),
+            method: 'tool.started',
+            itemId: 'late-tool',
+            toolCallId: 'late-tool',
+            toolName: 'late_read',
+          });
+          return readFacts(...args);
+        });
+        try {
+          const changedSource = await post(handoffPath, handoffBody);
+          expect(await changedSource.text()).toContain(
+            'Conversation context changed before its handoff reservation.',
+          );
+          expect(store.conversationSessions(conversationId)).toHaveLength(1);
+          expect(targetAdapter.starts).toHaveLength(0);
+        } finally {
+          duringCapture.mockRestore();
+        }
+      }
+      const handoff = await post(handoffPath, handoffBody);
       expect(handoff.status, await handoff.clone().text()).toBe(200);
       const handoffReceipt = (await handoff.json()) as {
         data: {
@@ -588,6 +875,13 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
           };
         };
       };
+      if (staged) {
+        const reserved = await app.request(
+          `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoffs/${idempotencyKey}`,
+          { method: 'DELETE' },
+        );
+        expect(reserved.status).toBe(409);
+      }
       expect(handoffReceipt.data).toMatchObject({ sessionStarted: true });
       if (failFirstHandoffSeed) {
         try {
@@ -629,6 +923,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
             store.conversationSessions(conversationId).at(-1)?.sessionId,
           ).toBe(redelivered.threadId);
           expect(redelivered.ambientContext).toContain(CONTEXT_TOKEN);
+          expect(redelivered.ambientContext).toContain('read_file (1)');
           // Never the failed Session's native thread: it never took the seed.
           expect(targetAdapter.starts.at(-1)?.resumeCursor).toBeUndefined();
           if (failRedeliveredSeed) {
@@ -659,6 +954,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
               store.conversationSessions(conversationId).at(-1)?.sessionId,
             ).toBe(again.threadId);
             expect(again.ambientContext).toContain(CONTEXT_TOKEN);
+            expect(again.ambientContext).toContain('read_file (1)');
             expect(targetAdapter.starts.at(-1)?.resumeCursor).toBeUndefined();
           }
         } finally {
@@ -700,10 +996,8 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
         });
       });
 
-      const replay = await post(
-        `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoff`,
-        handoffBody,
-      );
+      if (staged) app = createApp();
+      const replay = await post(handoffPath, handoffBody);
       expect(replay.status, await replay.clone().text()).toBe(200);
       const replayBody = (await replay.json()) as { data: unknown };
       expect(replayBody.data).toMatchObject({
@@ -745,10 +1039,10 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
           },
         },
       ]) {
-        const changedRaw = await post(
-          `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoff`,
-          { ...handoffBody, ...change },
-        );
+        const changedRaw = await post(handoffPath, {
+          ...handoffBody,
+          ...change,
+        });
         expect(changedRaw.status, await changedRaw.clone().text()).toBe(409);
         expect(await changedRaw.json()).toMatchObject({
           code: 'client_turn_input_conflict',
@@ -764,10 +1058,10 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
             "UPDATE orchestration_turn_dedup SET input_digest = NULL, owner_json = json_remove(owner_json, '$.inputDigest') WHERE value = ?",
           )
           .run(`${target.provider}-handoff-turn-1`);
-        const legacyReplay = await post(
-          `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoff`,
-          { ...handoffBody, message: handoffBody.message.trim() },
-        );
+        const legacyReplay = await post(handoffPath, {
+          ...handoffBody,
+          message: handoffBody.message.trim(),
+        });
         expect(legacyReplay.status, await legacyReplay.clone().text()).toBe(
           200,
         );
@@ -784,6 +1078,22 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
       expect(targetAdapter.starts).toHaveLength(1);
       await eventually(() => expect(targetAdapter.turns).toHaveLength(1));
       expect(targetAdapter.turns[0]?.ambientContext).toContain(CONTEXT_TOKEN);
+      expect(targetAdapter.turns[0]?.ambientContext).toContain(
+        'Recorded work from prior turns',
+      );
+      expect(targetAdapter.turns[0]?.ambientContext).toContain('read_file (1)');
+      expect(targetAdapter.turns[0]?.ambientContext).not.toContain(
+        '0:'.padEnd(80, 'o'),
+      );
+      if (staged) {
+        expect(targetAdapter.starts[0]).toMatchObject({ modelId: 'gpt-5.4' });
+        expect(targetAdapter.starts[0]?.resumeCursor).toBeUndefined();
+        expect(targetAdapter.turns[0]).toMatchObject({
+          displayInput: handoffBody.message.trim(),
+          modelId: 'gpt-5.4',
+          attachments: handoffBody.attachments,
+        });
+      }
 
       await eventually(async () => {
         expect(
@@ -989,6 +1299,70 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
           expect(
             store.readSessionByThread(reserved!.sessionId),
           ).toBeUndefined();
+          const authority = sessionReadAuthorityFromRequest(
+            OWNER,
+            undefined,
+            undefined,
+          );
+          const predecessorId = handoffReceipt.data.sessionId;
+          const messages = service.readSessionMessages(
+            predecessorId,
+            authority,
+          );
+          expect(messages.length).toBeGreaterThan(0);
+          const opened = await service.resolveConversationOpen(
+            conversationId,
+            authority,
+          );
+          expect(opened).toMatchObject({
+            status: 'resolved',
+            currentSessionId: predecessorId,
+            transcript: {
+              available: true,
+              owner: 'runtime',
+              messageCount: messages.length,
+            },
+            canContinue: false,
+            recoveryActions: [],
+          });
+          expect(opened).not.toHaveProperty('continuationPending');
+          expect(opened).not.toHaveProperty('nextTurnStartsSession');
+
+          const foreignAuthority = sessionReadAuthorityFromRequest(
+            'other-owner',
+            undefined,
+            undefined,
+          );
+          expect(
+            await service.resolveConversationOpen(
+              conversationId,
+              foreignAuthority,
+            ),
+          ).toBeNull();
+
+          const setReservationConversation = store['db'].prepare(
+            'UPDATE orchestration_conversation_handoffs SET conversation_id = ? WHERE session_id = ?',
+          );
+          setReservationConversation.run(
+            'foreign-conversation',
+            reserved!.sessionId,
+          );
+          try {
+            expect(
+              await service.resolveConversationOpen(conversationId, authority),
+            ).toBeNull();
+          } finally {
+            setReservationConversation.run(conversationId, reserved!.sessionId);
+          }
+
+          await expect(
+            service.resolveConversationContinuation(conversationId, authority, {
+              provider: source.provider,
+              connectionId: source.connectionId,
+            }),
+          ).rejects.toMatchObject({
+            code: CONVERSATION_HANDOFF_REFUSAL_CODES.awaitingTarget,
+          });
           reservedSeedDigest = reserved!.contextSeed!.seedDigest;
           // A later source event must not be folded into this already pinned
           // reservation when Station reopens it.

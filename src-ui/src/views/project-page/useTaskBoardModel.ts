@@ -5,6 +5,7 @@ import {
   type TaskLaneId,
   type TaskLaneInput,
   type TaskLanePartition,
+  type TaskPullRequestFactsProjection,
 } from '@kontourai/station-contracts/task-lane';
 import {
   type OrchestrationSessionSummary,
@@ -30,8 +31,13 @@ export interface TaskBoardModel {
   presentations: ReadonlyMap<string, TaskStatusPresentation>;
   partition: TaskLanePartition;
   sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>;
-  sessions: { failed: boolean; refetch(): void };
+  sessions: {
+    failed: boolean;
+    fetching: boolean;
+    refetch: ReturnType<typeof useOrchestrationSessionsQuery>['refetch'];
+  };
   pullRequests: {
+    entries?: TaskPullRequestFactsProjection['tasks'];
     /** The first read has not answered yet. */
     checking: boolean;
     /**
@@ -183,10 +189,12 @@ export function useTaskBoardModel({
     sessionsById,
     sessions: {
       failed: sessionsQuery.isError,
-      refetch: () => void sessionsQuery.refetch(),
+      fetching: sessionsQuery.isFetching,
+      refetch: sessionsQuery.refetch,
     },
     pullRequests: {
       checking: !factsSettled,
+      entries: facts?.tasks,
       settled: factsSettled,
       failed: factsFailed,
       ...(facts?.observedAt ? { asOf: facts.observedAt } : {}),

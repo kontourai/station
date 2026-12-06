@@ -35,16 +35,15 @@ import {
 /**
  * Whether this engine's adapter maps `approvalMode` to a native knob.
  *
- * #3290: ACP is one provider for many engines, so its answer is the
- * connection's (`acpApprovalControl`): only a connection whose approval rules
- * Station sets at launch has the knob. Without that answer an ACP thread has
- * none, so a posture is never sent to an engine that decides for itself.
+ * Station can configure OpenCode at launch and answer standard permission
+ * requests from other ACP engines.
  */
 export function approvalKnobSupported(
   provider: EngineId,
   acpControl?: AcpApprovalControl,
 ): boolean {
-  if (provider === PROVIDER_ACP) return acpControl === 'station';
+  if (provider === PROVIDER_ACP)
+    return acpControl === 'station' || acpControl === 'requests';
   return (
     PROVIDER_MODEL_OPTION_SUPPORT[provider]?.includes('approvalMode') === true
   );
@@ -388,22 +387,28 @@ export class ApprovalPosture {
   }
 
   /**
-   * The defaults below a decision at a session START: the Agent's own, then
-   * the start's Project's, then this Station's. An engine connection's
-   * `config.approvalMode` is not a layer here: no writer persists it
-   * (`sanitizeRuntimeConfig` keeps only named keys).
+   * The defaults below a decision at a session START: a delegated Session's
+   * inherited level (`inherited`, the delegating chat's `effectiveLevel`),
+   * then the Agent's own, then the start's Project's, then this Station's.
+   * An engine connection's `config.approvalMode` is not a layer here: no
+   * writer persists it (`sanitizeRuntimeConfig` keeps only named keys).
    *
-   * The Project layer is start-only on purpose: a recorded Default pick
-   * (`resolveDefaultPick`) and the full-access checks over it keep reading
-   * the Agent and Station defaults, so this change widens nothing they
-   * decide.
+   * The inherited and Project layers are start-only on purpose: a recorded
+   * Default pick (`resolveDefaultPick`) and the full-access checks over it
+   * keep reading the Agent and Station defaults, so neither widens anything
+   * they decide. The inherited level is a default like the others: never a
+   * decision, so it grants no `host` confinement (`startConfinement`), and
+   * it is lowered to the managed ceiling.
    */
   private async defaultPosture(input: {
+    inherited?: ApprovalMode;
     agentSlug?: string;
     capturedAgent?: { approvalMode?: ApprovalMode };
     project?: Omit<ApprovalPostureProjectStart, 'mayGrantFullAccess'>;
     confinement?: StationConfinement;
   }): Promise<ApprovalMode | undefined> {
+    const inherited = concreteWithinCeiling(input.inherited);
+    if (inherited) return inherited;
     // A foreground invocation admission captured the Agent's definition when
     // it was admitted; the start must consume that, never reread the store
     // (a reread could see a definition the admission did not). A read that
@@ -507,6 +512,12 @@ export class ApprovalPosture {
     capturedAgent?: { approvalMode?: ApprovalMode };
     /** The start's Project, for its approval layer; see `defaultPosture`. */
     project?: Omit<ApprovalPostureProjectStart, 'mayGrantFullAccess'>;
+    /**
+     * A delegated Session's inherited start level, from server state only
+     * (`OrchestrationService.delegationApprovalDefault`); see
+     * `defaultPosture`. Read at a START only.
+     */
+    inherited?: ApprovalMode;
     modelOptions?: Record<string, unknown>;
     /** `startConfinement` or `standingConfinement`; required so every caller states it. */
     confinement: StationConfinement;
@@ -530,17 +541,11 @@ export class ApprovalPosture {
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
     let mode: ApprovalMode | undefined;
     if (decision) {
-      mode =
-        decision.approvalMode === 'connection-default'
-          ? await this.resolveDefaultPick({
-              ...input,
-              durableTakeover:
-                input.provider === PROVIDER_ACP &&
-                input.acpControl === 'station',
-            })
-          : decision.source === 'personal-default'
-            ? clampToManagedCeiling(decision.approvalMode)
-            : decision.approvalMode;
+      mode = await this.decidedMode(decision, {
+        ...input,
+        durableTakeover:
+          input.provider === PROVIDER_ACP && input.acpControl === 'station',
+      });
     } else {
       // #4518: a carried posture is the default channel (a client's default,
       // an automation's or a webhook's), so it is lowered, not refused.
@@ -583,6 +588,48 @@ export class ApprovalPosture {
         () => observedConfined(this.deps.observedConfinement?.(input.threadId)),
       ),
     };
+  }
+
+  /**
+   * The posture a recorded decision stands for: a Default through
+   * `resolveDefaultPick`, a personal default lowered to the ceiling in
+   * force, a pick as recorded. `resolve` applies it; `effectiveLevel`
+   * reports it.
+   */
+  private async decidedMode(
+    decision: ApprovalPostureDecision,
+    input: {
+      threadId: string;
+      agentSlug?: string;
+      capturedAgent?: { approvalMode?: ApprovalMode };
+      durableTakeover?: boolean;
+    },
+  ): Promise<ApprovalMode | undefined> {
+    if (decision.approvalMode === 'connection-default')
+      return this.resolveDefaultPick(input);
+    return decision.source === 'personal-default'
+      ? clampToManagedCeiling(decision.approvalMode)
+      : decision.approvalMode;
+  }
+
+  /**
+   * The approval level `threadId`'s chat runs at, as Station decided it, before
+   * any confinement mapping (`applicableMode`): its conversation's recorded
+   * decision (a Default resolved for `agentSlug`), else the mode Station last
+   * passed its engine, else `undefined` (the engine's own settings decide, or
+   * this process never started it). The one derivation of "the parent's
+   * level" a delegated Session starts at
+   * (`OrchestrationService.delegationApprovalDefault`).
+   */
+  async effectiveLevel(input: {
+    threadId: string;
+    agentSlug?: string;
+  }): Promise<ApprovalMode | undefined> {
+    const decision = this.decision(input.threadId);
+    const mode = decision
+      ? await this.decidedMode(decision, input)
+      : this.stationApplied.get(input.threadId)?.mode;
+    return concrete(mode);
   }
 
   /**

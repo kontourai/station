@@ -67,6 +67,20 @@ export function AgentEditorToolsTab({
                 <SettingsGlyph />
               </summary>
               <div className="agent-tools__settings">
+                <div className="agent-tools__setting">
+                  <span>Station instructions</span>
+                  <Toggle
+                    label="Station instructions"
+                    checked={form.tools.stationInstructions !== false}
+                    disabled={disabled}
+                    onChange={(stationInstructions) =>
+                      setForm((current) => ({
+                        ...current,
+                        tools: { ...current.tools, stationInstructions },
+                      }))
+                    }
+                  />
+                </div>
                 {['claude', 'codex'].includes(engineId) && (
                   <>
                     <div className="agent-tools__setting">
@@ -173,6 +187,28 @@ export function AgentEditorToolsTab({
           );
         })}
       </div>
+      <section className="editor-field" aria-label="Unattended approvals">
+        <span className="editor-label">Unattended approvals</span>
+        {form.tools.unattendedAutoApprove.length > 0 ? (
+          <>
+            <p className="editor-hint">
+              Configured for Station runs with nobody available to approve.
+            </p>
+            <ul className="agent-tools__approval-patterns">
+              {[...new Set(form.tools.unattendedAutoApprove)].map((pattern) => (
+                <li key={pattern}>
+                  <code>{pattern}</code>
+                  {pattern === '*' && ' (all tools)'}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="editor-hint">
+            No unattended approval patterns configured.
+          </p>
+        )}
+      </section>
       {browsing && !disabled && (
         <Dialog
           title="Add tools"

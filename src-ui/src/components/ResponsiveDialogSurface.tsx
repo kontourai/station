@@ -19,66 +19,18 @@ import {
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
-import { FOCUSABLE_SELECTOR } from '../utils/focusable';
+import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../utils/focusable';
+import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
 import { type OverlayLayer, OverlayLayerContext } from './overlay-layer';
-import {
-  useResponsiveSheetGesture,
-  useSheetGesturesPreview,
-} from './useResponsiveSheetGesture';
+import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
- * #1638/#1662: which layer this surface owns, and every consumer states it —
- * there is no default. A default was wrong for some consumer three times on
- * this branch (an anchored-popover proxy, a scrim proxy, and `'dialog'` for
- * surfaces that are not dialogs), and an omission is now a type error at the
- * call site rather than a click the wrong surface swallows at runtime.
- *
- * - `dialog`   — owns the viewport until dismissed; supersedes notifications.
- * - `popover`  — belongs to its trigger. Escapes the dock (every surface
- *                portals now, so the dock cannot clamp it) and outranks it,
- *                but stays below the chrome a user needs in order to act:
- *                `NotificationContainer.css` states that only dialogs and
- *                system blockers supersede a notification.
- * - `system`   — an explicit system blocker; supersedes everything.
- *
- * THE BOUNDARY OF THAT GUARANTEE, because a required prop can only bind the
- * callers that pass props. It covers consumers of THIS component. SIX
- * components apply `responsive-surface-overlay` as a literal class string
- * instead, so they take `--layer-dialog` from the bare rule in `index.css`
- * without declaring anything, and no compile-time check could ever have
- * reached them. (An earlier draft of this comment said four. The set was
- * never re-derived after the two portaling ones were identified, which is a
- * different mistake from the one it was correcting.) Five are in the dock,
- * where the layer they take is clamped:
- *
- * - `DelegationLauncher` (#1180) and `MobileTaskSwitcher` portal themselves,
- *   so they already escape the dock and the free dialog layer is true for
- *   them.
- * - `ShareTargetPickerModal` reaches the dock through `ShareIntakeController`,
- *   which `ChatDock` mounts, and does NOT portal. The controller renders it
- *   only when the host reports `image-share-intake` enabled (the Android
- *   app's image share target), so it is a third instance on Android only,
- *   and it is why "portal the two" is not the whole remedy.
- *
- * The sixth, `ProjectKnowledgeViewerModal`, is not in the dock at all, so
- * nothing clamps it; it still takes the dialog layer without declaring one.
- * - `CommandLauncher` and `ActiveWorkContextFrame` do NOT portal. They mount
- *   inside the dock, so the dialog layer they take is clamped by the dock's
- *   stacking context exactly as #1638 describes, and a notice covers them.
- *   The mount point is established as the CAUSE rather than assumed: all four
- *   were measured with identical markup, identical CSS and a marker at the
- *   notice layer, varying only where the overlay mounts — the two inside the
- *   dock hit the marker, the two outside hit their own control. Varying one
- *   thing in both directions is what rules out the alternative that they are
- *   covered for some reason of their own. Pre-existing and untouched by this
- *   change — filed as #1684 rather than folded in here.
- *
- * #1686 proposes closing the boundary structurally, with a static gate that
- * only the shared surface may apply this class in markup and these four as
- * dated exceptions, so the next borrowed class is a build failure.
+ * Each caller chooses its layer. An anchored popover uses the dialog layer
+ * when it becomes a phone sheet (#1696). Desktop popovers stay below
+ * notifications, and a system blocker keeps its explicit layer.
  */
 type ResponsiveSurfaceLayer = 'dialog' | 'popover' | 'system';
 type DialogHistoryMode = 'entry' | 'route' | 'none';
@@ -99,11 +51,16 @@ export interface ResponsiveDialogSurfaceProps {
   role?: 'dialog' | 'alertdialog';
   overlayClassName?: string;
   panelClassName?: string;
+  /** Minimum visible height for an inset phone sheet above the keyboard. */
+  insetSheetMinHeight?: number;
   overlayStyle?: CSSProperties;
   panelStyle?: CSSProperties;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
   returnFocusTarget?: HTMLElement | null;
+  /** A compact composer popover can leave an already focused draft active. */
+  preserveComposerFocus?: boolean;
+  composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
   dismissible?: boolean;
   /** Required: see {@link ResponsiveSurfaceLayer}. There is no default. */
   layer: ResponsiveSurfaceLayer;
@@ -119,7 +76,7 @@ export interface ResponsiveDialogSurfaceProps {
    */
   anchorRef?: RefObject<HTMLElement | null>;
   /**
-   * The shared phone-sheet drag handle (Sheet gestures device preview). On by
+   * The shared phone-sheet drag handle. On by
    * default; `false` for a consumer that owns its own grab gesture, so the
    * sheet never carries two.
    */
@@ -246,11 +203,14 @@ export function ResponsiveDialogSurface({
   ariaLabelledBy,
   overlayClassName = '',
   panelClassName = '',
+  insetSheetMinHeight,
   overlayStyle,
   panelStyle,
   initialFocusRef,
   initialFocusPolicy = 'panel',
   returnFocusTarget,
+  preserveComposerFocus = false,
+  composerTextareaRef,
   dismissible = true,
   layer,
   historyMode = 'entry',
@@ -258,10 +218,16 @@ export function ResponsiveDialogSurface({
   sheetGesture = true,
   yieldToChildPopover = false,
 }: ResponsiveDialogSurfaceProps) {
+  const inheritedTextareaRef = useContext(ComposerTextarea);
+  const textareaRef = composerTextareaRef ?? inheritedTextareaRef;
+  const [preservedTextarea, setPreservedTextarea] =
+    useState<HTMLTextAreaElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const isMobile = useIsMobile();
+  const resolvedLayer =
+    isMobile && anchorRef && layer === 'popover' ? 'dialog' : layer;
   // What this surface is to anything floating inside it — see overlay-layer.
   // Linked to the overlay this one was opened from, which a body portal hides
   // from the DOM but not from React.
@@ -303,19 +269,13 @@ export function ResponsiveDialogSurface({
 
   onCloseRef.current = onClose;
 
-  // Drag the sheet up to expand it, down to close it (Sheet gestures device
-  // preview). Only a dismissible, ordinary dialog on a phone: an alertdialog
-  // asks for a decision a stray swipe must not make for the user. A consumer
-  // with its own grab gesture opts out.
-  const sheetGestures = useSheetGesturesPreview();
+  // Drag the sheet up to expand it, down to close it. Only a dismissible,
+  // ordinary dialog on a phone: an alertdialog asks for a decision a stray
+  // swipe must not make for the user. A consumer with its own grab gesture
+  // opts out.
   const sheetHandle = useResponsiveSheetGesture({
     enabled:
-      sheetGesture &&
-      sheetGestures &&
-      isMobile &&
-      open &&
-      dismissible &&
-      role === 'dialog',
+      sheetGesture && isMobile && open && dismissible && role === 'dialog',
     overlayRef,
     panelRef,
     onDismiss: () => onCloseRef.current(),
@@ -404,12 +364,25 @@ export function ResponsiveDialogSurface({
   useLayoutEffect(() => {
     if (!open) {
       capturedReturnFocus.current = false;
+      setPreservedTextarea(null);
       return;
     }
     if (!capturedReturnFocus.current) {
+      const textarea = textareaRef?.current;
+      if (
+        preserveComposerFocus &&
+        textarea &&
+        textarea === document.activeElement
+      ) {
+        capturedReturnFocus.current = true;
+        returnFocusRef.current = captureReturnFocus(textarea);
+        setPreservedTextarea(textarea);
+        return;
+      }
       returnFocusRef.current = captureReturnFocus(returnFocusTarget);
       capturedReturnFocus.current = true;
     }
+    if (preservedTextarea) return;
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -417,7 +390,32 @@ export function ResponsiveDialogSurface({
       ? (initialFocusRef?.current ?? panelRef.current)
       : panelRef.current;
     focusTarget?.focus();
-  }, [initialFocusPolicy, initialFocusRef, isMobile, returnFocusTarget, open]);
+  }, [
+    initialFocusPolicy,
+    initialFocusRef,
+    isMobile,
+    returnFocusTarget,
+    open,
+    preservedTextarea,
+    preserveComposerFocus,
+    textareaRef,
+  ]);
+
+  useEffect(() => {
+    if (!open || !preservedTextarea || !dismissible) return;
+    const dismissFromDraft = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const surfaces = document.querySelectorAll(
+        '[data-preserved-draft-focus]',
+      );
+      if (surfaces[surfaces.length - 1] !== overlayRef.current) return;
+      event.preventDefault();
+      onCloseRef.current();
+    };
+    preservedTextarea.addEventListener('keydown', dismissFromDraft);
+    return () =>
+      preservedTextarea.removeEventListener('keydown', dismissFromDraft);
+  }, [dismissible, open, preservedTextarea]);
 
   // Focus restoration, with a fallback for the case the trigger did not
   // survive (archive#1126). The behaviour lives in
@@ -446,7 +444,7 @@ export function ResponsiveDialogSurface({
       onClose();
       return;
     }
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || preservedTextarea) return;
     const panel = panelRef.current;
     // React portal events bubble through owners outside their DOM subtree;
     // Tab order there belongs to the portaled content, not this panel.
@@ -454,34 +452,19 @@ export function ResponsiveDialogSurface({
     // unhandled, as it did before Tab containment learned about portals.
     if (!panel?.contains(event.target as Node)) return;
     const controls = Array.from(
-      panelRef.current?.querySelectorAll<HTMLElement>('*') ?? [],
-    ).filter(
-      (element) =>
-        element.matches(FOCUSABLE_SELECTOR) &&
-        !element.hasAttribute('disabled'),
-    );
-    if (controls.length === 0) {
+      panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+    ).filter((element) => !element.hasAttribute('disabled'));
+    if (!controls.length) {
       event.preventDefault();
-      panelRef.current?.focus();
-      return;
-    }
-    const first = controls[0];
-    const last = controls.at(-1)!;
-    const activeControl = controls.find(
-      (control) => control === document.activeElement,
-    );
-    if (
+      panel.focus();
+    } else if (
       document.activeElement === panel ||
       !panel.contains(document.activeElement)
     ) {
       event.preventDefault();
-      (event.shiftKey ? last : first).focus();
-    } else if (event.shiftKey && activeControl === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && activeControl === last) {
-      event.preventDefault();
-      first.focus();
+      (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+    } else {
+      wrapTabFocus(event, controls);
     }
   };
 
@@ -491,7 +474,7 @@ export function ResponsiveDialogSurface({
     'data-surface': 'dialog',
     className: `${panelClassName} responsive-surface-panel`.trim(),
     style: panelStyle,
-    'aria-modal': true,
+    'aria-modal': preservedTextarea ? undefined : true,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     tabIndex: -1,
@@ -534,7 +517,14 @@ export function ResponsiveDialogSurface({
         ...(!open ? { display: 'none' } : {}),
       }}
       aria-hidden={!open || undefined}
-      data-responsive-layer={layer}
+      data-responsive-layer={resolvedLayer}
+      data-inset-sheet={
+        isMobile &&
+        insetSheetMinHeight !== undefined &&
+        visualViewport.height >= insetSheetMinHeight
+          ? ''
+          : undefined
+      }
       /**
        * #1638: a modal or popover surface is not part of the dock's resize
        * gesture, whether or not it happens to be a DOM descendant of it. This
@@ -578,8 +568,17 @@ export function ResponsiveDialogSurface({
       data-anchor-side={anchorVars ? anchorSide : undefined}
       role="presentation"
       data-yielded={yieldedTo > 0 && open ? '' : undefined}
+      onMouseDown={(event) => {
+        if (event.button === 0 && preservedTextarea === document.activeElement)
+          event.preventDefault();
+      }}
+      data-preserved-draft-focus={preservedTextarea ? '' : undefined}
       onPointerDown={(event) => {
+        if (event.button === 0 && preservedTextarea === document.activeElement)
+          event.preventDefault();
         if (dismissible && event.target === event.currentTarget) {
+          if (returnFocusTarget instanceof HTMLTextAreaElement)
+            event.preventDefault();
           onClose();
           // Outside both: the hidden parent closes too.
           yieldingParent?.dismiss();
@@ -599,12 +598,8 @@ export function ResponsiveDialogSurface({
           >
             {children}
           </div>
-        ) : role === 'alertdialog' ? (
-          <div {...panelProps} role="alertdialog">
-            {children}
-          </div>
         ) : (
-          <div {...panelProps} role="dialog">
+          <div {...panelProps} role={role}>
             {children}
           </div>
         )}

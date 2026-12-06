@@ -1,10 +1,24 @@
+import { useState } from 'react';
+import { agentRunnability } from '../../components/agent-runnability';
+import {
+  EngineChoice,
+  type NativeInstallEngine,
+} from '../../components/home/EngineChoice';
+import {
+  FoundEngines,
+  useFoundEngines,
+} from '../../components/home/FoundEngines';
+import { FirstRunStartProvider } from '../../components/home/first-run-start';
 import {
   HomeActionSection,
   HomeContinueCard,
 } from '../../components/home/HomeActionSection';
+import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeRecentWorkSection } from '../../components/home/HomeRecentWorkSection';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
+import { useInstallCheck } from '../../components/home/install-check';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { SkeletonBlock } from '../../components/state';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
@@ -17,6 +31,14 @@ import type { HomeViewNavigation, useHomeViewModel } from './useHomeViewModel';
 import { useHomeWorkLanes } from './useHomeWorkLanes';
 
 export type HomeViewModel = ReturnType<typeof useHomeViewModel>;
+
+// The installer's terminal is far larger than Home: the dialog that holds it
+// loads only when someone starts an install.
+const loadHomeInstallDialog = () =>
+  import('../../components/home/HomeInstallDialog').then((module) => ({
+    default: module.HomeInstallDialog,
+  }));
+const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
 
 export interface HomeSurfaceProps {
   /** The shared Home model. This renders it; it does not own it. */
@@ -77,11 +99,57 @@ export function HomeSurface({
   const heatRows = buildHeatRows(visible, lanes.now);
   const openProject = projectOpener(model, onNavigate);
   const hasWork = model.workItems.length > 0;
+  // First run: what Station found on the computer stands where the action
+  // cards do, and its lede sits under the heading. Read only on a first
+  // session, so a Home with work asks nothing about engines.
+  const found = useFoundEngines(model.firstSession);
+  // Nothing installed, and nothing else that can run chats (Station's own
+  // engine with a provider can): the one choice is made before anything is
+  // typed. A Station whose own engine already runs keeps the ordinary Home.
+  const choosingEngine =
+    model.firstSession &&
+    found.nothingInstalled &&
+    !model.agents.some((agent) => agentRunnability(agent).runnable);
+  const [installing, setInstalling] = useState<NativeInstallEngine | null>(
+    null,
+  );
+  const [checking, setChecking] = useState(false);
+  // The look saw nothing (it failed, ran out of time, or the host reported no
+  // look): that is not "no engine is installed", so Home says it could not check.
+  const [checkFailed, setCheckFailed] = useState(false);
+  const checkAgain = () => {
+    setChecking(true);
+    setCheckFailed(false);
+    void found
+      .recheck()
+      .then(
+        (look) => setCheckFailed(!look.observed),
+        () => setCheckFailed(true),
+      )
+      .finally(() => setChecking(false));
+  };
+  // A finished install is looked for here, not in the dialog, so closing the
+  // dialog during an install does not lose it.
+  const installCheck = useInstallCheck(found.recheck);
 
   // The skeleton stands where the cards will stand. It used to sit under the
   // start form, which put a 150px placeholder above the work it had nothing
   // to do with (Q3).
-  const actions = model.actionsLoading ? (
+  const actions = model.firstSession ? (
+    <FoundEngines
+      found={found}
+      onAddProject={() => onNavigate({ type: 'project-new' })}
+      onConnectElse={() => onNavigate({ type: 'connections-engines' })}
+      onSetUpEngine={(providerId) =>
+        onNavigate({ type: 'connections-engine-new', providerId })
+      }
+      nothingInstalled={
+        choosingEngine
+          ? { onCheckAgain: checkAgain, checking, failed: checkFailed }
+          : undefined
+      }
+    />
+  ) : model.actionsLoading ? (
     <SkeletonBlock count={1} label="Finding available ways to help" />
   ) : (
     <HomeActionSection
@@ -104,21 +172,16 @@ export function HomeSurface({
   // With Continue holding the only item, Recent work would be a heading
   // over nothing, so omit it while retaining loading and failure notes.
   // Loading, failure and remote notes still need the section.
-  const continueCard =
-    !model.actionsLoading && model.primaryWorkItem ? (
-      <HomeContinueCard
-        model={model}
-        childrenById={lanes.childrenById}
-        id={CONTINUE_SECTION_ID}
-      />
-    ) : null;
+  const hasRemoteWorkNotice =
+    Boolean(model.remoteReadError) ||
+    model.remoteUnavailable.length > 0 ||
+    model.remoteAuthenticationRequired.length > 0;
   const showRecentWork =
     !continued ||
     model.workLoading ||
     model.workDegraded ||
     model.workError ||
-    model.remoteUnavailable.length > 0 ||
-    model.remoteAuthenticationRequired.length > 0 ||
+    hasRemoteWorkNotice ||
     [
       listedLanes.needsYou,
       listedLanes.running,
@@ -129,6 +192,14 @@ export function HomeSurface({
       listedLanes.snoozed,
       listedLanes.settled,
     ].some((items) => items.length > 0);
+  const continueCard = continued ? (
+    <HomeContinueCard
+      model={model}
+      childrenById={lanes.childrenById}
+      id={CONTINUE_SECTION_ID}
+      offerRefresh={!showRecentWork}
+    />
+  ) : null;
   const recentWork = showRecentWork && (
     <HomeRecentWorkSection
       id={RECENT_WORK_SECTION_ID}
@@ -139,10 +210,13 @@ export function HomeSurface({
       workDegraded={model.workDegraded}
       workError={model.workError}
       agents={model.agents}
+      remoteReadError={model.remoteReadError}
       remoteUnavailable={model.remoteUnavailable}
       remoteAuthenticationRequired={model.remoteAuthenticationRequired}
       onOpen={model.continueWork}
       onRetry={model.retryWork}
+      refresh={model.refreshWork}
+      updating={model.workUpdating}
     />
   );
   // One bar is not a comparison. The chart earns its height past one row.
@@ -166,7 +240,13 @@ export function HomeSurface({
     </section>
   );
 
-  return (
+  // The one card under the composer. On a first visit it follows the found
+  // engines and their links; with work on the page it follows the composer.
+  const card = (
+    <HomeCardSlot fresh={model.firstSession} onNavigate={onNavigate} />
+  );
+
+  const page = (
     <>
       {/* U2: the first inbox row sat 35 tab stops in. A keyboard reader lands
           on the work in one. */}
@@ -178,22 +258,34 @@ export function HomeSurface({
           Skip to recent work
         </a>
       )}
-      {model.firstSession ? (
-        <header className="home-view__welcome">
-          <h1>Start your first conversation</h1>
-        </header>
-      ) : (
+      {!model.firstSession && (
         <h1 className="sr-only">{OVERVIEW_PRODUCT_NAME}</h1>
+      )}
+      {choosingEngine && (
+        <EngineChoice
+          hostName={found.hostName}
+          installCheck={installCheck}
+          onInstall={setInstalling}
+          onConnectProvider={() =>
+            onNavigate({ type: 'connections-model-edit', id: 'new' })
+          }
+        />
       )}
       {/* A plain wrapper: the form is the one "Start work" landmark. A
           section named the same nested a second landmark with one name. */}
       <div
-        className={`home-view__start${hasWork ? ' home-view__start--compact' : ''}`}
+        className={`home-view__start${hasWork ? ' home-view__start--compact' : ''}${model.firstSession ? ' home-view__welcome' : ''}`}
       >
-        <HomeStartComposer compact={hasWork || model.firstSession} />
+        <HomeStartComposer
+          compact={hasWork}
+          firstSession={model.firstSession}
+          chooseEngineFirst={choosingEngine}
+          lede={found.lede}
+        />
       </div>
       {hasWork ? (
         <>
+          {card}
           {continueCard}
           {recentWork}
           {actions}
@@ -203,11 +295,43 @@ export function HomeSurface({
       ) : (
         <>
           {actions}
+          {card}
           <HomeCoordinatorCard />
-          {!model.firstSession && recentWork}
+          {(!model.firstSession || hasRemoteWorkNotice) && recentWork}
         </>
       )}
     </>
+  );
+  // First run: the composer and the engine rows start one message together.
+  // The wrapper is always there, so the composer and an open sign-in are not
+  // remounted when first run ends; it only stops offering the shared start.
+  return (
+    <FirstRunStartProvider found={found} enabled={model.firstSession}>
+      {page}
+      {/* Closes by itself once the engine is found: the choice is made and
+          the page moves on to its sign-in. */}
+      {choosingEngine && installing && (
+        <LazyBoundary
+          load={loadHomeInstallDialog}
+          surface={INSTALL_SURFACE}
+          pending={null}
+          componentProps={{
+            engine: installing,
+            hostName: found.hostName,
+            onClose: () => setInstalling(null),
+            lookup: {
+              looking: installCheck.checks[installing.id] === 'looking',
+              couldNotCheck:
+                installCheck.checks[installing.id] === 'could-not-check' ||
+                installCheck.checks[installing.id] === 'settings-unreadable',
+              settingsUnreadable:
+                installCheck.checks[installing.id] === 'settings-unreadable',
+              checkAgain: () => installCheck.look(installing.id),
+            },
+          }}
+        />
+      )}
+    </FirstRunStartProvider>
   );
 }
 

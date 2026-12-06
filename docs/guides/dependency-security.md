@@ -424,6 +424,12 @@ refresh/removal/advisory trigger. The release SBOM context carries the exact
 allowlist digest and purls. Windows native proof remains a platform receipt,
 not something inferred from Linux or macOS.
 
+The managed installer warns when a lifecycle approval has 14 UTC calendar
+days or fewer before its expiry date. The warning names the locked path,
+package, owner, and last approved date. GitHub Actions shows the warning as
+an annotation, including on the scheduled dependency advisory audit. The
+installer still rejects an approval on the first UTC day after its expiry.
+
 The exact node-pty 1.2.0-beta.18 approval includes upstream Windows handle-table
 locking and startup cancellation fixes (#4626). Its reviewed Windows artifacts
 are the ConPTY addon, console-list addon, bundled DLL and OpenConsole executable;
@@ -469,12 +475,21 @@ may leave them in the operating system's temporary directory, outside upload
 roots. CI and scheduled scans retain the bounded diagnostics even after failure.
 This instrumentation does not change scan scopes, concurrency, retries,
 deadlines, or the advisory floor. Missing diagnostic storage is reported without
-changing the audit outcome. The current root manifest selects the pnpm branch
-in [`collectAudits`](../../scripts/dependency-advisory-policy.mjs), whose
-[`runPnpmAudit`](../../scripts/lib/pnpm-advisory.mjs) uses bounded owned-process
-capture and a 240-second deadline. It does not call the npm phase-diagnostics
-adapter. Do not expect structured npm phase files from the normal pnpm audit
-or interpret their absence as a completed phase.
+changing the audit outcome.
+
+The current root manifest selects the pnpm branch in
+[`collectAudits`](../../scripts/dependency-advisory-policy.mjs).
+[`runPnpmAudit`](../../scripts/lib/pnpm-advisory.mjs) retains separate started
+and terminal receipts per workspace attempt in the same diagnostics directory.
+It records the wrapper's observed toolchain, launch, process, cleanup, output,
+and decode times, plus the child status or signal when observed. The terminal
+receipt lists operational failure phases, including deadline expiry.
+A decoded exit-one response can carry advisories for policy evaluation.
+Policy evaluation separately validates the decoded schema and advisory rules.
+Registry phases inside pnpm remain unknown to the wrapper. The JSON receipts
+contain bounded metadata only. Owned-process
+capture, the 240-second attempt deadline and the two-attempt operational
+retry cap retain their existing values.
 
 ## Local CodeQL SARIF policy
 
@@ -926,7 +941,7 @@ findings that have a compatible release; none adds or renews an exception.
 | `node-forge` | Seven high Forge advisories plus moderate/low production findings | 1.4.0 → 1.4.3 | Override floor, managed patch removed | SAP connectivity → `jks-js` |
 | `follow-redirects` | [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p) (high) | 1.16.1 → 1.16.2 | `axios>follow-redirects` pin | SAP Cloud SDK → Axios |
 | `qs` | [GHSA-6pq8-jhm2-2vcw](https://github.com/advisories/GHSA-6pq8-jhm2-2vcw) | 6.16.0 → 6.16.1 | Override floor `^6.16.1` | Both body-parser lines |
-| `@hono/node-server` | [GHSA-rmxm-3fg6-px4f](https://github.com/advisories/GHSA-rmxm-3fg6-px4f), [GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w) | 1.19.15 → 2.1.7 | `@voltagent/server-hono` child override | VoltAgent Hono provider |
+| `@hono/node-server` | [GHSA-rmxm-3fg6-px4f](https://github.com/advisories/GHSA-rmxm-3fg6-px4f), [GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w) | 1.19.15 → 2.1.11 | `@voltagent/server-hono` child override | VoltAgent Hono provider |
 | `glob` / `minimatch` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | 13.0.6 / 10.2.5 → 14.0.4 / 11.0.6 | `cacache@21` floor 21.0.2; `cacache@20>glob` override | Sigstore signing → `make-fetch-happen` |
 
 The follow-redirects threat is a caller-declared credential header reaching a
@@ -939,8 +954,10 @@ but the `serveStatic` double-decoding advisory (GHSA-rmxm) has no 1.x fix, so
 the 1.x line cannot clear both. VoltAgent's Hono package declares `^1.14.0`
 but uses only `serve()`; Station's own provider binds with the root 2.x copy.
 Version 2 drops Node 18 and the Vercel adapter, neither of which applies, so the
-nested copy now resolves to the same 2.1.7 that Station already loads. A probe
-through VoltAgent's resolution context served a Hono app on 2.1.7.
+nested copy now resolves to the same 2.1.11 that Station already loads. A probe
+through VoltAgent's resolution context served a Hono app on 2.1.11 (first
+qualified on 2.1.7). The child override follows the root pin, so one copy is
+installed.
 
 Glob 14 replaces regular expressions with a non-recursive matcher. Cacache
 21.0.2 adopted glob 14 with library code identical to 21.0.1, so the Sigstore 5

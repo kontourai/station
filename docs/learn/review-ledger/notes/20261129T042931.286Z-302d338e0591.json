@@ -1,0 +1,39 @@
+{
+  "revision": "7fca36faf2947c692e897c810ca7fc678e541f41",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed Profiling against the runner CLI, per-run UI lane command, effective Playwright project trace configuration, receipt writer and profile validator/summary. Optional off/on/retain-on-failure is UI-only; ordinary diagnostics and default remain retain-on-failure. Current receipts require actual mode/version; summary helper labels historical missing mode unknown and refuses mixed modes. Fifteen focused harness tests, E2E typecheck after supported build:connect, and fixture policy passed. No timing change from trace suppression is a product optimization; runtime observer-sensitivity evidence is separate.","inputs":["docs/guides/testing.md","scripts/run-journey-profiles.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Browser test evidence / Profiling delta: runner still selects declared journeys and binds raw results to revision/dirty state; receipt now adds resolved trace mode and Playwright version. Missing provenance fails validation. UI-only lane retains owned preview/browser cleanup and no Station server. No production endpoint, provider/native/device/general performance guarantee is added. Module intent and public owner links remain accurate.","inputs":["docs/architecture/module-map.md","scripts/run-journey-profiles.mjs","tests/helpers/journey-profile.ts"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Narrow transitive profiling delta review: optional UI-only trace controls and receipt provenance do not alter context routes, module ownership or product capability. Testing guide remains the canonical evidence route; no context-map prose change required.","inputs":["CONTEXT-MAP.md"]},
+
+    {"path":"CONTEXT.md","note":"Narrow transitive profiling delta review: fixture diagnostic trace controls do not alter product architecture or source-versus-provider/device/release evidence distinctions. Actual trace mode is required in current receipts; no performance guarantee inferred. Existing testing/documentation routes remain accurate.","inputs":["CONTEXT.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Narrow transitive profiling delta review: optional Playwright action snapshots only affect the UI-only diagnostic runner. Storage, scheduling, notifications, telemetry and operational authority interfaces remain unchanged; observations remain distinct from evaluated proof.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Narrow transitive profiling delta review: runner-only trace selection and receipt fields do not change shell kernel, distribution/plugin trust, native enrollment or publication contracts. Browser fixture observations remain explicitly unable to qualify physical/native shells; historical design evidence is not upgraded.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed runner delta against contributor evidence and hook requirements: no hook, required check, production performance threshold, or publication policy changes. Trace modes remain comparable only like-for-like and missing/mixed provenance fails. Focused execution and independent source review remain separate evidence.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Narrow transitive profiling delta review: no CSS, theme state, accent, density, shared kit or native presentation code changes. Per-run Playwright trace mode does not change viewport/theme configuration or product behavior; theming claims remain accurate.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Narrow transitive profiling delta review: no React state/query ownership, cache, layout, logging or rendering implementation changes. Browser diagnostics still observe actual mounted journeys; suppressing test action snapshots is not an application rendering optimization.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed trace-control CLI refusal before capture side effects, per-run mode validation before child startup, unchanged production build provenance and owned preview/browser cleanup. Existing heavy slot remains used. Invalid/mismatched/mixed provenance tests protect distinct runner contracts; no resource/gate bypass introduced.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/CLAUDE.md","note":"Paired-instruction import unchanged; narrow source delta adds UI-only diagnostic trace controls, not a different script or verification policy.","inputs":["scripts/CLAUDE.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Narrow transitive profiling delta review: no server code, server I/O metric or account-authority behavior changes. UI-only capture still starts no Station server; browser counters remain separate from server/device performance claims.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/CLAUDE.md","note":"Paired-instruction import unchanged; profiling runner delta does not alter server instruction scope or execution contracts.","inputs":["src-server/CLAUDE.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Narrow transitive profiling delta review: no production UI state, composer, conversation, geometry, focus or navigation code changes. Trace provenance improves the documented mounted-measurement route without claiming a product speedup, physical-phone result or native qualification.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Paired-instruction import unchanged; profiling runner delta does not alter UI ownership, design or behavior-verification requirements.","inputs":["src-ui/CLAUDE.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed receipt writer effective Playwright mode/version fields and unchanged audited journey assertions, fixture requests, CPU/heap sampling and process ownership. E2E typecheck and fixture policy pass after building the workspace connect declarations. Mocked command tests do not establish real Chromium snapshot suppression; paired runtime captures own that evidence.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/CLAUDE.md","note":"Paired-instruction import unchanged; narrow diagnostic trace-control delta preserves the canonical test policy and does not replace browser actions with source assertions.","inputs":["tests/CLAUDE.md"]}
+  ]
+}

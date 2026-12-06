@@ -1,0 +1,7 @@
+{
+  "revision": "269edb98159e21023fcd46f2e462ab4dce3c1189",
+
+  "notes": [
+    {"path":"docs/reference/deploy-ledger.md","note":"A generated, dated release ledger. Its rows record what shipped (including the earlier row that names the quiet sidebar preview) and make no claim about the current sidebar. This slice changed none of its rows; the text it cites changed only by this branch's earlier merges.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json"]}
+  ]
+}

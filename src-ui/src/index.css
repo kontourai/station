@@ -1,26 +1,18 @@
 @import url("./fonts.css");
 @import url("./tokens.css");
 @import url("@kontourai/station-sdk/action-control.css");
-/* Console Kit token contract (roadmap), now consumed from the
-   published @kontourai/ui@1.1.0 package (was the local console-kit mirror).
-   Decision: token *definitions* load globally (the published tokens/index.css
-   targets :root and [data-theme="light"]; scoping them under a wrapper class
-   would mean forking the vendor file, which the @kontourai/ui consumer guide
-   forbids), but `--k-*` *consumption* is scoped to the Kontour-facing
-   surfaces — trust panel, readiness panel, flow run console, gate verdict
-   cards. Station's base chrome stays on its own --bg-… and --text-… tokens
-   until the S4 suite-coherence pass. The two namespaces don't overlap, and
-   @kontourai/ui's dark default + [data-theme="light"] skin key off the same
-   documentElement data-theme attribute ThemeToggle already manages, so both
-   token systems flip together. fonts.css supplies the --k-font-* faces
-   (self-hosted woff2, same vendored pattern as Station's own fonts.css
-   import above — #2648). react/styles.css carries
-   the shared primitive class contract (was imported via the deleted mirror). */
+/* Load the kit fonts and tokens before the shared component styles. Station
+   sets the density-sensitive --k-text-sm value in tokens.css. */
 @import url("@kontourai/ui/fonts.css");
 @import url("@kontourai/ui/tokens");
 @import url("@kontourai/ui/react/styles.css");
 @import url("./styles/control-recipes.css");
 @import url("./styles/layout-recipes.css");
+
+/* Shared kit tooltips are control labels and use Station's readable text size. */
+.tooltip {
+  font-size: var(--text-xs);
+}
 
 /* A development build installs alongside a real one — same name, same window,
    one letter of difference in the application id. Retinting the brand token is
@@ -276,9 +268,14 @@
   --text-on-accent-yellow: #000000;
   --accent-acp: #f59e0b;
 
-  --error-bg: #402323;
-  --error-border: #5a2e2e;
-  --error-text: #ff6b6b;
+  /* State colours are the five tones of the Station role layer (--st-*,
+     tokens.css), which derive from the kit's --k-positive, --k-caution,
+     --k-negative, --k-active and --k-neutral. A colour theme or a kit mode
+     therefore recolours state with everything else. The names below are the
+     legacy aliases that existing rules still read; new CSS reads --st-*. */
+  --error-bg: var(--st-danger-soft);
+  --error-border: var(--st-danger-line);
+  --error-text: var(--st-danger-ink);
   /* (archive#1170): several existing call sites
      (SessionsView, AttentionCard's `.attention-error`, ...) already read
      `var(--status-error, <fallback>)`, but nothing ever defined
@@ -287,27 +284,25 @@
      already-theme-aware error token rather than inventing a new one. */
   --status-error: var(--error-text);
   /* Danger as a solid fill that carries white text — a different job from
-     --error-text, which is a foreground. Measured in a real browser: white on
-     dark's --error-text (#ff6b6b) is 2.78:1, so every filled danger control in
-     the app failed 1.4.3 at 14px (station#1125). White needs a fill at or below
-     0.183 relative luminance; #d32f2f is 4.98:1 and is already light's proven
-     solid-danger value, so both themes share one fill and the hover step
-     (--error-dark: #b71c1c dark / #c62828 light, 6.57:1 / 5.62:1) still
-     darkens. Borders, tints and foregrounds keep --error-text. */
-  --error-fill: #d32f2f;
+     --error-text, which is a foreground (station#1125). It is the role
+     layer's --st-danger-fill: the danger tone darkened until white text on it
+     holds 4.5:1 in either mode. */
+  --error-fill: var(--st-danger-fill);
+  /* White (or the theme's on-danger ink) on that fill. */
+  --station-danger-contrast: var(--st-on-danger-fill);
 
-  --success-bg: #234023;
-  --success-border: #2e5a2e;
-  --success-text: #b7f0b7;
+  --success-bg: var(--st-success-soft);
+  --success-border: var(--st-success-line);
+  --success-text: var(--st-success-ink);
 
-  --warning-bg: #403823;
-  --warning-border: #5a4e2e;
-  --warning-text: #f59e0b;
+  --warning-bg: var(--st-warning-soft);
+  --warning-border: var(--st-warning-line);
+  --warning-text: var(--st-warning-ink);
 
-  --health-success: #10b981;
-  --health-error: #ef4444;
+  --health-success: var(--st-success);
+  --health-error: var(--st-danger);
 
-  --health-warning: #f59e0b;
+  --health-warning: var(--st-warning);
 
   --event-agent-start: #3b82f6;
   --event-agent-complete: #8b5cf6;
@@ -405,15 +400,14 @@
 /* Must precede [data-theme="light"]: equal specificity, last wins (archive#1062). */
 :root,
 [data-theme="dark"] {
-  --shadow-sm: 0 -2px 10px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 -4px 20px rgba(0, 0, 0, 0.3);
-  /* Menus, which open DOWNWARD. `--shadow-md` casts UPWARD (`0 -4px`) because
-     it was shaped for the bottom dock, so a menu wearing it is lit from below —
-     the #1552 review's M4. This is the value every menu in the shell used
-     before the family consolidated them. */
-  --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 18px 40px rgba(0, 0, 0, 0.25);
+  /* The shadow aliases are the two elevations of the role layer: a small lift
+     for things that sit in the page, and the overlay shadow for everything
+     that floats (menus, popovers, dialogs, toasts). */
+  --shadow-sm: var(--st-elev-1);
+  --shadow-md: var(--st-elev-1);
+  --shadow-menu: var(--st-elev-2);
+  --shadow-lg: var(--st-elev-2);
+  --shadow-xl: var(--st-elev-2);
 
   --bg-hover: color-mix(in srgb, var(--k-text) 5%, var(--k-bg));
   --bg-active: color-mix(in srgb, var(--k-text) 9%, var(--k-bg));
@@ -445,7 +439,7 @@
   --text-disabled: #777;
   --text-inverted: var(--k-brand-contrast);
 
-  --warning-primary: #ffb74d;
+  --warning-primary: var(--st-warning);
 
   --accent-darker: var(--k-action, var(--k-brand));
   /* Fill for the hover state of the accented controls whose foreground is
@@ -456,7 +450,7 @@
      derived for the custom one (station#3305 delta review). See
      src-ui/src/lib/accent-contrast.ts. */
   --accent-hover-fill: var(--accent-darker);
-  --error-dark: #b71c1c;
+  --error-dark: var(--st-danger-fill-hover);
   --text-muted-light: var(--k-text-muted);
   --text-muted-lighter: var(--k-text-faint);
   /* 4.76:1 on the dark input surface. archive#555 measured 2.36:1 — a pre-existing
@@ -467,7 +461,7 @@
   --bg-modal: var(--k-panel);
   --border-dashed: var(--k-line);
   --overlay-modal: rgba(0, 0, 0, 0.7);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --shadow-modal: var(--st-elev-2);
   /* Overlay elevation + radius come from the shared @kontourai/ui token layer
      (--k-*), so every product tunes lift/roundness in one place, and the local
      aliases keep Station's call sites (var(--elevation-overlay)) stable.
@@ -581,51 +575,24 @@
   --accent-border: color-mix(in srgb, var(--k-brand) 30%, transparent);
 
   /* Semantic */
-  --error-bg: #fff5f5;
-  --error-border: #ffcccc;
-  /* Darker than the #d32f2f this used to be, because the job of a foreground
-     token includes carrying text on a tint OF ITSELF, and #d32f2f could not.
-     Ten light-theme surfaces mix --error-text 6-15% into the page and then set
-     it as their own text colour (.button--danger-outline, the Settings /
-     Plugins / Schedule danger hovers, the Connections error badge, ...).
-     Composited, those measured 3.63-4.15:1 against 1.4.3's 4.5:1 — the audit
-     that missed them was comparing the text against the DECLARED backdrop
-     instead of the tint, which reads as a 4.52:1 pass (station#1167). #b3261e
-     is 4.66:1 on the darkest of those tints (15% over --bg-primary) and 6.54:1
-     on plain white, so raising a tint above 15% needs a re-measure.
-     --error-fill (#d32f2f) is untouched: it is the solid-fill-under-white-text
-     token from station#1125 and is a different job. */
-  --error-text: #b3261e;
-  --error-dark: #c62828;
+  --error-bg: var(--st-danger-soft);
+  --error-border: var(--st-danger-line);
+  --error-text: var(--st-danger-ink);
+  --error-dark: var(--st-danger-fill-hover);
   --status-error: var(--error-text);
-  --success-bg: #f5fff5;
-  --success-border: #ccffcc;
-  --success-text: #2e7d32;
-  --warning-bg: #fffbf0;
-  --warning-border: #ffe0b2;
-  /* Darker than the #d97706 this was, for the reason --error-text is darker
-     than --error-fill (station#1167): a foreground token has to carry text,
-     and #d97706 could not carry it anywhere in this theme. Measured in a real
-     browser against every light backdrop it lands on, composited:
-     2.89:1 on --bg-primary, 3.19:1 on --bg-secondary, 3.05:1 on --bg-tertiary,
-     3.08:1 on its own --warning-bg, and 2.49:1 on a 15% tint of itself —
-     against 1.4.3's 4.5:1, so all twenty-odd light-theme surfaces that set it
-     as their text colour were failing. #92400e clears 4.5:1 on all of them
-     (6.44 / 7.09 / 6.79 / 6.86 / 5.12 respectively) with margin for a tint up
-     to 18%. Candidates that did not survive: #8a5a00 fell to 4.38:1 at a 15%
-     self-tint, and #a15c07 to 3.87:1.
-     Dark is untouched — #f59e0b measures 7.65-9.01:1 there. The only two
-     non-text uses (the schedule status dot and the mid rate-fill bar) are
-     1.4.11 surfaces and darkening only raises them, to 6.79:1 on
-     --bg-tertiary. */
-  --warning-text: #92400e;
-  --warning-primary: #f57c00;
+  --success-bg: var(--st-success-soft);
+  --success-border: var(--st-success-line);
+  --success-text: var(--st-success-ink);
+  --warning-bg: var(--st-warning-soft);
+  --warning-border: var(--st-warning-line);
+  --warning-text: var(--st-warning-ink);
+  --warning-primary: var(--st-warning);
 
   /* Health */
-  --health-success: #059669;
-  --health-error: #dc2626;
+  --health-success: var(--st-success);
+  --health-error: var(--st-danger);
 
-  --health-warning: #d97706;
+  --health-warning: var(--st-warning);
 
   /* Event colors */
   --event-agent-start: #2563eb;
@@ -709,12 +676,12 @@
   --overlay-bg-dark: rgba(0, 0, 0, 0.1);
   --overlay-bg-darker: rgba(0, 0, 0, 0.15);
   --overlay-modal: rgba(0, 0, 0, 0.5);
-  --shadow-sm: 0 -2px 10px rgba(0, 0, 0, 0.1);
-  --shadow-md: 0 -4px 20px rgba(0, 0, 0, 0.15);
-  --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.15);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.2);
-  --shadow-xl: 0 18px 40px rgba(0, 0, 0, 0.12);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.3);
+  --shadow-sm: var(--st-elev-1);
+  --shadow-md: var(--st-elev-1);
+  --shadow-menu: var(--st-elev-2);
+  --shadow-lg: var(--st-elev-2);
+  --shadow-xl: var(--st-elev-2);
+  --shadow-modal: var(--st-elev-2);
   /* --elevation-overlay / --radius-overlay are deliberately absent here. They
      alias --k-* tokens that resolve on the reading element, and Console Kit
      already overrides --k-elevation-overlay under this same selector, so the
@@ -778,7 +745,11 @@ button {
   cursor: pointer;
   line-height: 1.4;
 }
-button:hover {
+/* A disabled button has no hover state. This element rule outranks a single
+   variant class such as `.button--primary`, so hovering a disabled primary
+   swapped its fill for this surface and hid its white label. `:where()` keeps
+   the old specificity, so class hover rules still win as before. */
+button:hover:where(:not(:disabled)) {
   background: var(--bg-tertiary);
   border-color: var(--border-secondary);
 }
@@ -888,6 +859,13 @@ button:hover {
   min-height: 44px;
   display: inline-grid;
   place-items: center;
+}
+
+/* A Button that opts into a tap target keeps it: the button's own size rules
+   load later (the SDK stylesheet) and would otherwise set the smaller height. */
+.button.tap-target {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .responsive-dialog-close {
@@ -1083,6 +1061,20 @@ button:hover {
   border-color: var(--error-text);
 }
 
+/* The one place a danger button is filled: the confirming button of a
+   destructive confirmation. Everywhere else it is the secondary shape in the
+   danger ink. */
+.station-dialog--danger .station-dialog__footer .button--danger {
+  background: var(--st-danger-fill);
+  border-color: transparent;
+  color: var(--st-on-danger-fill);
+}
+.station-dialog--danger
+  .station-dialog__footer
+  .button--danger:hover:not(:disabled) {
+  background: var(--st-danger-fill-hover);
+}
+
 .station-dialog--warning {
   border-color: var(--warning-primary);
 }
@@ -1123,74 +1115,8 @@ button:hover {
   font-size: var(--k-text-sm);
 }
 
-/* Shared modal/drawer geometry. Surfaces opt in without changing their desktop
-   presentation; the mobile rule binds them to the visual viewport so the
-   software keyboard cannot push actions below the reachable screen.
- *
- * #1638/#1662: the layer below is the `layer` prop every consumer of
- * `ResponsiveDialogSurface` is REQUIRED to declare, keyed off the attribute
- * the component stamps from it, so the number a surface gets is the kind its
- * author named rather than whatever its feature stylesheet happened to say.
- *
- * The `!important` is load-bearing. Method, because the outcome alone does not
- * establish the cause: for each overlay below, the computed z-index is read in
- * Chromium twice — once as declared, once with `!important` stripped from
- * these three declarations only — AND once on the feature class ALONE. That
- * third reading is what discriminates. Without it, "unaffected by
- * `!important`" is equally well explained by the feature rule never applying
- * at that viewport, which is exactly the trap the last entry sits in.
- *
- * SIX overlays that carry this class set a z-index of their own below the dock
- * (`--layer-dock` 9200; `--layer-notification` 9400). The `!important`
- * arbitrates FIVE:
- *
- *   selector                          alone   +class   stripped
- *   .tool-call-batch-sheet__overlay    1000    10000       1000
- *   .delegation-launcher__overlay        35    10000         35
- *   .command-launcher__overlay           30    10000         30
- *   .active-work-frame__overlay          20    10000         20
- *   .drill-down-overlay                1000    10000       1000
- *
- * The first four are later than this rule in the built entry stylesheet
- * (measured: +24 to +55 KB past it) at equal specificity — single class
- * against single class — so without `!important` source order hands them the
- * feature value. `.drill-down-overlay` is not in the entry sheet at all; it
- * rides a lazily loaded chunk, and the reading above composes that chunk
- * AFTER the entry sheet, which is the order a dynamic import produces. That
- * ordering is the condition for its row, so it is stated rather than implied.
- *
- * Every surface portals to the body now, so one reading its feature value
- * would land behind the dock entirely rather than being clamped by it.
- *
- * The sixth, `.mobile-task-switcher__overlay`, is UNAFFECTED either way, and
- * its cause is source order rather than `!important` — which took the third
- * reading to establish. Its `z-index: 70` lives inside the shell mobile
- * breakpoint (the one `useIsMobile` keeps in lockstep: max-width 768px, or a
- * coarse pointer under 540px tall — spelled out rather than quoted verbatim,
- * because the lockstep scanner reads this file as source text and cannot tell
- * a quoted at-rule in prose from a real one). At a desktop viewport it does
- * not apply at all, so any conclusion drawn there is about a rule that was
- * never in the cascade. Measured at 390x844,
- * where it IS live: alone it computes 70, so the rule applies; with this class
- * it computes 10000 both as declared and with `!important` stripped. Its rule
- * sits ~68 KB EARLIER than this one, so at equal specificity this rule already
- * wins on order. Do not cite it as justification for these declarations.
- *
- * One overlay, `.plugins__confirm-overlay`, asks for `--layer-dialog + 1` to
- * cover a sibling dialog. The `!important` already defeated that before the
- * portal, so it is inert now exactly as it was then — a stacked confirm
- * resolves against its sibling by DOM order, which is what it already did.
- *
- * The remaining overlays that carry this class have nothing to arbitrate, but
- * not for the reason an earlier draft of this comment gave: it said they
- * declare `--layer-dialog` themselves, and seven of them declare no z-index at
- * all (`.request-inspection-overlay`, `.composer-popover-overlay`,
- * `.background-tasks-sheet-overlay`, `.first-run-chapter__overlay`,
- * `.agent-actions-overlay`, `.learning-source-overlay`,
- * `.basis-pane-fallback-overlay`). They compute automatically and take
- * whatever these rules give them, which is a different fact with the same
- * consequence. The rest do declare `--layer-dialog`, so they agree with these
- * rules by coincidence rather than by arbitration. */
+/* The shared layer wins over feature styles, including lazy chunks loaded
+   after this stylesheet. Feature classes still own each surface's geometry. */
 .responsive-surface-overlay {
   --responsive-visual-viewport-height: 100dvh;
   --responsive-visual-viewport-top: 0px;
@@ -1254,7 +1180,31 @@ button:hover {
    global reset in tokens.css (animation-duration 0.01ms, iteration-count 1)
    fully collapses it — see mobile-css-ratchet on page-local at-rules. */
 
-/* Sheet gestures device preview (useResponsiveSheetGesture). The handle is a
+/* The bottom sheet, one shared shape. A surface that chose its phone
+   presentation (`data-sheet`) docks to the bottom edge when its consumer adds
+   `responsive-sheet` to its overlay: edge to edge inside the side safe areas,
+   under the top one, with a rounded top. The consumer keeps what is its own:
+   the scrim, the height cap, the fill, the border, the bottom safe-area inset
+   and the content. Declared once here, so a sheet is not restated in each
+   feature's stylesheet.
+
+   The side and top insets stay (a notch or a cutout, an edge-to-edge status
+   bar); `BackgroundTasksSheet` records the bug of dropping them. The bottom
+   inset is the consumer's, as the dialog footer and the room panels already
+   carry it. */
+.responsive-surface-overlay.responsive-sheet[data-sheet] {
+  align-items: flex-end;
+  padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px);
+}
+.responsive-surface-overlay.responsive-sheet[data-sheet]
+  > .responsive-surface-panel {
+  /* The shared phone panel caps at 720px with `!important`; docked means edge
+     to edge, on a tablet and a landscape phone too. */
+  width: 100% !important;
+  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
+}
+
+/* The phone-sheet drag handle (useResponsiveSheetGesture). The handle is a
    sibling of the panel, fixed by the hook over the panel's top edge: a
    44px-tall hit area reaching 28px above the panel, with the grip drawn just
    inside it. `touch-action: none` keeps Android from claiming the touch as a
@@ -1417,8 +1367,18 @@ button:hover {
   scroll-padding-bottom: var(--dock-bottom-clearance);
 }
 
-/* Fill frames delegate scrolling to their bodies and need the full width. */
-.content-view:not(:has(> .route-transition--fill, > .page-frame--fill)) {
+/* Fill frames delegate scrolling to their bodies and need the full width.
+   Every route sits inside the Customize shell, which off a Customize item
+   takes no box (`customize-shell--off`), so its children count as the
+   outlet's own here. */
+.content-view:not(
+  :has(
+    > .route-transition--fill,
+    > .page-frame--fill,
+    > .customize-shell--off > .customize-shell__main > .route-transition--fill,
+    > .customize-shell--off > .customize-shell__main > .page-frame--fill
+  )
+) {
   scrollbar-gutter: stable;
 }
 
@@ -2037,7 +1997,7 @@ button:hover {
 }
 
 /* The coarse-pointer 44px floor for `.menu-row` lives in
-   components/chat/chat.css, NOT here: `useIsMobile.test.tsx` requires general
+   components/control-surfaces.css, NOT here: `useIsMobile.test.tsx` requires general
    mobile-layout conditions in this ENTRY sheet to spell `MOBILE_MEDIA_QUERY`
    byte-for-byte; short-window overrides use its exact height/pointer branch.
    A touch-target floor is the `(pointer: coarse)` question,
@@ -2146,7 +2106,7 @@ button:hover {
    (9200), so on an expanded, maximized or side dock the menu opens down into
    the dock's own band and paints underneath it — nothing appears, and the rows
    hit-test to the dock. Exactly station#3766's shape (see
-   `.app-toolbar__overflow-menu` in components/chat/chat.css, which records the
+   `.app-toolbar__overflow-menu` in components/control-surfaces.css, which records the
    same lesson for the header's overflow menu), so the same remedy:
    `--layer-navigation`, the token for chrome that must beat the dock and
    passive notices while still yielding to a dialog.
@@ -2578,9 +2538,6 @@ button:hover {
 .active-work-frame__overlay {
   position: fixed;
   inset: 0;
-  /* Local to the dock stacking context, which owns the chrome-level
-     --layer-dock slot. Local stacking stays below 100 by convention. */
-  z-index: 20;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -2606,7 +2563,6 @@ button:hover {
 .command-launcher__overlay {
   position: fixed;
   inset: 0;
-  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4427,7 +4383,7 @@ button.tool-call__line:hover {
 
 .tool-call__status-footer {
   margin-top: 0.5rem;
-  color: var(--success-text);
+  color: var(--k-text);
   font-size: 0.9em;
 }
 
@@ -5062,7 +5018,11 @@ button.tool-call__line:hover {
   box-shadow: none;
 }
 
-.chat-input button:where(:not(.choice-trigger)) {
+/* Decision cards sit inside the composer but use the shared Button styles. */
+.chat-input
+  button:where(:not(.choice-trigger)):where(
+    :not(.agent-schedule-card .button)
+  ) {
   padding: 0;
   border: none;
   border-radius: 8px;
@@ -5083,14 +5043,17 @@ button.tool-call__line:hover {
 }
 
 .chat-input
-  button:where(:not(.choice-trigger)):hover:not(
-    :disabled,
-    [aria-disabled="true"]
-  ) {
+  button:where(:not(.choice-trigger)):where(
+    :not(.agent-schedule-card .button)
+  ):hover:not(:disabled, [aria-disabled="true"]) {
   opacity: 0.8;
 }
 
-.chat-input button:is(:disabled, [aria-disabled="true"]) {
+.chat-input
+  button:where(:not(.agent-schedule-card .button)):is(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -5236,7 +5199,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 /* `.choice-trigger`'s coarse-pointer 44px floor lives in
-   components/chat/chat.css, beside `.menu-row`'s, and NOT here:
+   components/control-surfaces.css, beside `.menu-row`'s, and NOT here:
    `useIsMobile.test.tsx` requires general mobile-layout conditions in this ENTRY
    sheet to spell `MOBILE_MEDIA_QUERY` byte-for-byte so the hook and the stylesheet
    cannot disagree about the breakpoint, and `(max-width: 768px), (pointer:
@@ -5252,7 +5215,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
 }
 
 .empty__description {
@@ -5416,6 +5378,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .usage-telemetry-disclosure__inventory > summary {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
   cursor: pointer;
   padding: 8px 0;
   color: var(--text-secondary);
@@ -5618,7 +5582,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   cursor: pointer;
   padding: 4px;
   color: var(--text-muted);
-  font-size: var(--text-3xl);
+  font-size: var(--st-icon-lg);
   line-height: 1;
 }
 
@@ -5910,6 +5874,21 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     --touch-target-min: 44px;
   }
 
+  /* End the scrollport at the collapsed bar so controls cannot paint under
+     Inbox while the route scrolls. The margin owns the existing reservation. */
+  .app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden]))
+    > .main-content
+    > .content-view {
+    margin-bottom: var(--dock-bottom-clearance);
+    padding-bottom: 0;
+    scroll-padding-bottom: 0;
+  }
+
+  /* The drawer and its backdrop own presses until navigation closes. */
+  .sidebar-backdrop ~ .app__main > .chat-dock.is-collapsed {
+    pointer-events: none;
+  }
+
   /* Mobile Safari zooms the whole page when an editable control below 16px
      receives focus. Keep browser/user pinch zoom enabled and prevent only
      that focus-triggered jump. Attribute/not selectors intentionally outrank
@@ -5946,9 +5925,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      bar is `ChatDockHeader`'s `.chat-dock__header` (not Chat's own
      `.chat-dock__mobile-header`), and ITS real mobile box is:
        - `.chat-dock__icon-btn`/`.chat-dock__maximize-btn`'s 44px touch
-         floor (chat.css's mobile block) — the tallest content in the row;
+         floor (control-surfaces.css's mobile block) — the tallest content in the row;
        - `.chat-dock__header`'s own mobile `padding: var(--space-2)
-         var(--space-3)` (chat.css) — `--space-2` top AND bottom;
+         var(--space-3)` (control-surfaces.css) — `--space-2` top AND bottom;
        - its `border-bottom: 1px solid` (base rule above).
      52px was 1px short of that sum, and `.chat-dock.is-collapsed` sets
      `overflow: hidden` — so Home/Activity's collapsed bar clipped its own
@@ -6123,7 +6102,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     background: none;
     border: none;
     color: var(--text-primary);
-    font-size: var(--text-3xl);
+    font-size: var(--st-icon-lg);
     padding: 4px;
     cursor: pointer;
     min-width: 44px;
@@ -6135,9 +6114,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      second line that the clip removes, so the app name is either shown in full
      or not at all - a text-overflow ellipsis here is what produced "S...". The
      logo stays (it is the home link) and the toolbar stays one row. The
-     connection chip is a 44px dot, or a dot and a Station name capped at
-     120px when healthy (chat.css), so the lockup is the one member of the row
-     that gives up width. Both children are 22px tall and
+     lockup takes leftover space after the action cluster. Both children are 22px tall and
      share one line, so nothing of the wrapped line peeks into the clip. */
   .app-toolbar__lockup {
     display: flex;
@@ -6148,11 +6125,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     /* The gap below the first line keeps the wrapped wordmark out of the
        4px the clip margin lends to the focus ring. */
     row-gap: 8px;
-    /* Shrinkable, never below the logo. When the name does not fit, the lockup
-       shrinks to the room there is; the blank remainder is invisible and the
-       action cluster stays put. */
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-width: 22px;
+    max-width: max-content;
     height: 22px;
     overflow: hidden;
   }
@@ -6271,14 +6246,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     flex-wrap: nowrap;
   }
 
-  /* The wordmark never truncates (see `.app-toolbar__lockup`). The right-hand
-     action cluster stays on-screen at <=390px because the lockup is the one
-     member of the row that gives up width. */
+  /* The action cluster shares the toolbar's single row. */
+  .app-toolbar__actions {
+    flex-wrap: nowrap;
+  }
 
-  /* Phone connection chrome is a touchable status dot, with the Station's
-     short name beside it when healthy. Its full accessible name and
-     long-press hint are owned by HeaderActions; chat.css sizes it. */
-  .app-toolbar__conn-name,
+  /* Phone connection chrome is a touchable status dot and chevron. Its full
+     accessible name and long-press hint are owned by HeaderActions;
+     control-surfaces.css sizes it. */
   .app-toolbar__conn-state {
     display: none;
   }
@@ -6666,8 +6641,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   background: var(--k-panel-raised);
 }
 
-/* File Part Preview */
+/* File Part Preview. Its own panel, so its own text colour: inside the
+   person's filled bubble the inherited bubble foreground is unreadable. */
 .file-part-preview {
+  color: var(--k-text);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -6698,7 +6675,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-3xl);
+  font-size: var(--st-icon-lg);
   flex-shrink: 0;
 }
 
@@ -6917,157 +6894,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   animation: acp-pulse var(--motion-status-pulse) var(--ease-standard) infinite;
 }
 
-/* ── Project Dashboard ──────────────────────────────────────────── */
-
-.project-dashboard__modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
-}
-
-.project-dashboard__modal {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  padding: 24px;
-  width: 90%;
-  max-width: 500px;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-/* ── Knowledge Section ──────────────────────────────────────────── */
-
-.knowledge-section__badge {
-  font-size: var(--k-text-sm);
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--bg-tertiary, rgba(0, 0, 0, 0.06));
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.knowledge-section__scan-result {
-  margin-top: 8px;
-  font-size: var(--text-base);
-  color: var(--success-text, #22c55e);
-}
-
-.knowledge-section__empty {
-  font-size: var(--text-base);
-  color: var(--text-muted);
-  margin: 0;
-}
-
-.knowledge-section__dropzone {
-  border: 2px dashed var(--border-primary);
-  border-radius: 8px;
-  padding: 20px;
-  text-align: center;
-  font-size: var(--text-md);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    background var(--motion-fast) var(--ease-standard);
-  margin-bottom: 8px;
-}
-
-.knowledge-section__dropzone:hover {
-  border-color: var(--accent-primary);
-  color: var(--text-secondary);
-}
-
-.knowledge-section__dropzone--active {
-  border-color: var(--accent-primary);
-  background: color-mix(in srgb, var(--k-brand) 6%, transparent);
-  color: var(--accent-primary);
-}
-
-.knowledge-section__doc-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.knowledge-section__doc {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 5px;
-  font-size: var(--text-base);
-}
-
-.knowledge-section__doc-name {
-  flex: 1;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.knowledge-section__doc-remove {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: var(--text-xl);
-  padding: 0 2px;
-  line-height: 1;
-}
-
-.knowledge-section__doc-remove:hover {
-  color: var(--error-text);
-}
-
-.knowledge-section__status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  padding-top: 4px;
-}
-
-.knowledge-section__clear-btn {
-  background: none;
-  border: none;
-  color: var(--error-text);
-  cursor: pointer;
-  font-size: var(--k-text-sm);
-  padding: 2px 6px;
-}
-
-.knowledge-section__clear-btn:hover {
-  text-decoration: underline;
-}
-
-.knowledge-section__migrate {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-primary);
-}
-
-.knowledge-section__migrate-copy {
-  font-size: var(--text-base);
-  color: var(--text-muted);
-  margin: 0 0 8px;
-}
-
-.knowledge-section__migrate-errors {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  font-size: var(--k-text-sm);
-  color: var(--error-text);
-}
-
 /* ── ChatDock Project Filter ────────────────────────────────────── */
 
 .chat-dock__project-filter {
@@ -7184,6 +7010,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    above Station's 768px breakpoint (with main's short-coarse-screen carve-out,
    which routes landscape phones to the mobile bottom-sheet treatment). */
 @media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
+  /* Off the phone an IconButton keeps its own round size: the shared Button's
+     control height is a min-height and would stretch the icon into an oval.
+     The phone keeps the global 44px touch floor. */
+  .button.icon-button {
+    min-height: 0;
+  }
+
   /* #928: region shells contribute independent tracks to the desktop grid.
      Side tracks and the bottom track default to 0, so every direct child of
      `.app__main` must be out of flow or explicitly placed: an auto-placed
@@ -7366,6 +7199,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     > :is([data-region="left"], [data-region="right"]).is-maximized
   ) {
     grid-template-columns: minmax(0, 1fr);
+    /* The bottom shell is hidden too, but its track kept its size, so an open
+       Bottom region left an empty band under the maximized side dock (#5493).
+       Drop that row, as a maximized bottom dock does below. */
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .app__main:has(
@@ -7554,129 +7391,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 /* Mobile: compact chat dock header and tab bar */
-/* ── Provider Overview ── */
-.provider-overview {
-  padding: 2rem 2.5rem;
-  max-width: 640px;
-  margin: 0 auto;
-}
-
-.provider-overview__header {
-  margin-bottom: 1.5rem;
-}
-
-.provider-overview__title {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 0.25rem;
-  letter-spacing: -0.02em;
-}
-
-.provider-overview__desc {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  margin: 0;
-}
-
-.provider-overview__card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  padding: 0.875rem 1rem;
-}
-
-.provider-overview__card-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.82rem;
-  color: var(--text-primary);
-  background: none;
-  border: none;
-  padding: 0.3rem 0.4rem;
-  border-radius: 4px;
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  transition: background var(--motion-fast) var(--ease-standard);
-}
-
-.provider-overview__card-item:hover {
-  background: var(--bg-tertiary);
-}
-
-.provider-overview__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--text-muted);
-}
-
-.provider-overview__dot--active {
-  background: var(--success-text, #22c55e);
-}
-
-/* Quick Setup (shown when no providers exist) */
-.provider-overview__quickstart {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border-primary);
-}
-
-.provider-overview__quickstart-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 0.25rem;
-}
-
-.provider-overview__quickstart-desc {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  margin: 0 0 0.75rem;
-}
-
-.provider-overview__quickstart-options {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.provider-overview__group-label {
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  margin: 1rem 0 0.5rem;
-}
-
-.provider-overview__group-label:first-of-type {
-  margin-top: 0;
-}
-
-.provider-picker-modal {
-  max-width: 460px;
-  width: 90vw;
-}
-
-.provider-picker-modal .modal-body {
-  max-height: min(65vh, 560px);
-  overflow-y: auto;
-}
-
-.provider-picker-modal__desc {
-  margin: 0 0 0.75rem;
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-
-.provider-picker-modal__search {
-  margin-bottom: 0.75rem;
-}
-
 /*
  * Shared filter-field styling for every "type to narrow this list" surface
  * (the split-pane list header, both Add Provider pickers). It lives in this
@@ -7709,41 +7423,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .list-filter-input::placeholder {
   color: var(--text-muted);
-}
-
-.provider-overview__quickstart-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  width: 100%;
-  transition: border-color var(--motion-fast) var(--ease-standard);
-}
-
-.provider-overview__quickstart-btn:hover {
-  border-color: var(--accent-primary);
-}
-
-.provider-overview__quickstart-icon {
-  font-size: 1.25rem;
-}
-
-.provider-overview__quickstart-name {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.provider-overview__quickstart-meta {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  margin-top: 1px;
 }
 
 .provider-detail__progress {
@@ -7897,6 +7576,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .provider-detail__advanced summary {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -7910,6 +7591,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .provider-detail__code {
   display: block;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -9052,52 +8734,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-inline: var(--safe-left, 0px) var(--safe-right, 0px);
   }
 
-  /* A full-screen mobile chat owns the viewport. ChatDockMobileHeader already
-     carries the drawer, identity, activity and an overflow with the app-level
-     actions, so the app toolbar above it is duplicated chrome.
-
-     Reducing the shared geometry token rather than zeroing it keeps the
-     maximized dock clearing the notch: index.css's
-     `.app__main > .chat-dock.is-maximized` mobile rule positions itself with
-     `--app-toolbar-total-height`, and readToolbarHeight() agrees with this
-     value for the snap math. */
-  .app__main--mobile-dock-fullscreen {
-    --app-toolbar-total-height: var(--safe-top);
-  }
-
-  .app__main--mobile-dock-fullscreen > .app-toolbar {
-    display: none;
-  }
-
-  /* If fullscreen ownership ever leaks onto a workspace layout again, keep its
-     tab strip below Android's status bar while the route-level guard recovers. */
-  .app__main--mobile-dock-fullscreen .workspace-tabs__header {
-    padding-top: var(--safe-top);
-  }
-
-  /* station#541: the `.page-frame__header` safe-area rule that used to live
-     here moved to `page-frame.css` — same selector, same
-     semantics, zero mobile-css-ratchet cost there (page-frame.css is a
-     PRIMITIVE_ALLOWLIST entry: it renders every page header, so it already
-     owns this header's one mobile treatment). See page-frame.css's own
-     responsive breakpoints. */
-
-  /* No top safe-area padding on the full-screen dock's own header. The dock
-     already starts below the status bar: its `top` adds
-     `--app-toolbar-total-height`, which this mode reduces to `--safe-top`
-     (the maximized rule, and the short-window rule, which adds `--safe-top`
-     itself). Padding the header by the inset as well counted it twice and
-     left a status-bar-tall empty band above the project and chat title on
-     every edge-to-edge phone. tests/mobile-chat-composer.spec.ts measures
-     the header's height against the collapsed bar's with a real inset. */
-
-  /* Deliberately NOT animated, reverting an attempt of mine to animate the
-     snap into Full. A maximized dock's height tracks the visual viewport, so
-     any transition here shows up twice as a defect: the composer lags visibly
-     behind the software keyboard (the reason the original rule existed), and
-     the dock is still animating on load, which leaves controls inside it never
-     settling. Half/Collapsed still animate via the base `.chat-dock` rule —
-     that is where a settle is actually visible. */
+  /* The shell toolbar, including its safe-area inset, stays above every dock snap. */
+  /* Full-screen geometry follows viewport resizes immediately. An explicit
+     snap animates its translation in useMobileDockHeaderMotion. */
 
   /* Now that the bar is the primary way to resize the dock, the grip has to
      read as a handle rather than decoration. */
@@ -9317,6 +8956,21 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/* Let the radio receive the press directly while the draft holds focus.
+   A label's default click forwards activation and gives focus to its input. */
+[data-preserved-draft-focus] .composer-mode-sheet__option {
+  position: relative;
+}
+
+[data-preserved-draft-focus] .composer-mode-sheet__option-input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  clip: auto;
+  opacity: 0;
 }
 
 .composer-mode-sheet__option:has(

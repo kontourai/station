@@ -2,11 +2,16 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  type EngineAccounts,
+  PROVIDER_ALLOWANCE_NOTICE_REVISION,
+} from '@kontourai/station-contracts/engine-accounts';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { agentConnectionFixture } from '../../../../tests/helpers/connection-fixtures.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { appHomesRootDir } from '../../../providers/app-home/app-home-profiles.js';
 import {
+  credentialProfileAppHomeDir,
   projectCredentialProfileRegistry,
   setCredentialProfileEnv,
 } from '../../../providers/app-home/credential-profile-registry.js';
@@ -19,6 +24,24 @@ import { appHomeCleared, appHomeImport } from '../../../telemetry/metrics.js';
 import { resolveHomeDir } from '../../../utils/paths.js';
 import { CREDENTIAL_PROFILE_ENV_REQUEST_MAX_BYTES } from '../../schemas/schemas.js';
 import { createAppHomeRoutes } from '../app-home.js';
+
+const claudeAuthFixture = vi.hoisted(() => ({ fileOnly: false }));
+
+vi.mock('node:os', async (original) => {
+  const os = await original<typeof import('node:os')>();
+  return {
+    ...os,
+    platform: () => (claudeAuthFixture.fileOnly ? 'linux' : os.platform()),
+  };
+});
+
+function useClaudeProfileFile() {
+  claudeAuthFixture.fileOnly = true;
+  vi.stubEnv('ANTHROPIC_API_KEY', undefined);
+  vi.stubEnv('ANTHROPIC_AUTH_TOKEN', undefined);
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
+  vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', undefined);
+}
 
 /**
  * The enrolment routes ask the installed CLI how it signs in. Route tests
@@ -43,6 +66,8 @@ function loginCapabilitiesStub(
 }
 
 afterEach(() => {
+  claudeAuthFixture.fileOnly = false;
+  vi.unstubAllEnvs();
   rmSync(appHomesRootDir(), { recursive: true, force: true });
 });
 
@@ -94,6 +119,7 @@ function credentialRecoveryFixture(
 
 describe('App home profile routes (#896)', () => {
   test('reports profile status with the profile-scoped auth state', async () => {
+    useClaudeProfileFile();
     const app = createAppHomeRoutes();
 
     const res = await app.request('/agent/claude/app-home');
@@ -117,6 +143,7 @@ describe('App home profile routes (#896)', () => {
   });
 
   test('reports an authenticated profile-scoped auth state once credentials are imported', async () => {
+    useClaudeProfileFile();
     const app = createAppHomeRoutes();
     const fakeGlobalDir = await mkdtemp(join(tmpdir(), 'station-fake-claude-'));
     try {
@@ -1001,8 +1028,7 @@ describe('credential usage route (station#3552)', () => {
     }
   });
 
-  // One account being unreadable must never suppress another's reading.
-  test('an unreadable account does not hide a readable one', async () => {
+  test('a signed-in account reports unknown without sending its credential', async () => {
     const { service } = credentialRecoveryFixture();
     const dir = await mkdtemp(join(tmpdir(), 'usage-route-'));
     writeFileSync(
@@ -1012,20 +1038,8 @@ describe('credential usage route (station#3552)', () => {
     // Point the connection's global dir at a real signed-in config.
     const previous = process.env.CODEX_HOME;
     process.env.CODEX_HOME = dir;
-    globalThis.fetch = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            plan_type: 'pro',
-            rate_limit: {
-              allowed: true,
-              limit_reached: false,
-              primary_window: { used_percent: 7, reset_at: 1787463023 },
-            },
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-    ) as never;
+    const fetch = vi.fn();
+    globalThis.fetch = fetch;
     try {
       const app = createAppHomeRoutes({ connectionService: service as any });
       const res = await app.request('/agent/codex/credential-usage');
@@ -1038,10 +1052,11 @@ describe('credential usage route (station#3552)', () => {
         };
       }>(res);
       const [connectionAccount, profile] = body.data.credentials;
-      expect(connectionAccount?.usage.status).toBe('ok');
-      expect(connectionAccount?.usage.windows?.[0]?.usedPercent).toBe(7);
-      // The profile has no credential on disk and still reports independently.
+      expect(res.status).toBe(200);
+      expect(connectionAccount?.usage.status).toBe('unknown');
+      expect(connectionAccount?.usage).not.toHaveProperty('windows');
       expect(profile?.usage.status).toBe('unknown');
+      expect(fetch).not.toHaveBeenCalled();
     } finally {
       if (previous === undefined) delete process.env.CODEX_HOME;
       else process.env.CODEX_HOME = previous;
@@ -1152,7 +1167,7 @@ describe('device-code enrolment routes', () => {
 
   function fakeChild() {
     let onData: ((chunk: unknown) => void) | undefined;
-    const signals: string[] = [];
+    const stop = vi.fn<() => Promise<void>>(async () => undefined);
     const stream = {
       on(_event: 'data', listener: (chunk: unknown) => void) {
         onData = listener;
@@ -1160,16 +1175,13 @@ describe('device-code enrolment routes', () => {
       },
     };
     return {
-      signals,
+      stop,
       emitPrompt: () => onData?.(Buffer.from(CODEX_PROMPT, 'utf8')),
       child: {
         stdout: stream as unknown as NodeJS.ReadableStream,
         stderr: null,
         on: () => undefined,
-        kill: (signal?: NodeJS.Signals) => {
-          signals.push(signal ?? 'SIGTERM');
-          return true;
-        },
+        stop,
       } as unknown as DeviceCodeChildProcess,
     };
   }
@@ -1180,6 +1192,7 @@ describe('device-code enrolment routes', () => {
       signedIn?: boolean;
       /** Hold environment preparation open, so a cancel can land before the spawn. */
       holdBaseEnv?: boolean;
+      holdAuthCheck?: boolean;
       /**
        * `by-directory` mirrors codex-cli 0.154.0: pointed at a CODEX_HOME that
        * does not exist, `codex login status` reports a configuration error
@@ -1189,6 +1202,7 @@ describe('device-code enrolment routes', () => {
     } = {},
   ) {
     const envGate: { release?: () => void } = {};
+    const authGate: { release?: () => void } = {};
     const { service } = credentialRecoveryFixture();
     const spawned = fakeChild();
     const spawnLogin = vi.fn(() => spawned.child);
@@ -1216,6 +1230,11 @@ describe('device-code enrolment routes', () => {
               ],
       }),
       verify: async (_engine: string, dir: string) => {
+        if (options.holdAuthCheck) {
+          await new Promise<void>((resolve) => {
+            authGate.release = resolve;
+          });
+        }
         if (options.status === 'by-directory') {
           return {
             state: existsSync(dir)
@@ -1238,7 +1257,14 @@ describe('device-code enrolment routes', () => {
       loginCapabilities: loginCapabilitiesStub(),
       deviceCodeLogins,
     });
-    return { app, spawned, spawnLogin, deviceCodeLogins, envGate };
+    return {
+      app,
+      spawned,
+      spawnLogin,
+      deviceCodeLogins,
+      envGate,
+      authGate,
+    };
   }
 
   test('starts a login and relays the URL and code the CLI printed', async () => {
@@ -1407,21 +1433,63 @@ describe('device-code enrolment routes', () => {
     expect(spawnLogin).not.toHaveBeenCalled();
   });
 
-  test('cancelling kills the login process', async () => {
-    const { app, spawned } = routes();
-    await app.request('/agent/codex/enrolment/profile-a/device-code', {
-      method: 'POST',
+  test('DELETE acknowledges a pending login and POST reports the same cancellation', async () => {
+    const { app, spawnLogin, authGate } = routes({
+      holdAuthCheck: true,
+      signedIn: true,
     });
+    const path = '/agent/codex/enrolment/profile-a/device-code';
+    const started = app.request(path, { method: 'POST' });
+    let cancelled: Response;
+    try {
+      await vi.waitFor(() => expect(authGate.release).toBeTypeOf('function'));
+      cancelled = await app.request(path, { method: 'DELETE' });
+    } finally {
+      authGate.release?.();
+    }
+
+    expect(cancelled.status).toBe(200);
+    const { data } = await readJson<{ data: { login: unknown } }>(cancelled);
+    expect(data.login).toMatchObject({ engine: 'codex', phase: 'cancelled' });
+    const result = await started;
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({
+      success: false,
+      data: { outcome: 'cancelled', login: data.login },
+    });
+    expect(spawnLogin).not.toHaveBeenCalled();
+  });
+
+  test('DELETE acknowledges cancellation and a replacement POST is busy until the process stops', async () => {
+    const { app, spawned, spawnLogin } = routes();
+    const stopGate: { release?: () => void } = {};
+    spawned.stop.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          stopGate.release = resolve;
+        }),
+    );
+    const path = '/agent/codex/enrolment/profile-a/device-code';
+    await app.request(path, { method: 'POST' });
     spawned.emitPrompt();
 
-    const res = await app.request(
-      '/agent/codex/enrolment/profile-a/device-code',
-      { method: 'DELETE' },
-    );
-    const body = await readJson<{ data: { login: { phase: string } } }>(res);
+    try {
+      const cancelled = await app.request(path, { method: 'DELETE' });
+      expect(cancelled.status).toBe(200);
+      expect(await cancelled.json()).toMatchObject({
+        data: { login: { phase: 'cancelled' } },
+      });
+      expect(spawned.stop).toHaveBeenCalledOnce();
 
-    expect(body.data.login.phase).toBe('cancelled');
-    expect(spawned.signals).toContain('SIGTERM');
+      const replacement = await app.request(path, { method: 'POST' });
+      expect(replacement.status).toBe(429);
+      expect(await replacement.json()).toMatchObject({
+        data: { outcome: 'busy' },
+      });
+      expect(spawnLogin).toHaveBeenCalledOnce();
+    } finally {
+      stopGate.release?.();
+    }
   });
 
   test('reading a login nobody started is a 404, not an invented record', async () => {
@@ -1453,12 +1521,115 @@ describe('device-code enrolment routes', () => {
   });
 });
 
+test.each([
+  [
+    'claude',
+    { claudeAiOauth: { accessToken: 'selected' } },
+    { five_hour: { utilization: 13 } },
+  ],
+  [
+    'codex',
+    { tokens: { access_token: 'selected' } },
+    { rate_limit: { primary_window: { used_percent: 13 } } },
+  ],
+] as const)(
+  'a turned-off %s engine with the provider allowance opted into is never asked for it',
+  async (provider, credential, response) => {
+    const fixture = credentialRecoveryFixture();
+    const receipts: Record<string, string> = {};
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify(response)),
+    );
+    const readTextFile = vi.fn(async () => JSON.stringify(credential));
+    const official = vi.fn(async () => ({
+      kind: 'unavailable' as const,
+      reason: 'not-reported' as const,
+    }));
+    let enabled = true;
+    const app = createAppHomeRoutes({
+      connectionService: {
+        ...fixture.service,
+        getConnection: vi.fn(async () =>
+          agentConnectionFixture({ id: provider, type: provider, enabled }),
+        ),
+        readQuotaSnapshot: official,
+      },
+      isLoginReadCurrent: () => true,
+      loginCapabilities: loginCapabilitiesStub(),
+      accountAuth: async () => ({ state: 'authenticated' }),
+      loadProviderAllowanceReceipts: async () => receipts,
+      privateAllowanceDeps: { fetch, readTextFile, now: () => new Date() },
+    });
+    const { data } = await readJson<{ data: EngineAccounts }>(
+      await app.request(`/agent/${provider}/accounts`),
+    );
+    const choice = data.accounts.find(
+      (account) => account.ref === 'profile-a',
+    )?.providerAllowance;
+    if (!choice) throw new Error('Missing profile notice');
+    // Opted in: the reading is allowed to reach the provider while it is on.
+    receipts[choice.accountKey] = choice.noticeRevision;
+    await readJson(
+      await app.request(
+        `/agent/${provider}/account-usage?profileRef=profile-a`,
+      ),
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockClear();
+    readTextFile.mockClear();
+    official.mockClear();
+
+    // Turned off: every read, on mount and on Refresh alike, makes no request
+    // to the provider and does not read the stored credential.
+    enabled = false;
+    for (const url of [
+      `/agent/${provider}/account-usage?profileRef=profile-a`,
+      `/agent/${provider}/account-usage?profileRef=profile-a`,
+      `/agent/${provider}/account-usage`,
+      `/agent/${provider}/credential-usage`,
+    ]) {
+      const res = await app.request(url);
+      expect(res.status).toBe(200);
+      if (url.includes('account-usage'))
+        await expect(readJson(res)).resolves.toMatchObject({
+          data: {
+            status: 'unknown',
+            reason: 'Station reads this once the engine is turned on.',
+          },
+        });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    expect(readTextFile).not.toHaveBeenCalled();
+    expect(official).not.toHaveBeenCalled();
+  },
+);
+
 test('account reads follow the connection home without creating it or changing execution', async () => {
   const root = await mkdtemp(join(tmpdir(), 'account-route-home-'));
   try {
     const fixture = credentialRecoveryFixture();
+    const quota = vi.fn(async (_id: string, ref?: string | null) => ({
+      kind: 'snapshot' as const,
+      snapshot: {
+        connectionId: 'codex',
+        provider: 'codex' as const,
+        source: 'provider-reported' as const,
+        accountScope: ref ? ('profile' as const) : ('global' as const),
+        observedAt: '2026-10-01T00:00:00Z',
+        windows: ref
+          ? []
+          : [
+              {
+                id: 'primary',
+                usedPercent: 21,
+                observedAt: '2026-10-01T00:00:00Z',
+              },
+            ],
+      },
+    }));
     const service = {
       ...fixture.service,
+      readQuotaSnapshot: quota,
       getConnection: vi.fn(async () =>
         agentConnectionFixture({
           id: 'codex',
@@ -1472,33 +1643,148 @@ test('account reads follow the connection home without creating it or changing e
         }),
       ),
     };
-    const usage = vi.fn(async () => ({
-      status: 'unknown' as const,
-      fetchedAt: '2026-10-01T00:00:00Z',
-      reason: 'Fixture has no credentials.',
-    }));
     const auth = vi.fn(async () => ({ state: 'unauthenticated' as const }));
     const app = createAppHomeRoutes({
       connectionService: service,
       isLoginReadCurrent: () => true,
+      mayLogin: () => true,
       loginCapabilities: loginCapabilitiesStub(),
       accountAuth: auth,
-      accountUsage: usage,
     });
     const accounts = await app.request('/agent/codex/accounts');
     expect(accounts.status).toBe(200);
-    expect(auth).toHaveBeenCalledWith(
-      'codex',
-      root,
-      undefined,
-      expect.objectContaining({ CODEX_HOME: root }),
-    );
+    // A connection that keeps a config home of its own has no trusted resolver:
+    // no sign-in status subprocess runs for it, so none receives its configuration.
+    expect(auth).not.toHaveBeenCalled();
+    expect(
+      ((await accounts.clone().json()) as { data: { accounts: unknown[] } })
+        .data.accounts[0],
+    ).toMatchObject({
+      ref: null,
+      authState: 'unknown',
+      login: 'unavailable',
+    });
     const response = await app.request('/agent/codex/account-usage');
     expect(response.status).toBe(200);
-    expect(usage).toHaveBeenCalledWith('codex', root);
+    expect(quota).toHaveBeenCalledWith('codex', null);
+    expect(await readJson(response)).toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 21 }] },
+    });
+    const selected = await app.request(
+      '/agent/codex/account-usage?profileRef=profile-a',
+    );
+    expect(selected.status).toBe(200);
+    expect(quota).toHaveBeenLastCalledWith('codex', 'profile-a');
+    const { data } = await readJson<{ data: object }>(selected);
+    expect(data).toMatchObject({ status: 'unknown' });
+    expect(data).not.toHaveProperty('windows');
     expect(service.applyCredentialProfile).not.toHaveBeenCalled();
     expect(JSON.stringify(await accounts.json())).not.toContain(root);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test.each([
+  [
+    'claude',
+    'https://api.anthropic.com/api/oauth/usage',
+    { claudeAiOauth: { accessToken: 'selected' } },
+    { five_hour: { utilization: 13 } },
+  ],
+  [
+    'codex',
+    'https://chatgpt.com/backend-api/wham/usage',
+    { tokens: { access_token: 'selected' } },
+    { rate_limit: { primary_window: { used_percent: 13 } } },
+  ],
+] as const)(
+  '%s sends only the selected account’s credential after opt-in',
+  async (provider, url, credential, response) => {
+    const fixture = credentialRecoveryFixture();
+    const receipts: Record<string, string> = {};
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify(response)),
+    );
+    const selectedDir = credentialProfileAppHomeDir(provider, 'profile-a');
+    const selectedFile = join(
+      selectedDir,
+      provider === 'claude' ? '.credentials.json' : 'auth.json',
+    );
+    const readTextFile = vi.fn(async (file: string) =>
+      JSON.stringify(file === selectedFile ? credential : {}),
+    );
+    const official = vi.fn(async (id: string) => ({
+      kind: 'snapshot' as const,
+      snapshot: {
+        connectionId: id,
+        provider,
+        source: 'provider-reported' as const,
+        accountScope: 'global' as const,
+        observedAt: new Date().toISOString(),
+        windows: [
+          {
+            id: 'primary',
+            usedPercent: 5,
+            observedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    }));
+    const app = createAppHomeRoutes({
+      connectionService: {
+        ...fixture.service,
+        getConnection: vi.fn(async () =>
+          agentConnectionFixture({ id: provider, type: provider }),
+        ),
+        readQuotaSnapshot: official,
+      },
+      isLoginReadCurrent: () => true,
+      loginCapabilities: loginCapabilitiesStub(),
+      accountAuth: async () => ({ state: 'authenticated' }),
+      loadProviderAllowanceReceipts: async () => receipts,
+      privateAllowanceDeps: { fetch, readTextFile, now: () => new Date() },
+    });
+    const { data } = await readJson<{ data: EngineAccounts }>(
+      await app.request(`/agent/${provider}/accounts`),
+    );
+    const choice = data.accounts.find(
+      (account) => account.ref === 'profile-a',
+    )?.providerAllowance;
+    expect(choice).toMatchObject({
+      enabled: false,
+      noticeRevision: PROVIDER_ALLOWANCE_NOTICE_REVISION,
+    });
+    if (!choice) throw new Error('Missing profile notice');
+    const path = `/agent/${provider}/account-usage`;
+    await expect(
+      readJson(await app.request(`${path}?profileRef=profile-a`)),
+    ).resolves.toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 5 }] },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(readTextFile).not.toHaveBeenCalled();
+
+    receipts[choice.accountKey] = choice.noticeRevision;
+    await expect(readJson(await app.request(path))).resolves.toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 5 }] },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(
+      readJson(await app.request(`${path}?profileRef=profile-a`)),
+    ).resolves.toMatchObject({
+      data: { status: 'ok', windows: [{ usedPercent: 13 }] },
+    });
+    expect(readTextFile.mock.calls).toEqual([[selectedFile]]);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      url,
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'User-Agent': 'Station',
+          Authorization: 'Bearer selected',
+        }),
+        redirect: 'error',
+      }),
+    );
+  },
+);

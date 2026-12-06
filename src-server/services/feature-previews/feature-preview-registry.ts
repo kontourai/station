@@ -101,9 +101,21 @@ export class FeaturePreviewRegistry {
         'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
     });
     this.rememberConsumer({
+      id: 'inbox-task-questions',
+      label: 'Inbox Task questions',
+      description:
+        'Show open-question counts and open the Task Plan from the Inbox.',
+    });
+    this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description: 'Show member names and presence in shared Task rooms.',
+    });
+    this.rememberConsumer({
+      id: 'pull-request-workspace',
+      label: 'Pull request workspace',
+      description:
+        'Group and search pull requests in Coding and review them in dedicated tabs.',
     });
     this.rememberConsumer({
       id: 'apps-library',
@@ -143,9 +155,18 @@ export class FeaturePreviewRegistry {
     // which keep their own access checks; no server branch reads this choice.
     this.rememberConsumer({
       id: 'continue-in-project',
-      label: 'Continue in Project',
+      label: 'Save to Project',
       description:
-        'Move a chat into a new or existing Project from its More menu, and start new Projects with Setup recommendations.',
+        'Save work from a chat as a Task or use it to start a Project.',
+    });
+    // UI-only: the shell reads the link from its own address and opens a
+    // draft, and the composer builds the link in the browser; no server branch
+    // reads this choice.
+    this.rememberConsumer({
+      id: 'prompt-links',
+      label: 'Prompt links',
+      description:
+        'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
     });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),

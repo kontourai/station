@@ -1,0 +1,25 @@
+{
+  "revision": "f01b1ac1400917874bf9bdbe8c459788bd8eab71",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Owned-work reads request cascade facts only for children (#4992); results unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

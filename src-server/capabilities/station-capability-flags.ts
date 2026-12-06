@@ -27,6 +27,8 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // withdraw it: see servesConversationStationHandoff.
   conversationStationHandoff: true,
   childWorkSteering: true,
+  // The personal Station serves these routes when its Session groups preview is enabled.
+  cliSessionGroups: true,
   privateOperationalOutcomes: true,
   // Automation targets: src-server/routes/operations/scheduler.ts accepts a
   // job `target` and the built-in scheduler runs it through the conversation
@@ -77,6 +79,10 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // `GET …/members` in src-server/routes/projects/project-room-routes.ts.
   // Served wherever Project rooms are; each room's own read check decides.
   projectRoomLive: true,
+  // #5063: the `#general` coordinator's routes (`…/room/coordinator…` in
+  // project-room-routes.ts, `PUT /:slug/room-coordinator` in projects.ts).
+  // Served wherever Project rooms are; the preview decides if they answer.
+  projectRoomCoordinator: true,
   // Scoped pairing (archive#1098): pairing grants/device sessions carry an
   // OAuth-style scope string, enforced by one route -> required-scope table.
   // src-server/security/pairing-route-scopes.ts,
@@ -154,6 +160,12 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // (src-server/routes/system/diagnostics.ts) and the station-control
   // troubleshoot tools. Served in every deployment mode.
   troubleshootPrepare: true,
+  // #4554: GET/POST /api/tasks/:taskId/resume
+  // (src-server/routes/orchestration/task-resume.ts). Whether the route
+  // answers is the `task-resume` Feature Preview's, which refuses with its
+  // own typed code, so an older host's 404 and an off preview stay
+  // distinguishable. Hosted deployments withdraw it: see servesTaskResume.
+  taskResume: true,
   // #4710: GET /api/analytics/usage-rollup (src-server/routes/operations/
   // analytics.ts) filters by `connectionId`/`modelConnectionId` and accepts
   // every declared usage provider. An older host ignores the connection filters and would
@@ -175,10 +187,20 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // plain job, so a client offers Project schedules only on this flag.
   // Hosted deployments withdraw it: they compose no Project runner.
   projectSchedules: true,
+  // A job's display name: src-server/routes/operations/scheduler.ts accepts
+  // `displayName` on create and edit and derives the slug when a create
+  // names none. An older host drops the field and reports success, so a
+  // client offers renaming only on this flag. Hosted deployments withdraw
+  // it: see servesSchedulerRoutes.
+  schedulerJobDisplayName: true,
   // #5067: the Project Library, `/api/projects/:slug/library…`
   // (src-server/routes/projects/project-library-routes.ts). Hosted
   // deployments withdraw it: see servesProjectLibrary.
   projectLibrary: true,
+  // #5401: POST /config/new-chat-default (src-server/routes/system/
+  // config.ts) records the default for new chats. Served in every deployment
+  // mode; a client records the default only on this flag.
+  newChatDefault: true,
 };
 
 /** Deployment facts that decide whether a build-supported route can serve. */
@@ -186,6 +208,7 @@ export interface StationCapabilityDeployment {
   /** A hosted tenant registry is configured (`STATION_HOSTED_TENANT_REGISTRY_FILE`). */
   hosted: boolean;
   peerChatEnabled?: boolean;
+  sharedProjectRooms?: boolean;
 }
 
 /**
@@ -230,6 +253,17 @@ function servesPrivateMemory(deployment: StationCapabilityDeployment): boolean {
   return !deployment.hosted;
 }
 
+/**
+ * Scheduler storage is not tenant-bound, so every `/scheduler` route answers
+ * 404 to a hosted request, whatever the body: no job field it accepts is
+ * served there.
+ */
+function servesSchedulerRoutes(
+  deployment: StationCapabilityDeployment,
+): boolean {
+  return !deployment.hosted;
+}
+
 /** Scheduler storage is not tenant-bound, so hosted routes refuse these targets. */
 function servesScheduledConversationTarget(
   deployment: StationCapabilityDeployment,
@@ -237,8 +271,29 @@ function servesScheduledConversationTarget(
   return !deployment.hosted;
 }
 
+/** Coordinator results may include output from a private Task Session. */
+export function servesProjectRoomCoordinator(
+  deployment: StationCapabilityDeployment,
+): boolean {
+  return !deployment.hosted && !deployment.sharedProjectRooms;
+}
+
+/** Session groups keep their plan and Flow run in the personal Station home. */
+export function servesCliSessionGroups(
+  deployment: StationCapabilityDeployment,
+): boolean {
+  return !deployment.hosted;
+}
+
 /** Hosted Stations have no conversation inbox through which to wake a coordinator. */
 export function servesCoordinatorSession(
+  deployment: StationCapabilityDeployment,
+): boolean {
+  return !deployment.hosted;
+}
+
+/** Ended-Task resume is personal-only: hosted mode never mounts the route. */
+export function servesTaskResume(
   deployment: StationCapabilityDeployment,
 ): boolean {
   return !deployment.hosted;
@@ -306,9 +361,13 @@ const DEPLOYMENT_SERVED_FLAGS: Readonly<
   privateMemoryReview: servesPrivateMemory,
   scheduledConversationTarget: servesScheduledConversationTarget,
   coordinatorSession: servesCoordinatorSession,
+  taskResume: servesTaskResume,
   followUpAttachments: servesFollowUpAttachments,
   pullRequestFeedback: servesPullRequestFeedback,
   projectSchedules: servesScheduledConversationTarget,
+  schedulerJobDisplayName: servesSchedulerRoutes,
+  projectRoomCoordinator: servesProjectRoomCoordinator,
+  cliSessionGroups: servesCliSessionGroups,
   remoteSessionHistory: servesRemoteSessionReads,
   projectLibrary: servesProjectLibrary,
 };

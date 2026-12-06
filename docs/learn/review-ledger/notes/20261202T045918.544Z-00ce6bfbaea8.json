@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Fix round 2: added Stop's second check inside the terminal service queue and the read reporting allowed and canStop only for the pairing tier the routes require; the rest of the installer paragraph is unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

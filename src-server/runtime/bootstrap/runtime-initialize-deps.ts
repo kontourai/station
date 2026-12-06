@@ -15,6 +15,7 @@ import type { AcpAdapterOptions } from '../../providers/adapters/acp-adapter.js'
 import type { BedrockAdapter } from '../../providers/adapters/bedrock-adapter.js';
 import type { ClaudeAdapter } from '../../providers/adapters/claude-adapter.js';
 import type { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
+import type { CopilotSdkAdapter } from '../../providers/adapters/copilot-sdk-adapter.js';
 import type { MuseAdapter } from '../../providers/adapters/muse-adapter.js';
 import type { OllamaAdapter } from '../../providers/adapters/ollama-adapter.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
@@ -60,11 +61,11 @@ interface RuntimeInitializationContext {
   getReviewedTariffConfiguration?: InitializeRuntimeDeps['getReviewedTariffConfiguration'];
   validateProjectTools?: InitializeRuntimeDeps['validateProjectTools'];
   resolveProjectToolServers?: InitializeRuntimeDeps['resolveProjectToolServers'];
-  stationInstructionsEnabled?: InitializeRuntimeDeps['stationInstructionsEnabled'];
   codexBoundToolsEnabled?: InitializeRuntimeDeps['codexBoundToolsEnabled'];
   codexToolFamiliesAdmitted?: InitializeRuntimeDeps['codexToolFamiliesAdmitted'];
   stationControlCallerRecords?: InitializeRuntimeDeps['stationControlCallerRecords'];
   attachedSessionSources?: AttachedSessionSource[];
+  externalSessionHistoryPreview?: FeaturePreviewSelector;
   port: number;
   host?: string;
   logger: Logger;
@@ -155,6 +156,8 @@ interface RuntimeInitializationContext {
   resolveAcpPreToolPolicy?: (
     input: ProviderSessionStartInput,
   ) => Promise<StagedPreToolPolicyEvaluator | undefined>;
+  /** Whether an external session's own Agent changed after its policy was bound. */
+  preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
   /** #3994: an ACP agent's terminals as command terminal sessions. */
   acpAgentTerminals?: AcpAdapterOptions['agentTerminals'];
   toolNameReverseMapping: Map<string, string>;
@@ -163,10 +166,10 @@ interface RuntimeInitializationContext {
   claudeAdapter: ClaudeAdapter;
   codexAdapter: CodexAdapter;
   museAdapter: MuseAdapter;
+  copilotSdkAdapter: CopilotSdkAdapter;
   ollamaAdapter: OllamaAdapter;
   createVoltAgentInstance: (slug: string) => Promise<Agent>;
-  configureRoutes: (app: any) => void;
-  reloadAgents: () => Promise<void>;
+  configureRoutes: InitializeRuntimeDeps['configureRoutes'];
   captureAgentConfigurationRevisions?: () => {
     provider: number;
     appConfig: number;
@@ -203,6 +206,7 @@ export function createRuntimeInitializationDeps(
 ): InitializeRuntimeDeps {
   return {
     attachedSessionSources: context.attachedSessionSources ?? [],
+    externalSessionHistoryPreview: context.externalSessionHistoryPreview,
     port: context.port,
     host: context.host,
     logger: context.logger,
@@ -214,7 +218,6 @@ export function createRuntimeInitializationDeps(
     storageAdapter: context.storageAdapter,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
-    stationInstructionsEnabled: context.stationInstructionsEnabled,
     codexBoundToolsEnabled: context.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: context.codexToolFamiliesAdmitted,
     stationControlCallerRecords: context.stationControlCallerRecords,
@@ -253,16 +256,17 @@ export function createRuntimeInitializationDeps(
     resolveUnattendedGrant: context.resolveUnattendedGrant,
     integrationSecretResolver: context.integrationSecretResolver,
     resolveAcpPreToolPolicy: context.resolveAcpPreToolPolicy,
+    preToolPolicyReplaced: context.preToolPolicyReplaced,
     acpAgentTerminals: context.acpAgentTerminals,
     eventLog: context.eventLog,
     bedrockAdapter: context.bedrockAdapter,
     claudeAdapter: context.claudeAdapter,
     codexAdapter: context.codexAdapter,
     museAdapter: context.museAdapter,
+    copilotSdkAdapter: context.copilotSdkAdapter,
     ollamaAdapter: context.ollamaAdapter,
     createVoltAgentInstance: context.createVoltAgentInstance,
     configureRoutes: context.configureRoutes,
-    reloadAgents: context.reloadAgents,
     captureAgentConfigurationRevisions:
       context.captureAgentConfigurationRevisions,
     registryTrustPolicyAuthority: context.registryTrustPolicyAuthority,

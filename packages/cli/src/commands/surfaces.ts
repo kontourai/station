@@ -1,4 +1,10 @@
 import {
+  AUTOMATION_OPERATOR_OPERATIONS,
+  AUTOMATION_OPERATOR_SURFACE,
+  type AutomationDispatchRuleInput,
+  type AutomationPollSourceInput,
+} from '@kontourai/station-contracts/automation';
+import {
   parseIndependentReviewRequest,
   REVIEW_EVIDENCE_OPERATOR_SURFACE,
 } from '@kontourai/station-contracts/review-evidence';
@@ -6,11 +12,19 @@ import type { AddJobOpts } from '@kontourai/station-contracts/scheduler';
 import type { AuthenticatedFetchInit } from '@kontourai/station-sdk/client';
 import {
   authenticatedFetch,
+  createAutomationRule,
+  createAutomationSource,
   createIntegration,
   createJob,
+  deleteAutomationRule,
+  deleteAutomationSource,
   deleteIntegration,
   deleteJob,
+  disableAutomationRule,
+  disableAutomationSource,
   disableJob,
+  enableAutomationRule,
+  enableAutomationSource,
   enableJob,
   fetchRegistrySkills,
   getIntegration,
@@ -23,6 +37,9 @@ import {
   getSchedulerStatus,
   installRegistrySkill,
   listAutomationDeliveries,
+  listAutomationEpisodes,
+  listAutomationRules,
+  listAutomationSources,
   listIntegrations,
   listJobs,
   listReviewReceipts,
@@ -30,9 +47,11 @@ import {
   listSchedulerProviders,
   previewSchedule,
   reconnectIntegration,
+  retryAutomationEpisode,
   runIndependentReview,
   runJob,
   SchedulerRunFailedError,
+  updateAutomationRule,
   updateIntegration,
   updateJob,
 } from '@kontourai/station-sdk/client';
@@ -48,6 +67,7 @@ import {
   printJson,
   printResolvedTarget,
   requestJson,
+  requestText,
   requirePositional,
   resolveApiBase,
   streamSse,
@@ -108,14 +128,22 @@ function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const isNonemptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0;
+
+/**
+ * The host derives an unused slug from `displayName` when `name` is omitted,
+ * and judges what a display name may contain; this only refuses a body with
+ * neither.
+ */
 function requireSchedulerCreateBody(body: JsonRecord): AddJobOpts {
   if (
-    typeof body.name !== 'string' ||
-    body.name.length === 0 ||
-    typeof body.prompt !== 'string' ||
-    body.prompt.length === 0
+    !(isNonemptyString(body.name) || isNonemptyString(body.displayName)) ||
+    !isNonemptyString(body.prompt)
   ) {
-    throw new Error('Scheduler create requires nonempty name and prompt');
+    throw new Error(
+      'Scheduler create requires a nonempty prompt and a nonempty name or displayName',
+    );
   }
   return body as AddJobOpts;
 }
@@ -299,6 +327,91 @@ function announceMutationTarget(parsed: ParsedCoreArgs): void {
   if (parsed.flags.verbose !== true) printResolvedTarget();
 }
 
+/**
+ * The fields of an ACP connection that `station acp connections update` owns
+ * and `station connections update` cannot carry: they change what the
+ * connection runs, not how it is named, switched or which model it starts on.
+ */
+const ACP_RECORD_ONLY_FIELDS = [
+  'command',
+  'args',
+  'cwd',
+  'icon',
+  'provideToolServers',
+] as const;
+
+/**
+ * Whether the connection is a user ACP connection, from its own canonical
+ * detail. A saved engine that never registered has no detail (a 404): the ACP
+ * repair read lists it. Any other failure is the caller's to see, not a guess.
+ */
+async function isUserAcpConnection(
+  apiBase: string,
+  id: string,
+): Promise<boolean> {
+  try {
+    const detail = await requestJson<unknown>(
+      apiBase,
+      `/api/connections/${encodeURIComponent(id)}`,
+    );
+    return isRecord(detail) && detail.type === 'acp';
+  } catch (error) {
+    if ((error as { status?: unknown }).status !== 404) throw error;
+  }
+  try {
+    const unregistered = await requestJson<unknown>(
+      apiBase,
+      '/acp/connections/unregistered',
+    );
+    return (
+      Array.isArray(unregistered) &&
+      unregistered.some((entry) => isRecord(entry) && entry.id === id)
+    );
+  } catch (error) {
+    if ((error as { status?: unknown }).status === 404) return false;
+    throw error;
+  }
+}
+
+/**
+ * `station connections update <id>` for a user ACP connection: its name,
+ * on/off switch and default model go to its own route; any field only that
+ * route owns is refused, by name, before anything is sent. Every other key of a
+ * full connection record (identity and live status) is the record's echo, not
+ * a setting, and is not sent.
+ */
+async function updateAcpConnectionFromRecord(
+  apiBase: string,
+  id: string,
+  body: unknown,
+): Promise<void> {
+  const record = isRecord(body) ? body : {};
+  const acpOnly = ACP_RECORD_ONLY_FIELDS.filter((field) => field in record);
+  if (acpOnly.length > 0) {
+    throw new Error(
+      `${id} is an ACP connection. \`station connections update\` saves its name, on/off switch and default model; to change ${acpOnly.join(', ')}, use \`station acp connections update ${id}\`. Nothing was saved.`,
+    );
+  }
+  const updates: JsonRecord = {};
+  if (typeof record.name === 'string') updates.name = record.name;
+  if (typeof record.enabled === 'boolean') updates.enabled = record.enabled;
+  if (
+    isRecord(record.config) &&
+    typeof record.config.defaultModel === 'string'
+  ) {
+    updates.config = { defaultModel: record.config.defaultModel };
+  }
+  if (Object.keys(updates).length === 0) {
+    throw new Error(
+      `${id} is an ACP connection. \`station connections update\` saves its name, on/off switch and default model, and none was given; use \`station acp connections update ${id}\` for its other settings. Nothing was saved.`,
+    );
+  }
+  await requestAndPrint(apiBase, `/acp/connections/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+}
+
 async function runConnectionsCommand(args: string[]) {
   const parsed = parseCoreArgs(args);
   const apiBase = resolveSurfaceApiBase(parsed);
@@ -335,6 +448,13 @@ async function runConnectionsCommand(args: string[]) {
       const id = requirePositional(parsed, 1, 'connection id');
       const body = await loadJsonPayload(parsed);
       announceMutationTarget(parsed);
+      // Who saves the connection is read before anything is sent: a user ACP
+      // connection's own route takes the update, and the generic route's
+      // schema would reject a partial one before it could say so.
+      if (await isUserAcpConnection(apiBase, id)) {
+        await updateAcpConnectionFromRecord(apiBase, id, body);
+        return;
+      }
       await requestAndPrint(
         apiBase,
         `/api/connections/${encodeURIComponent(id)}`,
@@ -784,28 +904,141 @@ async function runScheduleCommand(args: string[]) {
 }
 
 /**
- * `station automation` (epic #3439). Slice S2 ships the read-only
- * `deliveries` verb; the other `AUTOMATION_OPERATOR_SURFACE` verbs arrive
- * with their routes.
+ * `station automation` (epic #3439, S5 #4513): every
+ * `AUTOMATION_OPERATOR_SURFACE` verb. Mutations are refused by the server
+ * unless the operator makes them in person. `enable`, `source-enable` and
+ * `rule-update` need the configuration fingerprint; pass
+ * `--expected-fingerprint=<sha256>` to pin the version you reviewed, or the
+ * CLI reads the current one first.
  */
 async function runAutomationCommand(args: string[]) {
   const parsed = parseCoreArgs(args);
   const apiBase = resolveSurfaceApiBase(parsed);
   const action = requirePositional(parsed, 0, 'automation action');
+  const limit = (): { limit?: number } => {
+    const value = parseWholeNumberFlag(parsed, 'limit', { min: 1 });
+    return value === undefined ? {} : { limit: value };
+  };
+  const pinned = (): string | undefined => {
+    const raw = parsed.flags['expected-fingerprint'];
+    if (raw === undefined) return undefined;
+    if (typeof raw !== 'string' || !/^[a-f0-9]{64}$/.test(raw))
+      throw new Error('--expected-fingerprint must be a sha256 hex digest.');
+    return raw;
+  };
+  const ruleFingerprint = async () =>
+    pinned() ?? (await listAutomationRules(apiBase)).configurationFingerprint;
+  const sourceFingerprint = async () =>
+    pinned() ?? (await listAutomationSources(apiBase)).configurationFingerprint;
+  const surface = AUTOMATION_OPERATOR_SURFACE;
 
   switch (action) {
-    case 'deliveries': {
-      const limit = parseWholeNumberFlag(parsed, 'limit', { min: 1 });
+    case surface.deliveries.cli:
+      printFetched(await listAutomationDeliveries(apiBase, limit()));
+      return;
+    case surface.episodes.cli:
+      printFetched(await listAutomationEpisodes(apiBase, limit()));
+      return;
+    case surface['retry-episode'].cli: {
+      const ruleId = requirePositional(parsed, 1, 'rule id');
+      const episodeId = requirePositional(parsed, 2, 'episode id');
+      announceMutationTarget(parsed);
       printFetched(
-        await listAutomationDeliveries(
+        await retryAutomationEpisode(apiBase, { ruleId, episodeId }),
+      );
+      return;
+    }
+    case surface['list-sources'].cli:
+      printFetched(await listAutomationSources(apiBase));
+      return;
+    case surface['create-source'].cli: {
+      const body = await loadJsonPayload(parsed);
+      announceMutationTarget(parsed);
+      printFetched(
+        await createAutomationSource(
           apiBase,
-          limit === undefined ? {} : { limit },
+          body as AutomationPollSourceInput,
         ),
       );
       return;
     }
+    case surface['enable-source'].cli: {
+      const id = requirePositional(parsed, 1, 'source id');
+      announceMutationTarget(parsed);
+      await enableAutomationSource(apiBase, id, await sourceFingerprint());
+      printFetched({ enabled: id });
+      return;
+    }
+    case surface['disable-source'].cli: {
+      const id = requirePositional(parsed, 1, 'source id');
+      announceMutationTarget(parsed);
+      await disableAutomationSource(apiBase, id);
+      printFetched({ disabled: id });
+      return;
+    }
+    case surface['delete-source'].cli: {
+      const id = requirePositional(parsed, 1, 'source id');
+      announceMutationTarget(parsed);
+      await deleteAutomationSource(apiBase, id);
+      printFetched({ deleted: id });
+      return;
+    }
+    case surface['list-rules'].cli:
+      printFetched(await listAutomationRules(apiBase));
+      return;
+    case surface['create-rule'].cli: {
+      const body = await loadJsonPayload(parsed);
+      announceMutationTarget(parsed);
+      printFetched(
+        await createAutomationRule(
+          apiBase,
+          body as Parameters<typeof createAutomationRule>[1],
+        ),
+      );
+      return;
+    }
+    case surface['update-rule'].cli: {
+      const id = requirePositional(parsed, 1, 'rule id');
+      const body = await loadJsonPayload(parsed);
+      announceMutationTarget(parsed);
+      printFetched(
+        await updateAutomationRule(apiBase, id, {
+          ...(body as AutomationDispatchRuleInput),
+          expectedFingerprint:
+            typeof body.expectedFingerprint === 'string'
+              ? body.expectedFingerprint
+              : await ruleFingerprint(),
+        }),
+      );
+      return;
+    }
+    case surface['enable-rule'].cli: {
+      const id = requirePositional(parsed, 1, 'rule id');
+      announceMutationTarget(parsed);
+      await enableAutomationRule(apiBase, id, await ruleFingerprint());
+      printFetched({ enabled: id });
+      return;
+    }
+    case surface['disable-rule'].cli: {
+      const id = requirePositional(parsed, 1, 'rule id');
+      announceMutationTarget(parsed);
+      await disableAutomationRule(apiBase, id);
+      printFetched({ disabled: id });
+      return;
+    }
+    case surface['delete-rule'].cli: {
+      const id = requirePositional(parsed, 1, 'rule id');
+      announceMutationTarget(parsed);
+      await deleteAutomationRule(apiBase, id);
+      printFetched({ deleted: id });
+      return;
+    }
     default:
-      throw new Error("Unknown automation action. Use 'deliveries'.");
+      throw new Error(
+        `Unknown automation action. Use ${AUTOMATION_OPERATOR_OPERATIONS.map(
+          (operation) => `'${surface[operation].cli}'`,
+        ).join(', ')}.`,
+      );
   }
 }
 
@@ -1057,10 +1290,11 @@ async function runAuthCommand(args: string[]) {
       const subaction = requirePositional(parsed, 1, 'users action');
       if (subaction === 'search') {
         const query = requirePositional(parsed, 2, 'query');
-        await requestRawAndPrint(
+        const { body } = await requestText(
           apiBase,
           `/api/users/search?q=${encodeURIComponent(query)}`,
         );
+        printJson(JSON.parse(body));
         return;
       }
       if (subaction === 'get') {
@@ -1356,7 +1590,7 @@ async function runAcpCommand(args: string[]) {
           !('code' in error)
         ) {
           throw new Error(
-            'This Station does not support guided engine setup. Update the Station host or open Connections → Engines.',
+            'This Station does not support guided engine setup. Update the Station host or open Customize → Engines.',
           );
         }
         throw error;

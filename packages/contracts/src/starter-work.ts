@@ -66,7 +66,6 @@ export interface StarterWorkCatalogEntry {
   readonly title: string;
   readonly description: string;
   readonly targetKind: 'task' | 'session' | 'approval' | 'receipt';
-  readonly prerequisite: 'first-run-completed';
   readonly status: StarterWorkStatus;
 }
 

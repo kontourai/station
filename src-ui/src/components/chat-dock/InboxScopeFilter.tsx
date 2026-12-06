@@ -1,12 +1,16 @@
+import {
+  type LinkedPullRequestFilter,
+  linkedPullRequestMatches,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import { INBOX_SCOPE_CURRENT_PROJECT } from '@kontourai/station-contracts/device-settings';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { useProjects } from '../../contexts/ProjectsContext';
+import { useProjectNames } from '../../hooks/useProjectNames';
 import {
   readSnoozes,
   snoozesVersion,
@@ -17,19 +21,68 @@ import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
 import { useInboxDismissals } from './inbox-dismissals';
 
+const pullRequestFilters = [
+  { value: '', label: 'All pull request states' },
+  { value: 'priority', label: 'Sort by PR status' },
+  { value: 'failing', label: 'PR failing' },
+  { value: 'awaiting-review', label: 'PR awaiting review' },
+  { value: 'ready', label: 'PR ready to land' },
+  { value: 'merged', label: 'PR merged' },
+] as const;
+
+type PullRequestFilter = LinkedPullRequestFilter | 'priority' | '';
+
+export function InboxPullRequestFilter({
+  className,
+  value,
+  onChange,
+}: {
+  className?: string;
+  value: PullRequestFilter;
+  onChange: (value: PullRequestFilter) => void;
+}) {
+  return (
+    <select
+      className={className ? `choice-trigger ${className}` : 'choice-trigger'}
+      aria-label="Pull request status"
+      value={value}
+      onChange={(event) => {
+        const option = pullRequestFilters.find(
+          ({ value }) => value === event.target.value,
+        );
+        if (option) onChange(option.value);
+      }}
+    >
+      {pullRequestFilters.map(({ value, label }) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function useInboxScope(
   items: HomeWorkItem[],
   now: number,
   facts?: WorkFactsById,
 ) {
   const { namespace } = useAuthorityPersistence();
+  const [pullRequestFilter, setPullRequestFilter] =
+    useState<PullRequestFilter>('');
+  const showPullRequestFilter = items.some(
+    (item) => facts?.get(item.id)?.pullRequests?.length,
+  );
+  const effectivePullRequestFilter = showPullRequestFilter
+    ? pullRequestFilter
+    : '';
   const { visible } = useInboxDismissals(items, facts);
   const version = useSyncExternalStore(
     subscribeSnoozes,
     snoozesVersion,
     snoozesVersion,
   );
-  const { projects } = useProjects();
+  const projectNames = useProjectNames();
   const { inboxScope } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
   // #4405 (A36): the project page on screen, for the default scope.
@@ -51,7 +104,7 @@ export function useInboxScope(
                   !facts?.get(item.id)?.station &&
                   item.projectSlug === routeProject,
               )?.projectLabel ??
-              projects.find((project) => project.slug === routeProject)?.name ??
+              projectNames.get(routeProject) ??
               'Current project'
             }`
           : 'All work',
@@ -77,16 +130,26 @@ export function useInboxScope(
       items.map((item) => [item.id, stationKey(item)]),
     );
     const projectKey = (item: HomeWorkItem) =>
-      item.projectSlug
-        ? `project:${JSON.stringify([stationById.get(item.id), item.projectSlug])}`
+      item.projectSlug || item.projectLabel === 'No project'
+        ? `project:${JSON.stringify([stationById.get(item.id), item.projectSlug ?? null])}`
         : null;
+    const projectChoices = new Map<
+      string,
+      { key: string; station: string; label: string }
+    >();
     for (const item of items) {
       const key = projectKey(item);
-      if (key)
-        options.set(
-          key,
-          `Always ${item.projectLabel ?? projects.find((project) => project.slug === item.projectSlug)?.name ?? item.projectSlug} · ${options.get(stationById.get(item.id)!)}`,
-        );
+      if (!key) continue;
+      const station = stationById.get(item.id)!;
+      const label = item.projectSlug
+        ? ((station === 'station:local'
+            ? projectNames.get(item.projectSlug)
+            : undefined) ??
+          item.projectLabel ??
+          item.projectSlug)
+        : 'No project';
+      projectChoices.set(key, { key, station, label });
+      options.set(key, `Always ${label} · ${options.get(station)}`);
     }
     // A saved scope absent from this snapshot stays selected: an outage must
     // not silently change the user's filter or pretend another Station is it.
@@ -101,20 +164,35 @@ export function useInboxScope(
           ? `project:${JSON.stringify(['station:local', routeProject])}`
           : 'all';
     const matches = (item: HomeWorkItem) =>
-      scope === 'all' ||
-      (scope.startsWith('project:')
-        ? projectKey(item) === scope
-        : stationById.get(item.id) === scope);
+      (scope === 'all' ||
+        (scope.startsWith('project:')
+          ? projectKey(item) === scope
+          : stationById.get(item.id) === scope)) &&
+      (!effectivePullRequestFilter ||
+        effectivePullRequestFilter === 'priority' ||
+        facts
+          ?.get(item.id)
+          ?.pullRequests?.some(
+            (link) =>
+              link.status.state === 'current' &&
+              linkedPullRequestMatches(link.status, effectivePullRequestFilter),
+          ));
     const filtered = items.filter(matches);
     const snoozed = readSnoozes(now, namespace);
-    const hiddenAttention = visible.filter(
+    const attention = visible.filter(
       (item) =>
-        !matches(item) &&
         !(snoozed[item.id] > now) &&
-        workStatus(item, now).lane === 'needsYou',
-    ).length;
+        workStatus(item, now, facts?.get(item.id)).lane === 'needsYou',
+    );
+    const hiddenAttention = attention.filter((item) => !matches(item)).length;
     return {
       items: filtered,
+      pullRequestFilter: effectivePullRequestFilter,
+      setPullRequestFilter,
+      showPullRequestFilter,
+      projectChoices,
+      projectNames,
+      stationCount: new Set(stationById.values()).size,
       options,
       value: inboxScope,
       // Keep the unchosen default as a display-only option on Home. The
@@ -122,11 +200,12 @@ export function useInboxScope(
       followPageHidden: !routeProject,
       effectiveValue: scope,
       hiddenAttention,
+      visibleAttention: attention.length - hiddenAttention,
       onChange: (value: string) => setDeviceSetting('inboxScope', value),
     };
   }, [
     items,
-    projects,
+    projectNames,
     visible,
     now,
     facts,
@@ -135,6 +214,8 @@ export function useInboxScope(
     setDeviceSetting,
     version,
     namespace,
+    effectivePullRequestFilter,
+    showPullRequestFilter,
   ]);
 }
 
@@ -158,7 +239,7 @@ export function InboxScopeFilter({
         <span className={inline ? 'sr-only' : undefined}>Show work</span>
         <select
           className="choice-trigger"
-          aria-label="Inbox scope"
+          aria-label="Scope for Chats"
           value={scope.value}
           onChange={(event) => scope.onChange(event.target.value)}
         >
@@ -185,7 +266,10 @@ export function InboxScopeFilter({
             className="chat-dock-inbox__scope-badge"
             aria-label={`${scope.hiddenAttention} need you outside this filter. Show all work`}
             title={`${scope.hiddenAttention} need you outside this filter. Show all work`}
-            onClick={() => scope.onChange('all')}
+            onClick={() => {
+              scope.setPullRequestFilter('');
+              scope.onChange('all');
+            }}
           >
             {scope.hiddenAttention}
           </button>
@@ -208,7 +292,10 @@ function InboxScopeHiddenAttention({
     <button
       type="button"
       className="chat-dock-inbox__hidden-attention"
-      onClick={() => scope.onChange('all')}
+      onClick={() => {
+        scope.setPullRequestFilter('');
+        scope.onChange('all');
+      }}
     >
       {scope.hiddenAttention} need you outside this filter · Show all
     </button>

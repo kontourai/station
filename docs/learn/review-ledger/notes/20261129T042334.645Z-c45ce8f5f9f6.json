@@ -1,0 +1,17 @@
+{
+  "revision": "3df3edfbccda13e1a3dfce78c01330f8fcc21db0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked each page citing NewChatModal after fix round 3: the draft now also reports whether it holds attachments, so the dock pane can keep a files-only draft when Customize's Ask arrives. The New chat start surface behaves as those pages describe.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked each page citing NewChatModal after fix round 3: the draft now also reports whether it holds attachments, so the dock pane can keep a files-only draft when Customize's Ask arrives. The New chat start surface behaves as those pages describe.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked each page citing NewChatModal after fix round 3: the draft now also reports whether it holds attachments, so the dock pane can keep a files-only draft when Customize's Ask arrives. The New chat start surface behaves as those pages describe.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked each page citing NewChatModal after fix round 3: the draft now also reports whether it holds attachments, so the dock pane can keep a files-only draft when Customize's Ask arrives. The New chat start surface behaves as those pages describe.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked each page citing NewChatModal after fix round 3: the draft now also reports whether it holds attachments, so the dock pane can keep a files-only draft when Customize's Ask arrives. The New chat start surface behaves as those pages describe.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked each page citing NewChatModal after fix round 3: the draft now also reports whether it holds attachments, so the dock pane can keep a files-only draft when Customize's Ask arrives. The New chat start surface behaves as those pages describe.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

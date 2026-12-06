@@ -1,0 +1,7 @@
+{
+  "revision": "f4550595066a1925b51b06deef661e06a251aef5",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"It cites notification delivery only for repair notifications (line 519); the added cut-off wording for a finished turn's push does not touch that claim.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]}
+  ]
+}

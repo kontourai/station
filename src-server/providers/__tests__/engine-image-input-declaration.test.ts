@@ -32,6 +32,7 @@ import { EventBus } from '../../services/orchestration/event-bus.js';
 import { AcpAdapter } from '../adapters/acp-adapter.js';
 import { ClaudeAdapter } from '../adapters/claude-adapter.js';
 import { CodexAdapter } from '../adapters/codex-adapter.js';
+import { CopilotSdkAdapter } from '../adapters/copilot-sdk-adapter.js';
 import { MuseAdapter } from '../adapters/muse-adapter.js';
 import { OpenCodeAdapter } from '../adapters/opencode-adapter.js';
 import { RemoteTaskAdapter } from '../adapters/remote-task-adapter.js';
@@ -93,6 +94,13 @@ const INTERACTIVE_DISPATCH_ADAPTERS: {
         previewEnabled: () => false,
       } as never,
       resolveRepository: async () => undefined,
+    }).metadata.capabilities,
+  },
+  {
+    // Refuses attachments (`sendTurn`); its matrix cell is `unsupported`.
+    matrixKey: 'copilot-sdk',
+    capabilities: new CopilotSdkAdapter({
+      preview: { select: (branches) => branches.disabled() },
     }).metadata.capabilities,
   },
   {

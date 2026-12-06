@@ -70,8 +70,8 @@ and the pre-push static gates.
 | --- | --- |
 | `npm run ui-copy-length:ratchet` ([script](../../scripts/ui-copy-length.mjs)) | copy over 140 characters or over two sentences |
 | `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, or a `title` that repeats the element's own visible text (`title-dup`) |
-| `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds) |
-| `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`), among its other kinds |
+| `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a literal `font-size` (any unit, `1em` and `120%` included, or the size in a `font` shorthand), a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall) |
+| `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`) and a retired Button variant or size (`retired-button`), among its other kinds |
 | `npm run noun-consistency:gate` ([script](../../scripts/noun-consistency-gate.mjs)) | zero tolerance: a retired noun in UI copy |
 
 `ui-copy-length` and `ui-copy-style` read the same copy from the TypeScript
@@ -86,9 +86,29 @@ there it is usually an identifier.
 `ui-css-slop` skips the token sheet, font faces and generated theme CSS.
 
 The noun gate's `RETIRED_USER_TERMS` lists "AI app", "device hub", "Station
-owner", "built-in assistant", "default assistant" and "credential entry". An
+owner", "built-in assistant", "default assistant" and "credential entry",
+then the phrases the [first-release design](../design/first-release.md#words-that-change)
+retires, such as "model connection", "Chat inventory" and "Fork from here". An
 entry marked `pending` is tested but not yet enforced; deleting the flag
-enforces it.
+enforces it. The pairing words ("Pair a device", "Pair phone", "Connect another
+device", "Approve another device") are enforced: the action is "Connect a
+device". The gate scans the Connect package's React copy owners
+(`packages/connect/src/react`) as well as the shared UI tree, so a retired
+phrase in its dialogs is caught; API and identifier terms such as `pairDevice`
+and `/api/pairing/devices` are not copy. Single words that design also retires (Connections, Plugins,
+Layout, Basis, Settle) are not listed, because they keep legitimate uses the
+gate cannot tell apart. The shell is the exception for three of them: the
+destination registry, the Customize frame and every file of the sidebar and the
+Customize page may not name a destination, row, tab or button Connections,
+Registry or Plugins (a capitalised label, title, name, `aria-label` or text
+node; ids and routes are not read).
+
+The gate reads only `.tsx` files under `src-ui/src` and
+`packages/sdk/src/components`, plus the two settings registries in
+`packages/contracts`. Enabling an entry does not cover copy in
+`packages/connect`, in `.ts` copy modules such as
+`packages/contracts/src/pairing-copy.ts`, or in server tool text, so a change
+that retires a word also searches those for it.
 
 ### Fixing a failure
 

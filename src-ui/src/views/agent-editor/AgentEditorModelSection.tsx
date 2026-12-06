@@ -1,4 +1,5 @@
 import { DEFAULT_GUARDRAILS } from '@kontourai/station-contracts/agent';
+import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { useModelConnectionsQuery } from '@kontourai/station-sdk';
 import { InfoTip } from '../../components/InfoTip';
@@ -53,16 +54,19 @@ export function AgentEditorModelSection({
   isPlugin,
   isLocked,
   modelChoices,
+  maxStepsError,
 }: Pick<
   AgentEditorFormProps,
   'form' | 'setForm' | 'appConfig' | 'locked' | 'isPlugin' | 'isLocked'
 > & {
   modelChoices: Array<{ id: string; name: string }>;
+  maxStepsError?: string;
 }) {
   const { data: modelConnections = [] } = useModelConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
   const disabled = locked || !!(isPlugin && isLocked);
+  const builtin = isStationAgentIdentity(form.slug);
   // archive#3747: the inventory route is LLM-capable by contract; enabled is
   // the only question left for this list to ask.
   const modelConnectionOptions = modelConnections.filter(
@@ -95,7 +99,7 @@ export function AgentEditorModelSection({
     <>
       <div className="editor-field">
         <label className="editor-label" htmlFor="ae-model-connection">
-          Model connection
+          Provider
         </label>
         <select
           id="ae-model-connection"
@@ -129,7 +133,7 @@ export function AgentEditorModelSection({
           ))}
         </select>
         <span className="editor-hint" id="ae-model-connection-hint">
-          The model connection Station&apos;s engine uses for this agent.
+          The provider Station&apos;s engine uses for this agent.
         </span>
       </div>
 
@@ -146,9 +150,7 @@ export function AgentEditorModelSection({
             <button
               type="button"
               className="agent-editor__capability-banner-action"
-              onClick={() =>
-                navigationStore.navigate('/connections?section=models')
-              }
+              onClick={() => navigationStore.navigate('/customize/providers')}
             >
               Fix {connection.name}
             </button>
@@ -161,17 +163,15 @@ export function AgentEditorModelSection({
           <button
             type="button"
             className="agent-editor__capability-banner-action"
-            onClick={() =>
-              navigationStore.navigate('/connections?section=models')
-            }
+            onClick={() => navigationStore.navigate('/customize/providers')}
           >
             {modelConnectionOptions.length === 0
               ? // archive#4521 LOW-1: matches CONNECTION_SECTIONS' own
                 // `addLabel` for the models section (connection-sections.ts)
                 // — the canonical copy for this action, not a second wording
                 // this file invented.
-                'Add model connection'
-              : 'Open model connections'}
+                'Add provider'
+              : 'Open providers'}
           </button>
         </div>
       )}
@@ -182,7 +182,7 @@ export function AgentEditorModelSection({
         value={form.modelId}
         options={modelOptions}
         placeholder="Model id"
-        hint="Leave blank to use the model connection's own default."
+        hint="Leave blank to use the provider's own default."
         hintPlacement="tooltip"
         onChange={(modelId) => setForm((current) => ({ ...current, modelId }))}
       />
@@ -270,19 +270,29 @@ export function AgentEditorModelSection({
             Steps per turn
           </label>
           <InfoTip label="Steps per turn">
-            How many tool steps one turn may take before it stops.
+            Limits model steps per VoltAgent turn. Strands and external engines
+            use their own limits.
           </InfoTip>
         </div>
         <input
           id="ae-maxsteps"
           type="number"
-          min="0"
+          aria-invalid={!!maxStepsError}
+          aria-describedby={maxStepsError ? 'ae-maxsteps-error' : undefined}
+          min="1"
           max="100"
+          step="1"
           className="editor-input"
           name="maxSteps"
           value={form.maxSteps}
-          placeholder="0 (unlimited)"
-          disabled={disabled}
+          placeholder={
+            appConfig?.runtime === 'strands'
+              ? 'Unavailable on Strands'
+              : builtin
+                ? 'Set in Agent runs settings'
+                : 'Use fallback'
+          }
+          disabled={disabled || builtin || appConfig?.runtime === 'strands'}
           onChange={(event) =>
             setForm((current) => ({
               ...current,
@@ -290,6 +300,11 @@ export function AgentEditorModelSection({
             }))
           }
         />
+        {maxStepsError && (
+          <span id="ae-maxsteps-error" className="editor-error">
+            {maxStepsError}
+          </span>
+        )}
       </div>
     </>
   );

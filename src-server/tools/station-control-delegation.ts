@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { resolve as resolveFilesystemPath } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
@@ -33,6 +33,7 @@ import type {
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import type { StagedConversationHandoff } from '@kontourai/station-contracts/orchestration';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type ForegroundMessageIndeterminate,
@@ -57,6 +58,7 @@ import { engineStartupFailureGuidance } from '@kontourai/station-contracts/provi
 import { isRuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
 import {
   type CanonicalRuntimeEventBase,
+  describeAcpTurnStopFailure,
   isDeferredRetriableTurnError,
   isProviderTriggeredTurn,
   PROVIDER_TURN_TRIGGER,
@@ -80,6 +82,10 @@ import {
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
 import {
+  PARALLEL_WRITER_REFUSED_CODE,
+  type ParallelWriterDecision,
+} from '@kontourai/station-contracts/workspace-isolation';
+import {
   type ApprovalDecision,
   fetchApprovalContentBinding,
   getAgent,
@@ -93,6 +99,13 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
+import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
+import {
+  ACP_UNKNOWN_FAILURE_GUIDANCE,
+  delegatedRuntimeFailureGuidance,
+  nativeUsageLimitReason,
+} from '../providers/delegated-runtime-failure.js';
+import { PROVIDER_PROVEN_FINISH_REASONS } from '../providers/finish-reason-authority.js';
 import {
   formatProviderQuotaEventText,
   formatProviderQuotaReasonDetail,
@@ -103,7 +116,15 @@ import { isHostedTenantExecutionRequired } from '../runtime/bootstrap/runtime-te
 import type { FullAccessGrant } from '../security/coding-authority.js';
 import { WORKING_DIRECTORY_NOT_GRANTED_CODE } from '../security/coding-authority.js';
 import { readConfinementRecord } from '../security/confinement/confinement-provider.js';
+import {
+  type DelegationGrant,
+  type DelegationLaunch,
+  isHighRiskDelegationGitPath,
+  selectDelegationGrant,
+  type VerifiedDelegationGrantParent,
+} from '../security/confinement/delegation-grants.js';
 import { managedEngineRefusalFor } from '../security/managed-engine-limits.js';
+import { legacyWorktreeContinuationRefusal } from '../services/execution-target/continuation-workspace-error.js';
 import {
   assertPreparationRequirementSupported,
   verifyPreparedCheckout,
@@ -116,6 +137,7 @@ import {
   ForegroundMessageIndeterminateError,
   type ForegroundMessageInput,
   ForegroundMessageTurnIdentityUnavailableError,
+  provisionProjectWorktree,
 } from '../services/execution-target/execution-target-execution.js';
 import {
   agentExecutionBindingMetadata,
@@ -128,6 +150,8 @@ import {
   isCreateRequestHandle,
   markCreateRequestStarting,
   recordCreateRequestStartResult,
+  reservedParallelWriterIsolation,
+  reserveParallelWriterIsolation,
   runDelegationCreate,
 } from '../services/orchestration/create-request-claims.js';
 import {
@@ -143,10 +167,14 @@ import {
   type DelegationStagedFiles,
   materializeDelegationFiles,
 } from '../services/orchestration/delegation-files.js';
-import { assertInheritedDelegationToolPolicy } from '../services/orchestration/delegation-tool-policy.js';
+import {
+  assertInheritedDelegationToolPolicy,
+  captureInheritedDelegationToolContext,
+} from '../services/orchestration/delegation-tool-policy.js';
 import {
   DISPATCH_CANONICAL_CWD_METADATA_KEY,
   type DispatchCwdAdmission,
+  DispatchCwdRefusedError,
 } from '../services/orchestration/dispatch-cwd-admission.js';
 import { captureExecutionWorkspaceBinding } from '../services/orchestration/execution-workspace-binding.js';
 import {
@@ -174,6 +202,11 @@ import {
 } from '../services/projects/project-contribution-service.js';
 import type { TaskDispatchAgentStart } from '../services/projects/task-dispatcher.js';
 import type { TaskRoomInvocationAdmission } from '../services/projects/task-room-work-module.js';
+import {
+  WorktreeBaseRefError,
+  WorktreeProvisioningService,
+  WorktreeUnavailableError,
+} from '../services/projects/worktree-provisioning-service.js';
 import {
   fetchRemoteStation,
   isRemoteStationTarget,
@@ -419,6 +452,20 @@ interface DelegationEnvironmentSelection {
 }
 
 export interface DelegateTaskInput {
+  /** Reserved by the server's group owner for exactly one initial dispatch. */
+  sessionGroupAdmission?: import('../services/orchestration/cli-session-group.js').CliSessionGroupDispatchAdmission;
+  appearanceProposal?: boolean;
+  /** Server callbacks bound by the owning dispatch route. */
+  onLocalStartPending?: (
+    handle: Pick<
+      DelegatedTaskHandle,
+      'conversationId' | 'taskId' | 'environment' | 'target'
+    >,
+  ) => void;
+  onLocalStartRefused?: (sessionId: string, reason: string) => void;
+  /** Composed from the verified parent at the local route. */
+  delegatedAppearance?: { ownerId: string; parentSessionId: string };
+  delegationGrantParent?: VerifiedDelegationGrantParent;
   /** Server-only current-host staging authority, composed by the authenticated route. */
   stagedFiles?: DelegationStagedFiles;
   prompt: string;
@@ -605,6 +652,7 @@ interface ResolvedDelegationProject {
 }
 
 export interface DelegatedTaskHandle {
+  parallelWriterDecision?: ParallelWriterDecision;
   turnId?: string;
   clientTurnId?: string;
   /** Durable conversation identity; `taskId` is the legacy compatibility alias. */
@@ -733,6 +781,7 @@ export interface DelegatedTaskReferenceInput {
   userId?: string;
   /** Internal-only bound for best-effort Activity reconciliation reads. */
   readTimeoutMs?: number;
+  includeSettlement?: '1';
   /** Trusted request authority supplied only by runtime composition. */
   readAuthority?: SessionReadAuthority;
   /** Resolved at the authenticated request seam; never accepted as tool input. */
@@ -1363,10 +1412,21 @@ export function delegatedTaskReason(
   // The CURRENT outcome is the newest terminal event, not the newest budget
   // code anywhere in history: a prior budget failure followed by a newer
   // turn's terminal (or a still-running turn) must not reuse the old code.
-  const terminal = reversed.find(isDelegationTerminalEvent);
+  const terminal = reversed.find((event) => {
+    if (!isDelegationTerminalEvent(event)) return false;
+    if (session.lifecycleState !== 'failed') return true;
+    if (event.method === 'turn.aborted') return false;
+    return (
+      event.method !== 'turn.completed' ||
+      Boolean(describeAcpTurnStopFailure(event)) ||
+      (typeof event.finishReason === 'string' &&
+        PROVIDER_PROVEN_FINISH_REASONS.has(event.finishReason))
+    );
+  });
   if (!terminal) return undefined;
   // A clean completion ends the story even when older errors linger.
-  if (terminal.method === 'turn.completed') return undefined;
+  const acpFailure = describeAcpTurnStopFailure(terminal);
+  if (terminal.method === 'turn.completed' && !acpFailure) return undefined;
   const terminalCode =
     (terminal.method === 'runtime.error' ||
       terminal.method === 'runtime_error') &&
@@ -1381,14 +1441,30 @@ export function delegatedTaskReason(
   // on its own (honest bounded behavior, documented on
   // `delegatedTurnSupervision`). A successful continuation or a newer
   // failure therefore never revives a previous turn's reason.
-  const newestStartTurnId = reversed.find(
-    (event) => event.method === 'turn.started',
-  )?.turnId;
+  const newestStart = reversed.find((event) => event.method === 'turn.started');
+  const newestStartTurnId = newestStart?.turnId;
   const terminalScopedToLatestTurn =
     typeof newestStartTurnId !== 'string' ||
     typeof terminal.turnId !== 'string' ||
     newestStartTurnId === terminal.turnId;
-  const startupGuidance = engineStartupFailureGuidance(terminalCode);
+  if (acpFailure)
+    return terminalScopedToLatestTurn
+      ? { code: acpFailure.code, detail: acpFailure.message }
+      : undefined;
+  const usageLimit = nativeUsageLimitReason(terminal);
+  if (usageLimit) {
+    if (
+      !terminalScopedToLatestTurn ||
+      (typeof newestStart?.invocationId === 'string' &&
+        typeof terminal.invocationId === 'string' &&
+        newestStart.invocationId !== terminal.invocationId)
+    )
+      return undefined;
+    return usageLimit;
+  }
+  const startupGuidance =
+    engineStartupFailureGuidance(terminalCode) ??
+    delegatedRuntimeFailureGuidance(terminalCode);
   if (startupGuidance && terminalCode) {
     if (!terminalScopedToLatestTurn) return undefined;
     return { code: terminalCode, detail: startupGuidance };
@@ -1428,6 +1504,10 @@ export function delegatedTaskReason(
       ? attribution.kind
       : undefined;
   if (!kind) return undefined;
+  if (kind === 'runtime_error' && terminal.provider === 'acp') {
+    if (!terminalScopedToLatestTurn) return undefined;
+    return { code: 'runtime_error', detail: ACP_UNKNOWN_FAILURE_GUIDANCE };
+  }
   if (kind === 'runtime_error') return { code: 'runtime_error' };
   if (kind === 'exit') {
     const exitCode = [...events]
@@ -1599,6 +1679,7 @@ export interface DelegatedTaskSnapshot {
   status:
     | 'queued'
     | 'running'
+    | 'stalled'
     | 'needs_input'
     | 'review_pending'
     | 'blocked'
@@ -1619,6 +1700,8 @@ export interface DelegatedTaskSnapshot {
   /** Derived delivery disclosure; see `DelegatedCapabilityDelivery`. */
   capabilityDelivery?: DelegatedCapabilityDelivery;
   eventCount: number;
+  /** Identifies the current watchdog observation, when stalled. */
+  stallEpisode?: string;
   lastEvent?: { method: string; createdAt?: string };
   /** #2880: the latest recorded decision and its delivery, if any. */
   lastDecision?: DelegatedTaskDecision;
@@ -2667,6 +2750,10 @@ function executionResolverDependencies(
       readTargetAgent(access, id),
     getConnection: async (access: EnvironmentAccess, id: string) =>
       readConnection(access as DelegationTarget, id),
+    readCredentialSelection: async (access: EnvironmentAccess, id: string) =>
+      access.kind === 'current'
+        ? await orchestrationService.readCredentialSelection?.(id)
+        : undefined,
     getProject: (access: EnvironmentAccess, slug: string) =>
       readExecutionProject(access, slug, orchestrationService),
     getStationDefaultWorkspaceIsolation: async (access: EnvironmentAccess) =>
@@ -2675,6 +2762,9 @@ function executionResolverDependencies(
         : undefined,
     getProviderAdapter: (provider: EngineId) =>
       orchestrationService.getProviderAdapter(provider),
+    acpApprovalControl: (connectionId: string) =>
+      // A service without ACP connections (or a narrowed test double) answers none.
+      orchestrationService.acpApprovalControlOf?.(connectionId),
   } satisfies Parameters<typeof resolveExecutionTarget>[1];
 }
 
@@ -3048,7 +3138,7 @@ async function readConnection(
           ? `: ${blockers}`
           : // No prerequisite is recorded (a failed smoke, say): a fixed next
             // step, never the connection's own free text.
-            `. Check this connection in Connections or run \`station connections test ${id}\``
+            `. Check this connection in Customize → Engines or run \`station connections test ${id}\``
       }`,
     );
   }
@@ -3057,7 +3147,7 @@ async function readConnection(
 
 function connectionUnavailableReason(connection: AgentConnectionView): string {
   if (!connection.enabled || connection.status === 'disabled') {
-    return 'Enable this engine connection in Connections before delegating work.';
+    return 'Enable this engine connection in Customize → Engines before delegating work.';
   }
   if (!connection.capabilities.includes('agent-runtime')) {
     return 'This connection does not provide an agent runtime.';
@@ -3066,7 +3156,7 @@ function connectionUnavailableReason(connection: AgentConnectionView): string {
     return 'Install the required runtime and finish its setup first.';
   }
   if (connection.status === 'error') {
-    return 'Review this engine connection in Connections and resolve its error first.';
+    return 'Review this engine connection in Customize → Engines and resolve its error first.';
   }
   return 'Finish setting up this engine connection before delegating work.';
 }
@@ -3317,16 +3407,14 @@ export async function discoverDelegationOptions(
       target,
       `${target.apiBase}/api/connections/models`,
       target.requestOptions,
-      'Model connections are unavailable on the selected Station',
+      'Providers are unavailable on the selected Station',
     );
     if (
       !inventory.success ||
       !Array.isArray(inventory.data) ||
       (inventory.failures?.length ?? 0) > 0
     )
-      throw new Error(
-        'Model connections are unavailable on the selected Station',
-      );
+      throw new Error('Providers are unavailable on the selected Station');
     stationModels = safeModels(
       inventory.data
         .filter(
@@ -3568,6 +3656,11 @@ function assertSessionBinding(
       'The requested session belongs to a different environment, user, or delegation target',
     );
   }
+  if (
+    record(metadata?.workspaceIsolation).mode === 'worktree' &&
+    !metadata?.worktree
+  )
+    throw legacyWorktreeContinuationRefusal();
 }
 
 function delegationTargetBinding(
@@ -3732,6 +3825,18 @@ function receiverEffectAdmissionFor(
   };
 }
 
+function taskStallEpisode(
+  session: Record<string, unknown>,
+): string | undefined {
+  const progress = record(session.turnProgress);
+  const silence = record(progress.progressSilence);
+  const turnId = optionalString(progress.turnId, 256);
+  const detectedAt = optionalString(silence.detectedAt, 64);
+  return turnId && detectedAt
+    ? JSON.stringify([turnId, detectedAt])
+    : undefined;
+}
+
 function taskStatus(
   session: Record<string, unknown>,
 ): DelegatedTaskSnapshot['status'] {
@@ -3739,6 +3844,12 @@ function taskStatus(
   // #2540: a delegated session whose turn finished is at rest and reusable;
   // to the delegator the task is done.
   if (lifecycle === 'idle') return 'completed';
+  if (
+    (lifecycle === 'running' ||
+      (lifecycle === undefined && session.status === 'running')) &&
+    taskStallEpisode(session)
+  )
+    return 'stalled';
   if (
     lifecycle === 'queued' ||
     lifecycle === 'running' ||
@@ -3939,6 +4050,8 @@ export function snapshotFor(options: {
     );
   const lastEvent = events.at(-1);
   const status = taskStatus(session);
+  const stallEpisode =
+    status === 'stalled' ? taskStallEpisode(session) : undefined;
   const capabilityDelivery = delegatedCapabilityDelivery(events);
   const sessionId = String(session.threadId ?? options.metadata.taskId);
   const conversationId = delegatedConversationId(options.metadata, sessionId);
@@ -3948,6 +4061,7 @@ export function snapshotFor(options: {
     sessionId,
     currentSessionId: sessionId,
     status,
+    ...(stallEpisode ? { stallEpisode } : {}),
     environment: {
       id: options.target.environmentId,
       name:
@@ -4041,7 +4155,8 @@ export function snapshotFor(options: {
           },
         }
       : {}),
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -4178,9 +4293,9 @@ function optionalNumber(value: unknown): number | undefined {
 /**
  * #225: the usage fields a delegated-task event carries, keyed by the
  * canonical `TokenUsageUpdatedEvent` so a field added to the contract is a
- * compile error here instead of a silent drop. Pricing snapshots and serving
- * routes stay on the canonical receipt; this projection carries token counters
- * and context occupancy. `reportedCostUsd` has a per-provider scope (per-turn
+ * compile error here instead of a silent drop. Pricing, serving routes and
+ * served-model observations stay on canonical usage records. This projection
+ * carries token counters and context occupancy. `reportedCostUsd` has a per-provider scope (per-turn
  * versus cumulative) that this per-event projection cannot state;
  * `reportedCost` is a cost in the engine's own unit, not a counter, and stays
  * on the canonical event too.
@@ -4191,6 +4306,7 @@ type DelegatedUsageField = Exclude<
   | 'method'
   | 'pricingSnapshot'
   | 'servingRoute'
+  | 'servedModelObservation'
   | 'reportedCostUsd'
   | 'reportedCost'
 >;
@@ -4281,6 +4397,15 @@ export function projectDelegatedTaskEvent(
 ): DelegatedTaskEvent {
   const event = record(rawEvent);
   const common = commonTaskEvent(sequence, event);
+  const acpFailure = describeAcpTurnStopFailure(event);
+  if (acpFailure)
+    return {
+      ...common,
+      kind: 'runtime',
+      severity: 'error',
+      text: acpFailure.message,
+      retriable: false,
+    };
   switch (event.method) {
     case 'content.text-delta':
       return { ...common, kind: 'message', ...visibleText(event.delta) };
@@ -4362,7 +4487,11 @@ export function projectDelegatedTaskEvent(
           : {}),
       };
     case 'runtime.error': {
-      const startupGuidance = engineStartupFailureGuidance(event.code);
+      const usageLimit = nativeUsageLimitReason(event);
+      const startupGuidance =
+        usageLimit?.detail ??
+        engineStartupFailureGuidance(event.code) ??
+        delegatedRuntimeFailureGuidance(event.code);
       if (startupGuidance)
         return {
           ...common,
@@ -4401,7 +4530,10 @@ export function projectDelegatedTaskEvent(
         ...common,
         kind: 'runtime',
         severity: 'error',
-        text: 'The delegated runtime reported an error.',
+        text:
+          event.provider === 'acp'
+            ? ACP_UNKNOWN_FAILURE_GUIDANCE
+            : 'The delegated runtime reported an error.',
         ...(typeof event.retriable === 'boolean'
           ? { retriable: event.retriable }
           : {}),
@@ -4644,7 +4776,8 @@ async function verifyDelegatedTaskListItem(options: {
           },
         }
       : {}),
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -4881,9 +5014,30 @@ export async function observeDelegatedTaskEvents(
     events,
     nextCursor: taskEventCursor(rawNextSequence),
     hasMore: page.hasMore,
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
+}
+
+/** Poll an already selected saved Station using the same task read and transport bound. */
+export async function observeRemoteDelegatedChild(
+  environmentId: string,
+  taskId: string,
+  remote: RemoteStationForwarder,
+): Promise<DelegatedTaskSnapshot> {
+  const target = await remote.resolve(environmentId);
+  if (!isRemoteStationTarget(target) || target.environmentId !== environmentId)
+    throw new Error(
+      'The selected Station no longer matches the delegated task',
+    );
+  return normalizeDelegatedIdentity(
+    await getCanonical<DelegatedTaskSnapshot>(
+      target,
+      `/api/orchestration/delegations/${encodeURIComponent(taskId)}?includeSettlement=1`,
+      'The selected Station could not read the delegated task',
+    ),
+  );
 }
 
 /** Read a secret-free, provider-neutral delegated task snapshot. */
@@ -4901,13 +5055,14 @@ export async function observeDelegatedTask(
   localServiceRequiredInHostedMode(target, readAuthority, orchestrationService);
   if (target.kind !== 'current' || !orchestrationService) {
     try {
+      const query = new URLSearchParams(relayQuery(target));
+      if (input.includeSettlement)
+        query.set('includeSettlement', input.includeSettlement);
       const snapshot = normalizeDelegatedIdentity(
         await getCanonical<DelegatedTaskSnapshot>(
           target,
           `/api/orchestration/delegations/${encodeURIComponent(input.taskId)}${
-            target.relayEnvironmentId
-              ? `?${new URLSearchParams(relayQuery(target))}`
-              : ''
+            query.size ? `?${query}` : ''
           }`,
           'The selected Station could not read the delegated task',
           input.readTimeoutMs
@@ -5556,10 +5711,17 @@ export type DelegatedTaskInterruptResult = DelegatedTaskSnapshot & {
 
 /** Interrupt the active turn after re-verifying environment and user binding. */
 export async function interruptDelegatedTask(
-  input: DelegatedTaskReferenceInput & { turnId?: string },
+  input: DelegatedTaskReferenceInput & {
+    turnId?: string;
+    beforeProviderInterrupt?: (
+      threadId: string,
+      turnId: string | undefined,
+    ) => void;
+  },
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,
 ): Promise<DelegatedTaskInterruptResult> {
+  const beforeProviderInterrupt = input.beforeProviderInterrupt;
   const readAuthority = readAuthorityForInput(input);
   const selectedTarget = await resolveTarget(
     { environmentId: input.environmentId },
@@ -5572,6 +5734,10 @@ export async function interruptDelegatedTask(
     orchestrationService,
   );
   if (selectedTarget.kind !== 'current' || !orchestrationService) {
+    if (beforeProviderInterrupt)
+      throw new Error(
+        'Session group cancellation requires the local Task owner.',
+      );
     // The selected Station's own route ran the stop and reports its outcome;
     // it is passed on only if it is one this Station's contract names.
     const { interruptOutcome, ...forwarded } = normalizeDelegatedIdentity(
@@ -5597,21 +5763,27 @@ export async function interruptDelegatedTask(
   }
   let interrupted: unknown;
   if (loaded.target.kind === 'current' && orchestrationService) {
-    interrupted = (
-      await orchestrationService.dispatchWithReceipt(
-        {
-          type: 'interruptTurn',
-          threadId: snapshot.currentSessionId,
-          ...(input.turnId ? { turnId: input.turnId } : {}),
-        },
-        dispatchContextForAuthority(
-          readAuthority,
-          input.clientOrigin,
-          input.principal,
-        ),
-      )
-    ).result;
+    const command = {
+      type: 'interruptTurn' as const,
+      threadId: snapshot.currentSessionId,
+      ...(input.turnId ? { turnId: input.turnId } : {}),
+    };
+    const context = dispatchContextForAuthority(
+      readAuthority,
+      input.clientOrigin,
+      input.principal,
+    );
+    const receipt = beforeProviderInterrupt
+      ? await orchestrationService.dispatchWithReceipt(command, context, {
+          beforeProviderInterrupt,
+        })
+      : await orchestrationService.dispatchWithReceipt(command, context);
+    interrupted = receipt.result;
   } else {
+    if (beforeProviderInterrupt)
+      throw new Error(
+        'Session group cancellation requires the local Task owner.',
+      );
     interrupted = await readSelectedStation(loaded.target, () =>
       interruptTurn(
         loaded.target.apiBase,
@@ -5658,14 +5830,60 @@ export function isInboundDelegationPeer(
   return inboundDeviceKind === 'delegation';
 }
 
+function bindDelegationGrantSelection(
+  readGrants: () => readonly DelegationGrant[],
+  orchestration: OrchestrationService,
+  parent: VerifiedDelegationGrantParent,
+  project: string,
+  agent: string,
+  model: string,
+): () => DelegationGrant | undefined {
+  return () => {
+    if (!parent.credentialCurrent()) return undefined;
+    const grant = selectDelegationGrant(
+      readGrants(),
+      {
+        agent,
+        model,
+        project,
+        parentConversationId: parent.conversationId,
+        parentSessionActive: orchestration.delegationParentActive(
+          parent.sessionId,
+        ),
+      },
+      Date.now(),
+    );
+    if (grant?.scope.kind === 'project' && parent.projectSlug !== project)
+      return undefined;
+    return grant?.access === 'full-access' &&
+      !orchestration.delegationParentHasFullAccess(parent.sessionId)
+      ? undefined
+      : grant;
+  };
+}
+
+function bindDelegationGrantCurrent(
+  read: (() => DelegationGrant | undefined) | undefined,
+  id: string,
+): () => boolean {
+  return () => read?.()?.id === id;
+}
+
 export async function delegateTask(
   input: DelegateTaskInput,
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,
+  readDelegationGrants?: () => readonly DelegationGrant[],
+  operatorOnlyAgent?: (agentId: string) => Promise<boolean>,
+  delegationWorktrees?: WorktreeProvisioningService,
 ): Promise<DelegatedTaskHandle> {
   assertInheritedDelegationToolPolicy(input.delegation);
   input = snapshotTurnSubmissionFields(
-    { ...input, clientTurnId: input.clientTurnId ?? randomUUID() },
+    {
+      ...input,
+      clientTurnId: input.clientTurnId ?? randomUUID(),
+      delegation: captureInheritedDelegationToolContext(input.delegation),
+    },
     ['target', 'createRequestIntent', 'taskRoomAttachments'],
   );
   if (input.taskRoomAttachments?.length && !input.taskRoomInvocationAdmission)
@@ -5688,6 +5906,24 @@ export async function delegateTask(
       input.sessionId)
   )
     throw new DelegationFileRefusal('delegation_files_unsupported');
+  const group = input.sessionGroupAdmission
+    ? { ...input.sessionGroupAdmission }
+    : undefined;
+  const assertGroupDispatch = (
+    sessionId: string | undefined,
+    turnId: string | undefined,
+  ) => {
+    if (
+      !group ||
+      group.sessionId !== sessionId ||
+      group.initialClientTurnId !== turnId
+    )
+      throw new Error(
+        'The Session group reservation does not match this dispatch.',
+      );
+    group.assertCurrent();
+  };
+  if (group) assertGroupDispatch(input.sessionId, input.clientTurnId);
   const readAuthority = readAuthorityForInput(input);
   // #2875: a prepared intent IS a portable intent with a version
   // requirement — every portable rule below (admission, no-onward-hop, SSH
@@ -5715,6 +5951,17 @@ export async function delegateTask(
     remote,
     orchestrationService,
   );
+  if (
+    group &&
+    (portableIntent ||
+      input.taskRoomInvocationAdmission ||
+      input.stagedFiles ||
+      input.delegationAttemptId ||
+      selectedTarget.kind !== 'current' ||
+      selectedTarget.relayEnvironmentId ||
+      !orchestrationService)
+  )
+    throw new Error('Session group dispatch requires the local Task owner.');
   if (
     input.stagedFiles &&
     (selectedTarget.kind !== 'current' ||
@@ -5810,6 +6057,13 @@ export async function delegateTask(
     readAuthority,
     orchestrationService,
   );
+  if (
+    input.appearanceProposal &&
+    (selectedTarget.kind !== 'current' || selectedTarget.relayEnvironmentId)
+  )
+    throw new Error(
+      'Appearance proposals can be delegated only on this Station.',
+    );
   if (selectedTarget.kind !== 'current' || !orchestrationService) {
     const pinnedTarget = await pinSshDispatchWorkspace(
       selectedTarget,
@@ -5870,6 +6124,7 @@ export async function delegateTask(
               environment: relayEnvironment(selectedTarget),
             },
             ...(input.parentTaskId ? { parentTaskId: input.parentTaskId } : {}),
+            ...(input.appearanceProposal ? { appearanceProposal: true } : {}),
             ...forwarded,
           },
           'The selected Station could not start the delegated task',
@@ -5926,11 +6181,10 @@ export async function delegateTask(
   // an OPT-IN attempt is claimed HERE and nowhere else: never at a
   // forwarding controller. The claim is written BEFORE the admission mint,
   // before `resolveExecutionTarget`, and before any engine preparation —
-  // the only awaits above it are host/handshake selection, which do not
-  // touch the intent. The digest covers the VALIDATED RAW intent only
-  // (prompt + normalized target + parentTaskId): resolved workspaces and
-  // incarnations do not exist yet and are bound separately under the SAME
-  // claim after resolution (`bindAdmitted` below), before any provider
+  // host and handshake selection use the captured request. The digest binds
+  // the validated prompt, target, parent Task, and verified tool restrictions.
+  // Resolved workspaces and incarnations are bound to the same claim after
+  // resolution (`bindAdmitted` below), before any provider
   // effect. No lock and no store handle is held across any of the awaits
   // that follow — the store transaction is the short atomic reserve.
   const attemptClaim:
@@ -5979,11 +6233,14 @@ export async function delegateTask(
       key: claimKey,
       attemptId: input.delegationAttemptId,
       callerDeviceId: attemptCaller.deviceId,
-      intentDigest: delegationAttemptIntentDigest({
-        prompt: input.prompt,
-        target: input.target,
-        ...(input.parentTaskId ? { parentTaskId: input.parentTaskId } : {}),
-      }),
+      intentDigest: delegationAttemptIntentDigest(
+        {
+          prompt: input.prompt,
+          target: input.target,
+          ...(input.parentTaskId ? { parentTaskId: input.parentTaskId } : {}),
+        },
+        input.delegation,
+      ),
       taskId: reservedTaskId,
     });
     // Same tuple + same validated intent: join the existing claim and name
@@ -6155,20 +6412,8 @@ export async function delegateTask(
       input.target,
       resolverDependencies,
     );
-    // #484 receiver placement: a portable intent that resolves to worktree
-    // isolation refuses HERE — before any session exists, before any
-    // filesystem provisioning, and before any provider effect. This
-    // delegation path has no worktree provisioning owner (only the
-    // foreground execution path provisions, via `provisionProjectWorktree`),
-    // and the admitted coordinate names the shared repo path, so starting
-    // there would silently ignore the receiver operator's worktree policy
-    // while provisioning elsewhere would re-target the admission-bound
-    // checkout the effect guards verify. Full portable worktree support
-    // needs a later slice that provisions through the admission owners;
-    // until then the unsupported mode refuses with the existing typed
-    // `receiver_execution_unavailable` (same 403 + peer-hop mapping, no new
-    // code), never falls back to shared. `resolveTarget` above performed
-    // only handshake/agent reads — no effect to undo.
+    // Portable receiver admission binds the exact checkout. This path
+    // cannot move execution to a newly provisioned worktree.
     if (
       portableIntent &&
       receiverAdmission &&
@@ -6183,8 +6428,8 @@ export async function delegateTask(
           RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_isolation_unsupported,
         );
       throw new ReceiverExecutionRefusal(
-        'receiver_execution_unavailable',
-        'The offered Project resource is unavailable.',
+        'receiver_worktree_provisioning_unsupported',
+        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_worktree_provisioning_unsupported,
       );
     }
     const target: DelegationTarget = {
@@ -6215,8 +6460,63 @@ export async function delegateTask(
           path: resolved.workspace.cwd,
         }
       : undefined;
-    const create = async (sessionId: string): Promise<DelegatedTaskHandle> => {
+    let discardUnstartedWorktree: (() => Promise<void>) | undefined;
+    let releaseWorktreeStart: (() => void) | undefined;
+    const startsAsWriter = !(
+      (resolved.provider === 'opencode' &&
+        resolved.modelOptions?.mode === 'plan') ||
+      (resolved.provider === 'claude' &&
+        resolved.modelOptions?.permissionMode === 'plan')
+    );
+    const sharedProject =
+      resolved.workspace?.kind === 'project' &&
+      resolved.workspace.workspaceIsolation.mode === 'shared'
+        ? resolved.workspace
+        : undefined;
+    const create = async (
+      sessionId: string,
+      canAdoptUnstartedWorktree: boolean,
+    ): Promise<DelegatedTaskHandle> => {
       const resolvedCwd = resolved.workspace?.cwd;
+      const grantWorkspace = resolved.workspace;
+      const parent = input.delegationGrantParent;
+      const applicableGrant =
+        readDelegationGrants &&
+        parent &&
+        input.delegationProvenance === 'caller-derived' &&
+        input.delegation?.depth === 1 &&
+        input.delegation.parentSessionId === parent.sessionId &&
+        grantWorkspace?.kind === 'project' &&
+        resolved.modelId
+          ? bindDelegationGrantSelection(
+              readDelegationGrants,
+              orchestrationService,
+              parent,
+              grantWorkspace.projectSlug,
+              resolved.agentId,
+              resolved.modelId,
+            )
+          : undefined;
+      const selected = applicableGrant?.();
+      const grant =
+        selected && (await operatorOnlyAgent?.(resolved.agentId))
+          ? selected
+          : undefined;
+      if (
+        grant &&
+        (resolved.provider !== 'codex' || grant.network.mode === 'allowlist')
+      ) {
+        throw new LocalStationRefusal(
+          'delegation_grant_network_unavailable',
+          'The selected delegation grant requires a network policy this engine cannot apply.',
+        );
+      }
+      if (grant && (input.stagedFiles || portableIntent || input.sessionId)) {
+        throw new LocalStationRefusal(
+          'delegation_grant_workspace_unavailable',
+          'This delegation cannot apply its grant to an existing or prepared workspace.',
+        );
+      }
       // #484 phase A: the server-minted admitted coordinate for the provider
       // effect path — the EXACT admitted cwd (execution root when it selects
       // the resource, else the resource's bound path), normalized exactly as
@@ -6308,17 +6608,80 @@ export async function delegateTask(
           );
         }
       }
+      const session = await orchestrationService.readSession(
+        sessionId,
+        readAuthority,
+        SESSION_BINDING_EVENTS,
+      );
+      // Stage refusals take precedence over admission as another writer.
       fileBinding = { threadId: sessionId, clientTurnId: randomUUID() };
+      const attachments = input.stagedFiles?.resolve(fileBinding);
+      let workspace = resolved.workspace;
+      let parallelWriterDecision =
+        !session && canAdoptUnstartedWorktree
+          ? reservedParallelWriterIsolation()
+          : undefined;
+      let activeWriters: string[] = [];
+      if (
+        !session &&
+        startsAsWriter &&
+        sharedProject &&
+        orchestrationService.findActiveWorkspaceWriters
+      ) {
+        const policy = await orchestrationService.projectParallelWriterPolicy(
+          sharedProject.projectSlug,
+        );
+        activeWriters = orchestrationService.findActiveWorkspaceWriters(
+          sharedProject.cwd,
+          new Set([sessionId, input.createRequestCallerSessionId ?? '']),
+        );
+        if (activeWriters.length > 0) {
+          if (policy === 'refuse') {
+            const reason =
+              'Project folder busy: another agent is writing in this folder and the Project policy refuses another writer.';
+            for (const id of activeWriters)
+              orchestrationService.recordParallelWriterDecision(id, {
+                policy,
+                reason,
+              });
+            throw Object.assign(new Error(reason), {
+              code: PARALLEL_WRITER_REFUSED_CODE,
+            });
+          }
+          parallelWriterDecision ??= {
+            policy,
+            reason:
+              policy === 'isolate'
+                ? 'Own worktree: another agent is writing in this folder'
+                : 'Shared folder warning: another agent is writing in this folder',
+          };
+        }
+        if (parallelWriterDecision?.policy === 'isolate') {
+          if (attachments)
+            throw Object.assign(
+              new Error(
+                'Project folder busy: another writer requires a separate worktree, which cannot receive staged delegation files.',
+              ),
+              { code: PARALLEL_WRITER_REFUSED_CODE },
+            );
+          workspace = {
+            ...sharedProject,
+            workspaceIsolation: {
+              ...sharedProject.workspaceIsolation,
+              mode: 'worktree',
+            },
+          };
+        }
+      }
       let delegatePrompt = input.prompt;
-      if (input.stagedFiles) {
+      if (attachments) {
         if (!resolvedCwd)
           throw new DelegationFileRefusal('delegation_files_unsupported');
         if (
-          resolved.workspace?.kind === 'project' &&
-          resolved.workspace.workspaceIsolation.mode !== 'shared'
+          workspace?.kind === 'project' &&
+          workspace.workspaceIsolation.mode !== 'shared'
         )
           throw new DelegationFileRefusal('delegation_files_unsupported');
-        const attachments = input.stagedFiles.resolve(fileBinding);
         input.dispatchCwdAdmission?.recheck(resolvedCwd, 'session');
         workspaceFiles = await materializeDelegationFiles(
           resolvedCwd,
@@ -6326,11 +6689,11 @@ export async function delegateTask(
         );
         delegatePrompt += `\n\nAttached files in your workspace (read their bytes; do not transcribe exact values):\n${workspaceFiles.paths.map((path) => JSON.stringify(path)).join('\n')}`;
       }
-      const session = await orchestrationService.readSession(
-        sessionId,
-        readAuthority,
-        SESSION_BINDING_EVENTS,
-      );
+      const pendingHandle = () =>
+        input.onLocalStartPending?.({
+          ...handleFor(input, target, project, sessionId),
+          target: bindingTarget,
+        });
       if (session) {
         assertSessionBinding(
           session,
@@ -6338,6 +6701,7 @@ export async function delegateTask(
           bindingTarget,
           readAuthority.userId,
         );
+        pendingHandle();
         // #2875: the reattach path starts no session, so its version check
         // runs here instead, before the claim advances and before the turn.
         if (preparedWorkspace)
@@ -6390,12 +6754,187 @@ export async function delegateTask(
         // check — and only "when checked": nothing fences later writers.
         if (preparedWorkspace)
           preparationReceipt = await checkPreparedCheckout();
+        let startCwd = resolvedCwd;
+        let startSignal = group?.signal;
+        let worktree: Awaited<
+          ReturnType<WorktreeProvisioningService['provision']>
+        > = null;
+        let executionWorkspace:
+          | Awaited<ReturnType<typeof captureExecutionWorkspaceBinding>>
+          | undefined;
+        if (
+          workspace?.kind === 'project' &&
+          (workspace.workspaceIsolation.mode === 'worktree' ||
+            grant?.ownWorktree)
+        ) {
+          if (input.taskRoomInvocationAdmission)
+            throw new WorktreeUnavailableError(
+              new Error(
+                'Task-room starts cannot provision a worktree for this Project. Start the work in a fresh Project Session instead.',
+              ),
+            );
+          if (receiverEffectAdmission)
+            throw new ReceiverExecutionRefusal(
+              'receiver_worktree_provisioning_unsupported',
+              RECEIVER_EXECUTION_REFUSAL_COPY.receiver_worktree_provisioning_unsupported,
+            );
+          if (!startSignal && readAuthority.userId) {
+            const cancel = orchestrationService.registerWorktreeStartCancel?.(
+              sessionId,
+              readAuthority.userId,
+              readAuthority.tenantExecutionContext,
+              input.clientTurnId,
+            );
+            startSignal = cancel?.signal;
+            releaseWorktreeStart = cancel?.release;
+          }
+          if (parallelWriterDecision)
+            await reserveParallelWriterIsolation(parallelWriterDecision);
+          const worktreeGrant =
+            grant?.ownWorktree || grant?.access === 'confined'
+              ? grant
+              : undefined;
+          if (worktreeGrant) {
+            if (
+              !delegationWorktrees ||
+              applicableGrant?.()?.id !== worktreeGrant.id
+            )
+              throw new LocalStationRefusal(
+                'delegation_grant_workspace_unavailable',
+                'The grant or worktree service is no longer available to start this delegation.',
+              );
+          }
+          const provisioner =
+            delegationWorktrees ?? new WorktreeProvisioningService();
+          const provisionWorkspace = worktreeGrant
+            ? {
+                ...workspace,
+                workspaceIsolation: {
+                  mode: 'worktree' as const,
+                  policy: {
+                    ...workspace.workspaceIsolation.policy,
+                    ...(worktreeGrant.access === 'confined'
+                      ? { cleanupOnCompletion: false }
+                      : {}),
+                    branchPrefix: `station-delegation/${createHash('sha256').update(sessionId).digest('hex').slice(0, 32)}`,
+                    baseRef:
+                      workspace.workspaceIsolation.policy?.baseRef ??
+                      'refs/remotes/origin/HEAD',
+                  },
+                },
+              }
+            : workspace;
+          let sourceProjectDirectory = provisionWorkspace.cwd;
+          try {
+            worktree = await provisionProjectWorktree(
+              provisionWorkspace,
+              sessionId,
+              resolved.provider,
+              {
+                admitWorktreeProvisioning: async (_threadId, provision) => {
+                  sourceProjectDirectory =
+                    input.dispatchCwdAdmission?.recheck(
+                      provisionWorkspace.cwd,
+                      'session',
+                    ) ?? provisionWorkspace.cwd;
+                  return provision();
+                },
+                provisionWorktree: async (request) =>
+                  provisioner.provision({
+                    ...request,
+                    repoPath: sourceProjectDirectory,
+                    ...(canAdoptUnstartedWorktree &&
+                    !(await orchestrationService.hasSessionStartRecord(
+                      sessionId,
+                    ))
+                      ? { adoptUnstartedWorktree: true }
+                      : {}),
+                  }),
+              },
+              startSignal,
+            );
+            if (!worktree) throw new WorktreeUnavailableError();
+            const created = worktree;
+            discardUnstartedWorktree = () =>
+              provisioner.discardUnstarted(created);
+            startSignal?.throwIfAborted();
+            executionWorkspace = await captureExecutionWorkspaceBinding({
+              threadId: sessionId,
+              ownerThreadId: sessionId,
+              projectSlug: workspace.projectSlug,
+              cwd: worktree.path,
+              sourceProjectDirectory,
+              worktree,
+            });
+            startCwd = worktree.path;
+            workspace = {
+              ...workspace,
+              workspaceIsolation: {
+                ...workspace.workspaceIsolation,
+                mode: 'worktree',
+              },
+            };
+          } catch (cause) {
+            if (startSignal?.aborted && cause === startSignal.reason)
+              throw cause;
+            if (cause instanceof DispatchCwdRefusedError) throw cause;
+            if (worktreeGrant && cause instanceof WorktreeBaseRefError)
+              throw new LocalStationRefusal(
+                'delegation_grant_base_ref_unavailable',
+                cause.message,
+              );
+            if (parallelWriterDecision) {
+              const reason = `Project folder busy and its own worktree is unavailable: ${cause instanceof Error ? cause.message : String(cause)}`;
+              for (const id of activeWriters)
+                orchestrationService.recordParallelWriterDecision(id, {
+                  policy: 'isolate',
+                  reason:
+                    'The Project folder is busy. Station refused another writer because it could not provision a separate worktree.',
+                });
+              throw new WorktreeUnavailableError(new Error(reason, { cause }));
+            }
+            throw new WorktreeUnavailableError(cause);
+          }
+        }
+        const delegationLaunch: DelegationLaunch | undefined =
+          grant && workspace?.kind === 'project'
+            ? {
+                grant,
+                highRiskGitWrites: Boolean(
+                  worktree &&
+                    grant.access === 'confined' &&
+                    grant.extraGitWritePaths[workspace.projectSlug]?.some(
+                      isHighRiskDelegationGitPath,
+                    ),
+                ),
+                current: bindDelegationGrantCurrent(applicableGrant, grant.id),
+                ...(grant.access === 'confined'
+                  ? {
+                      codexGit: worktree
+                        ? await codexDelegatedGitPlan(
+                            worktree,
+                            grant.extraGitWritePaths[workspace.projectSlug] ??
+                              [],
+                            true,
+                            grant.highRiskGitWritesConfirmed,
+                          )
+                        : {
+                            writableDirectories: [],
+                            readOnlyPaths: [],
+                            openNetwork: true,
+                          },
+                    }
+                  : {}),
+              }
+            : undefined;
+        startSignal?.throwIfAborted();
         // #485: from this point the invocation may happen — classification
         // below (and in the outer catch) flips to `unresolved`.
         attemptStartInvoked = true;
         // A thrown/indeterminate start may have spawned an engine that can read files.
         retainFiles = true;
         await markCreateRequestStarting(sessionId);
+        pendingHandle();
         const started = await orchestrationService.startSessionInternal(
           {
             type: 'start-session',
@@ -6404,10 +6943,13 @@ export async function delegateTask(
               provider: resolved.provider,
               // Durable Tasks must retain the native transcript their resume cursor names.
               persistSession: true,
-              ...(resolvedCwd ? { cwd: resolvedCwd } : {}),
-              ...(resolved.workspace?.kind === 'project'
-                ? { workspaceIsolation: resolved.workspace.workspaceIsolation }
-                : {}),
+              ...(startSignal ? { signal: startSignal } : {}),
+              ...(startCwd ? { cwd: startCwd } : {}),
+              ...(worktree
+                ? { workspaceIsolation: { mode: 'worktree' as const } }
+                : workspace?.kind === 'project'
+                  ? { workspaceIsolation: workspace.workspaceIsolation }
+                  : {}),
               ...(resolved.modelId ? { modelId: resolved.modelId } : {}),
               ...(resolved.modelOptions
                 ? { modelOptions: { ...resolved.modelOptions } }
@@ -6415,6 +6957,9 @@ export async function delegateTask(
               metadata: {
                 agentId: resolved.agentId,
                 agentSlug: resolved.agentId,
+                ...(worktree
+                  ? { worktree, workspaceIsolation: { mode: 'worktree' } }
+                  : {}),
                 ...(input.title ? { delegationTitle: input.title } : {}),
                 ...(resolved.expectedDefinitionFingerprint
                   ? {
@@ -6436,9 +6981,9 @@ export async function delegateTask(
                 ...(project?.slug ? { projectSlug: project.slug } : {}),
                 // Preserve the resolved creation policy for continuation. The
                 // current Project default cannot certify an earlier launch.
-                ...(resolved.workspace?.kind === 'project'
+                ...(!worktree && workspace?.kind === 'project'
                   ? {
-                      workspaceIsolation: resolved.workspace.workspaceIsolation,
+                      workspaceIsolation: workspace.workspaceIsolation,
                     }
                   : {}),
                 // archive#1463: record the resolved project join on every Agent.
@@ -6483,6 +7028,18 @@ export async function delegateTask(
               environmentId: target.environmentId,
             },
             resourceAdmissionIntent: 'delegated_background',
+            ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
+            ...(executionWorkspace ? { executionWorkspace } : {}),
+            ...(delegationLaunch ? { delegationLaunch } : {}),
+            ...(group || releaseWorktreeStart
+              ? {
+                  beforeProviderStart: (threadId: string) => {
+                    if (group)
+                      assertGroupDispatch(threadId, input.clientTurnId);
+                    releaseWorktreeStart?.();
+                  },
+                }
+              : {}),
             // #3323: stamped beside `delegation` after the reserved-key strip.
             ...(input.delegation && input.delegationProvenance
               ? {
@@ -6516,6 +7073,8 @@ export async function delegateTask(
               : {}),
           },
         );
+        if (started.status === 'accepted' || started.status === 'indeterminate')
+          discardUnstartedWorktree = undefined;
         await recordCreateRequestStartResult(sessionId, started.status);
         if (started.status === 'indeterminate') {
           if (input.stagedFiles)
@@ -6526,9 +7085,15 @@ export async function delegateTask(
         }
         retainFiles = false;
         if (started.status !== 'accepted') {
+          input.onLocalStartRefused?.(
+            sessionId,
+            started.code ?? 'engine_start_refused',
+          );
           if (input.stagedFiles)
             throw new DelegationFileRefusal('delegation_files_start_refused');
-          const startupGuidance = engineStartupFailureGuidance(started.code);
+          const startupGuidance =
+            engineStartupFailureGuidance(started.code) ??
+            delegatedRuntimeFailureGuidance(started.code);
           if (startupGuidance && started.code)
             throw new Error(startupGuidance, {
               cause: new LocalStationRefusal(started.code, startupGuidance),
@@ -6536,6 +7101,24 @@ export async function delegateTask(
           const error = new Error(started.message) as Error & { code?: string };
           error.code = started.code;
           throw error;
+        }
+        if (parallelWriterDecision) {
+          orchestrationService.recordParallelWriterDecision(
+            sessionId,
+            parallelWriterDecision,
+          );
+          const existingWriterDecision = {
+            ...parallelWriterDecision,
+            reason:
+              parallelWriterDecision.policy === 'isolate'
+                ? 'This folder was busy, so the new Session started in its own worktree.'
+                : parallelWriterDecision.reason,
+          };
+          for (const id of activeWriters)
+            orchestrationService.recordParallelWriterDecision(
+              id,
+              existingWriterDecision,
+            );
         }
         // #485: the reserved session start is durably accepted (the existing
         // SessionStartBoundary / session.started evidence path owns that
@@ -6571,8 +7154,20 @@ export async function delegateTask(
       // a second dispatch for the same claim.
       retainFiles = true;
       await markCreateRequestStarting(sessionId);
-      const attemptTurnDispatch =
-        await orchestrationService.dispatchWithReceipt(
+      const initialClientTurnId =
+        attemptClaim?.initialClientTurnId ??
+        (input.stagedFiles ? fileBinding.clientTurnId : undefined) ??
+        input.taskRoomInvocationAdmission?.clientTurnId ??
+        input.clientTurnId ??
+        randomUUID();
+      const revokeAppearance = input.delegatedAppearance
+        ? orchestrationService.grantDelegatedAppearance(sessionId, {
+            ...input.delegatedAppearance,
+            clientTurnId: initialClientTurnId,
+          })
+        : undefined;
+      const attemptTurnDispatch = await orchestrationService
+        .dispatchWithReceipt(
           {
             type: 'sendTurn',
             input: {
@@ -6589,16 +7184,8 @@ export async function delegateTask(
               ...(resolved.modelOptions
                 ? { modelOptions: { ...resolved.modelOptions } }
                 : {}),
-              clientTurnId:
-                input.taskRoomInvocationAdmission?.clientTurnId ??
-                input.clientTurnId ??
-                randomUUID(),
-              ...(input.stagedFiles
-                ? { clientTurnId: fileBinding.clientTurnId }
-                : {}),
-              ...(attemptClaim
-                ? { clientTurnId: attemptClaim.initialClientTurnId }
-                : {}),
+              clientTurnId: initialClientTurnId,
+              ...(group ? { signal: group.signal } : {}),
             },
           },
           dispatchContextForAuthority(
@@ -6614,6 +7201,7 @@ export async function delegateTask(
             resourceAdmissionIntent: 'delegated_background',
             // #4512: the delegated Session's first turn, sent by Station.
             dispatchOrigin: 'delegation',
+            ...(group ? { beforeProviderSend: assertGroupDispatch } : {}),
             ...(input.taskRoomInvocationAdmission
               ? {
                   receiverExecutionAdmission: input.taskRoomInvocationAdmission,
@@ -6635,7 +7223,17 @@ export async function delegateTask(
                 }
               : {}),
           },
-        );
+        )
+        .catch((error: unknown) => {
+          revokeAppearance?.();
+          throw error;
+        });
+      if (
+        revokeAppearance &&
+        attemptTurnDispatch.receipt.status !== 'accepted' &&
+        !attemptTurnDispatch.receiptStatus
+      )
+        revokeAppearance();
       input.stagedFiles?.accept(fileBinding);
       // The dispatch returning means the turn was durably accepted by the
       // adapter (the dedup-hit path returns the SAME already-accepted turn
@@ -6706,10 +7304,12 @@ export async function delegateTask(
         target: { kind: 'agent', id: resolved.agentId },
         resolution: {
           ...resolved.receipt,
+          ...(workspace ? { workspace } : {}),
           ...(preparationReceipt ? { preparation: preparationReceipt } : {}),
           ...(confinement ? { confinement } : {}),
         },
         provider: resolved.provider,
+        ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
         ...(capabilityDelivery ? { capabilityDelivery } : {}),
       };
     };
@@ -6717,7 +7317,31 @@ export async function delegateTask(
       input,
       readAuthority,
       attemptClaim?.taskId,
-      create,
+      async (id, canAdoptUnstartedWorktree) => {
+        try {
+          const start = () => create(id, canAdoptUnstartedWorktree);
+          return sharedProject &&
+            startsAsWriter &&
+            orchestrationService.serializeDelegatedWorkspaceStart
+            ? await orchestrationService.serializeDelegatedWorkspaceStart(
+                sharedProject.cwd,
+                start,
+              )
+            : await start();
+        } catch (error) {
+          try {
+            await discardUnstartedWorktree?.();
+          } catch (cause) {
+            throw new AggregateError(
+              [error, cause],
+              'Could not remove the unstarted worktree.',
+            );
+          }
+          throw error;
+        } finally {
+          releaseWorktreeStart?.();
+        }
+      },
       async (id) => orchestrationService.hasSessionStartRecord(id),
     );
   } catch (attemptError) {
@@ -7013,6 +7637,10 @@ export async function executeExecutionTargetMessage(
     },
     getConnection: async (access: EnvironmentAccess, id) =>
       readConnection(access as DelegationTarget, id),
+    readCredentialSelection: async (access: EnvironmentAccess, id) =>
+      access.kind === 'current'
+        ? await orchestrationService.readCredentialSelection?.(id)
+        : undefined,
     getProject: async (access: EnvironmentAccess, slug: string) => {
       if (capturedProject) {
         if (capturedProject.slug !== slug)
@@ -7032,6 +7660,23 @@ export async function executeExecutionTargetMessage(
         : undefined,
     getProviderAdapter: (provider) =>
       orchestrationService.getProviderAdapter(provider),
+    acpApprovalControl: (connectionId) =>
+      // A service without ACP connections (or a narrowed test double) answers none.
+      orchestrationService.acpApprovalControlOf?.(connectionId),
+    ...(input.userId && !input.automaticBackground && !input.ephemeral
+      ? {
+          registerWorktreeStartCancel: (
+            threadId: string,
+            clientTurnId: string | undefined,
+          ) =>
+            orchestrationService.registerWorktreeStartCancel?.(
+              threadId,
+              input.userId!,
+              readAuthority.tenantExecutionContext,
+              clientTurnId,
+            ),
+        }
+      : {}),
     ...(admission
       ? {
           admitWorktreeProvisioning: (
@@ -7258,6 +7903,7 @@ export async function executeExecutionTargetMessage(
         provider: EngineId;
         connectionId?: string;
         modelOverride?: string;
+        expectedInboxSessionId?: string;
       },
     ) => {
       // The runtime service always owns this seam. Keep explicitly scoped
@@ -7310,6 +7956,7 @@ export async function executeExecutionTargetMessage(
           ...(handoff.modelId ? { modelId: handoff.modelId } : {}),
           idempotencyKey: handoff.idempotencyKey,
           messageDigest: handoff.messageDigest,
+          stagedHandoff: handoff.stagedHandoff,
         },
       );
       return {
@@ -7518,6 +8165,10 @@ export async function executeExecutionTargetMessage(
           !startInput.metadata?.delegation
             ? { personChatStart: true as const }
             : {}),
+          pendingStartClientTurnId: startContext?.pendingStartClientTurnId,
+          ...(startInput.expectedCredential
+            ? { expectedCredential: startInput.expectedCredential }
+            : {}),
           resourceAdmissionIntent:
             startContext?.resourceAdmissionIntent ??
             (ephemeral
@@ -7630,6 +8281,9 @@ export async function executeExecutionTargetMessage(
               ...(context?.dispatchOrigin
                 ? { dispatchOrigin: context.dispatchOrigin }
                 : {}),
+              ...(context?.resourceAdmissionIntent
+                ? { resourceAdmissionIntent: context.resourceAdmissionIntent }
+                : {}),
               ...(input.skillExperience
                 ? { skillExperience: input.skillExperience }
                 : {}),
@@ -7665,6 +8319,9 @@ export async function executeExecutionTargetMessage(
                 : {}),
               ...(context?.dispatchOrigin
                 ? { dispatchOrigin: context.dispatchOrigin }
+                : {}),
+              ...(context?.resourceAdmissionIntent
+                ? { resourceAdmissionIntent: context.resourceAdmissionIntent }
                 : {}),
               ...(input.skillExperience
                 ? { skillExperience: input.skillExperience }
@@ -7722,7 +8379,10 @@ export async function executeExecutionTargetMessage(
  * foreground chat has no equivalent field or route.
  */
 export async function handoffExecutionTargetMessage(
-  input: AuthorityBearingForegroundMessageInput & { idempotencyKey: string },
+  input: AuthorityBearingForegroundMessageInput & {
+    idempotencyKey: string;
+    stagedHandoff?: StagedConversationHandoff;
+  },
   orchestrationService?: OrchestrationService,
 ): Promise<ForegroundMessageHandle> {
   if (input.target.environment.kind !== 'current') {
@@ -7733,7 +8393,10 @@ export async function handoffExecutionTargetMessage(
   return executeExecutionTargetMessage(
     {
       ...input,
-      handoffIntent: createConversationHandoffIntent(input.idempotencyKey),
+      handoffIntent: createConversationHandoffIntent(
+        input.idempotencyKey,
+        input.stagedHandoff,
+      ),
     },
     orchestrationService,
   );
@@ -7819,39 +8482,45 @@ export function resumedWorkspaceBinding(
  * which rebuilds the target from the binding, so a body that names anything
  * else must take the live path, which checks it while the sender waits.
  * Conservative: a reserved handoff, an unreadable or unbound conversation,
- * or any shape it does not recognise answers `false`.
+ * or any shape it does not recognise returns no match.
  */
-export async function followUpTargetMatchesBinding(
+export async function matchFollowUpTargetBinding(
   orchestrationService: OrchestrationService,
   conversationId: string,
   target: ExecutionTarget,
   readAuthority: SessionReadAuthority,
-): Promise<boolean> {
-  if (target.expectedEngine) return false;
+): Promise<{ expectedInboxSessionId?: string } | undefined> {
+  if (target.expectedEngine) return undefined;
   const rootDetail = await orchestrationService.readSession(
     conversationId,
     readAuthority,
     SESSION_BINDING_EVENTS,
   );
-  if (!rootDetail) return false;
+  if (!rootDetail) return undefined;
   const currentSessionId =
     orchestrationService.currentConversationSessionId(conversationId);
   if (orchestrationService.reservedConversationHandoff(currentSessionId))
-    return false;
-  const currentDetail = await orchestrationService.readSession(
-    currentSessionId,
-    readAuthority,
-    SESSION_BINDING_EVENTS,
-  );
-  if (!currentDetail) return false;
+    return undefined;
+  const currentDetail =
+    (await orchestrationService.readSession(
+      currentSessionId,
+      readAuthority,
+      SESSION_BINDING_EVENTS,
+    )) ??
+    (await orchestrationService.readPreparingContinuationPredecessor?.(
+      conversationId,
+      currentSessionId,
+      readAuthority,
+    ));
+  if (!currentDetail) return undefined;
   const metadata = sessionBinding(rootDetail);
   const currentMetadata = sessionBinding(currentDetail);
   const bound = delegationTargetBinding(currentMetadata);
-  if (!bound || !metadata) return false;
+  if (!bound || !metadata) return undefined;
   const agent = target.agent;
   // A stale-definition precondition is checked only by the live path.
   if (typeof agent !== 'string' && agent.expectedDefinitionFingerprint)
-    return false;
+    return undefined;
   const requestedAgent = typeof agent === 'string' ? agent : agent.agent;
   const requestedExecution =
     typeof agent === 'string' ? undefined : agent.executionAgent;
@@ -7860,23 +8529,38 @@ export async function followUpTargetMatchesBinding(
       ? currentMetadata.executionAgentId
       : undefined;
   if (requestedAgent !== bound.id || requestedExecution !== boundExecution)
-    return false;
+    return undefined;
   const workspace = resumedWorkspaceBinding(
     metadata,
     record(rootDetail.session).cwd,
   ).workspace;
   const requested = target.workspace;
-  if (!requested) return workspace === undefined;
-  if (requested.kind === 'project')
-    return (
+  const matched =
+    currentDetail.session.threadId === currentSessionId
+      ? {}
+      : { expectedInboxSessionId: currentSessionId };
+  if (!requested) {
+    if (!workspace) return matched;
+    if (
+      workspace.kind === 'directory' &&
+      rootDetail.session.cwdManagedWorkspace === true &&
+      currentDetail.session.cwd === workspace.cwd
+    )
+      return { expectedInboxSessionId: currentSessionId };
+    return undefined;
+  }
+  if (
+    (requested.kind === 'project' &&
       workspace?.kind === 'project' &&
       workspace.projectSlug === requested.projectSlug &&
       requested.cwd === undefined &&
-      requested.workspaceIsolation === undefined
-    );
-  if (requested.kind === 'directory')
-    return workspace?.kind === 'directory' && workspace.cwd === requested.cwd;
-  return false;
+      requested.workspaceIsolation === undefined) ||
+    (requested.kind === 'directory' &&
+      workspace?.kind === 'directory' &&
+      workspace.cwd === requested.cwd)
+  )
+    return matched;
+  return undefined;
 }
 
 export async function continueExecutionTargetMessage(
@@ -7957,6 +8641,11 @@ export async function continueExecutionTargetMessage(
   const currentSessionId = orchestrationService.currentConversationSessionId(
     input.conversationId,
   );
+  if (
+    context?.expectedInboxSessionId !== undefined &&
+    currentSessionId !== context.expectedInboxSessionId
+  )
+    throw new Error('The conversation changed while this message was waiting.');
   const currentDetail = await orchestrationService.readSession(
     currentSessionId,
     readAuthority,

@@ -6,15 +6,11 @@
  * is named by a title the reader supplies, otherwise "a Session".
  */
 
-/** The MCP servers whose tools are Station's own. */
-export const STATION_TOOL_SERVERS = [
-  'station-control',
-  'station-knowledge',
-  'station-browser',
-  'station-docs',
-] as const;
-
-export type StationToolServer = (typeof STATION_TOOL_SERVERS)[number];
+export {
+  STATION_TOOL_SERVERS,
+  type StationToolServer,
+  stationToolOf,
+} from './station-tool-identity.js';
 
 /** How far the call has got, which decides the verb's form. */
 export type StationToolPhase = 'done' | 'running' | 'pending';
@@ -106,6 +102,12 @@ const listed = (object: string) => entry(...LISTED, fixed(object));
 
 const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
   // Devices
+  request_device_agent_access: entry(
+    'Requested',
+    'Requesting',
+    'Request',
+    fixed('agent device access'),
+  ),
   device_list: listed('devices'),
   device_open: entry('Opened', 'Opening', 'Open', fixed('a device')),
   device_screenshot: entry(
@@ -299,6 +301,18 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
   send_to_session: entry('Sent to', 'Sending to', 'Send to', (context) =>
     session(context, ['sessionId']),
   ),
+  watch_pull_request_status: entry(
+    'Watched',
+    'Watching',
+    'Watch',
+    fixed('pull request status'),
+  ),
+  cancel_coordination_subscription: entry(
+    'Cancelled',
+    'Cancelling',
+    'Cancel',
+    fixed('a coordination subscription'),
+  ),
   interrupt_session: entry('Stopped', 'Stopping', 'Stop', (context) =>
     session(context, ['sessionId']),
   ),
@@ -355,7 +369,7 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
 
   // Skills
   list_skills: listed('Skills'),
-  list_registry_skills: listed('Skills in the registry'),
+  list_registry_skills: listed('Skills you can add'),
   install_skill: entry(
     'Installed',
     'Installing',
@@ -452,6 +466,10 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     named('Automation rule', 'name', 'an Automation rule'),
   ),
   list_automation_proposals: listed('Automation proposals'),
+  list_automation_sources: listed('Automation sources'),
+  list_automation_rules: listed('Automation rules'),
+  list_automation_deliveries: listed('Automation deliveries'),
+  list_automation_episodes: listed('Automation episodes'),
   update_job: entry(
     'Updated',
     'Updating',
@@ -558,6 +576,12 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Check',
     fixed('the workload budget'),
   ),
+  storage_report: entry(
+    'Read',
+    'Reading',
+    'Read',
+    fixed('the database storage report'),
+  ),
   get_troubleshoot_playbook: read(fixed('the troubleshooting guide')),
   draft_troubleshoot_report: entry(
     'Drafted',
@@ -661,7 +685,7 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
   ),
   task_record: entry('Recorded', 'Recording', 'Record', ({ args }) => {
     const kind = text(args, 'kind');
-    return kind ? `a ${kind.replaceAll('_', ' ')} on the Task` : 'a Task note';
+    return kind ? `a ${kind.replace(/_/g, ' ')} on the Task` : 'a Task note';
   }),
   task_thread_list: listed('review threads'),
   task_thread_reply: entry(
@@ -706,7 +730,7 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Remove',
     named('Integration', 'id', 'an Integration'),
   ),
-  list_registry_integrations: listed('Integrations in the registry'),
+  list_registry_integrations: listed('Tool servers you can add'),
   install_registry_integration: entry(
     'Installed',
     'Installing',
@@ -793,38 +817,6 @@ export function stationToolPhraseNames(): string[] {
   return Object.keys(STATION_TOOL_PHRASES);
 }
 
-const QUALIFIED_NAME = new RegExp(
-  `^(?:mcp__(${STATION_TOOL_SERVERS.join('|')})__|(${STATION_TOOL_SERVERS.join('|')})[_/.]|Tool: (${STATION_TOOL_SERVERS.join('|')})/)([A-Za-z0-9_-]+)$`,
-);
-
-/**
- * The Station tool a call is, by its name as any engine spells it
- * (`mcp__station-control__x`, `station-control/x`, …) or by a bare name plus
- * the engine's `server` field. A bare name alone is never claimed.
- */
-export function stationToolOf(
-  toolName: string | undefined,
-  server?: string,
-): { server: StationToolServer; tool: string } | undefined {
-  if (typeof toolName !== 'string') return undefined;
-  const name = toolName.trim();
-  const qualified = QUALIFIED_NAME.exec(name);
-  if (qualified) {
-    const found = (qualified[1] ?? qualified[2] ?? qualified[3]) as
-      | StationToolServer
-      | undefined;
-    const tool = qualified[4];
-    return found && tool ? { server: found, tool } : undefined;
-  }
-  if (
-    typeof server === 'string' &&
-    (STATION_TOOL_SERVERS as readonly string[]).includes(server) &&
-    /^[A-Za-z0-9_-]+$/u.test(name)
-  )
-    return { server: server as StationToolServer, tool: name };
-  return undefined;
-}
-
 function argumentsOf(args: unknown): Args {
   if (typeof args === 'string') {
     try {
@@ -844,7 +836,7 @@ export function stationToolPhrase(
   phase: StationToolPhase,
   input: StationToolPhraseInput = {},
 ): string | undefined {
-  const phrase = Object.hasOwn(STATION_TOOL_PHRASES, tool)
+  const phrase = Object.getOwnPropertyDescriptor(STATION_TOOL_PHRASES, tool)
     ? STATION_TOOL_PHRASES[tool]
     : undefined;
   if (!phrase) return undefined;

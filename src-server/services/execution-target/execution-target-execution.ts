@@ -13,17 +13,18 @@ import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-atta
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConversationContextBoundaryProjection } from '@kontourai/station-contracts/conversation-context-boundary';
 import type {
-  ContinuationWorkspaceRefusalCode,
   ExecutionResolutionReceipt,
   ExecutionTarget,
   ResolvedExecutionEngine,
   ResolvedWorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  type ConversationHandoffEffectStatus,
   type ConversationInboxEntry,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type ForegroundMessageIndeterminate,
   type SetApprovalModeResult,
+  type StagedConversationHandoff,
 } from '@kontourai/station-contracts/orchestration';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type {
@@ -47,6 +48,7 @@ import {
   ClientTurnInputConflictError,
   PersonAuthoredTurnRequiredError,
 } from '../../providers/adapter-shape.js';
+import { assertProviderChatAttachments } from '../../providers/sessions/chat-attachments.js';
 import {
   type FullAccessGrant,
   FullAccessNotGrantedError,
@@ -58,12 +60,17 @@ import { canonicalPath } from '../../utils/path-containment.js';
 import type { InitialConversationForkContext } from '../orchestration/conversation-fork-context.js';
 import type { ConversationContextSeedPin } from '../orchestration/conversation-handoff-module.js';
 import { markCreateRequestStarting } from '../orchestration/create-request-claims.js';
-import { assertInheritedDelegationToolPolicy } from '../orchestration/delegation-tool-policy.js';
+import {
+  assertInheritedDelegationToolBinding,
+  assertInheritedDelegationToolPolicy,
+  captureInheritedDelegationToolContext,
+} from '../orchestration/delegation-tool-policy.js';
 import type { DispatchCwdAdmission } from '../orchestration/dispatch-cwd-admission.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
 import { ConversationTurnQueuedError } from '../orchestration/thread-inbox.js';
 import {
   foregroundTurnSubmissionDigest,
+  type StagedTurnSubmission,
   snapshotTurnSubmissionFields,
   snapshotTurnSubmissionValue,
 } from '../orchestration/turn-submission-digest.js';
@@ -71,13 +78,20 @@ import { assertProjectWorktreeDirectory } from '../projects/project-service.js';
 import {
   WorktreeProvisioningService,
   type WorktreeProvisionRequest,
+  WorktreeUnavailableError,
 } from '../projects/worktree-provisioning-service.js';
+import {
+  ContinuationWorkspaceError,
+  legacyWorktreeContinuationRefusal,
+} from './continuation-workspace-error.js';
 import {
   agentExecutionBindingMetadata,
   type EnvironmentAccess,
   type ExecutionTargetResolverDependencies,
   resolveExecutionTarget,
 } from './execution-target-resolver.js';
+
+export { ContinuationWorkspaceError };
 
 const logger = createLogger({ name: 'execution-target-execution' });
 
@@ -93,11 +107,15 @@ function engineConnectionOf(
   return engine.kind === 'connection' ? engine.connectionId : undefined;
 }
 
-async function provisionProjectWorktree(
+export async function provisionProjectWorktree(
   workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
   threadId: string,
   providerKind: EngineId,
-  deps: ExecutionTargetExecutionDependencies,
+  deps: Pick<
+    ExecutionTargetExecutionDependencies,
+    'provisionWorktree' | 'admitWorktreeProvisioning'
+  >,
+  signal?: AbortSignal,
 ): Promise<WorktreeSessionMetadata | null> {
   await assertProjectWorktreeDirectory(workspace.projectSlug, workspace.cwd);
   const provision = () =>
@@ -106,6 +124,7 @@ async function provisionProjectWorktree(
       threadId,
       providerKind,
       isolation: workspace.workspaceIsolation,
+      signal,
     });
   return await (deps.admitWorktreeProvisioning
     ? deps.admitWorktreeProvisioning(threadId, provision)
@@ -119,6 +138,7 @@ async function provisionProjectWorktree(
 export interface ForegroundMessageContext {
   submissionDigest?: string;
   inboxPlacement?: true;
+  expectedInboxSessionId?: string;
   /** #4512: forwarded to `sendTurn` and stamped on `turn.started`. */
   dispatchOrigin?: TurnDispatchOrigin;
 }
@@ -138,6 +158,7 @@ export interface ForegroundMessageInput {
   personAuthored?: true;
   conversationId?: string;
   attachments?: ChatAttachmentInput[];
+  stagedSubmission?: StagedTurnSubmission;
   /** Authorized staged bytes; inspection validates an earlier proof holder without binding. */
   resolveAttachments?: (
     binding: {
@@ -231,6 +252,15 @@ export interface ForegroundMessageInput {
    */
   personChatStart?: true;
   /**
+   * The title a server-side starter gives the conversation it creates (a
+   * scheduled automation's dedicated chat is titled with its display name).
+   * Stamped on the start's existing start-title metadata (`delegationTitle`),
+   * which the title projections already read. Server-internal like
+   * `personChatStart`: no route reads it from a request body, and it does not
+   * make the session a delegated one.
+   */
+  startTitle?: string;
+  /**
    * The person's personal per-engine approval default, sent by their
    * composer on a chat's first send as a HINT, not a pick: the server records
    * it only for a new conversation of a person's own chat, and only when no
@@ -276,13 +306,18 @@ function createConversationHandoffLaunchCapability(
 const conversationHandoffIntentBrand = Symbol('conversationHandoffIntent');
 type ConversationHandoffIntent = Readonly<{
   idempotencyKey: string;
+  stagedHandoff?: StagedConversationHandoff;
   [conversationHandoffIntentBrand]: true;
 }>;
 export function createConversationHandoffIntent(
   idempotencyKey: string,
+  stagedHandoff?: StagedConversationHandoff,
 ): ConversationHandoffIntent {
   return Object.freeze({
     idempotencyKey,
+    ...(stagedHandoff
+      ? { stagedHandoff: Object.freeze({ ...stagedHandoff }) }
+      : {}),
     [conversationHandoffIntentBrand]: true as const,
   });
 }
@@ -425,16 +460,6 @@ function keepConversationProvider<
   return { ...resolved, provider: stored };
 }
 
-export class ContinuationWorkspaceError extends Error {
-  constructor(
-    readonly code: ContinuationWorkspaceRefusalCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ContinuationWorkspaceError';
-  }
-}
-
 export interface ExecutionTargetExecutionDependencies
   extends ExecutionTargetResolverDependencies {
   /** Private local owner: native prompt history supplies its own authorized lineage. */
@@ -463,6 +488,7 @@ export interface ExecutionTargetExecutionDependencies
     input: ProviderSessionStartInput,
     context?: {
       resourceAdmissionIntent?: 'queued_background';
+      pendingStartClientTurnId?: string;
     },
   ) => Promise<{ commandId: string; sessionId: string } | undefined>;
   sendTurn: (
@@ -474,6 +500,11 @@ export interface ExecutionTargetExecutionDependencies
       submissionDigest?: string | null;
       mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
       dispatchOrigin?: TurnDispatchOrigin;
+      /**
+       * #4568: an automatic send's respawn of a cold Session keeps background
+       * admission even when it carries a person's recorded origin.
+       */
+      resourceAdmissionIntent?: 'queued_background';
       personAuthored?: true;
     },
   ) => Promise<{ turnId: string }>;
@@ -584,6 +615,7 @@ export interface ExecutionTargetExecutionDependencies
       provider: EngineId;
       connectionId?: string;
       modelOverride?: string;
+      expectedInboxSessionId?: string;
     },
   ) => Promise<{
     sessionId: string;
@@ -649,6 +681,7 @@ export interface ExecutionTargetExecutionDependencies
       modelId?: string;
       idempotencyKey: string;
       messageDigest: string;
+      stagedHandoff?: StagedConversationHandoff;
     },
   ) => Promise<{
     marker: {
@@ -677,8 +710,13 @@ export interface ExecutionTargetExecutionDependencies
     },
   ) => Promise<{
     providerTurnId?: string;
+    status?: ConversationHandoffEffectStatus;
     marker?: { sessionId: string };
   } | null>;
+  registerWorktreeStartCancel?: (
+    threadId: string,
+    clientTurnId: string | undefined,
+  ) => { signal: AbortSignal; release: () => void } | undefined;
   /** Private captured caller guard at the existing provisioning effect. */
   admitWorktreeProvisioning?: (
     threadId: string,
@@ -742,6 +780,7 @@ export async function executeForegroundMessage(
     input = snapshotTurnSubmissionFields(input, [
       'target',
       'attachments',
+      'stagedSubmission',
       'expectedInputRequest',
       'skillExperience',
       'mcpPromptOrigin',
@@ -756,7 +795,17 @@ export async function executeForegroundMessage(
   }
 
   assertInheritedDelegationToolPolicy(input.delegation);
-  let resolved = await resolveExecutionTarget(input.target, deps);
+  input = {
+    ...input,
+    delegation: captureInheritedDelegationToolContext(input.delegation),
+  };
+  let resolved = await resolveExecutionTarget(
+    input.target,
+    deps,
+    input.handoffIntent?.stagedHandoff
+      ? { stagedAgentChange: true }
+      : undefined,
+  );
   if (input.mcpPromptOrigin && resolved.access.kind !== 'current')
     throw new Error(
       'MCP prompt origin cannot be safely carried to another Station.',
@@ -780,7 +829,13 @@ export async function executeForegroundMessage(
     resolved.access,
     conversationId,
   );
-  resolved = keepConversationProvider(resolved, binding);
+  if (
+    context?.expectedInboxSessionId &&
+    (!binding || !deps.resolveConversationSession)
+  )
+    throw new Error('The conversation changed while this message was waiting.');
+  if (!input.handoffIntent?.stagedHandoff)
+    resolved = keepConversationProvider(resolved, binding);
   const initialContext = binding
     ? undefined
     : await deps.readInitialConversationContext(resolved.access, {
@@ -796,6 +851,9 @@ export async function executeForegroundMessage(
   const handoffPayloadDigest = requestedHandoff
     ? canonicalHandoffEffectDigest({
         message,
+        ...(input.handoffIntent!.stagedHandoff
+          ? { stagedHandoff: input.handoffIntent!.stagedHandoff }
+          : {}),
         attachments: input.attachments ?? [],
         ambientContext: input.ambientContext ?? '',
         provider: resolved.provider,
@@ -875,11 +933,14 @@ export async function executeForegroundMessage(
       threadId: sessionId,
       clientTurnId: effectiveClientTurnId ?? '',
     };
-    attachments = input.resolveAttachments
-      ? inspectOnly
-        ? input.resolveAttachments(binding, { inspectOnly: true })
-        : input.resolveAttachments(binding)
-      : input.attachments;
+    attachments =
+      inspectOnly && input.stagedSubmission
+        ? undefined
+        : input.resolveAttachments
+          ? inspectOnly
+            ? input.resolveAttachments(binding, { inspectOnly: true })
+            : input.resolveAttachments(binding)
+          : input.attachments;
     if (effectiveClientTurnId && attachments)
       attachments = snapshotTurnSubmissionValue(attachments);
     submissionDigest =
@@ -904,6 +965,11 @@ export async function executeForegroundMessage(
       inputDigest: submissionDigest,
     });
   }
+  if (input.handoffIntent?.stagedHandoff && !priorHandoff?.marker) {
+    const adapter = deps.getProviderAdapter(resolved.provider);
+    if (!adapter) throw new Error('The selected engine is unavailable.');
+    assertProviderChatAttachments(adapter.metadata, input.attachments ?? []);
+  }
   const preparedHandoff = requestedHandoff
     ? await deps.prepareConversationHandoff?.(resolved.access, {
         conversationId,
@@ -918,6 +984,9 @@ export async function executeForegroundMessage(
         ...(resolved.modelId ? { modelId: resolved.modelId } : {}),
         idempotencyKey: input.handoffIntent!.idempotencyKey,
         messageDigest: handoffPayloadDigest!,
+        ...(input.handoffIntent!.stagedHandoff
+          ? { stagedHandoff: input.handoffIntent!.stagedHandoff }
+          : {}),
       })
     : undefined;
   if (requestedHandoff && !preparedHandoff) {
@@ -989,6 +1058,14 @@ export async function executeForegroundMessage(
         inputDigest: submissionDigest,
       },
     );
+    if (
+      input.handoffIntent?.stagedHandoff &&
+      existingEffect?.status === 'indeterminate'
+    ) {
+      throw new ForegroundMessageTurnIdentityUnavailableError(
+        'The earlier Agent change may have started. Check its status before sending again.',
+      );
+    }
     if (existingEffect?.providerTurnId) {
       return {
         conversationId,
@@ -1043,9 +1120,12 @@ export async function executeForegroundMessage(
           input.userId,
         );
     if (queued) {
-      captureSubmission(queued.entry.sessionId ?? conversationId);
+      captureSubmission(
+        queued.entry.sessionId ?? conversationId,
+        Boolean(input.stagedSubmission),
+      );
       if (
-        queued.inputDigest !== undefined &&
+        (input.stagedSubmission || queued.inputDigest !== undefined) &&
         queued.inputDigest !== submissionDigest
       )
         throw new ClientTurnInputConflictError();
@@ -1065,6 +1145,11 @@ export async function executeForegroundMessage(
       'sessionId' in inspection &&
       typeof inspection.sessionId === 'string'
     ) {
+      if (input.stagedSubmission && inspection.outcome !== 'started')
+        input.resolveAttachments(
+          { threadId: inspection.sessionId, clientTurnId },
+          { inspectOnly: true },
+        );
       captureSubmission(inspection.sessionId, true);
       decision = conversationKeyDecision(
         deps.inspectConversationTurnKey?.(
@@ -1098,11 +1183,11 @@ export async function executeForegroundMessage(
             : decision;
     }
     if (decision.kind === 'started') {
-      // Staged attachments are bound to the turn that took them, as for a
-      // send that went through, so the route accepts (rather than strands)
-      // the references this retry carries.
-      if (submissionDigest === undefined) captureSubmission(decision.sessionId);
-      else if (inspectedAttachments)
+      // A witnessed replay compares the original ordered references in the
+      // durable claim. The route must not hydrate or accept files again.
+      if (submissionDigest === undefined)
+        captureSubmission(decision.sessionId, Boolean(input.stagedSubmission));
+      else if (inspectedAttachments && !input.stagedSubmission)
         input.resolveAttachments?.({
           threadId: decision.sessionId,
           clientTurnId,
@@ -1178,6 +1263,7 @@ export async function executeForegroundMessage(
           conversationId,
           {
             provider: resolved.provider,
+            expectedInboxSessionId: context?.expectedInboxSessionId,
             ...(resolved.engine.kind === 'connection'
               ? { connectionId: resolved.engine.connectionId }
               : {}),
@@ -1194,6 +1280,14 @@ export async function executeForegroundMessage(
           }
         : undefined;
   const sessionId = continuation?.sessionId ?? conversationId;
+  if (binding && !continuation?.startRequired) {
+    const retained = deps.readSessionStartMetadata?.(
+      resolved.access,
+      sessionId,
+    )?.delegation;
+    assertInheritedDelegationToolPolicy(retained);
+    assertInheritedDelegationToolBinding(input.delegation, retained);
+  }
   const transcriptSeed =
     readProviderDurabilityProfile(
       deps.getProviderAdapter(resolved.provider)?.metadata,
@@ -1362,29 +1456,38 @@ export async function executeForegroundMessage(
     // A child Session inherits the already-owned worktree. Provisioning a
     // second worktree for the same Conversation would both change its
     // workspace identity and create competing cleanup owners.
-    const worktree =
+    const workspace = resolved.workspace;
+    const needsWorktree =
       !binding &&
-      resolved.workspace?.kind === 'project' &&
-      resolved.workspace.workspaceIsolation.mode === 'worktree'
-        ? await provisionProjectWorktree(
-            resolved.workspace,
+      workspace?.kind === 'project' &&
+      workspace.workspaceIsolation.mode === 'worktree';
+    const cancel = needsWorktree
+      ? deps.registerWorktreeStartCancel?.(sessionId, effectiveClientTurnId)
+      : undefined;
+    let worktree: WorktreeSessionMetadata | null = null;
+    try {
+      if (needsWorktree) {
+        try {
+          worktree = await provisionProjectWorktree(
+            workspace,
             sessionId,
             resolved.provider,
             deps,
-          )
-        : null;
-    if (
-      !binding &&
-      resolved.workspace?.kind === 'project' &&
-      resolved.workspace.workspaceIsolation.mode === 'worktree' &&
-      !worktree
-    ) {
-      throw new Error('Worktree provisioning did not return a workspace path');
-    }
-    try {
+            cancel?.signal,
+          );
+        } catch (cause) {
+          if (cancel?.signal.aborted && cause === cancel.signal.reason)
+            throw cause;
+          throw new WorktreeUnavailableError(cause);
+        }
+        cancel?.signal.throwIfAborted();
+        if (!worktree?.path || sameRealPath(worktree.path, workspace.cwd))
+          throw new WorktreeUnavailableError();
+      }
       const sessionStartInput: ProviderSessionStartInput = {
         threadId: sessionId,
         provider: resolved.provider,
+        ...(cancel ? { signal: cancel.signal } : {}),
         ...(worktree
           ? { cwd: worktree.path }
           : binding?.worktree?.path
@@ -1398,6 +1501,11 @@ export async function executeForegroundMessage(
           ? { workspaceIsolation: conversationWorkspaceIsolation }
           : {}),
         ...(startModelId ? { modelId: startModelId } : {}),
+        // Judged again where the adapter selects its credential: the resolver's
+        // own check and that read are two reads.
+        ...(resolved.expectedCredential
+          ? { expectedCredential: resolved.expectedCredential }
+          : {}),
         ...(continuation?.resumeCursor !== undefined
           ? {
               resumeCursor: continuation.resumeCursor,
@@ -1501,9 +1609,13 @@ export async function executeForegroundMessage(
           ...(input.webhookTokenId
             ? { webhookTokenId: input.webhookTokenId }
             : {}),
+          ...(input.startTitle ? { delegationTitle: input.startTitle } : {}),
         },
       };
       const startContext = {
+        ...(effectiveClientTurnId
+          ? { pendingStartClientTurnId: effectiveClientTurnId }
+          : {}),
         ...(input.automaticBackground
           ? { resourceAdmissionIntent: 'queued_background' as const }
           : {}),
@@ -1621,6 +1733,8 @@ export async function executeForegroundMessage(
         }
       }
       throw error;
+    } finally {
+      cancel?.release();
     }
     if (continuation?.retirePredecessorSessionId) {
       // Detached: a stop waits on the predecessor's engine teardown (and any
@@ -1637,7 +1751,11 @@ export async function executeForegroundMessage(
         });
     }
   }
-  if (submissionDigest === undefined) captureSubmission(sessionId);
+  if (
+    submissionDigest === undefined ||
+    (inspectedAttachments && input.stagedSubmission)
+  )
+    captureSubmission(sessionId);
   else if (inspectedAttachments && effectiveClientTurnId)
     input.resolveAttachments?.({
       threadId: sessionId,
@@ -1687,10 +1805,14 @@ export async function executeForegroundMessage(
       input.personAuthored ||
       submissionDigest ||
       context?.inboxPlacement ||
-      context?.dispatchOrigin
+      context?.dispatchOrigin ||
+      input.automaticBackground
       ? {
           ...(context?.dispatchOrigin
             ? { dispatchOrigin: context.dispatchOrigin }
+            : {}),
+          ...(input.automaticBackground
+            ? { resourceAdmissionIntent: 'queued_background' as const }
             : {}),
           ...(context?.inboxPlacement && submissionDigest === undefined
             ? { submissionDigest: null }
@@ -1773,6 +1895,8 @@ function validateContinuationWorkspace(
   const originalIsolation = binding.worktree
     ? 'worktree'
     : binding.workspaceIsolation?.mode;
+  if (originalIsolation === 'worktree' && !binding.worktree)
+    throw legacyWorktreeContinuationRefusal();
   // UX audit T3: a conversation that was never bound to a workspace at all is
   // a DIFFERENT situation from one bound somewhere else, and only this one is
   // recoverable — nothing is in the wrong place, the conversation simply has
@@ -1875,6 +1999,8 @@ function validateContinuationWorkspace(
         'continuation_workspace_corrupt_worktree_binding',
         'This conversation has a corrupt worktree binding.',
       );
+    if (sameRealPath(worktree.path, workspace.cwd))
+      throw new WorktreeUnavailableError();
     return;
   }
   if (originalIsolation && originalIsolation !== requestedIsolation) {

@@ -1,32 +1,44 @@
 import type {
   EngineAccountEngine,
-  EngineAccountProviderMoney,
   EngineAccountUsageHistory,
-  EngineAccountUsageMetadata,
 } from '@kontourai/station-contracts/engine-accounts';
 import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
+import { useDevicePresentation } from '@kontourai/station-sdk';
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import {
   type EngineAccount,
+  type EngineAccountLogin,
   useCreateEngineAccountMutation,
+  useEngineAccountAttemptQuery,
   useEngineAccountLoginMutation,
   useEngineAccountLoginQuery,
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
   useEngineActivityQuery,
+  useProviderAllowanceMutation,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AccountWindows } from '../components/AccountWindows';
 import { Button } from '../components/Button';
+import { DisclosureToggle } from '../components/DisclosureToggle';
+import { providerSignInLink } from '../components/engine-sign-in/sign-in-links';
+import { InlineLink } from '../components/InlineLink';
+import { PageSection } from '../components/PageSection';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
-import { Empty, SkeletonBlock } from '../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { openExternalLink } from '../platform/openExternalLink';
-import { formatDuration } from '../utils/relativeTime';
+import { formatDuration, relativeTimeAgoFromIso } from '../utils/relativeTime';
 import { describeStationFailure } from '../utils/stationFailure';
+import { subscriptionName } from './providers/provider-rows';
 import './EngineAccountOverview.css';
+
+type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
 const ENGINE_ACCOUNT_LABELS: Record<EngineAccountEngine, string> = {
   claude: 'Claude',
@@ -34,13 +46,12 @@ const ENGINE_ACCOUNT_LABELS: Record<EngineAccountEngine, string> = {
   muse: 'Muse Code',
 };
 
-export function EngineAccountOverview({
-  connectionId,
-  engine,
-}: {
-  connectionId: string;
-  engine: EngineAccountEngine;
-}) {
+/**
+ * What this caller may do with the engine's accounts, read once from the
+ * authority observation. The card and the activity section each read it (one
+ * query between them), so neither mounts before the answer is known.
+ */
+function useAccountAccess() {
   const scope = useHostRequestAuthorityScope();
   const authority = useQuery({
     queryKey: ['engine-account-authority', scope?.apiBase, scope?.authorityKey],
@@ -56,321 +67,479 @@ export function EngineAccountOverview({
     gcTime: 0,
     retry: false,
   });
+  const grant = authority.data?.grant;
+  return {
+    scope,
+    authority,
+    canManage:
+      grant?.kind === 'operator' ||
+      grant?.grantedScopes.includes('access:manage') === true,
+    canLogin:
+      grant?.kind === 'operator' ||
+      grant?.grantedScopes.includes('engine:login') === true,
+    canChangeProviderAllowance: grant?.kind === 'operator',
+  };
+}
+
+/**
+ * The account Station's chats use on this engine, as a card: its name, its plan
+ * and how fresh the reading is, every limit it reports, and the one thing to do
+ * when it is signed out. The account follows the one picked under Runs through,
+ * so there is no second Account select here; "All accounts" opens the
+ * subscription's page for the others.
+ */
+export function EngineAccountCard({
+  connectionId,
+  engine,
+  engineOn = true,
+}: {
+  connectionId: string;
+  engine: EngineAccountEngine;
+  /** False when the engine is turned off: Station neither asks it nor signs it in. */
+  engineOn?: boolean;
+}) {
+  const access = useAccountAccess();
+  const { scope, authority } = access;
   if (!scope) return <p>Connect to this Station to view accounts.</p>;
   if (authority.isLoading)
     return <SkeletonBlock count={2} label="Loading account access" />;
   if (authority.isError || !authority.data)
     return (
-      <div role="alert">
-        Account access could not be checked.{' '}
-        <Button onClick={() => void authority.refetch()}>Retry</Button>
-      </div>
+      <ErrorState
+        variant="compact"
+        title="Account access couldn't be checked"
+        action={
+          <Button size="sm" onClick={() => void authority.refetch()}>
+            Retry
+          </Button>
+        }
+      />
     );
-  const grant = authority.data.grant;
-  const canManage =
-    grant.kind === 'operator' || grant.grantedScopes.includes('access:manage');
-  const canLogin =
-    grant.kind === 'operator' || grant.grantedScopes.includes('engine:login');
-  const canReadActivity = canManage;
   return (
-    <AccountPage
+    <AccountCard
       key={`${scope.apiBase}:${scope.authorityKey}:${connectionId}`}
       connectionId={connectionId}
       engine={engine}
       scope={scope}
-      canManage={canManage}
-      canLogin={canLogin}
-      canReadActivity={canReadActivity}
+      canManage={access.canManage}
+      canChangeProviderAllowance={access.canChangeProviderAllowance}
+      canLogin={access.canLogin}
+      engineOn={engineOn}
     />
   );
 }
 
-function AccountPage({
+function AccountCard({
   connectionId,
   engine,
   scope,
   canManage,
+  canChangeProviderAllowance,
   canLogin,
-  canReadActivity,
+  engineOn,
 }: {
   connectionId: string;
   engine: EngineAccountEngine;
-  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  scope: ApiScope;
   canManage: boolean;
+  canChangeProviderAllowance: boolean;
   canLogin: boolean;
-  canReadActivity: boolean;
+  engineOn: boolean;
 }) {
-  const [selected, setSelected] = useState<string | null | undefined>();
+  // Set only by Add account: the new account is shown, so it can be signed in,
+  // until the person goes back to the one in use.
+  const [justAdded, setJustAdded] = useState<string | undefined>();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [notice, setNotice] = useState('');
-  const [activityScope, setActivityScope] = useState<'account' | 'engine'>(
-    'engine',
-  );
-  const [days, setDays] = useState<7 | 30>(7);
   const now = useCoarseNow(undefined, {
     intervalMs: 60_000,
     enabled: canManage,
   });
-  const accounts = useEngineAccountsQuery(
-    connectionId,
-    scope,
-    canManage || canLogin,
-  );
+  // Read for everyone: whether this caller may sign in is the answer of the
+  // read itself (the same check the login routes make), and `canLogin` is only
+  // the answer for a server that does not say.
+  const accounts = useEngineAccountsQuery(connectionId, scope, true);
+  // The default account and a saved profile are admitted by different checks,
+  // so each says its own (`signInAllowed`). An older Station says only the
+  // default account's answer (`allowed`), and a profile falls back to the grant.
+  const signInAllowedFor = (entry: EngineAccount | undefined) =>
+    entry?.signInAllowed ??
+    (entry?.ref === null
+      ? (accounts.data?.allowed?.signIn ?? canLogin)
+      : canLogin);
+  // Named as Home names it: the engine, not the company.
+  const engineName =
+    engine === 'claude' ? 'Claude Code' : ENGINE_ACCOUNT_LABELS[engine];
+  const hostName = useDevicePresentation(scope.apiBase)?.hostName;
+  const active = accounts.data?.activeProfileRef ?? null;
   const ref =
-    selected === undefined ||
-    !accounts.data?.accounts.some((account) => account.ref === selected)
-      ? (accounts.data?.activeProfileRef ?? null)
-      : selected;
-  const account = accounts.data?.accounts.find((a) => a.ref === ref);
+    justAdded !== undefined &&
+    accounts.data?.accounts.some((entry) => entry.ref === justAdded)
+      ? justAdded
+      : active;
+  const account = accounts.data?.accounts.find((entry) => entry.ref === ref);
   const usage = useEngineAccountUsageQuery(
     connectionId,
     ref,
     scope,
-    !!account && canManage,
-  );
-  const activity = useEngineActivityQuery(
-    engine,
-    days,
-    scope,
-    canReadActivity,
-    activityScope === 'account' ? ref : undefined,
+    // An engine that is turned off is never asked for its allowance: the read
+    // reaches the provider, which an off engine must not.
+    !!account && canManage && engineOn,
   );
   const create = useCreateEngineAccountMutation(connectionId, scope);
+  const providerAllowanceMutation = useProviderAllowanceMutation(scope);
+  const allowance = account?.providerAllowance;
+  const allowanceNoticeId = useId();
   const refresh = () => {
     void accounts.refetch();
-    if (canManage) void usage.refetch();
-    if (canReadActivity) void activity.refetch();
+    if (canManage && engineOn) void usage.refetch();
   };
-  if (!canManage && !canLogin)
-    return (
-      <section className="engine-account-overview">
-        <p>Account access is disabled for this device.</p>
-      </section>
-    );
   if (accounts.isLoading)
     return <SkeletonBlock count={3} label="Loading engine accounts" />;
+  if (!canManage && !canLogin && (accounts.isError || !accounts.data))
+    return (
+      <PageSection title="Account" headingAs="h2">
+        <p>Account access is disabled for this device.</p>
+      </PageSection>
+    );
   if (accounts.isError || !accounts.data)
     return (
-      <section className="engine-account-overview" role="alert">
-        <p>Accounts could not be loaded.</p>
-        <Button onClick={() => void accounts.refetch()}>Retry</Button>
-      </section>
-    );
-  return (
-    <section
-      className="engine-account-overview"
-      aria-label={`${ENGINE_ACCOUNT_LABELS[engine]} account and usage`}
-    >
-      <div className="engine-account-overview__toolbar">
-        <label>
-          Account{' '}
-          <select
-            value={ref ?? ''}
-            onChange={(event) => {
-              setSelected(event.target.value || null);
-              setNotice('');
-            }}
-          >
-            {accounts.data.accounts.map((a) => (
-              <option key={a.ref ?? 'default'} value={a.ref ?? ''}>
-                {a.label}
-                {a.ref === accounts.data?.activeProfileRef ? ' · in use' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <ResponsiveSurfaceActions className="engine-account-overview__actions">
-          <Button
-            onClick={refresh}
-            disabled={accounts.isFetching || usage.isFetching}
-          >
-            Refresh
+      <ErrorState
+        variant="compact"
+        title="Accounts couldn't be loaded"
+        action={
+          <Button size="sm" onClick={() => void accounts.refetch()}>
+            Retry
           </Button>
-          {canManage && (
-            <Button onClick={() => setAdding(!adding)}>
+        }
+      />
+    );
+  if (!canManage && !accounts.data.accounts.some(signInAllowedFor))
+    return (
+      <PageSection title="Account" headingAs="h2">
+        <p>Account access is disabled for this device.</p>
+      </PageSection>
+    );
+  const signedIn = account?.authState === 'authenticated';
+  const readAt = usage.data?.fetchedAt;
+  const plan = usage.data?.planLabel;
+  const description = !engineOn
+    ? undefined
+    : readAt
+      ? `${plan ? `${plan} · checked` : 'Checked'} ${relativeTimeAgoFromIso(readAt)}`
+      : undefined;
+  return (
+    <PageSection
+      title={account?.label ?? 'Account'}
+      description={description}
+      headingAs="h2"
+      actions={
+        <>
+          {canManage && engineOn && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setAdding(!adding)}
+            >
               {adding ? 'Cancel' : 'Add account'}
             </Button>
           )}
-        </ResponsiveSurfaceActions>
-      </div>
-      {adding && (
-        <form
-          className="engine-account-overview__add"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!name.trim() || create.isPending) return;
-            create.mutate(
-              { ref: `account-${randomCorrelationId()}`, label: name.trim() },
-              {
-                onSuccess: (profile) => {
-                  setSelected(profile.ref);
-                  setAdding(false);
-                  setName('');
-                  void accounts.refetch();
-                  setNotice('Account added. Sign in to connect it.');
+          <InlineLink
+            to={`/customize/providers/signed-in/${encodeURIComponent(connectionId)}`}
+            className="engine-account-card__all"
+          >
+            All accounts
+          </InlineLink>
+        </>
+      }
+    >
+      <div className="engine-account-overview">
+        {adding && engineOn && (
+          <form
+            className="engine-account-overview__add"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!name.trim() || create.isPending) return;
+              create.mutate(
+                { ref: `account-${randomCorrelationId()}`, label: name.trim() },
+                {
+                  onSuccess: (profile) => {
+                    setJustAdded(profile.ref);
+                    setAdding(false);
+                    setName('');
+                    void accounts.refetch();
+                    setNotice('Account added. Sign in to connect it.');
+                  },
                 },
-              },
-            );
-          }}
-        >
-          <label>
-            Account name
-            <input
-              required
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Personal or Work"
-            />
-          </label>
-          <Button type="submit" pending={create.isPending}>
-            Add
-          </Button>
-          {create.isError && (
-            <p role="alert">The account could not be added. Try again.</p>
-          )}
-        </form>
-      )}
-      {account && (
-        <div className="engine-account-overview__account">
-          <div>
+              );
+            }}
+          >
+            <label>
+              Account name
+              <input
+                required
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Personal or Work"
+              />
+            </label>
+            <Button type="submit" pending={create.isPending}>
+              Add
+            </Button>
+            {create.isError && (
+              <p role="alert">Station couldn't add the account. Try again.</p>
+            )}
+          </form>
+        )}
+        {account && ref !== active && (
+          <p className="engine-account-card__note">
+            Not in use yet. Sign in, then choose it under Runs through.{' '}
+            <Button
+              size="sm"
+              variant="ghost"
+              tone="link"
+              onClick={() => {
+                setJustAdded(undefined);
+                setNotice('');
+              }}
+            >
+              Show the account in use
+            </Button>
+          </p>
+        )}
+        {account && !signedIn && (
+          <div className="engine-account-overview__account">
             <strong>
-              {account.authState === 'authenticated'
-                ? 'Signed in'
-                : account.authState === 'unauthenticated'
-                  ? 'Signed out'
-                  : 'Status unavailable'}
+              {account.authState === 'unauthenticated'
+                ? 'Signed out'
+                : engineOn
+                  ? 'Status unavailable'
+                  : 'Not checked'}
             </strong>
-            {canManage && usage.data?.planLabel && (
-              <span className="engine-account-overview__plan">
-                {usage.data.planLabel}
-              </span>
-            )}
-            {account.ref !== accounts.data.activeProfileRef && (
-              <small>Viewing only. Runs use the account marked in use.</small>
-            )}
+            <Button size="sm" onClick={refresh} disabled={accounts.isFetching}>
+              Refresh
+            </Button>
           </div>
+        )}
+        {account && (
           <AccountLogin
             key={ref ?? 'default'}
             account={account}
             connectionId={connectionId}
             scope={scope}
-            allowed={canLogin && account.ref !== null}
+            allowed={signInAllowedFor(account)}
+            engineOn={engineOn}
+            engineName={engineName}
+            subscription={subscriptionName(engine)}
+            hostName={hostName}
             onCompleted={() => {
               refresh();
               setNotice('Signed in.');
             }}
           />
-        </div>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      <section
-        className="engine-account-overview__limits"
-        aria-label="Account usage limits"
-      >
-        <h3>Allowance</h3>
-        {!canManage ? (
-          <p>Limit access requires credential-management permission.</p>
-        ) : usage.isLoading ? (
-          <SkeletonBlock count={1} label="Loading allowance" />
-        ) : usage.isError ? (
-          <p role="alert">
-            Limits could not be loaded.{' '}
-            <Button onClick={() => void usage.refetch()}>Retry</Button>
-          </p>
-        ) : usage.data?.status === 'ok' ? (
-          <>
-            {usage.data.windows.map((window) => (
-              <div className="engine-account-overview__limit" key={window.id}>
-                <div>
-                  <span>{window.label}</span>
-                  <strong>{remainingPercent(window.usedPercent)}% left</strong>
-                </div>
-                <meter
-                  min={0}
-                  max={100}
-                  value={100 - window.usedPercent}
-                  aria-label={`${window.label}: ${remainingPercent(window.usedPercent)}% remaining`}
-                />
-                {window.resetsAt && (
-                  <small>
-                    {resetCountdown(window.resetsAt, now)} · Resets{' '}
-                    {new Date(window.resetsAt).toLocaleString(undefined, {
-                      weekday: 'short',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
-                  </small>
-                )}
-                {(window.model || window.meteredFeature) && (
-                  <small>
-                    {[window.model, window.meteredFeature]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                )}
-                {(window.allowed !== undefined ||
-                  window.limitReached !== undefined) && (
-                  <small>
-                    {window.limitReached
-                      ? 'Limit reached'
-                      : window.allowed === false
-                        ? 'Unavailable'
-                        : window.allowed === true
-                          ? 'Available'
-                          : 'Availability not reported'}
-                  </small>
-                )}
-              </div>
-            ))}
-            {usage.data.exhausted && (
-              <p role="status">
-                Allowance reached. Wait for a reset or use another account.
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {signedIn && engineOn && (
+          <AccountLimits canManage={canManage} usage={usage} now={now} />
+        )}
+        {allowance && (
+          <div className="engine-account-card__allowance">
+            <label>
+              <input
+                type="checkbox"
+                role="switch"
+                aria-checked={allowance.enabled}
+                checked={allowance.enabled}
+                disabled={
+                  !canChangeProviderAllowance ||
+                  providerAllowanceMutation.isPending
+                }
+                aria-describedby={allowanceNoticeId}
+                onChange={(event) => {
+                  providerAllowanceMutation.mutate(
+                    {
+                      accountKey: allowance.accountKey,
+                      noticeRevision: event.target.checked
+                        ? allowance.noticeRevision
+                        : null,
+                    },
+                    {
+                      onSuccess: () => {
+                        void accounts.refetch();
+                        if (engineOn) void usage.refetch();
+                      },
+                    },
+                  );
+                }}
+              />
+              Show allowance from {allowance.provider}
+            </label>
+            <p id={allowanceNoticeId}>{allowance.notice}</p>
+            {providerAllowanceMutation.isError && (
+              <p role="alert">
+                Station couldn't save the provider allowance permission.
               </p>
             )}
-            <small>
-              Checked{' '}
-              {new Date(usage.data.fetchedAt).toLocaleTimeString(undefined, {
-                hour: 'numeric',
-                minute: '2-digit',
-              })}
-            </small>
-          </>
-        ) : (
-          <p>
-            Limits unavailable
-            {usage.data?.status === 'unknown' ? `. ${usage.data.reason}` : '.'}
+          </div>
+        )}
+        {!engineOn && (
+          <p className="engine-account-card__note">
+            Station reads this once the engine is turned on.
           </p>
         )}
-        {canManage &&
-          !usage.isError &&
-          !usage.isLoading &&
-          usage.data?.metadata && (
-            <AccountMetadata metadata={usage.data.metadata} />
-          )}
-      </section>
-      {canManage && usage.data?.history && (
-        <AllowanceHistory history={usage.data.history} days={days} now={now} />
-      )}
-      <div className="engine-account-overview__activity">
-        <div className="engine-account-overview__activity-heading">
-          <h3>Activity</h3>
-          <fieldset aria-label="Activity period">
-            {([7, 30] as const).map((value) => (
-              <Button
-                key={value}
-                aria-pressed={days === value}
-                onClick={() => setDays(value)}
-              >
-                {value} days
-              </Button>
-            ))}
-          </fieldset>
-        </div>
-        <label>
-          Activity for
-          <select
+      </div>
+    </PageSection>
+  );
+}
+
+/** What the signed-in account reports: every window, or why none is shown. */
+function AccountLimits({
+  canManage,
+  usage,
+  now,
+}: {
+  canManage: boolean;
+  usage: ReturnType<typeof useEngineAccountUsageQuery>;
+  now: number;
+}) {
+  if (!canManage)
+    return <p>Limit access requires credential-management permission.</p>;
+  if (usage.isLoading)
+    return <SkeletonBlock count={1} label="Loading allowance" />;
+  if (usage.isError)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Station couldn't load the limits"
+        action={
+          <Button size="sm" onClick={() => void usage.refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  if (usage.data?.status === 'ok' && usage.data.windows.length > 0)
+    return (
+      <>
+        <AccountWindows windows={usage.data.windows} now={now} />
+        {usage.data.exhausted && (
+          <p role="status">
+            Allowance reached. Wait for a reset or use another account.
+          </p>
+        )}
+      </>
+    );
+  return (
+    <p className="engine-account-card__note">
+      Not visible to Station
+      {usage.data?.status === 'unknown' ? `. ${usage.data.reason}` : '.'}
+    </p>
+  );
+}
+
+/**
+ * What this engine has done through this Station: its usage, cost and trend,
+ * for the account in use or for every account, and the allowance history
+ * folded under it.
+ */
+export function EngineActivity({
+  connectionId,
+  engine,
+  engineOn = true,
+}: {
+  connectionId: string;
+  engine: EngineAccountEngine;
+  engineOn?: boolean;
+}) {
+  const access = useAccountAccess();
+  const { scope, authority } = access;
+  if (!scope || authority.isLoading || authority.isError || !authority.data)
+    return null;
+  return (
+    <ActivitySection
+      key={`${scope.apiBase}:${scope.authorityKey}:${connectionId}`}
+      connectionId={connectionId}
+      engine={engine}
+      scope={scope}
+      canManage={access.canManage}
+      engineOn={engineOn}
+    />
+  );
+}
+
+function ActivitySection({
+  connectionId,
+  engine,
+  scope,
+  canManage,
+  engineOn,
+}: {
+  connectionId: string;
+  engine: EngineAccountEngine;
+  scope: ApiScope;
+  canManage: boolean;
+  engineOn: boolean;
+}) {
+  const [activityScope, setActivityScope] = useState<'account' | 'engine'>(
+    'engine',
+  );
+  const [days, setDays] = useState<7 | 30>(7);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyId = useId();
+  const scopeId = useId();
+  const now = useCoarseNow(undefined, {
+    intervalMs: 60_000,
+    enabled: canManage,
+  });
+  const accounts = useEngineAccountsQuery(connectionId, scope, true);
+  const ref = accounts.data?.activeProfileRef ?? null;
+  const usage = useEngineAccountUsageQuery(
+    connectionId,
+    ref,
+    scope,
+    // The same read the account card makes, so it is one request; an engine
+    // that is turned off is never asked.
+    accounts.isSuccess && canManage && engineOn,
+  );
+  const activity = useEngineActivityQuery(
+    engine,
+    days,
+    scope,
+    canManage,
+    activityScope === 'account' ? ref : undefined,
+  );
+  const history = canManage ? usage.data?.history : undefined;
+  return (
+    <PageSection
+      title="Activity"
+      headingAs="h2"
+      actions={
+        <fieldset
+          className="engine-account-card__period"
+          aria-label="Activity period"
+        >
+          {([7, 30] as const).map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              aria-pressed={days === value}
+              onClick={() => setDays(value)}
+            >
+              {value} days
+            </Button>
+          ))}
+        </fieldset>
+      }
+    >
+      <div className="engine-account-overview">
+        <div>
+          <label className="editor-label" htmlFor={scopeId}>
+            Activity for
+          </label>
+          <Select
+            id={scopeId}
             value={activityScope}
             onChange={(event) =>
               setActivityScope(
@@ -380,49 +549,103 @@ function AccountPage({
           >
             <option value="account">Selected account</option>
             <option value="engine">All engine accounts</option>
-          </select>
-        </label>
+          </Select>
+        </div>
         <small>
           {activityScope === 'engine'
             ? 'This Station · this engine · all accounts'
             : 'This Station · selected account · attributed runs'}
         </small>
-        {!canReadActivity ? (
+        {!canManage ? (
           <p>Activity requires credential-management permission.</p>
         ) : activity.isLoading ? (
           <SkeletonBlock count={2} label="Loading activity" />
         ) : activity.isError ? (
-          <p role="alert">
-            Activity could not be loaded.{' '}
-            <Button onClick={() => void activity.refetch()}>Retry</Button>
-          </p>
+          <ErrorState
+            variant="compact"
+            title="Station couldn't load the activity"
+            action={
+              <Button size="sm" onClick={() => void activity.refetch()}>
+                Retry
+              </Button>
+            }
+          />
         ) : activity.data ? (
           <Activity data={activity.data} engine={engine} />
         ) : null}
+        {history && (
+          <div className="engine-account-card__history">
+            <DisclosureToggle
+              className="engine-account-card__history-toggle"
+              expanded={historyOpen}
+              onToggle={() => setHistoryOpen((value) => !value)}
+              controls={historyId}
+            >
+              Allowance history
+            </DisclosureToggle>
+            {historyOpen && (
+              <div id={historyId}>
+                <AllowanceHistory history={history} days={days} now={now} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </section>
+    </PageSection>
   );
 }
+
 function AccountLogin({
   account,
   connectionId,
   scope,
   allowed,
+  engineOn,
+  engineName,
+  subscription,
+  hostName,
   onCompleted,
 }: {
   account: EngineAccount;
   connectionId: string;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   allowed: boolean;
+  engineOn: boolean;
+  engineName: string;
+  /** The Provider choice that is the engine's own sign-in. */
+  subscription: string;
+  hostName: string | undefined;
   onCompleted: () => void;
 }) {
+  // Why Station does not sign this account in from here, when it says. A
+  // connection on Station's app home also reads `terminalSignIn: false` and is
+  // signed in from here, so that field alone says nothing about why.
+  const whyUnavailable = account.signInUnavailable;
   const [code, setCode] = useState('');
   const [failure, setFailure] = useState('');
-  const query = useEngineAccountLoginQuery(
+  // The default account is acted on only as one named attempt, exactly as
+  // Home's sheet does: the id this view sent, the server's acknowledgement of
+  // it, and reads and cancels by that id. A saved profile keeps its own flow,
+  // which reads and cancels the profile (its folder belongs to it alone).
+  const isDefault = account.ref === null;
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [ack, setAck] = useState<{
+    owner: 'yours' | 'other' | 'none';
+    login: EngineAccountLogin | null;
+  } | null>(null);
+  // An engine that is turned off reads and polls no sign-in: its status is
+  // read by hand (the account list's own refresh), never on a timer.
+  const byProfile = useEngineAccountLoginQuery(
     connectionId,
     account.ref,
     scope,
-    allowed,
+    allowed && engineOn && (!isDefault || attemptId === null),
+  );
+  const byAttempt = useEngineAccountAttemptQuery(
+    connectionId,
+    scope,
+    attemptId ?? '',
+    allowed && engineOn && isDefault && attemptId !== null,
   );
   const mutation = useEngineAccountLoginMutation(
     connectionId,
@@ -430,78 +653,156 @@ function AccountLogin({
     scope,
   );
   const completed = useRef<string | undefined>(undefined);
-  const login = query.data;
+  const polled = byAttempt.data;
+  const login =
+    isDefault && attemptId
+      ? polled
+        ? polled.login
+        : (ack?.login ?? null)
+      : (byProfile.data ?? null);
+  const query = isDefault && attemptId ? byAttempt : byProfile;
+  const owner: 'yours' | 'other' | undefined = !isDefault
+    ? 'yours'
+    : ack?.owner === 'other' || polled?.attempt === 'other'
+      ? 'other'
+      : ack?.owner === 'yours' || polled?.attempt === 'yours'
+        ? 'yours'
+        : undefined;
   const active =
     !!login &&
     ['starting', 'awaiting-code', 'awaiting-approval', 'verifying'].includes(
       login.phase,
     );
+  // A login on the default account this view did not start: shown as running,
+  // with no code field, link or cancel of its own.
+  const foreign = isDefault && active && owner !== 'yours';
   useEffect(() => {
-    if (login?.phase === 'completed' && completed.current !== login.startedAt) {
+    if (
+      owner === 'yours' &&
+      login?.phase === 'completed' &&
+      completed.current !== login.startedAt
+    ) {
       completed.current = login.startedAt;
       onCompleted();
     }
-  }, [login, onCompleted]);
-  const act = (action: Parameters<typeof mutation.mutate>[0]) =>
-    mutation.mutate(action, {
+  }, [login, owner, onCompleted]);
+  const act = (action: Parameters<typeof mutation.mutate>[0]) => {
+    let sent = action;
+    let id: string | null = attemptId;
+    if (isDefault && action.kind === 'start') {
+      id = randomCorrelationId();
+      setAttemptId(id);
+      setAck(null);
+      // The namespace this account was shown in: the server compares it with
+      // the current one before it starts anything.
+      sent = {
+        kind: 'start',
+        attemptId: id,
+        ...(account.namespace ? { namespace: account.namespace } : {}),
+      };
+    } else if (isDefault && action.kind === 'code')
+      sent = { ...action, ...(id ? { attemptId: id } : {}) };
+    else if (isDefault && action.kind === 'cancel')
+      sent = { kind: 'cancel', ...(id ? { attemptId: id } : {}) };
+    // The default account never acts without an attempt of its own.
+    if (isDefault && !id) return;
+    mutation.mutate(sent, {
+      onSuccess: (result) => {
+        if (isDefault && action.kind === 'start')
+          setAck({ owner: result.attempt, login: result.login });
+      },
       onError: (error) => setFailure(describeStationFailure(error).body),
       onSettled: () => {
         mutation.reset();
-        void query.refetch();
+        // The read that follows is the one this action's attempt is read by.
+        if (isDefault) {
+          if (id) void byAttempt.refetch();
+        } else void byProfile.refetch();
       },
     });
-  if (!allowed && account.ref === null && account.authState === 'authenticated')
-    return null;
+  };
+  const loginReconcile = useBackgroundStatusReconciliation({
+    active: allowed && (query.isError || Boolean(failure)),
+    resetKey: `${connectionId}:${account.ref ?? 'default'}:${query.isError ? 'err' : failure}`,
+    initialDelayMs: 1_500,
+    intervalsMs: [3_000, 6_000],
+    check: async () => {
+      const result = await query.refetch();
+      if (!result.isError) {
+        setFailure('');
+        return 'settled';
+      }
+      return 'pending';
+    },
+  });
+  // A signed-in account offers no sign-in, so a line about sign-in access
+  // would describe nothing the person can do.
+  if (!allowed && account.authState === 'authenticated') return null;
   if (!allowed)
     return (
       <small>
-        {account.ref === null
-          ? 'Add an account to sign in here.'
+        {account.ref === null && !engineOn
+          ? 'Turn this engine on to sign in.'
           : 'Sign-in access is disabled for this device.'}
       </small>
     );
   if (query.isError)
     return (
       <div role="alert">
-        Sign-in status unavailable.{' '}
-        <Button onClick={() => void query.refetch()}>Check status</Button>
+        Sign-in status unavailable.
+        {loginReconcile.exhausted ? (
+          <>
+            {' '}
+            <Button onClick={() => void query.refetch()}>Check status</Button>
+          </>
+        ) : null}
       </div>
     );
-  if (active)
+  if (foreign)
+    return (
+      <small role="status">
+        A sign-in is already running for {engineName}
+        {hostName ? ` on ${hostName}` : ''}.
+      </small>
+    );
+  if (active && login)
     return (
       <div className="engine-account-overview__login" aria-live="polite">
         {failure && (
           <p role="alert">
-            {failure}{' '}
-            <Button
-              onClick={() => {
-                setFailure('');
-                void query.refetch();
-              }}
-            >
-              Check status
-            </Button>
+            {failure}
+            {loginReconcile.exhausted ? (
+              <>
+                {' '}
+                <Button
+                  onClick={() => {
+                    setFailure('');
+                    void query.refetch();
+                  }}
+                >
+                  Check status
+                </Button>
+              </>
+            ) : null}
           </p>
         )}
         <ResponsiveSurfaceActions className="engine-account-overview__login-actions">
-          {login.verificationUri && (
+          {providerSignInLink(login.verificationUri) && (
             <Button
               onClick={() => {
-                try {
-                  const uri = new URL(login.verificationUri!);
-                  if (
-                    uri.protocol === 'https:' &&
-                    !uri.username &&
-                    !uri.password
-                  )
-                    void openExternalLink(uri.href).catch(() =>
-                      setFailure(
-                        'The sign-in page could not be opened. Try opening it again.',
-                      ),
-                    );
-                } catch {
-                  setFailure('The sign-in link is invalid. Start again.');
+                // Only a provider's own sign-in page, at its known entry path.
+                const link = providerSignInLink(login.verificationUri);
+                if (!link) {
+                  setFailure(
+                    'The sign-in link is not one Station can open. Start again.',
+                  );
+                  return;
                 }
+                void openExternalLink(link).catch(() =>
+                  setFailure(
+                    'The sign-in page could not be opened. Try opening it again.',
+                  ),
+                );
               }}
             >
               Open {account.login === 'browser-code' ? 'Claude' : 'OpenAI'}{' '}
@@ -565,51 +866,75 @@ function AccountLogin({
     <div>
       {failure && (
         <p role="alert">
-          {failure}{' '}
-          <Button
-            onClick={() => {
-              setFailure('');
-              void query.refetch();
-            }}
-          >
-            Check status
-          </Button>
+          {failure}
+          {loginReconcile.exhausted ? (
+            <>
+              {' '}
+              <Button
+                onClick={() => {
+                  setFailure('');
+                  void query.refetch();
+                }}
+              >
+                Check status
+              </Button>
+            </>
+          ) : null}
         </p>
       )}
-      {login?.phase === 'failed' && <p role="alert">{login.reason}</p>}
-      {account.authState === 'unauthenticated' && (
-        <Button
-          disabled={
-            !!failure ||
-            mutation.isPending ||
-            query.isLoading ||
-            account.login === 'unavailable'
-          }
-          pending={mutation.isPending}
-          onClick={() => act({ kind: 'start' })}
-        >
-          Sign in
-        </Button>
+      {login?.phase === 'failed' && owner === 'yours' && (
+        <p role="alert">{login.reason}</p>
       )}
-      {account.authState === 'unknown' && (
-        <small>Check account status before signing in.</small>
+      {!engineOn && account.authState !== 'authenticated' && (
+        <small>Turn this engine on to sign in.</small>
       )}
-      {account.login === 'unavailable' &&
-        account.authState !== 'authenticated' && (
-          <small>Update the engine to enable sign-in.</small>
+      {engineOn &&
+        account.authState === 'unauthenticated' &&
+        !whyUnavailable && (
+          <Button
+            disabled={
+              !!failure ||
+              mutation.isPending ||
+              query.isLoading ||
+              account.login === 'unavailable'
+            }
+            pending={mutation.isPending}
+            onClick={() => act({ kind: 'start' })}
+          >
+            Sign in
+          </Button>
         )}
+      {engineOn &&
+        account.authState === 'unknown' &&
+        account.login !== 'unavailable' &&
+        !whyUnavailable && (
+          <small>
+            Choose Refresh to check the account status before signing in.
+          </small>
+        )}
+      {engineOn &&
+        account.login === 'unavailable' &&
+        account.authState !== 'authenticated' &&
+        (whyUnavailable === 'own-folder'
+          ? [
+              `${engineName} keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.`,
+              `Sign in to ${engineName} the way this connection was set up${hostName ? ` on ${hostName}` : ''}, then choose Refresh.`,
+            ]
+          : whyUnavailable === 'connect-through'
+            ? [
+                `This connection takes ${engineName} through a saved proxy, so its chats use the proxy’s key, not a ${engineName} sign-in.`,
+                `Choose ${subscription} under Runs through to sign in here instead.`,
+              ]
+            : whyUnavailable === 'connection-key'
+              ? [
+                  `This connection’s custom settings give ${engineName} a key of its own, so its chats don’t use a ${engineName} sign-in.`,
+                  `To sign in here instead, choose ${subscription} under Runs through. That replaces the custom settings.`,
+                ]
+              : ['Update the engine to enable sign-in.']
+        ).map((line) => <small key={line}>{line}</small>)}
     </div>
   );
 }
-function resetCountdown(at: string, now: number): string {
-  const minutes = Math.max(0, Math.ceil((Date.parse(at) - now) / 60000));
-  if (!Number.isFinite(minutes)) return 'Reset time unavailable';
-  if (!minutes) return 'Reset time passed; refresh allowance';
-  const days = Math.floor(minutes / 1440),
-    hours = Math.floor((minutes % 1440) / 60);
-  return `Reset in ${days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`}`;
-}
-
 type FactRow = [string, string | number | undefined];
 
 function Facts({ rows }: { rows: FactRow[] }) {
@@ -624,263 +949,6 @@ function Facts({ rows }: { rows: FactRow[] }) {
     </dl>
   );
 }
-function providerMoney(
-  value: EngineAccountProviderMoney | undefined,
-): string | undefined {
-  return value
-    ? new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: value.currency,
-        minimumFractionDigits: value.exponent,
-        maximumFractionDigits: value.exponent,
-      }).format(value.amountMinor / 10 ** value.exponent)
-    : undefined;
-}
-const yesNo = (value: boolean | undefined) =>
-  value === undefined ? undefined : value ? 'Yes' : 'No';
-
-function AccountMetadata({
-  metadata,
-}: {
-  metadata: EngineAccountUsageMetadata;
-}) {
-  const {
-    identity,
-    credits,
-    extraUsage,
-    resetCredits,
-    models,
-    spending,
-    limitDetails,
-    weeklyBreakdown,
-    memberDashboardAvailable,
-    capture,
-  } = metadata;
-  return (
-    <>
-      {identity?.email && <small>{identity.email}</small>}
-      <details>
-        <summary>Account & credits</summary>
-        <Facts
-          rows={[
-            ...(identity
-              ? ([
-                  ['Account ID', identity.accountId],
-                  ['User ID', identity.userId],
-                ] satisfies FactRow[])
-              : []),
-            ...(credits
-              ? ([
-                  ['Credit balance', credits.balance],
-                  ['Credits available', yesNo(credits.available)],
-                  ['Unlimited credits', yesNo(credits.unlimited)],
-                  ['Overage limit reached', yesNo(credits.overageLimitReached)],
-                  [
-                    'Approx. local messages',
-                    credits.approximateLocalMessages?.join('–'),
-                  ],
-                  [
-                    'Approx. cloud messages',
-                    credits.approximateCloudMessages?.join('–'),
-                  ],
-                ] satisfies FactRow[])
-              : []),
-            ...(resetCredits
-              ? ([
-                  ['Reset credits', resetCredits.available],
-                  ['Applicable reset credits', resetCredits.applicable],
-                ] satisfies FactRow[])
-              : []),
-            ...(extraUsage
-              ? ([
-                  ['Extra usage enabled', yesNo(extraUsage.enabled)],
-                  ['Extra usage consumed (provider units)', extraUsage.used],
-                  [
-                    'Monthly extra limit (provider units)',
-                    extraUsage.monthlyLimit,
-                  ],
-                  [
-                    'Extra usage used',
-                    extraUsage.usedPercent === undefined
-                      ? undefined
-                      : `${extraUsage.usedPercent}%`,
-                  ],
-                  ['Extra usage limit reached', yesNo(extraUsage.limitReached)],
-                  [
-                    'Extra usage disabled by user',
-                    yesNo(extraUsage.userDisabled),
-                  ],
-                  ['Credits previously enabled', yesNo(extraUsage.everEnabled)],
-                  ['Extra usage currency', extraUsage.currency],
-                  ['Extra usage decimal places', extraUsage.decimalPlaces],
-                  ['Extra usage disabled reason', extraUsage.disabledReason],
-                ] satisfies FactRow[])
-              : []),
-            ...(spending
-              ? ([
-                  ['Provider spend', providerMoney(spending.used)],
-                  ['Spend limit', providerMoney(spending.limit)],
-                  ['Spending balance', providerMoney(spending.balance)],
-                  ['Spending cap', providerMoney(spending.cap)],
-                  [
-                    'Spending used',
-                    spending.usedPercent === undefined
-                      ? undefined
-                      : `${spending.usedPercent}%`,
-                  ],
-                  ['Spending enabled', yesNo(spending.enabled)],
-                  ['Spend severity', spending.severity],
-                  [
-                    'Credit purchase available',
-                    yesNo(spending.canPurchaseCredits),
-                  ],
-                  ['Spending setting can change', yesNo(spending.canToggle)],
-                  ['Spending disabled reason', spending.disabledReason],
-                ] satisfies FactRow[])
-              : []),
-            ...(memberDashboardAvailable !== undefined
-              ? ([
-                  [
-                    'Provider member dashboard',
-                    yesNo(memberDashboardAvailable),
-                  ],
-                ] satisfies FactRow[])
-              : []),
-          ]}
-        />
-        {!identity && !credits && !extraUsage && !resetCredits && !spending && (
-          <Empty variant="compact" label="Account details unavailable" />
-        )}
-        {spending?.disclaimer && <small>{spending.disclaimer}</small>}
-        {!!models?.length && (
-          <Facts
-            rows={models.map((model) => [
-              model.id,
-              [
-                model.available === undefined
-                  ? 'Availability not reported'
-                  : model.available
-                    ? 'Available'
-                    : 'Unavailable',
-                model.availableAt
-                  ? `Available ${new Date(model.availableAt).toLocaleString()}`
-                  : '',
-                model.creditsWouldEnable ? 'Credits would enable' : '',
-              ]
-                .filter(Boolean)
-                .join(' · '),
-            ])}
-          />
-        )}
-      </details>
-      {!!weeklyBreakdown?.rows.length && (
-        <details>
-          <summary>Weekly usage breakdown</summary>
-          <Facts
-            rows={[
-              [
-                'As of',
-                weeklyBreakdown.asOf
-                  ? new Date(weeklyBreakdown.asOf).toLocaleString()
-                  : undefined,
-              ],
-              [
-                'Window started',
-                weeklyBreakdown.windowStartedAt
-                  ? new Date(weeklyBreakdown.windowStartedAt).toLocaleString()
-                  : undefined,
-              ],
-              ...weeklyBreakdown.rows.map(
-                (row): FactRow => [
-                  row.label,
-                  row.usedPercent === undefined
-                    ? undefined
-                    : `${row.usedPercent}%`,
-                ],
-              ),
-            ]}
-          />
-        </details>
-      )}
-      {!!limitDetails?.length && (
-        <details>
-          <summary>Provider limit details</summary>
-          {limitDetails.map((limit, index) => (
-            <Facts
-              key={index}
-              rows={[
-                ['Limit kind', limit.kind],
-                ['Group', limit.group],
-                ['Active', yesNo(limit.active)],
-                [
-                  'Used',
-                  limit.usedPercent === undefined
-                    ? undefined
-                    : `${limit.usedPercent}%`,
-                ],
-                ['Severity', limit.severity],
-                [
-                  'Reset time',
-                  limit.resetsAt
-                    ? new Date(limit.resetsAt).toLocaleString()
-                    : undefined,
-                ],
-                ['Model', limit.model],
-                ['Model ID', limit.modelId],
-                ['Surface', limit.surface],
-              ]}
-            />
-          ))}
-        </details>
-      )}
-      <details>
-        <summary>
-          Data captured
-          {capture.unhandledFields.length || capture.truncated
-            ? ' · incomplete'
-            : ''}
-        </summary>
-        <Facts
-          rows={[
-            [
-              'Source',
-              capture.source === 'codex-wham-usage'
-                ? 'OpenAI account usage'
-                : 'Anthropic OAuth usage',
-            ],
-            [
-              'Stored in',
-              capture.credentialStorage === 'secure-store'
-                ? 'Secure store'
-                : capture.credentialStorage === 'file'
-                  ? 'Credential file'
-                  : undefined,
-            ],
-            ['History', 'Keeps allowance readings only'],
-            [
-              "Fields Station didn't recognize",
-              capture.unhandledFields.length
-                ? capture.unhandledFields.join(', ')
-                : 'None',
-            ],
-            [
-              'Excluded fields',
-              capture.excludedFields.length
-                ? capture.excludedFields.join(', ')
-                : 'None',
-            ],
-            [
-              'Complete',
-              capture.truncated ? 'No, the response was too large' : 'Yes',
-            ],
-          ]}
-        />
-        <small>Values and credentials are never shown.</small>
-      </details>
-    </>
-  );
-}
-
 const percentFormatter = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
@@ -914,6 +982,7 @@ function AllowanceHistory({
 }) {
   const [selected, setSelected] = useState('');
   const [tableOpen, setTableOpen] = useState(false);
+  const tableId = useId();
   const [visibleCount, setVisibleCount] = useState(50);
   const points = history.observations.filter(
     (point) => Date.parse(point.fetchedAt) >= now - days * 86400000,
@@ -956,28 +1025,22 @@ function AllowanceHistory({
         : undefined,
   }));
   return (
-    <section
-      className="engine-account-overview__activity"
-      aria-label="Allowance history"
-    >
-      <div className="engine-account-overview__activity-heading">
-        <h3>Allowance history</h3>
-        {windows.size > 0 && (
-          <label>
-            Limit
-            <select
-              value={id}
-              onChange={(event) => setSelected(event.target.value)}
-            >
-              {[...labels].map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+    <div className="engine-account-overview__history">
+      {windows.size > 0 && (
+        <label>
+          Limit
+          <select
+            value={id}
+            onChange={(event) => setSelected(event.target.value)}
+          >
+            {[...labels].map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {history.status === 'unavailable' ? (
         <p role="status">
           History could not be saved. Current limits are still available.
@@ -1029,10 +1092,19 @@ function AllowanceHistory({
               </span>
             </div>
           </figure>
-          <details onToggle={(event) => setTableOpen(event.currentTarget.open)}>
-            <summary>View observations</summary>
+          <div className="engine-account-card__history">
+            <DisclosureToggle
+              expanded={tableOpen}
+              onToggle={() => setTableOpen((value) => !value)}
+              controls={tableId}
+            >
+              View observations
+            </DisclosureToggle>
             {tableOpen && (
-              <div className="engine-account-overview__history-table">
+              <div
+                id={tableId}
+                className="engine-account-overview__history-table"
+              >
                 <table>
                   <caption>
                     Last {history.retentionDays} days at capture. Gaps are
@@ -1075,11 +1147,11 @@ function AllowanceHistory({
                 )}
               </div>
             )}
-          </details>
+          </div>
         </>
       )}
       <small>Hourly snapshots · captured on page refresh</small>
-    </section>
+    </div>
   );
 }
 function Activity({ data, engine }: { data: UsageRollup; engine: string }) {

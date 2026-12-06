@@ -85,10 +85,11 @@ import {
 import {
   birthProvesReuse,
   lookupProcessBirthFingerprint,
+  resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
 import {
-  LITE_TELEMETRY_INVENTORY_REVISION,
   liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
 } from '@kontourai/station-shared/product-telemetry';
 import { spawnedStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
@@ -115,6 +116,20 @@ import {
   UI_IMMUTABLE_ASSET_PATTERN,
   uiDocumentContentSecurityPolicy,
 } from '@kontourai/station-shared/ui-document-policy';
+import {
+  createWindowsCommandGuardResolver,
+  createWindowsOwnedWorkerLauncher,
+} from '@kontourai/station-shared/windows-command-guard';
+import {
+  assertWindowsPrivateDirectory,
+  openWindowsPrivateFile,
+} from '@kontourai/station-shared/windows-file-security';
+import {
+  buildWindowsPrivateFileReadCommand,
+  hardenWindowsPathsTrusted,
+  WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+  windowsSystemUtilityPath,
+} from '@kontourai/station-shared/windows-path-trust';
 import { WORKLOAD_HOST_BUNDLE_NAME } from '@kontourai/station-supervisor/protocol';
 import {
   publishActiveLocalStation,
@@ -184,9 +199,11 @@ import {
 import {
   DIRECT_LAUNCH_ENV,
   planServerLaunch,
+  readAdmittedGeneration,
   requestSupervisorSync,
   runSupervisorHandoff,
   SUPERVISOR_BUNDLE_FILENAME,
+  type SupervisorRequestTarget,
 } from './supervisor-launch.js';
 import { terminalSafeText } from './terminal-safe.js';
 import {
@@ -197,6 +214,7 @@ import {
   assertWindowsPathsTrusted,
   runWindowsTrustCommand,
 } from './windows-path-trust.js';
+import { createWindowsReadinessReader } from './windows-readiness-reader.js';
 
 // Moved to lifecycle-code-root.ts (#2675 B1); re-exported for existing importers.
 export {
@@ -208,7 +226,6 @@ export {
 
 import {
   type LoadedManagedPolicy,
-  loadInstalledManagedPolicy,
   ManagedPolicyInvalidError,
 } from '@kontourai/station-shared/managed-policy';
 import { loadInstalledManagedPolicyChecked } from './app-config-schema.js';
@@ -285,6 +302,7 @@ interface UiServerDeps {
 interface UiRequestHandlerDeps extends UiServerDeps {
   immutableAsset: RegExp;
   documentCsp: (scriptNonce?: string) => string;
+  readPrivateReadiness?: () => Promise<string | null>;
 }
 
 /**
@@ -313,14 +331,40 @@ interface UiRequestHandlerDeps extends UiServerDeps {
  * the unit test — no drift between the two.
  */
 export function uiRequestHandler(deps: UiServerDeps) {
-  return createUiRequestHandler(
+  const launchWindowsReadinessWorker = createWindowsOwnedWorkerLauncher({
+    spawn,
+    resolveGuard: createWindowsCommandGuardResolver({
+      sourceDirectory: deps.dir,
+      fallbackDirectory: import.meta.dirname,
+      stagedGuard: resolveWindowsBirthHelper(),
+    }),
+    timeoutMs: WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+  });
+  const reader =
+    process.platform === 'win32' && deps.readinessFile && deps.identity
+      ? createWindowsReadinessReader({
+          launch: (signal) =>
+            launchWindowsReadinessWorker(
+              windowsSystemUtilityPath('powershell'),
+              buildWindowsPrivateFileReadCommand(deps.readinessFile!),
+              signal,
+            ),
+          timeoutMs: WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+        })
+      : undefined;
+  const handler = createUiRequestHandler(
     {
       immutableAsset: UI_IMMUTABLE_ASSET_PATTERN,
       documentCsp: uiDocumentContentSecurityPolicy,
       ...deps,
+      readPrivateReadiness: reader?.read,
     },
     (method, path) => mediaUploadPolicy(method, path, MEDIA_UPLOAD_POLICIES),
   );
+  return Object.assign(handler, {
+    ready: reader?.read() ?? Promise.resolve(null),
+    close: () => reader?.close(),
+  });
 }
 
 function createUiRequestHandler(
@@ -1037,10 +1081,19 @@ function createUiRequestHandler(
     }
   };
 
-  const declaredReady = () => {
+  const declaredReady = async () => {
     if (!readinessFile || !identity) return true;
     let fd: number | undefined;
     try {
+      if (process.platform === 'win32') {
+        const content = await deps.readPrivateReadiness?.();
+        if (content === null || content === undefined) return false;
+        const state = JSON.parse(content);
+        return (
+          state?.health?.status === 'ready' &&
+          state?.health?.sha === identity.sha
+        );
+      }
       fd = fs.openSync(
         readinessFile,
         fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0),
@@ -1101,10 +1154,6 @@ function createUiRequestHandler(
         answerRequestFailure(res, error);
       }
     };
-    if (!declaredReady()) {
-      respond('unavailable');
-      return;
-    }
     if (!internalApiToken) {
       respond('unavailable');
       return;
@@ -1112,73 +1161,17 @@ function createUiRequestHandler(
     let settled = false;
     let connected = false;
     let deadline: ReturnType<typeof setTimeout> | undefined;
+    let request: import('node:http').ClientRequest | undefined;
     const finish = (state: 'ready' | 'degraded' | 'unavailable') => {
       if (settled) return;
       settled = true;
       if (deadline) clearTimeout(deadline);
       respond(state);
     };
-    const request = http.request(
-      {
-        host: '127.0.0.1',
-        port: upstreamPort,
-        path: '/api/system/identity',
-        method: 'GET',
-        // This connection is made only to the sibling loopback backend. Use
-        // the per-boot internal credential instead of treating loopback as
-        // authority: it recreates this UI process's own internal token and, in
-        // hosted mode, its already-resolved tenant attestation. Ordinary local
-        // mode still authenticates explicitly, and no browser caller headers
-        // are ever forwarded.
-        headers: {
-          [INTERNAL_TOKEN_HEADER]: internalApiToken,
-          [INTERNAL_CALLER_HEADER]: 'local',
-          ...(tenantId ? { [INTERNAL_TENANT_HEADER]: tenantId } : {}),
-        },
-      },
-      (response) => {
-        let raw = '';
-        response.setEncoding('utf8');
-        response.on('data', (chunk) => (raw += chunk));
-        // A backend that dies mid-answer is a failed connection, not a slow
-        // one: settle now rather than at the deadline as 'degraded'. `close`
-        // alone covers it — it follows every abort, errored or not — and a
-        // second `error` listener would only be redundant, untestable cover.
-        response.once('close', () => {
-          if (!response.complete) finish('unavailable');
-        });
-        response.on('end', () => {
-          try {
-            const upstreamIdentity = JSON.parse(raw);
-            // A supervised backend may hand off to a rebuilt bundle: its
-            // sha changes while the boot id this start minted does not.
-            finish(
-              response.statusCode === 200 &&
-                (identity?.supervised === true ||
-                  (upstreamIdentity?.sha ?? upstreamIdentity?.fullSha) ===
-                    identity?.sha) &&
-                upstreamIdentity?.bootId === identity?.bootId &&
-                upstreamIdentity?.instanceId === identity?.instanceId
-                ? 'ready'
-                : 'unavailable',
-            );
-          } catch {
-            finish('unavailable');
-          }
-        });
-      },
-    );
-    // A pooled keep-alive socket arrives already connected; a fresh one
-    // reports it through `connect`.
-    request.once('socket', (socket) => {
-      if (!socket.connecting) connected = true;
-      else socket.once('connect', () => (connected = true));
-    });
     deadline = setTimeout(() => {
       finish(connected ? 'degraded' : 'unavailable');
-      request.destroy();
+      request?.destroy();
     }, budgetMs);
-    request.once('error', () => finish('unavailable'));
     // The caller went away before an answer was written: nobody is waiting
     // for this check, so release the backend socket and the timer now rather
     // than holding both until the budget runs out. Same signal, for the same
@@ -1187,9 +1180,78 @@ function createUiRequestHandler(
       if (res.writableEnded || settled) return;
       settled = true;
       if (deadline) clearTimeout(deadline);
-      request.destroy();
+      request?.destroy();
     });
-    request.end();
+    void declaredReady()
+      .then((ready) => {
+        if (settled) return;
+        if (!ready) {
+          finish('unavailable');
+          return;
+        }
+        request = http.request(
+          {
+            host: '127.0.0.1',
+            port: upstreamPort,
+            path: '/api/system/identity',
+            method: 'GET',
+            // This connection is made only to the sibling loopback backend. Use
+            // the per-boot internal credential instead of treating loopback as
+            // authority: it recreates this UI process's own internal token and, in
+            // hosted mode, its already-resolved tenant attestation. Ordinary local
+            // mode still authenticates explicitly, and no browser caller headers
+            // are ever forwarded.
+            headers: {
+              [INTERNAL_TOKEN_HEADER]: internalApiToken,
+              [INTERNAL_CALLER_HEADER]: 'local',
+              ...(tenantId ? { [INTERNAL_TENANT_HEADER]: tenantId } : {}),
+            },
+          },
+          (response) => {
+            let raw = '';
+            response.setEncoding('utf8');
+            response.on('data', (chunk) => (raw += chunk));
+            // A backend that dies mid-answer is a failed connection, not a slow
+            // one: settle now rather than at the deadline as 'degraded'. `close`
+            // alone covers it — it follows every abort, errored or not — and a
+            // second `error` listener would only be redundant, untestable cover.
+            response.once('close', () => {
+              if (!response.complete) finish('unavailable');
+            });
+            response.on('end', () => {
+              try {
+                const upstreamIdentity = JSON.parse(raw);
+                // A supervised backend may hand off to a rebuilt bundle: its
+                // sha changes while the boot id this start minted does not.
+                finish(
+                  response.statusCode === 200 &&
+                    (identity?.supervised === true ||
+                      (upstreamIdentity?.sha ?? upstreamIdentity?.fullSha) ===
+                        identity?.sha) &&
+                    upstreamIdentity?.bootId === identity?.bootId &&
+                    upstreamIdentity?.instanceId === identity?.instanceId
+                    ? 'ready'
+                    : 'unavailable',
+                );
+              } catch {
+                finish('unavailable');
+              }
+            });
+          },
+        );
+        // A pooled keep-alive socket arrives already connected; a fresh one
+        // reports it through `connect`.
+        request.once('socket', (socket) => {
+          if (!socket.connecting) connected = true;
+          else socket.once('connect', () => (connected = true));
+        });
+        request.once('error', () => finish('unavailable'));
+        request.end();
+      })
+      .catch(() => {
+        finish('unavailable');
+        request?.destroy();
+      });
   };
   const unavailable = (
     res: import('node:http').ServerResponse,
@@ -1448,29 +1510,50 @@ export function buildUiServerScript(opts: {
   return `
     ${nameHelperShim}
     const http=require('http'),crypto=require('crypto'),fs=require('fs'),path=require('path');
-    const dir=${JSON.stringify(opts.uiDir)};
-    const mime=${JSON.stringify(UI_MIME_TYPES)};
-    const inject=${JSON.stringify(inject)};
-    const upstreamPort=${JSON.stringify(opts.upstreamPort)};
-    const backendPrefixes=${JSON.stringify(UI_PROXY_BACKEND_PREFIXES)};
-    const backendExcludedPrefixes=${JSON.stringify(UI_PROXY_EXCLUDED_PREFIXES)};
-    const backendNavigationPrefixes=${JSON.stringify(UI_PROXY_BACKEND_NAVIGATION_PREFIXES)};
-    const immutableAsset=new RegExp(${JSON.stringify(UI_IMMUTABLE_ASSET_PATTERN.source)});
+    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
+      {
+        dir: opts.uiDir,
+        mime: UI_MIME_TYPES,
+        inject,
+        upstreamPort: opts.upstreamPort,
+        backendPrefixes: UI_PROXY_BACKEND_PREFIXES,
+        backendExcludedPrefixes: UI_PROXY_EXCLUDED_PREFIXES,
+        backendNavigationPrefixes: UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
+        immutableAssetPattern: UI_IMMUTABLE_ASSET_PATTERN.source,
+        readinessFile: opts.readinessFile,
+        identity: opts.identity,
+        guardFallbackDirectory: import.meta.dirname,
+        stagedGuard:
+          process.platform === 'win32' ? resolveWindowsBirthHelper() : null,
+        workerExecutable: windowsSystemUtilityPath('powershell'),
+        workerArguments: opts.readinessFile
+          ? buildWindowsPrivateFileReadCommand(opts.readinessFile)
+          : [],
+        workerTimeoutMs: WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+        hostedTenantAuthorities: opts.hostedTenantAuthorities,
+        mediaUploadPolicies: MEDIA_UPLOAD_POLICIES,
+        uiPort: opts.uiPort,
+        host: opts.host ?? '0.0.0.0',
+      },
+    )};
+    const immutableAsset=new RegExp(immutableAssetPattern);
     const documentCsp=${uiDocumentContentSecurityPolicy.toString()};
-    const readinessFile=${JSON.stringify(opts.readinessFile)};
-    const identity=${JSON.stringify(opts.identity)};
+    const launchReadinessWorker=process.platform==='win32'?(${createWindowsOwnedWorkerLauncher.toString()})({spawn:require('child_process').spawn,resolveGuard:(${createWindowsCommandGuardResolver.toString()})({sourceDirectory:dir,fallbackDirectory:guardFallbackDirectory,stagedGuard}),timeoutMs:workerTimeoutMs}):undefined;
+    const readinessReader=process.platform==='win32'&&readinessFile&&identity?(${createWindowsReadinessReader.toString()})({launch:(signal)=>launchReadinessWorker(workerExecutable,workerArguments,signal),timeoutMs:workerTimeoutMs}):undefined;
+    const readPrivateReadiness=readinessReader?.read;
+    const readinessWarmup=readinessReader?.read();
     const internalApiToken=process.env.STATION_INTERNAL_API_TOKEN;
     const trustedTailscaleServeOrigin=process.env.STATION_TRUSTED_TAILSCALE_SERVE_ORIGIN;
-    const hostedTenantAuthorities=${JSON.stringify(opts.hostedTenantAuthorities)};
-    const mediaUploadPolicies=${JSON.stringify(MEDIA_UPLOAD_POLICIES)};
     const classifyMediaUpload=${mediaUploadPolicy.toString()};
     const uploadPolicy=(method,path)=>classifyMediaUpload(method,path,mediaUploadPolicies);
     const uiRequestHandler=(deps)=>(${createUiRequestHandler.toString()})(deps,uploadPolicy);
-    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp}));
+    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
+    server.once('close',()=>readinessReader?.close());
+    process.once('exit',()=>readinessReader?.close());
     (${configureHttpReceive.toString()})(server,uploadPolicy,mediaUploadPolicies.walkthrough.totalMs);
     (${configureHttpKeepAlive.toString()})(server);
     (${configureTerminalUpgrade.toString()})(server,require('net'),upstreamPort);
-    server.listen(${opts.uiPort},${JSON.stringify(opts.host ?? '0.0.0.0')});
+    Promise.resolve(readinessWarmup).then(()=>server.listen(uiPort,host));
     ${opts.exitWithLauncher ? "if(process.connected)process.on('disconnect',()=>process.exit(0));else process.exit(0);" : ''}
   `;
 }
@@ -1793,6 +1876,7 @@ function removeStateRecord(
 
   const release = acquireFileMutationLock(`${record.statePath}.mutation`);
   let fd: number | undefined;
+  let nativeFile: ReturnType<typeof openWindowsPrivateFile> | undefined;
   let quarantine: string | undefined;
   try {
     const currentRecord = readInstanceStateFile(record.statePath);
@@ -1810,10 +1894,15 @@ function removeStateRecord(
     }
     quarantine = `${record.statePath}.quarantine-${process.pid}-${randomUUID()}`;
     renameSync(record.statePath, quarantine);
-    fd = openSync(
-      quarantine,
-      fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
-    );
+    if (process.platform === 'win32') {
+      nativeFile = openWindowsPrivateFile(quarantine, 'read', true);
+      fd = nativeFile.fileDescriptor();
+    } else {
+      fd = openSync(
+        quarantine,
+        fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
+      );
+    }
     const moved = fstatSync(fd);
     if (
       moved.dev !== record.stateIdentity.dev ||
@@ -1835,7 +1924,8 @@ function removeStateRecord(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
     throw error;
   } finally {
-    if (fd !== undefined) closeSync(fd);
+    if (nativeFile) nativeFile.close();
+    else if (fd !== undefined) closeSync(fd);
     release();
   }
 }
@@ -1872,6 +1962,9 @@ function readPriorPidInstanceState(
 }
 
 function validateInstanceStateDirectory(directory: string): void {
+  if (process.platform === 'win32') {
+    assertWindowsPrivateDirectory(directory);
+  }
   const info = lstatSync(directory);
   // POSIX permission bits are meaningless on Windows: `mkdirSync({mode:0o700})`
   // does not set them and `lstat().mode` is synthetic, so this check would
@@ -1892,7 +1985,13 @@ function validateInstanceStateDirectory(directory: string): void {
 }
 
 function ensureInstanceStateDirectory(directory: string): void {
+  const existed = existsSync(directory);
   mkdirSync(directory, { mode: 0o700, recursive: true });
+  if (process.platform === 'win32' && !existed) {
+    hardenWindowsPathsTrusted(runWindowsTrustCommand, [
+      { kind: 'directory', path: directory },
+    ]);
+  }
   validateInstanceStateDirectory(directory);
 }
 
@@ -1911,8 +2010,14 @@ function syncInstanceStateDirectory(directory: string): void {
 function readInstanceStateFile(path: string): InstanceStateRecord {
   validateInstanceStateDirectory(dirname(path));
   let fd: number | undefined;
+  let nativeFile: ReturnType<typeof openWindowsPrivateFile> | undefined;
   try {
-    fd = openSync(path, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+    if (process.platform === 'win32') {
+      nativeFile = openWindowsPrivateFile(path, 'read', true);
+      fd = nativeFile.fileDescriptor();
+    } else {
+      fd = openSync(path, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+    }
     const info = fstatSync(fd);
     if (
       !info.isFile() ||
@@ -1925,7 +2030,9 @@ function readInstanceStateFile(path: string): InstanceStateRecord {
         `Unsafe Station instance-state file (expected owned mode 0600): ${path}`,
       );
     }
-    const stateContent = readFileSync(fd, 'utf-8');
+    const stateContent = nativeFile
+      ? nativeFile.read(2 ** 31 - 1).toString('utf8')
+      : readFileSync(fd, 'utf-8');
     const parsed = JSON.parse(stateContent) as Partial<InstanceStateRecord>;
     const instanceId = parsed.instanceId;
     if (!instanceId || typeof instanceId !== 'string') {
@@ -1962,7 +2069,8 @@ function readInstanceStateFile(path: string): InstanceStateRecord {
       stateContent,
     };
   } finally {
-    if (fd !== undefined) closeSync(fd);
+    if (nativeFile) nativeFile.close();
+    else if (fd !== undefined) closeSync(fd);
   }
 }
 
@@ -2609,6 +2717,8 @@ function writeInstanceState(record: InstanceStateRecord): void {
   const backup = `${record.statePath}.prior-${process.pid}-${randomUUID()}`;
   let fd: number | undefined;
   let publishedFd: number | undefined;
+  let nativeTemporary: ReturnType<typeof openWindowsPrivateFile> | undefined;
+  let nativePublished: ReturnType<typeof openWindowsPrivateFile> | undefined;
   let temporaryIdentity: { dev: number; ino: number } | undefined;
   let publishedTemporary = false;
   try {
@@ -2616,15 +2726,20 @@ function writeInstanceState(record: InstanceStateRecord): void {
       readInstanceStateFile(record.statePath);
       linkSync(record.statePath, backup);
     }
-    fd = openSync(
-      temporary,
-      fsConstants.O_WRONLY |
-        fsConstants.O_CREAT |
-        fsConstants.O_EXCL |
-        (fsConstants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    fchmodSync(fd, 0o600);
+    if (process.platform === 'win32') {
+      nativeTemporary = openWindowsPrivateFile(temporary, 'create', true);
+      fd = nativeTemporary.fileDescriptor();
+    } else {
+      fd = openSync(
+        temporary,
+        fsConstants.O_WRONLY |
+          fsConstants.O_CREAT |
+          fsConstants.O_EXCL |
+          (fsConstants.O_NOFOLLOW ?? 0),
+        0o600,
+      );
+    }
+    if (process.platform !== 'win32') fchmodSync(fd, 0o600);
     writeFileSync(fd, serialized, 'utf8');
     fsyncSync(fd);
     const temporaryInfo = fstatSync(fd);
@@ -2632,10 +2747,15 @@ function writeInstanceState(record: InstanceStateRecord): void {
     renameSync(temporary, record.statePath);
     publishedTemporary = true;
     syncInstanceStateDirectory(instanceStateDir);
-    publishedFd = openSync(
-      record.statePath,
-      fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
-    );
+    if (process.platform === 'win32') {
+      nativePublished = openWindowsPrivateFile(record.statePath, 'read', true);
+      publishedFd = nativePublished.fileDescriptor();
+    } else {
+      publishedFd = openSync(
+        record.statePath,
+        fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
+      );
+    }
     const publishedInfo = fstatSync(publishedFd);
     if (
       !publishedInfo.isFile() ||
@@ -2652,9 +2772,13 @@ function writeInstanceState(record: InstanceStateRecord): void {
         `Failed to publish secure instance state: ${record.statePath}`,
       );
     }
-    closeSync(publishedFd);
+    if (nativePublished) nativePublished.close();
+    else closeSync(publishedFd);
+    nativePublished = undefined;
     publishedFd = undefined;
-    closeSync(fd);
+    if (nativeTemporary) nativeTemporary.close();
+    else closeSync(fd);
+    nativeTemporary = undefined;
     fd = undefined;
     rmSync(backup, { force: true });
     syncInstanceStateDirectory(instanceStateDir);
@@ -2677,10 +2801,11 @@ function writeInstanceState(record: InstanceStateRecord): void {
     syncInstanceStateDirectory(instanceStateDir);
     throw error;
   } finally {
-    if (publishedFd !== undefined) closeSync(publishedFd);
-    if (fd !== undefined) closeSync(fd);
+    if (nativePublished) nativePublished.close();
+    else if (publishedFd !== undefined) closeSync(publishedFd);
+    if (nativeTemporary) nativeTemporary.close();
+    else if (fd !== undefined) closeSync(fd);
     rmSync(temporary, { force: true });
-    rmSync(backup, { force: true });
     release();
   }
   // The record supersedes a prior-format pid file (source checkouts only).
@@ -2710,21 +2835,25 @@ export function homeFlag(
 }
 
 /**
- * The stop command a start prints. A prebuilt archive keeps an instance's
- * record in the Station root its home belongs to (#2675), so for any home but
- * the default the command names it; a bare `station stop` would search the
- * default home's root. A source checkout's records do not depend on the home.
+ * The home selector a start banner prints beside `--instance`: nothing for the
+ * default home, otherwise the home this start used. The Open line and the Stop
+ * line both take it from here, so a command copied from either selects the same
+ * Station.
  */
+function renderHomeSelector(
+  projectHome: string,
+  homeSource: LifecycleHomeSource,
+): string {
+  return homeSource === 'default' ? '' : homeFlag(projectHome);
+}
+
+/** The stop command a start prints: same selectors as its open command. */
 function renderStopCommand(
   instanceId: string,
   projectHome: string,
   homeSource: LifecycleHomeSource,
 ): string {
-  const home =
-    LIFECYCLE_CODE_ROOT.kind === 'prebuilt-archive' && homeSource !== 'default'
-      ? homeFlag(projectHome)
-      : '';
-  return `station stop${home} --instance=${instanceId}`;
+  return `station stop${renderHomeSelector(projectHome, homeSource)} --instance=${instanceId}`;
 }
 
 /**
@@ -2850,6 +2979,16 @@ function hostForUrl(host: string): string {
   return isIP(probeHost) === 6 ? `[${probeHost}]` : probeHost;
 }
 
+/** Whether a listener bound to `host` answers on a loopback address. */
+function listensOnLoopback(host: string): boolean {
+  return (
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1' ||
+    host.startsWith('127.')
+  );
+}
+
 function activeLocalApiBase(
   host: string,
   serverPort: number,
@@ -2859,7 +2998,7 @@ function activeLocalApiBase(
   if (host === '::1' || host.startsWith('127.')) {
     return `http://${hostForUrl(host)}:${serverPort}`;
   }
-  return undefined;
+  return `http://127.0.0.1:${serverPort}`;
 }
 
 function getReservedPorts(
@@ -4018,11 +4157,14 @@ const INTERNAL_PROXY_CALLER_HEADER = 'x-station-proxy-caller';
  *   positive evidence something else owns the port (lost port race or a
  *   draining previous boot). Never grounds for extending the deadline.
  * - 'http-error': a listener answered non-2xx.
+ * - 'supervisor-not-serving': the boot triple matched, but the supervisor
+ *   did not confirm the API read came from a stable serving generation.
  */
 export type IdentityWaitFailureKind =
   | 'no-listener'
   | 'request-timeout'
   | 'gateway-unavailable'
+  | 'supervisor-not-serving'
   | 'http-error'
   | 'identity-mismatch';
 
@@ -4067,6 +4209,8 @@ export function classifyIdentityWaitError(
 }
 
 export interface IdentityWaitOptions {
+  /** The parent that must admit the API generation during supervised start. */
+  supervisor?: { target: SupervisorRequestTarget; pid: number; port: number };
   /**
    * Liveness probe for the supervised child whose readiness is being awaited.
    * Providing it opts into bounded deadline extension: when the base deadline
@@ -4106,6 +4250,9 @@ export function childExitedBeforeReadinessMessage(
   if (lastKind === 'identity-mismatch') {
     return `Station process exited; ${url} answered as a different instance (${lastFailure}): ${mismatchDetail}`;
   }
+  if (lastKind === 'supervisor-not-serving') {
+    return `Station supervisor exited before confirming an admitted API generation at ${url}`;
+  }
   if (lastKind === 'http-error' || lastKind === 'gateway-unavailable') {
     return `Station process exited; ${url} answered ${lastFailure}`;
   }
@@ -4116,9 +4263,62 @@ function throwIfReadinessAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) throw new Error('Readiness wait abandoned');
 }
 
+type StartupIdentity = { instanceId: string; sha: string; bootId: string };
+
+function matchesStartupIdentity(
+  expected: StartupIdentity,
+  actual: Partial<StartupIdentity>,
+): boolean {
+  return (
+    actual.instanceId === expected.instanceId &&
+    actual.sha === expected.sha &&
+    actual.bootId === expected.bootId
+  );
+}
+
+async function confirmAdmittedIdentity(
+  supervisor: NonNullable<IdentityWaitOptions['supervisor']>,
+  expected: StartupIdentity,
+  url: string,
+  signal: AbortSignal,
+  headers?: Readonly<Record<string, string>>,
+): Promise<boolean> {
+  const binding = {
+    pid: supervisor.pid,
+    port: supervisor.port,
+  };
+  const first = await readAdmittedGeneration(
+    supervisor.target,
+    binding,
+    signal,
+  );
+  if (!first) return false;
+  // HTTP reports the launch identity, which a replacement inherits. The
+  // supervisor reports a separate boot ID for each generation. Hold that
+  // admission fixed across a fresh HTTP identity read.
+  const response = await requestIdentity(url, signal, headers, true);
+  if (!response.ok) {
+    await response.body?.cancel();
+    return false;
+  }
+  if (
+    !matchesStartupIdentity(
+      expected,
+      (await response.json()) as Partial<StartupIdentity>,
+    )
+  )
+    return false;
+  const last = await readAdmittedGeneration(supervisor.target, binding, signal);
+  return (
+    last?.generation === first.generation &&
+    last.pid === first.pid &&
+    last.bootId === first.bootId
+  );
+}
+
 export async function waitForIdentity(
   url: string,
-  expected: { instanceId: string; sha: string; bootId: string },
+  expected: StartupIdentity,
   timeoutMs = STARTUP_READINESS_TIMEOUT_MS,
   headers?: Readonly<Record<string, string>>,
   options?: IdentityWaitOptions,
@@ -4175,16 +4375,32 @@ export async function waitForIdentity(
           response.json(),
           deadlineExceeded,
         ])) as Partial<typeof expected>;
-        if (
-          actual.instanceId === expected.instanceId &&
-          actual.sha === expected.sha &&
-          actual.bootId === expected.bootId
-        ) {
-          return;
+        if (matchesStartupIdentity(expected, actual)) {
+          const supervisor = options?.supervisor;
+          if (
+            !supervisor ||
+            (await Promise.race([
+              confirmAdmittedIdentity(
+                supervisor,
+                expected,
+                url,
+                options?.signal
+                  ? AbortSignal.any([controller.signal, options.signal])
+                  : controller.signal,
+                headers,
+              ),
+              deadlineExceeded,
+            ]))
+          )
+            return;
+          lastFailure =
+            'supervisor has no matching admitted serving generation';
+          lastKind = 'supervisor-not-serving';
+        } else {
+          lastFailure = 'managed boot identity mismatch';
+          lastKind = 'identity-mismatch';
+          lastMismatchDetail = describeIdentityMismatch(expected, actual);
         }
-        lastFailure = 'managed boot identity mismatch';
-        lastKind = 'identity-mismatch';
-        lastMismatchDetail = describeIdentityMismatch(expected, actual);
       } else {
         lastFailure = `${response.status} ${response.statusText}`.trim();
         lastKind = classifyIdentityWaitStatus(response.status);
@@ -4375,15 +4591,16 @@ function probeTcpListenerOnce(
 /**
  * Node's fetch may append its own Host field to a caller-supplied Host. The
  * hosted ingress deliberately rejects duplicate Host fields, so use the node
- * HTTP client only for these internal exact-host probes. Local mode keeps its
- * existing fetch path byte-for-byte.
+ * HTTP client for these internal exact-host probes. The supervised admission
+ * confirmation also uses it without a connection pool.
  */
 function requestIdentity(
   url: string,
   signal: AbortSignal,
   headers?: Readonly<Record<string, string>>,
+  freshConnection = false,
 ): Promise<Response> {
-  if (!headers?.Host) {
+  if (!headers?.Host && !freshConnection) {
     return fetch(url, {
       headers: { Accept: 'application/json', ...headers },
       signal,
@@ -4395,6 +4612,7 @@ function requestIdentity(
       {
         headers: { Accept: 'application/json', ...headers },
         signal,
+        ...(freshConnection ? { agent: false } : {}),
       },
       (response) => {
         const chunks: Buffer[] = [];
@@ -4976,6 +5194,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
 
   let serverStdio: any = 'ignore';
   let logDescriptor: number | null = null;
+  let nativeLog: ReturnType<typeof openWindowsPrivateFile> | undefined;
   const requestedLogDirectory = dirname(logFile);
   const homeRelation = relative(resolve(projectHome), requestedLogDirectory);
   const logDirectoryIsInsideHome =
@@ -5043,47 +5262,54 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     );
   }
   if (!hasExplicitLogFile || !logDirectoryExisted) {
-    chmodSync(logDirectory, 0o700);
-  }
-  {
-    if (existsSync(logFile)) {
-      const info = lstatSync(logFile);
-      if (!info.isFile() || info.isSymbolicLink()) {
-        throw new Error(`Log path must be a regular file: ${logFile}`);
-      }
-      if (
-        typeof process.getuid === 'function' &&
-        info.uid !== process.getuid()
-      ) {
-        throw new Error(
-          `Log path must be owned by the current user: ${logFile}`,
-        );
-      }
+    if (process.platform === 'win32') {
+      hardenWindowsPathsTrusted(runWindowsTrustCommand, [
+        { kind: 'directory', path: logDirectory },
+      ]);
+    } else {
+      chmodSync(logDirectory, 0o700);
     }
-    logDescriptor = openSync(
-      logFile,
-      fsConstants.O_APPEND |
-        fsConstants.O_CREAT |
-        fsConstants.O_WRONLY |
-        (fsConstants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    const openedInfo = fstatSync(logDescriptor);
-    if (!openedInfo.isFile()) {
-      closeSync(logDescriptor);
-      logDescriptor = null;
+  }
+  if (existsSync(logFile)) {
+    const info = lstatSync(logFile);
+    if (!info.isFile() || info.isSymbolicLink()) {
       throw new Error(`Log path must be a regular file: ${logFile}`);
     }
+    if (typeof process.getuid === 'function' && info.uid !== process.getuid()) {
+      throw new Error(`Log path must be owned by the current user: ${logFile}`);
+    }
+  }
+  try {
+    if (process.platform === 'win32') {
+      nativeLog = openWindowsPrivateFile(logFile, 'log', true);
+      logDescriptor = nativeLog.fileDescriptor();
+    } else {
+      logDescriptor = openSync(
+        logFile,
+        fsConstants.O_APPEND |
+          fsConstants.O_CREAT |
+          fsConstants.O_WRONLY |
+          (fsConstants.O_NOFOLLOW ?? 0),
+        0o600,
+      );
+    }
+    const openedInfo = fstatSync(logDescriptor);
+    if (!openedInfo.isFile())
+      throw new Error(`Log path must be a regular file: ${logFile}`);
     if (
       typeof process.getuid === 'function' &&
       openedInfo.uid !== process.getuid()
     ) {
-      closeSync(logDescriptor);
-      logDescriptor = null;
       throw new Error(`Log path must be owned by the current user: ${logFile}`);
     }
-    fchmodSync(logDescriptor, 0o600);
+    if (process.platform !== 'win32') fchmodSync(logDescriptor, 0o600);
     serverStdio = ['ignore', logDescriptor, logDescriptor];
+  } catch (error) {
+    if (nativeLog) nativeLog.close();
+    else if (logDescriptor !== null) closeSync(logDescriptor);
+    nativeLog = undefined;
+    logDescriptor = null;
+    throw error;
   }
 
   const serverEnv: Record<string, string> = {
@@ -5197,31 +5423,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         poll: process.env.STATION_DEV_WATCH_POLL === '1',
       })
     : undefined;
-  let telemetryNoticesToShow: Array<'kontour' | 'operator'> = [
-    'kontour',
-    'operator',
-  ];
-  try {
-    const state = JSON.parse(
-      readFileSync(join(projectHome, 'config', 'telemetry-daily.json'), 'utf8'),
-    );
-    telemetryNoticesToShow = telemetryNoticesToShow.filter(
-      (publisher) =>
-        state.notices?.[publisher]?.inventoryRevision !==
-        LITE_TELEMETRY_INVENTORY_REVISION,
-    );
-  } catch {
-    // The server records the log receipt asynchronously after HTTP readiness.
-  }
-  // #4521: under a managed policy that turns telemetry off there is no
-  // sharing to announce. A policy that cannot be read stops the server, so
-  // the notice would not apply either.
-  try {
-    if (loadInstalledManagedPolicy()?.summary.limits.telemetry === false)
-      telemetryNoticesToShow = [];
-  } catch {
-    telemetryNoticesToShow = [];
-  }
   // The supervisor, when this start runs one, is the process spawned here:
   // it forks the core server and owns the instance from now on.
   const launch = planServerLaunch({
@@ -5284,7 +5485,8 @@ export async function start(opts: StartOptions = {}): Promise<void> {
       );
     }
   } finally {
-    if (logDescriptor !== null) closeSync(logDescriptor);
+    if (nativeLog) nativeLog.close();
+    else if (logDescriptor !== null) closeSync(logDescriptor);
   }
   let uiProc: ReturnType<typeof spawn> | undefined;
   let generation: InstanceStateRecord;
@@ -5465,11 +5667,25 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         waitForIdentity(
           hostedProbeAuthority
             ? `http://${healthHost}:${uiPort}/api/system/identity`
-            : `http://${healthHost}:${serverPort}/api/system/identity`,
+            : host === '0.0.0.0'
+              ? `http://${healthHost}:${serverPort}/api/system/identity`
+              : `${activeLocalApiBase(host, serverPort)}/api/system/identity`,
           { instanceId, sha: serverEnv.STATION_BUILD_SHA, bootId },
           STARTUP_READINESS_TIMEOUT_MS,
           readinessHeaders,
-          { childAlive: childAliveProbe(serverProc.pid), signal },
+          {
+            childAlive: childAliveProbe(serverProc.pid),
+            signal,
+            ...(launch.supervised
+              ? {
+                  supervisor: {
+                    target: supervisorTarget(generation),
+                    pid: serverProc.pid!,
+                    port: serverPort,
+                  },
+                }
+              : {}),
+          },
         ),
       (signal) =>
         waitForTcpOk(host, serverPort + 2, STARTUP_READINESS_TIMEOUT_MS, {
@@ -5495,7 +5711,56 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           { childAlive: childAliveProbe(uiProc.pid), signal },
         ),
     ]);
-    if (telemetryNoticesToShow.length) console.error(liteTelemetryNoticeText());
+    if (
+      installedPolicy?.summary.limits.telemetry !== false &&
+      ['', '0', undefined].includes(serverEnv.DO_NOT_TRACK) &&
+      !['off', 'lite', 'full'].includes(
+        serverEnv.STATION_TELEMETRY_TIER?.trim() ?? '',
+      )
+    ) {
+      let hasSavedChoices = false;
+      // A usage-sharing choice that did not finish is undone by the server on
+      // its next start, so what it saved does not count as a choice yet: while
+      // its journal stands (anything but a clear absence) the notice is
+      // printed. The server's own stderr goes to the instance log, never to
+      // this terminal.
+      let choiceUnfinished = false;
+      try {
+        statSync(join(projectHome, 'config', 'telemetry-consent-pending.json'));
+        choiceUnfinished = true;
+      } catch (error) {
+        choiceUnfinished = (error as NodeJS.ErrnoException)?.code !== 'ENOENT';
+      }
+      try {
+        const config = JSON.parse(
+          readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
+        );
+        hasSavedChoices =
+          (config.telemetryTier?.kontour !== undefined &&
+            config.telemetryTier?.operator !== undefined) ||
+          typeof config.telemetryEnabled === 'boolean';
+        if (choiceUnfinished) hasSavedChoices = false;
+      } catch {
+        // The running server also reports outstanding choices in its log.
+      }
+      if (!hasSavedChoices) {
+        // A bare `station telemetry confirm` names no Station and is refused
+        // (`authentication_required`) from a terminal that never paired with
+        // this one, and `--api-base` alone carries no credential. So the
+        // notice points at the app, and the terminal path is the pair that
+        // works as printed: an IP-literal loopback endpoint (bearer
+        // credentials refuse a bare `localhost`), then the saved Station. A
+        // listener bound only to a non-loopback address cannot be reached on
+        // loopback, so it gets the in-app path alone.
+        console.error(liteTelemetryNoticeText());
+        if (listensOnLoopback(host)) {
+          for (const line of liteTelemetryTerminalLines(
+            activeLocalApiBase(host, serverPort),
+          ))
+            console.error(line);
+        }
+      }
+    }
     const activeApiBase = activeLocalApiBase(host, serverPort);
     if (activeApiBase) {
       publishActiveLocalStation(
@@ -5529,7 +5794,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     // working with no other signal.
     // Same selectors this instance was started with, so the command works as
     // printed (like the "Stop with" line below).
-    const openHome = homeSource === 'default' ? '' : homeFlag(projectHome);
+    const openHome = renderHomeSelector(projectHome, homeSource);
     console.log(
       `            (single-use sign-in link; \`station open --print${openHome} --instance=${instanceId}\` makes a new one)`,
     );
@@ -5544,7 +5809,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     const consentState = hostedProbeAuthority
       ? null
       : await fetchConsentAvailability(
-          `http://${healthHost}:${serverPort}/api/system/instance`,
+          `${activeLocalApiBase(host, serverPort)}/api/system/instance`,
           readinessHeaders,
         );
     if (consentState?.status === 'listening') {
@@ -6144,9 +6409,18 @@ function assertStationHomeInactive(
   // only handle a reader has for stopping the thing, and findRunning discards
   // it (station#3064 made this population include supervised services, whose
   // remedy is a different command).
-  const registryPathExists =
-    operation !== 'reset' &&
-    existsSync(resolveInstanceRegistryPath(projectHome));
+  const registryPath = resolveInstanceRegistryPath(projectHome);
+  let registryPathExists = true;
+  try {
+    if (!lstatSync(registryPath).isFile()) {
+      throw new Error(
+        `Station instance registry is not a regular file: ${registryPath}`,
+      );
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    registryPathExists = false;
+  }
   const homeInstances = registryPathExists
     ? findRunningHomeInstances(projectHome)
     : [];

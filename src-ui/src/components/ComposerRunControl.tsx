@@ -1,11 +1,9 @@
-import {
-  type EngineId,
-  parseEngineId,
-} from '@kontourai/station-contracts/agent-identity';
+import { type EngineId } from '@kontourai/station-contracts/agent-identity';
 import {
   cloneElement,
   isValidElement,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -16,8 +14,9 @@ import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
   ComposerRunSetupClose,
+  ComposerTextarea,
 } from './ComposerChoiceSummary';
-import { AgentIcon } from './icons/AgentIcon';
+import { AgentIcon, agentIconEngineId } from './icons/AgentIcon';
 import {
   BrandIcon,
   hasBundledEngineMark,
@@ -42,6 +41,7 @@ export function ComposerRunControl({
   notice,
   description,
   closeHandle,
+  textareaRef,
 }: {
   label: string;
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
@@ -58,6 +58,7 @@ export function ComposerRunControl({
    * Receives the panel's close, for a picker rendered outside the panel whose
    * choice opens a dialog that should replace it (an engine switch on a phone).
    */
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
   closeHandle?: { current: (() => void) | null };
 }) {
   const agent =
@@ -65,8 +66,7 @@ export function ComposerRunControl({
     icon.type === AgentIcon
       ? icon.props.agent
       : undefined;
-  const agentEngine =
-    agent && (agent.engineId ?? parseEngineId(agent.slug ?? agent.id));
+  const agentEngine = agent && agentIconEngineId(agent);
   // Explicit artwork wins over the engine's default mark, just as in BrandIcon.
   const agentBrand = agent?.icon?.startsWith('brand:')
     ? agent.icon.slice(6)
@@ -231,11 +231,13 @@ export function ComposerRunControl({
       )}
       <ResponsiveDialogSurface
         open={open}
+        preserveComposerFocus
+        composerTextareaRef={textareaRef}
         layer="popover"
         // A picker opened from a choice here replaces this panel rather than
         // stacking on it.
         yieldToChildPopover
-        ariaLabel="Run setup"
+        ariaLabel="Agent & model"
         onClose={() => setOpen(false)}
         anchorRef={trigger}
         returnFocusTarget={trigger.current}
@@ -243,14 +245,16 @@ export function ComposerRunControl({
         panelClassName="composer-popover-panel composer-run-panel"
       >
         <ResponsiveDialogHeader
-          title="Run setup"
-          closeLabel="Close run setup"
+          title="Agent & model"
+          closeLabel="Close settings"
           onClose={() => setOpen(false)}
         />
         <ComposerChoiceSummary.Provider value={publish}>
           <ComposerRunSetupClose.Provider value={close}>
             <div id={contentId} className="composer-run-panel__choices">
-              {children}
+              <ComposerTextarea.Provider value={textareaRef}>
+                {children}
+              </ComposerTextarea.Provider>
             </div>
           </ComposerRunSetupClose.Provider>
         </ComposerChoiceSummary.Provider>

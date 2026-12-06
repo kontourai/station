@@ -10,15 +10,17 @@ import {
   useSetTaskPullRequestWatchMutation,
   useTaskPullRequestWatchQuery,
 } from '@kontourai/station-sdk';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ErrorState, SkeletonList } from '../../components/state';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './TaskPullRequestWatchPanel.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /** How often an open Task re-reads its pull request watch. */
 const REFRESH_MS = 30_000;
@@ -35,6 +37,10 @@ export function watchStateBadge(state: TaskPullRequestWatchState): {
       return { word: 'Ready for you', tone: 'positive' };
     case 'fixing':
       return { word: 'Fixing', tone: 'active' };
+    case 'reviewing':
+      return { word: 'Review pending', tone: 'active' };
+    case 'review-needed':
+      return { word: 'Review needs you', tone: 'caution' };
     case 'budget-spent':
       return { word: 'Fix attempts used', tone: 'caution' };
     case 'elsewhere':
@@ -53,6 +59,8 @@ export function watchStateLine(
   pullRequest: TaskPullRequestWatchView['pullRequests'][number],
 ): string | undefined {
   const state = pullRequest.watch;
+  if (state.state === 'reviewing' || state.state === 'review-needed')
+    return state.detail;
   if (state.state === 'budget-spent')
     return state.failing.length
       ? `Still failing: ${state.failing.join(', ')}`
@@ -87,6 +95,7 @@ function useTaskPullRequestWatch(task: TaskRecord) {
  * it.
  */
 export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
+  const { navigate } = useNavigation();
   const { available, view, setMode } = useTaskPullRequestWatch(task);
   const [refusalsOpen, setRefusalsOpen] = useState(false);
   if (!available) return null;
@@ -100,10 +109,9 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
       <div className="task-pr-watch__title">
         <h2 id="task-pr-watch-heading">Pull request watch</h2>
         {data && (
-          <Badge
-            tone={data.watching ? 'active' : 'neutral'}
-            value={data.watching ? 'Watching' : 'Not watching'}
-          />
+          <StatusChip tone={data.watching ? 'active' : 'neutral'}>
+            {data.watching ? 'Watching' : 'Not watching'}
+          </StatusChip>
         )}
       </div>
       {view.isLoading && (
@@ -192,11 +200,27 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
                       )}
                     </span>
                     {data.watching && (
-                      <Badge tone={badge.tone} value={badge.word} />
+                      <StatusChip tone={badge.tone}>{badge.word}</StatusChip>
                     )}
                     {data.watching && line && (
                       <span className="task-pr-watch__line">{line}</span>
                     )}
+                    {data.watching &&
+                      task.sessionId &&
+                      (pullRequest.watch.state === 'reviewing' ||
+                        pullRequest.watch.state === 'review-needed') && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            navigate(
+                              `/tasks/${encodeURIComponent(task.id)}?taskView=conversation`,
+                            )
+                          }
+                        >
+                          Open chat
+                        </Button>
+                      )}
                   </li>
                 );
               })}
@@ -218,16 +242,15 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
                       <span className="task-pr-watch__name">
                         {PULL_REQUEST_WATCH_REFUSAL_WORDS[refusal.kind]}
                       </span>
-                      <Badge
+                      <StatusChip
                         tone={
                           refusal.outcome === 'refused' ? 'caution' : 'active'
                         }
-                        value={
-                          refusal.outcome === 'refused'
-                            ? 'Refused'
-                            : 'Asked you'
-                        }
-                      />
+                      >
+                        {refusal.outcome === 'refused'
+                          ? 'Refused'
+                          : 'Asked you'}
+                      </StatusChip>
                       <code className="task-pr-watch__line">
                         {refusal.detail}
                       </code>

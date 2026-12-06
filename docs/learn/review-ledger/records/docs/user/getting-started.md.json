@@ -68,12 +68,6 @@
 
     "src-ui/src/components/chat/composer-mentions.ts",
 
-    "src-ui/src/components/first-run/AboutYouStep.tsx",
-
-    "src-ui/src/components/first-run/FirstRunFlow.tsx",
-
-    "src-ui/src/components/first-run/FirstRunHomeChapter.tsx",
-
     "src-ui/src/components/header/Header.tsx",
 
     "src-ui/src/components/header/useHeaderViewModel.ts",
@@ -276,8 +270,6 @@
 
     "src-ui/src/utils/inbox-dismissal-store.ts",
 
-    "src-ui/src/hooks/useInboxSwipe.ts",
-
     "src-ui/src/contexts/active-chats-store.ts",
 
     "src-ui/src/__tests__/inbox-dismissal.test.tsx",
@@ -342,7 +334,17 @@
 
     "src-ui/src/components/chat-dock/__tests__/useChatDockOverlays.child-intents.test.tsx",
 
-    "tests/child-transcript-chat.spec.ts"
+    "tests/child-transcript-chat.spec.ts",
+
+    "src-ui/src/hooks/useSwipeActions.ts",
+
+    "src-server/routes/external-session-history.ts",
+
+    "src-ui/src/components/chat/ExternalSessionHistory.tsx",
+
+    "src-ui/src/components/home/FoundEngines.tsx",
+
+    "src-ui/src/views/settings/AboutYouSettings.tsx"
   ],
 
   "checks": [

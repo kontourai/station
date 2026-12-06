@@ -78,7 +78,7 @@ describe('the engine picker: peer engine rows, with Station spelled as its own c
     expect(markup).toContain('Station');
     expect(markup).toContain('Codex');
     expect(markup).toContain('More about Engine capabilities');
-    expect(markup).not.toContain('Use a model connection');
+    expect(markup).not.toContain('Use a provider');
     expect(markup).not.toContain('Use an installed agent CLI');
     // The Station choice describes Station's own engine, never a
     // managed-runtime id presented as "Station".
@@ -302,9 +302,9 @@ describe('the CLI list carries the retired engine picker’s outstanding propert
     fireEvent.click(screen.getByRole('button', { name: 'Set one up' }));
 
     expect(window.location.pathname + window.location.search).toBe(
-      '/connections/engines',
+      '/customize/engines',
     );
-    expect(navigationStore.getSnapshot().pathname).toBe('/connections/engines');
+    expect(navigationStore.getSnapshot().pathname).toBe('/customize/engines');
   });
 });
 

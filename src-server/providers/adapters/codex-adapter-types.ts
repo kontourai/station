@@ -68,6 +68,7 @@ export type JsonRpcId = string | number;
 
 export interface PendingApprovalRequest {
   openedEventId?: string;
+  allOffered?: boolean;
   blocking?: boolean;
   rpcRequestId: JsonRpcId;
   method: string;
@@ -102,6 +103,13 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
   boundChannelClosed?: boolean;
   boundChannelCurrent?: () => boolean;
   closeBoundTools?: () => Promise<void>;
+  /**
+   * The session's Station pre-tool policy, held for the engine's life even
+   * without bound tools: Station reads its launch binding to restart a
+   * session whose integrations or Agent changed at its next turn. Codex's
+   * own MCP calls never pass through it.
+   */
+  launchPolicy?: unknown;
   boundToolApprovals?: Map<
     string,
     {
@@ -109,6 +117,7 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
       turnId: string;
       rpcKey: string;
       toolName: string;
+      allOffered: boolean;
     }
   >;
   cancelledBoundTurns?: Set<string>;
@@ -117,6 +126,7 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
   preparedResumeBindingKey?: string;
   externalThreadId: string;
   codexThreadId: string;
+  reportedApprovalReviewer?: import('@kontourai/station-contracts/provider').EngineApprovalReviewer;
   process: CodexProcessLike;
   session: ProviderSession;
   rpcRequestCounter: number;
@@ -132,6 +142,8 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
    * auto-accepts later calls without re-prompting. Dies with the session.
    */
   approvedTools: Set<string>;
+  allGranted?: boolean;
+  denyApprovals?: boolean;
   /**
    * The approval mode the latest turn ran at (`never` is full access), from
    * the posture it was sent. Absent until a turn sends one.
@@ -250,6 +262,7 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
    * #2458: this session's Codex subagents as child work
    * (`codex-adapter-child-work.ts`). Created on first use.
    */
+  childModelAcceptsImages?: (modelId: string | undefined) => boolean;
   childWork?: CodexChildWorkState;
   /**
    * The absolute `CODEX_HOME` this session's app-server was spawned under,

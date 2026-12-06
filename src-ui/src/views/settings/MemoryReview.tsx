@@ -13,13 +13,13 @@ import {
   useFeaturePreviewsQuery,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Badge } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import './MemoryReview.css';
+import { StatusChip } from '../../components/StatusChip';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 const LABEL: Record<
@@ -88,14 +88,15 @@ function QueueCard({
       <div className="memory-review__card-head">
         <h4>{item.question}</h4>
         {decided && item.decision ? (
-          <Badge
-            value={DECISION_TEXT[item.decision.outcome]}
+          <StatusChip
             tone={item.decision.outcome === 'reject' ? 'neutral' : 'positive'}
-          />
+          >
+            {DECISION_TEXT[item.decision.outcome]}
+          </StatusChip>
         ) : item.decision?.outcome === 'hold' ? (
-          <Badge value="Left open" tone="neutral" />
+          <StatusChip tone="neutral">Left open</StatusChip>
         ) : (
-          <Badge value="Needs a decision" tone="caution" />
+          <StatusChip tone="caution">Needs a decision</StatusChip>
         )}
       </div>
       <ul className="memory-review__reasons">
@@ -392,10 +393,9 @@ export function MemoryReview() {
                 <li key={entry.claimId} className="memory-review__card">
                   <div className="memory-review__card-head">
                     <ClaimLine claim={entry} />
-                    <Badge
-                      value={LABEL[entry.review.label].text}
-                      tone={LABEL[entry.review.label].tone}
-                    />
+                    <StatusChip tone={LABEL[entry.review.label].tone}>
+                      {LABEL[entry.review.label].text}
+                    </StatusChip>
                   </div>
                   <blockquote>“{entry.source.excerpt}”</blockquote>
                   <dl className="memory-review__history">

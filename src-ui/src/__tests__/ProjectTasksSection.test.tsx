@@ -35,6 +35,11 @@ const {
   useTasksQuery: vi.fn(),
   useOrchestrationSessionActivityQuery: vi.fn(),
 }));
+let showPullRequestRollup = false;
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(showPullRequestRollup ? ['pull-request-agent-feedback'] : []),
+}));
 const invalidateQueries = vi.fn();
 const setQueryData = vi.fn();
 const createTask = vi.fn();
@@ -177,6 +182,7 @@ vi.mock('../contexts/useOpenInRegion', () => ({
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   taskQueries: {
     list: (projectId?: string) => ({ queryKey: ['tasks', projectId ?? 'all'] }),
     graph: (taskId: string) => ({ queryKey: ['task-graph', taskId] }),
@@ -247,6 +253,7 @@ describe('ProjectTasksSection', () => {
     showToast.mockReset();
     refetchTasks.mockReset();
     tasksError = undefined;
+    showPullRequestRollup = false;
     useTasksQuery.mockReset();
     useTasksQuery.mockImplementation(() => ({
       data: tasks,
@@ -426,6 +433,37 @@ describe('ProjectTasksSection', () => {
     expect(refetchTasks).toHaveBeenCalledOnce();
   });
 
+  test('the Task list refreshes its sources while keeping the selected row visible', async () => {
+    const refetchSessions = vi.fn();
+    const refetchProviderItems = vi.fn();
+    useOrchestrationSessionsQuery.mockReturnValue({
+      data: [],
+      refetch: refetchSessions,
+    });
+    useWorkItemsQuery.mockReturnValue({
+      data: workItemsData,
+      refetch: refetchProviderItems,
+    });
+    refetchTasks.mockRejectedValueOnce(new Error('Station busy'));
+    render(
+      <ProjectTasksSection
+        slug="project-alpha"
+        projectWorkingDirectory="/project"
+      />,
+    );
+    const row = screen.getByRole('link', { name: /^Existing task/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Task list actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Refresh tasks' }));
+    await waitFor(() => {
+      expect(refetchTasks).toHaveBeenCalledOnce();
+      expect(refetchSessions).toHaveBeenCalledOnce();
+      expect(refetchProviderItems).toHaveBeenCalledOnce();
+    });
+    expect(await screen.findByText('Couldn’t refresh')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Existing task/ })).toBe(row);
+    expect(dispatchTask).not.toHaveBeenCalled();
+  });
+
   test('Start on a Not started card dispatches it exactly as Dispatch does', async () => {
     dispatchTask.mockResolvedValue({ task: { ...tasks[0] } });
     render(
@@ -505,7 +543,8 @@ describe('ProjectTasksSection', () => {
     });
   });
 
-  test('only the board reads pull request facts from the forge', () => {
+  test('only the board reads pull request facts even with the preview enabled', () => {
+    showPullRequestRollup = true;
     const { unmount } = render(<ProjectTasksSection slug="project-alpha" />);
     expect(
       useTaskPullRequestFactsQuery.mock.calls.every(

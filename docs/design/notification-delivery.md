@@ -36,15 +36,38 @@ visibility; it does not detect an overlapping dialog or another occluding surfac
 Actions that transfer from Station details close that dialog before reporting their
 outcome in a toast. Failed actions stay available to retry; an action can name
 why it failed instead of the generic line. A toast's dismissal callback runs once
-when it leaves the screen, which
+when the toast is dismissed. A dismissed transient card stays inert while its
+exit animation finishes. A card displaced by stack overflow returns to the queue
+immediately so its reading timer pauses. The dismissal callback is what
 [General Undo](../../src-ui/src/components/undo/undoable-actions.tsx) uses to
 commit a deferred write, or to drop it when Station changes.
 [NotificationContainer](../../src-ui/src/components/notifications/NotificationContainer.tsx)
 adds **Troubleshoot** to an error-tone toast that has fewer than two actions
 and is not one of troubleshooting's own (`troubleshoot-*` deduplication keys);
 see [troubleshoot with an agent](troubleshoot-in-app.md).
-On touch, a sideways swipe dismisses a transient toast; approval and pairing
-cards keep their explicit dismiss.
+On touch, a sideways swipe dismisses a transient toast. Approval and pairing
+cards keep their explicit dismiss. When the phone Inbox is open, it reserves
+space for the displayed notification stack so the scope and search controls
+stay reachable. Taller stacks and the Inbox list scroll independently.
+
+The bell groups **Needs attention** and **Activity** in equal-width tabs.
+Tap a notification to open its destination. **Mark done** clears a session
+failure from Needs attention. On phones, drag the shared handle to resize the
+panel; with the **Swipe actions** preview, swipe a row to reveal the
+available management actions. The row menu offers the same snooze choices and
+dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
+dismissals offer **Undo** before Station saves them.
+
+The bell and the Notifications page share the same context line. It names
+the agent, Project and chat when Station has them, using the Agent and Project
+icons when available. A title that already names the chat appears once.
+Approvals keep the projected, redacted tool summary beside the request, with
+full request information available through **Details** when Station has it.
+
+Server-backed silent notifications remain in History and do not play a
+browser sound or show a transient toast. An otherwise audible turn completion
+keeps its category sound. The existing foreground check suppresses the toast
+for the chat the person is reading.
 
 [NotificationsPage](../../src-ui/src/pages/NotificationsPage.tsx) shows local
 recent messages separately from server attention. Persistence is opt-in through
@@ -92,7 +115,17 @@ follow-up. One completion episode per thread gets one alert. A later turn's
 completion joins the episode and its turn id names the record. So a user turn
 followed by Claude's own reply after a background
 child settles is one "finished", not "finished" then "replied". An episode
-made only of engine-opened turns reads "replied".
+made only of engine-opened turns reads "replied". An episode whose latest
+turn stopped at the engine's output limit reads "Your agent's reply was cut
+off", with "Open “<chat>” to see where the reply stopped.", instead of
+"finished" or "replied". A later reply that finishes whole clears it. Amended
+while building: a cut-off reply is over but incomplete, so announcing it as
+finished would say the work is done when it is not.
+
+Completion, failure and stop notices name the chat when Station has its
+title and explain what to review there. The link uses the Session ID.
+Provider response text and raw errors are kept in the chat. Device settings
+that hide notification previews still apply.
 
 What holds it ([finished-alert-hold.ts](../../src-server/services/orchestration/finished-alert-hold.ts),
 read by `OrchestrationService.readFinishedAlertHold`, plus the inbox's
@@ -119,7 +152,9 @@ follow-up expiring) and every `FINISHED_ALERT_RECHECK_MS` (10 s) while held.
 A hold that cannot be read fails open and the alert is sent.
 
 Failures, stops, approvals and questions are not held: a failure or stop ends
-the episode and is pushed at once, and the held finish is never sent. A
+the episode and is pushed at once, and the held finish is never sent. The
+listener retains the reported Stop for the existing settlement window so a
+duplicate terminal for that turn cannot announce a finish. A
 Station-delegated child whose result returns to its parent conversation
 (#3158's owner record) announces no finish of its own. The parent's own
 completion covers it, and the parent's finish is held while the child runs.
@@ -250,12 +285,15 @@ the same `perProject` level, from silently muting turn and approval alerts.
 The in-app approval toast sends the selected decision and opens its originating
 conversation. An accepted approval action in notification history or Attention
 also opens that conversation; a runtime Activity link is converted to the chat
-dock for this decision action. Ordinary Open session links keep their original
-destination. These client actions do not add approval buttons to native push or
-change background delivery guarantees. A request answered with a form (a
-harness question) carries no decision actions in notification history or
-Attention: an Allow or Deny there names no answer and no exact request event,
-so the command route would refuse it. Its Open session link leads to the form.
+dock for this decision action. An Attention row's own Open session link is that
+dock href (`notificationSessionHref`) for a session on this Station, a failed
+one included, so the row and its alert open the same chat. A stored Activity
+link still opens the session reader in Chat. These client actions do not add
+approval buttons to native push or change background delivery guarantees. A
+request answered with a form (a harness question) carries no decision actions
+in notification history or Attention: an Allow or Deny there names no answer
+and no exact request event, so the command route would refuse it. Its Open
+session link leads to the form.
 A request whose content, or the content of a call it gates, was stored out of
 line carries only Deny there: allowing it needs the whole request loaded,
 which the conversation's card does ([event content spill](event-content-spill.md)).
@@ -677,7 +715,16 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   finish is held, see "Finished alerts" above), `failed` → `failed`;
   canceled sessions leave the card. Failed sessions leave after 15 minutes
   like any other finished one, and live phases require the session to be
-  attached in this process.
+  attached in this process. A completed session whose latest turn stopped at
+  the engine's output limit keeps the `completed` phase, but its row reads
+  "Cut off" and its alert is titled "Reply cut off". A grouped alert that
+  includes one, with no entry needing the user, is titled "N agent updates".
+  It alerts under the same episode rules as Done. A plugin that does not know
+  the label draws it in its neutral colour, and the sender's totals keep the
+  counts right. Until the plugins learn the label, the iOS finished chip still
+  reads "Done". Amended while building: the plugin matches row labels exactly
+  and has no cut-off phase, and a free-text label and alert title tell the
+  person the truth without a new wire value.
 - **Entries and alerts.** Which entry into a phase a session is in comes from
   its event log: the open request for approval or input, the turn for a live
   session, the terminal event for a finished one. So a second approval is a
@@ -1069,7 +1116,7 @@ the route answers 503. The gateway is deployed by hand
 | Station publisher (push key, device tokens, card building, session state → gateway) | built; cards are sealed to each phone. Verified against the gateway's own verifier and request parser, and against the phone's opener through a shared known-answer vector. FCM rotates tokens without the app open and the plugin has no `onNewToken` hook, so the app re-registers on start and on return to the foreground |
 | Web registration (`configure`, `pushToken`, settings UI) | built: Settings → Notifications → "Agent activity on this phone", shown only when the host reports `remote-push` enabled: an Android build with all four `STATION_FIREBASE_*` values, or an iOS build with the Live Activity plugin (`STATION_IOS_LIVE_ACTIVITY=1`), where it also stays hidden until the plugin's `status` reports the build signed for push (`pushConfigured`) on iOS 18. iOS registers `{ token, packageName, platform: 'ios', apnsEnvironment }` from the plugin's push-to-start token and the environment it names, and asks for no notification permission. Registrations are kept per Station; the card key goes from the Station's response straight to the plugin (on iOS, into the keychain group shared with the widget) and is never kept in WebView storage. The app re-registers on start and return to the foreground when the token (or its APNs environment) changed, the registration is a day old, or the Station's `GET /api/system/native-push` reports no registration or a different `registrationId`; a Station without that route (404/405) or one that cannot answer leaves the first two rules. The iOS path is unit-tested against the plugin's reply shapes only; no device has run it |
 | One card per Station on the phone | built: each registration has its own card, replay state and intents; cards open only with that registration's key and must carry its Station's key thumbprint |
-| APNs in the gateway (`/v1/apns/live-activity`, `/v1/apns/channels`) | built: one broadcast channel per activity, created inside its start, bound to the Station key by `channelAuth`, and recorded in a SQLite-backed Durable Object ledger that a three-minute sweep reconciles against Apple, so a channel left behind is reclaimed about 12 hours after its creation. The Durable Object is chosen for correctness (a strongly consistent single writer: Workers KV's eventual consistency could let the sweep miss a fresh record and delete a live channel); the sweep's cadence and per-run caps are shaped by the Workers Free plan's 50-subrequest limit, and Free's CPU limit is not yet verified. The ledger also keeps a guard of six accepted starts per device per UTC day against a runaway honest Station (not an abuse bound; the per-key and global limiters are); an end may carry the fixed alert. Live on a gateway deployed with the `APNS_AUTH_KEY` and `APNS_CHANNEL_AUTH_SECRET` secrets set, dark without them; the gateway is deployed by hand, no workflow deploys it; tested against a fake APNs only |
+| APNs in the gateway (`/v1/apns/live-activity`, `/v1/apns/channels`) | built: one broadcast channel per activity, created inside its start, bound to the Station key by `channelAuth`, and recorded in a SQLite-backed Durable Object ledger that a three-minute sweep reconciles against Apple, with bounded deletion opportunities shared across scopes after expiry and grace. The Durable Object is chosen for correctness (a strongly consistent single writer: Workers KV's eventual consistency could let the sweep miss a fresh record and delete a live channel); the sweep's cadence and per-run caps are shaped by the Workers Free plan's 50-subrequest limit, and Free's CPU limit is not yet verified. The ledger also keeps a guard of six accepted starts per device per UTC day against a runaway honest Station (not an abuse bound; the per-key and global limiters are); an end may carry the fixed alert. Live on a gateway deployed with the `APNS_AUTH_KEY` and `APNS_CHANNEL_AUTH_SECRET` secrets set, dark without them; the gateway is deployed by hand, no workflow deploys it; tested against a fake APNs only |
 | iOS Station side (registration, `native-push-ios-registrations.json`, planner, tombstones, live-activity and channel requests) | built; every request body is checked against the gateway's own APNs request parsers, and every gateway answer against the Station's handling |
 | iOS Live Activity: widget extension and Swift plugin (#2513 slice C) | built, off by default. Enabling takes both halves: `STATION_IOS_LIVE_ACTIVITY=1` builds the plugin, and `scripts/ensure-ios-agent-activity-extension.mjs` adds the extension and the app's keychain groups to the rendered `gen/apple/project.yml`, followed by `xcodegen generate`. The committed project carries neither half; current Nightly TestFlight builds enable it (slice D); Stable uses the same path only after the owner sets `STATION_IOS_STABLE_PUSH_ENABLED=true` in `native-release`. The widget shows a card only if it opens and verifies; at or past `activity_expires_at` (or once ActivityKit marks it stale) it shows "Waiting for Station" with no card content. A relay can replay an earlier genuine card until that card's expiry; the phone keeps no record of the last card it accepted. Shared card code is tested on macOS only (`swift test`); no device build has been verified |
 | iOS enablement and App Store signing (#2513 slice D) | source-enabled in CI for Nightly; not verified here on a device. The earlier Beta/Nightly provisioning report records Push Notifications, Broadcast, production profiles and gateway APNs secrets; it does not establish current provider state. Beta is retired. Current `testflight-delivery.yml` builds both halves for Nightly through `ios-nightly`, with separately provisioned profiles. It declares `NSSupportsLiveActivities` in the shipped app `Info.plist`, and signs the extension with its own profile. It audits the embedded widget, both profiles, both sets of entitlements, and the compiled plugin class in the IPA ([mobile-release.md](../guides/mobile-release.md#live-activity-in-stable-and-nightly)). Stable defaults off, with both extensions available behind its environment switch and separate profiles. See the [Stable owner checklist](../guides/mobile-release.md#stable-push-owner-checklist). Signed-package evidence and physical delivery must be obtained separately; #2808 owns physical verification |
@@ -1308,15 +1355,16 @@ and the right conversation.
   still switching away re-selects the active Station, so the last tap wins.
   A Station not saved on this device, or a failed or overtaken switch,
   shows a notice with Manage Stations (and Retry for a failed switch)
-  instead of dropping the tap. On a phone-width screen the notice sits just
-  above the collapsed dock rather than over the top of the page.
+  instead of dropping the tap. The notice sits below the toolbar at every dock height.
 - **Cold loads.** A tab loaded on a link that names a Station has `chat`,
   `dock`, `openedNotification` and `station` taken off the URL before the
   first render, and the request waits for the opener: the dock never looks
   the conversation up on whichever Station happened to be active, and the
   read marker is sent to the right one. A request that waited is dropped
   when the person navigated (or went Back) before the opener mounted
-  (`installNavigationPosition`, the navigation store's history index).
+  (`installNavigationPosition`, the navigation store's history index). A cold
+  chat link with `openedNotification` also uses this opener on older Stations
+  whose links omit the Station id.
 - **No reload where the app runs.** The service worker posts
   `station-notification-open` with the link's on-origin URL to the focused
   tab and waits up to 1.5 seconds for its acknowledgement
@@ -1330,9 +1378,10 @@ and the right conversation.
   conversation on <Station>" after a switch) over the conversation it showed
   before, which stays mounted hidden and inert; the header names the open,
   and the inbox selection and This Chat card stand down until it lands.
-  When a notification asked for the conversation, a miss is said rather
-  than only cleared: not found (also what an unreadable session answers),
-  no access (403, at once: a refusal is the Station's answer), or the
+  A link can name an execution Session. The Station checks access to that
+  Session and resolves its conversation using the current execution. A missing
+  conversation from a notification open shows a transient toast below the
+  toolbar. Other notification lookup failures keep their notice: no access (403, at once: a refusal is the Station's answer), or the
   Station did not answer, with Retry. That Retry belongs to the Station that
   did not answer: once another Station is active the notice is retired and
   its Retry does nothing. A `?chat=` that no notification opened (a reload

@@ -158,11 +158,11 @@ the adapter mechanisms below do not by themselves establish the dock capability:
 
 Send-while-busy uses `sessionAdapterSupportsSteering`, not a connection
 `capabilities` string. The dock currently enables native steering for Claude
-Code, Codex and Muse, and holds Station-owned steering for an observed post-tool
-boundary, otherwise a terminal. ACP reports native channels from the live
+Code, Codex, Muse and the GitHub Copilot (SDK) preview engine. Station-owned
+steering waits for an observed post-tool boundary in the accepted turn. ACP reports native channels from the live
 handshake; otherwise an explicit Steer uses cancel-and-reprompt after waiting
-for cancellation to finish, with a continuation instruction. Queue remains
-the default on that interrupting fallback. A steer fold appends a user row and
+for cancellation to finish, with a continuation instruction. Queue is the
+default across engines. A steer fold appends a user row and
 **does not** reset `streamingMessage`. The event-log projection
 (`projectRuntimeEventsToMessages`) keeps the turn open at a steer but emits
 what the engine produced before it as its own assistant row, so the steer
@@ -179,6 +179,7 @@ Adapter mappings, same Station event:
 | --- | --- |
 | Claude | `Query.streamInput` (additive) |
 | Codex | app-server `turn/steer` `{ threadId, input, expectedTurnId }` (additive; does not emit a Codex `turn/started`) |
+| Copilot SDK (preview) | SDK `send({ mode: 'immediate' })`, which joins the running turn (`steerTurn`) |
 | Any ACP declaring a native method | The declared ACP extension **method** (`_session/steer` or `_x.ai/interject`) named in its `initialize` capability `_meta` `extensionMethods` list |
 | Kiro | ACP extension **method** `_session/steer` (additive; not a notification). Kiro does not declare it; matched on its handshake's `agentInfo.name` `Kiro CLI Agent` or its `_meta.kiro` capability namespace, never on the command |
 | Grok | ACP extension **method** `_x.ai/interject` (then `x.ai/interject`), undeclared; matched on the handshake's `_meta.grokShell` flag. `_x.ai/queue/changed` is the engine's prompt **queue**, host→agent interject is steer. |
@@ -191,15 +192,18 @@ Adapter mappings, same Station event:
 
 The pending-message section starts collapsed. Expanding it reveals each mode,
 status and its explicit Send now action. Send remains separate from Stop. The
-Send-mode picker defaults to native Steer for engines whose matrix declares
-native steering (Claude Code, Codex and Muse), and to Queue elsewhere. Other engines hold steering until a supported safe boundary can be
-proven, and currently wait for turn completion. Send now explicitly overrides
+Send-mode picker defaults to Queue for every engine (#5194); Steer is an
+explicit choice, additive on engines whose matrix declares native steering
+(Claude Code, Codex, Muse and the GitHub Copilot (SDK) preview engine). Other
+engines hold steering until a supported safe boundary can be proven, and
+currently wait for turn completion. Send now explicitly overrides
 that waiting, stopping immediately and sending after a settled receipt.
 
 Return uses the device preference and the selected Send mode. Desktop defaults
 to sending; touch devices default to a new line. Shift+Return adds a line and
-Ctrl/Cmd+Return sends, outside IME composition. Mobile submit controls are icons,
-revealed for a sendable draft while their space stays reserved. See the
+Ctrl/Cmd+Return sends, outside IME composition. Mobile submit controls are icons. They,
+and the Send-mode picker on every screen, appear once there is a sendable draft
+and take no room before. See the
 [composer contract](chat-composer.md#turn-activity-and-follow-up-delivery) for
 current interaction and delivery policy. The adapter table above describes
 explicit engine commands, not a promise of native steering on every ACP Session.

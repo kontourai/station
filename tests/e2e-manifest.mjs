@@ -345,6 +345,8 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
 export const PRODUCT_E2E_EXECUTION_PROFILE = {
   parallelWorkers: 2,
   parallelSafetyExceptions: {
+    'tests/chat-dock-row-menu.spec.ts':
+      'Every API read is a page.route installed per page by mockChatShell and the shared stored-conversation fixture; Mark done and snooze write only this browser context’s storage.',
     'tests/new-project-choices.spec.ts':
       'Read-only live shell and new-project form; writes only this browser context’s device-local inbox scope and theme.',
     'tests/chat-history-reopen.spec.ts':
@@ -369,6 +371,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'read-only Connections UI against the runner-owned temporary Station; trust refusal occurs before server enrollment, with only this browser context’s request observation and local page state',
     'tests/buffered-answer-delivery.spec.ts':
       'browser-local orchestration SSE and API fixtures installed before navigation; the only write is this browser context’s device-local Answer delivery preference',
+    'tests/task-first-home.spec.ts':
+      'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
@@ -407,6 +411,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/chat-history-reopen.spec.ts',
     // Every API read is a route of mockChatShell and the spec's own fixtures.
     'tests/chat-dock-inbox-open.spec.ts',
+    // Same: mockChatShell plus the shared stored-conversation fixture.
+    'tests/chat-dock-row-menu.spec.ts',
     'tests/mobile-dock-clearance.spec.ts',
     'tests/accessibility-core.spec.ts',
     'tests/status-token-contrast.spec.ts',
@@ -433,6 +439,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/project-layout-render-storm.spec.ts',
     'tests/orchestration-chat-flow.spec.ts',
     'tests/inline-browser-activity.spec.ts',
+    'tests/browser-pane-standalone.spec.ts',
     'tests/mcp-elicitation-form.spec.ts',
     'tests/mobile-request-sheet.spec.ts',
     'tests/approval-spilled-content.spec.ts',
@@ -473,6 +480,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/project-room-live.spec.ts',
     'tests/conversation-surfaces.spec.ts',
     'tests/owned-work-custody.spec.ts',
+    // Copies opt-in UI review captures to a shared output directory.
+    'tests/engine-app-home-override.spec.ts',
     // Owns its HTTPS listeners, private home, virtual authenticator and CLI child.
     'tests/operator-sessions.spec.ts',
     // Owns real receiver pairing state and temporary credential files.
@@ -621,7 +630,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E2 (DESIGN §4 "Run it on Station"): with no ready model connection the Create button is disabled and the inline "Add model connection" repair is offered instead of shot 17\'s after-submit validation error; with a local model fixture provisioned as the only enabled LLM connection, the journey creates the agent and completes a genuine assistant turn through the composer. Live because the turn dispatches through POST /api/orchestration/chat into a real model server. Desktop plus a 390x844 variant running the same real turn.',
+      'UX audit E2 (DESIGN §4 "Run it on Station"): with no ready model connection the Create button is disabled and the inline "Add provider" repair is offered instead of shot 17\'s after-submit validation error; with a local model fixture provisioned as the only enabled LLM connection, the journey creates the agent and completes a genuine assistant turn through the composer. Live because the turn dispatches through POST /api/orchestration/chat into a real model server. Desktop plus a 390x844 variant running the same real turn.',
     exceptions: [],
   },
   {
@@ -755,7 +764,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E5 (DESIGN §3): a CLI-engine agent\'s editor renders §3.4 Model options and none of §3.3 — no Model heading, no model-connection picker, no "Add model connection" repair (Y2: nothing contradicts the chosen engine); a description edit round-trips through the PUT, the cleared pending state, a reload and a fresh API read; and at 390 the shared DetailHeader sticky footer keeps Save reachable and clickable at the bottom of a long form.',
+      'UX audit E5 (DESIGN §3): a CLI-engine agent\'s editor renders §3.4 Model options and none of §3.3 — no Model heading, no model-connection picker, no "Add provider" repair (Y2: nothing contradicts the chosen engine); a description edit round-trips through the PUT, the cleared pending state, a reload and a fresh API read; and at 390 the shared DetailHeader sticky footer keeps Save reachable and clickable at the bottom of a long form.',
     exceptions: [],
   },
   {
@@ -1108,6 +1117,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/enterprise-pane-lifecycle.spec.ts',
+    bucket: 'extended',
+    surface: 'Plugins',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'On an isolated clean Station, previews and installs Enterprise and its real provider dependency, opens Dashboard and Notes from server-issued Project Pane occurrences, checks filesystem-backed Notes and unscoped retrieval with deterministic embeddings, and proves dependency ownership on uninstall.',
+    exceptions: [],
+  },
+  {
     path: 'tests/layout-stack-parity.spec.ts',
     bucket: 'extended',
     surface: 'Plugins',
@@ -1249,6 +1268,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/chat-dock-row-menu.spec.ts',
+    bucket: 'product',
+    surface: 'Chat',
+    tierTarget: 'full',
+    primary: false,
+    rationale:
+      '#5452: a Chats row is acted on through its ⋯ menu only, so the menu is driven end to end: Mark done and its Undo, a snooze from the one list, and Wake now.',
+    exceptions: [],
+  },
+  {
     path: 'tests/chat-dock-inbox-open.spec.ts',
     bucket: 'product',
     surface: 'Chat',
@@ -1283,7 +1312,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "station#3902: the chat dock is shell chrome, so the shell's route outlet reserves what the dock actually occupies — its published height PLUS the device safe area and the visible-viewport inset it re-anchors to. At 390x844 with a 34px bottom inset the shell used to stop reserving 34px above the rendered bar, and --layer-dock took every tap in that band; the witness is /connections/models/new, where the last provider tile's centre hit-tested to the dock's resize handle. Sets --safe-bottom explicitly because headless Chromium's env(safe-area-inset-bottom) is always 0 and the spec would otherwise pass on the broken build.",
+      "station#3902: the chat dock is shell chrome, so the shell's route outlet reserves what the dock actually occupies — its published height PLUS the device safe area and the visible-viewport inset it re-anchors to. At 390x844 with a 34px bottom inset the shell used to stop reserving 34px above the rendered bar, and --layer-dock took every tap in that band; the witness is /customize/providers/new, where the last provider tile's centre hit-tested to the dock's resize handle. Sets --safe-bottom explicitly because headless Chromium's env(safe-area-inset-bottom) is always 0 and the spec would otherwise pass on the broken build.",
     exceptions: [],
   },
   {
@@ -1415,6 +1444,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/engine-app-home-override.spec.ts',
+    bucket: 'product',
+    surface: 'Connections',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Engine connection details show the effective App home and available actions on phone and desktop in both themes. Fixture-backed configuration and profile status.',
+    exceptions: [],
+  },
+  {
     path: 'tests/browser-relay-route-acceptance.spec.ts',
     bucket: 'product',
     surface: 'Connections',
@@ -1451,7 +1490,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "Connections IA lane for the five-section frame (connection-sections.ts + ConnectionsSectionFrame.tsx): the /connections resolver and legacy-path (/connections/providers, /connections/acp) redirects into their owning section, every section's own H1 + Connections eyebrow + exactly one add action (desktop and 390x844, plus a no-horizontal-scroll proof per section at 390), the Models Add-provider-then-Test-Connection journey rendering the server's own failure sentence (never the mock object), the Tools built-in-vs-user-server distinction (Built in tag with no Delete vs a real Delete control), and the Engines list's vocabulary - an engine named by its own name rather than its type slug, and its catalogue read as a sentence rather than an enum (station#3739).",
+      "Customize page lane (connection-sections.ts, CustomizeSectionFrame.tsx, views/customize/): the page opened from the sidebar, each of its six items opened from its list and walked back with Back, old Connections addresses (/connections, /connections/models, /connections/providers, /connections/acp and the rest) landing on their Customize item, every item's own H1 + Customize eyebrow back to the list + exactly one add action, Computers keeping its own address outside Customize (desktop and 390x844, where the landing is the list, plus a no-horizontal-scroll proof per item at 390), the Providers Add-provider-then-Test-Connection journey rendering the server's own failure sentence (never the mock object), the Tools built-in-vs-user-server distinction (Built in tag with no Delete vs a real Delete control), and the Engines list's vocabulary - an engine named by its own name rather than its type slug, and its catalogue read as a sentence rather than an enum (station#3739).",
     exceptions: [],
   },
   {
@@ -1704,6 +1743,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Real conversation rendering with scoped browser-session fixtures: preview-off fallback, browser/tool grouping, Float and Bring back, settled history, and phone/desktop captures in both themes. The unavailable stream fixture does not qualify frame delivery.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/browser-pane-standalone.spec.ts',
+    bucket: 'product',
+    surface: 'Browser / Standalone layout',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Full-shell standalone pane width in both themes and desktop/mobile widths, with catalog recovery, non-Browser inner scrolling and ordinary flow-page outer scrolling controls. Closed Browser sessions do not qualify frame delivery.',
     exceptions: [],
   },
   {
@@ -2065,7 +2114,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real isolated Station and synthetic one-host operator/guest browsers prove invitation registration and acceptance, immutable account-bound Device approval, restricted Project/shared Task reads, private and management denial, unshare, and independent membership revocation. This is diagnostic one-host evidence, not two-human, two-machine, provider, mail, model, or native acceptance.',
+      'Real isolated Station and synthetic one-host operator/guest browsers prove invitation registration and acceptance, account-bound Device approval and promotion through the operator API, landing on the exact shared brief, two-way Task discussion, draft preservation, return after reload, private and management denial, unshare, and independent membership revocation. This is diagnostic one-host evidence, not two-human, two-machine, provider, mail, model, or native acceptance.',
     exceptions: [],
   },
   {
@@ -2314,17 +2363,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      '#196 + UX audit RT-02: a dedicated temp-home Station suite. The desktop test is the un-intercepted first-run journey — a home this run created reports firstRun:pending, the guided chapter opens on Home, and deferring it writes firstRun:skipped that survives a reload. The mobile test proves the 390x844 journey from zero-provider guidance through a real persisted Ollama-compatible connection to a streamed first reply.',
-    exceptions: [],
-  },
-  {
-    path: 'tests/first-run-engines.spec.ts',
-    bucket: 'first-run',
-    surface: 'First Run',
-    tierTarget: 'full',
-    primary: true,
-    rationale:
-      "station#3027 + UX audit RT-02/SHELL-12: the 'Which engines do you use?' chapter in a browser. Proves WHERE it renders (inside Home's route content, on the shared dialog surface, never on another route) and WHEN (the durable AppConfig.firstRun record: pending opens it, skipped leaves only Home's card and stays closed for ten seconds, completed offers nothing, and the connect launcher still goes first), that each externalEngines row maps to its rendered state (available pre-ticked and tickable, already-enabled shown as ready with no control, blocked with the server's reason, undetected collapsed), that a confirm issues exactly one create per newly ticked engine and none for an already-bound one, that a failing create does not abort the rest of the batch, and that 'Not now' creates nothing and writes the deferral. Declared after first-run-live.spec.ts so that spec still observes the pristine temp-home boot state; this one is browser-local (route-patched status/agent catalog/app config) and mutates no server state.",
+      '#196 + first-release first run: a dedicated temp-home Station suite. The desktop test is the un-intercepted first-run journey — a home this run created finds no engine and has no provider, so it opens on the engine choice (the three engine cards, a disabled composer saying why; no wizard, launcher, setup card, tour or dialog) that records nothing and survives a reload. The mobile test proves the 390x844 journey from zero-provider guidance through a real persisted Ollama-compatible connection to a streamed first reply.',
     exceptions: [],
   },
   {
@@ -2334,7 +2373,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'station#3805: one unmocked browser journey from a newly created, runner-owned home through explicit model setup, first-run completion, real direct-chat Work. The retired Home scheduled-check card is no longer part of this journey. It proves no Project or Task is silently seeded, inherits no telemetry configuration, and uses an explicit healthy resource observation so unrelated host load cannot substitute an honest deferral for this product-path proof.',
+      'station#3805: one unmocked browser journey from a newly created, runner-owned home through explicit model setup, real direct-chat Work. The retired Home scheduled-check card is no longer part of this journey. It proves no Project or Task is silently seeded, inherits no telemetry configuration, and uses an explicit healthy resource observation so unrelated host load cannot substitute an honest deferral for this product-path proof.',
     exceptions: [],
   },
   {
@@ -2388,6 +2427,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/home-font-swap.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes. Requires actual local Arial; unavailable Arial explicitly skips these six platform-dependent cases and establishes no font qualification. Windows evidence must execute all six without skips.',
+    exceptions: [],
+  },
+  {
     path: 'tests/task-first-home.spec.ts',
     bucket: 'product',
     surface: 'Shell',
@@ -2404,7 +2453,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Onboarding setup banner is primary and pending product-bucket promotion review.',
+      'Home on a Station that needs setup: a zero-project first run shows Home with no launcher or New Project modal, a runtime with no chat model keeps the app usable, and New Project opens only on an explicit request. Primary and pending product-bucket promotion review.',
     exceptions: [],
   },
   {
@@ -2434,7 +2483,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "#2144 slice 4 promotion (#2146). The move is not about how often the spec runs: `product` and `extended` are both weighted buckets of `scripts/run-e2e-coverage.mjs`, which `verify:e2e:full` drives, so the same lane executes either one. It is about isolation being DECLARED. Settings SAVES — its journeys drive real PUT /config/app writes and read the value back — so it must not share its instance with a concurrent sibling. `product` is the only bucket where that requirement is written down and enforced: `PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive` above, checked by `validateE2EManifest`, which refuses a product spec carrying no execution class. In `extended` the same isolation happens to hold, because `scripts/run-e2e-suite.mjs` runs every non-product suite as a single `workers: 1` phase — but nothing declares it, nothing validates it, and no test pins that worker count, so a later parallelization of `extended` would withdraw it silently. This spec did carry a stale 'Review' assertion naming a Manage-group destination #2065 had retired; that is a grep-every-bucket failure of the change that retired it — `docs/guides/testing.md` records the same thing happening to this same file at #190/#205 — and the bucket it sits in does not fix that. The assertions themselves are ones only a browser can make — the section navigation's rows measured against the 44px touch floor at 390x844 with no horizontal document scroll, a nav-only row really leaving /settings for its destination's route, the scope captions each section's persistence rule is written in, and the highlight/view deep-link round-trips landing on a rendered row — and they are made against an instance no sibling spec is writing to.",
+      "#2144 slice 4 promotion (#2146). The move is not about how often the spec runs: `product` and `extended` are both weighted buckets of `scripts/run-e2e-coverage.mjs`, which `verify:e2e:full` drives, so the same lane executes either one. It is about isolation being DECLARED. Settings SAVES — its journeys drive real PUT /config/app writes and read the value back — so it must not share its instance with a concurrent sibling. `product` is the only bucket where that requirement is written down and enforced: `PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive` above, checked by `validateE2EManifest`, which refuses a product spec carrying no execution class. In `extended` the same isolation happens to hold, because `scripts/run-e2e-suite.mjs` runs every non-product suite as a single `workers: 1` phase — but nothing declares it, nothing validates it, and no test pins that worker count, so a later parallelization of `extended` would withdraw it silently. This spec did carry a stale 'Review' assertion naming a Manage-group destination #2065 had retired; that is a grep-every-bucket failure of the change that retired it — `docs/guides/testing.md` records the same thing happening to this same file at #190/#205 — and the bucket it sits in does not fix that. The assertions themselves are ones only a browser can make — Customize links measured against the 44px CSS floor, rendered size, and hit area at 390x844 after entering Settings through the account menu, Settings section navigation with no horizontal document scroll, a Customize link opening its actual destination, the scope captions each section's persistence rule is written in, and the highlight/view deep-link round-trips landing on a rendered row — and they are made against an instance no sibling spec is writing to.",
     exceptions: [],
   },
   {

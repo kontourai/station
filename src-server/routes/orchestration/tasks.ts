@@ -435,6 +435,11 @@ export function createTaskRoutes(
   options: {
     logger?: { warn(message: string, meta?: Record<string, unknown>): void };
     onStatusChanged?: (task: TaskRecord, request: Request) => Promise<void>;
+    /**
+     * #4511: the read-only automation mandate for an automation-started
+     * Task. Server-derived; a failure to read it omits it, never the Task.
+     */
+    readAutomationTask?: (task: TaskRecord) => TaskRecord['automation'];
     onRoomSystemLine?: (input: {
       task: TaskRecord;
       request: Request;
@@ -493,6 +498,18 @@ export function createTaskRoutes(
       request: Request,
       taskSessionId?: string,
     ) => TaskPullRequestFeedbackFact | undefined;
+    linkedPullRequestSnapshotsEnabled?: () => boolean;
+    linkedPullRequestsForTasks?: (
+      request: Request,
+      taskSessions: ReadonlyMap<string, readonly string[]>,
+    ) =>
+      | ReadonlyMap<
+          string,
+          NonNullable<
+            TaskPullRequestFactsProjection['tasks'][string]['linkedPullRequests']
+          >
+        >
+      | undefined;
     /** Exact-identity tracker reads (#4003). Personal mode only. */
     workItemObserver?: WorkItemObserver;
     /**
@@ -885,8 +902,15 @@ export function createTaskRoutes(
     const service = serviceForRequest(c.req.raw);
     if (!service) return c.json({ success: true, data: empty });
     const authority = options.readAuthorityForRequest?.(c.req.raw);
+    const taskId = c.req.query('taskId')?.trim();
+    const task = taskId ? service.readTask(taskId) : undefined;
+    const tasks = taskId
+      ? task?.projectId === projectId
+        ? [task]
+        : []
+      : service.listTasks(projectId);
     const data = await readTaskPullRequestFacts({
-      tasks: service.listTasks(projectId),
+      tasks,
       listKept: (taskIds) =>
         service.listKeptDeclaredPullRequestsForTasks(taskIds),
       canRead: (sessionId) =>
@@ -895,6 +919,38 @@ export function createTaskRoutes(
       feedbackFor: (identity, taskSessionId) =>
         options.pullRequestFeedbackFor?.(identity, c.req.raw, taskSessionId),
     });
+    if (options.linkedPullRequestSnapshotsEnabled?.()) {
+      const taskIds = Object.keys(data.tasks);
+      const workChats = await options.workChatConversations?.(
+        c.req.raw,
+        tasks.filter((task) => data.tasks[task.id]),
+      );
+      const dispatched = service.listTaskDispatchSessionsForTasks(taskIds);
+      const taskSessions = new Map(
+        tasks
+          .filter((task) => data.tasks[task.id])
+          .map((task) => [
+            task.id,
+            [
+              ...new Set([
+                ...(task.sessionId ? [task.sessionId] : []),
+                ...(dispatched.get(task.id) ?? []),
+                ...(workChats?.get(task.id) ?? []),
+              ]),
+            ].filter(
+              (id) => authority && options.canReadSession?.(id, authority),
+            ),
+          ]),
+      );
+      const linked = options.linkedPullRequestsForTasks?.(
+        c.req.raw,
+        taskSessions,
+      );
+      if (linked) {
+        for (const [taskId, entry] of Object.entries(data.tasks))
+          entry.linkedPullRequests = linked.get(taskId) ?? [];
+      }
+    }
     // The provider reads take time; the requester may have lost the
     // standing it started with. Still a non-disclosing 404, with a code so a
     // client can tell it from a Station that has no such route.
@@ -1788,6 +1844,7 @@ export function createTaskRoutes(
           ? await options.answerNarrativeBindingModule.withTaskReferencePin({
               sessionId: input.sessionId,
               turnId: input.turnId,
+              taskProjectId: referenceCommitAuthorization!.expectedProjectId,
               authority: options.readAuthorityForRequest!(c.req.raw),
               current: () =>
                 (options.isRequestPrincipalCurrent?.(c.req.raw) ?? true) &&
@@ -2510,6 +2567,22 @@ export function createTaskRoutes(
     return c.json({ success: true });
   });
 
+  /**
+   * #4511: the read-only automation mandate rides the Task reads. A failure
+   * to read it omits it (logged), never the Task.
+   */
+  const withAutomation = (task: TaskRecord): TaskRecord => {
+    try {
+      const automation = options.readAutomationTask?.(task);
+      return automation ? { ...task, automation } : task;
+    } catch (error) {
+      options.logger?.warn('Automation mandate unavailable for Task read', {
+        error: errorMessage(error),
+      });
+      return task;
+    }
+  };
+
   app.get('/:taskId/graph', async (c) => {
     const service = serviceForRequest(c.req.raw);
     if (!service) return hostedNotFound(c);
@@ -2520,6 +2593,7 @@ export function createTaskRoutes(
     // turn-reference endpoint, so graph consumers receive no tuple to replay.
     const safeGraph: TaskGraph = {
       ...data,
+      task: withAutomation(data.task),
       links: data.links.filter(
         (link) =>
           !(
@@ -2559,7 +2633,7 @@ export function createTaskRoutes(
     if (!service) return hostedNotFound(c);
     const data = await service.readTaskForOpen(param(c, 'taskId'));
     if (!data) return c.json({ success: false, error: 'Task not found' }, 404);
-    return c.json({ success: true, data });
+    return c.json({ success: true, data: withAutomation(data) });
   });
 
   app.get('/:taskId/kept-pull-requests', async (c) => {

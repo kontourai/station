@@ -18,10 +18,12 @@ import {
   CHAT_ATTACHMENT_MAX_COUNT,
   CHAT_ATTACHMENT_MAX_DATA_URL_LENGTH,
   CHAT_ATTACHMENT_MAX_NAME_LENGTH,
+  CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
   type ChatAttachmentInput,
   parseChatAttachmentDataUrl,
   validateChatAttachment,
   validateChatAttachments,
+  validatePersistedChatAttachmentDescriptor,
 } from '@kontourai/station-contracts/chat-attachment';
 import { CHILD_WORK_TRANSCRIPT_PAGE_MAX } from '@kontourai/station-contracts/child-work';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
@@ -32,10 +34,13 @@ import type {
 } from '@kontourai/station-contracts/conversation-context-boundary';
 import {
   CLIENT_PROTOCOL_HEADER,
+  pairingScopeIncludes,
   readClientProtocolHeader,
 } from '@kontourai/station-contracts/environment-security';
 import {
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
   type EnvironmentRef,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   type ExecutionModelRequest,
   type ExecutionTarget,
@@ -44,15 +49,18 @@ import {
 } from '@kontourai/station-contracts/execution-target';
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
 import type {
+  OrchestrationEngineStartWaitFrame,
   TerminalProcessDetail,
   TerminalProcessSummary,
   TurnDeliveryInspection,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  CONVERSATION_HANDOFF_REFUSAL_CODES,
   type ConversationInboxQueuedReceipt,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type OrchestrationQuoteSource,
   QUOTE_SOURCE_MAX_BYTES,
+  STAGED_CONVERSATION_HANDOFF_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
   humanPrincipal,
@@ -72,9 +80,12 @@ import {
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
 } from '@kontourai/station-contracts/provider';
+import { RESOURCE_ENGINE_START_CAPACITY_CODE } from '@kontourai/station-contracts/provider-failure';
 import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtime-event-content';
 import {
+  ATTACHED_SESSION_CONTINUATION_REFRESH,
   ENGINE_MCP_SERVER_NAME_MAX_CHARS,
+  isDeferredRetriableTurnError,
   ORCHESTRATION_STREAM_ACTIVITY_EVENT,
   ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
   SERVER_EVENTS,
@@ -94,6 +105,7 @@ import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import { PARALLEL_WRITER_REFUSED_CODE } from '@kontourai/station-contracts/workspace-isolation';
 import { turnInterruptedContinueBoundaryId } from '@kontourai/station-shared/conversation-message';
 import {
   assertDelegationFileSizes,
@@ -108,6 +120,7 @@ import {
   ORCHESTRATION_STREAM_REPLAY_MAX_SERIALIZED_BYTES,
   ORCHESTRATION_STREAM_RESUME_GAP_THRESHOLD,
 } from '../../constants.js';
+import { PROVIDER_PROVEN_FINISH_REASONS } from '../../providers/finish-reason-authority.js';
 import { providerFailure } from '../../providers/provider-failure.js';
 import type {
   RequestDelegationResolver,
@@ -118,11 +131,14 @@ import {
   tenantExecutionContextForRequest,
 } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
+import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import {
   type FullAccessGrant,
+  isOperatorInPersonNotAgent,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
 import { managedEngineRefusalBody } from '../../security/managed-engine-limits.js';
+import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 import {
   personCredentialRequest,
   personTypedRequest,
@@ -135,6 +151,13 @@ import {
   stationControlRequestAuthority,
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  type CliSessionGroupDispatchAdmission,
+  type CliSessionGroupHost,
+  CliSessionGroups,
+  CliSessionGroupUnavailable,
+} from '../../services/orchestration/cli-session-group.js';
 import {
   CreateRequestCapacityError,
   CreateRequestConflictError,
@@ -152,6 +175,7 @@ function isPersonRequest(request: Request): boolean {
 }
 
 import { TurnIdempotencySettledError } from '@kontourai/monument';
+import { ClientTurnInputConflictError } from '../../providers/adapter-shape.js';
 import {
   AnswerAssessmentConflictError,
   AnswerAssessmentModule,
@@ -168,6 +192,8 @@ import {
   ForegroundMessageIndeterminateError,
   ForegroundMessageTurnIdentityUnavailableError,
 } from '../../services/execution-target/execution-target-execution.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
+import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
@@ -176,7 +202,10 @@ import {
   handoffActionOperationId,
 } from '../../services/operations/action-operation-tracker.js';
 import { ContinuationPlaceRefusedError } from '../../services/orchestration/attached-session-continuation-place.js';
-import { AttachmentStageError } from '../../services/orchestration/attachment-staging-service.js';
+import {
+  AttachmentStageError,
+  type AttachmentTurnBinding,
+} from '../../services/orchestration/attachment-staging-service.js';
 import { ConversationContextBoundaryNotFoundError } from '../../services/orchestration/conversation-lineage.js';
 import {
   DelegationAttemptCapacityError,
@@ -187,9 +216,11 @@ import {
   type DelegationAttemptProjection,
 } from '../../services/orchestration/delegation-attempt-claim-store.js';
 import type { DelegationStagedFiles } from '../../services/orchestration/delegation-files.js';
-import type {
-  DelegationResultCanceller,
-  DelegationResultDelivery,
+import {
+  type DelegationResultArm,
+  type DelegationResultCanceller,
+  type DelegationResultDelivery,
+  readRemoteDelegatedSettlement,
 } from '../../services/orchestration/delegation-result-delivery.js';
 import type { DispatchCwdAdmission } from '../../services/orchestration/dispatch-cwd-admission.js';
 import type { MemoryExhaustionContinuation } from '../../services/orchestration/memory-exhaustion-continuation.js';
@@ -217,7 +248,10 @@ import {
   type ThreadInboxDelivery,
 } from '../../services/orchestration/thread-inbox.js';
 import { MAX_TOOL_RESULT_DESCRIPTOR_ID_BYTES } from '../../services/orchestration/thread-tool-result-adapter.js';
-import { foregroundTurnSubmissionDigest } from '../../services/orchestration/turn-submission-digest.js';
+import {
+  foregroundTurnSubmissionDigest,
+  type StagedTurnSubmission,
+} from '../../services/orchestration/turn-submission-digest.js';
 import { verifyMcpPromptOrigin } from '../../services/plugins/mcp-prompt-origin-receipt.js';
 import { isPersonChatRequest } from '../../services/projects/project-chat-defaults.js';
 import type { ReceiverExecutionAdmission } from '../../services/projects/project-contribution-service.js';
@@ -237,6 +271,10 @@ import {
   type TaskRoomWorkModule,
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
+import {
+  WORKTREE_UNAVAILABLE_CODE,
+  WorktreeUnavailableError,
+} from '../../services/projects/worktree-provisioning-service.js';
 import { CLIENT_SESSION_ID_PATTERN } from '../../services/ssh/client-connection-presence.js';
 import {
   orchestrationStreamDuration,
@@ -247,7 +285,7 @@ import {
 } from '../../telemetry/metrics.js';
 import {
   type DelegatedTaskInterruptResult,
-  followUpTargetMatchesBinding,
+  matchFollowUpTargetBinding,
   PeerDelegationAttemptDuplicateError,
 } from '../../tools/station-control-delegation.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
@@ -295,10 +333,16 @@ import { taskRoomAttachmentsSchema } from './task-room-attachment-http.js';
 // These are intentional public projections. The typed code/outcome and, when
 // available, the receipt/session below give callers evidence to observe; a
 // thrown implementation message must not become part of the route Interface.
-const FOREGROUND_MESSAGE_INDETERMINATE_ERROR =
-  'Foreground Agent message may have started. Do not retry automatically.';
-const FOREGROUND_CONTINUATION_INDETERMINATE_ERROR =
-  'Foreground Agent continuation may have started. Do not retry automatically.';
+// The guidance after the first sentence says what a person can do. It
+// promises nothing engine-specific: what clears the held start depends on
+// the engine, and the refusal a later send gets says which applies
+// (`turn_start_held` or `turn_start_held_until_restart`). Nor does it claim
+// the next send is refused: when the engine died during the start, its exit
+// retires the claim and the conversation simply continues.
+const INDETERMINATE_GUIDANCE =
+  'Do not retry automatically: check the conversation for that turn. If Station still cannot tell whether it started when you send again, that message is refused and the refusal says what will clear it.';
+const FOREGROUND_MESSAGE_INDETERMINATE_ERROR = `Foreground Agent message may have started. ${INDETERMINATE_GUIDANCE}`;
+const FOREGROUND_CONTINUATION_INDETERMINATE_ERROR = `Foreground Agent continuation may have started. ${INDETERMINATE_GUIDANCE}`;
 
 const CHECKPOINT_RESTORE_REASONS = new Set([
   'authorization_changed',
@@ -429,6 +473,18 @@ const DELEGATION_REFUSAL_CODES = new Set([
   'delegated_tool_blocked',
 ]);
 
+const continuationWorkspaceCodes: ReadonlySet<string> = new Set(
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
+);
+
+function projectWorkspaceUnreachable(error: unknown): boolean {
+  const cause = error instanceof WorktreeUnavailableError ? error.cause : error;
+  return (
+    cause instanceof ProjectWorktreeDirectoryError &&
+    cause.reason === 'unreachable'
+  );
+}
+
 function delegationRefusal(c: Context, error: unknown): Response | undefined {
   const code = errorCode(error);
   // #4515: an engine the managed policy does not allow, with the one body
@@ -514,12 +570,66 @@ const steerTurnOnceCommandSchema = steerTurnCommandSchema.extend({
   clientInputId: z.string().min(1).max(128),
 });
 
+const stagedAttachmentReferencesSchema = z
+  .array(
+    z.object({
+      stageId: z.string().min(1).max(128),
+      clientAttachmentId: z.string().min(1).max(128),
+      source: z.literal('current-composer'),
+      kind: z.enum(['image', 'file']),
+      name: z.string().max(CHAT_ATTACHMENT_MAX_NAME_LENGTH),
+      mimeType: z.enum([
+        'image/gif',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'application/json',
+        'application/pdf',
+        'text/csv',
+        'text/markdown',
+        'text/plain',
+      ]),
+      size: z.number().int(),
+      digest: z
+        .string()
+        .max(71)
+        .regex(/^sha256-[0-9a-f]{64}$/)
+        .transform((value): `sha256-${string}` => `sha256-${value.slice(7)}`),
+      expiresAt: z.string().max(40).datetime(),
+    }),
+  )
+  .max(CHAT_ATTACHMENT_MAX_COUNT)
+  .optional();
+
 const steerChildWorkCommandSchema = z.object({
   type: z.literal('steerChildWork'),
   threadId: z.string().min(1).max(512),
   childId: z.string().min(1).max(512),
   turnId: z.string().min(1).max(512),
-  input: z.string().trim().min(1).max(CHAT_INPUT_MAX_CHARS),
+  input: z.union([
+    z.string().trim().min(1).max(CHAT_INPUT_MAX_CHARS),
+    z
+      .object({
+        text: z.string().trim().max(CHAT_INPUT_MAX_CHARS),
+        attachmentRefs: stagedAttachmentReferencesSchema
+          .unwrap()
+          .min(1)
+          .refine(
+            (refs) =>
+              refs.every(
+                (ref) =>
+                  ref.kind === 'image' &&
+                  !validatePersistedChatAttachmentDescriptor(ref),
+              ) &&
+              new Set(refs.map((ref) => ref.stageId)).size === refs.length &&
+              new Set(refs.map((ref) => ref.clientAttachmentId)).size ===
+                refs.length &&
+              refs.reduce((total, ref) => total + ref.size, 0) <=
+                CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
+          ),
+      })
+      .strict(),
+  ]),
   clientInputId: z.string().min(1).max(128),
 });
 
@@ -568,7 +678,7 @@ const respondToRequestCommandSchema = z.object({
   // offered the scope honours it (the adapter's grant computation): `server`
   // for an authentic Station browser call, `rule` for a Claude Bash ask with
   // suggested command prefixes.
-  sessionGrantScope: z.enum(['server', 'rule']).optional(),
+  sessionGrantScope: z.enum(['server', 'rule', 'all']).optional(),
   // docs/design/event-content-spill.md: proof the client loaded a spilled
   // request's full content before allowing it. Checked by the service.
   viewedContentDigest: z
@@ -761,6 +871,15 @@ const executionTargetSchema = z.object({
         .strict(),
     ])
     .optional(),
+  // A precondition like `expectedEngine`: the credential selection the caller
+  // was shown. The resolver can only refuse on it.
+  expectedCredential: z
+    .object({
+      profileRef: z.string().min(1).max(256).nullable(),
+      namespace: z.string().min(8).max(64).optional(),
+    })
+    .strict()
+    .optional(),
 });
 
 function normalizeExecutionTarget(
@@ -844,37 +963,8 @@ function validateFiles<T>(schema: z.ZodSchema<T>) {
   return validate(schema, { refusal: delegationAttachmentValidationRefusal });
 }
 
-const stagedAttachmentReferencesSchema = z
-  .array(
-    z.object({
-      stageId: z.string().min(1).max(128),
-      clientAttachmentId: z.string().min(1).max(128),
-      source: z.literal('current-composer'),
-      kind: z.enum(['image', 'file']),
-      name: z.string().max(CHAT_ATTACHMENT_MAX_NAME_LENGTH),
-      mimeType: z.enum([
-        'image/gif',
-        'image/jpeg',
-        'image/png',
-        'image/webp',
-        'application/json',
-        'application/pdf',
-        'text/csv',
-        'text/markdown',
-        'text/plain',
-      ]),
-      size: z.number().int(),
-      digest: z
-        .string()
-        .max(71)
-        .regex(/^sha256-[0-9a-f]{64}$/),
-      expiresAt: z.string().max(40).datetime(),
-    }),
-  )
-  .max(CHAT_ATTACHMENT_MAX_COUNT)
-  .optional();
-
 export const delegateTaskSchema = z.object({
+  appearanceProposal: z.boolean().optional(),
   clientTurnId: z.string().min(1).max(200),
   attachmentRefs: stagedAttachmentReferencesSchema,
   // Inline bytes are not a delegation transport; never silently discard them.
@@ -928,6 +1018,50 @@ export const delegateTaskSchema = z.object({
     .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/)
     .optional(),
 });
+
+const groupTaskFields = delegateTaskSchema
+  .pick({ prompt: true, target: true, parentTaskId: true })
+  .strict();
+
+function isLocalGroupTask({
+  target,
+}: z.infer<typeof groupTaskFields>): boolean {
+  return (
+    (target.environment?.kind ?? 'current') === 'current' &&
+    target.expectedEngine?.kind === 'connection' &&
+    target.workspace?.kind !== 'project-portable' &&
+    target.workspace?.kind !== 'project-portable-prepared'
+  );
+}
+
+const groupTaskSchema = groupTaskFields.refine(
+  isLocalGroupTask,
+  'Session groups require a local, explicitly bound external engine.',
+);
+const groupSeatIdSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
+const groupCreateSchema = z
+  .object({
+    operationId: groupSeatIdSchema,
+    members: z
+      .array(
+        groupTaskFields
+          .extend({
+            seatId: groupSeatIdSchema,
+            needs: z.array(groupSeatIdSchema).max(32).default([]),
+          })
+          .refine(isLocalGroupTask),
+      )
+      .min(1)
+      .max(32),
+    maxConcurrent: z.number().int().min(1).max(32),
+    maxDispatches: z.number().int().min(0).max(32).optional(),
+    deadlineAt: z.number().int().positive(),
+  })
+  .strict();
 
 const inputRequestReferenceSchema = z.object({
   threadId: z.string().min(1).max(ATTENTION_REQUEST_ID_MAX_CHARS),
@@ -1176,6 +1310,34 @@ export const continueForegroundMessageSchema = foregroundMessageObjectSchema
 export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
   z
     .object({
+      kind: z.literal('edit'),
+      key: z.string().min(1).max(200),
+      previous: z.string().max(CHAT_INPUT_MAX_CHARS),
+      message: z
+        .string()
+        .max(CHAT_INPUT_MAX_CHARS)
+        .refine((message) => Boolean(message.trim())),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('move'),
+      key: z.string().min(1).max(200),
+      neighbor: z.string().min(1).max(200),
+      direction: z.enum(['up', 'down']),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('promote'),
+      key: z.string().uuid(),
+      source: z.string().min(1).max(200),
+      message: z.string().min(1).max(CHAT_INPUT_MAX_CHARS),
+      expectedTurn: z.string().min(1).max(4096),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal('steer'),
       key: z.string().min(1).max(128),
       message: z.string().min(1).max(CHAT_INPUT_MAX_CHARS),
@@ -1207,8 +1369,24 @@ export const conversationHandoffSchema = foregroundMessageObjectSchema
     attachmentRefs: z.never().optional(),
     mcpPromptOrigin: z.never().optional(),
     idempotencyKey: z.string().min(1).max(200),
+    stagedHandoff: z
+      .object({
+        expectedCurrentSessionId: z.string().min(1).max(512),
+        contextPolicy: z.literal('continue-from-history'),
+      })
+      .strict()
+      .optional(),
   })
-  .superRefine(requireApprovalPickBasis);
+  .superRefine(requireApprovalPickBasis)
+  .superRefine((body, ctx) => {
+    if (body.stagedHandoff && !body.target.expectedEngine) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['target', 'expectedEngine'],
+        message: 'A staged Agent change requires the selected engine binding.',
+      });
+    }
+  });
 
 const conversationContextBoundarySchema = z.object({
   attachmentRefs: z.never().optional(),
@@ -1232,6 +1410,7 @@ const delegatedTaskListQuerySchema = z.object({
 });
 
 const delegatedTaskQuerySchema = z.object({
+  includeSettlement: z.literal('1').optional(),
   environmentId: z.string().min(1).max(512).optional(),
 });
 
@@ -1320,6 +1499,11 @@ const sessionEventWindowQuerySchema = z.object({
 });
 
 interface DelegateTaskRequest {
+  sessionGroupAdmission?: CliSessionGroupDispatchAdmission;
+  createRequestCallerSessionId?: string;
+  taskRoomAttachments?: ChatAttachmentInput[];
+  delegatedAppearance?: { ownerId: string; parentSessionId: string };
+  delegationGrantParent?: import('../../security/confinement/delegation-grants.js').VerifiedDelegationGrantParent;
   stagedFiles?: DelegationStagedFiles;
   prompt: string;
   /** Human-authored room title, before the provider brief is appended. */
@@ -1395,6 +1579,7 @@ interface ForegroundMessageRequest {
   mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
   conversationId?: string;
   attachments?: ChatAttachmentInput[];
+  stagedSubmission?: StagedTurnSubmission;
   resolveAttachments?: (binding: {
     threadId: string;
     clientTurnId: string;
@@ -1542,6 +1727,10 @@ type InterruptDelegatedTaskBody = z.infer<
 >;
 
 type InterruptDelegatedTaskRequest = InterruptDelegatedTaskBody & {
+  beforeProviderInterrupt?: (
+    threadId: string,
+    turnId: string | undefined,
+  ) => void;
   taskId: string;
   userId: string;
   principal?: PrincipalRef;
@@ -1833,7 +2022,7 @@ export function resolveDispatchActor(
 /**
  * #3158: record that the calling agent's conversation receives this child's
  * results. Only a context Station DERIVED from the station-control caller
- * (`caller-derived`) arms delivery, and only for a child this Station runs:
+ * (`caller-derived`) arms delivery:
  * the parent is the caller's own conversation, never an id the body or the
  * model named. Delivery acts exactly as this dispatch did: its user, its
  * owner attribution (`verified-bound` for a bound caller only, otherwise
@@ -1846,6 +2035,7 @@ function armDelegationResult(
   resolved: ResolvedRequestDelegation | undefined,
   dispatched: {
     handle: unknown;
+    remoteEnvironmentId?: string;
     actor: {
       userId: string;
       principal: PrincipalRef | undefined;
@@ -1860,7 +2050,10 @@ function armDelegationResult(
     authority.caller.conversationId ?? authority.caller.sessionId;
   if (resolved.context.parentConversationId !== callerConversationId) return;
   const { actor } = dispatched;
-  const child = localDelegatedChild(dispatched.handle);
+  const child = delegatedChild(
+    dispatched.handle,
+    dispatched.remoteEnvironmentId,
+  );
   if (!child || !actor.ownerAttribution) return;
   delivery.arm({
     ...child,
@@ -1874,15 +2067,18 @@ function armDelegationResult(
 }
 
 /**
- * The child a dispatch started on THIS Station, read from the route's
- * dispatch result. `delegateTask` is typed `unknown` at this seam because its
- * Task-room callers return only `{ sessionId }`; anything that is not a
- * current-environment handle with string identities is not armed.
+ * Read the child identities from the dispatch receipt. The selected saved
+ * Environment belongs to this Station, even if its receiver reports itself
+ * as the current Environment.
  */
-function localDelegatedChild(
+function delegatedChild(
   handle: unknown,
+  remoteEnvironmentId?: string,
 ):
-  | { childConversationId: string; taskId: string; childAgent?: string }
+  | Pick<
+      DelegationResultArm,
+      'childConversationId' | 'taskId' | 'childAgent' | 'remoteEnvironmentId'
+    >
   | undefined {
   if (!handle || typeof handle !== 'object') return undefined;
   const { conversationId, taskId, environment, target } = handle as Record<
@@ -1894,7 +2090,7 @@ function localDelegatedChild(
       ? (environment as { kind?: unknown }).kind
       : undefined;
   if (
-    environmentKind !== 'current' ||
+    (!remoteEnvironmentId && environmentKind !== 'current') ||
     typeof conversationId !== 'string' ||
     typeof taskId !== 'string'
   )
@@ -1904,8 +2100,11 @@ function localDelegatedChild(
       ? (target as { id?: unknown }).id
       : undefined;
   return {
-    childConversationId: conversationId,
+    childConversationId: remoteEnvironmentId
+      ? JSON.stringify(['remote', remoteEnvironmentId, conversationId])
+      : conversationId,
     taskId,
+    ...(remoteEnvironmentId ? { remoteEnvironmentId } : {}),
     ...(typeof agent === 'string' ? { childAgent: agent } : {}),
   };
 }
@@ -1957,18 +2156,36 @@ function recordDelegationResultRead(
   c: Context,
   delivery: Pick<DelegationResultDelivery, 'recordRead'> | undefined,
   snapshot: unknown,
+  remoteEnvironmentId?: string,
 ): void {
   if (!delivery) return;
   const authority = stationControlRequestAuthority(c.req.raw);
   if (authority?.kind !== 'caller') return;
-  const read = snapshot as { conversationId?: unknown; status?: unknown };
+  if (!snapshot || typeof snapshot !== 'object') return;
+  const read = snapshot as {
+    conversationId?: unknown;
+    status?: unknown;
+    taskId?: unknown;
+    currentSessionId?: unknown;
+  };
   if (
     typeof read?.conversationId !== 'string' ||
     typeof read.status !== 'string'
   )
     return;
+  if (remoteEnvironmentId && typeof read.currentSessionId !== 'string') return;
   delivery.recordRead({
-    taskReference: read.conversationId,
+    taskReference:
+      remoteEnvironmentId && typeof read.taskId === 'string'
+        ? read.taskId
+        : read.conversationId,
+    ...(remoteEnvironmentId && typeof read.currentSessionId === 'string'
+      ? {
+          remoteEnvironmentId,
+          remoteSessionId: read.currentSessionId,
+          remoteSettlement: readRemoteDelegatedSettlement(snapshot),
+        }
+      : {}),
     readerConversationId:
       authority.caller.conversationId ?? authority.caller.sessionId,
     status: read.status,
@@ -2041,7 +2258,12 @@ export function createOrchestrationRoutes(
      * dispatch is refused.
      */
     stationControlDispatchScope?: StationControlDispatchScope;
-    delegateTask?: (input: DelegateTaskRequest) => Promise<unknown>;
+    delegateTask?: (
+      input: DelegateTaskRequest & {
+        onLocalStartPending?: (handle: unknown) => void;
+        onLocalStartRefused?: (sessionId: string, reason: string) => void;
+      },
+    ) => Promise<unknown>;
     taskRoomWork?: {
       resolveAttachments?(input: {
         taskId: string;
@@ -2156,7 +2378,7 @@ export function createOrchestrationRoutes(
     hydrateStagedAttachments?: (
       owner: PrincipalRef,
       references: readonly StagedAttachmentReference[],
-      binding: { threadId: string; clientTurnId: string },
+      binding: AttachmentTurnBinding,
       options?: { inspectOnly?: true },
     ) => ChatAttachmentInput[];
     acceptStagedAttachments?: (
@@ -2168,8 +2390,9 @@ export function createOrchestrationRoutes(
     releaseStagedAttachments?: (
       owner: PrincipalRef,
       references: readonly StagedAttachmentReference[],
-      binding: { threadId: string; clientTurnId: string },
+      binding: AttachmentTurnBinding,
     ) => void;
+    stagedHandoffEnabled?: () => boolean;
     handoffConversation?: (
       input: ConversationHandoffRequest,
     ) => Promise<unknown>;
@@ -2264,8 +2487,19 @@ export function createOrchestrationRoutes(
       | 'deliveryOutcome'
       | 'heldByOther'
       | 'inFlight'
+      | 'keyBindingChanged'
       | 'nudge'
-    >;
+    > &
+      Partial<
+        Pick<
+          ThreadInboxDelivery,
+          | 'editQueued'
+          | 'moveQueued'
+          | 'promoteQueued'
+          | 'currentSteerTarget'
+          | 'currentSteerHead'
+        >
+      >;
     /**
      * Continuing a conversation whose engine was killed for memory
      * (`memory-exhaustion-continuation.ts`). Absent without an inbox.
@@ -2281,7 +2515,8 @@ export function createOrchestrationRoutes(
       | 'beginCancel'
       | 'settleCancellation'
       | 'reopenCancellation'
-    >;
+    > &
+      Partial<Pick<DelegationResultDelivery, 'recordStartFailure'>>;
     /**
      * archive#4075 stage 2: DEPRECATED legacy test-only escape hatch. Never
      * wired by production runtime composition (production sets
@@ -2330,6 +2565,7 @@ export function createOrchestrationRoutes(
     /** Bounded caller-bound MCP App occurrences for session inventory. */
     sessionInventoryAppRead?: SessionInventoryAppReadModule;
     callerBindingForRequest?: (request: Request) => string | undefined;
+    cliSessionGroups?: { home: string; preview: FeaturePreviewSelector };
     /**
      * Immutable deployment registry supplied by runtime wiring. Its presence,
      * rather than any request field, selects hosted authorization semantics.
@@ -2741,21 +2977,37 @@ export function createOrchestrationRoutes(
    * the start). Once the start answers, a retry under the key is answered
    * from the conversation-wide ledger. The same read gate applies.
    */
-  const inboxKeyInFlightRefusal = async (
+  const inboxKeyDeliveryRefusal = async (
     c: Context,
     conversationId: string | undefined,
     clientTurnId: string | undefined,
+    userId: string,
   ): Promise<Response | undefined> => {
+    const inbox = deps.threadInbox;
+    if (!conversationId || !clientTurnId || !inbox) return undefined;
+    const inFlight = inbox.inFlight(conversationId, clientTurnId);
+    const changed = inbox.keyBindingChanged(
+      conversationId,
+      clientTurnId,
+      userId,
+    );
     if (
-      !conversationId ||
-      !clientTurnId ||
-      !deps.threadInbox?.inFlight(conversationId, clientTurnId) ||
+      (!inFlight && !changed) ||
       !(await orchestrationService.hasReadableSession(
         conversationId,
         readAuthorityFor(c),
       ))
     )
       return undefined;
+    if (changed)
+      return c.json(
+        {
+          success: false,
+          error: 'The conversation changed while this message was waiting.',
+          code: 'conversation_binding_changed',
+        },
+        409,
+      );
     return c.json(
       {
         success: false,
@@ -2841,9 +3093,7 @@ export function createOrchestrationRoutes(
     let stagedAttachmentsForRelease:
       | readonly StagedAttachmentReference[]
       | undefined;
-    let stagedBindingForRelease:
-      | { threadId: string; clientTurnId: string }
-      | undefined;
+    let stagedBindingForRelease: AttachmentTurnBinding | undefined;
     let releasePrincipal: PrincipalRef | undefined;
     let releaseDeliveryReceipt: (() => void) | undefined;
     // #3568: set once this send may wait in its conversation's inbox; a
@@ -3069,6 +3319,9 @@ export function createOrchestrationRoutes(
       const stagedAttachments = body.attachmentRefs as
         | StagedAttachmentReference[]
         | undefined;
+      const stagedAttemptId = stagedAttachments?.length
+        ? randomUUID()
+        : undefined;
       if (stagedAttachments?.length && !principal) {
         throw new PrincipalUnresolvedError(
           'Attachment staging requires a resolved request principal.',
@@ -3100,7 +3353,7 @@ export function createOrchestrationRoutes(
       );
       const delegation = resolvedDelegation?.context;
       assertInheritedDelegationToolPolicy(delegation);
-      let stagedBinding: { threadId: string; clientTurnId: string } | undefined;
+      let stagedBinding: AttachmentTurnBinding | undefined;
       const foregroundRequest = {
         ...body,
         ...(verifiedMcpPromptOrigin
@@ -3128,6 +3381,10 @@ export function createOrchestrationRoutes(
             : undefined,
         ...(stagedAttachments?.length
           ? {
+              stagedSubmission: {
+                ownerId: principal!.id,
+                references: stagedAttachments,
+              },
               resolveAttachments: (
                 binding: { threadId: string; clientTurnId: string },
                 options?: { inspectOnly?: true },
@@ -3140,14 +3397,14 @@ export function createOrchestrationRoutes(
                       binding,
                       options,
                     );
-                  stagedBinding = binding;
-                  stagedBindingForRelease = binding;
+                  stagedBinding = { ...binding, attemptId: stagedAttemptId };
+                  stagedBindingForRelease = stagedBinding;
                   stagedAttachmentsForRelease = stagedAttachments;
                   releasePrincipal = principal;
                   return deps.hydrateStagedAttachments!(
                     principal!,
                     stagedAttachments,
-                    binding,
+                    stagedBinding,
                   );
                 })(),
             }
@@ -3226,28 +3483,28 @@ export function createOrchestrationRoutes(
             ),
           })
         : undefined;
-      if (
+      const followUpBinding =
         followUp &&
         (await orchestrationService.hasReadableSession(
           followUp.conversationId,
           readAuthorityFor(c),
-        )) &&
-        (await followUpTargetMatchesBinding(
-          orchestrationService,
-          followUp.conversationId,
-          body.target as ExecutionTarget,
-          readAuthorityFor(c),
         ))
-      ) {
+          ? await matchFollowUpTargetBinding(
+              orchestrationService,
+              followUp.conversationId,
+              body.target as ExecutionTarget,
+              readAuthorityFor(c),
+            )
+          : undefined;
+      if (followUp && followUpBinding) {
         const inbox = deps.threadInbox!;
-        if (
-          orchestrationService.inspectTurnDelivery(
-            followUp.conversationId,
-            followUp.clientTurnId,
-            readAuthorityFor(c),
-            inputDigest,
-          ) === null
-        )
+        const delivery = orchestrationService.inspectTurnDelivery(
+          followUp.conversationId,
+          followUp.clientTurnId,
+          readAuthorityFor(c),
+          inputDigest,
+        );
+        if (delivery === null)
           throw new Error('The requested conversation is unavailable.');
         queueOnBusyRefusal = () => {
           // Files wait in the blob store, not in the entry. A stage the live
@@ -3258,18 +3515,42 @@ export function createOrchestrationRoutes(
             ? (stagedBinding ?? {
                 threadId: followUp.conversationId,
                 clientTurnId: followUp.clientTurnId,
+                attemptId: stagedAttemptId,
               })
             : undefined;
           const settleStage = (queued: boolean) => {
             if (!filesBinding || !stagedAttachments?.length) return;
-            (queued
-              ? deps.acceptStagedAttachments
-              : deps.releaseStagedAttachments)?.(
-              principal!,
-              stagedAttachments,
-              filesBinding,
-            );
+            if (queued)
+              deps.acceptStagedAttachments?.(
+                principal!,
+                stagedAttachments,
+                filesBinding,
+              );
+            else
+              deps.releaseStagedAttachments?.(
+                principal!,
+                stagedAttachments,
+                filesBinding,
+              );
           };
+          if (stagedAttachments?.length) {
+            const pending =
+              orchestrationService.readPendingConversationSubmission(
+                followUp.conversationId,
+                followUp.clientTurnId,
+                readAuthorityFor(c),
+                userId,
+              );
+            if (pending) {
+              if (pending.inputDigest !== inputDigest)
+                throw new ClientTurnInputConflictError();
+              return queuedFollowUpResponse(
+                c,
+                { outcome: 'queued', entry: pending.entry },
+                followUp,
+              );
+            }
+          }
           let attachments: ThreadInboxAttachment[] | undefined;
           if (body.attachments?.length || stagedAttachments?.length) {
             const inputs = filesBinding
@@ -3300,36 +3581,44 @@ export function createOrchestrationRoutes(
               });
             }
           }
-          const submitted = inbox.submit({
-            conversationId: followUp.conversationId,
-            clientTurnId: followUp.clientTurnId,
-            payload: {
-              message: followUp.message,
-              ...(attachments ? { attachments } : {}),
-              ...(followUp.automaticBackground
-                ? { automaticBackground: true as const }
-                : {}),
-              inputDigest,
-              ...(followUp.ambientContext
-                ? { ambientContext: followUp.ambientContext }
-                : {}),
-              ...(followUp.model ? { model: followUp.model } : {}),
-              actor: {
-                userId,
-                ...(principal ? { principal } : {}),
-                ...(ownerAttribution ? { ownerAttribution } : {}),
+          let submitted: ReturnType<ThreadInboxDelivery['submit']> | undefined;
+          try {
+            submitted = inbox.submit({
+              conversationId: followUp.conversationId,
+              clientTurnId: followUp.clientTurnId,
+              payload: {
+                message: followUp.message,
+                ...followUpBinding,
+                ...(attachments ? { attachments } : {}),
+                ...(followUp.automaticBackground
+                  ? { automaticBackground: true as const }
+                  : {}),
+                inputDigest,
+                ...(followUp.ambientContext
+                  ? { ambientContext: followUp.ambientContext }
+                  : {}),
+                ...(followUp.model ? { model: followUp.model } : {}),
+                actor: {
+                  userId,
+                  ...(principal ? { principal } : {}),
+                  ...(ownerAttribution ? { ownerAttribution } : {}),
+                },
+                clientOrigin: foregroundRequest.clientOrigin,
+                ...(foregroundRequest.personAuthored
+                  ? { authoredBy: 'person' as const }
+                  : {}),
               },
-              clientOrigin: foregroundRequest.clientOrigin,
-              ...(foregroundRequest.personAuthored
-                ? { authoredBy: 'person' as const }
-                : {}),
-            },
-          });
-          settleStage(submitted.outcome === 'queued');
+            });
+          } finally {
+            settleStage(submitted?.outcome === 'queued');
+          }
           if (submitted.outcome === 'queued') reopenForSender();
           return queuedFollowUpResponse(c, submitted, followUp);
         };
-        if (inbox.mustQueue(followUp.conversationId)) {
+        if (
+          (!stagedAttachments?.length || delivery.outcome === 'not-received') &&
+          inbox.mustQueue(followUp.conversationId)
+        ) {
           const held = queueOnBusyRefusal();
           if (held) return held;
           // Placement would refuse this sender: the live send answers it.
@@ -3338,12 +3627,13 @@ export function createOrchestrationRoutes(
       }
       // Not held, so this send takes the live path: never under a key the
       // inbox is still sending.
-      const keyInFlight = await inboxKeyInFlightRefusal(
+      const keyRefused = await inboxKeyDeliveryRefusal(
         c,
         body.conversationId,
         body.clientTurnId,
+        userId,
       );
-      if (keyInFlight) return keyInFlight;
+      if (keyRefused) return keyRefused;
       // Admitted: from here until the route answers, the delivery lookup says
       // Station has this send (a cold session start can take a long time
       // before the turn ledger holds anything).
@@ -3391,7 +3681,8 @@ export function createOrchestrationRoutes(
         });
       }
       return c.json({ success: true, data });
-    } catch (error) {
+    } catch (failure) {
+      let error = failure;
       const ceilingFailure = managedApprovalCeilingFailure(c, error);
       if (ceilingFailure) return ceilingFailure;
       if (error instanceof CreateRequestCapacityError)
@@ -3452,7 +3743,9 @@ export function createOrchestrationRoutes(
           } catch (queueError) {
             const closed = settledRefusal(queueError);
             if (closed) return closed;
-            throw queueError;
+            if (!(queueError instanceof ClientTurnInputConflictError))
+              throw queueError;
+            error = queueError;
           }
         }
       }
@@ -3523,14 +3816,16 @@ export function createOrchestrationRoutes(
         );
       // A stalled/unreachable server-side mount is temporary infrastructure
       // unavailability, not malformed client input (archive#2552).
-      const unreachableWorkspace =
-        error instanceof ProjectWorktreeDirectoryError &&
-        error.reason === 'unreachable';
-      // The engine refused these attachments before anything reached it, so
-      // their binding to this turn proves nothing: release it, or a resend
-      // of the same (restored) chips anywhere else is refused as bound.
+      const unreachableWorkspace = projectWorkspaceUnreachable(error);
+      // This attempt provably sent no files. Release only its lease in case
+      // the winner is still sending a shared stage under the same key.
       if (
-        errorCode(error) === ATTACHMENT_INPUT_UNSUPPORTED_CODE &&
+        (errorCode(error) === ATTACHMENT_INPUT_UNSUPPORTED_CODE ||
+          errorCode(error) === 'client_turn_input_conflict' ||
+          (error instanceof OrchestrationCommandDispatchError &&
+            error.receipt.status === 'rejected' &&
+            error.kind === 'busy' &&
+            error.failurePhase === 'refused')) &&
         stagedAttachmentsForRelease?.length &&
         stagedBindingForRelease &&
         releasePrincipal
@@ -3577,6 +3872,12 @@ export function createOrchestrationRoutes(
             : // The caller's view of the Agent is stale: a conflict with the
               // current binding, not malformed input.
               errorCode(error) === EXECUTION_ENGINE_CHANGED_CODE ||
+                errorCode(error) === EXECUTION_CREDENTIAL_CHANGED_CODE ||
+                // An earlier handoff awaits its target Session: a conflict
+                // with the conversation's state, as the handoff routes
+                // answer it, not malformed input.
+                errorCode(error) ===
+                  CONVERSATION_HANDOFF_REFUSAL_CODES.awaitingTarget ||
                 // Another attempt still holds the key: a conflict to retry,
                 // as the inbox's own in-flight refusal answers it.
                 errorCode(error) === CLIENT_TURN_IN_FLIGHT_CODE ||
@@ -3601,140 +3902,160 @@ export function createOrchestrationRoutes(
     return await handleForegroundMessage(c);
   });
 
-  app.post(
-    '/conversations/:conversationId/handoff',
-    validateFiles(conversationHandoffSchema),
-    async (c) => {
-      if (!deps.handoffConversation) {
-        return c.json(
-          { success: false, error: 'Agent/engine handoff is unavailable' },
-          503,
-        );
-      }
-      try {
-        const body = getBody(c);
-        // #2377 slice C3b: no station-control tool reaches this route today;
-        // if one ever does, it hands off without an approval posture.
-        const postureRefused = refuseCarriedPosture(c, [
-          {
-            path: 'setApprovalMode',
-            value: (body as { setApprovalMode?: unknown }).setApprovalMode,
-            kind: 'pick',
-          },
-          {
-            path: 'personalApprovalDefault',
-            value: (body as { personalApprovalDefault?: unknown })
-              .personalApprovalDefault,
-            kind: 'pick',
-          },
-          {
-            path: 'target.model.options',
-            value: body.target.model?.options,
-            kind: 'options',
-          },
-        ]);
-        if (postureRefused) return postureRefused;
-        // #4518: as on `/chat`, a pick above the managed ceiling is refused.
-        const ceilingRefused = refuseAboveManagedCeiling(c, [
-          (body as { setApprovalMode?: unknown }).setApprovalMode,
-        ]);
-        if (ceilingRefused) return ceilingRefused;
-        const fullAccessRefused =
-          refuseUngrantedFullAccess(c, [
-            (body as { setApprovalMode?: unknown }).setApprovalMode,
-          ]) ?? refuseUngrantedCarriedFullAccess(c, body.target.model?.options);
-        if (fullAccessRefused) return fullAccessRefused;
-        const directoryRefused = refuseUngrantedDirectoryWorkspace(
-          c,
-          body.target,
-        );
-        if (directoryRefused) return directoryRefused;
-        const { principal, userId, ownerAttribution, fullAccessGrant } =
-          resolveDispatchActor(deps, c);
-        const data = await deps.handoffConversation({
-          ...body,
-          target: normalizeExecutionTarget(body.target),
-          ...(body.attachments
-            ? { attachments: body.attachments as ChatAttachmentInput[] }
-            : {}),
-          conversationId: param(c, 'conversationId'),
-          userId,
-          // archive#4075 stage 2 review round 1 (F1): dropped here originally
-          // — threaded exactly like /chat above, through
-          // executeForegroundMessage/executeExecutionTargetMessage's existing
-          // `input.principal` seam, so an explicit engine/Agent handoff's
-          // turn.started is attributed at emit time too.
-          principal,
-          ownerAttribution,
-          fullAccessGrant,
-          clientOrigin: resolveClientOriginForRequest(c.req.raw),
-        });
-        if (!isCreateRequestHandle(data)) {
-          return c.json(
-            {
-              ...providerFailure('indeterminate', 'indeterminate'),
-              success: false,
-              error:
-                'Agent/engine handoff may have started but did not return a provider turn id',
-              code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
-              outcome: 'indeterminate',
-            },
-            409,
-          );
-        }
-        return c.json({ success: true, data });
-      } catch (error) {
-        const fullAccessRefused = fullAccessRefusalFor(c, error);
-        if (fullAccessRefused) return fullAccessRefused;
-        if (error instanceof ForegroundMessageIndeterminateError) {
-          return c.json(
-            {
-              ...providerFailure('indeterminate', 'indeterminate'),
-              success: false,
-              error: FOREGROUND_MESSAGE_INDETERMINATE_ERROR,
-              code: error.code,
-              outcome: error.outcome,
-              receipt: error.detail.receipt,
-              receiptStatus: error.detail.receiptStatus,
-              session: error.detail.session,
-            },
-            409,
-          );
-        }
-        if (
-          error instanceof ForegroundMessageTurnIdentityUnavailableError ||
-          isForegroundIndeterminateShape(error)
-        ) {
-          return c.json(
-            {
-              ...providerFailure('indeterminate', 'indeterminate'),
-              success: false,
-              error: FOREGROUND_MESSAGE_INDETERMINATE_ERROR,
-              code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
-              outcome: 'indeterminate',
-            },
-            409,
-          );
-        }
+  const handleConversationHandoff = async (c: Context, staged: boolean) => {
+    if (staged && !deps.stagedHandoffEnabled?.()) {
+      const { id, label } = STAGED_CONVERSATION_HANDOFF_PREVIEW;
+      return c.json(new FeaturePreviewDisabledError(id, label).refusal, 404);
+    }
+    if (!deps.handoffConversation) {
+      return c.json(
+        { success: false, error: 'Agent/engine handoff is unavailable' },
+        503,
+      );
+    }
+    try {
+      const body = getBody(c);
+      if (staged !== Boolean(body.stagedHandoff)) {
         return c.json(
           {
             success: false,
-            error: errorMessage(error),
-            ...(errorCode(error) ? { code: errorCode(error) } : {}),
-            ...(error instanceof OrchestrationCommandDispatchError &&
-            error.kind !== undefined
-              ? {
-                  kind: error.kind,
-                  retryable: error.retryable,
-                  failurePhase: error.failurePhase,
-                }
-              : {}),
+            error: 'The handoff route and context policy do not match.',
           },
-          // #4520: the managed policy does not allow the engine.
-          errorCode(error) === MANAGED_POLICY_ENGINE_REFUSED_CODE ? 403 : 409,
+          400,
         );
       }
-    },
+      // #2377 slice C3b: no station-control tool reaches this route today;
+      // if one ever does, it hands off without an approval posture.
+      const postureRefused = refuseCarriedPosture(c, [
+        {
+          path: 'setApprovalMode',
+          value: (body as { setApprovalMode?: unknown }).setApprovalMode,
+          kind: 'pick',
+        },
+        {
+          path: 'personalApprovalDefault',
+          value: (body as { personalApprovalDefault?: unknown })
+            .personalApprovalDefault,
+          kind: 'pick',
+        },
+        {
+          path: 'target.model.options',
+          value: body.target.model?.options,
+          kind: 'options',
+        },
+      ]);
+      if (postureRefused) return postureRefused;
+      // #4518: as on `/chat`, a pick above the managed ceiling is refused.
+      const ceilingRefused = refuseAboveManagedCeiling(c, [
+        (body as { setApprovalMode?: unknown }).setApprovalMode,
+      ]);
+      if (ceilingRefused) return ceilingRefused;
+      const fullAccessRefused =
+        refuseUngrantedFullAccess(c, [
+          (body as { setApprovalMode?: unknown }).setApprovalMode,
+        ]) ?? refuseUngrantedCarriedFullAccess(c, body.target.model?.options);
+      if (fullAccessRefused) return fullAccessRefused;
+      const directoryRefused = refuseUngrantedDirectoryWorkspace(
+        c,
+        body.target,
+      );
+      if (directoryRefused) return directoryRefused;
+      const { principal, userId, ownerAttribution, fullAccessGrant } =
+        resolveDispatchActor(deps, c);
+      const conversationId = param(c, 'conversationId');
+      const data = await deps.handoffConversation({
+        ...body,
+        target: normalizeExecutionTarget(body.target),
+        ...(body.attachments
+          ? { attachments: body.attachments as ChatAttachmentInput[] }
+          : {}),
+        conversationId,
+        userId,
+        // archive#4075 stage 2 review round 1 (F1): dropped here originally
+        // — threaded exactly like /chat above, through
+        // executeForegroundMessage/executeExecutionTargetMessage's existing
+        // `input.principal` seam, so an explicit engine/Agent handoff's
+        // turn.started is attributed at emit time too.
+        principal,
+        ownerAttribution,
+        fullAccessGrant,
+        clientOrigin: resolveClientOriginForRequest(c.req.raw),
+      });
+      if (!isCreateRequestHandle(data)) {
+        return c.json(
+          {
+            ...providerFailure('indeterminate', 'indeterminate'),
+            success: false,
+            error:
+              'Agent/engine handoff may have started but did not return a provider turn id',
+            code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+            outcome: 'indeterminate',
+          },
+          409,
+        );
+      }
+      return c.json({ success: true, data });
+    } catch (error) {
+      const fullAccessRefused = fullAccessRefusalFor(c, error);
+      if (fullAccessRefused) return fullAccessRefused;
+      if (error instanceof ForegroundMessageIndeterminateError) {
+        return c.json(
+          {
+            ...providerFailure('indeterminate', 'indeterminate'),
+            success: false,
+            error: FOREGROUND_MESSAGE_INDETERMINATE_ERROR,
+            code: error.code,
+            outcome: error.outcome,
+            receipt: error.detail.receipt,
+            receiptStatus: error.detail.receiptStatus,
+            session: error.detail.session,
+          },
+          409,
+        );
+      }
+      if (
+        error instanceof ForegroundMessageTurnIdentityUnavailableError ||
+        isForegroundIndeterminateShape(error)
+      ) {
+        return c.json(
+          {
+            ...providerFailure('indeterminate', 'indeterminate'),
+            success: false,
+            error: FOREGROUND_MESSAGE_INDETERMINATE_ERROR,
+            code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+            outcome: 'indeterminate',
+          },
+          409,
+        );
+      }
+      return c.json(
+        {
+          success: false,
+          error: errorMessage(error),
+          ...(errorCode(error) ? { code: errorCode(error) } : {}),
+          ...(error instanceof OrchestrationCommandDispatchError &&
+          error.kind !== undefined
+            ? {
+                kind: error.kind,
+                retryable: error.retryable,
+                failurePhase: error.failurePhase,
+              }
+            : {}),
+        },
+        // #4520: the managed policy does not allow the engine.
+        errorCode(error) === MANAGED_POLICY_ENGINE_REFUSED_CODE ? 403 : 409,
+      );
+    }
+  };
+  app.post(
+    '/conversations/:conversationId/handoff',
+    validateFiles(conversationHandoffSchema),
+    (c) => handleConversationHandoff(c, false),
+  );
+  app.post(
+    '/conversations/:conversationId/staged-handoff',
+    validateFiles(conversationHandoffSchema),
+    (c) => handleConversationHandoff(c, true),
   );
 
   /**
@@ -3861,14 +4182,30 @@ export function createOrchestrationRoutes(
       ))
     )
       return c.json({ success: false, error: 'Conversation not found' }, 404);
+    const entries = deps.threadInbox.list(
+      conversationId,
+      resolveDispatchActor(deps, c).userId,
+    );
     return c.json({
       success: true,
       data: {
         currentHead: deps.threadInbox.currentHead(conversationId),
-        entries: deps.threadInbox.list(
-          conversationId,
-          resolveDispatchActor(deps, c).userId,
+        steerHead: deps.threadInbox.currentSteerHead?.(conversationId),
+        queueSteerTarget: entries.some(
+          (entry) =>
+            entry.kind === 'follow-up' &&
+            entry.state === 'queued' &&
+            entry.ownedByCaller === true &&
+            !entry.attachments?.length,
+        )
+          ? deps.threadInbox.currentSteerTarget?.(conversationId)
+          : undefined,
+        queueControls: Boolean(
+          deps.threadInbox.editQueued &&
+            deps.threadInbox.moveQueued &&
+            deps.threadInbox.promoteQueued,
         ),
+        entries,
       },
     });
   });
@@ -3896,10 +4233,46 @@ export function createOrchestrationRoutes(
           { success: false, error: 'Receiver-local conversation required' },
           403,
         );
+      if (body.kind === 'edit') {
+        if (!inbox.editQueued)
+          return c.json(
+            { success: false, error: 'Queue editing unavailable.' },
+            404,
+          );
+        if (
+          !inbox.editQueued(
+            conversationId,
+            body.key,
+            body.previous,
+            body.message,
+            actor.userId,
+          )
+        )
+          return c.json({ success: false, error: 'The queue changed.' }, 409);
+        return c.json({ success: true });
+      }
+      if (body.kind === 'move') {
+        if (!inbox.moveQueued)
+          return c.json(
+            { success: false, error: 'Queue ordering unavailable.' },
+            404,
+          );
+        if (
+          !inbox.moveQueued(
+            conversationId,
+            body.key,
+            body.neighbor,
+            body.direction,
+            actor.userId,
+          )
+        )
+          return c.json({ success: false, error: 'The queue changed.' }, 409);
+        return c.json({ success: true });
+      }
       const input = {
         conversationId,
         clientTurnId: body.key,
-        expectedHead: body.expectedHead,
+        expectedHead: body.kind === 'promote' ? undefined : body.expectedHead,
         payload: {
           message: body.message,
           actor: {
@@ -3917,14 +4290,26 @@ export function createOrchestrationRoutes(
             : {}),
         },
       };
-      let result: ReturnType<ThreadInboxDelivery['submitSteer']>;
+      let result: Awaited<ReturnType<ThreadInboxDelivery['promoteQueued']>>;
       try {
-        result =
-          body.kind === 'steer'
-            ? inbox.submitSteer({ ...input, expectedHead: body.expectedHead })
-            : body.kind === 'follow-up'
-              ? inbox.submit(input)
-              : inbox.submitDisplay(input);
+        if (body.kind === 'promote') {
+          if (!inbox.promoteQueued)
+            return c.json(
+              { success: false, error: 'Queue steering unavailable.' },
+              404,
+            );
+          result = await inbox.promoteQueued(
+            { ...input, expectedTurn: body.expectedTurn },
+            body.source,
+          );
+        } else {
+          result =
+            body.kind === 'steer'
+              ? inbox.submitSteer({ ...input, expectedHead: body.expectedHead })
+              : body.kind === 'follow-up'
+                ? inbox.submit(input)
+                : inbox.submitDisplay(input);
+        }
       } catch (error) {
         if (!isSteerConflictCode(errorCode(error))) throw error;
         return c.json(
@@ -3936,6 +4321,16 @@ export function createOrchestrationRoutes(
           409,
         );
       }
+      if (result.outcome === 'steering-unavailable')
+        return c.json(
+          {
+            success: false,
+            code: 'inbox_steering_unavailable',
+            error:
+              'The running turn cannot accept a steer. The message is still queued.',
+          },
+          409,
+        );
       if (result.outcome === 'stale-head')
         return c.json(
           {
@@ -4099,6 +4494,49 @@ export function createOrchestrationRoutes(
         );
       const entry = deps.threadInbox.entry(conversationId, clientTurnId);
       return entry ? c.json({ success: true, data: { entry } }) : notFound();
+    },
+  );
+
+  app.delete(
+    '/conversations/:conversationId/handoffs/:idempotencyKey',
+    async (c) => {
+      const conversationId = param(c, 'conversationId');
+      const idempotencyKey = param(c, 'idempotencyKey');
+      if (conversationId.length > 512 || idempotencyKey.length > 200)
+        return c.json(
+          { success: false, error: 'Invalid conversation or handoff key.' },
+          400,
+        );
+      if (requestMayBeAnAgent(c.req.raw))
+        return c.json(
+          {
+            success: false,
+            error: 'Only the conversation owner can withdraw this request.',
+          },
+          403,
+        );
+      const { userId } = resolveDispatchActor(deps, c);
+      const outcome =
+        await orchestrationService.withdrawUnreservedConversationHandoff(
+          conversationId,
+          idempotencyKey,
+          userId,
+          readAuthorityFor(c),
+        );
+      if (outcome === 'unavailable')
+        return c.json(
+          { success: false, error: 'Conversation handoff not found' },
+          404,
+        );
+      if (outcome === 'reserved')
+        return c.json(
+          {
+            success: false,
+            error: 'Station has already reserved this Agent change.',
+          },
+          409,
+        );
+      return c.json({ success: true, data: { outcome } });
     },
   );
 
@@ -4281,12 +4719,13 @@ export function createOrchestrationRoutes(
           userId,
         );
         if (keyHeld) return keyHeld;
-        const keyInFlight = await inboxKeyInFlightRefusal(
+        const keyRefused = await inboxKeyDeliveryRefusal(
           c,
           param(c, 'conversationId'),
           body.clientTurnId,
+          userId,
         );
-        if (keyInFlight) return keyInFlight;
+        if (keyRefused) return keyRefused;
         const data = await deps.continueForegroundMessage({
           ...body,
           ...(body.environment
@@ -4411,7 +4850,11 @@ export function createOrchestrationRoutes(
     },
   );
 
-  app.post('/delegations', validateFiles(delegateTaskSchema), async (c) => {
+  async function dispatchAuthorizedDelegation(
+    c: Context,
+    sent: z.infer<typeof delegateTaskSchema>,
+    sessionGroupAdmission?: CliSessionGroupDispatchAdmission,
+  ): Promise<Response> {
     if (!deps.delegateTask) {
       return c.json(
         { success: false, error: 'Task delegation is unavailable' },
@@ -4419,7 +4862,6 @@ export function createOrchestrationRoutes(
       );
     }
     try {
-      const sent = getBody(c);
       // A station-control caller's new task with no workspace starts in its
       // own Project (owner decision 2026-10-13): decided before every check
       // below, so each one reads the target that is dispatched.
@@ -4472,7 +4914,7 @@ export function createOrchestrationRoutes(
           !deps.hydrateStagedAttachments ||
           !deps.acceptStagedAttachments ||
           !deps.releaseStagedAttachments ||
-          body.target.environment.kind !== 'current' ||
+          body.target.environment?.kind !== 'current' ||
           body.target.workspace?.kind === 'project-portable' ||
           body.target.workspace?.kind === 'project-portable-prepared' ||
           body.attemptId ||
@@ -4570,6 +5012,100 @@ export function createOrchestrationRoutes(
       );
       const delegation = resolvedDelegation?.context;
       assertInheritedDelegationToolPolicy(delegation);
+      if (
+        resolvedDelegation?.provenance === 'caller-derived' &&
+        delegation &&
+        delegation.depth > 1
+      ) {
+        const authority = stationControlRequestAuthority(c.req.raw);
+        const projectSlug =
+          authority?.kind === 'caller'
+            ? deps.stationControlDispatchScope?.ownProjectSlug(authority.caller)
+            : undefined;
+        const workspace = body.target.workspace;
+        if (
+          body.target.environment?.kind !== 'current' ||
+          authority?.kind !== 'caller' ||
+          ((authority.caller.localProjectId || authority.caller.projectSlug) &&
+            projectSlug === undefined) ||
+          ('sessionId' in body && body.sessionId) ||
+          (body.parentTaskId &&
+            body.parentTaskId !== delegation.parentConversationId) ||
+          body.taskRoomRequest ||
+          (workspace !== undefined &&
+            (workspace.kind !== 'project' ||
+              workspace.projectSlug !== projectSlug ||
+              workspace.cwd !== undefined))
+        ) {
+          return c.json(
+            {
+              success: false,
+              code: 'delegation_nested_out_of_scope',
+              error:
+                'A delegated Agent can start a new child only in its current Project on this Station.',
+            },
+            403,
+          );
+        }
+      }
+      const authority = stationControlRequestAuthority(c.req.raw);
+      const caller =
+        authority?.kind === 'caller' ? authority.caller : undefined;
+      let delegatedAppearance: DelegateTaskRequest['delegatedAppearance'];
+      if (body.appearanceProposal) {
+        if (
+          !caller?.principal?.elevationEligible ||
+          caller.assurance === 'bearer-exposed' ||
+          caller.principal.id !== userId ||
+          !connectedAccountOwnerIdForTurnAccount(caller.principal.id) ||
+          tenantExecutionContextForRequest(c.req.raw) ||
+          resolvedDelegation?.provenance !== 'caller-derived' ||
+          delegation?.depth !== 1 ||
+          delegation.parentSessionId !== caller.sessionId ||
+          body.target.environment?.kind !== 'current' ||
+          body.target.workspace?.kind === 'project-portable' ||
+          body.target.workspace?.kind === 'project-portable-prepared' ||
+          ('sessionId' in body && body.sessionId) ||
+          body.taskRoomRequest
+        ) {
+          return c.json(
+            {
+              success: false,
+              code: 'delegation_appearance_scope_required',
+              error:
+                'An appearance proposal needs a new task on this Station, started by a chat acting for the person.',
+            },
+            403,
+          );
+        }
+        delegatedAppearance = {
+          ownerId: caller.principal.id,
+          parentSessionId: caller.sessionId,
+        };
+      }
+      const grantParent =
+        caller?.principal?.elevationEligible &&
+        caller.assurance === 'bound' &&
+        caller.principal.id === userId &&
+        connectedAccountOwnerIdForTurnAccount(caller.principal.id) &&
+        !tenantExecutionContextForRequest(c.req.raw) &&
+        resolvedDelegation?.provenance === 'caller-derived' &&
+        delegation?.depth === 1 &&
+        delegation.parentSessionId === caller.sessionId &&
+        delegation.parentConversationId &&
+        body.target.environment?.kind === 'current' &&
+        body.target.workspace?.kind === 'project' &&
+        !body.taskRoomRequest &&
+        !('sessionId' in body && body.sessionId)
+          ? {
+              sessionId: caller.sessionId,
+              conversationId: delegation.parentConversationId,
+              projectSlug:
+                deps.stationControlDispatchScope?.ownProjectSlug(caller),
+              credentialCurrent: () =>
+                deps.isRequestPrincipalCurrent?.(c.req.raw) === true,
+            }
+          : undefined;
       const delegate = deps.delegateTask;
       const roomRequest = body.taskRoomRequest;
       if (roomRequest && body.clientTurnId !== roomRequest.operationId)
@@ -4583,8 +5119,18 @@ export function createOrchestrationRoutes(
         );
       let roomAttachments: ChatAttachmentInput[] | undefined;
       let releaseRoomRequestPublication: (() => void) | undefined;
+      const armChild = (handle: unknown) =>
+        bestEffortDelegationResult(deps.logger, 'arm', () =>
+          armDelegationResult(c, deps.delegationResults, resolvedDelegation, {
+            handle,
+            ...(body.target.environment?.kind === 'saved'
+              ? { remoteEnvironmentId: body.target.environment.id }
+              : {}),
+            actor: { userId, principal, ownerAttribution },
+          }),
+        );
       const dispatch = async (
-        sessionId?: string,
+        sessionId: string | undefined = sessionGroupAdmission?.sessionId,
         recheck?: () => Promise<void>,
         roomBinding?: TaskRoomInvocationAdmission['roomBinding'],
         contextSnapshot?: TaskRoomContextSnapshot,
@@ -4594,9 +5140,30 @@ export function createOrchestrationRoutes(
             deps.taskRoomWork?.holdPublication?.(roomRequest.taskId);
           await deps.taskRoomWork?.beforeInvocation?.(roomRequest.taskId);
         }
+        sessionGroupAdmission?.assertCurrent();
         return delegate({
           ...request,
+          ...(sessionGroupAdmission ? { sessionGroupAdmission } : {}),
+          ...(!roomRequest &&
+          body.target.environment?.kind !== 'saved' &&
+          resolvedDelegation?.provenance === 'caller-derived' &&
+          deps.delegationResults
+            ? {
+                onLocalStartPending: armChild,
+                onLocalStartRefused: (sessionId: string, reason: string) =>
+                  bestEffortDelegationResult(deps.logger, 'arm', () =>
+                    deps.delegationResults?.recordStartFailure?.(
+                      sessionId,
+                      reason,
+                    ),
+                  ),
+              }
+            : {}),
           createRequestIntent: body,
+          ...(delegatedAppearance ? { delegatedAppearance } : {}),
+          ...(grantParent && !sessionId
+            ? { delegationGrantParent: grantParent }
+            : {}),
           createRequestCallerSessionId: await createRequestCallerSession(
             c.req.raw,
           ),
@@ -4622,8 +5189,9 @@ export function createOrchestrationRoutes(
           // spawns.
           ...(scoped.spawn ? { dispatchCwdAdmission: scoped.spawn } : {}),
           clientOrigin,
-          ...(sessionId
-            ? { sessionId, parentTaskId: roomRequest?.taskId }
+          ...(sessionId ? { sessionId } : {}),
+          ...(sessionId && roomRequest
+            ? { parentTaskId: roomRequest.taskId }
             : {}),
           ...(recheck && roomBinding
             ? {
@@ -4676,7 +5244,7 @@ export function createOrchestrationRoutes(
         if (
           !work ||
           !principal ||
-          body.target.environment.kind !== 'current' ||
+          body.target.environment?.kind !== 'current' ||
           body.target.workspace?.kind !== 'project'
         )
           return c.json(
@@ -4815,12 +5383,7 @@ export function createOrchestrationRoutes(
         }
       }
       const data = await dispatch();
-      bestEffortDelegationResult(deps.logger, 'arm', () =>
-        armDelegationResult(c, deps.delegationResults, resolvedDelegation, {
-          handle: data,
-          actor: { userId, principal, ownerAttribution },
-        }),
-      );
+      armChild(data);
       return c.json({ success: true, data });
     } catch (error) {
       const ceilingFailure = managedApprovalCeilingFailure(c, error);
@@ -4854,6 +5417,18 @@ export function createOrchestrationRoutes(
           },
           429,
         );
+      if (errorCode(error) === RESOURCE_ENGINE_START_CAPACITY_CODE) {
+        return c.json(
+          {
+            success: false,
+            error:
+              'Another engine is already starting. Try again after it settles.',
+            code: RESOURCE_ENGINE_START_CAPACITY_CODE,
+            ...providerFailure('busy', 'refused'),
+          },
+          503,
+        );
+      }
       const refused =
         delegationRefusal(c, error) ?? dispatchCwdRefusalFor(c, error);
       if (refused) return refused;
@@ -4968,10 +5543,17 @@ export function createOrchestrationRoutes(
       // The caller's stated engine no longer holds: a conflict with the
       // current binding, carrying its code so a delegating caller can tell it
       // from malformed input. Nothing was started.
-      if (wrappedCode === EXECUTION_ENGINE_CHANGED_CODE)
+      if (
+        wrappedCode === PARALLEL_WRITER_REFUSED_CODE ||
+        wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
+        wrappedCode === EXECUTION_CREDENTIAL_CHANGED_CODE ||
+        wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
+        (wrappedCode !== undefined &&
+          continuationWorkspaceCodes.has(wrappedCode))
+      )
         return c.json(
           { success: false, error: errorMessage(error), code: wrappedCode },
-          409,
+          projectWorkspaceUnreachable(error) ? 503 : 409,
         );
       return c.json(
         {
@@ -4981,7 +5563,244 @@ export function createOrchestrationRoutes(
         400,
       );
     }
-  });
+  }
+
+  const groupConfiguration = deps.cliSessionGroups;
+  if (groupConfiguration) {
+    let groups: CliSessionGroups<z.infer<typeof groupTaskSchema>> | undefined;
+    const previewEnabled = () =>
+      groupConfiguration.preview.select({
+        enabled: () => true,
+        disabled: () => false,
+      });
+
+    const respondSessionGroup = async (
+      c: Context,
+      operation: (
+        owner: NonNullable<typeof groups>,
+        binding: string,
+        assertCurrent: () => void,
+        assertStopCurrent: () => void,
+      ) => Promise<unknown>,
+    ): Promise<Response> => {
+      c.header('Cache-Control', 'private, no-store');
+      try {
+        if (!previewEnabled())
+          return c.json({ success: false, code: 'group_unavailable' }, 404);
+        const request = c.req.raw;
+        const binding = deps.callerBindingForRequest?.(request);
+        const { userId } = resolveActorPrincipal(deps, c);
+        const assertStopCurrent = () => {
+          if (!previewEnabled())
+            throw new CliSessionGroupUnavailable('group_unavailable');
+          if (
+            !binding ||
+            !userId ||
+            stationControlRequestAuthority(request)?.kind === 'caller' ||
+            tenantExecutionContextForRequest(request) ||
+            deps.isRequestPrincipalCurrent?.(request) !== true ||
+            deps.callerBindingForRequest?.(request) !== binding ||
+            resolveActorPrincipal(deps, c).userId !== userId
+          )
+            throw new CliSessionGroupUnavailable('group_authority_required');
+        };
+        const assertCurrent = () => {
+          assertStopCurrent();
+          if (request.signal.aborted)
+            throw new CliSessionGroupUnavailable('group_authority_required');
+        };
+        assertCurrent();
+        groups ??= new CliSessionGroups(
+          groupConfiguration.home,
+          (input) => groupTaskSchema.parse(input),
+          deps.logger,
+        );
+        const data = await operation(
+          groups,
+          JSON.stringify([userId, binding]),
+          assertCurrent,
+          assertStopCurrent,
+        );
+        assertCurrent();
+        return c.json({ success: true, data });
+      } catch (error) {
+        if (error instanceof SyntaxError || error instanceof z.ZodError)
+          return c.json({ success: false, code: 'group_invalid' }, 400);
+        if (error instanceof CliSessionGroupUnavailable) {
+          const { code } = error;
+          return c.json(
+            { success: false, code },
+            code === 'group_authority_required'
+              ? 403
+              : code === 'group_not_found' || code === 'group_unavailable'
+                ? 404
+                : code === 'group_invalid'
+                  ? 400
+                  : 409,
+          );
+        }
+        return c.json({ success: false, code: 'group_unavailable' }, 503);
+      }
+    };
+
+    const groupHost = (
+      c: Context,
+      assertCurrent: () => void,
+      assertStopCurrent: () => void,
+    ): CliSessionGroupHost<z.infer<typeof groupTaskSchema>> => ({
+      assertCurrent,
+      assertStopCurrent,
+      dispatch: async (task, admission) => {
+        admission.assertCurrent();
+        const response = await dispatchAuthorizedDelegation(
+          c,
+          delegateTaskSchema.parse({
+            ...task,
+            clientTurnId: admission.initialClientTurnId,
+          }),
+          admission,
+        );
+        const { data } = z
+          .object({
+            success: z.literal(true),
+            data: z.object({
+              taskId: z.string().min(1),
+              conversationId: z.string().min(1),
+              sessionId: z.string().min(1),
+              turnId: z.string().min(1),
+            }),
+          })
+          .parse(await response.json());
+        return { ...data, initialTurnId: data.turnId };
+      },
+      observe: async (handle) => {
+        assertCurrent();
+        const { sessionId, initialTurnId } = handle;
+        if (!initialTurnId) return { sessionId, status: 'unknown' };
+        const window = await orchestrationService.readSessionEventWindow(
+          sessionId,
+          { turnLimit: 20, authority: readAuthorityFor(c) },
+        );
+        assertCurrent();
+        const terminal = window?.events.find(
+          ({ event }) =>
+            event.threadId === sessionId &&
+            event.turnId === initialTurnId &&
+            (event.method === 'turn.completed' ||
+              event.method === 'turn.aborted' ||
+              (event.method === 'runtime.error' &&
+                !isDeferredRetriableTurnError(event))),
+        )?.event;
+        if (terminal?.method === 'turn.aborted')
+          return { sessionId, status: 'canceled' };
+        if (terminal?.method === 'runtime.error')
+          return { sessionId, status: 'failed' };
+        if (terminal?.method === 'turn.completed') {
+          if (terminal.finishReason === 'cancelled')
+            return { sessionId, status: 'canceled' };
+          if (PROVIDER_PROVEN_FINISH_REASONS.has(terminal.finishReason ?? ''))
+            return {
+              sessionId,
+              status: 'completed',
+              completedEvent: {
+                eventId: terminal.eventId,
+                turnId: initialTurnId,
+              },
+            };
+        }
+        return { sessionId, status: 'unknown' };
+      },
+      interrupt: async (handle) => {
+        assertStopCurrent();
+        if (!handle.initialTurnId || !deps.interruptDelegatedTask)
+          throw new CliSessionGroupUnavailable('group_turn_unconfirmed');
+        const scoped = refuseOutOfScopeDispatch(
+          c,
+          deps.stationControlDispatchScope,
+          () => ({ kind: 'task', taskId: handle.taskId, remote: false }),
+        );
+        if (scoped)
+          throw new CliSessionGroupUnavailable('group_authority_required');
+        const { principal, userId, ownerAttribution } = resolveDispatchActor(
+          deps,
+          c,
+        );
+        await deps.interruptDelegatedTask({
+          taskId: handle.taskId,
+          turnId: handle.initialTurnId,
+          principal,
+          userId,
+          ownerAttribution,
+          clientOrigin: resolveClientOriginForRequest(c.req.raw),
+          beforeProviderInterrupt: (threadId, turnId) => {
+            assertStopCurrent();
+            if (
+              threadId !== handle.sessionId ||
+              turnId !== handle.initialTurnId
+            )
+              throw new CliSessionGroupUnavailable('group_turn_unconfirmed');
+          },
+        });
+        assertStopCurrent();
+      },
+    });
+
+    app.post('/session-groups', (c) =>
+      respondSessionGroup(c, async (owner, binding, assertCurrent) => {
+        const body = await readBoundedRequestBody(c.req.raw, 262_144);
+        if (body.status !== 'ok')
+          throw new CliSessionGroupUnavailable('group_invalid');
+        const input = groupCreateSchema.parse(JSON.parse(body.body));
+        return owner.create(
+          binding,
+          input.operationId,
+          {
+            seats: input.members.map(({ seatId, needs, ...task }) => ({
+              seatId,
+              needs,
+              input: task,
+            })),
+            maxConcurrent: input.maxConcurrent,
+            maxDispatches: input.maxDispatches,
+            deadlineAt: input.deadlineAt,
+          },
+          assertCurrent,
+        );
+      }),
+    );
+    app.get('/session-groups/:groupId', (c) =>
+      respondSessionGroup(c, (owner, binding) =>
+        owner.view(param(c, 'groupId'), binding),
+      ),
+    );
+    app.post('/session-groups/:groupId/run', (c) =>
+      respondSessionGroup(
+        c,
+        (owner, binding, assertCurrent, assertStopCurrent) =>
+          owner.run(
+            param(c, 'groupId'),
+            binding,
+            groupHost(c, assertCurrent, assertStopCurrent),
+            c.req.raw.signal,
+          ),
+      ),
+    );
+    app.post('/session-groups/:groupId/cancel', (c) =>
+      respondSessionGroup(
+        c,
+        (owner, binding, assertCurrent, assertStopCurrent) =>
+          owner.cancel(
+            param(c, 'groupId'),
+            binding,
+            groupHost(c, assertCurrent, assertStopCurrent),
+          ),
+      ),
+    );
+  }
+
+  app.post('/delegations', validateFiles(delegateTaskSchema), (c) =>
+    dispatchAuthorizedDelegation(c, getBody(c)),
+  );
 
   app.post(
     '/delegations/options',
@@ -4996,13 +5815,38 @@ export function createOrchestrationRoutes(
       // #2377 slice C2b: a tool's discovery on a saved Environment arrives
       // here; another Station needs a bound operator, decided before the
       // route connects or forwards anything.
+      const body = getBody(c) as z.infer<typeof delegationOptionsSchema>;
       const remoteRefused = refuseRemoteForStationControlCaller(
         c,
-        (getBody(c) as { environmentId?: unknown }).environmentId !== undefined,
+        body.environmentId !== undefined,
       );
       if (remoteRefused) return remoteRefused;
+      const scope = deps.stationControlDispatchScope;
+      const authority = stationControlRequestAuthority(c.req.raw);
+      const projectSlug =
+        body.projectSlug ??
+        (authority?.kind === 'caller' &&
+        body.environmentId === undefined &&
+        body.projectPath === undefined
+          ? scope?.ownProjectSlug(authority.caller)
+          : undefined);
+      const refused = refuseOutOfScopeDispatch(c, scope, (ownerId) =>
+        ownerId
+          ? {
+              kind: 'new',
+              ownerId,
+              projectSlug,
+              directory: body.projectPath,
+              remote: body.environmentId !== undefined,
+            }
+          : undefined,
+      );
+      if (refused) return refused;
       try {
-        const data = await deps.discoverDelegationOptions(getBody(c));
+        const data = await deps.discoverDelegationOptions({
+          ...body,
+          ...(projectSlug ? { projectSlug } : {}),
+        });
         return c.json({ success: true, data });
       } catch (error) {
         return c.json({ success: false, error: errorMessage(error) }, 400);
@@ -5120,6 +5964,7 @@ export function createOrchestrationRoutes(
     }
     const parsed = delegatedTaskQuerySchema.safeParse({
       environmentId: c.req.query('environmentId'),
+      includeSettlement: c.req.query('includeSettlement'),
     });
     if (!parsed.success) {
       return c.json(
@@ -5138,26 +5983,45 @@ export function createOrchestrationRoutes(
     try {
       const data = await deps.observeDelegatedTask({
         ...parsed.data,
+        ...(parsed.data.environmentId &&
+        stationControlRequestAuthority(c.req.raw)?.kind === 'caller'
+          ? { includeSettlement: '1' as const }
+          : {}),
         taskId: param(c, 'taskId'),
         userId: resolveActorPrincipal(deps, c).userId,
       });
       // #3158: the parent read its own child at rest; that result is not
-      // delivered to it again. Only for a task this Station serves.
-      if (parsed.data.environmentId === undefined)
+      // delivered to it again. Background observations do not consume it.
+      if (!parsed.data.includeSettlement)
         bestEffortDelegationResult(deps.logger, 'read', () =>
-          recordDelegationResultRead(c, deps.delegationResults, data),
+          recordDelegationResultRead(
+            c,
+            deps.delegationResults,
+            data,
+            parsed.data.environmentId,
+          ),
         );
       // Only for a task this Station serves: a forwarded read carries the
       // serving Station's own answer about this Station's credential.
+      let visible = data;
+      if (
+        !parsed.data.includeSettlement &&
+        data &&
+        typeof data === 'object' &&
+        'resultSettlement' in data
+      ) {
+        const { resultSettlement: _resultSettlement, ...snapshot } = data;
+        visible = snapshot;
+      }
       return c.json({
         success: true,
         data:
           parsed.data.environmentId === undefined &&
           deps.callerMayAnswerDelegatedRequest
-            ? withCallerCanRespond(data, (taskId, requestType) =>
+            ? withCallerCanRespond(visible, (taskId, requestType) =>
                 deps.callerMayAnswerDelegatedRequest!(c, taskId, requestType),
               )
-            : data,
+            : visible,
       });
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
@@ -5448,9 +6312,17 @@ export function createOrchestrationRoutes(
             },
             403,
           );
-        // `delegatedInputAnswers`: a bound answer whose request is gone or
-        // replaced, or a Station that cannot bind one. Closed codes only.
         const bindingCode = errorCode(error);
+        if (
+          bindingCode === WORKTREE_UNAVAILABLE_CODE ||
+          (bindingCode !== undefined &&
+            continuationWorkspaceCodes.has(bindingCode))
+        )
+          return c.json(
+            { success: false, error: errorMessage(error), code: bindingCode },
+            409,
+          );
+        // A delegated input answer must still address the same live request.
         if (bindingCode === 'input_binding_model_change')
           return c.json(
             { success: false, error: errorMessage(error), code: bindingCode },
@@ -7410,6 +8282,42 @@ export function createOrchestrationRoutes(
               },
             })
           : undefined;
+      const childImages =
+        command.type === 'steerChildWork' && typeof command.input !== 'string'
+          ? command.input.attachmentRefs
+          : undefined;
+      let imageBinding: AttachmentTurnBinding | undefined;
+      const resolveChildImages =
+        childImages &&
+        principal &&
+        deps.hydrateStagedAttachments &&
+        deps.acceptStagedAttachments &&
+        deps.releaseStagedAttachments
+          ? () => {
+              const binding = {
+                threadId: command.threadId,
+                clientTurnId:
+                  'child-steer:' +
+                  createHash('sha256')
+                    .update(
+                      JSON.stringify([
+                        command.childId,
+                        command.turnId,
+                        command.clientInputId,
+                      ]),
+                    )
+                    .digest('hex'),
+                attemptId: randomUUID(),
+              };
+              const images = deps.hydrateStagedAttachments!(
+                principal,
+                childImages,
+                binding,
+              );
+              imageBinding = binding;
+              return images;
+            }
+          : undefined;
       try {
         await actionOperation?.update({
           status: 'running',
@@ -7436,6 +8344,27 @@ export function createOrchestrationRoutes(
             isPersonRequest(c.req.raw)
               ? { personAnswer: true as const }
               : {}),
+            ...(command.type === 'respondToRequest'
+              ? {
+                  serverLogReadDecisionAuthorized: () =>
+                    isOperatorInPersonNotAgent(c.req.raw) &&
+                    deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+                    pairingScopeIncludes(
+                      grantedPairingScope(c) ?? 'access:manage',
+                      'access:manage',
+                    ),
+                }
+              : {}),
+            // A person's Stop, by Station's person check: never a delegation-
+            // kind device or a request an Agent may have made. An automation
+            // records the turn as stopped by a person only on this.
+            ...(command.type === 'interruptTurn' &&
+            personCredentialRequest(
+              c.req.raw,
+              deps.resolveInboundDeviceKind?.(c),
+            )
+              ? { personStop: true as const }
+              : {}),
             ...(command.type === 'respondToRequest' &&
             command.expectedRequestEventId !== undefined
               ? {
@@ -7445,6 +8374,7 @@ export function createOrchestrationRoutes(
               : {}),
             ...(command.type === 'steerChildWork'
               ? {
+                  resolveChildImages,
                   requestCurrent: () =>
                     deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
                     stationControlRequestCurrent(c.req.raw) &&
@@ -7476,6 +8406,22 @@ export function createOrchestrationRoutes(
             ? ([{ personAuthored: true }] as const)
             : ([] as const)),
         );
+        if (
+          imageBinding &&
+          childImages &&
+          principal &&
+          result.result &&
+          'outcome' in result.result
+        ) {
+          if (result.result.outcome === 'steered')
+            deps.acceptStagedAttachments!(principal, childImages, imageBinding);
+          else if (result.result.outcome !== 'indeterminate')
+            deps.releaseStagedAttachments!(
+              principal,
+              childImages,
+              imageBinding,
+            );
+        }
         if (command.type === 'steerTurn')
           reopenForPersonMessage(c, command.threadId);
         if (actionOperation && command.type === 'adoptSession') {
@@ -7827,6 +8773,21 @@ export function createOrchestrationRoutes(
           if (frame.id !== undefined)
             deliveredSequence = Math.max(deliveredSequence, Number(frame.id));
         };
+        const writeEngineStartWaits = async () => {
+          for (const frame of orchestrationService.readableEngineStartWaits(
+            authority,
+          )) {
+            if (threadId !== undefined && threadId !== frame.threadId) continue;
+            await writeAuthorized({
+              event: SERVER_EVENTS.ORCHESTRATION_ENGINE_START_WAIT_CHANGED,
+              data: JSON.stringify(frame),
+              isAuthorized: () =>
+                orchestrationService
+                  .readableEngineStartWaits(authority)
+                  .some((current) => current.threadId === frame.threadId),
+            });
+          }
+        };
         let caughtUp = false;
         const pending: StreamFrame[] = [];
         let pendingBytes = 0;
@@ -7899,6 +8860,7 @@ export function createOrchestrationRoutes(
                       }),
                       id: String(deliveredSequence),
                     });
+                    await writeEngineStartWaits();
                   }
                 }
                 replaying = false;
@@ -8013,6 +8975,32 @@ export function createOrchestrationRoutes(
               forward({ event: evt.event, data: '{}', isAuthorized });
             return;
           }
+          if (
+            evt.event === SERVER_EVENTS.ORCHESTRATION_ENGINE_START_WAIT_CHANGED
+          ) {
+            // #4568: the producer captured who may see this start's wait (a
+            // fresh start's own caller, or an existing Session's readers);
+            // the frame is re-checked against this stream at write time.
+            const frame = (
+              evt.data as { frame?: OrchestrationEngineStartWaitFrame }
+            )?.frame;
+            const canRead = (evt.data as { canRead?: unknown })?.canRead;
+            if (
+              typeof frame?.threadId !== 'string' ||
+              typeof canRead !== 'function' ||
+              (threadId !== undefined && threadId !== frame.threadId)
+            )
+              return;
+            const isAuthorized = () => canRead(authority) === true;
+            if (isAuthorized())
+              forward({
+                event: evt.event,
+                threadId: frame.threadId,
+                data: JSON.stringify(frame),
+                isAuthorized,
+              });
+            return;
+          }
           if (evt.event === SERVER_EVENTS.READ_MARKERS_CHANGED) {
             // Only this person's own clients; the frame names no one.
             const personKey = (evt.data as { personKey?: unknown } | undefined)
@@ -8050,9 +9038,7 @@ export function createOrchestrationRoutes(
           if (
             evt.event === SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED
           ) {
-            const updatedThreadId = (
-              evt.data as { threadId?: unknown } | undefined
-            )?.threadId;
+            const updatedThreadId = evt.data?.threadId;
             if (
               typeof updatedThreadId !== 'string' ||
               (threadId !== undefined && updatedThreadId !== threadId) ||
@@ -8069,7 +9055,12 @@ export function createOrchestrationRoutes(
             forward({
               event: SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED,
               threadId: updatedThreadId,
-              data: JSON.stringify({ threadId: updatedThreadId }),
+              data: JSON.stringify({
+                threadId: updatedThreadId,
+                ...(evt.data?.reason === ATTACHED_SESSION_CONTINUATION_REFRESH
+                  ? { reason: ATTACHED_SESSION_CONTINUATION_REFRESH }
+                  : {}),
+              }),
             });
             return;
           }
@@ -8275,6 +9266,10 @@ export function createOrchestrationRoutes(
           }),
           id: String(resolvedHead),
         });
+        // #4568: the waits this reader may see, as of now, so a reconnect
+        // replaces whatever its client held. Live changes buffered meanwhile
+        // drain after these and so still win.
+        await writeEngineStartWaits();
         // The one queue owns both buffered and subsequent live writes. This
         // switch has no await, so a new frame cannot overtake the buffer.
         pendingFrameLimit = pending.length + 1024;

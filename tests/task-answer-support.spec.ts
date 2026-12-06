@@ -12,6 +12,7 @@ import { expectNoBlockingAccessibilityViolations } from './helpers/accessibility
 import { contrastRatio } from './helpers/color-contrast';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const taskId = 'answer-support-ui';
@@ -561,18 +562,28 @@ async function seedStationAccess(page: Page) {
       await route.fulfill(json({ success: true, data: [] }));
       return;
     }
+    const relatedTaskRead = path.match(
+      /^\/api\/tasks\/(answer-support-ui|pinned-input-ui|pinned-input-revoked)\/(children|work-chats)$/,
+    );
+    if (route.request().method() === 'GET' && relatedTaskRead) {
+      const [, taskId, resource] = relatedTaskRead;
+      const task = { taskId, taskCreatedAt: '2026-08-24T00:00:00.000Z' };
+      const data =
+        resource === 'children' ? { task, children: [] } : { task, chats: [] };
+      return route.fulfill(json({ success: true, data }));
+    }
     if (
       route.request().method() === 'GET' &&
-      /^\/api\/tasks\/pinned-input-(?:ui|revoked)\/room(?:\/(?:document|history|events|agent-requests))?$/.test(
+      /^\/api\/tasks\/pinned-input-(?:ui|revoked)\/room(?:\/(?:document|history|events|agent-requests|memory))?$/.test(
         path,
       )
     ) {
       await route.fulfill({
-        status: 503,
         ...json({
           success: false,
           error: 'Room unavailable in this input-projection fixture',
         }),
+        status: 503,
       });
       return;
     }
@@ -987,7 +998,7 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   });
   await page.goto(`/tasks/${taskId}`);
   await expect(
-    page.getByRole('button', { name: /^Choose Station — Connected/ }),
+    page.getByRole('button', { name: STATION_CHIP_NAME }),
   ).toBeVisible();
   await openAnswerDetails(page);
   const answerReference = page.locator('.task-workspace__answer-reference');
@@ -1027,13 +1038,14 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   await expect(
     page.getByRole('tablist', { name: 'Workspace panes' }),
   ).toBeHidden();
-  await openBasis.click();
+  await openBasis.press('Enter');
   await expect(
     page.getByRole('region', { name: 'Task room workspace' }),
   ).toBeVisible();
   const nativeBasis = page.locator('.station-basis-pane:visible');
   await expect(nativeBasis).toBeVisible();
   await expectOpenedPaneRevealed(page, nativeBasis);
+  await captureReviewScreenshot('answer-basis-revealed', page);
   // #3883: with the room's tab strips already in view, Open Basis focuses
   // the pane's tab without moving the page.
   await page.setViewportSize({ width: 1280, height: 2400 });
@@ -1146,6 +1158,7 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   });
   await expect(wholeTaskBasis).toBeVisible();
   await expectOpenedPaneRevealed(page, wholeTaskBasis);
+  await captureReviewScreenshot('task-basis-revealed', page);
   await expect(wholeTaskBasis).toContainText(
     'Some kept answer context is restricted.',
   );

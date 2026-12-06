@@ -1,0 +1,7 @@
+{
+  "revision": "ceca43538085b38e90501c395c48dc78bffd9357",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the added owner-boundary regression and shared native-clamp fixture against chat-composer reader policy. Layout-only growth failed1741-versus1594 before repair; independent review exposed fractional reader repinning and the permanent four-input matrix failed1598.8-versus1650 before the input guard. Repaired owner/reader-place/turn-rail tests pass77cases; exactceca43538 browser audit passes16unchanged cases. These assertions cover input/resize ordering, not native devices or speedup; policy prose needs no change.","inputs":["src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx"]}
+  ]
+}

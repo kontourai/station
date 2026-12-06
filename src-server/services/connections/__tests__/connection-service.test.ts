@@ -312,6 +312,7 @@ vi.mock('../../../providers/connection-factories.js', () => ({
 import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
   captureLoggerLines,
   stopLoggerCaptures,
@@ -319,7 +320,9 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setProviderAdapterRegistrationProvenance } from '../../../providers/adapter-shape.js';
 import { ModelCatalogHttpError } from '../../../providers/registries/catalog-http.js';
+import { createConnectionRoutes } from '../../../routes/connections/connections.js';
 import { credentialProfileApplication } from '../../../telemetry/metrics.js';
+import { assertConnectionReady } from '../../execution-target/execution-target-resolver.js';
 import { createCredentialRecoveryModule } from '../../orchestration/credential-recovery-module.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import {
@@ -348,7 +351,7 @@ beforeEach(() => {
 const FIXTURE_CREDENTIAL = ['fixture', 'invalid', 'marker', '000'].join('-');
 const REPLACEMENT_CREDENTIAL = ['fixture', 'other', 'marker'].join('-');
 
-describe('ConnectionService — model connection check evidence (RT-06)', () => {
+describe('ConnectionService — provider check evidence (RT-06)', () => {
   function refusingProviderService(config: Record<string, unknown>) {
     const connection = {
       id: 'anthropic-1',
@@ -584,8 +587,8 @@ describe('ConnectionService — model connection check evidence (RT-06)', () => 
       const result = await service.testConnection('anthropic-1');
 
       expect(result.healthy).toBe(false);
-      expect(result.reason).toContain('no such model on this endpoint');
-      expect(result.reason).toContain('HTTP 404');
+      expect(result.reason).toContain('has no model by that name');
+      expect(result.reason).not.toContain('HTTP');
       expect(result.reason).not.toContain('refused a minimal chat request');
     });
 
@@ -881,6 +884,23 @@ describe('ConnectionService', () => {
       connectionId: 'codex',
       credentialProfileRef: 'profile-a',
     });
+    await expect(
+      service.readQuotaSnapshot('codex', null),
+    ).resolves.toMatchObject({
+      kind: 'snapshot',
+    });
+    expect(readQuotaSnapshot).toHaveBeenLastCalledWith({
+      connectionId: 'codex',
+      credentialProfileRef: null,
+    });
+    const reads = readQuotaSnapshot.mock.calls.length;
+    await expect(
+      service.readQuotaSnapshot('codex', 'deleted-profile'),
+    ).resolves.toEqual({
+      kind: 'unavailable',
+      reason: 'not-reported',
+    });
+    expect(readQuotaSnapshot).toHaveBeenCalledTimes(reads);
     await expect(service.readQuotaSnapshot('codex')).resolves.toEqual({
       kind: 'snapshot',
       snapshot: expect.objectContaining({ connectionId: 'codex' }),
@@ -917,6 +937,251 @@ describe('ConnectionService', () => {
     expect(invalidateQuotaSnapshot).toHaveBeenLastCalledWith({
       connectionId: 'codex',
     });
+  });
+
+  test('reading credential recovery does not inspect the engine, on or off', async () => {
+    const getPrerequisites = vi.fn(async (_options?: unknown) => []);
+    const listModelCatalog = vi.fn(async () => ({ models: [] }));
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites,
+      listModelCatalog,
+    };
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const serviceWith = (enabled: boolean) =>
+      createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () => [adapter] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: { codex: { enabled } } }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+    for (const enabled of [true, false]) {
+      await serviceWith(enabled).getCredentialRecovery('codex');
+    }
+    // The route that asks has already resolved the connection; this read adds
+    // no second inspection (no check, no catalogue) of a turned-on engine.
+    expect(getPrerequisites).not.toHaveBeenCalled();
+    expect(listModelCatalog).not.toHaveBeenCalled();
+  });
+
+  test('saving a connection turned off starts its engine for nothing, before or after the save', async () => {
+    const prerequisiteCalls: Array<Record<string, unknown> | undefined> = [];
+    const listModelCatalog = vi.fn(async () => ({
+      models: [{ id: 'live', name: 'Live', originalId: 'live' }],
+    }));
+    const getCommands = vi.fn(async () => []);
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites: vi.fn(async (options?: Record<string, unknown>) => {
+        prerequisiteCalls.push(options);
+        return [];
+      }),
+      listModelCatalog,
+      getCommands,
+    };
+    let config: any = { agentConnections: { codex: { enabled: true } } };
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const service = createConnectionServiceForTest(
+      {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(),
+      } as any,
+      () => [adapter] as any,
+      async () => [],
+      () => ({ connections: [] }),
+      async () => config,
+      vi.fn(async (updates: any) => (config = { ...config, ...updates })),
+      undefined,
+      undefined,
+      [],
+      undefined,
+      { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+    );
+
+    const saved = await service.saveConnection({
+      id: 'codex',
+      kind: 'agent',
+      type: 'codex',
+      name: 'Codex',
+      enabled: false,
+      capabilities: ['agent-runtime'],
+      config: {},
+    } as any);
+
+    expect(saved.enabled).toBe(false);
+    // The engine was on when the save began: reading its row as it was would
+    // have run it. Every read, before and after, only detected it.
+    expect(prerequisiteCalls.length).toBeGreaterThan(0);
+    expect(
+      prerequisiteCalls.every((options) => options?.detectOnly === true),
+    ).toBe(true);
+    expect(listModelCatalog).not.toHaveBeenCalled();
+    expect(getCommands).not.toHaveBeenCalled();
+  });
+
+  test('does not ask a turned-off engine for its quota, which would start its program', async () => {
+    const readQuotaSnapshot = vi.fn(async (_input: unknown) => ({
+      kind: 'unavailable' as const,
+      reason: 'timeout' as const,
+    }));
+    const getPrerequisites = vi.fn(async () => []);
+    const registry: AgentRegistry = {
+      version: 2,
+      revision: 0,
+      engineConnections: [{ id: engineConnectionId('codex') }],
+      defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+    };
+    const serviceWith = (enabled: boolean) =>
+      createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () =>
+          [
+            {
+              provider: 'codex' as const,
+              metadata: {
+                displayName: 'Codex',
+                description: 'runtime',
+                capabilities: ['agent-runtime'] as const,
+                builtin: true,
+                engineId: 'codex',
+              },
+              getPrerequisites,
+              readQuotaSnapshot,
+            },
+          ] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: { codex: { enabled } } }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+
+    await expect(
+      serviceWith(false).readQuotaSnapshot('codex'),
+    ).resolves.toEqual({
+      kind: 'unavailable',
+      reason: 'not-reported',
+      detail: 'Station reads this once the engine is turned on.',
+    });
+    expect(readQuotaSnapshot).not.toHaveBeenCalled();
+
+    await expect(serviceWith(true).readQuotaSnapshot('codex')).resolves.toEqual(
+      { kind: 'unavailable', reason: 'timeout' },
+    );
+    expect(readQuotaSnapshot).toHaveBeenCalledOnce();
+  });
+
+  test('the engine catalogue detects an engine the registry does not hold without starting it', async () => {
+    const getPrerequisites = vi.fn(async (_options?: unknown) => []);
+    const listModelCatalog = vi.fn(async () => ({
+      models: [{ id: 'live', name: 'Live', originalId: 'live' }],
+    }));
+    const getCommands = vi.fn(async () => []);
+    const adapter = {
+      provider: 'codex' as const,
+      metadata: {
+        displayName: 'Codex',
+        description: 'runtime',
+        capabilities: ['agent-runtime'] as const,
+        builtin: true,
+        engineId: 'codex',
+      },
+      getPrerequisites,
+      listModelCatalog,
+      getCommands,
+    };
+    const catalogueFor = async (added: boolean) => {
+      const registry: AgentRegistry = {
+        version: 2,
+        revision: 0,
+        engineConnections: added ? [{ id: engineConnectionId('codex') }] : [],
+        defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+      };
+      const service = createConnectionServiceForTest(
+        {
+          listProviderConnections: vi.fn(() => []),
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(),
+        } as any,
+        () => [adapter] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => ({ agentConnections: {} }) as any,
+        vi.fn(async (updates: any) => updates),
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register: vi.fn(), unregister: vi.fn() },
+      );
+      return service.listRuntimeConnectionCatalog();
+    };
+
+    // Not added: found, never started, and no models asked of it.
+    const [notAdded] = await catalogueFor(false);
+    expect(getPrerequisites).toHaveBeenCalledWith(
+      expect.objectContaining({ detectOnly: true }),
+    );
+    expect(listModelCatalog).not.toHaveBeenCalled();
+    expect(getCommands).not.toHaveBeenCalled();
+    expect(notAdded?.runtimeCatalog?.source).toBe('none');
+
+    // Added and on: the full check and its catalogue, as before.
+    getPrerequisites.mockClear();
+    const [added] = await catalogueFor(true);
+    expect(getPrerequisites).toHaveBeenCalledWith(
+      expect.not.objectContaining({ detectOnly: true }),
+    );
+    expect(listModelCatalog).toHaveBeenCalledOnce();
+    expect(added?.runtimeCatalog?.source).toBe('live');
   });
 
   test('resolves engine identities per Adapter without a live inspection (#3355)', async () => {
@@ -1288,7 +1553,7 @@ describe('ConnectionService', () => {
     }
   });
 
-  test('derives the public Station engine readiness from model connections', async () => {
+  test('derives the public Station engine readiness from providers', async () => {
     const stationAdapter = {
       provider: 'station-agent',
       metadata: {
@@ -1727,7 +1992,54 @@ describe('ConnectionService', () => {
     });
   });
 
-  test('saves and deletes model connections through ProviderService', async () => {
+  test('an authentication failure through a saved proxy sends the person to Providers, not Models', async () => {
+    const service = createConnectionServiceForTest(
+      {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(),
+      } as any,
+      () =>
+        [
+          {
+            provider: 'codex',
+            metadata: {
+              displayName: 'Codex Runtime',
+              description: 'Codex app-server runtime.',
+              capabilities: ['agent-runtime'],
+              runtimeId: 'codex',
+              builtin: true,
+              executionClass: 'connected',
+            },
+            getPrerequisites: vi.fn().mockResolvedValue([]),
+          },
+        ] as any,
+      async () => [],
+      () => ({ connections: [] }),
+      async () =>
+        ({
+          defaultModel: 'gpt-5.5',
+          agentConnections: {
+            codex: { config: { proxyConnectionId: 'home-proxy' } },
+          },
+        }) as any,
+      vi.fn(async (updates: any) => updates),
+      {
+        getFailure: vi.fn(() => ({
+          observedAt: '2026-07-13T12:00:00.000Z',
+          expiresAt: '2026-07-13T12:01:00.000Z',
+        })),
+      },
+    );
+
+    const [connection] = await service.listRuntimeConnections();
+    expect(connection.config.readinessReason).toBe(
+      'The last request could not sign in through this proxy. Check the address and key in Providers, then run Check connection on this engine to prove recovery.',
+    );
+  });
+
+  test('saves and deletes providers through ProviderService', async () => {
     const providerService = {
       listProviderConnections: vi.fn(() => [
         {
@@ -1932,7 +2244,7 @@ describe('ConnectionService', () => {
     expect(providerService.saveProviderConnection).not.toHaveBeenCalled();
   });
 
-  test('lists model connection catalogs when the provider can enumerate models', async () => {
+  test('lists provider catalogs when the provider can enumerate models', async () => {
     const providerService = {
       listProviderConnections: vi.fn(() => [
         {
@@ -3083,6 +3395,115 @@ describe('ConnectionService', () => {
     expect(unregister).toHaveBeenCalledWith('claude');
   });
 
+  // #5486: a turned-off engine never starts. The settings are written before
+  // the engine is registered, so a failed settings write registers nothing:
+  // the engine is never left registered on default (on) settings.
+  describe('a native engine saved as turned off', () => {
+    const buildService = (updateAppConfig: any) => {
+      const providerService = {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn().mockResolvedValue(true),
+      };
+      const appConfig: any = { defaultModel: 'claude-sonnet' };
+      const registry: AgentRegistry = {
+        version: 2 as const,
+        revision: 0,
+        engineConnections: [],
+        defaultAgents: [{ id: agentId('station'), kind: 'station' }],
+      };
+      const register = vi.fn();
+      const getPrerequisites = vi.fn().mockResolvedValue([]);
+      const service = createConnectionServiceForTest(
+        providerService as any,
+        () =>
+          [
+            {
+              provider: 'claude' as const,
+              metadata: {
+                displayName: 'Claude Runtime',
+                description: 'Claude runtime.',
+                capabilities: ['agent-runtime'] as const,
+                connectionId: 'claude',
+                engineId: 'claude',
+                builtin: true,
+              },
+              getPrerequisites,
+            },
+          ] as any,
+        async () => [],
+        () => ({ connections: [] }),
+        async () => appConfig,
+        updateAppConfig,
+        undefined,
+        undefined,
+        [],
+        undefined,
+        { load: async () => registry, register, unregister: vi.fn() },
+      );
+      return { service, register, registry, getPrerequisites };
+    };
+    const turnedOff = {
+      id: 'claude',
+      kind: 'agent' as const,
+      type: 'claude',
+      name: 'Claude Code Runtime',
+      enabled: false,
+      description: 'Claude runtime.',
+      capabilities: ['agent-runtime'],
+      config: { defaultModel: 'claude-3-7-sonnet' },
+      status: 'ready' as const,
+      prerequisites: [],
+      lastCheckedAt: null,
+    };
+
+    test('is never registered, and never started, when the settings write fails', async () => {
+      const updateAppConfig = vi.fn(async () => {
+        throw new Error('disk full');
+      });
+      const { service, register, registry, getPrerequisites } =
+        buildService(updateAppConfig);
+
+      await expect(service.saveConnection(turnedOff as any)).rejects.toThrow(
+        /disk full/,
+      );
+
+      expect(updateAppConfig).toHaveBeenCalledTimes(1);
+      expect(register).not.toHaveBeenCalled();
+      expect(registry.engineConnections).toEqual([]);
+      expect(registry.defaultAgents).toEqual([
+        { id: agentId('station'), kind: 'station' },
+      ]);
+      // Nothing probed the engine's program either: a turned-off engine is
+      // not started to be saved.
+      expect(getPrerequisites).not.toHaveBeenCalled();
+    });
+
+    test('has its settings put back when its registration is then refused', async () => {
+      const writes: any[] = [];
+      const updateAppConfig = vi.fn(async (updates: any) => {
+        writes.push(updates);
+        return { defaultModel: 'claude-sonnet', ...updates };
+      });
+      const { service, register } = buildService(updateAppConfig);
+      register.mockRejectedValue(
+        new Error('The registry changed while this was being saved.'),
+      );
+
+      await expect(service.saveConnection(turnedOff as any)).rejects.toThrow(
+        /registry changed/,
+      );
+
+      expect(register).toHaveBeenCalledTimes(1);
+      expect(writes).toHaveLength(2);
+      expect(writes[0].agentConnections.claude).toMatchObject({
+        enabled: false,
+      });
+      // The first save had no settings map at all: the rollback leaves none.
+      expect(writes[1]).toEqual({ agentConnections: undefined });
+    });
+  });
   // #4515 fix round 1: listing the engines (what Connections shows) must not
   // start a program the managed policy does not allow: the prerequisite
   // probe and the model listing can both run the engine's binary.
@@ -4195,40 +4616,87 @@ describe('ConnectionService', () => {
     const directory = mkdtempSync(
       join(tmpdir(), 'credential-legacy-conflict-'),
     );
-    const store = new EventStore(join(directory, 'orchestration.sqlite'));
+    const dbPath = join(directory, 'orchestration.sqlite');
+    const store = new EventStore(dbPath);
     try {
-      const protocol = store.createCredentialApplicationFactory();
-      for (let index = 0; index < 64; index += 1) {
-        expect(
-          protocol.start({
-            recoveryFingerprint: `capacity-${index}`,
-            connectionId: `connection-${index}`,
-            candidateProfileRef: 'candidate',
-            now: '2026-08-13T00:00:00.000Z',
-          }),
-        ).toMatchObject({ kind: 'owner' });
+      const now = '2026-08-13T00:00:00.000Z';
+      // The live capacity contract is 64. This is test-owned setup on the
+      // migrated database: one durable statement, not 63 reservation commits.
+      // The real ledger owns the final admission, refusal, and release.
+      const seed = new DatabaseSync(dbPath);
+      try {
+        seed
+          .prepare(`
+          WITH RECURSIVE occupied(slot) AS (
+            VALUES (1)
+            UNION ALL SELECT slot + 1 FROM occupied WHERE slot < 63
+          )
+          INSERT INTO credential_profile_applications
+            (attempt_id, recovery_fingerprint, connection_id,
+             candidate_profile_ref, state, created_at, updated_at)
+          SELECT 'fixture-attempt-' || slot, 'fixture-recovery-' || slot,
+            'fixture-connection-' || slot, 'candidate', 'reserved', ?, ?
+          FROM occupied
+        `)
+          .run(now, now);
+      } finally {
+        seed.close();
       }
+
+      const protocol = store.createCredentialApplicationFactory();
+      const finalSlot = protocol.start({
+        recoveryFingerprint: 'capacity-boundary',
+        connectionId: 'capacity-owner',
+        candidateProfileRef: 'candidate',
+        now,
+      });
+      if (finalSlot.kind !== 'owner')
+        throw new Error('The real ledger refused the final free slot');
+
       const { service, getAppConfig } = createCredentialProfileApplyFixture(
         vi.fn<ConnectionSmokeRunner>(),
         'restart_resume',
         protocol,
       );
-      getAppConfig().agentConnections.codex.credentialRecovery.pendingApplication =
-        {
+      try {
+        const pendingApplication = {
           previousProfileRef: 'profile-a',
           candidateProfileRef: 'canary-profile-ref',
           attemptId: 'legacy-capacity-conflict',
         };
+        getAppConfig().agentConnections.codex.credentialRecovery.pendingApplication =
+          pendingApplication;
 
-      await expect(
-        service.migrateLegacyCredentialApplicationsAtStartup(),
-      ).rejects.toThrow(
-        "Credential recovery migration for 'codex' is incomplete.",
-      );
+        await expect(
+          service.migrateLegacyCredentialApplicationsAtStartup(),
+        ).rejects.toThrow(
+          "Credential recovery migration for 'codex' is incomplete.",
+        );
+        expect(
+          getAppConfig().agentConnections.codex.credentialRecovery
+            .pendingApplication,
+        ).toEqual(pendingApplication);
+        expect(protocol.latest('codex')).toBeUndefined();
 
-      expect(
-        getAppConfig().agentConnections.codex.credentialRecovery,
-      ).toHaveProperty('pendingApplication');
+        expect(finalSlot.claim.settle('rolled-back', now)).toEqual({
+          kind: 'applied',
+        });
+        expect(finalSlot.claim.acknowledge(now)).toEqual({ kind: 'applied' });
+        await expect(
+          service.migrateLegacyCredentialApplicationsAtStartup(),
+        ).resolves.toBeUndefined();
+
+        expect(
+          getAppConfig().agentConnections.codex.credentialRecovery,
+        ).not.toHaveProperty('pendingApplication');
+        expect(protocol.latest('codex')).toMatchObject({
+          state: 'staged',
+          previousProfileRef: 'profile-a',
+          candidateProfileRef: 'canary-profile-ref',
+        });
+      } finally {
+        service.dispose();
+      }
     } finally {
       store.close();
       rmSync(directory, { recursive: true, force: true });
@@ -5058,6 +5526,271 @@ describe('ConnectionService — model inventory membership (station#3747)', () =
   });
 });
 
+describe('ordinary engine inventory and dispatch admission', () => {
+  const providerService = {
+    listProviderConnections: () => [],
+    saveProviderConnection: vi.fn(),
+    deleteProviderConnection: vi.fn(),
+    checkHealth: vi.fn(),
+  };
+
+  test.each(['deadline', 'caller-abort'])(
+    'a %s abandons an incomplete real adapter inspection without advertising freshness',
+    async (cause) => {
+      vi.useFakeTimers();
+      try {
+        const listModels = vi.fn(
+          (_input: { signal?: AbortSignal }) => new Promise(() => {}),
+        );
+        const adapter = {
+          provider: 'codex',
+          metadata: {
+            displayName: 'Codex',
+            description: 'Codex',
+            capabilities: ['agent-runtime'],
+            runtimeId: 'codex',
+            executionClass: 'connected',
+          },
+          getPrerequisites: async () => [],
+          listModels,
+        };
+        const service = createConnectionServiceForTest(
+          providerService,
+          () => [adapter],
+          async () => [],
+          () => ({ connections: [] }),
+          async () => ({}),
+          vi.fn(),
+        );
+        const requester = new AbortController();
+        const response = createConnectionRoutes(service).request('/agents', {
+          signal: requester.signal,
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(listModels).toHaveBeenCalledOnce();
+        if (cause === 'deadline') await vi.advanceTimersByTimeAsync(5_000);
+        else requester.abort();
+        const settled = await response;
+        expect(settled.status).toBe(cause === 'deadline' ? 504 : 503);
+        const body = await settled.json();
+        expect(body).toMatchObject({
+          success: false,
+          code:
+            cause === 'deadline'
+              ? 'connection_inventory_timed_out'
+              : 'connection_inventory_cancelled',
+        });
+        expect(body).not.toHaveProperty('data');
+        expect(listModels.mock.calls[0]?.[0].signal?.aborted).toBe(true);
+        expect(listModels).toHaveBeenCalledOnce();
+
+        const retry = await createConnectionRoutes(service).request('/agents');
+        expect(retry.status).toBe(200);
+        expect(await retry.json()).toMatchObject({
+          success: true,
+          data: [
+            {
+              id: 'codex',
+              config: { inspectionPartial: true },
+              runtimeCatalog: { source: 'none', fetchedAt: null },
+            },
+          ],
+        });
+        // The underlying fixture is still pending. The second read gets
+        // absence of evidence rather than starting a duplicate operation.
+        expect(listModels).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  test('three overlapping current reads get their own live adapter observations', async () => {
+    const pending: Array<
+      (models: Array<{ id: string; name: string }>) => void
+    > = [];
+    const adapter = {
+      provider: 'codex',
+      metadata: {
+        displayName: 'Codex',
+        capabilities: ['agent-runtime'],
+        runtimeId: 'codex',
+        executionClass: 'connected',
+      },
+      getPrerequisites: async () => [],
+      listModels: () =>
+        new Promise<Array<{ id: string; name: string }>>((resolve) =>
+          pending.push(resolve),
+        ),
+    };
+    const service = createConnectionServiceForTest(
+      providerService,
+      () => [adapter],
+      async () => [],
+      () => ({ connections: [] }),
+      async () => ({}),
+      vi.fn(),
+    );
+    const app = createConnectionRoutes(service);
+    const requests = Array.from({ length: 3 }, () => app.request('/agents'));
+    try {
+      await vi.waitFor(() => expect(pending).toHaveLength(3));
+      pending.forEach((settle, i) =>
+        settle([{ id: `model-${i}`, name: `Model ${i}` }]),
+      );
+      const responses = await Promise.all(requests);
+      for (const response of responses) expect(response.status).toBe(200);
+      expect(
+        await Promise.all(responses.map((response) => response.json())),
+      ).toEqual(
+        expect.arrayContaining(
+          ['model-0', 'model-1', 'model-2'].map((id) =>
+            expect.objectContaining({
+              data: [
+                expect.objectContaining({
+                  status: 'ready',
+                  runtimeCatalog: expect.objectContaining({
+                    source: 'live',
+                    models: [expect.objectContaining({ id })],
+                  }),
+                }),
+              ],
+            }),
+          ),
+        ),
+      );
+    } finally {
+      for (const settle of pending) settle([]);
+      await Promise.all(requests);
+    }
+  });
+
+  test('a completed inventory distinguishes a live catalog from an unavailable engine inspection', async () => {
+    const service = createConnectionServiceForTest(
+      providerService,
+      () => [
+        {
+          provider: 'claude',
+          metadata: {
+            displayName: 'Claude',
+            capabilities: ['agent-runtime'],
+            runtimeId: 'claude',
+            executionClass: 'connected',
+          },
+          getPrerequisites: async () => [],
+          listModels: async () => [
+            { id: 'fixture-model', name: 'Fixture Model' },
+          ],
+        },
+        {
+          provider: 'codex',
+          metadata: {
+            displayName: 'Codex',
+            capabilities: ['agent-runtime'],
+            runtimeId: 'codex',
+            executionClass: 'connected',
+          },
+          getPrerequisites: async () => {
+            throw new Error('locator unavailable');
+          },
+          listModels: async () => {
+            throw new Error('catalog unavailable');
+          },
+        },
+      ],
+      async () => [],
+      () => ({ connections: [] }),
+      async () => ({}),
+      vi.fn(),
+    );
+    const response = await createConnectionRoutes(service).request('/agents');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          id: 'claude',
+          status: 'ready',
+          runtimeCatalog: expect.objectContaining({
+            source: 'live',
+            fetchedAt: expect.any(String),
+          }),
+        }),
+        expect.objectContaining({
+          id: 'codex',
+          status: 'missing_prerequisites',
+          config: expect.objectContaining({ inspectionPartial: true }),
+          runtimeCatalog: expect.objectContaining({
+            source: 'none',
+            fetchedAt: null,
+          }),
+        }),
+      ]),
+    });
+  });
+
+  test('normal list and dispatch reads agree on a warming ACP connection and its measured handshake', async () => {
+    const observedAt = '2026-11-19T07:00:00.000Z';
+    let available = false;
+    const service = createConnectionServiceForTest(
+      providerService,
+      () => [],
+      async () => [
+        {
+          id: 'fixture-acp',
+          name: 'Fixture Engine',
+          command: 'fixture-acp',
+          enabled: true,
+        },
+      ],
+      () => ({
+        connections: [
+          {
+            id: 'fixture-acp',
+            status: available ? 'available' : 'probing',
+            ...(available ? { handshakeObservedAt: observedAt } : {}),
+          },
+        ],
+      }),
+      async () => ({}),
+      vi.fn(),
+    );
+    const app = createConnectionRoutes(service);
+    const list = async () => (await app.request('/')).json();
+    expect(await list()).toMatchObject({
+      data: [
+        {
+          id: 'fixture-acp',
+          status: 'degraded',
+          config: { acpProbeStatus: 'probing' },
+          lastCheckedAt: null,
+        },
+      ],
+    });
+    const warming = await service.getConnection('fixture-acp');
+    expect(warming).not.toBeNull();
+    expect(() => assertConnectionReady(warming!)).toThrow(
+      /still checking access.*finish, then retry/,
+    );
+
+    available = true;
+    expect(await list()).toMatchObject({
+      data: [
+        {
+          id: 'fixture-acp',
+          status: 'ready',
+          config: { acpProbeStatus: 'available' },
+          lastCheckedAt: observedAt,
+          controlPlaneObservation: { observedAt },
+        },
+      ],
+    });
+    const ready = await service.getConnection('fixture-acp');
+    expect(ready).not.toBeNull();
+    expect(() => assertConnectionReady(ready!)).not.toThrow();
+  });
+});
+
 describe('ConnectionService — per-row inventory isolation (station#3748)', () => {
   function serviceWith(connections: any[]) {
     return createConnectionServiceForTest(
@@ -5120,6 +5853,22 @@ describe('ConnectionService — per-row inventory isolation (station#3748)', () 
     expect(inventory.failures.map((failure) => failure.connectionId)).toEqual([
       'broken-1',
     ]);
+  });
+
+  test('reading one connection by id tells an unreadable saved row from an absent id', async () => {
+    const service = serviceWith([malformed, healthy]);
+
+    expect(await service.readConnection('anthropic-1')).toMatchObject({
+      status: 'found',
+      connection: { id: 'anthropic-1' },
+    });
+    expect(await service.readConnection('broken-1')).toMatchObject({
+      status: 'unreadable',
+      failure: { connectionId: 'broken-1', name: 'Broken Connection' },
+    });
+    expect(await service.readConnection('never-saved')).toEqual({
+      status: 'absent',
+    });
   });
 
   test('an inventory with no readable rows still reports the failure rather than an empty list', async () => {

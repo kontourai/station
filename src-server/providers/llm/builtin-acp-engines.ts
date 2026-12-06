@@ -1,8 +1,9 @@
 /**
  * Built-in engine catalogue: the local-command engines Station knows how to
  * launch, with what onboarding needs to install and describe each one.
- * Install recipes are copied from each vendor's own install docs; Station
- * shows them and never runs them. Windows commands are PowerShell.
+ * Install recipes are copied from each vendor's own install docs. Detection
+ * never runs them; only the Station operator can, after reviewing the exact
+ * command (see the engine setup routes). Windows commands are PowerShell.
  * `homepageUrl` is data only, not yet applied.
  *
  * `auth.statusCommand` is set only where the vendor's source or docs, or a
@@ -75,7 +76,8 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     description: "Kiro's coding agent, run from its kiro-cli command.",
     command: 'kiro-cli',
     // The id predates the KAS entries below; a saved `kiro` connection keeps
-    // its own arguments, and v2 is also kiro-cli's default engine.
+    // its own arguments. Pin v2 here so changes to the CLI default do not
+    // switch engines for new connections using this entry.
     args: ['acp', '--agent-engine', 'v2'],
     icon: 'brand:kiro',
     tags: ['acp', 'kiro'],
@@ -301,7 +303,7 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     description: "xAI's Grok Build coding agent CLI.",
     command: 'grok',
     args: ['agent', 'stdio'],
-    icon: 'GK',
+    icon: 'brand:grok-build',
     tags: ['acp', 'grok'],
     homepageUrl: 'https://docs.x.ai/build/cli/headless-scripting',
     install: {
@@ -380,7 +382,7 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     // Station's own tools need. Station runs one process per session anyway.
     command: 'agy',
     args: ['acp', '--process-per-session'],
-    icon: 'AG',
+    icon: 'brand:antigravity',
     tags: ['acp', 'antigravity', 'google'],
     homepageUrl: 'https://antigravity.google/docs/cli/acp',
     install: {

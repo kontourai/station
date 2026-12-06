@@ -39,13 +39,20 @@ import {
 } from '../../utils/bounded-async.js';
 import { stationOwnsEngineSignIn } from '../acp/acp-engine-descriptors.js';
 import {
+  acpConnectionIcon,
+  builtInAcpEntries,
+  builtInAcpEntryFor,
+} from '../acp/engine-setup.js';
+import {
   type ACPConnectionStatus,
+  acpConnectionSettingsId,
   acpProviderRoutingStatus,
   acpRuntimeCatalogStatus,
   buildACPCapabilityInventory,
   buildRuntimeCapabilityInventory,
   buildRuntimeCatalogStatus,
   credentialRecoveryProjectionForAdapter,
+  legacyAcpConnectionDefaultModel,
   mergeRuntimeConfig,
   projectControlPlaneObservation,
   providerLabelForAdapter,
@@ -123,7 +130,19 @@ interface ConnectionInspectorDependencies {
     engineIdValue: EngineId,
   ): InspectedPublicConnection | undefined;
   now(): number;
+  /**
+   * Whether the person has added this engine. Absent, every engine counts as
+   * added. An engine that is not added, or is turned off, is detected from
+   * files and paths only and its program is never started.
+   */
+  engineAdded?(engineIdValue: EngineId): boolean;
   onInspectionFailure?(error: unknown): void;
+  observeAdapter?<T>(
+    adapter: ProviderAdapterShape,
+    key: string,
+    signal: AbortSignal,
+    observe: () => Promise<T>,
+  ): Promise<T>;
 }
 
 type AdapterCommands = Array<{
@@ -245,7 +264,13 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             (config) =>
               (acpSettings.enabled ?? true) &&
               config.enabled !== false &&
-              stationOwnsEngineSignIn(config),
+              stationOwnsEngineSignIn(config) &&
+              // Only a connection the person added is run for its sign-in
+              // rows: a config saved after a failed first add, or listed by
+              // the catalogue alone, is detected, not started.
+              this.dependencies.publicConnection(engineId(config.id)) !==
+                undefined &&
+              this.dependencies.engineAdded?.(engineId(config.id)) !== false,
           )
         : [];
     const gatePartial = new Set<string>();
@@ -264,6 +289,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       ),
     );
     throwIfAborted(request.signal);
+    const builtIns = builtInAcpEntries();
     for (const config of acpConnections) {
       const engineIdValue = engineId(config.id);
       const identity = this.dependencies.publicConnection(engineIdValue);
@@ -272,6 +298,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         .acpStatus()
         .connections?.find((connection) => connection.id === config.id);
       const enabled = (acpSettings.enabled ?? true) && config.enabled !== false;
+      const defaultModel = savedDefaultModel(appConfig, config.id);
       // One missing required row reads as setup required (see `gated`).
       const requiredMissing = enabled ? (gateRows.get(config.id) ?? []) : [];
       const status = !enabled
@@ -300,6 +327,10 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       // adapter that claims it now (OpenCode, behind its Feature Preview),
       // otherwise ACP. A chat keeps the provider it started with.
       const runtimeAdapter = acpConnectionRuntimeAdapter(adapters, config);
+      const icon = acpConnectionIcon(
+        config.icon,
+        builtInAcpEntryFor(config, builtIns),
+      );
       connections.push({
         id: identity.id,
         kind: 'agent',
@@ -328,13 +359,16 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         config: {
           engineId: runtimeAdapter ? engineIdForAdapter(runtimeAdapter) : 'acp',
           ...(runtimeAdapter ? { provider: runtimeAdapter.provider } : {}),
+          // The default model the person chose for this connection, saved
+          // with its settings. Absent until one is chosen: the engine then
+          // picks its own.
+          ...(defaultModel ? { defaultModel } : {}),
           // The connection's saved icon (a built-in's `brand:kiro`), so the
           // engines list draws the same mark for it connected as it does
           // while it is not connected yet.
-          ...(typeof config.icon === 'string' && config.icon
-            ? { icon: config.icon }
-            : {}),
+          ...(icon ? { icon } : {}),
           ...(gatePartial.has(config.id) ? { inspectionPartial: true } : {}),
+          ...(liveStatus ? { acpProbeStatus: liveStatus.status } : {}),
           // `readinessReason` mirrors what `inspectAdapter` projects for
           // runtime adapters: WHY this connection is not ready, from the
           // engine's own observation. For ACP that is the probe's actual
@@ -370,7 +404,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         providerRouting: acpProviderRoutingStatus(liveStatus),
         prerequisites,
         status,
-        lastCheckedAt: null,
+        lastCheckedAt: liveStatus?.handshakeObservedAt ?? null,
       });
     }
     return connections;
@@ -391,6 +425,15 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     // #4520: an engine the managed policy does not allow is never probed or
     // asked for its models: both can start the engine's program.
     const managedAllowed = engineAllowedByManagedPolicy(adapter.provider);
+    const settings = runtimeSettingsFor(appConfig, engineIdValue);
+    // #4520: an engine the managed policy does not allow reads as disabled
+    // to every client; its threads are kept and run nothing.
+    const enabled = (settings.enabled ?? true) && managedAllowed;
+    // Only an engine that is added and turned on may have its program started
+    // to be inspected. Any other is detected from files and paths alone, so
+    // listing engines never runs one the person has not asked Station to use.
+    const mayStart =
+      enabled && this.dependencies.engineAdded?.(engineIdValue) !== false;
     const prerequisites = hostDiscoveryDisabled
       ? [
           {
@@ -410,11 +453,8 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             () => {
               probePartial = true;
             },
+            !mayStart,
           );
-    const settings = runtimeSettingsFor(appConfig, engineIdValue);
-    // #4520: an engine the managed policy does not allow reads as disabled
-    // to every client; its threads are kept and run nothing.
-    const enabled = (settings.enabled ?? true) && managedAllowed;
     const readiness = resolveRuntimeAdapterReadiness({
       adapter,
       engineId: engineIdValue,
@@ -426,21 +466,27 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     const discoverModels =
       !hostDiscoveryDisabled &&
       managedAllowed &&
+      mayStart &&
       request.includeModelCatalog !== false;
     if (discoverModels) {
       try {
-        const discovery = adapter.listModelCatalog
-          ? adapter.listModelCatalog({
-              signal: request.signal,
-              maxEntries: MODEL_OPTION_MAX_ENTRIES,
-            })
-          : adapter.listModels
-            ? adapter
-                .listModels({
-                  signal: request.signal,
-                  maxEntries: MODEL_OPTION_MAX_ENTRIES,
-                })
-                .then((models) => ({ models }))
+        const listCatalog = adapter.listModelCatalog?.bind(adapter);
+        const listModels = adapter.listModels?.bind(adapter);
+        const discoveryOptions = {
+          signal: request.signal,
+          maxEntries: MODEL_OPTION_MAX_ENTRIES,
+        };
+        const discovery = listCatalog
+          ? this.observeAdapter(adapter, 'catalog', request.signal, () =>
+              listCatalog(discoveryOptions),
+            )
+          : listModels
+            ? this.observeAdapter(
+                adapter,
+                'catalog',
+                request.signal,
+                async () => ({ models: await listModels(discoveryOptions) }),
+              )
             : undefined;
         if (discovery) {
           liveCatalog =
@@ -452,6 +498,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       } catch {
         throwIfAborted(request.signal);
         liveDiscoveryFailed = true;
+        probePartial = true;
       }
     }
     const runtimeCatalog = withCanonicalModelIdentity(
@@ -462,6 +509,18 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         allowBuiltInOnDiscoveryFailure:
           request.allowBuiltInOnDiscoveryFailure !== false,
         now: this.dependencies.now(),
+        // Added and turned off reads differently from not added at all.
+        ...(!mayStart &&
+        managedAllowed &&
+        !hostDiscoveryDisabled &&
+        request.includeModelCatalog !== false
+          ? {
+              notRead:
+                this.dependencies.engineAdded?.(engineIdValue) === false
+                  ? ('not-added' as const)
+                  : ('turned-off' as const),
+            }
+          : {}),
       }),
       // A plugin may register any clean engineId, including a built-in's, and
       // wins over the built-in with the same provider. Only a built-in
@@ -471,14 +530,24 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         : undefined,
     );
     // A skipped discovery is not a catalog resolution to count.
-    if (request.includeModelCatalog !== false)
+    if (request.includeModelCatalog !== false && mayStart)
       recordRuntimeCatalogStatus({ adapter, catalog: runtimeCatalog });
     let commands: AdapterCommands = [];
-    if (!hostDiscoveryDisabled && request.includeCommands !== false) {
+    if (
+      !hostDiscoveryDisabled &&
+      mayStart &&
+      request.includeCommands !== false
+    ) {
       try {
         commands = await raceWithSignal(
-          adapter.getCommands?.({ signal: request.signal }) ??
-            Promise.resolve([]),
+          this.observeAdapter(
+            adapter,
+            'commands',
+            request.signal,
+            () =>
+              adapter.getCommands?.({ signal: request.signal }) ??
+              Promise.resolve([]),
+          ),
           request.signal,
         );
       } catch {
@@ -540,10 +609,19 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     engineIdValue: EngineId,
     signal: AbortSignal | undefined,
     partial: () => void,
+    detectOnly: boolean,
   ): Promise<Prerequisite[]> {
     try {
-      const probe =
-        adapter.getPrerequisites?.({ signal }) ?? Promise.resolve([]);
+      const probe = this.observeAdapter(
+        adapter,
+        'prerequisites',
+        signal,
+        () =>
+          adapter.getPrerequisites?.({
+            signal,
+            ...(detectOnly ? { detectOnly } : {}),
+          }) ?? Promise.resolve([]),
+      );
       return getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
         adapter.metadata.abortSettlement === 'await'
         ? await this.inspectWithSettlement(probe, signal)
@@ -578,10 +656,16 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
   ): Promise<Prerequisite[]> {
     try {
       const rows = await raceWithSignal(
-        acpAdapter.getPrerequisites?.({
-          ...(signal ? { signal } : {}),
-          connectionId: config.id,
-        }) ?? Promise.resolve([]),
+        this.observeAdapter(
+          acpAdapter,
+          `prerequisites:${config.id}`,
+          signal,
+          () =>
+            acpAdapter.getPrerequisites?.({
+              ...(signal ? { signal } : {}),
+              connectionId: config.id,
+            }) ?? Promise.resolve([]),
+        ),
         signal,
       );
       return rows.filter(
@@ -603,6 +687,17 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     }
   }
 
+  private observeAdapter<T>(
+    adapter: ProviderAdapterShape,
+    key: string,
+    signal: AbortSignal | undefined,
+    observe: () => Promise<T>,
+  ): Promise<T> {
+    return signal && this.dependencies.observeAdapter
+      ? this.dependencies.observeAdapter(adapter, key, signal, observe)
+      : observe();
+  }
+
   private async inspectWithSettlement<T>(
     discovery: Promise<T>,
     signal?: AbortSignal,
@@ -620,6 +715,20 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
 function isTimeoutAbort(signal: AbortSignal | undefined): boolean {
   const reason = signal?.reason;
   return reason instanceof DOMException && reason.name === 'TimeoutError';
+}
+
+/** The default model saved with a connection's settings, when one is set. */
+function savedDefaultModel(
+  appConfig: AppConfig,
+  connectionId: string,
+): string | undefined {
+  const value = runtimeSettingsFor(
+    appConfig,
+    acpConnectionSettingsId(connectionId),
+  ).config?.defaultModel;
+  return typeof value === 'string' && value.trim()
+    ? value.trim()
+    : legacyAcpConnectionDefaultModel(appConfig.agentConnections, connectionId);
 }
 
 /** Creates the deep inspection Module at the connection composition Seam. */

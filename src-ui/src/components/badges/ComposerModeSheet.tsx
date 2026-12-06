@@ -1,9 +1,9 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { Badge } from '@kontourai/ui/react';
 import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
+import { interactiveApprovalEngine } from '../../lib/account-preference-values';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
   APPROVAL_MODE_OPTIONS,
@@ -22,6 +22,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { Tag } from '../Tag';
 
 /**
  * One glyph per approval posture, so the list is scannable before it is read.
@@ -45,6 +46,7 @@ interface ComposerModeSheetProps {
   sourceNote?: string;
   /** Whether Station's own approvals reach this engine's tool calls. */
   policyNote?: string;
+  reviewerNote?: string;
   pendingNote?: string;
   /** The mode the engine reports it is running, as a label. */
   activeMode?: string;
@@ -91,6 +93,7 @@ function ComposerModeSheetContent({
   onSelect,
   sourceNote,
   policyNote,
+  reviewerNote,
   pendingNote,
   activeMode,
   chatOverride,
@@ -108,19 +111,16 @@ function ComposerModeSheetContent({
     target.station.capabilities.personalDefaults.state === 'allowed';
   const { aboveCeiling } = useManagedApprovalCeiling();
   const [saveAsDefault, setSaveAsDefault] = useState(false);
+  const defaultEngine = interactiveApprovalEngine(engineConnectionId);
+  const canSaveDefault = personalDefaults && account.status === 'account';
   const apply = (mode: ApprovalMode) => {
-    if (
-      personalDefaults &&
-      saveAsDefault &&
-      (engineConnectionId === 'codex' ||
-        engineConnectionId === 'claude' ||
-        engineConnectionId === 'muse')
-    ) {
-      account.save({
-        interactiveApprovalModes: {
-          [engineConnectionId]: mode === 'connection-default' ? null : mode,
-        },
-      });
+    if (canSaveDefault && saveAsDefault) {
+      const value = mode === 'connection-default' ? null : mode;
+      account.save(
+        defaultEngine
+          ? { interactiveApprovalModes: { [defaultEngine]: value } }
+          : { interactiveApprovalDefault: value },
+      );
     }
     onSelect(mode);
     onClose();
@@ -143,6 +143,7 @@ function ComposerModeSheetContent({
   return (
     <ResponsiveDialogSurface
       layer={layer}
+      preserveComposerFocus
       ariaLabel="Approval mode"
       onClose={onClose}
       historyMode="entry"
@@ -172,6 +173,9 @@ function ComposerModeSheetContent({
         {policyNote && (
           <p className="composer-mode-sheet__confirm-body">{policyNote}</p>
         )}
+        {reviewerNote && (
+          <p className="composer-mode-sheet__confirm-body">{reviewerNote}</p>
+        )}
         <p className="composer-mode-sheet__confirm-body">
           {pendingNote?.includes('restart')
             ? 'Takes effect after the chat restarts'
@@ -181,14 +185,16 @@ function ComposerModeSheetContent({
                 ? 'Set for this chat · changes apply next turn'
                 : 'Changes apply next turn'}
         </p>
-        {personalDefaults && account.status === 'account' && (
+        {canSaveDefault && (
           <div className="composer-mode-sheet__save-default">
             <Checkbox checked={saveAsDefault} onChange={setSaveAsDefault}>
-              Save as my {engineProduct ?? 'engine'} default
+              {defaultEngine
+                ? `Save as my ${engineProduct ?? (defaultEngine === 'antigravity' ? 'Antigravity' : 'engine')} default`
+                : 'Save as my default for all engines'}
             </Checkbox>
           </div>
         )}
-        {saveAsDefault && (
+        {saveAsDefault && canSaveDefault && (
           <Button onClick={() => choose(effectiveMode)}>
             Save current mode as my default
           </Button>
@@ -270,7 +276,7 @@ function ComposerModeSheetContent({
                     {managed ? (
                       <>
                         {' '}
-                        <Badge value="Managed" tone="neutral" />
+                        <Tag>Managed</Tag>
                       </>
                     ) : null}
                   </strong>

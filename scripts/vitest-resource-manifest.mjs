@@ -47,6 +47,10 @@ export const SHARED_OUTPUT_VITEST_FILES = Object.freeze([
 // changes the system under test or turns their correctness bound into a
 // scheduler-contention measurement.
 export const PROCESS_EXCLUSIVE_VITEST_FILES = Object.freeze([
+  // #4441: standalone scaffolds retain their real synchronous npm install
+  // and esbuild output under an explicit 30-second guard.
+  'packages/shared/src/__tests__/plugin-scaffold.test.ts',
+
   // Checks prompt closure and the room's real 15-second idle recheck bound.
   'src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts',
   // #4204 measures main-thread approval latency while a real room worker
@@ -94,6 +98,12 @@ export const PROCESS_EXCLUSIVE_VITEST_FILES = Object.freeze([
   // entire 18-case file completed in 28s alone. Keep other bootstrap-heavy
   // Vitest files out of this lifecycle/cleanup measurement.
   'src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts',
+  // Launches a REAL installed Chrome/Edge through the Browser pane registry
+  // to prove an agent's browser_evaluate on a blank tab is refused before it
+  // can abort Chrome 158 (and every tab with it). In this group, hosted full
+  // regression binds Playwright's pinned Chrome for Testing 158 as
+  // `google-chrome`; elsewhere the version-gated case skips, naming why.
+  'src-server/services/browser/__tests__/browser-blank-tab-evaluate.real.test.ts',
 ]);
 
 export const CREDENTIAL_LEDGER_EXCLUSIVE_VITEST_FILES = Object.freeze([
@@ -141,16 +151,35 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  // The real report subprocess reads fixture databases while the writer is live.
+  'src-server/services/infra/__tests__/storage-report.test.ts',
+  'packages/shared/src/__tests__/fs-windows-compat.test.ts',
+  'src-server/services/orchestration/__tests__/orchestration-service.test.ts',
+  // Real Node children prove the consent lock holds across processes: one
+  // short spawnSync probe and one held child released at the end of its test.
+  'src-server/routes/system/__tests__/telemetry-consent-atomic.routes.test.ts',
   'src-server/services/evidence/__tests__/task-code-review-module.test.ts',
+  // Short-lived stand-in children: the committed install recipe text run in
+  // `sh` against a stub `curl`, and the Windows `irm | iex` form against a
+  // loopback server; no download, no real installer and no wall-clock
+  // assertion (a host that refuses to start PowerShell fails the case).
+  'src-server/providers/llm/__tests__/native-engine-installs.test.ts',
+  // One read-only `npm config get prefix` child per case, against fixture
+  // config files, to establish what npm itself reads; nothing is installed.
+  'src-server/providers/auth/__tests__/npm-prefix.test.ts',
   // Real launcher exit/stderr protocol with in-memory ChildProcess/streams
   // and substituted spawnOwnedChild; no child launch or wall-clock assertion.
   'src-server/services/browser/__tests__/chromium-server-host.test.ts',
   // Real Node sidecars verify native model relay framing, queued delivery and cancellation settlement.
   'src-server/services/connections/__tests__/native-model-stdio-channel.process.test.ts',
+  // In-memory ChildProcess streams exercise fixed native exec and channel retirement.
+  'src-server/services/connections/__tests__/native-model-container.test.ts',
   // #4828: short-lived `git init`, `git config` and `git status` children
   // prove the persistence protection reads the effective core.hooksPath from
   // git and runs no repository-named program; no wall-clock assertion.
   'src-server/services/plugins/__tests__/untrusted-persistence-protection.test.ts',
+  // Short-lived Git children prove delegated worktree placement uses the pinned commit.
+  'src-server/tools/__tests__/station-control-delegation.binding-regression.test.ts',
   // #4828 on the OpenCode native transport: short-lived `git init` and
   // `git config` children build a repository whose core.hooksPath the
   // fixture replay's persistence decline reads; no wall-clock assertion.
@@ -168,6 +197,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/orchestration/__tests__/thread-content-backfill.test.ts',
   // Reads the real tracked/untracked Git inventory and scans the UI AST corpus.
   'scripts/__tests__/conversation-boundary-gate.test.ts',
+  // Runs the real Play readback CLI as short-lived Node children (one against
+  // a loopback STS stand-in that never answers); the only wall-clock bound is
+  // a 45 s kill for a child that would otherwise never exit.
+  'scripts/__tests__/query-google-play-release.process.test.ts',
   // Two owned loopback runtime listeners with real Device grants and live streams.
   'src-server/runtime/__tests__/peer-chat-tunnel-boundary.test.ts',
   // Spawns short-lived fake-Chromium shell scripts through the production
@@ -175,6 +208,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/routes/__tests__/browser-launch-failure.routes.test.ts',
   // Owns a production AccountEntry Vite bundle and pinned Chromium lifecycle.
   'src-ui/src/__tests__/AccountEntryView.browser.test.tsx',
+  'src-ui/src/__tests__/relativeTime.browser.test.ts',
   // Full 4,800-effect WAL/FULL retention backlog; the small case stays ordinary.
   'packages/agent-runtime/src/__tests__/turn-retention.process.test.ts',
   // Creates a private FIFO and reads it in a bounded child so a blocking regression cannot hang Vitest.
@@ -321,6 +355,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/secrets/__tests__/telemetry-credential-materialization.process.test.ts',
   // Real OTLP loopback receiver and SDK providers own sockets and export timers.
   'src-server/__tests__/telemetry.test.ts',
+  'src-server/__tests__/telemetry-span-privacy.test.ts',
   // Real author-build children refuse FIFO definitions/Skills; timeout follows observed startup.
   'packages/shared/src/__tests__/skill-experience-author.test.ts',
   // Exercises the health CLI refusal before any GitHub request.
@@ -374,6 +409,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/docs-freshness-job-env.probe.test.ts',
   // Disposable Git history and isolated HTTP adapter fixtures for the public example.
   'examples/repository-knowledge-graph/__tests__/repository-knowledge-graph.test.mjs',
+  // Real MCP stdio child and a loopback Station session-read fixture.
+  'examples/station-sessions-mcp/__tests__/server.process.test.mjs',
   // Runs the real portable-archive smoke against a fake archive whose start fails.
   'scripts/__tests__/portable-smoke-diagnostics.test.ts',
   // Copies the tracked tree and runs the repo-governance lane CLI twice (clean and violating).
@@ -444,6 +481,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4517: runs offline `station config set` and `station registry` as CLI
   // children on private homes with an injected managed policy.
   'packages/cli/src/__tests__/managed-settings-offline.test.ts',
+  // #5401: runs offline `station config set` as a CLI child on private homes.
+  'packages/cli/src/__tests__/config-route-written-offline.test.ts',
   // #4522: runs `station upgrade` as a CLI child in a private directory.
   'packages/cli/src/__tests__/upgrade-managed-policy.process.test.ts',
   // #4516: runs `mkfifo` once to create a FIFO fixture in a private temp dir.
@@ -474,8 +513,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // see that seam; under the ordinary four-worker corpus two of its cases
   // timed out at canonical phase load.
   'packages/shared/src/__tests__/plugin-build.test.ts',
-  // #4831: builds the docs server bundle, which starts esbuild's service
-  // child; the file imports no child_process itself.
+  // Builds the docs bundle with esbuild and invokes the verified stdio child
+  // through the Claude SDK server's MCP interface.
   'src-server/tools/__tests__/station-docs-bundle.test.ts',
   // Parses each fixture bundle with esbuild, which starts esbuild's service
   // child; the file imports no child_process itself.
@@ -842,6 +881,12 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/js-yaml3-argparse2-compatibility.test.ts',
   // Offline Git children validate encrypted workspace transport against real repositories.
   'packages/shared/src/__tests__/workspace-package.test.ts',
+  // Spawns one real Node child per case to prove a child receives the env Station normalized.
+  'packages/shared/src/__tests__/git-no-global-config.test.ts',
+  // Builds real repositories and worktrees with `git` to prove Browse agrees with `git rev-parse`.
+  'src-server/routes/projects/__tests__/fs.routes.test.ts',
+  // Real git children prove the hardened launcher drops inherited configuration in every spelling.
+  'src-server/utils/__tests__/git-exec.test.ts',
   'packages/cli/src/__tests__/cloud.test.ts',
   'packages/cli/src/__tests__/cloud-project-import.test.ts',
   'packages/cli/src/__tests__/cloud-project-import-durability.test.ts',
@@ -1034,6 +1079,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // resource classification the manifest gate requires for any direct
   // child_process importer.
   'src-server/services/connections/__tests__/credential-enrolment.integration.test.ts',
+  // #2036: runs a synthetic launcher and a TERM-resistant child in a private profile.
+  'src-server/services/connections/__tests__/device-code-login.process.test.ts',
   // #2787: drives the bounded-capture helper against real single-shot
   // children, one of which writes 64 MiB to prove the rejection path. It
   // imports no child_process itself; the helper under test does.
@@ -1127,6 +1174,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // These tests start real children through the owned-process helper rather
   // than importing node:child_process directly.
   'scripts/__tests__/owned-process.test.ts',
+  'scripts/__tests__/windows-owned-protocol.test.ts',
   // #2269: drives the REAL muse adapter (production spawnOwnedChild +
   // production terminateProcessTree, no injected terminate) against tiny
   // Node fixtures emitting valid Muse JSONL with short injected idle/total
@@ -1415,6 +1463,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // station#2238: starts real Station children against one SQLite claims
   // store to prove construction preserves live ownership.
   'src-server/routes/chat/__tests__/chat-turn-dedup.test.ts',
+  // Owns SQLite compaction and a SIGKILL-injected retention transaction in child processes.
+  'src-server/services/orchestration/__tests__/conversation-retention.test.ts',
   // #3581: runs the real `/chat` stream as an owner process over SQLite,
   // SIGKILLs it before or after its agent call, and retries the same client
   // turn from a reopened store. Single-shot children; no wall-clock bound.
@@ -1702,6 +1752,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/composer-mode-sheet-managed.browser.test.tsx',
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.
   'src-ui/src/__tests__/coding-mobile-tools.browser.test.tsx',
+  'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
   // Mounted local restart notice recovery owns a Chromium instance.
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',
   // Owns Chromium to render Project brief, memory, models and usage (#5062).
@@ -1784,6 +1835,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // into the outcome they report, with the stylesheet resolved so the
   // presence-not-visibility guardrail is exercised rather than assumed.
   'src-ui/src/__tests__/RouteViewReadiness.adapterScreens.test.tsx',
+  // Real Chromium verification of Web Push Settings with controlled VAPID responses.
+  'src-ui/src/__tests__/browser-push-settings.browser.test.tsx',
+  // Real React remount in Chromium isolates a possible renderer livelock.
+  'src-ui/src/__tests__/LazyBoundary.browser.test.tsx',
   // #1536 B2: same shape again — launches a real Chromium via
   // `@playwright/test` to prove the Task picker's dialog is not trapped by the
   // animating message row it opens from (containing block and stacking
@@ -1883,9 +1938,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // holds its toggles' width in an over-full phone toolbar. jsdom computes no
   // layout, and a rule-text check cannot see a cascade override.
   'src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx',
-  // Same shape: launches a real Chromium to measure the setup-import
-  // stepper's heading action at the 640px breakpoint.
-  'src-ui/src/components/setup/__tests__/ExistingSetupImportStepper.test.tsx',
   // #765 C1 and the collapsed bottom dock: both render the real region host in
   // jsdom, then launch a real Chromium to lay that DOM out against index.css —
   // whether the dock body scrolls inside the shell, and whether a collapsed

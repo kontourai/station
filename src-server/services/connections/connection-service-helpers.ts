@@ -30,7 +30,10 @@ import type {
   ProviderConnectionConfig,
   RuntimeCatalogStatus,
 } from '@kontourai/station-contracts/tool';
-import { isSafeToolServerId } from '@kontourai/station-contracts/tool';
+import {
+  isSafeToolServerId,
+  readCatalogModelRoute,
+} from '@kontourai/station-contracts/tool';
 import type {
   ProviderAdapterModelCatalog,
   ProviderAdapterShape,
@@ -52,7 +55,10 @@ import {
   acpAdvertisedModelCatalog,
 } from '../acp/acp-handshake-facts.js';
 import type { AcpSessionModelState } from '../acp/acp-process.js';
-import { openCodeModelImageInput } from '../acp/opencode-model-capabilities.js';
+import {
+  openCodeCatalogModel,
+  openCodeModelImageInput,
+} from '../acp/opencode-model-capabilities.js';
 import {
   sanitizeConnectionConfigHome,
   sanitizeConnectionEnvMap,
@@ -267,11 +273,57 @@ function runtimeDefaultConfig(
   };
 }
 
+/**
+ * The settings entry the global ACP adapter owns: its Enabled switch for every
+ * ACP engine, and no overrides.
+ */
+const GLOBAL_ACP_SETTINGS_ID = 'acp';
+
+/**
+ * Where one user ACP connection keeps its own settings (its default model).
+ * A connection may be called `acp`, and that id names the global adapter's
+ * entry, so its settings live under a key of their own instead: saving the
+ * connection can never reach, or be read as, the switch that turns every ACP
+ * engine on or off. Any other id is its own key.
+ */
+export function acpConnectionSettingsId(connectionId: string): string {
+  return connectionId === GLOBAL_ACP_SETTINGS_ID
+    ? `acp-connection:${connectionId}`
+    : connectionId;
+}
+
+/**
+ * The default model an earlier writer saved for a connection called `acp`
+ * under the global ACP adapter's own entry, the only key it had. It belongs to
+ * the individual connection (the global entry keeps no overrides), so it is
+ * read as that connection's model until the connection has its own settings
+ * key. The first save through the connection's route that changes anything
+ * moves it: it is written to the own key and removed from here, so no copy
+ * remains that a later config write or a new connection with the same id could
+ * bring back. Every later changing save removes a model left here too, and
+ * keeps the own value. `undefined` for every other id.
+ */
+export function legacyAcpConnectionDefaultModel(
+  agentConnections: AppConfig['agentConnections'],
+  connectionId: string,
+): string | undefined {
+  const settingsId = acpConnectionSettingsId(connectionId);
+  if (settingsId === connectionId || settingsId in (agentConnections ?? {})) {
+    return undefined;
+  }
+  // Rollback and roll-forward support covers released builds only. An empty
+  // own-key marker (`{ config: {} }`) beside a global model came only from
+  // unreleased intermediate builds of this change, whose homes are not
+  // supported.
+  const value = agentConnections?.[connectionId]?.config?.defaultModel;
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
 export function sanitizeRuntimeConfig(
   id: string,
   config: Record<string, unknown>,
 ): Record<string, unknown> {
-  if (id === 'acp') {
+  if (id === GLOBAL_ACP_SETTINGS_ID) {
     return {};
   }
   const defaultModel = config.defaultModel;
@@ -494,10 +546,12 @@ function normalizeModelOptionsWithBounds(value: unknown): {
       trimmedResolved !== item.id
         ? trimmedResolved
         : undefined;
+    const catalogRoute = readCatalogModelRoute(item.catalogRoute);
     models.push({
       id: item.id,
       name: item.name,
       originalId,
+      ...(catalogRoute ? { catalogRoute } : {}),
       ...(resolvedModel ? { resolvedModel } : {}),
       ...(capabilities ? { capabilities } : {}),
     });
@@ -511,12 +565,18 @@ export function buildRuntimeCatalogStatus({
   liveDiscoveryFailed,
   allowBuiltInOnDiscoveryFailure,
   now,
+  notRead,
 }: {
   adapter: ProviderAdapterShape;
   liveCatalog?: ProviderAdapterModelCatalog;
   liveDiscoveryFailed: boolean;
   allowBuiltInOnDiscoveryFailure: boolean;
   now: number;
+  /**
+   * The engine is not added and turned on, so its models were not asked for:
+   * the catalogue says so instead of claiming none exists.
+   */
+  notRead?: 'turned-off' | 'not-added';
 }): RuntimeCatalogStatus | undefined {
   // Claude and Codex expose a live catalog. A dated in-repo snapshot here
   // was still shown when that probe was empty or failed, which hid later
@@ -577,7 +637,12 @@ export function buildRuntimeCatalogStatus({
   return {
     source: 'none',
     fetchedAt: null,
-    reason: 'No runtime model catalog is available for this connection.',
+    reason:
+      notRead === 'turned-off'
+        ? 'Station lists this engine’s models once it is turned on.'
+        : notRead === 'not-added'
+          ? 'Station lists this engine’s models once it is added and turned on.'
+          : 'No runtime model catalog is available for this connection.',
     models: [],
     builtInModels: [],
   };
@@ -908,6 +973,11 @@ export function acpRuntimeCatalogStatus(
       entry.id,
       config,
     );
+    const catalogRoute = openCodeCatalogModel(
+      liveStatus?.id,
+      entry.id,
+      config,
+    )?.catalogRoute;
     const capabilities: ModelOptionCapabilities = {
       ...effort,
       ...(imageInput === undefined ? {} : { imageInput }),
@@ -916,6 +986,7 @@ export function acpRuntimeCatalogStatus(
       id: entry.id,
       name: entry.name,
       originalId: entry.id,
+      ...(catalogRoute ? { catalogRoute } : {}),
       ...(Object.keys(capabilities).length > 0 ? { capabilities } : {}),
     };
   });

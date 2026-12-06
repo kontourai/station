@@ -236,6 +236,21 @@ function lineId(stateKey: string, line: number): string {
   return `file-preview-${stateKey}-line-${line}`;
 }
 
+function centerFilePreviewLine(target: HTMLElement): void {
+  const surface = target.closest<HTMLElement>(
+    '[data-station-performance-surface="workspace-file-preview"]',
+  );
+  if (!surface) return;
+  const code = target.closest<HTMLElement>('.workspace-file-preview__code');
+  if (code) code.scrollLeft = 0;
+  const targetBounds = target.getBoundingClientRect();
+  surface.scrollTop +=
+    targetBounds.top -
+    surface.getBoundingClientRect().top -
+    surface.clientTop -
+    (surface.clientHeight - targetBounds.height) / 2;
+}
+
 function PreviewStatus({ preview }: { preview: WorkspaceFilePreview }) {
   if (preview.status !== 'ready')
     return <p role="status">{STATUS_COPY[preview.status]}</p>;
@@ -456,25 +471,18 @@ function FilePreviewLine({
       id={lineId(stateKey, line.number)}
       data-line={line.number}
       style={{
-        display: 'block',
         background: line.requested ? 'var(--bg-selected)' : undefined,
       }}
     >
       <a
         href={`#${lineId(stateKey, line.number)}`}
         aria-label={`Link to line ${line.number}`}
-        style={{
-          color: 'var(--text-muted)',
-          display: 'inline-block',
-          minWidth: '3.5em',
-          textAlign: 'right',
-          marginRight: '1em',
-          userSelect: 'none',
-        }}
       >
         {line.number}
       </a>
-      <FilePreviewLineText text={line.text} tokens={tokens} />
+      <span>
+        <FilePreviewLineText text={line.text} tokens={tokens} />
+      </span>
     </span>
   );
 }
@@ -612,8 +620,7 @@ function FilePreviewGoToLine({
       return;
     }
     setNotice(null);
-    if (typeof target.scrollIntoView === 'function')
-      target.scrollIntoView({ block: 'center' });
+    centerFilePreviewLine(target);
     target
       .querySelector<HTMLAnchorElement>('a')
       ?.focus({ preventScroll: true });
@@ -691,15 +698,7 @@ function FilePreviewSourceLines({
   useLayoutEffect(() => {
     if (revealLine === undefined) return;
     const target = document.getElementById(lineId(stateKey, revealLine));
-    const surface = target?.closest<HTMLElement>(
-      '[data-station-performance-surface="workspace-file-preview"]',
-    );
-    if (!target || !surface) return;
-    surface.scrollTop +=
-      target.getBoundingClientRect().top -
-      surface.getBoundingClientRect().top -
-      surface.clientTop -
-      (surface.clientHeight - target.getBoundingClientRect().height) / 2;
+    if (target) centerFilePreviewLine(target);
   }, [revealLine, stateKey]);
   const goTo = useContext(GoToLineContext);
   const { setAvailable } = goTo;

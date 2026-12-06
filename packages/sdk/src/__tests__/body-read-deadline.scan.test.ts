@@ -35,11 +35,12 @@
  * block, which is accepted without checking what that statement does.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript-api';
 import { describe, expect, it } from 'vitest';
 
-const SRC = new URL('../', import.meta.url).pathname;
+const SRC = fileURLToPath(new URL('../', import.meta.url));
 const READERS = new Set([
   'json',
   'text',
@@ -463,7 +464,10 @@ describe('the body-read scanner (fixtures)', () => {
 
 describe('every SDK body-read catch passes a deadline on', () => {
   const sites = sources(SRC).flatMap((file) =>
-    scanSource(readFileSync(file, 'utf8'), relative(SRC, file)),
+    scanSource(
+      readFileSync(file, 'utf8'),
+      relative(SRC, file).split(sep).join('/'),
+    ),
   );
 
   it('finds the sites it must find (identity, not a count)', () => {

@@ -1,0 +1,7 @@
+{
+  "revision": "d82cd508fac24c6278f81ffeae8f59424e319b5d",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Edited for the noun only: Model connection becomes Provider (the first-release Providers slice). Re-read each changed sentence in context; no behaviour, route, field or command claim changed.","inputs":["docs/user/settings.md"]}
+  ]
+}

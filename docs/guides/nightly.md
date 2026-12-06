@@ -27,7 +27,11 @@ ships skip before source tests and builds. Eligible candidates must pass lint,
 all typecheck lanes, native boundary checks and real browser smoke on the exact
 event SHA. Full qualification runs separately every six hours; Nightly's gate
 does not produce that receipt. Manual dispatch retains the same source and
-artifact gates for recovery.
+artifact gates for recovery. An ordinary manual dispatch uses the same early
+cadence decision. Supplying `rebuild_index` retains the explicit rebuild path;
+the publishers still enforce cadence and ancestry under the delivery lock.
+Terminal-failure recovery may complete a partial ship of the same source inside
+the interval; a recent ship of another source still blocks early admission.
 The hourly qualification-health watchdog reports stale or missing qualification
 and failed delivery; see [the release procedure](releasing.md#release-procedure).
 The cohort decision compares its source
@@ -63,6 +67,16 @@ pre-ledger published code is pinned as a permanent floor in the same module).
 See [native-releases.md](./native-releases.md) for the ledger and its
 [Manually dispatching Nightly](./native-releases.md#manually-dispatching-nightly)
 section for an exceptional same-day rebuild (`rebuild_index`).
+
+**CLI receipt recovery.** If npm accepted a publish but registry verification
+failed, retrying the same workflow run can recover its provider receipt. The
+retry derives the original version from the run's immutable creation time and
+ID, refuses a different registry `gitHead`, and verifies an already-published
+exact version without rebuilding or publishing it again. Skipping a build
+does not arm the pnpm cache. A missing version still fails the existing bounded
+read when a publish was attempted. Recovery does not shorten registry visibility
+delays or accept publication output as provenance. Another run's version is not
+a receipt for this run.
 
 The root product base is the next development train (`0.2.0` initially).
 After an immutable RC/final cut, the
@@ -324,9 +338,10 @@ Controlled component examples: [phone status summary](../learn/media/updates-aft
 [desktop status summary](../learn/media/updates-after-1440-light.png), and
 [release history](../learn/media/updates-history-after-390-dark.png). These
 illustrate the UI with fixture data; they do not qualify an installed app or
-a provider delivery. The saved status summaries predate friendly Nightly labels
-and retain their historical raw version strings. Current summaries show the
-Nightly date/build label and keep the raw version in the code element title;
+a provider delivery. They were taken before the visual refresh, so the status
+label ("Update available") now appears as a sentence-case chip with a dot, not
+an uppercase tag. The status summaries show the Nightly date/build label
+and keep the raw version in the code element title;
 [the release UI review](https://github.com/kontourai/station/blob/main/docs/reviews/release-candidates-20261115/README.md)
 contains inspected before/after layouts at 390/1440 pixels in both themes.
 

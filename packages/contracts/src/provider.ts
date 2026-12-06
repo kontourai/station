@@ -9,9 +9,10 @@ import {
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from './execution-confinement.js';
 import type { TenantExecutionContext } from './tenancy.js';
-import type {
-  WorkspaceIsolationConfig,
-  WorkspaceIsolationMetadata,
+import {
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
+  type WorkspaceIsolationConfig,
+  type WorkspaceIsolationMetadata,
 } from './workspace-isolation.js';
 
 export const PROVIDER_BEDROCK = 'bedrock';
@@ -35,6 +36,15 @@ export interface ProviderContinuityCapabilities {
   resumeIdentity?: 'require-match';
   /** Resume a prior Session only within its recorded engine-home/profile binding. */
   nativeReturn?: 'same-binding';
+  /**
+   * Opt-in: this adapter refuses a resume without the binding key its start
+   * recorded, so restart recovery and a credential retry that keeps its
+   * profile pass that key as `ProviderSessionStartInput.nativeResumeBindingKey`.
+   * Absent: recovery passes none and the adapter keeps its own resume rules
+   * (a recorded key can legitimately change with the engine home, a profile
+   * switch or an older key scheme).
+   */
+  recoveryBinding?: 'required';
 }
 
 /** Current delivery fidelity, not a promise that an interrupted effect is replayable. */
@@ -292,6 +302,7 @@ export const PROJECT_SESSION_CONTEXT_METADATA_KEY = 'stationProjectContext';
  */
 export const PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY =
   'stationProjectContextComposed';
+export const STATION_INSTRUCTIONS_TURN_METADATA_KEY = 'stationInstructionsTurn';
 export const TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY =
   'stationLearningContextContributions';
 export const WORKSPACE_PANE_HOST_ACTION_METADATA_KEY =
@@ -347,11 +358,23 @@ export const STATION_CONFINEMENT_GRANTOR_METADATA_KEY =
  * caller-supplied value is stripped before the route's own value is written.
  */
 export const DELEGATION_PROVENANCE_METADATA_KEY = 'stationDelegationProvenance';
+export const DELEGATION_GRANT_METADATA_KEY = 'stationDelegationGrant';
 
 export type DelegationProvenance =
   | 'caller-derived'
   | 'runtime-attested'
   | 'direct-claim';
+
+/**
+ * The approval level a delegated Session inherited from the chat that
+ * delegated it, stamped on its start by `prepareStart` (an `ApprovalMode`
+ * other than `connection-default`). It is a start default, never a recorded
+ * decision and never a full-access grant: a respawn and a continuation in
+ * the same conversation start from it again, below any recorded decision.
+ * Reserved: a caller-supplied value is stripped before Station writes its own.
+ */
+export const DELEGATION_APPROVAL_DEFAULT_METADATA_KEY =
+  'stationDelegationApprovalDefault';
 
 /**
  * Complete set of orchestration evidence fields a public caller may never
@@ -385,12 +408,16 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   TASK_BRIEF_COMPOSED_METADATA_KEY,
   PROJECT_SESSION_CONTEXT_METADATA_KEY,
   PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
+  STATION_INSTRUCTIONS_TURN_METADATA_KEY,
   TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY,
   WORKSPACE_PANE_HOST_ACTION_METADATA_KEY,
   STATION_CONFINEMENT_METADATA_KEY,
   STATION_CONFINEMENT_GRANTOR_METADATA_KEY,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
   DELEGATION_PROVENANCE_METADATA_KEY,
+  DELEGATION_GRANT_METADATA_KEY,
+  DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
 ] as const;
 
 /**
@@ -626,6 +653,15 @@ export function modelLaunchTelemetryAttributes(
  */
 export type ApprovalMode = 'ask' | 'auto' | 'never' | 'connection-default';
 
+/** Who the provider reports it would use to review eligible escalations. */
+export type EngineApprovalReviewer = 'user' | 'automatic' | 'unknown';
+
+export function isEngineApprovalReviewer(
+  value: unknown,
+): value is EngineApprovalReviewer {
+  return value === 'user' || value === 'automatic' || value === 'unknown';
+}
+
 export const APPROVAL_MODES: readonly ApprovalMode[] = [
   'ask',
   'auto',
@@ -682,6 +718,9 @@ export function readApprovalMode(
 export const PROVIDER_ACP = 'acp';
 export const PROVIDER_OLLAMA = 'ollama';
 export const PROVIDER_MUSE = 'muse';
+/** GitHub Copilot through the Copilot SDK (Feature Preview `copilot-sdk-engine`). */
+export const PROVIDER_COPILOT_SDK = 'copilot-sdk';
+
 /**
  * OpenCode as its own engine: it runs saved ACP connection records, over
  * OpenCode 2's own server where verified and over ACP otherwise
@@ -791,6 +830,9 @@ export const PROVIDER_MODEL_OPTION_SUPPORT: Record<string, readonly string[]> =
     // identity; a value outside that set is refused, never coerced. Nothing
     // else in `modelOptions` is read, so nothing else is listed.
     [PROVIDER_MUSE]: ['approvalMode', 'effort'],
+    // `copilot-sdk-adapter.ts` reads `approvalMode` at session start and
+    // answers each permission request with it (`copilot-sdk-approval.ts`).
+    [PROVIDER_COPILOT_SDK]: ['approvalMode'],
   };
 
 /**
@@ -1480,16 +1522,19 @@ export interface CapabilityDeliveryChannelReport {
 /**
  * Receipt for Station-owned orchestration instructions. `sections` lists the
  * composed section ids; `digest` identifies the exact text. `channel` is how
- * the text travels: appended to the engine system prompt, or prepended to the
- * first turn (`firstTurnText`). `delivered` is set once the adapter confirms
- * the channel-stage outcome; absent means not yet confirmed.
+ * the text travels. A `none` channel records why Station withheld composition.
+ * `delivered` records the channel-stage outcome when known.
  */
 export interface StationInstructionsReceipt {
   version: 1;
   sections: string[];
-  digest: string;
-  channel: 'system-prompt-append' | 'first-turn';
+  digest?: string;
+  channel: 'system-prompt-append' | 'first-turn' | 'none';
+  /** UTF-8 size of the channel text, including first-turn wrappers. */
+  bytes?: number;
+  appendText?: string;
   firstTurnText?: string;
+  reason?: 'agent-disabled' | 'opencode-assurance-unavailable';
   delivered?: boolean;
 }
 
@@ -1589,6 +1634,22 @@ export interface ProviderSessionStartInput {
    * canonical events, receipts, telemetry, or runtime rows.
    */
   credentialProfileRef?: string;
+  /**
+   * Server-only precondition: the credential selection a foreground first send
+   * was shown (`ExecutionTarget.expectedCredential`), carried down to the place
+   * an adapter selects its credential and launch environment so it is judged
+   * against the same read the spawn is built from. It can only refuse a start
+   * (`execution_credential_changed`, before anything launches); it never
+   * selects a credential. Public orchestration commands omit it, and the
+   * orchestration service removes any value a caller supplies. Never copied
+   * into events, receipts or telemetry.
+   */
+  expectedCredential?: {
+    /** The saved account the caller signed in to, or `null` for the default one. */
+    profileRef: string | null;
+    /** For the default account: the opaque namespace name the caller was shown. */
+    namespace?: string;
+  };
   /** Keep the provider transcript resumable across Station restarts. */
   persistSession?: boolean;
   signal?: AbortSignal;
@@ -1639,12 +1700,11 @@ export interface ProviderSendTurnInput {
    */
   displayInput?: string;
   /**
-   * Relay-only passthrough of the raw ambient context. `input` already
-   * carries the composed text, so adapters that talk to a model directly
-   * MUST ignore this. Only adapters that re-enter a server pipeline with
-   * its own composition choke point (station-agent → /chat) forward
-   * `displayInput` + this field instead of the pre-composed `input`, so the
-   * downstream pipeline persists typed text and composes exactly once.
+   * Raw ambient context already composed into `input`. Claude can use it
+   * with `displayInput` to preserve the text block boundary when the blocks
+   * reproduce `input` exactly. The station-agent relay forwards the separate
+   * fields so the downstream chat route composes them once and persists typed
+   * text.
    */
   ambientContext?: string;
   attachments?: ChatAttachmentInput[];
@@ -1741,6 +1801,11 @@ export interface ProviderSession {
   tenantExecutionContext?: TenantExecutionContext;
   createdAt: string;
   updatedAt: string;
+}
+
+/** An engine binding in one of these states cannot take a turn. */
+export function providerSessionBindingEnded(status: string): boolean {
+  return status === 'closed' || status === 'dead' || status === 'error';
 }
 
 export interface ProviderTurnStartResult {

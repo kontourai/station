@@ -102,6 +102,161 @@ const event = (eventId: string, method: string, fields = {}) => ({
 });
 
 describe('useActiveChatTranscript', () => {
+  test('loaded pages are history, while arrivals in the open chat keep entry motion', async () => {
+    const apiBase = 'http://entry-motion.test';
+    const first = event('e3', 'turn.started', {
+      turnId: 'existing',
+      prompt: 'Existing question',
+    });
+    const completed = event('e4', 'turn.completed', {
+      turnId: 'existing',
+      outputText: 'Existing answer',
+    });
+    const incoming = event('e5', 'turn.started', {
+      turnId: 'arriving',
+      prompt: 'New question',
+    });
+    const answer = event('e6', 'turn.completed', {
+      turnId: 'arriving',
+      outputText: 'New answer',
+    });
+    const publish = (frame: ReturnType<typeof event>) =>
+      recordSequencedLiveEvent(
+        apiBase,
+        frame.event as Parameters<typeof recordSequencedLiveEvent>[1],
+        frame.sequence,
+      );
+    publish(first);
+    publish(completed);
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 4,
+      hasMore: true,
+      nextCursor: 'older',
+      events: [first, completed],
+    });
+    const { result } = renderHook(() =>
+      useActiveChatTranscript(apiBase, baseSession),
+    );
+    const isHistory = (text: string) =>
+      result.current.messages.find((message) => message.content === text)
+        ?.historyEntry === true;
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(isHistory('Existing question')).toBe(true);
+    expect(isHistory('Existing answer')).toBe(true);
+
+    act(() => {
+      publish(incoming);
+      publish(answer);
+    });
+    expect(result.current.messages.map((message) => message.content)).toEqual([
+      'Existing question',
+      'Existing answer',
+      'New question',
+      'New answer',
+    ]);
+    expect(isHistory('New question')).toBe(false);
+    expect(isHistory('New answer')).toBe(false);
+
+    const earlier = [
+      event('e1', 'turn.started', {
+        turnId: 'older',
+        prompt: 'Earlier question',
+      }),
+      event('e2', 'turn.completed', {
+        turnId: 'older',
+        outputText: 'Earlier answer',
+      }),
+    ];
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 4,
+      hasMore: false,
+      events: earlier,
+    });
+    await act(async () => result.current.loadOlder());
+    expect(isHistory('Earlier question')).toBe(true);
+    expect(isHistory('Earlier answer')).toBe(true);
+    expect(isHistory('New question')).toBe(false);
+    expect(isHistory('New answer')).toBe(false);
+
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 6,
+      hasMore: false,
+      events: [first, completed, incoming, answer],
+    });
+    await act(async () => result.current.reload());
+    expect(isHistory('New question')).toBe(false);
+    expect(isHistory('New answer')).toBe(false);
+  });
+
+  test('an open that moves the chat forward is not undone by its settled transcript', async () => {
+    const id = 'adoption-conversation';
+    activeChatsStore.initChat(id, {
+      agentSlug: 'codex',
+      agentName: 'Codex',
+      title: 'Child adoption',
+      conversationId: id,
+      orchestrationSessionStarted: true,
+    });
+    activeChatsStore.updateChat(id, {
+      currentSessionId: 'first-child',
+      conversationOpenPending: false,
+    });
+    const session = () =>
+      ({
+        ...baseSession,
+        ...activeChatsStore.getSnapshot()[id],
+        id,
+      }) as ChatSession;
+    let readable = 'first-child';
+    let tail = readable;
+    fetchConversationWindow.mockImplementation(async () => ({
+      protocolVersion: 1,
+      conversationId: id,
+      currentSessionId: tail,
+      session: { threadId: readable },
+      events: [],
+      hasMore: false,
+      watermark: 2,
+    }));
+    const view = renderHook(
+      ({ chat }) => useActiveChatTranscript('http://station.test', chat),
+      { initialProps: { chat: session() } },
+    );
+    try {
+      await waitFor(() => expect(view.result.current.settled).toBe(true));
+      activeChatsStore.updateChat(id, {
+        currentSessionId: 'second-child',
+        conversationOpenPending: false,
+      });
+      view.rerender({ chat: session() });
+      expect(activeChatsStore.getSnapshot()[id]).toMatchObject({
+        currentSessionId: 'second-child',
+        conversationOpenPending: false,
+      });
+
+      readable = 'second-child';
+      tail = 'third-child';
+      await act(async () => view.result.current.reload());
+      expect(activeChatsStore.getSnapshot()[id]).toMatchObject({
+        currentSessionId: 'second-child',
+        conversationOpenPending: false,
+      });
+
+      readable = 'third-child';
+      await act(async () => view.result.current.reload());
+      expect(activeChatsStore.getSnapshot()[id]).toMatchObject({
+        currentSessionId: 'third-child',
+        conversationOpenPending: true,
+      });
+    } finally {
+      view.unmount();
+      activeChatsStore.removeChat(id);
+    }
+  });
+
   test('a settled receiver window retains readable text across reload without feeding it into live messages', async () => {
     const station = conversationConnection('relay');
     activeChatsStore.initChat('thread-1', {
@@ -1012,6 +1167,7 @@ describe('useActiveChatTranscript', () => {
         ? Promise.resolve({
             protocolVersion: 1,
             currentSessionId: 'parent-execution',
+            session: { threadId: 'parent-execution' },
             watermark: 1,
             hasMore: false,
             events: [],
@@ -1063,6 +1219,7 @@ describe('useActiveChatTranscript', () => {
         resolveFork({
           protocolVersion: 1,
           currentSessionId: 'fork-execution',
+          session: { threadId: 'fork-execution' },
           watermark: 1,
           hasMore: false,
           events: [],
@@ -1096,6 +1253,7 @@ describe('useActiveChatTranscript', () => {
       hasMore: false,
       events: [],
       currentSessionId: 'new-child',
+      session: { threadId: 'new-child' },
     });
     const session: ChatSession = {
       ...baseSession,
@@ -1442,6 +1600,10 @@ describe('useActiveChatTranscript', () => {
     // Settled stays settled across a later child change too.
     rerender({ session: { ...session, currentSessionId: 'later-child' } });
     expect(result.current.settled).toBe(true);
+    expect(result.current.currentSessionId).toBeUndefined();
+    expect(result.current.messages.map((message) => message.content)).toContain(
+      'kept question',
+    );
     expect(fetchConversationWindow).toHaveBeenCalledTimes(1);
   });
 
@@ -1509,6 +1671,7 @@ describe('useActiveChatTranscript', () => {
       expect(
         view.result.current.messages.map((message) => message.content),
       ).toContain('first answer question');
+      expect(view.result.current.messages[0]?.historyEntry).toBe(true);
       // The revalidating read is the normal one, for the same conversation.
       await waitFor(() =>
         expect(
@@ -1520,6 +1683,7 @@ describe('useActiveChatTranscript', () => {
       expect(
         view.result.current.messages.map((message) => message.content),
       ).toContain('revalidated question');
+      expect(view.result.current.messages[0]?.historyEntry).toBe(true);
       expect(view.result.current.settled).toBe(true);
     });
 
@@ -2054,6 +2218,220 @@ describe('useActiveChatTranscript', () => {
       ['user', undefined, 'boundary-5c'],
       ['user', undefined, 'boundary-6'],
     ]);
+  });
+
+  test('a restart notice after a failed turn stays where the restart happened, above the turns that followed', async () => {
+    // Recovery publishes no abort for a turn its own `runtime.error` already
+    // ended, so the projection still holds that turn open when the notice
+    // arrives. The conversation then continues in a successor Session, and
+    // is interrupted again there.
+    const successor = 'thread-1:session:b';
+    const claude = (threadId: string, fields: Record<string, unknown>) => ({
+      provider: 'claude-code',
+      threadId,
+      ...fields,
+    });
+    const failure = (eventId: string, threadId: string, turnId: string) =>
+      event(
+        eventId,
+        'runtime.error',
+        claude(threadId, {
+          turnId,
+          message: 'Claude Code process exited with code 143',
+        }),
+      );
+    const notice = (
+      eventId: string,
+      threadId: string,
+      boundaryId: string,
+      turnId: string,
+    ) =>
+      event(
+        eventId,
+        'session.state-changed',
+        claude(threadId, {
+          sessionId: threadId,
+          from: 'running',
+          to: 'awaiting-approval',
+          reason: TURN_INTERRUPTED_MESSAGE,
+          sessionState: 'needs_input',
+          transitionReason: 'runtime_exit',
+          transitionSource: 'system_recovery',
+          interruptedTurnBoundary: {
+            boundaryId,
+            priorState: 'accepted',
+            providerTurnId: turnId,
+            ownerId: 'owner-1',
+            boundaryCreatedAt: '2026-08-09T00:00:01.000Z',
+            boundaryUpdatedAt: '2026-08-09T00:00:01.000Z',
+          },
+        }),
+      );
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 10,
+      hasMore: false,
+      sessionLineage: [{ sessionId: 'thread-1' }, { sessionId: successor }],
+      events: [
+        event(
+          'e1',
+          'turn.started',
+          claude('thread-1', { turnId: 'turn-1', prompt: 'Fix the build' }),
+        ),
+        failure('e2', 'thread-1', 'turn-1'),
+        notice('e3', 'thread-1', 'boundary-1', 'turn-1'),
+        event(
+          'e4',
+          'turn.started',
+          claude(successor, {
+            turnId: 'turn-2',
+            prompt: 'Are you still there?',
+          }),
+        ),
+        event(
+          'e5',
+          'content.text-delta',
+          claude(successor, {
+            turnId: 'turn-2',
+            delta: 'Yes, picking up again.',
+          }),
+        ),
+        event('e6', 'turn.completed', claude(successor, { turnId: 'turn-2' })),
+        event(
+          'e7',
+          'turn.started',
+          claude(successor, { turnId: 'turn-3', prompt: 'Run the tests' }),
+        ),
+        failure('e8', successor, 'turn-3'),
+        notice('e9', successor, 'boundary-3', 'turn-3'),
+        event(
+          'e10',
+          'turn.started',
+          claude(successor, { turnId: 'turn-4', prompt: 'And now?' }),
+        ),
+      ],
+    });
+
+    const { result } = renderHook(() =>
+      useActiveChatTranscript('http://station.test', baseSession),
+    );
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    const notices = (text: string | undefined) =>
+      text?.includes('[TURN_INTERRUPTED]') ? 'notice' : text;
+    expect(
+      result.current.messages.map((message) => [
+        message.role,
+        notices(message.content),
+        message.interruptedTurnBoundaryId,
+      ]),
+    ).toEqual([
+      ['user', 'Fix the build', undefined],
+      ['assistant', '⚠️ Claude Code process exited with code 143', undefined],
+      ['user', 'notice', 'boundary-1'],
+      ['user', 'Are you still there?', undefined],
+      ['assistant', 'Yes, picking up again.', undefined],
+      ['user', 'Run the tests', undefined],
+      ['assistant', '⚠️ Claude Code process exited with code 143', undefined],
+      ['user', 'notice', 'boundary-3'],
+      ['user', 'And now?', undefined],
+    ]);
+  });
+
+  test('a row without a usable time keeps its place after the row before it', async () => {
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 5,
+      hasMore: false,
+      events: [
+        event('e1', 'turn.started', { turnId: 'turn-1', prompt: 'First' }),
+        event('e2', 'turn.completed', {
+          turnId: 'turn-1',
+          outputText: 'First answer',
+        }),
+        // A marker whose date cannot be read projects with no timestamp.
+        {
+          ...event('e3', 'model.rerouted', {
+            fromModel: 'model-a',
+            toModel: 'model-b',
+            trigger: 'availability',
+            scope: 'session',
+          }),
+          event: {
+            ...event('e3', 'model.rerouted', {
+              fromModel: 'model-a',
+              toModel: 'model-b',
+              trigger: 'availability',
+              scope: 'session',
+            }).event,
+            createdAt: 'not a date',
+          },
+        },
+        event('e4', 'turn.started', { turnId: 'turn-2', prompt: 'Second' }),
+        event('e5', 'turn.completed', {
+          turnId: 'turn-2',
+          outputText: 'Second answer',
+        }),
+      ],
+    });
+    const { result } = renderHook(() =>
+      useActiveChatTranscript('http://station.test', baseSession),
+    );
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    const rows = result.current.messages.map((message) =>
+      message.role === 'system' || message.contentParts?.[0]?.type !== 'text'
+        ? 'marker'
+        : message.content,
+    );
+    expect(rows.indexOf('marker')).toBe(rows.indexOf('First answer') + 1);
+    expect(rows.indexOf('Second')).toBeGreaterThan(rows.indexOf('marker'));
+  });
+
+  test('an untimed row last in its group takes the row before it, not a later group row', async () => {
+    const rerouted = event('e3', 'model.rerouted', {
+      fromModel: 'model-a',
+      toModel: 'model-b',
+      trigger: 'availability',
+      scope: 'session',
+    });
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 3,
+      hasMore: false,
+      // Another group's row, later than everything the projection holds.
+      contextBoundaries: [
+        {
+          boundaryId: 'boundary-later',
+          successorSessionId: 'thread-1',
+          policy: 'empty-next-cold-start',
+          priorTranscriptInjected: false,
+          consumedAt: '2026-08-09T00:00:30.000Z',
+        },
+      ],
+      events: [
+        event('e1', 'turn.started', { turnId: 'turn-1', prompt: 'First' }),
+        event('e2', 'turn.completed', {
+          turnId: 'turn-1',
+          outputText: 'First answer',
+        }),
+        // Last in the projection, with a date that cannot be read.
+        { ...rerouted, event: { ...rerouted.event, createdAt: 'not a date' } },
+      ],
+    });
+    const { result } = renderHook(() =>
+      useActiveChatTranscript('http://station.test', baseSession),
+    );
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    const rows = result.current.messages.map((message) => {
+      const type = message.contentParts?.[0]?.type;
+      if (type === 'conversation-context-boundary') return 'boundary';
+      return message.role === 'system' || type !== 'text'
+        ? 'marker'
+        : message.content;
+    });
+    // The row before it (First answer) lends its time, which is earlier than
+    // the boundary's; the next row's time (none in its group) would sink it
+    // past the boundary.
+    expect(rows).toEqual(['First', 'First answer', 'marker', 'boundary']);
   });
 
   test('station#3415: a durable mid-turn compaction reaches the dock as a system row after its one-row turn', async () => {
@@ -3450,7 +3828,7 @@ describe('useActiveChatTranscript', () => {
     ).toBe(false);
     let found = false;
     await act(async () => {
-      found = await view.result.current.loadTurn('chosen');
+      found = (await view.result.current.loadTurn('chosen')) === true;
     });
     expect(found).toBe(true);
     expect(fetchWindow).toHaveBeenCalledTimes(3);
@@ -3522,7 +3900,7 @@ describe('useActiveChatTranscript', () => {
 
     let found = false;
     await act(async () => {
-      found = await view.result.current.loadTurn('chosen');
+      found = (await view.result.current.loadTurn('chosen')) === true;
     });
     expect(found).toBe(true);
 
@@ -4397,6 +4775,351 @@ describe('useActiveChatTranscript', () => {
       expect(fetchWindow).toHaveBeenCalledTimes(3);
     });
 
+    // The counterpart: a reader away from the end keeps what is held across
+    // reloads, so the rows they read never leave the window; back at the
+    // end, the next reload returns it to the bounded page.
+    test('a reader away from the end keeps what is held until they are back at the end', async () => {
+      const starts = (from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, offset) =>
+          event(`e${from + offset}`, 'turn.started', {
+            turnId: `turn-${from + offset}`,
+            prompt: `Q${from + offset}`,
+          }),
+        );
+      fetchWindow
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 10,
+          hasMore: true,
+          nextCursor: 'below-6',
+          events: starts(6, 10),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 12,
+          hasMore: true,
+          nextCursor: 'below-8',
+          events: starts(8, 12),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 14,
+          hasMore: true,
+          nextCursor: 'below-10',
+          events: starts(10, 14),
+        });
+      const { result, rerender } = renderHook(
+        ({ revision }) =>
+          useActiveChatTranscript('http://reader-away.test', {
+            ...baseSession,
+            orchestrationHistoryRevision: revision,
+          }),
+        { initialProps: { revision: 0 } },
+      );
+      await waitFor(() =>
+        expect(sequences(result.current.events)).toEqual([6, 7, 8, 9, 10]),
+      );
+      act(() =>
+        result.current.setReaderPlace({ away: true, turnId: 'turn-6' }),
+      );
+      rerender({ revision: 1 });
+      await waitFor(() =>
+        expect(sequences(result.current.events)).toEqual([
+          6, 7, 8, 9, 10, 11, 12,
+        ]),
+      );
+      act(() => result.current.setReaderPlace({ away: false }));
+      rerender({ revision: 2 });
+      await waitFor(() =>
+        expect(sequences(result.current.events)).toEqual([10, 11, 12, 13, 14]),
+      );
+      expect(result.current.hasMore).toBe(true);
+    });
+
+    // Away for hours, the kept window is bounded by turns, and trimmed only
+    // above the turn the reader is reading.
+    test('a window kept for a reader away is capped above the turn they read', async () => {
+      const starts = (from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, offset) =>
+          event(`e${from + offset}`, 'turn.started', {
+            turnId: `turn-${from + offset}`,
+            prompt: `Q${from + offset}`,
+          }),
+        );
+      fetchWindow
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 200,
+          hasMore: true,
+          nextCursor: 'below-1',
+          events: starts(1, 200),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 210,
+          hasMore: true,
+          nextCursor: 'below-195',
+          events: starts(195, 210),
+        });
+      const { result, rerender } = renderHook(
+        ({ revision }) =>
+          useActiveChatTranscript('http://reader-away-cap.test', {
+            ...baseSession,
+            orchestrationHistoryRevision: revision,
+          }),
+        { initialProps: { revision: 0 } },
+      );
+      await waitFor(() => expect(result.current.events).toHaveLength(200));
+      act(() =>
+        result.current.setReaderPlace({ away: true, turnId: 'turn-150' }),
+      );
+      rerender({ revision: 1 });
+      // 210 turns held: the oldest 10 go, all far above turn 150.
+      await waitFor(() => expect(sequences(result.current.events)[0]).toBe(11));
+      expect(result.current.events).toHaveLength(200);
+      expect(sequences(result.current.events).at(-1)).toBe(210);
+    });
+
+    // The cap never reaches the turn being read, nor the five turns above it.
+    test('a trim at the cap keeps the five turns above the turn being read', async () => {
+      const starts = (from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, offset) =>
+          event(`e${from + offset}`, 'turn.started', {
+            turnId: `turn-${from + offset}`,
+            prompt: `Q${from + offset}`,
+          }),
+        );
+      fetchWindow
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 200,
+          hasMore: true,
+          nextCursor: 'below-1',
+          events: starts(1, 200),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 210,
+          hasMore: true,
+          nextCursor: 'below-195',
+          events: starts(195, 210),
+        });
+      const { result, rerender } = renderHook(
+        ({ revision }) =>
+          useActiveChatTranscript('http://reader-away-margin.test', {
+            ...baseSession,
+            orchestrationHistoryRevision: revision,
+          }),
+        { initialProps: { revision: 0 } },
+      );
+      await waitFor(() => expect(result.current.events).toHaveLength(200));
+      act(() =>
+        result.current.setReaderPlace({ away: true, turnId: 'turn-8' }),
+      );
+      rerender({ revision: 1 });
+      // 210 turns held, 10 over the cap, but only turns 1 and 2 lie more than
+      // five above turn 8: the window keeps turns 3 to 210.
+      await waitFor(() => expect(sequences(result.current.events)[0]).toBe(3));
+      expect(sequences(result.current.events)).toEqual(
+        Array.from({ length: 208 }, (_, offset) => offset + 3),
+      );
+    });
+
+    // A Station whose event log was replaced answers with a log the held
+    // events are not in: a reader away from the end keeps none of them.
+    const storeEvents = (store: string, from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, offset) =>
+        event(`${store}-e${from + offset}`, 'turn.started', {
+          turnId: `${store}-turn-${from + offset}`,
+          prompt: `${store} Q${from + offset}`,
+        }),
+      );
+    const eventIds = (events: readonly { event: { eventId?: string } }[]) =>
+      events.map((item) => item.event.eventId);
+
+    test('a replaced event log replaces what a reader away from the end holds', async () => {
+      fetchWindow
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 50,
+          hasMore: true,
+          nextCursor: 'below-46',
+          events: storeEvents('old', 46, 50),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 3,
+          hasMore: false,
+          events: storeEvents('new', 1, 3),
+        });
+      const { result, rerender } = renderHook(
+        ({ revision }) =>
+          useActiveChatTranscript('http://replaced-log-away.test', {
+            ...baseSession,
+            orchestrationHistoryRevision: revision,
+          }),
+        { initialProps: { revision: 0 } },
+      );
+      await waitFor(() => expect(result.current.events).toHaveLength(5));
+      act(() =>
+        result.current.setReaderPlace({ away: true, turnId: 'old-turn-46' }),
+      );
+      rerender({ revision: 1 });
+      await waitFor(() => expect(fetchWindow).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(eventIds(result.current.events)).toEqual([
+          'new-e1',
+          'new-e2',
+          'new-e3',
+        ]),
+      );
+      expect(result.current.hasMore).toBe(false);
+    });
+
+    // A replaced log whose head has passed what is held still numbers a
+    // shared event differently.
+    test('a shared event at another sequence replaces what a reader away holds', async () => {
+      const renumbered = storeEvents('old', 49, 50).map((item, offset) => ({
+        ...item,
+        sequence: 61 + offset,
+      }));
+      fetchWindow
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 50,
+          hasMore: true,
+          nextCursor: 'below-46',
+          events: storeEvents('old', 46, 50),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 62,
+          hasMore: true,
+          nextCursor: 'below-61',
+          events: renumbered,
+        });
+      const { result, rerender } = renderHook(
+        ({ revision }) =>
+          useActiveChatTranscript('http://replaced-log-renumbered.test', {
+            ...baseSession,
+            orchestrationHistoryRevision: revision,
+          }),
+        { initialProps: { revision: 0 } },
+      );
+      await waitFor(() => expect(result.current.events).toHaveLength(5));
+      act(() =>
+        result.current.setReaderPlace({ away: true, turnId: 'old-turn-46' }),
+      );
+      rerender({ revision: 1 });
+      await waitFor(() => expect(fetchWindow).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(sequences(result.current.events)).toEqual([61, 62]),
+      );
+    });
+
+    test('a replaced event log replaces the older pages a reader loaded', async () => {
+      fetchWindow
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 50,
+          hasMore: true,
+          nextCursor: 'below-46',
+          events: storeEvents('old', 46, 50),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 50,
+          hasMore: false,
+          events: storeEvents('old', 41, 45),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 3,
+          hasMore: false,
+          events: storeEvents('new', 1, 3),
+        });
+      const { result, rerender } = renderHook(
+        ({ revision }) =>
+          useActiveChatTranscript('http://replaced-log-older.test', {
+            ...baseSession,
+            orchestrationHistoryRevision: revision,
+          }),
+        { initialProps: { revision: 0 } },
+      );
+      await waitFor(() => expect(result.current.events).toHaveLength(5));
+      await act(async () => {
+        await result.current.loadOlder();
+      });
+      await waitFor(() => expect(result.current.events).toHaveLength(10));
+      rerender({ revision: 1 });
+      await waitFor(() => expect(fetchWindow).toHaveBeenCalledTimes(3));
+      await waitFor(() =>
+        expect(eventIds(result.current.events)).toEqual([
+          'new-e1',
+          'new-e2',
+          'new-e3',
+        ]),
+      );
+    });
+
+    // The reader's place is the last conversation's list's; a switch leaves
+    // the next conversation's window bounded.
+    test('a switch to another conversation forgets that the reader was away', async () => {
+      const starts = (from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, offset) =>
+          event(`e${from + offset}`, 'turn.started', {
+            turnId: `turn-${from + offset}`,
+            prompt: `Q${from + offset}`,
+          }),
+        );
+      fetchWindow
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 10,
+          hasMore: true,
+          nextCursor: 'below-6',
+          events: starts(6, 10),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 5,
+          hasMore: true,
+          nextCursor: 'below-1',
+          events: starts(1, 5),
+        })
+        .mockResolvedValueOnce({
+          protocolVersion: 1,
+          watermark: 7,
+          hasMore: true,
+          nextCursor: 'below-3',
+          events: starts(3, 7),
+        });
+      const { result, rerender } = renderHook(
+        ({ id, revision }) =>
+          useActiveChatTranscript('http://reader-away-switch.test', {
+            ...baseSession,
+            id,
+            orchestrationHistoryRevision: revision,
+          }),
+        { initialProps: { id: 'thread-1', revision: 0 } },
+      );
+      await waitFor(() =>
+        expect(sequences(result.current.events)).toEqual([6, 7, 8, 9, 10]),
+      );
+      act(() =>
+        result.current.setReaderPlace({ away: true, turnId: 'turn-6' }),
+      );
+      rerender({ id: 'thread-2', revision: 0 });
+      await waitFor(() =>
+        expect(sequences(result.current.events)).toEqual([1, 2, 3, 4, 5]),
+      );
+      rerender({ id: 'thread-2', revision: 1 });
+      await waitFor(() => expect(fetchWindow).toHaveBeenCalledTimes(3));
+      await waitFor(() =>
+        expect(sequences(result.current.events)).toEqual([3, 4, 5, 6, 7]),
+      );
+    });
+
     // A finished turn is followed by a turnless `session.state-changed`, and a
     // steer re-announces the turn mid-way: neither may hide where it started.
     test('a finished, steered turn still reads whole', async () => {
@@ -4622,6 +5345,7 @@ describe('useActiveChatTranscript', () => {
       fetchWindow
         .mockResolvedValueOnce({
           protocolVersion: 1,
+          currentSessionId: 'predecessor',
           watermark: 5,
           hasMore: true,
           nextCursor: 'older-a',
@@ -4629,6 +5353,7 @@ describe('useActiveChatTranscript', () => {
         })
         .mockResolvedValueOnce({
           protocolVersion: 1,
+          currentSessionId: 'predecessor',
           watermark: 5,
           hasMore: true,
           nextCursor: 'older-b',
@@ -4636,6 +5361,7 @@ describe('useActiveChatTranscript', () => {
         })
         .mockResolvedValueOnce({
           protocolVersion: 1,
+          currentSessionId: 'accepted-child',
           watermark: 7,
           hasMore: true,
           nextCursor: 'newest-only',
@@ -4644,6 +5370,7 @@ describe('useActiveChatTranscript', () => {
         })
         .mockResolvedValueOnce({
           protocolVersion: 1,
+          currentSessionId: 'predecessor',
           watermark: 5,
           hasMore: false,
           events: turnEvents(1, 2),
@@ -4667,6 +5394,7 @@ describe('useActiveChatTranscript', () => {
       expect(sequences(result.current.events)).toEqual([1, 2, 3, 4, 5, 6, 7]);
       expect(fetchWindow).toHaveBeenCalledTimes(4);
       expect(result.current.hasMore).toBe(false);
+      expect(result.current.currentSessionId).toBe('accepted-child');
     });
   });
 
@@ -5732,12 +6460,16 @@ describe('useActiveChatTranscript stored memory kill', () => {
     },
   );
 
-  test('another failure in the newest turn gets no recreated card', async () => {
+  // Another failure in the newest turn gets its ordinary card back (Send
+  // again, Troubleshoot this), never the memory card and its Continue.
+  test('another failure in the newest turn gets its ordinary card, not the memory card', async () => {
     const found = await read(
       killed('turn-1', 'codex-turn-orphaned', 'The Codex turn was orphaned.'),
     );
-    expect(found).toHaveLength(1);
-    expect(found[0]?.content ?? '').not.toContain('[CHAT_ERROR');
+    expect(found.map((message) => message.content)).toEqual([
+      '[SYSTEM_EVENT] [CHAT_ERROR:codex-turn-orphaned] The Codex turn was orphaned.',
+    ]);
+    expect(found[0]?.turnId).toBe('turn-1');
   });
 
   test('a later retriable Codex error prevents the memory Continue card', async () => {

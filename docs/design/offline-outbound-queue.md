@@ -48,7 +48,11 @@ fails. An unkeyed legacy match is not proof for retiring the send, and a weaker
 lookup already in flight cannot erase a witnessed start. Acceptance retires the
 key and removes its overlapping attempts together. Durable flush dispatches
 (`options.dispatch`) retain their separate provider-turn settlement rules. A
-replay belongs to its outbox row, not to the composer: it neither clears nor
+chat's first send keeps what it was shown, the engine its snapshot showed the
+Agent on and the account the person signed in to, in its row, and a replay states
+both again exactly as recorded (never what the chat or catalog shows by then), so
+Station can refuse a replay whose engine or account has moved on; such a row is
+never merged under another. A replay belongs to its outbox row, not to the composer: it neither clears nor
 sends the text, attachments or staged files the composer holds by then, and a
 failed replay puts nothing back in the composer.
 If a send had no live row (attachments or a failed pre-request storage write),
@@ -128,10 +132,21 @@ the snapshot a connection is given settles it too: Station's record
 of the conversation names its open turn, and a record naming another turn, or
 none, for a row accepted before the snapshot arrived removes the row. A row
 whose turn is still the open one, or whose conversation the snapshot carries no
-record for (an older Station), waits as before. A chat reads queued only while
-it lists an outbox row Station has not accepted (waiting to be sent, not sent,
-or unconfirmed); one whose listed rows were all accepted keeps the status its
-turn gives it.
+record for (an older Station), waits as before.
+
+"Queued" has two meanings, and they differ on purpose:
+
+- **The chat's own queued status** (the composer and the chat view read it):
+  the chat lists an outbox row Station has not accepted, whether waiting to be
+  sent, not sent, or unconfirmed. A chat whose listed rows were all accepted
+  keeps the status its turn gives it.
+- **Queued to send in the inbox** (Home and the chat dock read it, #5398):
+  only a message waiting to be sent or not sent. A chat whose only such
+  messages are unconfirmed keeps the status and group its conversation gives
+  it, and its row carries the flag "Last message may not have arrived" with
+  the same Check. The flag is read from this device's outbox, beside the
+  conversation's synced status, and never settles or reopens the
+  conversation.
 Rows written with Station identity are sent to or settled by that Station;
 for another they wait, listed. A verified environment ID takes precedence over
 the address; rows that never learned an ID use the normalized address. Older
@@ -271,6 +286,10 @@ the painted rows (so the failure shows) and forgets the copy. A connection switc
 sign-out clears it, and a read that began before a clear cannot repopulate it.
 Inbox rows warm it after a short hover or keyboard-focus dwell, one read at a
 time.
+A fresh transcript head read can propose a materialized Session for rebinding
+while the chat still holds the Session it had when that read started. The open
+read then verifies the new binding. Settled history pages keep their transcript
+through later Session changes.
 
 Raw `orchestration-sessions` remain excluded from query persistence: they inherit
 `resumeCursor`, model routing, runtime diagnostics and prompt-derived titles.
@@ -302,6 +321,9 @@ first opened online. New build workers
 activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
 An already open page offers **Reload to update** when its controller changes.
+The action appears above the Chat dock. When the dock fills a phone screen,
+the shell reserves a row above the dock header for the action. **Read saved copies** retains a separate position when both
+actions appear.
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
 current runtime bootstrap. Ordinary navigations always request fresh HTML.
 

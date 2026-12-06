@@ -24,8 +24,7 @@ example does not grant one implicitly.
 
 ## Help a person set up an engine
 
-With **Guided engine setup** enabled on a personal Station, Station Control's
-Integrations family includes `list_engine_setup` and `open_engine_setup`.
+On a personal Station, Station Control's Integrations family includes `list_engine_setup` and `open_engine_setup`.
 These are discovery and UI handoff tools. The owner's Agent can inspect the
 bounded setup projection; other principals are refused. Installation and
 credential operations retain their person-only boundaries.
@@ -49,13 +48,15 @@ The server runs on the Station computer, which may differ from the device
 holding the chat. The [ACP guide](acp.md#set-up-an-engine-from-chat) describes
 this handoff and saved-connection recovery. If the preview is disabled, offer
 its returned Settings link; an Agent does not enable it for the person.
-With the separate **Station orchestration instructions** preview on, this
-workflow is included only when the Agent is actually offered these tools.
+Station's orchestration instructions include this workflow only when the
+Agent is actually offered these tools and its `tools.stationInstructions`
+switch is on.
 
 ## Visual replies
 
 Attach `station-control` and select `html_preview` and `html_render` to let an
-Agent preview and publish a self-contained HTML reply in its own conversation.
+Agent inspect a static PNG with `html_preview` and publish a clickable page in
+its own conversation with `html_render`.
 A session whose network Station restricts is not given them: they run in
 Station's Chromium, outside its sandbox.
 This works through the existing Claude, Codex and ACP MCP passthroughs when the
@@ -250,6 +251,17 @@ bound operator caller is not limited to one owner's conversations, as with
 caller that is not bound also stays in its own Session's Project or the global
 space, as dispatch does.
 
+`list_conversations` accepts an Agent slug and an optional `inboxState` of
+`open` or `settled`. The filter uses the same person-scoped settlement record
+as the inbox. It applies to the returned inventory page of Station-owned
+conversations. Check `hasMore` even on an empty filtered page and pass
+`nextCursor` when available. On a personal Station, start with the default
+listing to include recent file-only conversations. If it reports more history
+without a cursor, call again with `source: "runtime"` to page indexed
+conversations. Keep the same Agent, source and inbox filter on each page.
+Runtime pages omit file-only conversations. Device-local snoozes and filters
+do not affect this result. Filtering requires the **Open and Settled inbox** preview.
+
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
 `false` reopens) and writes the Session owner's own inbox record through the
 person's route, so it needs the **Open and Settled inbox** preview (refused with
@@ -327,7 +339,9 @@ another person owns, keeps `station_control_assurance_insufficient` (or
 it reads the same as a Session that does not exist. Reads keep their own
 answers: `read_conversation` answers `conversation_out_of_scope` or
 `conversation_not_found`, and `list_project_activity` and `get_session_digest`
-answer `session_not_found`. `station_control_assurance_insufficient` otherwise remains the code of the
+answer `session_not_found`. On `read_conversation`, `conversation_out_of_scope`
+carries the scope rule's `reason` when it has one, so a refusal for `host` does
+not read as another Project. `station_control_assurance_insufficient` otherwise remains the code of the
 assurance checks themselves, such as a tool that needs a bound caller or an
 approval command.
 
@@ -380,8 +394,15 @@ cannot carry an approval mode. That covers `setApprovalMode` and the
 `approvalMode`, `mode`, `permissionMode` and `autoMode` model options, whatever
 their value. Station refuses such a request with
 `station_control_posture_not_allowed` rather than adjusting it. Without an
-approval mode, the Session uses the conversation's recorded mode, else the
-Agent's saved default, else this Station's default.
+approval mode, the Session uses the conversation's recorded mode. A new
+delegated Session (`delegate_task`) then starts at the approval level of the
+chat that delegated it: Ask, Auto or Full access, above the target Agent's
+saved default. Otherwise it uses the Agent's saved default, else this
+Station's default. The inherited level is a start default, not a grant: the
+delegated Session stays confined to its workspace, so Full access there means
+full access inside the sandbox, and a managed approval ceiling still lowers
+it. A later change in the delegating chat does not reach a delegated Session
+that has started.
 
 Saved-Environment discovery and remote dispatch require a bound operator caller.
 Remote task listings, task reads, event reads, and interrupts carry the same
@@ -414,7 +435,8 @@ A station-control caller may read:
 
 - its own conversation;
 - a conversation the dispatch scope above admits, read with the owner's
-  Project `view` action;
+  Project `view` action. To a caller that is not bound, that excludes a
+  conversation that runs unconfined, even one in the caller's own Project;
 - a conversation a person referenced in a turn of the caller's conversation,
   by the conversation's id or one of its sessions' ids. Station decides this
   from the sender it recorded on that turn: the operator, or a paired device
@@ -431,11 +453,14 @@ For a caller that is not a bound operator, the transcript is read as the
 session's owner, so a reference never reaches another person's
 conversation, and another person's conversation reads as not found. A bound
 operator caller keeps the operator's reach (decision 2 of #2377) and can read
-any recorded conversation. Refusals name a reason:
-`conversation_out_of_scope` when the conversation is the owner's but outside
-the caller's scope, `conversation_deleted` when a referenced conversation no
-longer reads, and `conversation_not_found` otherwise, including an id Station
-has no record of. The
+any recorded conversation. Refusals name their cause.
+`conversation_out_of_scope` is answered when the conversation is the owner's
+but outside the caller's reach. It carries the scope rule's `reason` when the
+rule states one (`host` for a conversation that runs unconfined, `remote`,
+`other-project`, and so on), and its explanation matches that cause instead of
+naming another Project. `conversation_deleted` is answered when a referenced
+conversation no longer reads, and `conversation_not_found` otherwise,
+including an id Station has no record of. The
 [read route](../../src-server/routes/chat/conversation-reference-read.ts)
 defines the rule.
 
@@ -461,6 +486,15 @@ in the conversation (stale, or another conversation's) is refused with
 beside `cursor` is `conversation_read_anchor_with_cursor`. The anchor is decided
 after admission, so it never widens what may be read and tells a caller nothing
 about a conversation it may not read.
+
+#### Reading from the newest message
+
+To see where a conversation stands now, for example when sweeping open
+conversations to decide which are finished, pass `from: 'end'` to
+`read_conversation`. The first page ends at the newest message, `nextCursor`
+is `null`, and `prevCursor` walks older under the same limits. `from: 'end'`
+beside `cursor` or `aroundMessageId` is `conversation_read_from_conflict`,
+because each already says where the page starts.
 
 #### Forking a conversation
 
@@ -509,6 +543,17 @@ Session by its `sessionId`, without creating a task.
   `no_active_turn` when idle. Steering is delivered once, through the engine's
   mid-turn input, and an engine without it answers `session_busy`. The result
   carries the Session's `sessionId`, the `turnId`, and an `eventCursor`.
+  Set `notifyOnSettle` for a wake when the addressed turn ends, and
+  `notifyOnAttention` for requests that need the person and for a turn that
+  ends in an error or engine exit. Station derives the wake destination from
+  the calling Session. Use the subscription for coordination across turns
+  and keep `schedule_wake_up` as a long fallback heartbeat.
+- `watch_pull_request_status` watches a pull request already linked to a
+  readable Session in the caller's Project. With Pull request agent feedback
+  enabled, it delivers merge, closure, queue-removal, and required-check
+  changes without taking ownership of the pull request's feedback.
+- `cancel_coordination_subscription` closes a subscription owned by the
+  calling conversation. A delivery already in flight can still arrive.
 - `interrupt_session` stops the running turn of the Session (optionally a named
   `turnId`) and answers `no-active-turn` when nothing runs.
 - `wait_session` observes for at most 50 seconds until `turn-settled` (a turn
@@ -534,6 +579,10 @@ Session by its `sessionId`, without creating a task.
   still satisfy its cursor while newer work is active. See the
   [boundary contract](../architecture/module-map.md#sessionturnboundaryauthority)
   for these conservative source limits.
+- Delegated task liveness is reported to the delegating conversation through
+  task result delivery. An engine exit wakes that conversation even without an
+  invocation terminal. A watchdog notice leaves the child running. Treat
+  `stalled` as active work that has stopped producing observable progress.
 - Send and interrupt carry a `requestKey`. Repeating a call that delivered or
   interrupted, with the same key and arguments, returns the first answer
   (`replayed: true`) without acting again; the same key with different arguments
@@ -604,8 +653,9 @@ same owner, in the caller's Project (or both global), never a conversation that
 runs unconfined and never on another Station, unless the caller is a bound
 operator, with the owner's Project `execute` action. `wait_session` is an
 owner-scoped read of any Session the owner can read. The tool inputs are strict
-and carry no approval mode, model, or Environment: the receiving Session runs
-under its own Agent's saved settings, so a call cannot widen what the Session may
+and carry no approval mode, model, or Environment: the receiving Session keeps
+its own settings (for approval, its conversation's recorded mode, else the mode
+it started at), so a call cannot widen what the Session may
 do. A request without a verified station-control caller is refused. The
 [route](../../src-server/routes/orchestration/session-agent-control.ts) and the
 [delivery sequence in Monument](../../packages/monument/src/session-message-delivery.ts)
@@ -642,8 +692,9 @@ messages have no search index, so discovery scans their existing owner-scoped
 readers. Each call scans metadata for at most 2,000 conversations after Project,
 Agent and read admission filters, and reads at most 32 file-backed conversations
 (including title hits, which still need a readable transcript). Each transcript
-read follows at most 64 Session segments. Indexed native hits remain eligible
-after the metadata scan budget is exhausted. A scan or file-read budget reached,
+read follows at most 64 Session segments. Indexed native hits with no file record remain eligible after the metadata
+scan budget is exhausted. A file record still uses the metadata and transcript
+read budgets even when it also has an indexed hit. A scan or file-read budget reached,
 or a file lineage too long to read, yields `state: partial` with an
 `incompleteSources` entry; the unreadable conversation is skipped. Other reader
 errors report search unavailable. These budgets bound matching and transcript
@@ -805,9 +856,12 @@ that could adopt it. See the
    those strings are not scrubbed of paths or other sensitive content the
    worker wrote.
    An agent that delegates through its own Session-bound Station Control
-   connection (Claude Code, Codex, or an ACP engine) does not need to poll for
-   a child it started on this Station. After Station verifies the child's eligible
-   settlement, it attempts delivery of the result to the delegating conversation.
+   connection (Claude Code, Codex, or an ACP engine) receives results from its
+   local children and children sent to a saved SSH or paired Station. After
+   Station verifies an eligible settlement, it attempts delivery to the
+   delegating conversation. For a saved Station, the parent's Station reads
+   the task through the saved Environment at bounded intervals and stops
+   once it has the result or the parent Session ends.
    Unproved terminal association is held; a raw native completion alone is not
    proof of requested-work settlement. The result keeps one delivery identity
    across retries. An idle conversation gets a new turn. A running one is steered if its engine accepts mid-turn input;
@@ -818,15 +872,24 @@ that could adopt it. See the
    delivered text is marked as a Station-delivered task result, not the
    person's message. It quotes the child's recorded output, clipped at 8,000
    characters. Reading a finished child with `get_task` first means the same
-   result is not delivered again. An `interrupt_task` from the delegating
-   conversation that stops a turn, or holds a stop for one being started,
+   result is not delivered again. For a local child, an `interrupt_task` from
+   the delegating conversation that stops a turn, or holds a stop for one being started,
    cancels a result that has not been delivered yet; one that stops nothing,
    such as a `turnId` that is not the running turn, cancels nothing.
    Station gives up after five failed or unconfirmed attempts, for example
    when the delegating conversation has no Agent binding to continue.
-   Children on an SSH or paired Station, children of Station's own agent, and
-   children on a hosted Station are not delivered this way: use `get_task`
-   for those.
+   An engine that exits mid-turn reports `exited` once, even if it never wrote
+   a turn terminal. When the turn watchdog detects silence, the task reports
+   `stalled` in `get_task` and `list_delegated_tasks`. Chat and Home show
+   **No progress** while the observation is active. Station sends one notice
+   per observed episode and clears the status when progress resumes. Open
+   tool calls and approvals suspend stall detection. The child keeps running.
+   A child still queued or connecting past the
+   [start deadline](../reference/config.md#delegated-child-start-deadline)
+   reports `not_started` to its parent with the reason when Station knows it.
+   Automatic settlement from a saved Station requires a receiver that
+   provides settlement evidence. Use `get_task` for older receivers, for
+   children of Station's own agent, and on hosted Stations.
    A Session started from a server-derived caller context records its exact
    initiating Session. Stop, cancel and discard cascade through verified owned
    Sessions, deepest first, using each child's own stop path. A declared
@@ -914,8 +977,9 @@ canceling in a loop. Settled check-backs older than an hour are pruned.
 
 A caller that is not bound, in a Session that runs unconfined (`host`), is
 not refused: the check-back is recorded `needs_approval` and the result says
-so. The person sees a card above the composer ("Check back at 4:12 PM?", with
-the agent's whole note) and approves or declines it with one click; the
+so. The person sees a card above the composer ("Approve check-back by 4:12 PM",
+with the agent's whole note) and approves or declines it with one click. If they
+try to approve it after the deadline, Station tells them the time has passed. The
 chat's Automations section lists it as "Needs your approval". Only a person may
 answer it, under the same gate as a job proposal: a request that may be an
 agent's is refused, and one from a person who may not send to the
@@ -1040,7 +1104,9 @@ waiting and make 10 an hour.
 ### Scheduled jobs
 
 An agent acting for the operator on a bound credential can create a job
-directly with `add_job`. Its `target` may name only the agent's own
+directly with `add_job`, naming it with a slug `name`, a readable
+`displayName`, or both (with only `displayName`, Station picks an unused slug
+and returns it as `name`). Its `target` may name only the agent's own
 conversation (`{"kind": "conversation", "conversationId": "<own>"}`), so each
 run is a turn in this chat; any other conversation is refused
 `other-conversation`, and a targeted job takes no `retryCount`. `update_job`,
@@ -1139,15 +1205,25 @@ controls.
 
 ## Orchestration instructions
 
-With the `station-orchestration-instructions` Feature Preview on (off by
-default; Settings, Advanced, Feature previews), a new Session whose Agent is
-offered `station-control` also receives Station-owned guidance on when to use
-those tools: delegating with `delegate_task`, waiting with `wait_session`, and
-the browser and device tools. The text is composed from the tools the Session
-is actually offered after the Agent's tool selection, disabled tools, and the
-engine's caller assurance, so it never names a tool the Session cannot call.
-This is guidance, not authority: access, approval and the delegation rules below
-are enforced regardless.
+New Sessions with Station Control can receive built-in guidance on delegating,
+waiting on Sessions, and using Browser and Device tools. Station composes it
+from the tools offered to that Session. Your explicit instructions take
+precedence over Station's guidance. Engine policy, tool access, and approvals
+still apply.
+
+To turn off the guidance, open the Agent editor's **Tools** tab, open **Tool
+settings**, and switch off **Station instructions**. Station reads this setting
+when it starts an engine, including during recovery. It defaults to on. In
+`agent.json` or a CLI Agent update, set
+`tools.stationInstructions` to `false`. In Station Control, pass
+`stationInstructions: false` to `create_agent` or `update_agent`.
+
+Open the first reply's turn details, then **Added context**, to see **Station
+instructions**. The record shows which sections Station prepared, the size in
+UTF-8 bytes, a digest, the version, the delivery channel, and whether delivery
+was confirmed. Expand **View instruction text** for the complete guidance.
+An Agent with the switch off shows **Off for this Agent**. Guidance adds a
+few thousand characters to the first message or to Claude's system prompt.
 
 Delivery depends on the engine:
 
@@ -1156,16 +1232,18 @@ Delivery depends on the engine:
   `system-prompt-append`. An Agent with no authored prompt is not given an
   append, because that would switch Claude to its preset prompt; it uses the
   first-turn channel instead.
-- Muse and any other engine without a Station Control caller assurance get
-  no instructions. Muse is never given `station-control`, so there is no tool to
-  describe, and Station composes nothing for it.
+- Muse receives no Station Control tools or guidance. The GitHub Copilot SDK
+  engine currently receives no Station guidance because it does not support
+  Station Control delivery. OpenCode exposes a delivery limitation in the
+  thread when Station Control is configured because the guidance resolver
+  has no OpenCode assurance mapping.
 - Codex and ACP: prepended to the Session's first message (receipt channel
   `first-turn`), after the Agent prompt. Codex has no `additionalContext` channel
   here; the existing first-message path is used.
-- A resumed engine thread is not re-sent the first-turn text, a Session's second
-  turn never repeats it, and it is withheld when `station-control` did not reach
-  the engine. When the engine is recovered just before the first turn, that
-  check reads the delivery report written by the recovery.
+- Station sends the guidance once per native transcript. If ACP recovery
+  replaces the transcript with a fresh native session, Station prepares the
+  guidance using the current Agent setting and sends it on the next turn.
+  Delivery depends on the replacement engine receiving `station-control`.
 - Codex gets device guidance only while the `codex-bound-browser-device-tools`
   preview is on and the bound channel offers `device_open`. With that preview
   on, a Codex Session whose Station Control is not coordinator-derived is told
@@ -1180,26 +1258,26 @@ Delivery depends on the engine:
   Codex's bound catalog are served without family loading (see
   [Admit Codex to tool families](agent-efficiency.md#admit-codex-to-tool-families)).
 
-Known limitations while this is a preview: the delivery check reads the event
-log, so a delivery report that has not yet been stored, or a recovery done by
+The delivery check reads the event log, so a delivery report that has not yet been stored, or a recovery done by
 another caller, can leave the first turn deciding from the earlier report.
 Switching the bound-tools preview off between Session setup and engine start
 can likewise leave device guidance for tools the engine never received. In each
 case the effect is guidance that names a tool which then refuses, or guidance
 that is missing; access is never widened.
 
-The receipt is recorded under `stationInstructions` in the Session's capability
-delivery metadata (`sections`, `digest`, `channel`; `delivered` only for the
-Claude append, see [contracts](../reference/contracts.md#station-orchestration-instructions-receipt)). Toggling the preview applies
-to Sessions started afterwards.
+The [receipt contract](../reference/contracts.md#station-orchestration-instructions-receipt)
+describes the recorded evidence. Old saved choices for the retired preview
+are ignored. Existing first-turn records retain the text they captured.
 
 ## Example agent
 
 Use this as an attended Station-engine Agent after configuring a usable Model
-connection and default model in [Connections](connections.md). No engine binding
-is declared, so it uses Station's engine. Only the four listed reads are
-auto-approved; mutations and delegation remain subject to the normal approval
-and authority checks. Start with an existing writable skill and a ready worker.
+connection and default model in [Customize › Providers](connections.md). No engine binding
+is declared, so it uses Station's engine. The example declares delegation in
+`tools.available`. Whether a Session can delegate depends on the caller's
+authority, recorded depth, and inherited tool policy. Only the four listed
+reads are auto-approved. Mutations and delegation still require approval.
+Start with an existing writable skill and a ready worker.
 
 Use the example `agent.json` as a starting point:
 
@@ -1237,11 +1315,13 @@ Use the example `agent.json` as a starting point:
 }
 ```
 
-Do not add a `delegation` block to this file.
-[`schemas/agent.schema.json`](../../schemas/agent.schema.json) has no
-`delegation` field and refuses unknown fields, so a spec that carries one fails
-to load: the Agent is unusable, not only unable to delegate. The runtime derives
-the default child policy described below; this is not an editable Agent setting.
+This example needs no `delegation` block: the runtime derives the default
+child policy described below. An Agent can tighten it with `delegation`
+(`denyApprovals`, `maxDepth` 1, `blockedTools`; see the
+[config reference](../reference/config.md#delegation)). Any other key there is
+refused by [`schemas/agent.schema.json`](../../schemas/agent.schema.json), so a
+spec that carries one fails to load: the Agent is unusable, not only unable to
+delegate.
 
 ## Delegation rules
 
@@ -1276,21 +1356,20 @@ its Agent, its conversation, and the context that session was started with
 writes into `delegate_task` or `send_message` anyway is ignored. A session already at the depth limit is refused
 before any child starts, on every engine.
 
-A delegated child that calls `delegate_task` or `send_message` is refused
-earlier and at any depth, not only at the last one: the routes behind them
-answer `403` with `delegated_tool_blocked` before the depth limit is read.
-The decision uses the calling session's own recorded context and the built-in
-denials below, so an Agent's `allowedTools` cannot re-allow them, and it applies
-on every engine whose call carries a verified station-control caller (see
-[tool-policy delivery](../conformance/tool-policy-delivery.md)). The
-[orchestration instructions](#orchestration-instructions) never tell a
-delegated child to use either tool.
+A child can use `delegate_task` to start a tracked child in the same
+Project on this Station when its recorded depth and inherited tool policy
+allow it. Station derives the parent and root from the calling Session.
+`send_message` remains blocked for delegated children. See [tool-policy
+delivery](../conformance/tool-policy-delivery.md).
 
-The default policy is `maxDepth` 2, `denyApprovals`, and the built-in
+The default policy is `maxDepth` 2 and the built-in
 denials in `BUILTIN_DELEGATION_DENIALS`
 ([`agent.ts`](../../packages/contracts/src/agent.ts)): `send_message`,
-`delegate_task`, `run_job`, and every `add_*`, `create_*`, `update_*`,
+`run_job`, and every `add_*`, `create_*`, `update_*`,
 `delete_*`, `remove_*`, `connect_*` and `disconnect_*` station-control tool.
+The delegating Agent's own `delegation` setting can tighten it: `maxDepth` 1,
+extra `blockedTools`, or `denyApprovals`
+([config reference](../reference/config.md#delegation)).
 
 **Behaviour change.** Before this, `POST /api/orchestration/delegations`
 dropped any context, so every `delegate_task` child started as an unrestricted
@@ -1298,13 +1377,19 @@ root, including children of Station's own engine and of the default Agents
 (`station`, `claude`, `codex`). A `send_message` child on another engine
 carried whatever context the model wrote, or none. Every such child now gets
 lineage and the default policy. Where Station's pre-tool policy is delivered
-(and, for delegating or messaging further, at the server routes as described
+(and, for dispatching or messaging further, at the server routes as described
 above), the built-in denials prevent a delegated child from:
 
 - calling the matching create, update, delete, add, or remove station-control tools;
-- starting a scheduled job with `run_job`, or delegating or messaging further;
-- asking a person for tool approval when `denyApprovals` applies. A call already
-  allowed by the applicable policy can still run; otherwise it is refused.
+- starting a scheduled job with `run_job` or messaging further;
+- asking a person for tool approval when the delegating Agent sets
+  `delegation.denyApprovals` (the Agent editor's **Delegated tasks can ask for
+  approval** toggle, turned off; see [Agent configuration](agent-configuration.md#delegated-tasks)).
+  A call already allowed by the applicable policy can still run; otherwise it
+  is refused. Without it (the default since 2026-11-28), a delegated child's
+  approval request reaches a person the way its parent's does: it is a pending
+  request in the Inbox and in the child's Session, on Station's own engine
+  too.
 
 Give such work to a top-level conversation instead of a delegated child.
 
@@ -1373,8 +1458,9 @@ Approval-bound tools still respect the human-in-the-loop path.
 - canonical Session requests appear in the Inbox and their owning Session;
   the legacy per-Agent chat route has its own SSE approval flow
 - an optional guardian review layer can allow, deny, or defer risky tool calls before they reach the human path
-- the default child policy includes `denyApprovals`; its delivery follows the
-  selected engine's policy contract, not an editable `delegation` JSON block
+- a delegated child's requests go to the same Inbox unless the delegating
+  Agent sets `delegation.denyApprovals`; the denial's delivery follows the
+  selected engine's policy contract
 
 See the [Agent approval guide](agent-configuration.md#tool-approval-flow) for ordering and
 the distinction between attended and unattended runs.

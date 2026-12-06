@@ -2,7 +2,10 @@ import type {
   ConnectionFailureReason,
   SavedConnection,
 } from '@kontourai/station-connect';
-import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  parseStationCompatibility,
+} from '@kontourai/station-contracts/environment-security';
 import { relativeTime } from '../utils/relativeTime';
 import { isStationUiProxyUnavailableResponse } from './station-ui-proxy';
 
@@ -111,6 +114,8 @@ export interface StationProbe {
   checkedAt: number;
   /** Why an unreachable probe failed: its deadline, or a network error. */
   failure?: 'timeout' | 'network';
+  environmentId?: string;
+  serverVersion?: string;
 }
 
 const probeCache = new Map<
@@ -130,7 +135,10 @@ function unreachable(error: unknown): StationProbe {
   };
 }
 
-function isStationHandshake(body: unknown): boolean {
+function isStationHandshake(body: unknown): body is {
+  environmentId: string;
+  compatibility?: unknown;
+} {
   if (typeof body !== 'object' || body === null) return false;
   const handshake = body as {
     schemaVersion?: unknown;
@@ -174,9 +182,14 @@ async function readStationProbe(url: string): Promise<StationProbe> {
   try {
     if (response.ok) {
       const body: unknown = await response.json().catch(() => null);
+      if (!isStationHandshake(body))
+        return { reachability: 'unconfirmed', checkedAt: Date.now() };
       return {
-        reachability: isStationHandshake(body) ? 'online' : 'unconfirmed',
+        reachability: 'online',
         checkedAt: Date.now(),
+        environmentId: body.environmentId,
+        serverVersion: parseStationCompatibility(body.compatibility)
+          ?.serverVersion,
       };
     }
     return {
@@ -231,6 +244,10 @@ const FAILURE_PHRASE: Record<ConnectionFailureReason, string> = {
   'identity-mismatch': 'a different Station answered',
   'access-method-mismatch': 'reached a different way',
   'authentication-failed': 'this device was refused',
+  'authentication-rate-limited': 'sign-in checks temporarily limited',
+  'access-scope-refused': 'current access does not cover this check',
+  'access-check-unavailable': 'access check could not start',
+  'relay-authority-unavailable': 'Station access could not be verified',
   'unsupported-capability-version': 'Station needs an update',
   'client-protocol-unsupported': 'this app needs an update',
   timeout: 'no answer in time',
@@ -285,6 +302,39 @@ export interface StationRowInput {
   probe?: StationProbe;
 }
 
+/** What a "Switch to" row ends with, and whether it is still waiting. */
+export interface SwitchRowWord {
+  word: string;
+  /** Still being checked: drawn muted, since it is not an answer yet. */
+  pending: boolean;
+}
+
+/**
+ * The one word a "Switch to" row ends with. A Station is `Online`, `Needs
+ * access` or `Unreachable`; every state that means "choosing it would fail"
+ * (recovering behind its proxy, not running, a saved failure) reads
+ * `Unreachable`, and a row still being checked keeps `Checking…`. The longer
+ * reasons live on the Station page.
+ */
+export function switchRowWord(status: StationRowStatus): SwitchRowWord {
+  const pending = status.label === CHECKING_LABEL;
+  switch (status.label) {
+    case 'Recovering':
+    case "Can't connect":
+    case 'Failed to start':
+    case 'Not running':
+      return { word: 'Unreachable', pending };
+    // Something answered, but not as a Station this page may read: this app
+    // is not admitted there, which is a matter of access.
+    case 'Not confirmed':
+      return { word: 'Needs access', pending };
+    default:
+      return { word: status.label, pending };
+  }
+}
+
+const CHECKING_LABEL = 'Checking…';
+
 function join(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' · ');
 }
@@ -314,6 +364,7 @@ export function describeStationRow({
       detail: join(
         !active.healthy && active.reason && failurePhrase(active.reason),
         active.checkedAt !== null && `checked ${ago(active.checkedAt, now)}`,
+        !active.healthy && lastConnected,
       ),
     };
   }
@@ -365,7 +416,7 @@ export function describeStationRow({
       ),
     };
   }
-  if (probeable) return { label: 'Checking…', detail: lastConnected };
+  if (probeable) return { label: CHECKING_LABEL, detail: lastConnected };
   // Not probeable from here (a broker route, or plain HTTP from an HTTPS
   // page): the last thing this device saw is all there is, so say how old it is.
   if (connection.lastError) {

@@ -53,13 +53,13 @@ import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
   attentionKindLabel,
+  explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
   isPeerHostedAttentionItem,
   peerAttentionElsewhereText,
   peerRequestDecision,
   sessionFailedIdentity,
-  sessionFailureCause,
 } from '../../utils/attention';
 import {
   isPlainLeftClick,
@@ -71,6 +71,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
+import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { LazyBoundary } from '../LazyBoundary';
 import { DecisionError } from '../notifications/DecisionError';
 import {
@@ -85,8 +86,10 @@ import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { SkeletonList } from '../state';
 import { ExactRequestInline } from './ExactRequestInline';
+import { GuardianApprovalReason } from './GuardianApprovalReason';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { useProposedChangeDecision } from '../review/proposedChangeDecision';
 import {
   ACKNOWLEDGE_ATTENTION_ACTION,
@@ -111,6 +114,7 @@ export function AttentionCard({
   focused = false,
   context = [],
   menuItems,
+  onMarkDone,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -123,6 +127,12 @@ export function AttentionCard({
    * visible dismiss exactly as it was.
    */
   menuItems?: readonly RowMenuItem[];
+  /**
+   * The inbox page's Mark done, which holds the write behind an Undo and
+   * also marks done the notifications this row stands for. Absent, the menu
+   * writes at once.
+   */
+  onMarkDone?: (item: AttentionItem) => void;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const menuMode = menuItems !== undefined;
@@ -140,7 +150,9 @@ export function AttentionCard({
             label: DISMISS_NOTIFICATION_ACTION.label,
             disabled: dismissNotification.isPending,
             onSelect: () =>
-              dismissNotification.mutate(item.source.notificationId),
+              onMarkDone
+                ? onMarkDone(item)
+                : dismissNotification.mutate(item.source.notificationId),
           },
         ]
       : isAcknowledgeableAttentionItem(item)
@@ -149,7 +161,8 @@ export function AttentionCard({
               id: 'dismiss',
               label: ACKNOWLEDGE_ATTENTION_ACTION.label,
               disabled: acknowledge.isPending,
-              onSelect: () => acknowledge.mutate(item.id),
+              onSelect: () =>
+                onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
             },
           ]
         : [];
@@ -175,7 +188,7 @@ export function AttentionCard({
                 {formatNotificationTime(item.updatedAt)}
               </time>
               {menuMode ? (
-                <RowMenu items={[...(menuItems ?? []), ...dismissItems]} />
+                <RowMenu items={[...dismissItems, ...(menuItems ?? [])]} />
               ) : null}
             </span>
           </div>
@@ -189,6 +202,9 @@ export function AttentionCard({
             item.body && (
               <div className="attention-item__detail">{item.body}</div>
             )
+          )}
+          {item.kind === 'approval' && !item.requestReference && (
+            <GuardianApprovalReason reason={item.guardianReason} />
           )}
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
@@ -236,14 +252,21 @@ function SessionFailedDetail({
   showIdentity: boolean;
 }) {
   const identity = showIdentity ? sessionFailedIdentity(item) : null;
+  const { cause, details } = explainSessionFailure(item);
   return (
     <>
       <div
         className="attention-item__detail attention-item__detail--cause"
         data-testid="attention-cause"
       >
-        {sessionFailureCause(item)}
+        {cause}
       </div>
+      {details && (
+        <details className="attention-item__raw" data-testid="attention-raw">
+          <summary>Details</summary>
+          <p>{details}</p>
+        </details>
+      )}
       {identity && (
         <div
           className="attention-item__identity"
@@ -528,8 +551,11 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
   // limited. An older Station sends no requested scope: no list, and
   // Approve keeps whatever the request carries.
   const requestedScope = item.requestedScope ?? '';
+  // A delegation's scope is only described: it is approved exactly as asked,
+  // so it is never sent back and never offered as boxes to untick.
+  const shownScope = requestedScope || (item.delegationScope ?? '');
   const [kept, setKept] = useState<ReadonlySet<PairingScope>>(() =>
-    defaultKeptScope(requestedScope),
+    defaultKeptScope(shownScope),
   );
   // The card only says a device is asking; the details and the decision
   // open in a dialog.
@@ -543,19 +569,8 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
         transaction?: { reviewUrl?: string };
       })
     | null;
-  const safeConsentUrl = (value: string | undefined) => {
-    try {
-      const url = new URL(value ?? '');
-      const app = new URL(apiBase);
-      return url.protocol === 'https:' &&
-        url.hostname === app.hostname &&
-        url.origin !== app.origin
-        ? url.href
-        : undefined;
-    } catch {
-      return undefined;
-    }
-  };
+  const safeConsentUrl = (value: string | undefined) =>
+    consentReviewUrl(apiBase, value);
   const signInUrl = safeConsentUrl(error?.signInUrl);
   const reviewUrl =
     error?.status === 202
@@ -563,38 +578,42 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
       : undefined;
   const decision = (
     <div className="notice-actions">
-      <NoticeAction
-        type="button"
-        className="notice-action--primary"
-        disabled={busy}
-        onClick={() => {
-          const scope = requestedScope
-            ? keptScopeForApproval(requestedScope, kept)
-            : undefined;
-          confirmMutation.mutate(
-            scope === undefined
-              ? item.source.requestId
-              : { requestId: item.source.requestId, scope },
-            // Decided: close rather than offer the same decision again
-            // until the item refreshes away.
-            { onSuccess: () => setReviewing(false) },
-          );
-        }}
-      >
-        Approve
-      </NoticeAction>
-      <NoticeAction
-        type="button"
-        className="notice-action--danger"
-        disabled={busy}
-        onClick={() =>
-          denyMutation.mutate(item.source.requestId, {
-            onSuccess: () => setReviewing(false),
-          })
-        }
-      >
-        Deny
-      </NoticeAction>
+      {item.viewerCanApprove !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--primary"
+          disabled={busy}
+          onClick={() => {
+            const scope = requestedScope
+              ? keptScopeForApproval(requestedScope, kept)
+              : undefined;
+            confirmMutation.mutate(
+              scope === undefined
+                ? item.source.requestId
+                : { requestId: item.source.requestId, scope },
+              // Decided: close rather than offer the same decision again
+              // until the item refreshes away.
+              { onSuccess: () => setReviewing(false) },
+            );
+          }}
+        >
+          Approve
+        </NoticeAction>
+      )}
+      {item.viewerCanDeny !== false && (
+        <NoticeAction
+          type="button"
+          className="notice-action--danger"
+          disabled={busy}
+          onClick={() =>
+            denyMutation.mutate(item.source.requestId, {
+              onSuccess: () => setReviewing(false),
+            })
+          }
+        >
+          Deny
+        </NoticeAction>
+      )}
     </div>
   );
   return (
@@ -630,13 +649,15 @@ function DevicePairingActions({ item }: { item: DevicePairingAttentionItem }) {
           onClose={() => setReviewing(false)}
           footer={decision}
         >
-          {requestedScope ? (
+          {shownScope ? (
             <RequestedScopeChecklist
               deviceName={item.deviceName}
-              requestedScope={requestedScope}
+              requestedScope={shownScope}
               kept={kept}
               onChange={setKept}
               disabled={busy}
+              // A delegation is approved exactly as asked.
+              allowLimit={item.requestKind !== 'delegation'}
             />
           ) : (
             <p className="attention-item__detail">{item.body}</p>
@@ -1148,8 +1169,8 @@ function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
 
 /**
  * archive#1914: `session-failed` is DERIVED on every read (see the item's
- * own doc comment), so "Dismiss" here does not delete a stored notification
- * the way every other Dismiss button does — it records an acknowledgement of
+ * own doc comment), so "Mark done" here (the shared action model's label) does
+ * not delete anything — it records an acknowledgement of
  * THIS version of the failure (`AttentionProjectionService.acknowledge`) and
  * the item drops out of the actionable count while staying visible as
  * history. A session that fails again later (a newer `updatedAt`) surfaces
@@ -1158,6 +1179,7 @@ function OpenSessionAction({ item }: { item: ReviewPendingAttentionItem }) {
 function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
   const { apiBase } = useApiBase();
   const mutation = useAcknowledgeAttentionItemMutation(apiBase);
+  const { action } = explainSessionFailure(item);
   return (
     <>
       {/*
@@ -1173,14 +1195,30 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
         href={item.openHref}
         onOpen={() => mutation.mutateAsync(item.id)}
       />
+      {action && (
+        <a
+          className="attention-open-link"
+          href={action.href}
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            void openThenAcknowledge({
+              acknowledge: () => mutation.mutateAsync(item.id),
+              navigate: () => navigateToAttentionTarget(action.href),
+            });
+          }}
+        >
+          {action.label}
+        </a>
+      )}
     </>
   );
 }
 
 /**
  * A dismissal hides an attention fact; it does not resolve its source, and it
- * destroys nothing — so it keeps the word "Dismiss" (archive#3779), read from
- * the shared action model rather than written here.
+ * destroys nothing. Its label, "Mark done", is read from the shared action
+ * model (archive#3779) rather than written here.
  */
 function DismissAttentionItem({ item }: { item: AttentionItem }) {
   const { apiBase } = useApiBase();
@@ -1253,6 +1291,21 @@ function GateReEvaluateAction({
       </div>
       <OpenFlowConsoleLink href={item.openHref} />
       <MutationError error={mutation.error} />
+      {mutation.data?.reopened && (
+        <div className="attention-item__detail" role="status">
+          <p>
+            The completed run reopened after {mutation.data.reopened.gateId}{' '}
+            returned {mutation.data.reopened.verdict}.
+          </p>
+          {mutation.data.reopened.missing.length > 0 && (
+            <p>
+              Evidence still needed for{' '}
+              {mutation.data.reopened.missing.join(', ')}.
+            </p>
+          )}
+          <FlowGateDiagnostics details={mutation.data.reopened.diagnostics} />
+        </div>
+      )}
     </>
   );
 }
@@ -1429,7 +1482,7 @@ function OpenFlowConsoleLink({ href }: { href: string }) {
 function OpenModelConnectionsLink({ href }: { href: string }) {
   return (
     <a className="attention-open-link" href={href}>
-      Open model connections
+      Open providers
     </a>
   );
 }

@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   waitForMockOrchestrationSse,
@@ -181,7 +180,6 @@ async function openRuntimeSession(
     localStorage.removeItem('recentAgents');
   });
   await page.goto('/?dock=open');
-  await dismissSetupLauncher(page);
   const add = page
     .locator('#chat-dock')
     .getByRole('button', { name: 'New chat', exact: true })
@@ -209,7 +207,7 @@ async function openRuntimeSession(
   await page.getByRole('button', { name: 'Earlier' }).click();
   await expect(
     page
-      .getByRole('complementary', { name: 'Inbox chats' })
+      .getByRole('complementary', { name: 'Chats' })
       .getByRole('button', { name: /, No project$/ })
       .and(page.locator('[aria-current="true"]')),
   ).toBeVisible();

@@ -1,0 +1,15 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Removed the quick-setup choice list, the status dot and the model connection presentation wrapper, which only the deleted stack overview used. The readiness resolver, labels, presets and prerequisite remedies the citing pages describe are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Removed the quick-setup choice list, the status dot and the model connection presentation wrapper, which only the deleted stack overview used. The readiness resolver, labels, presets and prerequisite remedies the citing pages describe are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Removed the quick-setup choice list, the status dot and the model connection presentation wrapper, which only the deleted stack overview used. The readiness resolver, labels, presets and prerequisite remedies the citing pages describe are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Removed the quick-setup choice list, the status dot and the model connection presentation wrapper, which only the deleted stack overview used. The readiness resolver, labels, presets and prerequisite remedies the citing pages describe are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Removed the quick-setup choice list, the status dot and the model connection presentation wrapper, which only the deleted stack overview used. The readiness resolver, labels, presets and prerequisite remedies the citing pages describe are unchanged.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]}
+  ]
+}

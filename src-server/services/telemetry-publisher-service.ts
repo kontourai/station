@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   ProductTelemetryBuild,
   StationDailyPing,
+  TelemetryConfirmationReceipt,
   TelemetryFeedback,
   TelemetryOutboxEntry,
   UsageTelemetryEvent,
@@ -15,6 +16,7 @@ import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
 import {
   LITE_TELEMETRY_INVENTORY_REVISION,
   liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
   mapRuntimeChannelToTelemetryChannel,
   mapRuntimeVersionToTelemetryVersion,
   parseStationDailyPing,
@@ -33,6 +35,10 @@ import {
 import { abortableTelemetryOperation } from './telemetry-response.js';
 
 type Publisher = 'kontour' | 'operator';
+interface ConfirmationWrite {
+  via: 'onboarding' | 'settings' | 'cli';
+  publishers: readonly string[];
+}
 interface PublisherOptions {
   homeDir: string;
   build: ProductTelemetryBuild;
@@ -86,7 +92,7 @@ export class TelemetryPublisherService {
   };
   private readonly requests = new Map<AbortController, Publisher>();
   private stopped = false;
-  private readonly shownNotices = new Set<Publisher>();
+  private readonly announced = new Set<Publisher>();
   constructor(private readonly options: PublisherOptions) {
     this.local = new TelemetryLocalState(options.homeDir);
   }
@@ -105,13 +111,81 @@ export class TelemetryPublisherService {
     this.reconfigure();
     for (const request of this.requests.keys()) request.abort();
   }
+  private confirmed(
+    publisher: Publisher,
+    receipt: TelemetryConfirmationReceipt | undefined,
+  ): boolean {
+    const choice = this.options.configuration().publishers[publisher];
+    return (
+      receipt?.publisher === publisher &&
+      Number.isFinite(Date.parse(receipt.confirmedAt)) &&
+      receipt.inventoryRevision === LITE_TELEMETRY_INVENTORY_REVISION &&
+      receipt.tier === choice.confirmationTier &&
+      choice.tier !== 'off'
+    );
+  }
   canSendDaily(): boolean {
+    const receipts = this.local.confirmations();
     return PUBLISHERS.some(
       (publisher) =>
-        this.shownNotices.has(publisher) &&
         !!this.endpoint(publisher) &&
-        this.options.configuration().publishers[publisher].tier !== 'off',
+        this.confirmed(publisher, receipts[publisher]),
     );
+  }
+  async refreshConfirmations(
+    confirmation?: Parameters<
+      TelemetryPublisherService['applyConfirmations']
+    >[1],
+  ): Promise<void> {
+    await this.local.daily((prior) => {
+      const state = prior ?? this.seed(new Date());
+      this.applyConfirmations(state, confirmation);
+      return state;
+    });
+  }
+  private applyConfirmations(
+    state: TelemetryDailyState,
+    confirmation?: ConfirmationWrite,
+  ): void {
+    const choices = this.options.configuration().publishers;
+    state.confirmations ??= {};
+    for (const publisher of PUBLISHERS) {
+      const choice = choices[publisher];
+      const managedDefault =
+        choice.reason === 'managed' && !choice.confirmationTier;
+      const tier = managedDefault ? 'off' : choice.confirmationTier;
+      if (!tier) {
+        delete state.confirmations[publisher];
+        continue;
+      }
+      const via = confirmation?.publishers.includes(publisher)
+        ? confirmation.via
+        : undefined;
+      const origin = managedDefault
+        ? 'managed'
+        : choice.source === 'env'
+          ? 'env'
+          : (via ?? 'settings');
+      const receipt = state.confirmations[publisher];
+      if (
+        receipt?.publisher === publisher &&
+        receipt.tier === tier &&
+        Number.isFinite(Date.parse(receipt.confirmedAt)) &&
+        receipt.inventoryRevision === LITE_TELEMETRY_INVENTORY_REVISION &&
+        (origin === 'env' || origin === 'managed'
+          ? receipt.via === origin
+          : receipt.via !== 'env' && receipt.via !== 'managed') &&
+        (!via || receipt.via === origin)
+      )
+        continue;
+      state.confirmations[publisher] = {
+        publisher,
+        tier,
+        inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
+        confirmedAt: new Date().toISOString(),
+        via: origin,
+      };
+    }
   }
   private seed(now: Date, prior?: TelemetryDailyState): TelemetryDailyState {
     const channel =
@@ -121,9 +195,9 @@ export class TelemetryPublisherService {
     const month = day.slice(0, 7);
     return {
       firstRun: prior?.firstRun ?? day,
-      lastActiveDay: day,
-      lastActiveWeek: week,
-      lastActiveMonth: month,
+      lastActiveDay: prior?.lastActiveDay ?? '',
+      lastActiveWeek: prior?.lastActiveWeek ?? '',
+      lastActiveMonth: prior?.lastActiveMonth ?? '',
       day,
       attempted: prior?.attempted ?? {},
       reported: prior?.reported ?? {},
@@ -134,6 +208,7 @@ export class TelemetryPublisherService {
       feedbackDays: prior?.feedbackDays ?? {},
       engineFailures: {},
       notices: prior?.notices ?? {},
+      confirmations: prior?.confirmations ?? {},
       ping: {
         event: 'station_daily',
         event_id: randomUUID(),
@@ -162,6 +237,7 @@ export class TelemetryPublisherService {
   }
   private async update(
     update?: (ping: TelemetryDailyState['ping']) => void,
+    active = false,
   ): Promise<void> {
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
@@ -171,52 +247,52 @@ export class TelemetryPublisherService {
           ? this.seed(now, prior ?? undefined)
           : prior;
       update?.(state.ping);
-      return state;
-    });
-  }
-  async notice(headless: boolean): Promise<void> {
-    // #4521: a managed policy turned telemetry off. Announcing Lite would be
-    // false, and recording the notice as shown would be a false receipt.
-    const resolved = this.options.configuration().publishers;
-    if (
-      PUBLISHERS.every((publisher) => resolved[publisher].reason === 'managed')
-    )
-      return;
-    const facts = await this.options.facts?.();
-    await this.update((ping) => {
-      if (facts) Object.assign(ping, facts);
-    });
-    await this.local.daily((state) => {
-      if (!state) throw new Error('Telemetry daily state is unavailable');
-      const outstanding = PUBLISHERS.filter(
-        (publisher) =>
-          state.notices[publisher]?.inventoryRevision !==
-          LITE_TELEMETRY_INVENTORY_REVISION,
-      );
-      if (headless && outstanding.length)
-        writeUserNotice(liteTelemetryNoticeText());
-      for (const publisher of PUBLISHERS) {
-        if (
-          state.notices[publisher]?.inventoryRevision ===
-          LITE_TELEMETRY_INVENTORY_REVISION
-        ) {
-          this.shownNotices.add(publisher);
-          continue;
-        }
-        if (!headless) continue;
-        this.shownNotices.add(publisher);
-        state.notices[publisher] = {
-          publisher,
-          inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
-          shownAt: new Date().toISOString(),
-        };
+      if (active) {
+        state.lastActiveDay = today;
+        state.lastActiveWeek = utcWeek(now);
+        state.lastActiveMonth = today.slice(0, 7);
       }
       return state;
     });
   }
+  async notice(headless: boolean): Promise<void> {
+    const resolved = this.options.configuration().publishers;
+    if (
+      PUBLISHERS.every((publisher) => resolved[publisher].reason === 'managed')
+    ) {
+      await this.refreshConfirmations();
+      return;
+    }
+    const facts = await this.options.facts?.();
+    await this.update((ping) => {
+      if (facts) Object.assign(ping, facts);
+    });
+    // A headless start records its own printed notice. That is a consent
+    // write like any other: it runs under the per-home lock, never inside a
+    // choice that is being applied.
+    await this.local.withConsentLock(() => this.writeStartupNotice(headless));
+  }
+  private async writeStartupNotice(headless: boolean): Promise<void> {
+    const resolved = this.options.configuration().publishers;
+    await this.refreshConfirmations();
+    if (!headless) return;
+    const outstanding = PUBLISHERS.filter(
+      (publisher) =>
+        !this.announced.has(publisher) &&
+        resolved[publisher].tier !== 'off' &&
+        !resolved[publisher].confirmationTier,
+    );
+    if (outstanding.length) {
+      writeUserNotice(
+        [liteTelemetryNoticeText(), ...liteTelemetryTerminalLines()].join('\n'),
+      );
+      for (const publisher of outstanding) this.announced.add(publisher);
+    }
+  }
   async recordNotice(
     publisher: Publisher,
     inventoryRevision: string,
+    shownAt = new Date().toISOString(),
   ): Promise<void> {
     if (inventoryRevision !== LITE_TELEMETRY_INVENTORY_REVISION)
       throw new Error('Telemetry notice changed');
@@ -226,11 +302,10 @@ export class TelemetryPublisherService {
       state.notices[publisher] = {
         publisher,
         inventoryRevision,
-        shownAt: new Date().toISOString(),
+        shownAt,
       };
       return state;
     });
-    this.shownNotices.add(publisher);
   }
   async observe<E extends UsageTelemetryEvent>(
     event: E,
@@ -280,7 +355,7 @@ export class TelemetryPublisherService {
           65535,
           ping.plugin_disabled_after_crash + 1,
         );
-    });
+    }, true);
     if (event === 'engine_connect_failed' && 'engine' in properties) {
       await this.local.daily((state) => {
         if (!state) throw new Error('Telemetry daily state is unavailable');
@@ -299,29 +374,77 @@ export class TelemetryPublisherService {
       });
     }
   }
+  /**
+   * Re-derives the confirmation receipts from the saved choice, after a
+   * choice's records were put back, so what this service believes is what is
+   * on disk. A send needs a confirmation for the choice in force, never a
+   * recorded notice.
+   */
+  async resyncNotices(): Promise<void> {
+    await this.refreshConfirmations();
+  }
   async flushDaily(): Promise<void> {
-    if (this.stopped) return;
+    // A usage-sharing choice that has not finished is not consent: nothing is
+    // admitted while its journal stands. Re-checked below, at the moment a day
+    // is reserved and again at transport, because a choice can begin while
+    // this run is already in flight.
+    if (this.stopped || this.local.pendingConsent()) return;
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
     const facts = await this.options.facts?.();
+    const yesterday = new Date(now.getTime() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const stateBeforeFlush = this.local.dailySnapshot();
+    const snapshotDay =
+      stateBeforeFlush?.day === today
+        ? stateBeforeFlush.previous?.day
+        : stateBeforeFlush?.day;
+    const choices = this.options.configuration().publishers;
+    const tokens =
+      snapshotDay === yesterday &&
+      PUBLISHERS.some(
+        (publisher) =>
+          choices[publisher].tier !== 'off' &&
+          choices[publisher].confirmationTier &&
+          this.endpoint(publisher) &&
+          stateBeforeFlush?.attempted[publisher] !== today,
+      )
+        ? this.readTokenBuckets(yesterday)
+        : undefined;
     const jobs: Array<{
       publisher: Publisher;
       payload: StationDailyPing;
-      notice: boolean;
+      confirmation: TelemetryConfirmationReceipt;
     }> = [];
     await this.local.daily((prior) => {
       const state =
         !prior || prior.day !== today
           ? this.seed(now, prior ?? undefined)
           : prior;
+      this.applyConfirmations(state);
       if (facts) Object.assign(state.ping, facts);
+      const snapshot = state.previous;
+      if (!snapshot || snapshot.day !== yesterday) return state;
+      const ping = snapshot.ping;
+      if (
+        !tokens?.length &&
+        !ping.surfaces_today.length &&
+        !ping.engines_used_today.length &&
+        ping.setup_abandoned_step === 'none' &&
+        !ping.engine_connect_failures.length &&
+        !ping.safe_mode_entered &&
+        !ping.plugin_disabled_after_crash
+      )
+        return state;
       for (const publisher of PUBLISHERS) {
-        // Only yesterday is eligible, including after a long offline gap.
-        const yesterday = new Date(now.getTime() - 86_400_000)
-          .toISOString()
-          .slice(0, 10);
-        const snapshot = state.previous;
-        if (!snapshot || snapshot.day !== yesterday) continue;
+        const confirmation = state.confirmations?.[publisher];
+        if (
+          !confirmation ||
+          !this.confirmed(publisher, confirmation) ||
+          !this.endpoint(publisher)
+        )
+          continue;
         // A backward clock correction must not retain a reservation in the future.
         if ((state.attempted[publisher] ?? '') > today) {
           delete state.attempted[publisher];
@@ -332,15 +455,19 @@ export class TelemetryPublisherService {
           state.reported[publisher] === snapshot.day
         )
           continue;
+        // A choice that began after this run did leaves its receipts staged:
+        // reserve nothing on them.
+        if (this.local.pendingConsent()) continue;
         // Reserve before I/O: concurrent processes cannot duplicate an attempt.
         state.attempted[publisher] = today;
         state.reported[publisher] = snapshot.day;
-        const { engine_tokens_today: _previousTokens, ...ping } = snapshot.ping;
+        const { engine_tokens_today: _previousTokens, ...daily } = ping;
         jobs.push({
           publisher,
           payload: parseStationDailyPing(
             {
-              ...ping,
+              ...daily,
+              ...(tokens?.length ? { engine_tokens_today: tokens } : {}),
               version: mapRuntimeVersionToTelemetryVersion(
                 snapshot.ping.version,
               ),
@@ -349,31 +476,14 @@ export class TelemetryPublisherService {
             [],
             'semver',
           ),
-          notice:
-            state.notices[publisher]?.inventoryRevision ===
-            LITE_TELEMETRY_INVENTORY_REVISION,
+          confirmation,
         });
       }
       return state;
     });
-    const yesterday = new Date(now.getTime() - 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-    const tokens = jobs.length ? this.readTokenBuckets(yesterday) : undefined;
     await Promise.all(
-      jobs.map(({ publisher, payload, notice }) =>
-        this.send(
-          publisher,
-          parseStationDailyPing(
-            {
-              ...payload,
-              ...(tokens?.length ? { engine_tokens_today: tokens } : {}),
-            },
-            [],
-            'semver',
-          ),
-          notice,
-        ),
+      jobs.map(({ publisher, payload, confirmation }) =>
+        this.send(publisher, payload, this.confirmed(publisher, confirmation)),
       ),
     );
   }
@@ -433,12 +543,8 @@ export class TelemetryPublisherService {
     publisher: Publisher,
     reason?: TelemetryFeedback['reason'],
   ): Promise<void> {
-    if (
-      telemetrySendingForbidden(
-        this.options.configuration().publishers[publisher],
-      )
-    )
-      return;
+    const choice = this.options.configuration().publishers[publisher];
+    if (telemetrySendingForbidden(choice) || !choice.confirmationTier) return;
     let sendReason = false;
     await this.update();
     await this.local.daily((state) => {
@@ -524,6 +630,14 @@ export class TelemetryPublisherService {
     const epoch = this.epochs[publisher];
     // A tier-lowered reason may follow a user's own "off"; Do Not Track
     // and a managed policy's `limits.telemetry: false` (#4521) forbid it too.
+    // The last look before transport, for a daily count: a choice that began
+    // since the day was reserved has not committed, so its receipts are not
+    // consent yet. This holds the sends that rest on the receipts and tier a
+    // Home choice changes (the daily count, and Full product usage in the
+    // service). Feedback and plugin telemetry do not rest on those receipts;
+    // each is governed by its own consent, so the journal does not gate them.
+    const unfinishedChoice =
+      !('action' in payload) && this.local.pendingConsent();
     let reason: TelemetryOutboxEntry['reason'] =
       resolution.tier === 'off' &&
       (!('action' in payload) || telemetrySendingForbidden(resolution))
@@ -532,7 +646,7 @@ export class TelemetryPublisherService {
           : 'off'
         : !endpoint
           ? 'unconfigured'
-          : !notice
+          : !notice || unfinishedChoice
             ? 'notice'
             : 'transport';
     let outcome: TelemetryOutboxEntry['outcome'] = 'dropped';

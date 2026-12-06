@@ -1,0 +1,9 @@
+{
+  "revision": "2e8630e142c87d97758aa7a289371aeda736a594",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Classified the consent lock test as process-heavy; the classification rule and lane split described here are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Classified the consent lock test as process-heavy; the classification rule and lane split described here are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

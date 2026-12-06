@@ -174,15 +174,15 @@ test.describe('error/danger token family contrast', () => {
   });
 
   /**
-   * archive#1167. `.button--danger-outline` sets `--error-text` as its own
+   * archive#1167. `.button--danger` sets the danger ink as its own
    * text over a 10% tint of `--error-text`; `.tool-call__status-badge--error`
    * and `.tool-call__code--error` are archive#1168's foregrounds. All are
    * <= 14px, so 1.4.3 asks for 4.5:1 — none of them qualify as large text.
    */
   for (const surface of [
     {
-      name: '.button--danger-outline',
-      className: 'button button--danger-outline',
+      name: '.button--danger',
+      className: 'button button--danger',
     },
     {
       name: '.tool-call__status-badge--error',
@@ -490,6 +490,25 @@ test.describe('success token family contrast', () => {
  */
 
 /**
+ * The regular expression source for `.selector` as a class selector token: the
+ * dot, the exact name, a character that cannot continue a class name, and a
+ * selector that ends in a rule block (so a name inside a declaration value or
+ * a url does not count). A class that only starts with the name
+ * (`.achievements-count-removed`) must not satisfy a guard for the class
+ * itself. The string is handed to code that runs in the page, so it cannot
+ * close over a helper.
+ */
+function classTokenPattern(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+  return `\\.${escaped}(?![\\w-])`;
+}
+
+/** The class as a token of a selector in stylesheet text (see above). */
+function classSelectorPattern(selector: string): string {
+  return `${classTokenPattern(selector)}[^{};]*\\{`;
+}
+
+/**
  * Inject the built CSS chunk whose name starts with `baseName`, resolved from
  * the entry bundle's own preload table so the hash never has to be guessed.
  */
@@ -499,12 +518,34 @@ async function loadStyleChunk(
   probeClass: string,
 ) {
   const url = await page.evaluate(
-    async ({ name, selector }) => {
-      const entry = [...document.querySelectorAll('script[type="module"]')]
-        .map((element) => (element as HTMLScriptElement).src)
-        .find((src) => src.includes('/assets/index-'));
-      if (!entry) throw new Error('no entry module script on the page');
-      const source = await (await fetch(entry)).text();
+    async ({ name, selector, pattern }) => {
+      const hasSelector = (css: string) => new RegExp(pattern).test(css);
+      // The boot module (`index-*.js`) only imports the app; the preload table
+      // that names every lazy stylesheet lives in the `main-*.js` chunk it
+      // imports. Reading the boot module found one stylesheet and no chunk
+      // names, so every lazy probe stopped at the lookup.
+      const mainPattern = /assets\/(main-[A-Za-z0-9_-]+\.js)/;
+      const preloaded = [
+        ...document.querySelectorAll('link[rel="modulepreload"]'),
+      ]
+        .map((element) => (element as HTMLLinkElement).href)
+        .find((href) => mainPattern.test(href));
+      let mainFile = preloaded?.match(mainPattern)?.[1];
+      if (!mainFile) {
+        const entry = [...document.querySelectorAll('script[type="module"]')]
+          .map((element) => (element as HTMLScriptElement).src)
+          .find((src) => src.includes('/assets/index-'));
+        if (!entry) throw new Error('no entry module script on the page');
+        mainFile = (await (await fetch(entry)).text()).match(
+          /(main-[A-Za-z0-9_-]+\.js)/,
+        )?.[1];
+      }
+      if (!mainFile) {
+        throw new Error(
+          'the page references no main-*.js preload table, so the shipped stylesheets cannot be resolved',
+        );
+      }
+      const source = await (await fetch(`/assets/${mainFile}`)).text();
       // A chunk of this NAME can exist without holding the rule the probe
       // measures: Vite folds a lazy view's CSS into a differently named shared
       // chunk and leaves the same-named one behind carrying something else
@@ -520,7 +561,7 @@ async function loadStyleChunk(
       );
       if (namedMatch) {
         const named = await (await fetch(`/${namedMatch[0]}`)).text();
-        if (named.includes(`.${selector}`)) return `/${namedMatch[0]}`;
+        if (hasSelector(named)) return `/${namedMatch[0]}`;
       }
 
       // Vite may fold a lazy view's CSS into a differently named shared chunk.
@@ -529,18 +570,121 @@ async function loadStyleChunk(
       const cssPaths = [...source.matchAll(/assets\/[A-Za-z0-9_-]+\.css/g)].map(
         (match) => match[0],
       );
-      for (const path of [...new Set(cssPaths)]) {
+      const seenCss = new Set<string>();
+      for (const path of new Set(cssPaths)) {
+        seenCss.add(path);
         const css = await (await fetch(`/${path}`)).text();
-        if (css.includes(`.${selector}`)) return `/${path}`;
+        if (hasSelector(css)) return `/${path}`;
+      }
+      // Some lazy stylesheets are named only by a lazy script chunk (the chat
+      // dock names the share-target picker's, the pane registry names the
+      // coding layout's), not by the main table. Follow the script chunks the
+      // table names, breadth first, until a shipped stylesheet carries the rule.
+      const seenJs = new Set<string>([`assets/${mainFile}`]);
+      let frontier = [
+        ...new Set(
+          [...source.matchAll(/assets\/[A-Za-z0-9_-]+\.js/g)].map(
+            (match) => match[0],
+          ),
+        ),
+      ].filter((path) => !seenJs.has(path));
+      for (let depth = 0; depth < 3 && frontier.length > 0; depth += 1) {
+        const next: string[] = [];
+        for (const path of frontier) {
+          if (seenJs.has(path)) continue;
+          seenJs.add(path);
+          const script = await (await fetch(`/${path}`)).text();
+          for (const match of script.matchAll(/assets\/[A-Za-z0-9_-]+\.css/g)) {
+            if (seenCss.has(match[0])) continue;
+            seenCss.add(match[0]);
+            const css = await (await fetch(`/${match[0]}`)).text();
+            if (hasSelector(css)) return `/${match[0]}`;
+          }
+          for (const match of script.matchAll(/assets\/[A-Za-z0-9_-]+\.js/g))
+            if (!seenJs.has(match[0])) next.push(match[0]);
+        }
+        frontier = next;
       }
       throw new Error(
         `the built styles contain neither a ${name} chunk nor .${selector} — these probes would measure nothing`,
       );
     },
-    { name: baseName, selector: probeClass },
+    {
+      name: baseName,
+      selector: probeClass,
+      pattern: classSelectorPattern(probeClass),
+    },
   );
   await page.addStyleTag({ url });
 }
+
+/**
+ * Wait until a stylesheet already in the page carries a rule for `.selector`.
+ * For a lazy route whose stylesheet the route itself injects: the probes must
+ * not be measured until the shipped rule exists, and a rule that never arrives
+ * is a failure, not an unstyled pass.
+ */
+async function waitForStyleRule(
+  page: import('@playwright/test').Page,
+  probeClass: string,
+  timeout = 30_000,
+) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate((pattern) => {
+          const token = new RegExp(pattern);
+          const has = (rules: CSSRuleList): boolean =>
+            [...rules].some(
+              (rule) =>
+                ('selectorText' in rule &&
+                  token.test(String((rule as CSSStyleRule).selectorText))) ||
+                ('cssRules' in rule && has((rule as CSSGroupingRule).cssRules)),
+            );
+          return [...document.styleSheets].some((sheet) => {
+            try {
+              return has(sheet.cssRules);
+            } catch {
+              return false;
+            }
+          });
+        }, classTokenPattern(probeClass)),
+      {
+        message: `the shipped stylesheet with .${probeClass} never loaded — these probes would measure nothing`,
+        timeout,
+      },
+    )
+    .toBe(true);
+}
+
+test.describe('the shipped-stylesheet guards need the exact class', () => {
+  test('the class pattern accepts the class as a selector token and nothing longer', () => {
+    const matches = (css: string) =>
+      new RegExp(classSelectorPattern('achievements-count')).test(css);
+    expect(matches('.achievements-count{color:red}')).toBe(true);
+    expect(matches('.profile .achievements-count:hover,.x{color:red}')).toBe(
+      true,
+    );
+    // Suffix-only, prefix-only and a name inside a value are not the class.
+    expect(matches('.achievements-count-removed{color:red}')).toBe(false);
+    expect(matches('.removed-achievements-count{color:red}')).toBe(false);
+    expect(matches('.achievements-counter{color:red}')).toBe(false);
+    expect(matches('.x{background:url(.achievements-count)}')).toBe(false);
+  });
+
+  test('the monitoring wait refuses a sheet that only has a longer class', async ({
+    page,
+  }) => {
+    await page.setContent(
+      '<style>.achievements-count-removed{color:red}.removed-achievements-count{color:red}</style>',
+    );
+    await expect(
+      waitForStyleRule(page, 'achievements-count', 1_500),
+    ).rejects.toThrow(/never loaded/);
+    await page.addStyleTag({ content: '.achievements-count{color:red}' });
+    await waitForStyleRule(page, 'achievements-count', 5_000);
+  });
+});
 
 async function mountNested(
   page: import('@playwright/test').Page,
@@ -609,10 +753,14 @@ const CONVERTED_SUITES: Array<{
     backdrop: '--bg-primary',
     surfaces: [
       {
+        // The success tint is the role layer's soft fill (--st-success-soft, a
+        // translucent tone), composited by the helper over the page, so this is
+        // a tint, not a solid fill. An undefined token still paints nothing and
+        // fails the translucent-but-painted check.
         name: '.achievements-count',
         chain: ['achievements-count'],
         recolours: true,
-        opaque: true,
+        tinted: true,
       },
       {
         name: '.achievement-unlocked-badge',
@@ -638,7 +786,7 @@ const CONVERTED_SUITES: Array<{
         name: '.achievement-card-unlocked',
         chain: ['achievement-card achievement-card-unlocked'],
         recolours: false,
-        opaque: true,
+        tinted: true,
       },
     ],
   },
@@ -751,7 +899,13 @@ for (const suite of CONVERTED_SUITES) {
         content:
           '*, *::before, *::after { transition: none !important; animation: none !important; }',
       });
-      if (suite.chunk !== 'MonitoringView') {
+      if (suite.chunk === 'MonitoringView') {
+        // The route's stylesheet arrives with its lazy chunk, after the
+        // document is attached; measuring before it lands read unstyled
+        // probes. Wait until the shipped rule is in the page, and fail
+        // loudly if it never arrives.
+        await waitForStyleRule(page, suite.surfaces[0].chain.at(-1)!);
+      } else {
         await loadStyleChunk(
           page,
           suite.chunk,

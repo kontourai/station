@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { ComposerChoice } from '../ComposerChoice';
+import { ShieldGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat/chat.css';
+import '../control-surfaces.css';
 
 const loadSheet = () =>
   import('./EngineApprovalDisclosureSheet').then((module) => ({
@@ -47,6 +49,7 @@ export function EngineApprovalDisclosureChip({
         title={`Approval: ${summary}`}
         onClick={() => setIsSheetOpen((open) => !open)}
         caption="Approval"
+        icon={<ShieldGlyph />}
         value={ENGINE_APPROVAL_CHIP_LABEL}
         valueClassName="chat-input__approval-chip-label"
       />

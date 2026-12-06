@@ -4,10 +4,12 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
 import {
   agentId,
   engineConnectionId,
@@ -20,7 +22,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { PERSON_AUTHORED_TURN_REQUIRED_CODE } from '../../../providers/adapter-shape.js';
 import { execGitSync } from '../../../utils/git-exec.js';
-import { CreateRequestClaims } from '../../orchestration/create-request-claims.js';
+import {
+  CreateRequestClaims,
+  runForegroundCreateClaim,
+} from '../../orchestration/create-request-claims.js';
 import { WorktreeProvisioningService } from '../../projects/worktree-provisioning-service.js';
 import {
   createConversationHandoffIntent,
@@ -86,6 +91,199 @@ function dependencies(): ExecutionTargetExecutionDependencies {
 const makeCreateHome = trackTempDirs();
 
 describe('executeForegroundMessage', () => {
+  test.each([
+    {
+      name: 'missing local allowlist',
+      required: { allowedTools: ['repo_read'] },
+      recorded: {},
+      accepted: false,
+    },
+    {
+      name: 'retained local allowlist',
+      required: { allowedTools: ['repo_read'] },
+      recorded: { allowedTools: ['repo_read'] },
+      accepted: true,
+    },
+    {
+      name: 'missing blocked tool without an allowlist',
+      required: { blockedTools: ['repo_write'] },
+      recorded: {},
+      accepted: false,
+    },
+    {
+      name: 'retained blocked tool without an allowlist',
+      required: { blockedTools: ['repo_write'] },
+      recorded: { blockedTools: ['repo_write'] },
+      accepted: true,
+    },
+    {
+      name: 'stronger deny-all without an allowlist',
+      required: { blockedTools: ['repo_write'] },
+      recorded: { blockedTools: ['*'] },
+      accepted: true,
+    },
+    {
+      name: 'missing approval denial without an allowlist',
+      required: { denyApprovals: true },
+      recorded: { denyApprovals: false },
+      accepted: false,
+    },
+    {
+      name: 'retained approval denial without an allowlist',
+      required: { denyApprovals: true },
+      recorded: { denyApprovals: true },
+      accepted: true,
+    },
+  ])(
+    'Session reuse preserves $name',
+    async ({ required, recorded, accepted }) => {
+      const deps = dependencies();
+      deps.readSessionBinding = vi.fn(async () => ({
+        environmentId: 'environment-kontour',
+        agentId: 'station',
+        userId: 'owner',
+      }));
+      deps.resolveConversationSession = vi.fn(async () => ({
+        sessionId: 'active-child',
+        startRequired: false,
+      }));
+      const lineage = {
+        mode: 'isolated-child' as const,
+        depth: 1,
+        maxDepth: 2,
+        parentAgentSlug: agentId('parent'),
+        rootAgentSlug: agentId('root'),
+      };
+      deps.readSessionStartMetadata = vi.fn(() => ({
+        delegation: { ...lineage, ...recorded },
+      }));
+      const sending = executeForegroundMessage(
+        {
+          target: {
+            environment: { kind: 'current' },
+            agent: agentId('station'),
+          },
+          conversationId: 'conversation:test',
+          message: 'Retain the original restrictions',
+          userId: 'owner',
+          delegation: { ...lineage, ...required },
+        },
+        deps,
+      );
+      if (accepted) {
+        await sending;
+        expect(deps.sendTurn).toHaveBeenCalledTimes(1);
+      } else {
+        await expect(sending).rejects.toMatchObject({
+          code: 'delegation_lineage_unavailable',
+        });
+        expect(deps.sendTurn).not.toHaveBeenCalled();
+      }
+      expect(deps.startSession).not.toHaveBeenCalled();
+    },
+  );
+
+  test('Session reuse retains the requested restrictions across target-resolution awaits', async () => {
+    const deps = dependencies();
+    const delegation = {
+      mode: 'isolated-child' as const,
+      depth: 1,
+      maxDepth: 2,
+      parentAgentSlug: agentId('parent'),
+      rootAgentSlug: agentId('root'),
+      blockedTools: ['repo_write'],
+      denyApprovals: true,
+    };
+    deps.readSessionBinding = vi.fn(async () => ({
+      environmentId: 'environment-kontour',
+      agentId: 'station',
+      userId: 'owner',
+    }));
+    deps.resolveConversationSession = vi.fn(async () => {
+      delegation.blockedTools.length = 0;
+      delegation.denyApprovals = false;
+      return { sessionId: 'active-child', startRequired: false };
+    });
+    deps.readSessionStartMetadata = vi.fn(() => ({
+      delegation: { ...delegation, blockedTools: [], denyApprovals: false },
+    }));
+    await expect(
+      executeForegroundMessage(
+        {
+          target: {
+            environment: { kind: 'current' },
+            agent: agentId('station'),
+          },
+          conversationId: 'conversation:test',
+          message: 'Use the policy captured before the await',
+          userId: 'owner',
+          delegation,
+        },
+        deps,
+      ),
+    ).rejects.toMatchObject({ code: 'delegation_lineage_unavailable' });
+    expect(deps.startSession).not.toHaveBeenCalled();
+    expect(deps.sendTurn).not.toHaveBeenCalled();
+  });
+
+  test('the credential a first send was shown rides the provider start, and an ordinary start carries none', async () => {
+    const deps = dependencies();
+    deps.getAgent = async () => ({
+      slug: 'station',
+      available: true,
+      execution: { agentConnectionId: engineConnectionId('claude') },
+    });
+    deps.getConnection = async () => ({
+      id: 'claude',
+      name: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      config: { provider: 'claude' },
+      prerequisites: [],
+    });
+    const namespace = 'b'.repeat(32);
+    deps.readCredentialSelection = vi.fn(async () => ({
+      activeProfileRef: null,
+      namespace,
+    }));
+    const target = {
+      environment: { kind: 'current' as const },
+      agent: agentId('station'),
+    };
+
+    await executeForegroundMessage(
+      {
+        target: {
+          ...target,
+          expectedCredential: { profileRef: null, namespace },
+        },
+        message: 'Held until sign-in',
+        userId: 'owner',
+      },
+      deps,
+    );
+    expect(deps.startSession).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        expectedCredential: { profileRef: null, namespace },
+      }),
+    );
+    // Not a field the engine, a receipt or an event records.
+    const [, started] = vi.mocked(deps.startSession).mock.calls.at(-1) ?? [];
+    expect(JSON.stringify(started?.metadata)).not.toContain(namespace);
+
+    await executeForegroundMessage(
+      { target, message: 'An ordinary start', userId: 'owner' },
+      deps,
+    );
+    expect(
+      vi.mocked(deps.startSession).mock.calls.at(-1)?.[1],
+    ).not.toHaveProperty('expectedCredential');
+  });
+
   test.each(['claude', 'station-agent'])(
     'inherited constraints refuse %s before any work starts',
     async (provider) => {
@@ -129,6 +327,88 @@ describe('executeForegroundMessage', () => {
       expect(deps.startSession).not.toHaveBeenCalled();
       expect(deps.sendTurn).not.toHaveBeenCalled();
       await executeForegroundMessage({ ...input, delegation: undefined }, deps);
+      expect(deps.startSession).toHaveBeenCalledTimes(1);
+      expect(deps.sendTurn).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test.each(
+    [
+      { blockedTools: ['repo_write'] },
+      { denyApprovals: true },
+      { allowedTools: ['repo_read'] },
+    ].flatMap((policy) => [
+      { policy, legacy: false },
+      { policy, legacy: true },
+    ]),
+  )(
+    'a durable create key retains policy %j across ledger reopen',
+    async ({ policy, legacy }) => {
+      const home = makeCreateHome('foreground-policy-identity-');
+      const deps = dependencies();
+      const request = {
+        userId: 'test-user',
+        clientTurnId: 'policy-create-key',
+        message: 'Keep the original policy',
+        target: {
+          environment: { kind: 'current' as const },
+          agent: agentId('station'),
+        },
+        delegation: {
+          mode: 'isolated-child' as const,
+          depth: 1,
+          maxDepth: 2,
+          parentAgentSlug: agentId('parent'),
+          rootAgentSlug: agentId('root'),
+          ...policy,
+        },
+      };
+      const intent = { message: request.message, target: request.target };
+      const create = (delegation: AgentDelegationContext) =>
+        runForegroundCreateClaim(
+          new CreateRequestClaims(home),
+          { ...request, delegation },
+          sessionReadAuthorityFromRequest('test-user', undefined, undefined),
+          intent,
+          (input) => executeForegroundMessage(input, deps),
+          async () => true,
+        );
+      if (legacy) {
+        // Before policy identity was retained, this is the durable intent written
+        // by the foreground create caller. Never turn its mismatch into a resend.
+        await new CreateRequestClaims(home).run(
+          {
+            kind: 'foreground',
+            principal: undefined,
+            authority: sessionReadAuthorityFromRequest(
+              'test-user',
+              undefined,
+              undefined,
+            ),
+            requestKey: request.clientTurnId,
+            intent,
+            hasSessionStartRecord: async () => true,
+          },
+          (conversationId) =>
+            executeForegroundMessage({ ...request, conversationId }, deps),
+        );
+        await expect(create(request.delegation)).rejects.toMatchObject({
+          code: 'create_request_conflict',
+        });
+      } else {
+        const first = await create(request.delegation);
+        expect(await create(request.delegation)).toEqual(first);
+      }
+      const weaker = {
+        ...request.delegation,
+        blockedTools: undefined,
+        denyApprovals: undefined,
+        allowedTools: undefined,
+      };
+      if (!legacy)
+        await expect(create(weaker)).rejects.toMatchObject({
+          code: 'create_request_conflict',
+        });
       expect(deps.startSession).toHaveBeenCalledTimes(1);
       expect(deps.sendTurn).toHaveBeenCalledTimes(1);
     },
@@ -1003,6 +1283,55 @@ describe('executeForegroundMessage', () => {
     expect(reordered).toBe(first);
     expect(changed).not.toBe(first);
   });
+  test('a staged handoff with an indeterminate earlier effect cannot repeat the provider start', async () => {
+    const deps = dependencies();
+    deps.getAgent = vi.fn(async (_access, id) => ({
+      slug: id,
+      available: true,
+    }));
+    deps.readSessionBinding = vi.fn(async () => ({
+      environmentId: 'environment-kontour',
+      agentId: 'agent-a',
+    }));
+    const sessionId = 'conversation:test:session:b';
+    deps.prepareConversationHandoff = vi.fn(async () => ({
+      marker: {
+        predecessorSessionId: 'conversation:test',
+        sessionId,
+        targetAgentId: 'agent-b',
+        targetEnvironmentId: 'environment-kontour',
+      },
+      outcome: 'existing' as const,
+      carried: ['authorizedTranscript'],
+      reset: ['providerNativeCursor'],
+    }));
+    deps.readConversationHandoffEffect = vi.fn(async () => ({
+      marker: { sessionId },
+      status: 'indeterminate' as const,
+    }));
+    await expect(
+      executeForegroundMessage(
+        {
+          userId: 'test-user',
+          conversationId: 'conversation:test',
+          message: 'First turn',
+          target: {
+            environment: { kind: 'current' },
+            agent: agentId('agent-b'),
+            expectedEngine: { kind: 'station' },
+          },
+          handoffIntent: createConversationHandoffIntent('handoff-key', {
+            expectedCurrentSessionId: 'conversation:test',
+            contextPolicy: 'continue-from-history',
+          }),
+        },
+        deps,
+      ),
+    ).rejects.toMatchObject({ outcome: 'indeterminate' });
+    expect(deps.startSession).not.toHaveBeenCalled();
+    expect(deps.sendTurn).not.toHaveBeenCalled();
+  });
+
   test('retries an accepted handoff with one stable provider-turn claim', async () => {
     const deps = dependencies();
     deps.getAgent = vi.fn(async (_access, id) => ({
@@ -1125,6 +1454,7 @@ describe('executeForegroundMessage', () => {
           environmentId: 'environment-kontour',
         }),
       }),
+      { pendingStartClientTurnId: 'client-turn-1' },
     );
     expect(deps.sendTurn).toHaveBeenCalledWith(
       expect.anything(),
@@ -1172,6 +1502,44 @@ describe('executeForegroundMessage', () => {
       expect.anything(),
       expect.objectContaining({ persistSession: false }),
     );
+  });
+
+  // A server-side starter (a scheduled automation's dedicated chat) names the
+  // conversation it creates. The title rides the start-title metadata the
+  // history projections already read; it is not a delegation.
+  test('a start title is stamped on the start as its start-title metadata, and is not a delegation', async () => {
+    const deps = dependencies();
+    await executeForegroundMessage(
+      {
+        userId: 'test-user',
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('station'),
+        },
+        message: '[Station] This is a run of the automation "Weekly digest".',
+        startTitle: 'Weekly digest',
+      },
+      deps,
+    );
+    const start = vi.mocked(deps.startSession).mock.calls[0]?.[1];
+    expect(start?.metadata).toMatchObject({ delegationTitle: 'Weekly digest' });
+    expect(start?.metadata).not.toHaveProperty('delegation');
+
+    const untitled = dependencies();
+    await executeForegroundMessage(
+      {
+        userId: 'test-user',
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('station'),
+        },
+        message: 'An ordinary chat',
+      },
+      untitled,
+    );
+    expect(
+      vi.mocked(untitled.startSession).mock.calls[0]?.[1]?.metadata,
+    ).not.toHaveProperty('delegationTitle');
   });
 
   test('continues an existing conversation without starting a second session', async () => {
@@ -1511,16 +1879,14 @@ describe('executeForegroundMessage', () => {
   test('reuses the exact conversation worktree for a child without provisioning or taking cleanup ownership', async () => {
     const repoPath = createRepo();
     const deps = dependencies();
-    const worktree: WorktreeSessionMetadata = {
-      mode: 'worktree',
-      path: repoPath,
-      branch: 'station/session/conversation-existing',
+    const service = new WorktreeProvisioningService();
+    const worktree = await service.provision({
       repoPath,
-      baseRef: 'HEAD',
-      cleanupPolicy: 'preserve',
-      preserveOnFailure: true,
-      createdAt: '2026-08-24T00:00:00.000Z',
-    };
+      threadId: 'conversation:existing',
+      providerKind: 'station-agent',
+      isolation: { mode: 'worktree' },
+    });
+    if (!worktree) throw new Error('The test worktree was not provisioned.');
     deps.getProject = vi.fn(async () => ({
       workingDirectory: repoPath,
       defaultWorkspaceIsolation: 'worktree' as const,
@@ -1574,6 +1940,7 @@ describe('executeForegroundMessage', () => {
         }),
       );
     } finally {
+      await service.discardUnstarted(worktree);
       rmSync(repoPath, { recursive: true, force: true });
     }
   });
@@ -2397,6 +2764,65 @@ describe('executeForegroundMessage', () => {
       rmSync(worktreePath, { recursive: true, force: true });
     }
   });
+
+  test.each(['new', 'continued'] as const)(
+    'refuses a %s worktree that aliases the Project checkout',
+    async (kind) => {
+      const repoPath = createRepo();
+      const path = join(repoPath, '..', `${basename(repoPath)}-primary-alias`);
+      symlinkSync(repoPath, path, 'junction');
+      try {
+        const deps = dependencies();
+        const worktree: WorktreeSessionMetadata = {
+          mode: 'worktree',
+          path,
+          repoPath,
+          branch: 'station/session/primary-alias',
+          baseRef: 'HEAD',
+          cleanupPolicy: 'cleanup',
+          preserveOnFailure: false,
+          createdAt: '2026-08-24T00:00:00.000Z',
+        };
+        deps.getProject = vi.fn(async () => ({
+          workingDirectory: repoPath,
+          defaultWorkspaceIsolation: 'worktree' as const,
+        }));
+        if (kind === 'continued')
+          deps.readSessionBinding = vi.fn(async () => ({
+            environmentId: 'environment-kontour',
+            agentId: 'station',
+            projectSlug: 'station',
+            cwd: path,
+            workspaceIsolation: { mode: 'worktree' as const },
+            worktree,
+          }));
+        deps.provisionWorktree = vi.fn(async () => worktree);
+        deps.finalizeWorktree = vi.fn(async () => 'removed' as const);
+        await expect(
+          executeForegroundMessage(
+            {
+              userId: 'test-user',
+              message: 'Use isolation',
+              target: {
+                environment: { kind: 'current' },
+                agent: agentId('station'),
+                workspace: { kind: 'project', projectSlug: 'station' },
+              },
+              ...(kind === 'continued'
+                ? { conversationId: 'conversation:aliased' }
+                : {}),
+            },
+            deps,
+          ),
+        ).rejects.toMatchObject({ code: 'worktree_unavailable' });
+        expect(deps.startSession).not.toHaveBeenCalled();
+        expect(deps.sendTurn).not.toHaveBeenCalled();
+      } finally {
+        rmSync(path, { force: true });
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    },
+  );
 
   test('fails closed when a worktree binding uses a non-canonical path', async () => {
     const deps = dependencies();

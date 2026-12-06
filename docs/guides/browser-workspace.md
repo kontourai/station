@@ -49,6 +49,13 @@ The chip beside the address bar shows who is driving: **Agent** or **You**.
 - Agents cannot run JavaScript in your pages until someone allows it with
   **Let agents run JavaScript in this Project's pages** in **Settings →
   Advanced → Browser & devices**. Only allow it for pages you trust.
+  Even then, Station refuses an agent's JavaScript on a blank tab (a new
+  tab, or one you or an agent sent to `about:blank`), so the agent opens a
+  page first. On Chrome 158, a script there that adds a sandboxed frame makes
+  the browser quit, closing every tab in the pane. The refusal applies on
+  every Chrome version, so an agent cannot write its own HTML into a blank
+  tab to show it to you; it shows generated HTML with `html_preview` or
+  `html_render` instead, where those tools are available.
 
 Codex Agents get the same tools when the **Codex browser and device tools**
 Feature Preview is on. See
@@ -56,6 +63,18 @@ Feature Preview is on. See
 for the full rules.
 
 ## Browser activity in a conversation
+
+On a phone-sized conversation, **Open browser** opens the latest live tab
+bound to that conversation in a child pane. **Back to Chat** returns to the
+conversation and leaves the tab running. If the full pane cannot open, the
+chat offers a compact browser view. In the pane's **Sessions** list, toggle
+**From this chat** to find tabs associated with the active chat.
+
+On desktop, **Float over chat** in the Browser toolbar moves the same tab
+into chat. Open the floating controls and choose **Open in Browser pane** to
+move it back. Use the size buttons or drag the marked corner to resize just
+the floating window. **Match my viewport** uses this device's browser window
+size and changes the page layout for everyone watching the session.
 
 Enable **Inline browser activity** in **Settings → Advanced → Feature
 previews** to try a browser view beside its tool calls. It is off by default.

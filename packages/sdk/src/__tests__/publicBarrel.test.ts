@@ -30,6 +30,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'answerShares',
   'analytics',
   'attention',
+  'automations',
   'board',
   'catalog',
   'chatRuntime',
@@ -57,6 +58,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'notificationPreferences',
   'notifications',
   'operatingState',
+  'outsideClients',
   'plugins',
   'projectData',
   'projectS3Sources',
@@ -96,10 +98,14 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  externalSessionHistory:
+    'Published only from the documented external-session-history-query subpath for owner-scoped history discovery and import.',
   learningReview:
     'Published only from the documented learning-review-query subpath; keep scoped owner lifecycle reads and mutations outside the eager root entry.',
   privateInsights:
     'Published only from the documented private-insights-query subpath for the scoped personal Insights surface; keep private query validators and saved-view controls outside the eager root entry.',
+  projectRoomCoordinator:
+    'Published through the documented project-room-coordinator subpath. The main entry does not load Room approval and sweep queries.',
   projectRoomAgents:
     'Agent request hooks are published through projectRooms on the documented project-rooms subpath, outside the eager root entry.',
   taskRelationships:
@@ -140,6 +146,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'station#3819: Activity-only roster query, intentionally published from the `@kontourai/station-sdk/live-activity` subpath to preserve the lazy Activity bundle boundary.',
   resourcePosture:
     'diagnostic-only and consumed by the lazy developer System tab; published only from the `@kontourai/station-sdk/resource-posture` subpath to keep it out of the root entry bundle graph.',
+  storageReport:
+    'Published from the storage-report subpath for Settings diagnostics.',
   setupImports:
     'published only from the `@kontourai/station-sdk/setup-imports-query` subpath to keep the capability-gated setup-import workflow out of the root entry bundle graph.',
   'secret-bindings':
@@ -161,6 +169,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
   workspaceConnections:
     'implementation detail folded into workspace.ts via `export *`.',
   workspaceCredentialRecovery:
+    'implementation detail folded into workspace.ts via `export *`.',
+  workspaceProjectMutations:
     'implementation detail folded into workspace.ts via `export *`.',
   workspaceProjects:
     'implementation detail folded into workspace.ts via `export *`.',

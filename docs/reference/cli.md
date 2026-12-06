@@ -109,7 +109,8 @@ node packages/cli/dist/station.mjs --help
 The bundle inlines the Station workspace packages, so it needs neither `tsx`
 nor a checkout at runtime. The package declares `@napi-rs/keyring`, `koffi` and
 `qrcode` dependencies; `koffi` reads the Windows registry and access lists for
-`station policy show` and is loaded only on Windows. `esbuild` is an optional peer loaded for plugin-authoring builds;
+`station policy show`, and enforces native Windows lifecycle state and log
+privacy. It is loaded only on Windows. `esbuild` is an optional peer loaded for plugin-authoring builds;
 client-only use does not require it. See the [package manifest](../../packages/cli/package.json)
 and [bundle externals](../../packages/cli/bundle-externals.mjs).
 
@@ -538,8 +539,7 @@ deadline would abandon healthy work:
 | `start`/`build` readiness probes | Already enforce their own startup deadlines. |
 
 This is the shared SDK client contract, not a guarantee for every raw network
-call in the CLI. The current `operate` stream path bypasses that client; its
-limitations are described in that section.
+call in the CLI.
 
 Transport failures name the Station that was targeted *and where that address
 came from*, so a wrong-target mistake is visible without re-deriving the
@@ -637,7 +637,7 @@ local UI-bootstrap token, and hands the browser the same redeemable URL the
 launcher does (station#1991).
 
 ```text
-station open [--home=<directory>] [--instance=<name>] [--print]
+station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]
 ```
 
 `--print` prints the one-time sign-in link instead of launching a browser, for a
@@ -657,6 +657,11 @@ home names it and points at `--home`; several live instances require
 `--instance=<name>`; an instance with no recorded browser address points at
 its owning app; and a host with no browser opener says so instead of hanging.
 Without `--print`, success prints only the bare address.
+
+Use `--dev-ui-port` for an already running dev UI on IPv4 loopback. Before
+minting a link, the command checks that the proxy reaches the selected Station
+and that Station admits the exact origin. See
+[Use a dev UI with a running local Station](../guides/development.md#use-a-dev-ui-with-a-running-local-station).
 
 ### `triage`
 
@@ -817,6 +822,8 @@ publisher's choice through its authenticated configuration API:
 
 ```sh
 station telemetry status
+station telemetry confirm --station=<name>
+station telemetry confirm --tier off --station=<name>
 station telemetry set kontour anonymous
 station telemetry set kontour off
 station telemetry set operator full
@@ -824,6 +831,21 @@ station telemetry outbox --publisher operator
 station telemetry set publisher:<registry-digest>/writer lite
 station telemetry outbox --publisher publisher:<registry-digest>/writer
 ```
+
+`telemetry confirm` saves Lite for both built-in publishers. Use `--tier off`
+to save Off for both. It is a client command: it reaches a Station through a
+saved Station (`--station=<name>`) and is refused from a terminal that was
+never paired with it. `station start` prints the usage-sharing notice with the
+two ways to choose: **Settings > Privacy & sharing** in the app, or, from a
+terminal, a pairing command on the IP-literal loopback address (a bare
+`localhost` is refused for bearer credentials) and then `station telemetry
+confirm --tier lite --station=<name>`, each on its own line. The terminal lines
+are printed only when the listener is reachable on loopback; a listener bound to
+another address prints the in-app choice alone.
+`station target`, `station stations` and `station telemetry` reach a Station by
+name or address and refuse `--instance` and `--home` before any request;
+`stations` lists the Stations saved on this device and names `station target
+--api-base=…` for checking a running instance.
 
 The registry digest is exactly 24 lowercase hex characters; the item ID is bounded
 to 128 characters. See the [publisher ID grammar](usage-telemetry.md#plugin-publishers)
@@ -896,7 +918,7 @@ station config set <key> <value> [--offline]
 |----------|-------------|
 | `<key>` | A top-level configuration field, e.g. `registryUrl`. |
 | `<value>` | `true`/`false` become booleans, all-digit values become numbers, and other values stay strings. `null` is retained for registry-nullable fields and clears other accepted fields. |
-| `--offline` | Skip the live Station route and write `config/app.json` directly. A setting the installed [managed policy](../guides/managed-policy.md#settings) locks is refused, as it is by the live route. |
+| `--offline` | Skip the live Station route and write `config/app.json` directly. A setting the installed [managed policy](../guides/managed-policy.md#settings) locks is refused, as it is by the live route, and so are `firstRun` and `newChatDefault`, which only their own routes write. |
 
 `config get <key>` prints `(not set)` for an absent key.
 
@@ -1020,16 +1042,36 @@ ownership are ignored. A new imported integration takes Station's own
 classification (trusted, unless Station's bundled curated catalog classifies
 it) and the default ask permission; existing person choices are preserved.
 
-Each completed import writes a ledger under the Station home recording the source path,
-format, what was applied, and any fields that could not be represented, so a
-lossy import is visible after the fact rather than assumed. These writes are
-sequential, not one transaction: a later failure can leave earlier changes
-without a completed import ledger. See the
+An import records its progress locally before applying guidance, Agents, or
+integrations. Each target is pending, applied, or uncertain. An error or
+interruption can leave part of an uncertain target applied. Use
+`station import --status` to inspect the last operation, its target states,
+and its expected receipt path. Review any changes made to unfinished targets
+since the attempt. Retry with the original file bytes and
+`--resume=<operation-id>` to acknowledge possible replacements at uncertain or
+pending targets. Station retains the same receipt identity and skips targets
+recorded as applied. An uncertain integration may already have published
+credentials before its manifest write failed.
+
+After a lost client response, `--status` locates the last operation and its
+receipt. Resuming a completed operation returns that receipt without replaying
+its writes. A missing completion receipt can be republished from the original
+file with the same resume command. A plain file import after completion starts
+a new operation, even if the file is identical.
+
+A completed import writes a ledger recording the source path, format, what
+was applied, and fields that could not be represented. The status output shows
+source and target names and outcomes, and withholds the source fingerprint and
+credential values. Imports publish effects separately and have no
+automatic rollback. Restoring a prior home backup is the recovery path when
+you need to undo the import or cannot recover its source. See the
 [import caller](../../packages/cli/src/commands/import.ts) and
 [local storage owner](../../packages/cli/src/commands/portability-io.ts).
 
 ```
 station import <file>
+station import <file> --resume=<operation-id>
+station import --status
 ```
 
 ```bash
@@ -1049,16 +1091,16 @@ the UI and REST API. Payload-bearing commands accept JSON via:
 - piped stdin
 
 
-### Guided engine setup
+### Engine setup
 
-`station acp setup` reads the safe engine setup catalog on a personal Station
-with the **Guided engine setup** Feature Preview enabled. It returns each
+`station acp setup` reads the safe engine setup catalog on a personal Station.
+It returns each
 engine's `setupPath`, next action, recorded handshake time and advertised HTTP
 tool channel. It runs no engine, installation or sign-in. The Station Control
 counterpart is `list_engine_setup`; `open_engine_setup` navigates the person's
 client to that same destination. An older host can answer 404 without supporting
-this journey; use Connections → Engines or update the host. Preserve any
-preview or authority refusal rather than editing configuration. See the
+this journey; use Customize → Engines or update the host. Preserve any
+authority refusal rather than editing configuration. See the
 [ACP guide](../guides/acp.md#set-up-an-engine-from-chat).
 
 `station acp connections reconnect <id>` also recovers a saved connection without
@@ -1131,39 +1173,30 @@ Examples:
 ```bash
 station agents list
 station agents create --data='{"name":"Planner","slug":"planner","prompt":"Plan carefully."}'
+station agents update planner --data='{"tools":{"stationInstructions":false}}'
 station agents update planner --file=./planner-update.json
 station agents workflows list planner
 station agents chat planner "Summarize the open work"
 ```
 
-For a new chat, `--project=<slug>` selects Project context for either engine
-kind. The current CLI also sends `process.cwd()` as that target's workspace
-directory; it does not simply request the Project's configured directory. The
-server requires this directory to resolve inside the selected Project's
-configured directory, following symlinks and comparing whole path segments.
-Run the CLI from that Project or a contained subdirectory; an outside or
-unresolvable directory refuses before execution. Separately verified remote
-workspace paths retain their remote-path admission. Use `--project` or `--cwd`,
-not both.
+For a new chat, `--project=<slug>` selects Project context and lets the server
+use the Project's configured directory under its existing workspace admission
+rules. Choose either `--project` or `--cwd`.
 
-The checkout launcher changes directory to the Station checkout before running
-the CLI. Chat currently uses that process directory rather than the preserved
-`STATION_INVOKED_CWD`; an invocation from another repository can therefore use
-the Station checkout. For directory-based work, pass an explicit target-visible
-`--cwd`. This is a current caller limitation, not a Project authorization grant.
+A new directory-based chat on the current environment at an IP-literal
+loopback Station uses the directory where you invoked the CLI, including when
+using the checkout launcher. A relative `--cwd` resolves from that directory.
+For other endpoints or a selected remote environment, Station receives an
+explicit `--cwd` as typed. Without an explicit workspace, the remote Station
+chooses its default. Tilde paths are expanded by the target Station.
 
-With `--on=<environment>` and neither `--project` nor `--cwd`, a new chat sends
-no workspace, because this machine's directory means nothing on another Station.
 A directory workspace (the default for the current Station, or `--cwd`, or
 `station delegate --project-path`/`--cwd`) needs the operator's credential or a
 device holding the `coding:exec` grant; a paired device without it is refused with
 `working-directory-not-granted` and nothing starts. `--project` needs no grant.
 
-On continuation, the current caller omits workspace selection: `--project`
-and `--cwd` have no effect and are not warned about. The Conversation keeps its
-persisted workspace. Omit those flags when continuing; start a new chat to
-choose another workspace. [#2733](https://github.com/kontourai/station/issues/2733)
-tracks these caller limitations.
+A continuation keeps its persisted workspace and rejects `--project` and
+`--cwd`. Start a new chat to choose another workspace.
 
 ### `chat`
 
@@ -1227,22 +1260,23 @@ guaranteed retention window. The CLI never resends automatically.
 `--approval-mode`/`--effort`/`--thinking`/`--model-option` (station#978) set
 per-invocation settings on an Agent whose resolved engine supports them. The
 server validates option keys after resolving the target; Station's engine does
-not support this engine-options bag. `--approval-mode` accepts exactly
+not support this engine-options bag. Claude and Codex accept `--approval-mode`;
+an ACP Agent accepts it when Station answers its approvals; other Agents refuse
+it. `--approval-mode` accepts exactly
 `ask`, `auto`, `never`, or `connection-default` (an invalid value is a usage
 error, exit 1, before any request); `--effort` and `--thinking` are
 otherwise engine-specific. `--model-option=key=value` is a repeatable
 escape hatch for any `modelOptions` key not covered by a named flag — named
-flags always win a key collision. The equals form is required by the current
-parser: a space-separated `--model-option key=value` is not supported and may
-become prompt text instead of an option. [#2732](https://github.com/kontourai/station/issues/2732)
-tracks rejection or support for that spelling. An option key the target engine's adapter
+flags always win a key collision. A bare `--model-option` or a space-separated
+`--model-option key=value` is a usage error before any request. An option key
+the target engine's adapter
 doesn't actually read is rejected with an explicit 400 naming the option
 and target (nothing is silently dropped); see
 `packages/contracts/src/provider.ts`'s `PROVIDER_MODEL_OPTION_SUPPORT` for
 the authoritative per-engine list. `--session=<id>` (or `--conversation=<id>`)
 continues the durable Conversation. Supported model overrides/options are
 forwarded for that turn; omission retains the current choice. Workspace flags
-are currently omitted as described above, not rejected.
+are rejected on continuation.
 
 `--model` is capability-gated at the same shared orchestration dispatch seam as
 the API. Omission may deliberately be engine-selected (Codex does not receive a
@@ -1280,16 +1314,17 @@ station approvals respond <thread-id> <request-id> <accept|acceptForSession|decl
 out-of-band (the notice just makes the wait legible). `--on-request=fail`
 stops waiting and exits **4** instead, leaving the session alive and
 resumable — it is never torn down (no `stopSession`) just because a
-request opened. `--json` carries a typed `pendingRequest` field
-(`requestId`/`requestType`/`title`/`respondCommand`) plus `lifecycleState` (the session's
-`SessionLifecycleState`, e.g. `needs_input`/`review_pending`) whenever
-either was observed. `pendingRequest` retains the last request-opened notice;
-the CLI does not clear it on resolution. With `--on-request=fail`, it explains
-why waiting stopped. With `wait`, even completed final JSON can retain that
-notice. Read the current Session/request before deciding that it still needs
-an answer; the field's presence alone is not current pending-state evidence.
-The response-contract correction is tracked in
-[#2741](https://github.com/kontourai/station/issues/2741).
+request opened. In `--json`, `lastObservedRequest` carries the last opening
+notice from this turn observation, with `requestId`, `requestType`, and
+`title`. The notice can describe an already resolved request. `lifecycleState`
+is included when observed.
+
+The legacy `pendingRequest` field includes `respondCommand` only when a
+bounded read confirms that an exact request on the accepted turn is still open
+and accepts an approval decision. On exit 4, this check is limited to the
+request that stopped the wait. Older peers and inconclusive reads yield only
+the observed notice. The check is a point-in-time observation. The responder
+still checks request identity and authority before applying a decision.
 
 **Managed-chat orchestration — landed, and not behind a flag.** A managed
 Station-agent `station chat <slug>` starts a private `station-agent`
@@ -1310,6 +1345,12 @@ the record for the Option A decision and the New-Chat privacy constraint.
 ### `sessions`
 
 Unified session management for managed conversations and orchestration-backed runtime sessions.
+Managed lists show one row per conversation. Runtime lists show individual
+Sessions and use the recorded Agent when Station supplies it. An Agent with
+a configured external engine can list and read its persisted Sessions while
+that engine is unavailable. Managed reads and conversation export accept
+the conversation root or a specific Session ID and require the Agent recorded
+for that address.
 
 ```
 station sessions list <agent> [--api-base=<url>]
@@ -1341,7 +1382,7 @@ targeted Station, so use `--station=<name>` to read another one.
 ```
 station sessions wait <session-id> [--until=turn-settled|idle] [--after-cursor=<n>] [--timeout=<seconds>] [--json]
 station sessions digest <session-id> [--turn-limit=<n>] [--cursor=<cursor>] [--json]
-station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor>] [--limit=<n>] [--json]
+station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor>|--from=start|end] [--limit=<n>] [--json]
 station sessions search <query...> [--continuation=<token>] [--json]
 ```
 
@@ -1403,7 +1444,8 @@ has the outcome, exit code, last state and turn fields, and a safe
 **`digest`** is the Session's recorded summary, newest turn first, with no
 model summarizing it. It shows each turn's request, how it ended, tool use,
 files and pull requests. **`transcript`** is the paged transcript read,
-starting at a search hit with `--around`. **`search`** finds your
+starting at a search hit with `--around`, or at the newest messages with
+`--from=end` (alone, not with `--around` or `--cursor`). **`search`** finds your
 conversation transcripts by phrase. A partial result lists its
 `incompleteSources` and prints a `--continuation` for the next page.
 
@@ -1428,17 +1470,52 @@ Project, title, worktree branch or folder, and any active work claims.
 Sessions on another Station or SSH Environment are never listed. It needs the
 same `session-cli-reads` Feature Preview as `sessions wait`.
 
+### `board` and `boards`
+
+Read or arrange widgets on a Session or Task Board. Task Boards require the
+owning Project slug. Pin reads one block as JSON from `--data`, `--file`, or
+piped stdin. Station checks the caller's access to the Board and requires
+source references when the block claims data. `--after` uses an existing
+widget's stable name.
+
+```bash
+station board read session "$SESSION_ID"
+station board read task "$TASK_ID" --project="$PROJECT_SLUG"
+station board pin session "$SESSION_ID" summary --file=summary.json
+station board move session "$SESSION_ID" summary --after=status
+station board unpin session "$SESSION_ID" summary
+station boards list
+station boards get "$BOARD_SLUG"
+```
+
+`boards list` and `boards get` read the authenticated person's saved Personal
+Boards. All six commands return JSON.
+
 ### `conversation`
 
-Export a conversation as a portable thread, or in a provider-native format,
-fork it into a new conversation, or settle or reopen it in your own inbox.
+Search conversations you can read, export them in a portable or
+provider-native format, fork or delete saved conversations, or settle or reopen them in your inbox.
 
 ```
+station conversation delete <agent> <conversationId> --confirm
+station conversation search <phrase> [--project=<slug>] [--agent=<slug>] [--limit=<n>]
 station conversation export <agent> <conversationId>
 station conversation fork <agent> <conversationId> [--target-agent=<slug>] [--project=<slug>] [--turn=<id>] [--idempotency-key=<key>] [--json]
 station conversation settle <conversationId> [--json]
 station conversation reopen <conversationId> [--json]
 ```
+
+Search returns matching titles and message excerpts as JSON. Filters narrow
+the conversations available to your Station credential. Results marked
+`partial` may omit matches. File conversations need a recorded owner matching
+your principal, so old records stamped with an OS alias can be absent.
+
+Delete requires confirmation and matches both the named Agent and your
+recorded owner identity. It applies to saved file conversations on personal
+Stations. Runtime-managed history and old rows with ambiguous ownership are
+refused.
+If a fork was retired before its file cleanup could finish, the CLI reports
+the incomplete deletion.
 
 `export`:
 
@@ -1711,7 +1788,7 @@ engine reports afterwards is shown separately as `lastDecision` on
 | `awaiting-acknowledgement` | The engine acknowledges decisions and has not yet. Codex normally does within a second. |
 | `acknowledged` | The engine closed the request after Station's well-formed reply. This is not proof it applied the decision as given; `engineStatus` carries the engine's own outcome when it reports one (Muse). |
 | `unacknowledged` | `reason: no-acknowledgement`: nothing arrived within the adapter's window (30 s for Codex), or the session ended first. Station has not re-sent the decision. A late acknowledgement replaces this with `acknowledged`. `reason: invalid-reply`: Station refused to send a reply the engine would not accept, so the engine is still waiting. |
-| `in-process` | Station's own engine consumed the decision. |
+| `in-process` | Station's own engine, or the GitHub Copilot (SDK) engine's in-process permission callback, consumed the decision. |
 | `closed-by-engine` | Codex closed the request on its own (for example when a turn is interrupted) before Station answered. Station made no decision (`status` is `cancelled`), and a decision sent afterwards is refused, since Codex would never read it. Printed as `Request req-1: closed by the engine before Station answered`. |
 | `not-reported` | The engine's protocol reports no delivery (Claude Code, ACP connections), or the decision predates delivery reporting. This is a capability, not a warning. |
 
@@ -1752,7 +1829,8 @@ station delegate --agent=codex --model-option=fastMode=true "Quick check" --json
 `connection-default` (an invalid value is a usage error, exit 1, before any
 request). `--model-option=key=value` is a repeatable escape hatch for any
 `modelOptions` key not covered by a named flag; named flags always win a
-key collision. An option key the target's adapter doesn't actually read is
+key collision. A bare or space-separated flag is a usage error before any
+request. An option key the target's adapter doesn't actually read is
 rejected with an explicit exit-3 error naming the option and target —
 including a Station agent target, whose `modelOptions` are inert (never
 read by the managed chat path), so accepting one there would silently do
@@ -2060,13 +2138,10 @@ board, a live transcript for one focused session, that session's pending
 approvals (tool name **and** input, answerable by a single keypress), and its
 Flow gate verdicts.
 
-**Current authentication limitation:** its
-[stream caller](../../packages/cli/src/commands/operate/shell.ts) uses raw `fetch`
-for `/api/orchestration/events`, so the credential configured for SDK requests
-does not accompany that stream. A protected Station can return 401 even when
-the same target's SDK reads succeed. The synthetic HTTP check reproduced that
-caller behavior; use `sessions`, `approvals` and `chat` while this path remains
-unrepaired.
+The [stream caller](../../packages/cli/src/commands/operate/shell.ts) uses the
+same selected Station and origin-bound credential as its Session reads.
+The stream stays open until quit or interruption and has no overall deadline.
+An unexpected disconnect ends Operate with an error. Run it again to reconnect.
 
 When a stream is admitted, the screen is
 reduced from one global `GET /api/orchestration/events` connection (the same
@@ -2236,6 +2311,24 @@ station connections profile-import <id> <profile-ref> [--include-credentials] [-
 station connections profile-apply <id> <profile-ref> --confirm [--timeout-ms=<ms>] [--api-base=<url>]
 ```
 
+`station connections update` for a command-backed (ACP) engine connection saves
+its name, on/off switch and default model (`config.defaultModel`) through that
+connection's own route, `PUT /acp/connections/<id>`. It reads the connection
+first (`GET /api/connections/<id>`, or the saved-but-unregistered list when the
+connection has no detail yet) and, when that read says it is an ACP connection,
+sends the update there directly, whether the patch is a full record or only a
+model, or a name and switch; the rest of a full connection record is a
+read-only echo and is not sent. A patch that names `command`, `args`, `cwd`,
+`icon` or `provideToolServers`, or none of the three settings, is refused
+before anything is sent: change those with `station acp connections update`.
+
+`station connections models` lists the catalog the Station currently knows.
+A listed model may still be rejected when the provider runs a turn. An
+accepted delegation acknowledges dispatch. Check `station delegate status`
+or `station delegate events` for the outcome and any classified reason.
+An unclassified ACP failure leaves the cause unknown. Check the engine and
+model access before explicitly continuing the task.
+
 `profile-env` replaces a credential profile's non-secret env overlay
 (`{"env":{}}` clears it). Credential-shaped names and values are refused by a
 heuristic (names such as `*_KEY`, `*_TOKEN`, `*_AUTH`, `*_HEADERS`, `*_PAT`;
@@ -2248,7 +2341,7 @@ with the offending variable names when the saved overlay breaks the rules;
 `create`, `update` and `delete` print the resolved target to stderr
 (`Target: station=… endpoint=… source=…`) before the request, because the
 default target can be a saved remote Station. `create` refuses an `id` that
-already names a Model connection on that Station; use `update` instead.
+already names a provider on that Station; use `update` instead.
 
 ### `flow`
 
@@ -2327,11 +2420,16 @@ station schedule disable <job> [--api-base=<url>]
 station schedule delete <job> [--api-base=<url>]
 ```
 
-`create` and `update` accept either the compatible `cron` field or a canonical
+`create` needs a `prompt` and a slug `name`, a `displayName`, or both; with
+only `displayName` the host picks an unused slug, and the host judges what a
+display name may contain. The Station Control `add_job` tool takes the same
+fields. `create` and `update` accept either the compatible `cron` field or a canonical
 schedule object: `{kind:"cron",expr,timezone?}`,
 `{kind:"every",everyMs}`, or `{kind:"at",timeMs,deleteAfterRun?}`, and an
 optional `target` that runs each time in a conversation (see
-[Automations](../user/automations.md)). There is no `station automations`
+[Automations](../user/automations.md)). `create` prints the create answer,
+`output` and `name` (the slug the job was stored under), and the Station
+Control `add_job` tool returns the same `data`. There is no `station automations`
 alias for these verbs: that name's `enable`, `disable` and `delete` are
 reserved for automation rules (`AUTOMATION_OPERATOR_SURFACE`). The same
 operator lifecycle is exposed by the HTTP API, React-free SDK client, and
@@ -2341,22 +2439,68 @@ intentionally API-only.
 ### `automation`
 
 ```
-station automation deliveries [--limit=<1-200>] [--api-base=<url>]
+station automation deliveries [--limit=<1-200>]
+station automation episodes [--limit=<1-200>]
+station automation retry-episode <rule-id> <episode-id>
+station automation sources
+station automation source-create --data=<json>|--file=<path>
+station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
+station automation source-disable <source-id>
+station automation source-delete <source-id>
+station automation rules
+station automation rule-create --data=<json>|--file=<path>
+station automation rule-update <rule-id> --data=<json>|--file=<path>
+station automation enable <rule-id> [--expected-fingerprint=<sha256>]
+station automation disable <rule-id>
+station automation delete <rule-id>
 ```
 
-Requires management access and the **GitHub automation observations** Feature
-Preview. Prints `deliveries` (default 50) and `polls` through
-`GET /automations/deliveries`: each row's outcome (`matched`, `no-match`,
-`ignored`, `refused` with a reason, or `duplicate`), its semantic key, and its
-rule and episode ids. Each row's `decisions` lists every matched `observe` or
-`live` rule with its mode and outcome: `would-start` or `suppressed` (with a
-reason) for an `observe` rule, `intent-retained` or `suppressed` for a `live`
-one, plus the rule name, action kind, Project, Agent and episode id. `polls`
-retains partial coverage and failed observations with their last poll time and
-cursor; missing coverage is not success. This command reads history only; an
-`observe` rule never starts work, and `live` rules act only through the separate
-action previews. The other `AUTOMATION_OPERATOR_SURFACE` verbs are not available
-yet.
+A rule's `action.projectId` and a source grant's `projectId` accept a
+Project's id or slug (for example `"projectId":"station"`). Station stores the
+id, and refuses a value that names no Project, quoting it. A rule's
+`action.approvalMode` is `ask` (the default when omitted), `auto` or
+`connection-default` (the Agent's own approval settings; nothing is sent).
+An Agent that cannot take the rule's mode, including an omitted one, is
+refused before any Task is created.
+
+Every action takes `--api-base=<url>`. Each is one `AUTOMATION_OPERATOR_SURFACE`
+verb under `/automations` (see
+[Operator surface](../design/automations.md#operator-surface)). Reads need
+management access; every change needs the operator in person, so an agent
+session or Station Control is refused. Everything except `disable`,
+`source-disable`, `delete` and `source-delete` also needs the **GitHub
+automation observations** Feature Preview.
+
+`deliveries` prints `deliveries` (default 50) and `polls`: each row's outcome
+(`matched`, `no-match`, `ignored`, `suppressed` or `refused` with a reason,
+`started`, `failed`, `stopped`, `indeterminate` or `duplicate`), its
+semantic key, and its rule and episode ids. A delivery whose action is held by
+a limit reads `suppressed` with that reason; `stopped` means a person
+stopped the Agent's turn (any other stop reads `failed`). Each row's `decisions` lists every matched
+`observe` or `live` rule with its mode and outcome: `would-start` or
+`suppressed` (with a reason) for an `observe` rule, `intent-retained` or
+`suppressed` for a `live` one, plus the rule name, action kind, Project, Agent
+and episode id. `polls` retains partial coverage and failed observations with
+their last poll time and cursor; missing coverage is not success.
+
+`sources` and `rules` print the configuration with its
+`configurationFingerprint`. `source-create` creates a disabled `github-poll`
+source; `rule-create` creates a `dispatch-task` rule (JSON with `sourceId`,
+`name`, `match`, optional `episode`, `action` and `rateLimit`) in `observe`
+mode; `rule-update` replaces those fields except `sourceId`. `enable` sets a
+rule `live` and `disable` sets it `off`. `enable`, `source-enable` and
+`rule-update` read the current fingerprint unless you pin the one you reviewed
+with `--expected-fingerprint` (or `expectedFingerprint` in the JSON). Isolated
+repair rules, and sources that grant repair or publication, are managed by the
+isolated repair API instead. A source can be deleted only once no rule names
+it.
+
+`episodes` lists unclosed episodes (`open`, `exhausted`, `indeterminate`).
+`retry-episode` gives an exhausted episode, or an open one marked
+`startFailed` (its Agent never started), exactly one more attempt under the
+rule's current policy; it is refused for an indeterminate episode, one with
+pending or running work, an event older than 72 hours, or a rule that may not
+act now.
 
 ### `runs`
 
@@ -2417,6 +2561,10 @@ station auth terminal [--api-base=<url>]
 station auth users search <query> [--api-base=<url>]
 station auth users get <alias> [--api-base=<url>]
 ```
+
+`auth users search` prints the result array on success. If the selected
+Station’s directory provider is unavailable, the command exits with an error.
+
 
 ### `branding`
 
@@ -2677,7 +2825,8 @@ SIGTERM starts elsewhere. `service stop` therefore ends the task, waits for
 the launcher to stop Station and exit (up to its 150-second stop budget, after
 which it ends the launcher by pid only if the launcher's start time proves the
 pid is still the launcher's, and otherwise refuses, naming the pid), and then
-stops anything left by record.
+stops anything left by record. For a Windows archive service, `service uninstall`
+completes the same stop sequence before removing the task and its wrapper.
 If the launcher process itself is killed, nothing starts it again until the
 next logon or `service start`.
 `station service status` shows the update (`update` in `--json`), and in this
@@ -3015,7 +3164,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 |------|---------|-------------|
 | `--port=<n>` | worktree-derived development port (or explicit release channel port) | API server port |
 | `--ui-port=<n>` | worktree-derived development port (or explicit release channel port) | UI static file server port |
-| `--host=<address>` | existing lifecycle default (`127.0.0.1` under a managed policy without `remote` clients) | Explicit bind address for all four Station listeners: API, terminal, voice, and UI. Dogfood uses `127.0.0.1`. Under a [managed policy](../guides/managed-policy.md#network-exposure) without `remote` clients, a non-loopback address is refused, and so is a non-loopback `STATION_HOST` in the environment. |
+| `--host=<address>` | existing lifecycle default (`127.0.0.1` under a managed policy without `remote` clients) | Bind address for API, voice, UI, and consent. Terminal upgrades use the API listener. A concrete API bind also exposes the same API on `127.0.0.1` at the same port for local control and the UI proxy, without accepting local-only credentials from LAN peers. Dogfood uses `127.0.0.1`. Under a [managed policy](../guides/managed-policy.md#network-exposure) without `remote` clients, a non-loopback address is refused, and so is a non-loopback `STATION_HOST` in the environment. |
 | `--clean` | — | Clean the selected Station home before starting |
 | `--force` | — | Skip the confirmation prompt for destructive cleanup |
 | `--allow-default-home-clean` | — | Required together with `--force` to delete the selected default runtime home |
@@ -3032,7 +3181,8 @@ Detached processes are tracked per instance in `.station/instances/<instance-id>
 **The server runs under the [process supervisor](../design/process-supervisor.md).**
 `start` launches `station-supervisor.js` from the instance's build directory,
 and the supervisor runs the core server as a supervised generation and holds
-its three listeners. The instance record, the home registry entry, and the
+its API, voice and consent listeners, plus the loopback API socket when needed.
+The instance record, the home registry entry, and the
 active-local-station record name the supervisor's pid (`"supervised": true`
 in the record): the supervisor owns the instance while core server generations
 come and go beneath it. `station restart` hands off to a new generation in
@@ -3699,8 +3849,9 @@ or a file with an existing SQLite WAL. This includes
 WAL and shared-memory sidecars are not copied. Symlinks in included content,
 corrupt databases, detected active instances, and
 configured size/count limits fail closed. Volatile logs, monitoring output,
-service state, temporary files, live instance records, and the top-level
-quarantine directory are excluded. Native-engine effect custody in
+service state, temporary files, live instance records, provider-owned
+`engine-profiles/`, and the top-level quarantine directory are excluded.
+Native-engine effect custody in
 `service/engine-effects/` stays with the current home across update rollback and is also
 excluded from backups. Re-acquirable `media-tools/` downloads and
 pinned `engines/` installs are also excluded; a restored home requires host
@@ -3777,10 +3928,10 @@ station home reset --confirm [--if-incompatible] [--home=<dir>] [--base=<dir>] [
 | `--json` | Print the result (`{"archived":..., "archivePath"?:..., "projectHome":...}`) as JSON |
 
 Without `--if-incompatible`, this can archive a compatible home too. It checks
-the lifecycle instance records, then holds the home maintenance lease while
-rechecking inactivity and renaming the home. Live or unverifiable runtime
-leases refuse reset. This path does not separately consult the home-scoped
-service registry. Stop every process using the home first; use
+the launcher lifecycle records and the home-scoped instance registry, then
+holds the home maintenance lease while rechecking inactivity and renaming the
+home. Live or unverifiable runtime leases, live registry entries, and corrupt
+or untrusted registries refuse reset. Stop every process using the home first. Use
 `station service stop` for a supervised service. A successful reset
 preserves the old directory but does not itself start or scaffold the new home.
 
@@ -3811,20 +3962,19 @@ that Station's credential (`--credential`, `STATION_API_CREDENTIAL`, or the
 saved Station's), and runs under the shared request deadline. A reply that is
 not JSON is reported with its HTTP status.
 
-**Current restore limitation ([#2734](https://github.com/kontourai/station/issues/2734)).**
-The command confirms the returned preview immediately, without showing the
-paths it will change. To review a restore before confirming it, use the
-workspace checkpoint UI or API described in
-[workspace checkpoints](../user/workspace-checkpoints.md). This describes the
-caller's code; a CLI restore against a protected Station has not been verified
-end to end.
+Run without `--confirm` to display the affected paths, current and checkpoint
+tree hashes, and preview expiry. `--phase` selects `baseline` or `settle`
+(default) for the preview. Confirm in a second invocation with the same
+Station, thread and turn. Pass the preview ID and observed current-tree hash
+from the reviewed preview. The preview already binds the phase.
 
 ```
 station checkpoints [status] [--json]
 station checkpoints prune (--thread=<threadId> | --all) [--gc] [--json]
 station checkpoints history --thread=<threadId> [--json]
 station checkpoints retention --thread=<threadId> [--json]
-station checkpoints restore --thread=<threadId> --turn=<turnId> [--phase=baseline|settle] --confirm [--station=<name>|--api-base=<url>] [--json]
+station checkpoints restore --thread=<threadId> --turn=<turnId> [--phase=baseline|settle] [--station=<name>|--api-base=<url>] [--json]
+station checkpoints restore --thread=<threadId> --turn=<turnId> --confirm --preview-id=<id> --expected-current-tree-sha=<sha> [--station=<name>|--api-base=<url>] [--json]
 ```
 
 | Action | Description |
@@ -3833,17 +3983,16 @@ station checkpoints restore --thread=<threadId> --turn=<turnId> [--phase=baselin
 | `prune` | Removes a thread's checkpoint refs and reflogs (and the index/archive records naming it). Requires `--thread=<id>` or `--all`. `--gc` additionally runs `git gc --prune=now --quiet` in each affected repo so the space is actually freed, not just eligible for the next `gc.reflogExpire` window. |
 | `history` | Lists recorded checkpoint-restore events for one thread from `checkpoint-restores.json`. A missing file means nothing was recorded; a file that cannot be read as a restore audit is reported as `audit unavailable` and exits 1, as `retention` does. |
 | `retention` | Lists recorded checkpoint-retention sweep events for one thread from `checkpoint-retention.json`. |
-| `restore` | Requires `--confirm`, requests a preview, then immediately submits its `previewId` and `currentTreeSha`; it does not display the changed paths/tree before confirming (see above). The server owns preview identity, expiry, current-tree, and active-turn checks. |
+| `restore` | Shows a read-only preview of workspace changes; with explicit confirmation, submits the reviewed preview ID and tree hash. Station owns authority, expiry, current-tree, and active-turn checks. |
 
-`--json` on every action prints one JSON document instead of the
-human-readable form.
+`--json` prints one JSON document. Preview prints its details under `data`
+and confirmation prints the restore receipt there.
 
 ```bash
-station checkpoints
-station checkpoints prune --thread=abc123 --gc
-station checkpoints prune --all --gc
-# Restore confirms without showing the changed paths; review it in the UI first.
-station checkpoints restore --thread=abc123 --turn=turn-7 --confirm --station=work
+station checkpoints restore --thread=abc123 --turn=turn-7 --station=work
+# Review the paths, then substitute the preview ID and current-tree hash from that output.
+station checkpoints restore --thread=abc123 --turn=turn-7 --station=work \
+  --confirm --preview-id="$preview_id" --expected-current-tree-sha="$current_tree_sha"
 ```
 
 Restore changes workspace files only. It does not rewind conversation history
@@ -3854,6 +4003,15 @@ workspace was unchanged.
 Checkpoint capture itself only runs when the `workspaceCheckpoints` setting
 is on (off by default) — `status` reporting no threads does not mean the
 feature is broken, it means nothing has been captured.
+
+### `storage`
+
+Run `station storage` to print the targeted Station's database storage report
+as JSON. It uses the normal [target flags](#choosing-which-station-a-command-talks-to)
+and requires operator access on a personal Station. Enable **Database storage
+report** in **Settings → Advanced → Feature previews**. A refused request exits
+nonzero. See the [database storage report reference](api.md#database-storage-report)
+for fields and thresholds.
 
 ### `doctor`
 
@@ -4263,7 +4421,7 @@ station shortcut
 
 ### `registry`
 
-Unified catalog and plugin registry behavior for the Registry surface:
+Unified catalog and plugin registry behavior behind Apps › Discover and the catalogue pages:
 
 ```bash
 station registry
@@ -4324,7 +4482,7 @@ station registry install demo-layout
 The install command currently submits the ID without a preview decision.
 Executable or lifecycle-bearing entries are refused by the canonical installer;
 [#2809](https://github.com/kontourai/station/issues/2809) tracks the missing CLI
-consent flow. Use the Registry UI or `station plugin install <source>` to review
+consent flow. Use Apps › Discover or `station plugin install <source>` to review
 and submit consent. A successful catalog read does not prove installation.
 
 `examples/registry/manifest.json` is the reproducible local fixture used by
@@ -4369,6 +4527,43 @@ station plugin install git@github.com:org/my-plugin.git
 station plugin install ./path/to/local-plugin
 station plugin install https://github.com/org/plugin.git --skip=agent:plugin:chat
 ```
+
+When Station saves the plugin but its runtime activation does not finish (a
+`202` whose receipt says `recovery: "required"`), `station plugin install`,
+`station plugin update` and `station registry install` print `⚠️ Installed …,
+but … so it is not active.` (or `Updated …`) and **exit 2**, so a script does
+not continue as if the plugin were active. Station does not retry the
+activation: recover it with `station plugin recover <name>` or **Recover
+plugin** in Apps › Library; do not install it again. `station plugin install` refuses
+a plugin that already reads Needs recovery, installing nothing, unless you pass
+`--reinstall` to install another copy on purpose. A plugin the server is still
+activating (its row carries `activationInFlight`) is not stopped: `station
+plugin install` and `station plugin recover` say it is still activating, to
+check again shortly, change nothing and exit 0. A change the receipt says
+Station finishes on its own (`recovery: "none"`, such as a legacy git update)
+prints that it finishes in the background and exits 0, and `station plugin
+remove` reports a removal saved this way as removed, exit 0. A receipt from an
+older Station without `recovery` exits 2 and says to check the plugin's row. A
+`202` without the saved marker is still an error.
+
+### `plugin recover <name>`
+
+Recover an installed plugin that reads **Needs recovery**, as **Recover
+plugin** does in Apps › Library, for example on a headless home server.
+
+```
+station plugin recover <name> [--yes]
+```
+
+It reads the recovery review and prints what it found: the retained contents
+digest, the registry claim, the permissions it requires and the ones awaiting
+approval, and each retained dependency. Then it asks for your decision; a
+non-interactive run is refused unless `--yes` approves what was printed.
+It sends exactly the reviewed revisions. Recovery uses the retained code and
+data and downloads nothing. When it activates the plugin, any trusted
+permissions it still needs are listed for the separate host approval in
+Apps › Library. When the activation does not finish within the activation limit, it
+says so and exits 2: a retry may work, or remove the plugin.
 
 ### `plugin preview <source>`
 
@@ -4481,7 +4676,7 @@ station plugin create [name] [--template=<pane|full|provider>]
 
 Every template writes an Agent Plugins 1.0 `plugin.json` whose Station
 settings live under `extensions["io.kontourai.station"]`. The same templates
-back the in-app **Plugins → New plugin** action
+back the in-app **Apps › Library → New plugin** action
 (`packages/shared/src/plugin-scaffold.ts`). The name must match the Agent
 Plugins name grammar: lowercase letters, digits, hyphens or periods.
 
@@ -4596,12 +4791,20 @@ During rollout, Station still recognizes the prior `<cwd>/.station.pids` file wh
 
 A prebuilt server archive keeps this state outside itself, in `<root>/state/<channel>/instances/` of the Station root the instance's home belongs to. The root follows from the path of the home the command resolved, however it was given (`--home`, `--base`, `STATION_HOME` or the default), and from nothing else: a home at `<root>/instances/...` belongs to `<root>`, which makes the default `~/.station` (`%USERPROFILE%\.station` on Windows); any other home, including a `--temp-home`, is its own root and holds its state, which goes when the home is removed. `STATION_ROOT` does not move it. So `STATION_HOME=/srv/st station start` and `station stop --home=/srv/st` read the same records, and a start from a non-default home prints its stop command with `--home`. A bare `station stop` searches the root of the home a bare command targets (`STATION_HOME` or the default). An archive's port-conflict and shared-home checks likewise see only instances recorded in the same root; a port another root's instance holds still fails the bind. The archive can therefore be read-only, and every extracted version of one channel shares the records: the next version's `station stop` finds what the previous one started. For the same reason an archive's implicit instance id (no `--instance`, non-default home or ports) hashes the channel, home and ports rather than the archive's directory. Source checkouts are unchanged.
 
-The CLI requires the instance-state directory (`.station/instances` in a checkout, `<root>/state/<channel>/instances` for an archive) to be an owned, non-symlinked directory with mode `0700`; if it isn't (e.g. a checkout that predates this check, or a directory created with a looser umask), `station start`/`station build` fails with `Unsafe Station instance-state directory (expected owned mode 0700): <path>`. Fix it with `chmod 700` on the path the error names, for example:
+On POSIX, the CLI requires the instance-state directory (`.station/instances` in a checkout, `<root>/state/<channel>/instances` for an archive) to be an owned, non-symlinked directory with mode `0700`; if it isn't (e.g. a checkout that predates this check, or a directory created with a looser umask), `station start`/`station build` fails with `Unsafe Station instance-state directory (expected owned mode 0700): <path>`. Fix it with `chmod 700` on the path the error names, for example:
 
 ```bash
 chmod 700 .station/instances                    # checkout
 chmod 700 ~/.station/state/stable/instances     # stable archive, default home
 ```
+
+Windows checks actual current-user-only directory and record DACLs through
+retained native handles, refusing reparse paths and unrelated access. An
+inherited owner-only DACL is protected before use; a broader ACL is not
+silently repaired. `chmod` does not repair Windows ACLs. Publication verifies
+the final file identity and bytes, and removal quarantines only the record
+that was securely read. See [development](../guides/development.md) for log
+privacy and the separate execution-safe policy for existing explicit log parents.
 
 **Not the same thing as `<STATION_HOME>/instances.json`.** That is a
 separate, home-scoped (not CWD-scoped) cross-process instance registry

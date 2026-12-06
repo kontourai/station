@@ -1,6 +1,9 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import { classifyManagedModelBinding } from '@kontourai/station-contracts/managed-model-binding';
+import {
+  AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
+  classifyManagedModelBinding,
+} from '@kontourai/station-contracts/managed-model-binding';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   createEmbeddingProvider,
@@ -199,8 +202,8 @@ export function resolveManagedModelIdentity(
     const label = providerConnection.name || providerConnection.id;
     throw new ManagedModelUnavailableError(
       gatingFault === 'unreachable'
-        ? `Model connection '${label}' could not be reached at its last check. Check that the provider is running and reachable, then test it again in Connections.`
-        : `Model connection '${label}' was refused by its provider at its last check. Fix its settings and test it again in Connections.`,
+        ? `Provider '${label}' could not be reached at its last check. Check that the provider is running and reachable, then test it again in Customize › Providers.`
+        : `Provider '${label}' was refused by its service at its last check. Fix its settings and test it again in Customize › Providers.`,
     );
   }
   const modelId = firstDefinedString(
@@ -493,8 +496,7 @@ function classifyManagedProviderConnection(
     default:
       return {
         kind: 'ambiguous',
-        reason:
-          'Multiple enabled LLM provider connections require an explicit default.',
+        reason: AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
       };
   }
 }

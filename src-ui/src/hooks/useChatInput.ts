@@ -58,6 +58,7 @@ import {
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
 import { describeStationFailure } from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
+import { readPendingEngineStart } from './orchestration/engineStartWaits';
 import { describeStopTurnOutcome } from './useActiveChatSessionMessaging';
 import { useCancelMessage, useSendMessage } from './useActiveChatSessions';
 import { useAutocompleteState } from './useAutocompleteState';
@@ -255,6 +256,27 @@ export function useChatInput({
   const currentAgent = connection ? undefined : hostAgent;
   const cancelMessage = useCancelMessage(apiBase, connection);
 
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDraftRef = useRef<{ sessionId: string; text: string } | null>(
+    null,
+  );
+  /**
+   * Empties the TEXT of `sid`'s saved draft, including a keystroke of that
+   * chat not yet saved. Its quotes stay: they are the person's, not the
+   * command's. Another chat's pending save is left to land.
+   */
+  const dropSavedDraftText = useCallback(
+    (sid: string) => {
+      if (pendingDraftRef.current?.sessionId === sid) {
+        pendingDraftRef.current = null;
+        if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      setDraft(sid, '');
+    },
+    [setDraft],
+  );
+
   // Slash commands
   const { commands: slashCommands } = useSlashCommands(
     agentSlug,
@@ -267,7 +289,7 @@ export function useChatInput({
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
       if (connection && connection.routeKind !== 'host') return false;
-      return handleSlashCommand(sid, command, {
+      const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
         bindingStatus:
@@ -284,14 +306,25 @@ export function useChatInput({
           }),
         autocomplete: {
           openModel,
-          openNewChat: onOpenNewChat || (() => {}),
+          openNewChat: onOpenNewChat,
           closeCommand,
           closeAll,
         },
       });
+      // A command that ran here empties the composer: its line is not unsent
+      // text, so the saved draft keeps none of it. One that did not run
+      // (unknown, refused, unreadable) leaves its line in the composer to be
+      // corrected, and saved with it.
+      if (
+        (result === true || result === 'CLEAR') &&
+        !activeChatsStore.getSnapshot()[sid]?.input
+      )
+        dropSavedDraftText(sid);
+      return result;
     },
     [
       handleSlashCommand,
+      dropSavedDraftText,
       connection,
       openModel,
       onOpenNewChat,
@@ -425,7 +458,7 @@ export function useChatInput({
       activeChatState?.turnInFlight ?? false,
     );
   const modelSelectionReason = continuationOverrideUnsupported
-    ? 'This engine can choose a model for a new chat, but cannot change it in an existing conversation.'
+    ? 'Choose a model and any advertised thinking effort when starting a new chat with this engine.'
     : engineModelSelection.state === 'unsupported'
       ? 'This engine does not support model selection for a chat session.'
       : availableModels.length === 0
@@ -445,10 +478,6 @@ export function useChatInput({
       support.model_selection ||
       runtimeHasSessionOptions);
 
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingDraftRef = useRef<{ sessionId: string; text: string } | null>(
-    null,
-  );
   const flushDraft = useCallback(() => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
     draftTimerRef.current = null;
@@ -578,8 +607,15 @@ export function useChatInput({
         ambientContext?: string;
         /** Hold this as a follow-up even when the engine can steer. */
         queueOnBusy?: boolean;
+        requireSteer?: boolean;
         /** The host holds a queued follow-up's files (`followUpAttachments`). */
         queueFilesOnBusy?: boolean;
+        /** Called once the send has settled: whether Station admitted it. */
+        onSent?: (admitted: boolean) => void;
+        /** What became of this send at the server: see `useSendMessage`. */
+        onAdmission?: (
+          status: 'accepted' | 'not-invoked' | 'indeterminate',
+        ) => void;
       },
     ) => {
       if (!sessionId || !agentSlug) return;
@@ -696,11 +732,13 @@ export function useChatInput({
               }
             : {}),
           ...(options?.queueOnBusy ? { queueOnBusy: true } : {}),
+          ...(options?.requireSteer ? { requireSteer: true } : {}),
           ...(options?.queueOnBusy && options.queueFilesOnBusy
             ? { queueFilesOnBusy: true }
             : {}),
           connection,
           onDurable: handOffDraft,
+          ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its
@@ -730,6 +768,7 @@ export function useChatInput({
             .some((quote) => !submittedQuotes.includes(quote))
         ) {
           chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
+          options?.onSent?.(sent === true);
           return;
         }
         pendingDraftRef.current = null;
@@ -737,6 +776,9 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       }
+      // Whether Station admitted the send: one kept in the outbox for its
+      // delivery lookup, or refused, was not.
+      options?.onSent?.(sent === true);
     },
     [
       sessionId,
@@ -788,7 +830,12 @@ export function useChatInput({
     // Until the authorized conversation window identifies that child, Stop
     // must remain unavailable rather than guessing the legacy/root id and
     // supervising the wrong execution context.
-    if (currentChat?.conversationId && !currentChat.currentSessionId) {
+    // An owned pending first start supplies its own authorized Stop target.
+    if (
+      currentChat?.conversationId &&
+      !currentChat.currentSessionId &&
+      !readPendingEngineStart(apiBase, currentChat.conversationId)
+    ) {
       showToast(
         'Restoring this conversation before Stop is available.',
         'info',
@@ -811,7 +858,7 @@ export function useChatInput({
       role: 'system',
       content: describeStopTurnOutcome(outcome),
     });
-  }, [sessionId, cancelMessage, addEphemeralMessage, showToast]);
+  }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
 
   const handleClearInput = useCallback(() => {
     if (!sessionId) return;
@@ -1003,7 +1050,7 @@ export function useChatInput({
       if (!isAlreadyActive) {
         addEphemeralMessage(sessionId, {
           role: 'system',
-          content: `Model changed to **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
+          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
         });
       }
       closeModel();
@@ -1138,32 +1185,18 @@ export function useChatInput({
   const handleAcpSessionModeChange = useCallback(
     (modeId: string) => {
       if (!sessionId) return;
-      const previousMode =
-        activeChatState?.requestedProviderOptions?.mode ??
-        activeChatState?.currentModeId;
-      if (previousMode === modeId) return;
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      const requested = current?.requestedProviderOptions;
+      if ((requested?.mode ?? current?.currentModeId) === modeId) return;
       updateChat(sessionId, {
-        currentModeId: modeId,
-        requestedProviderOptions: {
-          ...(activeChatState?.requestedProviderOptions ??
-            activeChatState?.providerOptions ??
-            {}),
-          mode: modeId,
-        },
-      });
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `Session mode changed to **${modeId}**`,
+        requestedProviderOptions: updateModelRuntimeOption(
+          requested ?? current?.providerOptions ?? {},
+          'mode',
+          modeId,
+        ),
       });
     },
-    [
-      activeChatState?.currentModeId,
-      activeChatState?.providerOptions,
-      activeChatState?.requestedProviderOptions,
-      sessionId,
-      updateChat,
-      addEphemeralMessage,
-    ],
+    [sessionId, updateChat],
   );
 
   const handleModelReset = useCallback(() => {

@@ -139,7 +139,7 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
     reach: 'host-hands',
     host: 'Install it on this computer:',
     paired: (hostName) =>
-      `Install it on ${hostName}, the computer Station runs on. Engines run there, not on this device.`,
+      `Install it on ${hostName}. Engines run there, not on this device.`,
   },
   'engine-recheck-not-permitted': {
     // Re-checking runs the host user's login shell, so it needs the operate
@@ -171,7 +171,7 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
     // the question a person types one into a phone with.
     host: '',
     paired: (hostName) =>
-      `The key is saved on ${hostName}, the computer Station runs on, and never sent back to this device.`,
+      `The key is saved on ${hostName} and never sent back to this device.`,
   },
   'engine-sign-in': {
     // The engine signs in on the host and keeps its credentials there;
@@ -179,7 +179,7 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
     reach: 'remote-safe',
     host: 'The engine keeps its own sign-in on this computer.',
     paired: (hostName) =>
-      `Signing in here signs the engine in on ${hostName}, the computer Station runs on. The engine keeps its sign-in there.`,
+      `Signing in here signs the engine in on ${hostName}. The engine keeps its sign-in there.`,
   },
   'engine-sign-in-terminal': {
     reach: 'remote-safe',
@@ -216,6 +216,19 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
       `Full logs are available on ${hostName}. This device shows a redacted copy.`,
   },
 };
+
+/**
+ * What a sentence calls the computer Station runs on: its own name when it has
+ * one. Without a name, "this computer" is true only on the host itself; a
+ * paired phone or laptop, or a device whose presentation has not loaded, says
+ * "the computer Station runs on", so a sentence never names the wrong machine.
+ */
+export function hostLabel(p: DevicePresentation | undefined): string {
+  if (p?.hostName) return p.hostName;
+  return p?.deviceClass === 'host'
+    ? 'this computer'
+    : 'the computer Station runs on';
+}
 
 /**
  * The copy for `id` as the CURRENT device should read it.

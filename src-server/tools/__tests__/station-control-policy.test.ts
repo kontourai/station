@@ -57,7 +57,6 @@ const DECISION_1_BOUND_OPERATOR = [
   'connect_ssh_environment',
   'disconnect_ssh_environment',
   'remove_ssh_environment',
-  'list_delegation_targets',
   'reindex_knowledge',
   'migrate_knowledge',
   // Guides are shared server state; the first slice keeps bound operator authority.
@@ -75,6 +74,13 @@ const DECISION_2_OPERATOR_READS = [
   'check_plugin_updates',
   'list_delegation_environments',
   'read_pull_request_guide',
+  // #4513: Station-wide sources, rules and execution ledger.
+  'list_automation_sources',
+  'list_automation_rules',
+  'list_automation_deliveries',
+  'list_automation_episodes',
+  // Database diagnostics include sizes for Sessions across the Station.
+  'storage_report',
 ];
 // Decision 2 (slice B): reads scoped to the principal the caller's session
 // acts for. Transcribed from the slice B brief, independently of the table.
@@ -271,7 +277,7 @@ describe('station-control authority table: the owner decisions', () => {
     );
   });
 
-  test('no other tool requires the operator: the operator set is exactly decision 1', () => {
+  test('the operator set matches the owner decisions for reads and mutations', () => {
     const operator = TABLE.filter(([, p]) => p.role === 'operator').map(
       ([n]) => n,
     );
@@ -415,10 +421,6 @@ describe('station-control authority table: shared leaves', () => {
     (route) => `${route.method} ${route.path}`,
   );
   const EXPECTED_WEAKENED: Record<string, readonly string[]> = {
-    // Every dispatch leaf it reaches is shared with dispatch (slice C). Its
-    // remote-target leaves are the operator's alone since slice C2a, so they
-    // no longer loosen it.
-    list_delegation_targets: DISPATCH_LEAVES,
     // Its own respond leaf is strict; the rest is the dispatch plumbing it
     // shares (slice C). The respond COMMAND on /commands is held to a bound
     // operator by the leaf's own rule, not by this entry.
@@ -1164,6 +1166,10 @@ describe('#4769: the tools a restricted session keeps', () => {
     'uninstall_skill',
     'update_skill',
     'run_independent_review',
+    'list_automation_sources',
+    'list_automation_rules',
+    'list_automation_deliveries',
+    'list_automation_episodes',
     'add_job',
     'update_job',
     'run_job',
@@ -1181,6 +1187,8 @@ describe('#4769: the tools a restricted session keeps', () => {
     'respond_to_task_request',
     'interrupt_task',
     'send_to_session',
+    'watch_pull_request_status',
+    'cancel_coordination_subscription',
     'interrupt_session',
     'create_ssh_environment',
     'get_ssh_environment',
@@ -1212,8 +1220,18 @@ describe('#4769: the tools a restricted session keeps', () => {
 
   test('the served list follows an Agent selection, and a withheld route is the device, preview or settings route', () => {
     expect(
-      restrictedNetworkStationControlTools(['task_record', 'device_open']),
-    ).toEqual(['task_record']);
+      restrictedNetworkStationControlTools([
+        'task_record',
+        'request_device_agent_access',
+        'device_open',
+      ]),
+    ).toEqual(['task_record', 'request_device_agent_access']);
+    expect(
+      restrictedNetworkRouteWithheld(
+        'POST',
+        '/api/device-agent/request-access',
+      ),
+    ).toBe(false);
     expect(restrictedNetworkStationControlTools()).not.toContain('device_open');
     expect(
       restrictedNetworkRouteWithheld('POST', '/api/device-agent/open'),
@@ -1222,5 +1240,39 @@ describe('#4769: the tools a restricted session keeps', () => {
     expect(restrictedNetworkRouteWithheld('GET', '/agents')).toBe(false);
     // A route no tool owns is left to the other rules.
     expect(restrictedNetworkRouteWithheld('GET', '/no/such/route')).toBe(false);
+  });
+});
+
+describe('the own-Task grant list (#4511)', () => {
+  const OWN_TASK_TOOLS = [
+    'get_task_brief',
+    'task_record',
+    'task_summary_update',
+    'task_thread_list',
+    'task_thread_reply',
+  ];
+  const widening =
+    'Adding a tool to the own-Task grant widens what an unattended automation ' +
+    "Session may do in a person's turn; it needs an owner decision. Update " +
+    'this list only with that decision.';
+
+  test('exactly these tools are marked ownTask, and each route serves only its tool', () => {
+    const marked = TABLE.filter(([, policy]) => policy.ownTask === true)
+      .map(([name]) => name)
+      .sort();
+    expect(marked, widening).toEqual(OWN_TASK_TOOLS);
+    for (const name of marked) {
+      const policy = STATION_CONTROL_TOOL_POLICY[
+        name as keyof typeof STATION_CONTROL_TOOL_POLICY
+      ] as StationControlToolPolicy;
+      expect(policy.routes.length, name).toBeGreaterThan(0);
+      for (const route of policy.routes) {
+        const match = matchStationControlRoute(route.method, route.path);
+        expect(
+          match?.owners,
+          `${name}: ${route.method} ${route.path} is served by another tool. ${widening}`,
+        ).toEqual([name]);
+      }
+    }
   });
 });

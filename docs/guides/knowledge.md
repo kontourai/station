@@ -96,6 +96,38 @@ Station also retains the older per-Project document/namespace API through
 providers. It is not the same interface as the store/index routes described
 here; the migration section explains how their data is related.
 
+The [Enterprise Notes example](../../examples/enterprise-layout/README.md#knowledge-namespaces)
+uses the older document API. Applying its layout registers `enterprise-notes`, the
+same namespace its SDK calls use. An earlier `notes` registration remains a
+separate Project namespace with its existing documents. Unscoped document
+search considers registered RAG namespaces with indexed content. The same
+holds for the Project-wide document list and status counts, so a directory
+scan that names no namespace registers the `code` RAG namespace (labelled
+Code) before writing the Project's first file into it. A scan with nothing to
+write registers nothing.
+
+Registering `code` makes indexed Project files retrievable, as indexing
+promises. In each chat turn of that Project, Station searches the Project's
+RAG namespaces for the user's message and adds the best-matching chunks
+(at most four, above a minimum score) to the turn's context. Unscoped and
+cross-Project knowledge search include them too. Retrieval needs an embedding
+connection; without one, chats and search get nothing from them. A later scan
+adds new files only: a path already in the namespace is reported as already
+indexed and is not re-read, so an edited file keeps its earlier content until
+it is removed and indexed again.
+
+Because indexed files reach that Project's chat turns, check what a scan
+picks up. "Index directory" does not read `.gitignore`. It skips only the
+directories `.git`, `node_modules`, `dist`, `build`, `.cache`, `__pycache__`,
+`target` and `.next`, and picks files by extension, including configuration
+types such as `.json`, `.yaml`, `.yml` and `.toml`, which can hold secrets. A
+scan takes at most 200 files and goes at most eight directories deep. It skips
+empty files, files over 500,000 characters, and symbolic links, which it never
+follows. To narrow it, use the exclude patterns in the scan dialog under the
+Project's Files & connections; the button in Project settings › Project
+knowledge scans with no patterns. The scan API and `useKnowledgeScanMutation`
+accept `includePatterns` and `excludePatterns` too.
+
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
 That journey uses canonical records and links without an embedding service.
@@ -115,6 +147,7 @@ flowchart LR
   Roots --> Resolve
   Resolve --> Result["Current title/category; excerpt still in the record"]
   Legacy["Older document / namespace API"] --> Service["KnowledgeService"]
+  Namespaces["Registered Project RAG namespaces"] -->|unscoped document search| Service
   Service --> Providers["Configured embedding and vector providers"]
   OldFiles["Older document and vector files"] -->|"explicit migration"| Roots
 ```
@@ -497,12 +530,14 @@ Station user actually gets a knowledge store in the first place, without reading
 
 ### Settings: My knowledge store
 
-Settings has a **My knowledge store** section that displays the first personal
-root returned by the server, skipping private memory roots and the read-only
-`root:conversations` root. A personal root is available outside a particular
-Project; whether an Agent can read or write it depends on its tools, engine,
-authority, and the adapter (conversation history is read-only). Knowledge is
-optional: Station does not show a global setup prompt or create/import a store automatically.
+**My knowledge store** in Settings is an operator-managed personal store on
+the connected Station. Settings search and the published registry identify
+this row as personal. The card displays the first ordinary personal root
+returned by the server. It skips author-private memory roots and the read-only
+`root:conversations` root. The registry permits multiple personal roots, and
+the card keeps using the first eligible one. Agent access still depends on
+the caller's authority, tools, engine, and adapter. Store setup and imports
+start only when the operator chooses them.
 The same section holds **Past conversations in Knowledge**, the
 [`root:conversations`](#rootconversations-past-conversations-as-a-knowledge-root) setting.
 
@@ -916,10 +951,10 @@ back to the Kit record it came from (`examples/meeting-notes/src/AskPane.tsx`, b
 `POST /api/knowledge/index/search`, `src-server/routes/knowledge/knowledge-index-routes.ts`).
 
 **The no-embedding-connection state.** Search embeds your query text before it can match anything,
-so it needs an embedding-capable Model connection configured (the same requirement
+so it needs an embedding-capable provider configured (the same requirement
 `./station knowledge reindex`/`migrate` already have, described earlier in this guide). If none is
 configured, Ask shows an honest "No embedding model configured" state with a direct link to
-`Connections → Models` — never a silent empty-results screen. Once you configure one, existing
+`Customize → Providers` — never a silent empty-results screen. Once you configure one, existing
 records still need an index before they are searchable. Run
 `./station knowledge reindex` after capturing, compiling, or editing records.
 The current route composition has no record-change subscriber that automatically

@@ -19,10 +19,7 @@ import {
 import { foregroundMessageReceipt } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
 import { MODEL_PICKER_NAME } from './helpers/model-picker';
-import {
-  dismissSetupLauncher,
-  waitForMockOrchestrationSse,
-} from './helpers/orchestration';
+import { waitForMockOrchestrationSse } from './helpers/orchestration';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
 /**
@@ -114,7 +111,6 @@ const SHELL_CONVERSATIONS = [
 
 async function openChat(page: Page, conversationId: string) {
   await page.goto(`/?dock=open&maximize=true&chat=${conversationId}`);
-  await dismissSetupLauncher(page);
   await waitForMockOrchestrationSse(page);
 }
 
@@ -128,10 +124,18 @@ async function expectCardReportsModel(
   page: Page,
   turnId: string,
   model: string,
+  answer: string,
 ) {
+  const turn = transcriptLocator(page)
+    .getByRole('article')
+    .filter({
+      has: page.getByText(answer, { exact: true }),
+    });
+  await turn.locator('.turn-footer').hover();
+  await turn.getByRole('button', { name: 'More answer actions' }).click();
+  await page.getByRole('menuitem', { name: 'Answer details' }).click();
   const card = provenanceCardForTurn(page, turnId);
   await expect(card).toBeVisible({ timeout: 10_000 });
-  await card.locator('.turn-provenance__summary').click();
   const reportedRow = card.locator('.turn-provenance__row', {
     hasText: 'Model reported by engine',
   });
@@ -143,7 +147,7 @@ async function expectCardReportsModel(
     hasText: 'Model requested',
   });
   await expect(requestedRow).toContainText(model);
-  await card.locator('.turn-provenance__summary').click();
+  await page.getByRole('button', { name: 'Close provenance' }).click();
 }
 
 /** Picks a model through the composer's real picker. */
@@ -155,7 +159,7 @@ async function selectComposerModel(page: Page, optionName: RegExp) {
   await modelButton.click();
   const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
   await expect(picker).toBeVisible({ timeout: 5_000 });
-  await picker.getByRole('option', { name: optionName }).click();
+  await picker.getByRole('button', { name: optionName }).click();
   await expect(picker).toBeHidden({ timeout: 5_000 });
   await closeRunSetup(page);
 }
@@ -202,7 +206,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // switch will use. Establishing the pre-switch model explicitly (rather
     // than inheriting whatever the reopened session resolved) keeps the
     // before/after comparison a fact about the switch.
-    await selectComposerModel(page, /Claude Sonnet 4/);
+    await selectComposerModel(page, /^Claude Sonnet 4/);
     await closeRunSetup(page);
     await textarea.fill('First turn on the picked model.');
     await closeRunSetup(page);
@@ -228,7 +232,12 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       transcript.getByText('First reply before the switch.', { exact: true }),
     ).toBeVisible({ timeout: 5_000 });
     await expectSettled(page);
-    await expectCardReportsModel(page, 'dd-switch-turn-1', MODEL_ALPHA);
+    await expectCardReportsModel(
+      page,
+      'dd-switch-turn-1',
+      MODEL_ALPHA,
+      'First reply before the switch.',
+    );
     // The shared shell's dispatch table (`daily-driver-shell.ts`) mirrors the
     // real product's one-Session-per-turn continuation contract: it 409s
     // ("Current Session is not terminal") a second dispatch on the same
@@ -239,7 +248,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await shell.markCurrentSessionTerminal(SWITCH_CONVERSATION);
 
     // Switch the model IN PLACE through the composer's model picker.
-    await selectComposerModel(page, /Claude Haiku Mid Switch/);
+    await selectComposerModel(page, /^Claude Haiku Mid Switch/);
     // The composer names the switched model, so the switch is visible session
     // state rather than a silent per-turn side effect.
     await expect(
@@ -247,7 +256,10 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         panel.getByRole('button', { name: /^(?:Model:|Engine & model:)/ }),
       ),
       'the composer must name the model the next turn will ask for',
-    ).toHaveAccessibleName(/Claude Haiku Mid Switch/, { timeout: 5_000 });
+    ).toHaveAccessibleName(
+      /^(?:Model:|Engine & model:).*Claude Haiku Mid Switch.*session override/i,
+      { timeout: 5_000 },
+    );
 
     // Turn 2 in the SAME conversation must dispatch the new model, and the
     // switched turn's provenance card must report it.
@@ -287,10 +299,117 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       transcript.getByText('Second reply after the switch.', { exact: true }),
     ).toBeVisible({ timeout: 5_000 });
     await expectSettled(page);
-    await expectCardReportsModel(page, 'dd-switch-turn-2', MODEL_BRAVO);
+    await expectCardReportsModel(
+      page,
+      'dd-switch-turn-2',
+      MODEL_BRAVO,
+      'Second reply after the switch.',
+    );
     // The earlier turn's provenance still names the model IT ran on — a
     // switch must not rewrite history.
-    await expectCardReportsModel(page, 'dd-switch-turn-1', MODEL_ALPHA);
+    await expectCardReportsModel(
+      page,
+      'dd-switch-turn-1',
+      MODEL_ALPHA,
+      'First reply before the switch.',
+    );
+  });
+
+  test.describe('first-use Fork', () => {
+    test.use({ serviceWorkers: 'block' });
+
+    test('closing the source chat retires a Fork whose picker is still loading', async ({
+      page,
+    }) => {
+      const shell = await seedDailyDriverShell(page, {
+        agents: SHELL_AGENTS,
+        conversations: SHELL_CONVERSATIONS,
+      });
+      await seedDailyDriverChats(page, [
+        {
+          conversationId: FORK_CONVERSATION,
+          agentSlug: 'claude',
+          connectionId: 'claude',
+          title: 'Fork source chat',
+          model: MODEL_BRAVO,
+        },
+      ]);
+      const pickerModule =
+        /\/ConversationBoundaryDialogs(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/;
+      let markHeld!: (url: string) => void;
+      const held = new Promise<string>((resolve) => {
+        markHeld = resolve;
+      });
+      let release!: () => void;
+      const waitForRelease = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(pickerModule, async (route) => {
+        markHeld(route.request().url());
+        await waitForRelease;
+        await route.continue();
+      });
+      const forkRequests: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/fork')
+        )
+          forkRequests.push(request.url());
+      });
+      await openChat(page, FORK_CONVERSATION);
+      const textarea = page.locator('textarea[placeholder*="Type a message"]');
+      await closeRunSetup(page);
+      await textarea.fill('Parent branch prompt.');
+      await closeRunSetup(page);
+      await textarea.press('Enter');
+      await expect.poll(() => shell.executionRequests.length).toBe(1);
+      const answer = 'Parent branch answer.';
+      await completeDispatchedTurn(page, {
+        threadId: FORK_CONVERSATION,
+        turnId: 'dd-fork-source-turn',
+        provider: 'claude',
+        userText: 'Parent branch prompt.',
+        reply: answer,
+        metadata: { effectiveModel: MODEL_BRAVO, reportedModel: MODEL_BRAVO },
+      });
+      await expectSettled(page);
+      const source = transcriptLocator(page).getByText(answer, { exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Fork from here' });
+      const close = page
+        .getByRole('button', { name: 'Close chat', exact: true })
+        .filter({ visible: true });
+      const pickerResponse = page.waitForResponse(pickerModule);
+      try {
+        await expect(source).toBeVisible();
+        expect(new URL(page.url()).searchParams.get('chat')).toBe(
+          FORK_CONVERSATION,
+        );
+        await forkFromHere(page);
+        const url = await held;
+        await expect(dialog).toHaveCount(0);
+        await close.focus();
+        await expect(close).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect
+          .poll(() => new URL(page.url()).searchParams.get('chat'))
+          .toBeNull();
+        await expect(source).toHaveCount(0);
+        await expect(close).toHaveCount(0);
+        release();
+        expect((await pickerResponse).ok()).toBe(true);
+        await page.evaluate(async (moduleUrl) => {
+          await import(/* @vite-ignore */ moduleUrl);
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+        }, url);
+        await expect(dialog).toHaveCount(0);
+        expect(forkRequests).toEqual([]);
+      } finally {
+        release();
+      }
+    });
   });
 
   test('same-provider fork retries idempotently, opens one child, and then diverges without replacing its parent', async ({
@@ -371,16 +490,24 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expectSettled(page);
 
     await forkFromHere(page);
-    const dialog = page.getByRole('region', { name: 'Fork from here' });
-    await expect(dialog).toContainText('New independent conversation');
-    await expect(dialog).toContainText('Engine cursor');
-    await expect(dialog).toContainText('tool state');
-    await expect(dialog).toContainText('approval state do not carry');
-    const sourceAgent = dialog.locator('button[data-agent-slug="claude"]');
-    // Choose the source Agent explicitly; the accepted request below proves its identity.
-    await sourceAgent.click();
-    await expect(dialog.getByRole('alert')).toContainText(/failed|fetch/i);
-    await sourceAgent.click();
+    const dialog = page.getByRole('dialog', { name: 'Fork from here' });
+    await expect(dialog).toContainText(
+      'Opens a new chat from here. This chat stays as it is.',
+    );
+    const sourceAgent = dialog.getByRole('radio', { name: /Claude/ });
+    await expect(sourceAgent).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await forkFromHere(page);
+    await expect(sourceAgent).toBeChecked();
+    const forkWithSource = dialog.getByRole('button', {
+      name: /^Fork with Claude/,
+    });
+    await forkWithSource.click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      /Could not reach Station/i,
+    );
+    await forkWithSource.click();
 
     await expect
       .poll(() => new URL(page.url()).searchParams.get('chat'))
@@ -398,11 +525,25 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     ).toBeVisible();
 
     await closeRunSetup(page);
+    const childSession = () =>
+      page.evaluate((conversationId) => {
+        const chats = JSON.parse(
+          sessionStorage.getItem('activeChats') ?? '[]',
+        ) as Array<{ conversationId?: string; currentSessionId?: string }>;
+        const chat = chats.find(
+          (entry) => entry.conversationId === conversationId,
+        );
+        return chat
+          ? { currentSessionId: chat.currentSessionId ?? null }
+          : undefined;
+      }, childId);
+    await expect.poll(childSession).toEqual({ currentSessionId: null });
     await textarea.fill('Child-only divergent turn.');
     await closeRunSetup(page);
     await textarea.press('Enter');
     await expect.poll(() => shell.executionRequests.length).toBe(2);
     expect(shell.executionRequests[1]?.conversationId).toBe(childId);
+    await expect.poll(childSession).toEqual({ currentSessionId: childId });
     expect(shell.executionRequests[1]?.target?.model?.override).toBe(
       MODEL_BRAVO,
     );
@@ -479,8 +620,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     await expectSettled(page);
     await forkFromHere(page);
-    const dialog = page.getByRole('region', { name: 'Fork from here' });
-    await dialog.locator('button[data-agent-slug="codex"]').click();
+    const dialog = page.getByRole('dialog', { name: 'Fork from here' });
+    await dialog.getByRole('radio', { name: /Codex/ }).check();
+    await dialog.getByRole('button', { name: /^Fork with Codex/ }).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.get('chat'))
       .toBe(childId);
@@ -580,7 +722,26 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
                 currentSessionId: handoffAccepted
                   ? HANDOFF_SESSION
                   : HANDOFF_CONVERSATION,
-                events: [],
+                // An accepted switch starts its catch-up turn in the new
+                // Session; the transcript draws the switch row only once a
+                // turn ran there (chat-24).
+                events: handoffAccepted
+                  ? [
+                      {
+                        sequence: 1,
+                        event: {
+                          eventId: 'dd-handoff-catch-up-start',
+                          provider: 'codex',
+                          threadId: HANDOFF_SESSION,
+                          turnId: 'dd-handoff-catch-up',
+                          createdAt: '2026-08-24T00:00:01.000Z',
+                          method: 'turn.started',
+                          prompt: 'Catch up.',
+                          metadata: { effectiveModel: 'gpt-5-codex' },
+                        },
+                      },
+                    ]
+                  : [],
                 handoffs: handoffAccepted
                   ? [
                       {
@@ -597,7 +758,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
                     ]
                   : [],
                 hasMore: false,
-                watermark: 0,
+                watermark: handoffAccepted ? 1 : 0,
               },
             }),
           });
@@ -658,9 +819,10 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     expect(handoffRequests[0]?.idempotencyKey).toEqual(expect.any(String));
 
-    const boundary = page.getByRole('region', {
-      name: /Continued with Codex Runtime/,
-    });
+    // chat-24: the switch row is plain text in reading order, not a region.
+    const boundary = page
+      .locator('.transcript-change--engine')
+      .filter({ hasText: /Switched to Codex Runtime/ });
     await expect(boundary).toBeVisible({ timeout: 10_000 });
     // The accepted target becomes current before focus restoration, so the
     // same control now carries its new Agent and may temporarily be unavailable
@@ -670,6 +832,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         panel.locator('.chat-input__agent-btn'),
       ),
     ).toBeFocused();
+    await closeRunSetup(page);
     await boundary.getByText('What carried and reset').click();
     await expect(boundary).toContainText(
       CONVERSATION_HANDOFF_DISCLOSURE_LABELS.authorizedTranscript,

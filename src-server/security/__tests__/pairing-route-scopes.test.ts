@@ -94,7 +94,13 @@ test.each([
   ['GET', '/acp/connections/cursor/sign-in/attempt', true],
   ['PUT', '/acp/connections/cursor/credentials/CURSOR_API_KEY', true],
   ['GET', '/api/connections/agent/claude/device-code-profiles', false],
-  ['POST', '/api/connections/agent/claude/account-login', false],
+  ['POST', '/api/connections/agent/claude/enrolment/work/device-code', false],
+  // The default account's sign-in sheet (Home and Customize): the person at the
+  // host is admitted on exactly these leaves.
+  ['GET', '/api/connections/agent/claude/account-login', true],
+  ['POST', '/api/connections/agent/claude/account-login', true],
+  ['DELETE', '/api/connections/agent/codex/account-login', true],
+  ['PUT', '/api/connections/agent/claude/account-login', false],
 ] as const)(
   'a home-possession operator passes engine:login on %s %s only where the sign-in handler admits it (%s)',
   (method, path, admitted) => {
@@ -118,6 +124,39 @@ test.each([
     ).toBe(false);
   },
 );
+test('the host person reads the accounts index for the sign-in sheet, a read-only grant does not', () => {
+  const route = {
+    method: 'GET',
+    path: '/api/connections/agent/claude/accounts',
+  };
+  expect(requiredPairingScope(route.method, route.path)).toBe('engine:login');
+  // The launcher's signed-in session holds no engine:login grant of its own.
+  expect(
+    pairingScopeSatisfiesHttpRoute('orchestration:read', 'engine:login', route),
+  ).toBe(false);
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      route,
+      false,
+      true,
+    ),
+  ).toBe(true);
+  // Reading accounts is not managing profiles.
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      {
+        method: 'GET',
+        path: '/api/connections/agent/claude/device-code-profiles',
+      },
+      false,
+      true,
+    ),
+  ).toBe(false);
+});
 const RUNTIME_ROUTES_PATH = join(
   __dirname,
   '../../runtime/routes/runtime-routes.ts',
@@ -288,6 +327,40 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
         '/api/home-authority/control-sessions/device-a/unknown',
       ),
     ).toBe('home:transfer');
+  });
+
+  test.each([
+    ['POST', '/api/orchestration/session-groups', 'orchestration:operate'],
+    [
+      'GET',
+      '/api/orchestration/session-groups/group-one',
+      'orchestration:read',
+    ],
+    [
+      'POST',
+      '/api/orchestration/session-groups/group-one/run',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/orchestration/session-groups/group-one/cancel',
+      'orchestration:operate',
+    ],
+  ] as const)('Session groups %s %s requires %s', (method, path, scope) => {
+    expect(requiredPairingScope(method, path)).toBe(scope);
+    expect(pairingScopeSatisfiesHttpRoute('', scope, { method, path })).toBe(
+      false,
+    );
+    expect(pairingScopeSatisfiesHttpRoute(scope, scope, { method, path })).toBe(
+      true,
+    );
+    if (scope === 'orchestration:operate')
+      expect(
+        pairingScopeSatisfiesHttpRoute('orchestration:read', scope, {
+          method,
+          path,
+        }),
+      ).toBe(false);
   });
 
   // Retry check re-probes and registers an engine: the same operate tier as
@@ -1351,6 +1424,8 @@ describe('pairing-route-scopes: table-driven lookups', () => {
 
   test('classifies local conversation handoff mutation and read leaves at the orchestration family split', () => {
     const handoff = '/api/orchestration/conversations/:conversationId/handoff';
+    const stagedHandoff =
+      '/api/orchestration/conversations/:conversationId/staged-handoff';
     const handoffReceipt =
       '/api/orchestration/conversations/:conversationId/handoffs/:idempotencyKey';
     const eventWindow =
@@ -1358,7 +1433,9 @@ describe('pairing-route-scopes: table-driven lookups', () => {
 
     for (const [method, path, scope] of [
       ['POST', handoff, 'orchestration:operate'],
+      ['POST', stagedHandoff, 'orchestration:operate'],
       ['GET', handoffReceipt, 'orchestration:read'],
+      ['DELETE', handoffReceipt, 'orchestration:operate'],
       ['GET', eventWindow, 'orchestration:read'],
     ] as const) {
       expect(PAIRING_SCOPE_FAMILY_INHERITED_LEAVES).toContainEqual({
@@ -1380,11 +1457,13 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     const handoffLeaves = leaves.filter((leaf) =>
       [
         'POST /api/orchestration/conversations/:conversationId/handoff',
+        'POST /api/orchestration/conversations/:conversationId/staged-handoff',
         'GET /api/orchestration/conversations/:conversationId/handoffs/:idempotencyKey',
+        'DELETE /api/orchestration/conversations/:conversationId/handoffs/:idempotencyKey',
         'GET /api/orchestration/conversations/:conversationId/event-window',
       ].includes(`${leaf.method} ${leaf.path}`),
     );
-    expect(handoffLeaves).toHaveLength(3);
+    expect(handoffLeaves).toHaveLength(5);
     expect(
       handoffLeaves.filter(
         (leaf) => !isLeafScopeDeclared(leaf.method, leaf.path),

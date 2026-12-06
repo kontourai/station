@@ -66,12 +66,11 @@ instant, disables repeated animation, and preserves the final visible status.
 A component exception must explain why motion is essential and include a local
 test.
 
-That global rule sets `animation-duration` and `transition-duration` to
-`0.01ms` and limits animation to one iteration; it
-does NOT zero `animation-delay`. Anything animating with a delay (a staggered
-list entrance, for example) must also zero its own delays under reduced
-motion explicitly, or a still-mounted element sits invisible for its
-un-zeroed delay before its (now-instant) animation ever starts.
+That global rule sets `transition-duration` to `0ms`. A near-zero duration
+would still make the browser start and track each transition. Keyframe
+animations keep one `0.01ms` iteration so they can settle. The rule does not
+reset delays: components with an animation or transition delay must also
+remove it under reduced motion so the final state is visible immediately.
 
 A person can also choose **Reduced** under Appearance → Display → Motion
 (#4692). It sets `data-motion="reduce"` on the root, which applies the same
@@ -94,6 +93,9 @@ from what they represent rather than express:
   because it visually encodes `UNDO_WINDOW_MS` (the undo window's actual
   dwell time, from `NotificationHistory.tsx`) rather than a motion-grammar
   duration.
+  A row held behind the shared Mark done notice (its window is
+  `UNDO_WINDOW_MS` in `undoable-actions.tsx`, 12s) does not use this fade: it
+  stays fully readable until the write runs.
 - `VoicePill.css`'s two audio-reactive transitions (`.voice-pill--listening`,
   `.voice-pill__ring`) are `0.08s` because `--audio-scale`/`--audio-glow` are
   republished on every microphone frame (`NovaVoiceSessionAdapter.ts`

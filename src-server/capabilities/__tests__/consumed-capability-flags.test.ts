@@ -7,6 +7,7 @@ import {
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import { DEFAULT_PROJECT_ROOM_COORDINATOR_SETTINGS } from '@kontourai/station-contracts/project-room-coordinator';
 import {
   parseHostedTenantRegistry,
   sessionReadAuthorityFromRequest,
@@ -19,6 +20,7 @@ import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { RecipientStore } from '../../analytics/recipient-store.js';
 import type { EnrollmentActor } from '../../analytics/source-enrollment-store.js';
 import { SourceEnrollmentStore } from '../../analytics/source-enrollment-store.js';
+import { ConfigLoader } from '../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
@@ -33,9 +35,11 @@ import { createInboxHarness } from '../../routes/orchestration/__tests__/helpers
 import { createCoordinatorRoutes } from '../../routes/orchestration/coordinator.js';
 import { createOrchestrationRoutes } from '../../routes/orchestration/orchestration.js';
 import { createSessionPersonActivityRoutes } from '../../routes/orchestration/session-project-activity.js';
+import { createTaskResumeRoutes } from '../../routes/orchestration/task-resume.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createPullRequestFeedbackRoutes } from '../../routes/pull-requests/pull-request-feedback.js';
 import { createReadMarkerRoutes } from '../../routes/read-markers/read-marker-routes.js';
+import { createConfigRoutes } from '../../routes/system/config.js';
 import { createDiagnosticsRoutes } from '../../routes/system/diagnostics.js';
 import { createSystemStatusRoutes } from '../../routes/system/system-status-routes.js';
 import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../../runtime/bootstrap/hosted-tenant-mode.js';
@@ -61,9 +65,11 @@ import { EnvironmentSecurityService } from '../../services/ssh/environment-secur
 import {
   resolveStationCapabilityFlags,
   STATION_CAPABILITY_FLAGS,
+  servesCliSessionGroups,
   servesCoordinatorSession,
   servesFollowUpAttachments,
   servesRemoteSessionReads,
+  servesTaskResume,
 } from '../station-capability-flags.js';
 import { TABLED_CAPABILITY_FLAGS } from './consumed-capability-flag-names.js';
 
@@ -494,6 +500,61 @@ const CONSUMED_FLAGS: Record<
       runtime.close();
     }
   },
+  // #5063: GET /:slug/room/coordinator answers where the runtime composes the
+  // coordinator, which needs the conversation inbox hosted Stations lack.
+  projectRoomCoordinator: async ({ hosted }) => {
+    const runtime = createProjectRoomRuntime(
+      makeTempDir('room-coordinator-flag-'),
+    );
+    try {
+      const scope = {
+        stationId: 'station',
+        localProjectId: 'project-id',
+        portableProjectId: 'portable',
+        localProjectSlug: 'project',
+      };
+      const actor = { id: 'ada', displayName: 'Ada', kind: 'person' as const };
+      const caps = { view: true, discuss: true, edit: true, execute: true };
+      const service = new ProjectRoomService(runtime.store, {
+        withAction: async (_request, _slug, _action, _actorId, operation) =>
+          operation(scope, actor, caps, () => {}),
+        current: async () => true,
+      });
+      const { roomId } = runtime.store.ensureRoom(scope, () => {});
+      const routes = createProjectRoomRoutes(service, {
+        module: {} as never,
+        withAuthority: async (_request, _slug, _action, _guard, operation) =>
+          operation({
+            scope,
+            requester: actor,
+            executionRoot: '',
+            assertCurrent: () => {},
+          }),
+        ...(hosted
+          ? {}
+          : {
+              coordinator: {
+                enabled: () => true,
+                service: {
+                  view: () => ({
+                    projectSlug: 'project',
+                    settings: { ...DEFAULT_PROJECT_ROOM_COORDINATOR_SETTINGS },
+                    working: 0,
+                    waiting: 0,
+                    proposals: [],
+                  }),
+                } as never,
+                roomId: () => roomId,
+                post: () => 'message',
+              },
+            }),
+      });
+      const response = await routes.request('/project/room/coordinator');
+      return response.status === 200;
+    } finally {
+      runtime.close();
+    }
+  },
   // GET /:slug/rooms/live streams the room; typing and members answer too.
   projectRoomLive: async () => {
     const runtime = createProjectRoomRuntime(makeTempDir('room-live-flag-'));
@@ -586,6 +647,45 @@ const CONSUMED_FLAGS: Record<
     );
     return response.status === 200;
   },
+  cliSessionGroups: async (deployment) => {
+    const routes = orchestrationRoutes(
+      deployment,
+      {},
+      {
+        callerBindingForRequest: () => 'verified-group-credential',
+        ...(servesCliSessionGroups(deployment)
+          ? {
+              cliSessionGroups: {
+                home: makeTempDir('cli-session-group-flag-'),
+                preview: {
+                  select: <T>({ enabled }: { enabled: () => T }) => enabled(),
+                },
+              },
+            }
+          : {}),
+      },
+    );
+    const response = await routes.request('/session-groups', {
+      method: 'POST',
+      body: JSON.stringify({
+        operationId: 'group-capability',
+        members: [
+          {
+            seatId: 'first',
+            prompt: 'Check this group route',
+            target: {
+              agent: 'reviewer',
+              expectedEngine: { kind: 'connection', connectionId: 'claude' },
+            },
+          },
+        ],
+        maxConcurrent: 1,
+        maxDispatches: 0,
+        deadlineAt: Date.now() + 60_000,
+      }),
+    });
+    return response.status === 200;
+  },
   // GET /sessions/:threadId/inputs/:eventId answers the exact authored input.
   sessionInventoryInputRead: async (deployment) => {
     const routes = orchestrationRoutes(deployment, {
@@ -632,6 +732,42 @@ const CONSUMED_FLAGS: Record<
     } finally {
       eventStore.close();
     }
+  },
+  // #4554: GET /api/tasks/:taskId/resume answers only where the runtime
+  // mounts it, from the same predicate as the flag (personal mode), with the
+  // `task-resume` preview on and a permitted person.
+  taskResume: async (deployment) => {
+    const task = {
+      id: 'task-1',
+      projectId: 'project-1',
+      title: 'Done',
+      description: '',
+      priority: 'normal',
+      status: 'done',
+      createdBy: 'user',
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: '2026-11-02T00:00:00.000Z',
+      endedAt: '2026-11-02T00:00:00.000Z',
+      workItemRef: 'github:o/r#1',
+      workItemProvenance: 'project-board',
+    } as const;
+    const app = new Hono();
+    if (servesTaskResume(deployment))
+      app.route(
+        '/api/tasks',
+        createTaskResumeRoutes({
+          service: { readTaskView: () => task } as never,
+          enabled: () => true,
+          inPersonPrincipal: () => 'owner',
+          authorizeTask: () => true,
+          isTaskSessionTurnActive: () => false,
+          leadOwnerOf: () => undefined,
+          followUps: () => [],
+          clientOrigin: () => undefined,
+        }),
+      );
+    const response = await app.request('/api/tasks/task-1/resume');
+    return response.status === 200;
   },
   // POST /api/orchestration/chat holds a busy follow-up with a file (202)
   // only where the runtime builds the conversation inbox, from the same
@@ -741,15 +877,25 @@ const CONSUMED_FLAGS: Record<
   // a conversation). The scheduler routes answer 404 to every hosted request,
   // whatever the body, because scheduler storage has no tenant binding.
   projectSchedules: async ({ hosted }) => {
-    const addJob = vi.fn(async () => "Job 'digest' created");
+    const addJob = vi.fn(async (_opts: unknown) => "Job 'digest' created");
     const routes = createSchedulerRoutes(
-      { addJob } as never,
+      {
+        createJob: async (opts: { name: string }) => ({
+          output: await addJob(opts),
+          name: opts.name,
+        }),
+      } as never,
       { error: vi.fn(), info: vi.fn(), debug: vi.fn() } as never,
       {
         readAuthorityForRequest: () =>
           ({ mode: hosted ? 'hosted' : 'personal' }) as never,
         // Runtime composition passes it only where a Project runner exists.
-        ...(hosted ? {} : { projectJobs: true }),
+        ...(hosted
+          ? {}
+          : {
+              jobOwner: () => ({ userId: 'local-operator' }),
+              maySetProjectJob: () => true,
+            }),
       },
     );
     const response = await routes.request('/jobs', {
@@ -769,10 +915,66 @@ const CONSUMED_FLAGS: Record<
         .projectId === 'project-a'
     );
   },
-  scheduledConversationTarget: async ({ hosted }) => {
-    const addJob = vi.fn(async () => "Job 'digest' created");
+  // PUT /scheduler/jobs/:target accepts `displayName`; the scheduler routes
+  // answer 404 to every hosted request.
+  // POST /scheduler/jobs takes a display name alone and answers the slug
+  // it picked; PUT /scheduler/jobs/:target renames. Both must serve.
+  schedulerJobDisplayName: async ({ hosted }) => {
+    const editJob = vi.fn(async () => "Job 'digest' updated");
+    const createJob = vi.fn(async () => ({
+      output: "Job 'morning-digest' created",
+      name: 'morning-digest',
+    }));
     const routes = createSchedulerRoutes(
-      { addJob } as never,
+      {
+        createJob,
+        editJob,
+        listJobs: vi.fn(async () => [
+          { name: 'digest', provider: 'built-in', prompt: 'x', enabled: true },
+        ]),
+      } as never,
+      { error: vi.fn(), info: vi.fn(), debug: vi.fn() } as never,
+      {
+        readAuthorityForRequest: () =>
+          ({ mode: hosted ? 'hosted' : 'personal' }) as never,
+      },
+    );
+    const created = await routes.request('/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: 'Morning digest',
+        prompt: 'Summarize',
+        schedule: { kind: 'every', everyMs: 3_600_000 },
+      }),
+    });
+    const createdName =
+      created.status === 200
+        ? ((await created.json()) as { data?: { name?: unknown } }).data?.name
+        : undefined;
+    const renamed = await routes.request('/jobs/digest', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Morning digest' }),
+    });
+    return (
+      createdName === 'morning-digest' &&
+      createJob.mock.calls.length === 1 &&
+      renamed.status === 200 &&
+      editJob.mock.calls.length === 1 &&
+      ((editJob.mock.calls[0] as unknown[])[1] as { displayName?: unknown })
+        .displayName === 'Morning digest'
+    );
+  },
+  scheduledConversationTarget: async ({ hosted }) => {
+    const addJob = vi.fn(async (_opts: unknown) => "Job 'digest' created");
+    const routes = createSchedulerRoutes(
+      {
+        createJob: async (opts: { name: string }) => ({
+          output: await addJob(opts),
+          name: opts.name,
+        }),
+      } as never,
       { error: vi.fn(), info: vi.fn(), debug: vi.fn() } as never,
       {
         readAuthorityForRequest: () =>
@@ -842,6 +1044,34 @@ const CONSUMED_FLAGS: Record<
     });
     return (await routes.request('/activity')).status === 200;
   },
+  // POST /config/new-chat-default records the default wherever the runtime
+  // mounts the config routes, which it does in every deployment mode.
+  newChatDefault: async () => {
+    const loader = new ConfigLoader({
+      projectHomeDir: makeTempDir('new-chat-default-flag-'),
+      watchFiles: false,
+    });
+    try {
+      await loader.loadAppConfig();
+      const routes = createConfigRoutes(loader, {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+      } as never);
+      const response = await routes.request('/new-chat-default', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agent: 'codex', reason: 'first-signed-in' }),
+      });
+      return (
+        response.status === 200 &&
+        (await loader.loadAppConfig()).newChatDefault?.agent === 'codex'
+      );
+    } finally {
+      loader.dispose();
+    }
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -899,6 +1129,7 @@ const CONSUMED_FLAGS: Record<
       readEventStreamReplay: () => [missed],
       replayTurnProvenanceSidecar: () => ({}),
       retainSessionDeletionReader: () => () => {},
+      readableEngineStartWaits: () => [],
       conversationStreamBinding: () => undefined,
     });
     const response = await routes.request('/events', {
@@ -954,9 +1185,12 @@ describe('consumed capability flags match what their routes serve', () => {
     privateOperationalOutcomes: { personal: true, hosted: true },
     projectRoomMessageActions: { personal: true, hosted: true },
     projectRoomLive: { personal: true, hosted: true },
+    projectRoomCoordinator: { personal: true, hosted: false },
+    cliSessionGroups: { personal: true, hosted: false },
     readMarkers: { personal: true, hosted: true },
     scheduledConversationTarget: { personal: true, hosted: false },
     projectSchedules: { personal: true, hosted: false },
+    schedulerJobDisplayName: { personal: true, hosted: false },
     sessionEventWindow: { personal: true, hosted: true },
     remoteSessionHistory: { personal: true, hosted: false },
     sessionInventoryInputRead: { personal: true, hosted: false },
@@ -969,6 +1203,8 @@ describe('consumed capability flags match what their routes serve', () => {
     pullRequestFeedback: { personal: true, hosted: false },
     projectLibrary: { personal: true, hosted: false },
     troubleshootPrepare: { personal: true, hosted: true },
+    taskResume: { personal: true, hosted: false },
+    newChatDefault: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

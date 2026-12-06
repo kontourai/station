@@ -228,6 +228,12 @@ lockfile, toolchain pins and phase plan. A newer commit or expired/missing
 evidence runs fresh qualification. A newer failed qualification invalidates
 prior green evidence for that source. An API lookup failure also runs fresh;
 it cannot admit publication.
+The source status publisher and the qualification evidence resolver share a
+30-second deadline per REST request. Evidence reads can make two additional
+attempts after HTTP 502, 503 or 504 within that deadline. If a read still fails,
+the source publisher reports pending and the qualification resolver requires
+fresh evidence. Writes, authentication failures and malformed evidence receive
+no transport retries.
 
 Quiet intervals therefore avoid rerunning successful unchanged source. A
 scheduled run also declines to repeat the corpus on a source whose newest
@@ -256,11 +262,12 @@ qualification's source and age rather than treating the clock as evidence.
 See [GitHub's schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 
 [Main qualification health](../../.github/workflows/qualification-health.yml)
-checks hourly and after a qualification run completes, without launching tests
-or retries. It maintains one P1 issue owned by repository release maintainers
-when no qualification job started within eight hours, no source qualification
-passed within fourteen hours, or the latest unqualified run has remained queued
-or running for more than three hours. The eight-hour start and fourteen-hour success bounds allow schedule and
+checks hourly, on manual dispatch, and when `Main: Qualification` or `Nightly`
+completes on `main`. It reads existing run evidence and maintains one P1 issue
+owned by repository release maintainers when no qualification job started within
+eight hours, no source qualification passed within fourteen hours, or the latest
+unqualified run has remained queued or running for more than three hours.
+The eight-hour start and fourteen-hour success bounds allow schedule and
 execution delay. It first selects the newest executed red run, downloads
 its failure manifests and classifies it; the body then says whether main is
 red only on known failures, owned by which open issues, with a line
@@ -270,8 +277,11 @@ decisions are unchanged. With `STATION_QUALIFICATION_SIGNAL=enforce`, a
 known-only run that completed within the 24-hour scheduled-skip window
 replaces the fourteen-hour staleness reason with that line, and a new
 failure is reported as its own reason. It also reports a
-failed scheduled or manual Nightly delivery after its source gate passed. The
-passing gate's completion time and exact source identify qualification health;
+failed scheduled or manual Nightly delivery after its source gate passed.
+A failure in the separate hosted delivery-validation jobs stays open until
+a later qualifying run passes all delivery families. A manual dispatch of
+`main-qualification.yml` can reuse current source qualification and run those
+checks. The passing gate's completion time and exact source identify qualification health;
 a long native build does not make qualification stale by itself.
 
 The same observer reports a missing scheduled Nightly request after four hours
@@ -330,8 +340,12 @@ One merge-group build peaked at seven concurrent jobs when measured on
 2026-11-13. Measured across all workflows from 06:46Z to 17:30Z on 2026-11-14,
 two concurrent builds peaked at eleven jobs, one of them on a macOS runner,
 inside the twelve-runner reserve; the reserve stays a planning bound. PR source
-computation is bounded separately at nine slots (five shard, three statics and
-one for the release-bot PR; see [testing](testing.md)). Eleven merge-group jobs,
+computation is bounded separately at nine slots for ordinary PRs (five shard,
+three statics and one for the release-bot PR; see [testing](testing.md)). Every
+leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
+above 1,600 files (#5829), and any one run, merge-group candidates included,
+has at most four shard legs in flight (`max-parallel: 4`), so two candidates
+stay at eight shard jobs. Eleven merge-group jobs,
 the Free qualification peak of four and those nine already total 24 before unbounded per-PR
 lanes, so the PR slots bound how many PR source jobs can wait for a runner
 ahead of a merge-group job, not a share of the twenty. GitHub has no priority
@@ -366,16 +380,16 @@ The resolver validates its profile and exact-source reuse without waiting on
 an occupancy snapshot. `release-pipeline.mjs observe` remains available as a
 single diagnostic inventory of configured repositories; its output explicitly
 reports observed headroom, not admission. An API error fails the observation,
-with no retry loop or work allocation. Native staging starts its four platform
-builds together once the cohort plan exists; none reads another's output, and
-the desktop manifest is the only join. A Nightly therefore holds two macOS
-runners at once (the macOS and iOS builds) out of `STATION_HOSTED_MACOS_SLOTS`,
-which post-landing iOS builds also use. GitHub has cancelled macOS jobs it
-could not place on busy weekdays; such a cancellation fails native staging, so
-the native cohort does not run and no native build publishes. The npm nightly
-CLI needs only the source gate and still publishes, and the portable server
-Nightly follows the plan, not the staging result. The run is recovered like any
-other staging failure.
+with no retry loop or work allocation. Native staging starts Android, macOS
+and Windows from the same cohort plan. iOS waits for the macOS job to finish,
+so one Nightly requests only one hosted macOS runner at a time. This adds the
+iOS build to the macOS critical path. Other workflows still compete for the
+shared pool. An admitted iOS build can run after a failed macOS job if the
+workflow is still active. GitHub has cancelled macOS jobs it could not place
+on busy weekdays. A failed or cancelled build blocks native cohort
+publication. The npm Nightly CLI can still publish after source admission.
+Portable publication requires source admission and the native staging plan's
+reservation outputs. Recover a runner cancellation as a staging failure.
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
 Admission under the Nightly delivery lock rechecks this interval, the

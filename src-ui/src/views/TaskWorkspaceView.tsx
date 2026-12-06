@@ -19,6 +19,7 @@ import {
   usePluginsQuery,
   useQueryClient,
   useTaskGraphQuery,
+  useTaskPullRequestFactsQuery,
   useTaskWorkItemQuery,
 } from '@kontourai/station-sdk';
 import { useProjectTaskRoomDiscoveryQuery } from '@kontourai/station-sdk/project-task-rooms';
@@ -52,6 +53,7 @@ import {
   useNavigation,
   useNavigationActions,
 } from '../contexts/NavigationContext';
+import { openChatsStore } from '../contexts/open-chats-store';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { clientOriginDetail } from '../utils/clientOrigin';
@@ -70,6 +72,7 @@ import {
   WorkspacePaneHostOpenContext,
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
+import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
 import {
   observeTaskExperienceAvailability,
   type ResolvedTaskExperience,
@@ -86,6 +89,7 @@ import {
 } from './task-workspace/TaskOutputsSection';
 import { TaskPullRequestWatchPanel } from './task-workspace/TaskPullRequestWatchPanel';
 import { TaskRelationships } from './task-workspace/TaskRelationships';
+import { TaskResumeSection } from './task-workspace/TaskResumeSection';
 import {
   TaskRoomHeader,
   TaskRoomRail,
@@ -246,7 +250,10 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const requestedView = useNavigation(() =>
     new URLSearchParams(window.location.search).get('taskView'),
   );
-  const { updateParams } = useNavigationActions();
+  const threadId = useNavigation(() =>
+    new URLSearchParams(window.location.search).get('thread'),
+  );
+  const { navigate, updateParams } = useNavigationActions();
   const { data: graph, isLoading, error, refetch } = useTaskGraphQuery(taskId);
   const setTab = useCallback(
     (tab: string) => {
@@ -320,6 +327,14 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           chatAppsEnabled={chatAppsEnabled}
           tab={tab}
           setTab={setTab}
+          threadAddress={{
+            id: tab === 'Conversation' ? (threadId ?? undefined) : undefined,
+            open: (id) =>
+              navigate(window.location.pathname, {
+                taskView: 'conversation',
+                thread: id ?? null,
+              }),
+          }}
         />
       </ProjectTaskRoomProvider>
     </>
@@ -413,6 +428,89 @@ function taskReferences(graph: TaskGraph): ReferenceItem[] {
   });
 }
 
+function AutomationRunHistory({ links }: { links: RelationGraphLink[] }) {
+  const runs = links
+    .filter(
+      (link) =>
+        link.source === 'system' &&
+        link.metadata?.automationRun === true &&
+        typeof link.metadata.label === 'string' &&
+        /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+(?:\/attempts\/\d+)?$/.test(
+          link.targetId,
+        ),
+    )
+    .reverse();
+  const { navigate } = useNavigation();
+  const [notice, setNotice] = useState('');
+  const sessions = links
+    .filter(
+      (link) =>
+        link.source === 'dispatch' &&
+        link.relationType === 'spawned_session' &&
+        link.sourceType === 'task' &&
+        link.targetType === 'session',
+    )
+    .reverse();
+  const priorTasks = links.filter(
+    (link) =>
+      link.source === 'system' &&
+      link.metadata?.automationPriorTask === true &&
+      /^\/tasks\/[a-f0-9-]{36}$/.test(link.targetId),
+  );
+  if (runs.length === 0) return null;
+  return (
+    <section className="task-room-results" aria-label="Workflow history">
+      <h2>Workflow history</h2>
+      <ol>
+        {runs.map((run) => (
+          <li key={run.id}>
+            <a href={run.targetId} target="_blank" rel="noreferrer">
+              {String(run.metadata?.label)} ·{' '}
+              {run.targetId
+                .split('/runs/')[1]
+                ?.replace('/attempts/', ' · attempt ')}
+            </a>
+          </li>
+        ))}
+      </ol>
+      {sessions.length > 0 && (
+        <details>
+          <summary>Agent sessions ({sessions.length})</summary>
+          {sessions.map((session) => (
+            <Button
+              key={session.id}
+              type="button"
+              onClick={async () => {
+                setNotice('');
+                if (!(await openChatsStore.openConversation(session.targetId)))
+                  setNotice('This agent session could not be opened.');
+              }}
+            >
+              Open session · {new Date(session.createdAt).toLocaleString()}
+            </Button>
+          ))}
+        </details>
+      )}
+      {priorTasks.length > 0 && (
+        <details>
+          <summary>Previous Tasks ({priorTasks.length})</summary>
+          {priorTasks.map((task) => (
+            <Button
+              key={task.id}
+              type="button"
+              onClick={() => navigate(task.targetId)}
+            >
+              {String(task.metadata?.label)} ·{' '}
+              {new Date(task.createdAt).toLocaleDateString()}
+            </Button>
+          ))}
+        </details>
+      )}
+      {notice && <p role="status">{notice}</p>}
+    </section>
+  );
+}
+
 function useReferenceSelection(taskId: string, references: ReferenceItem[]) {
   const [selection, setSelection] = useState<ReferenceSelection | null>(null);
   useEffect(() => {
@@ -456,6 +554,7 @@ function TaskWorkspaceContent({
   chatAppsEnabled,
   tab,
   setTab,
+  threadAddress,
 }: {
   taskId: string;
   graph: TaskGraph;
@@ -466,6 +565,7 @@ function TaskWorkspaceContent({
   chatAppsEnabled: boolean;
   tab: string;
   setTab: (tab: string) => void;
+  threadAddress: { id: string | undefined; open(id: string | undefined): void };
 }) {
   const supervisionAuthority = useHostRequestAuthorityScope();
   const { updateParams } = useNavigationActions();
@@ -556,6 +656,9 @@ function TaskWorkspaceContent({
   const integrations = references.filter(
     (reference) => reference.kind === 'external',
   );
+  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
+    'pull-request-agent-feedback',
+  );
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
     const strip = tabStripRef.current;
@@ -594,6 +697,13 @@ function TaskWorkspaceContent({
         projectId={projectId}
         onDetails={() => setTab('Details')}
       />
+      {showPullRequestRollup && (
+        <TaskHeaderPullRequests
+          task={graph.task}
+          projectSlug={projectSlug}
+          projectId={projectId}
+        />
+      )}
       <div
         className="task-room-tabs page__tabs"
         ref={tabStripRef}
@@ -662,6 +772,7 @@ function TaskWorkspaceContent({
           taskId={taskId}
           projectSlug={projectSlug}
           taskCreatedAt={graph.task.createdAt}
+          threadAddress={threadAddress}
         />
       </div>
       <div
@@ -753,6 +864,8 @@ function TaskWorkspaceContent({
             />
           </Suspense>
         )}
+        <TaskResumeSection task={graph.task} />
+        <AutomationRunHistory links={graph.links} />
         <TaskRelationships task={graph.task} kind="children" />
         <div id="task-deliverables">
           <TaskRoomResults task={graph.task} />
@@ -781,6 +894,11 @@ function TaskWorkspaceContent({
             taskCreatedAt={graph.task.createdAt}
           />
         )}
+        {/* #4511: why an automation started (and stopped) this Task is shown
+          outright, not folded into the record details. */}
+        {graph.task.automation ? (
+          <AutomationMandateSection automation={graph.task.automation} />
+        ) : null}
         <details className="task-workspace__record-details">
           <summary>Task identity and workspace</summary>
           <TaskIdentitySection task={graph.task} />
@@ -1082,10 +1200,10 @@ function TaskExperienceNavigation({
         <div className="task-workspace__experience-heading">
           <div>
             <h3 id="task-inspection-heading">Task inspection</h3>
-            <p>Plugins can add more ways to open this Task.</p>
+            <p>Apps can add more ways to open this Task.</p>
           </div>
-          <a className="editor-btn" href="/plugins">
-            Add plugins
+          <a className="editor-btn" href="/apps/discover">
+            Find apps
           </a>
         </div>
       </section>
@@ -1174,6 +1292,28 @@ function TaskExperienceBoundary({
       )}
     </section>
   );
+}
+
+function TaskHeaderPullRequests({
+  task,
+  projectSlug,
+  projectId,
+}: {
+  task: TaskRecord;
+  projectSlug: string;
+  projectId: string;
+}) {
+  const { data } = useTaskPullRequestFactsQuery(projectSlug, {
+    taskId: task.id,
+  });
+  const entry = data?.tasks[task.id];
+  return entry?.taskCreatedAt === task.createdAt &&
+    entry.linkedPullRequests !== undefined &&
+    (entry.pullRequests.length > 0 || entry.linkedPullRequests.length > 0) ? (
+    <div className="task-room-header__pr-rollup">
+      <TaskPullRequestRollup entry={entry} projectId={projectId} />
+    </div>
+  ) : null;
 }
 
 function TaskHeader({ task }: { task: TaskRecord }) {
@@ -1284,6 +1424,103 @@ function TaskIdentitySection({ task }: { task: TaskRecord }) {
           <TaskDetail label="Work item" value={task.workItemRef} />
         ) : null}
         <TaskDetail label="Last action origin" value={originDetail} />
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * #4511: the read-only authority an automation-started Task was created
+ * under. Everything here is server-derived from the private intent bound to
+ * this Task; nothing is editable.
+ */
+function AutomationMandateSection({
+  automation,
+}: {
+  automation: NonNullable<TaskRecord['automation']>;
+}) {
+  const { mandate } = automation;
+  const fields = mandate.event.fields;
+  const action = mandate.action;
+  const runUrl = fields['run.html_url'];
+  return (
+    <section
+      className="task-workspace__section"
+      aria-labelledby="task-automation-mandate"
+    >
+      <h3
+        id="task-automation-mandate"
+        className="task-workspace__section-title"
+      >
+        Started by automation
+      </h3>
+      {automation.revocation ? (
+        <p className="task-workspace__work-item-note" role="status">
+          {automation.revocation.message}
+        </p>
+      ) : null}
+      {automation.personTakeoverAt ? (
+        <p className="task-workspace__work-item-note">
+          A person took over this Task’s chat using their own permissions.
+        </p>
+      ) : null}
+      <dl className="task-workspace__details">
+        <TaskDetail label="Rule" value={mandate.ruleName} />
+        <TaskDetail label="Rule ID" value={mandate.ruleId} />
+        <TaskDetail
+          label="Policy version at start"
+          value={mandate.policyFingerprint.slice(0, 12)}
+        />
+        <TaskDetail label="Episode" value={mandate.episodeId} />
+        {mandate.retry ? (
+          <TaskDetail label="Operator retry" value={String(mandate.retry)} />
+        ) : null}
+        <TaskDetail label="Repository" value={fields.repository} />
+        <TaskDetail label="Workflow" value={fields['workflow.path']} />
+        <TaskDetail label="Run" value={fields['run.id']} />
+        <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
+        <div className="task-workspace__detail">
+          <dt>Run link</dt>
+          <dd>
+            {runUrl?.startsWith('https://github.com/') ? (
+              <a href={runUrl} target="_blank" rel="noreferrer">
+                {runUrl}
+              </a>
+            ) : (
+              unavailable(runUrl)
+            )}
+          </dd>
+        </div>
+        <TaskDetail
+          label="Action"
+          value={`${action.kind} · Agent ${action.agentId}`}
+        />
+        {action.kind === 'dispatch-task' ? (
+          <>
+            <TaskDetail
+              label="Approval"
+              value={action.approvalMode ?? 'Agent default'}
+            />
+            <TaskDetail
+              label="Budget"
+              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}
+            />
+          </>
+        ) : null}
+        <TaskDetail label="Instructions" value={action.instructions} />
+        <TaskDetail
+          label="Amendments"
+          value={
+            automation.amendments.length === 0
+              ? 'None'
+              : automation.amendments
+                  .map(
+                    (amendment) =>
+                      `${amendment.at} (${amendment.changed.join(', ')})`,
+                  )
+                  .join('; ')
+          }
+        />
       </dl>
     </section>
   );

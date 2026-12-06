@@ -172,8 +172,9 @@ forms and the separate provider, performance and release boundaries.
 [StationOrchestrationInstructions](../../src-server/runtime/agents/station-orchestration-instructions.ts)
 is a pure composer: from a capability description it returns short, bounded
 sections (orchestration or delegated-child, Sessions, replies, Browser, devices,
-tool loading), their joined text and a digest. It decides what to say, never where
-it is delivered; resolvers and adapters own the channel, the preview and receipts.
+tool loading), their joined text and a digest. The Session resolver applies
+the Agent's switch and chooses the channel. The turn provenance fold exposes
+the recorded text and delivery status.
 
 **Interface and ownership.** Every tool name in the text is gated on the
 `controlTools` set the caller passes, which `effectiveStationControlTools`
@@ -181,10 +182,13 @@ derives from the Agent's selection and `stationControlToolListable` at the
 engine's assurance (`stationControlAssuranceFor`: Claude `bound`; Codex `bound`
 when its bound channel carries the catalog, otherwise `delegated-custody`; ACP
 `delegated-custody`; other engines none). A section with no offered tool is
-omitted. A delegated session gets the delegated-child section in place of
-orchestration and is never told to use `delegate_task` or `send_message`.
-`list_delegation_targets` is bound-only, so a non-bound engine is pointed at
-`list_agents`. Sections stay within 3,500 bytes and the whole within 12,000;
+omitted. A delegated session gets child instructions and can start another
+tracked child when its recorded depth and inherited tool policy allow it.
+That request stays on the current Station in the caller's Project or global
+space. Station derives the parent and root from the caller's session record.
+`list_delegation_targets` is available within the caller's Project scope.
+Discovery on a saved Station still requires a bound operator.
+Sections stay within 3,500 bytes and the whole within 12,000;
 composition throws rather than truncating.
 
 **Evidence.** The
@@ -216,7 +220,12 @@ cancellation, and overflow returns `busy`. The 15-minute deadline includes waiti
 [Runtime composition](../../src-server/runtime/bootstrap/local-media-runtime.ts)
 binds the default-off Walkthroughs and Local speech previews. Both media-tools
 routes require either switch; transcription requires Local speech. Existing
-device decoding uses already-present tools independently of these switches. The
+device decoding uses already-present tools independently of these switches.
+Device setup is a second consent path for ffmpeg alone, independent of the
+previews: the operator-only, person-only `POST
+/api/mobile-devices/toolchain/ffmpeg` passes the literal consent to the same
+acquisition's download operation with only the ffmpeg component
+([device toolchain service](../../src-server/services/devices/toolchain/device-toolchain-service.ts)). The
 [guide](../guides/local-speech.md) owns platform choices and limits; the adjacent
 service and route tests own executable evidence. The UI reconciles the
 Station (local) registration with the live Local speech preview and selected
@@ -284,11 +293,27 @@ requires its distinct `local-grant` mint proof.
 
 Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
-on existing-device list/scope/revoke/remove leaves. `DevicePairingService` checks
+on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
 the current device credential and group ceiling before mutations; only the
 operator may grant or remove `access:devices`. CLI and Paired devices UI use the
 same authenticated principal. See the [CLI reference](../reference/cli.md#environment)
 and [threat model](../security/remote-access-threat-model.md).
+
+[RoutePublications](../../src-server/services/connections/route-publications.ts)
+owns the default-off `dynamic-route-publications` preview's live app/approval
+origin split and persisted operator override/legacy environment precedence.
+It reads existing host Serve mappings, not browser-provisioned infrastructure.
+LAN TXT `appOrigin` is an untrusted connection hint, not approval or saved-route
+merge authority. See the [route design](../design/station-routes.md#dynamic-https-publications-preview)
+and [HTTPS deployment guide](../guides/deployment.md#reaching-the-consent-origin-over-https)
+for failure behavior and physical-device verification limits.
+
+[Native route authorization](../../src-desktop/src/native_route_authorization.rs)
+owns `station_profile_refresh_routes`: authenticated canonical-anchor discovery,
+credential-free candidate proof and temporary same-Station HTTPS admission.
+The credential dispatcher in [lib.rs](../../src-desktop/src/lib.rs) enforces
+binding epoch, profile revision, exact origin and expiry before scoped credential
+use and pooled-agent reuse; the saved canonical credential binding is unchanged.
 
 Operator passkeys are a separate operator identity (#3257). The
 [enrollment service](../../src-server/services/identity/operator-passkey-enrollment.ts)
@@ -550,7 +575,10 @@ refuses corrupt/unsupported or nonregular files and bounds the file to 8 MiB
 and retained snapshots to 32. [Installed-state projection](../../src-server/providers/registries/registry-catalog-installed-state.ts)
 uses the current local inventory and source ownership aliases for live and
 offline plugin rows. Manifest providers supply one fresh coherent observation
-for rows, source locations and untrusted publisher claims. A snapshot is discovery evidence; source removal/disable and
+for rows, source locations and untrusted publisher claims. Each local plugin
+row also carries [what the app is](../../src-server/providers/registries/registry-app-facts.ts),
+read from its package's manifest and layouts within fixed bounds and cached
+until those files change; a remote package is not fetched to list it. A snapshot is discovery evidence; source removal/disable and
 plugin generation replacement/revocation are checked again before publication
 and use. A revoked provider cannot publish its in-flight result or fall back to
 its previously cached rows. Plugin-owned Skill catalogs also use the route's
@@ -672,16 +700,30 @@ commands/URLs/headers.
 **Intent and Interface.** `createDestinationRegistry(definitions)` composes one
 immutable destination inventory. Callers read registered destinations, advertised
 destinations for an explicit flag set, ordered sidebar, Customize-navigation or
-command-palette projections, exact root routes, and the destination owning a
-`NavigationView`. Labels and badges resolve when projected, after locale, branding, and
+command-palette projections, exact root routes, the destination owning a
+`NavigationView`, and the Customize items a person pinned
+(`resolveCustomizePins`). Labels and badges resolve when projected, after locale, branding, and
 live attention facts exist. The built-in application composition is
 `APP_DESTINATION_REGISTRY`.
 
 **Contract.** Composition rejects empty or duplicate IDs, non-absolute routes, duplicate
 exact-route owners, duplicate management-view owners, and duplicate sidebar or palette
-order slots. Customize rows have unique order within each group and cannot also be
-sidebar entries or hidden from navigation. Composition and filtering do not invoke
-labels or badges; Customize projection resolves its optional label/route overrides. A
+order slots. A destination's `aliases` are retired ids published plugins may still name
+(`registry` for Apps, `connections` for Customize): `get` answers to them, no projection
+lists them, and an alias that is empty or already an id or another alias is rejected. Customize rows have unique order within each group and cannot declare a
+static `sidebar` slot or be hidden from navigation, so no Customize item is a sidebar
+row for everyone. A Customize row is a sidebar entry for the person who pinned it:
+`resolveCustomizePins(ids, flags)` maps that person's saved ids onto the advertised
+Customize items, in the order saved, and skips an id that names no advertised
+Customize item (an unknown id, a place that is not a Customize item, a surface whose
+preview is off) or repeats one already listed. The ids are account data
+(`customizePins`, `AccountPreferencesStore`), never part of the registry. The Customize page's groups are
+`CUSTOMIZE_NAV_GROUP_ORDER` (Your agents, What they run on, What they can reach), and its
+projection orders by group, then by order within the group. `customizeItemForView`
+names the item a view belongs to, from the same management ownership, so the page's
+list and the sidebar's Customize button cannot disagree about it. Composition and
+filtering do not invoke labels or badges; Customize projection resolves its optional
+label/route overrides. A
 flag-gated surface stays registered and routable while `getAdvertised` hides it.
 Developer advertisement uses the device-scoped `device:developer-tools` flag; other
 flags can come from server previews. `hiddenFromNav` removes the sidebar affordance;
@@ -692,13 +734,15 @@ palette after static destination projection.
 
 **Seam, Implementation, callers, and tests.** The UI shell composes built-in
 descriptors. `routing.ts` consumes exact routes and semantic management ownership;
-`ProjectSidebarNav`, `CustomizeDialog`, `CommandPalette`, and notification header badge consume their
-ordered projections. Icons are a presentation Adapter keyed by the registry's finite
+`ProjectSidebarNav`, the Customize page (`app-shell/CustomizeShell.tsx` and
+`views/customize/`), the sidebar footer's Customize button, the sidebar's pinned rows
+(`PinnedRows`, from `useCustomizePins`), `CommandPalette`, and the
+notification header badge consume their ordered projections. Icons are a presentation Adapter keyed by the registry's finite
 icon vocabulary. Future trusted plugin surface contributions must enter at registry
 composition and pass the same validation; there is no mutable global `register()`
 operation or renderer callback in persisted plugin data. Contract coverage is
-`src-ui/src/app-shell/__tests__/destination-registry.test.ts` plus sidebar, palette,
-routing, and header suites. **Do not reintroduce:** component-local static destination
+`src-ui/src/app-shell/__tests__/destination-registry.test.ts` (including the pins'
+resolution) plus sidebar (`PinnedSidebar.test.tsx`), palette, routing, and header suites. **Do not reintroduce:** component-local static destination
 arrays, route-to-sidebar switch statements, hard-coded badge copy outside the registry,
 mutable post-construction registration, or treating a contributed renderer declaration
 as navigation authority.
@@ -716,9 +760,12 @@ metadata is unchanged.
 **Persistence and dispatch.** [Shortcut preferences](../../src-ui/src/settings/shortcutPreferences.ts)
 use the [device store](../../src-ui/src/lib/device-settings-store.ts), separately
 for ordinary overrides and command skills. [Settings import/export](../../src-ui/src/views/settings/utils.ts)
-carries those values. Dispatch checks disabled state, the registered `when`
-expression and modal/input ownership before matching a chord; priority wins,
-then registry order. Browser or OS interception remains outside that matcher.
+carries those values. Dispatch skips disabled registrations and matches the
+normalized key and modifiers before evaluating the registered `when` expression
+and live modal/input ownership. Unmatched typing does not scan the document for
+shortcut eligibility; matching candidates still read current ownership on every
+press. Priority wins, then registry order. Browser or OS interception remains
+outside that matcher.
 Plugins register through the SDK's `useShortcut`, which the
 [SDK shortcut binding](../../src-ui/src/core/sdkShortcutsHost.ts) files under
 `plugin.<owner>.<id>` (owner: the verified installed-plugin name,
@@ -727,20 +774,21 @@ default 0. Dispatch skips a plugin shortcut on a
 [reserved kernel or text-editing chord](../../src-ui/src/contexts/kernelReservedShortcuts.ts),
 and registration refuses one.
 
-**Caller limits.** The [editor](../../src-ui/src/views/settings/KeyboardShortcutsSection.tsx)
-uses ID-derived context hints rather than the actual dispatch rule, and checks
-the first matching enabled binding when offering replacement. Its captured
-Space spelling also differs from the standard event key. The
-[user guide](../guides/keyboard-shortcuts.md) explains current behavior and links
-[#2767](https://github.com/kontourai/station/issues/2767) and
-[#2771](https://github.com/kontourai/station/issues/2771) for those corrections.
+**Editor.** The [settings list](../../src-ui/src/views/settings/KeyboardShortcutsSection.tsx)
+describes registered `when` rules and the dispatcher's modal and focus guards.
+It checks the first matching effective chord when offering replacement. Key
+matching, chord comparison and capture share the same Space normalization,
+including saved bindings with the `Space` name. The
+[user guide](../guides/keyboard-shortcuts.md) covers device persistence,
+platform interception and read-only mobile settings.
 
 **Evidence.** [Editor tests](../../src-ui/src/__tests__/KeyboardShortcutsSection.test.tsx)
 and [registry tests](../../src-ui/src/__tests__/KeyboardShortcutsContext.test.ts)
-exercise DOM events and synthetic handlers. The independent Space probe enters
-through the mounted editor and provider; it does not qualify physical keyboards
-or native-shell interception. Keep the modal-guard and registration-loop
-regression rationale when changing this owner.
+exercise prompt-free dispatch under changed registration and focus rules.
+A [Chromium fixture](../../src-ui/src/__tests__/shortcuts-cheatsheet-layout.browser.test.tsx)
+captures, saves, reloads and dispatches a Space chord through the production
+editor and provider. Physical keyboard and native-shell interception require
+their own evidence.
 
 ## ColorThemes
 
@@ -869,6 +917,9 @@ worker. The worker never constructs EventStore, migrates a database, or receives
 a branded SessionReadAuthority. Missing databases/schema and oversized read
 facts are unavailable, never empty/ownerless success. Candidate content is
 bounded before leaving SQLite; only excerpts/identities cross the worker port.
+For ACP completions without a final output field, the index and exact reader
+use the text deltas recorded before that completion in the same execution Session
+and turn. Existing indexes recover those replies in bounded backfill windows.
 The existing single SessionAuthorization applies the same personal/hosted/
 legacy policy with async cold owner lookups and positive-only caching. Its
 generation fence invalidates in-flight lookups on owner/tenant changes. Parent
@@ -877,7 +928,9 @@ principal currentness and the generation are rechecked before publication.
 **Owner-backed exact open reads (#1363).** The same Task reader now supports a
 fresh personal-only Task/project point read, and the same transcript reader
 supports exact Session metadata and indexed-message event point reads. Hosted
-Task authority is rejected before worker admission. Transcript owner/tenant and
+Task authority is rejected before worker admission. The search route first
+resolves a Project filter given as id or slug to the Project's slug (refusing
+one that names no Project). Transcript owner/tenant and
 optional project filtering happen in SQL before the search limit; parent
 SessionAuthorization, principal currentness, cancellation and runtime generation
 still gate returned facts. Indexed messages carry an exact `matchedEventId`
@@ -1149,13 +1202,13 @@ currently returns a rejected row without that warning; collection visibility and
 are separate. Provider resolution and Registry installed-state consume only valid scan
 entries, while `GET /api/plugins` projects both valid and rejected entries. A rejected
 directory has no trustworthy plugin version, permissions, bundle, settings, update, or
-removal claim. The Plugins surface therefore gives it a distinct selection identity,
+removal claim. Apps › Library therefore gives it a distinct selection identity,
 renders the exact rejection and repair instruction, and offers only the existing Reload
 plugins recovery action.
 
 **Seam, Implementation, callers, and tests.** The canonical collection route, provider
 resolver, and JSON manifest registry share this scanner; the SDK validates the
-rejected-row union and the existing Plugins view renders it. Unit tests cover
+rejected-row union and Apps › Library renders it. Unit tests cover
 classification, secret/path suppression, fresh repair recovery, logger routing, SDK
 validation, view-model reload ordering, and visible detail controls.
 `tests/plugin-rejection-visibility.spec.ts` is the managed-browser repair/reload
@@ -1622,10 +1675,11 @@ one. It decides on the directory the start is bound to: the Session's own
 `cwd`, or, when the Session has none, the directory its ACP connection
 configures (`resolveConnectionDefaultCwd`, wired by
 [runtime initialization](../../src-server/runtime/bootstrap/runtime-initialize.ts)
-from the config the adapter reads). A directory Station provisioned itself,
-such as a worktree, is not substituted. The admitted canonical path is written
-to the Session's start metadata as `dispatchCanonicalCwd`; a caller-supplied
-value is removed first. Recovery and the credential-profile restart compare
+from the config the adapter reads). For a delegated worktree, the scope
+check uses the source Project directory and separately verifies the worktree
+path. Station records the canonical execution directory in the Session's
+start metadata as `dispatchCanonicalCwd` after removing any caller-supplied
+value. Recovery and the credential-profile restart compare
 the re-resolved folder with that record before starting an engine, and a
 continuation child in the same folder inherits it. An adopted attached-session
 child (Continue in Station, #3386) records its resolved folder the same way,
@@ -1709,6 +1763,11 @@ records the settled child Session as its sender on both start and steer,
 while retaining the internal actor and the delegating owner’s authority.
 Its text uses the same agent-message frame; declaring a sender kind grants
 no additional access.
+An internal turn with no sender still reads as unattributed, but when its
+recorded `dispatchOrigin` is `delegation` or `automation` (and it is not
+person-authored) the projection marks the row `stationOrigin`
+(`stationTurnOrigin`), and the row names that flow, a delegated Task's brief
+or an Automation run, instead of "sender unknown". It grants nothing.
 
 **Idempotence.** `deliveryId` is the `clientTurnId` of a start and the
 `clientInputId` of a steer, so the durable turn claim and the steer receipt
@@ -1752,7 +1811,7 @@ token. The route therefore also records the owner attribution the dispatch
 carried: `verified-bound` only for a bound caller acting for an authenticated
 owner, otherwise `unattributed-agent`. Delivery replays exactly that attribution
 and principal, which is no more than `send_to_session` allows the same caller.
-A child transition (today `settled`) is read from the persisted lifecycle fold
+Child settlement is read from the persisted lifecycle fold
 after the event bus publishes it, and again at startup. Each transition is one
 durable row in `EventStore`, holding the text composed from the child's stored
 output. A dispatched child turn that a Station restart interrupted settles nothing, so
@@ -1778,8 +1837,13 @@ only its own records: a row a read consumed or another interrupt also cancelled
 stays closed. An engine without mid-turn steer leaves the row pending
 until the parent's turn ends. A start is re-driven only into the Session it
 named, and a row that keeps failing or stays unconfirmed is settled
-`undeliverable` after five attempts. Remote and SSH children, hosted Stations,
-and `needs_input`/`blocked` transitions are not delivered. The
+`undeliverable` after five attempts. The same store records child requests that need the person. Session-message
+subscriptions persist an intent before sending, then bind it to the exact
+started or steered turn using the recorded delivery receipt. Pull request
+status subscriptions consume the feedback poller's observations without
+owning a feedback claim. They record each selected transition and its delivery
+row in the same write transaction. Remote and SSH children and hosted Stations
+do not use this local delivery. The
 [route-level integration test](../../src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts)
 and the [runtime composition test](../../src-server/runtime/routes/__tests__/runtime-routes-delegation-result-delivery.test.ts)
 use recorded start and steer effects, not a real engine; the integration test
@@ -1826,11 +1890,16 @@ otherwise the send takes the live path. Inbox ids are canonical conversation
 ids (`conversationOf`). The entry is a
 [`@kontourai/monument`](../../packages/monument/CONTEXT.md) inbox entry on
 `EventStore`'s connection: idempotent by `clientTurnId` with a digest of the
-sender and input, FIFO, one `placing` at a time. Placement runs after a turn
+sender and input, one `placing` at a time. An in-flight or unconfirmed
+entry takes precedence, then steers, then follow-ups. Submission order is the
+default. The sender can swap adjacent waiting follow-ups, or edit the text
+in place while the observed text still matches. Placement runs after a turn
 or Session-state event on the conversation, after each submit, at startup,
 and on bounded re-checks (the schedule, then two-minute checks up to 30 while
 entries wait, reset when a new message is accepted, and after a drive that
-failed mid-placement). A follow-up is a start, never a steer. Before each start it re-checks
+failed mid-placement). An explicit promotion atomically withdraws a waiting
+follow-up and admits a steer to the observed open turn. Otherwise, placement
+starts the next turn. Before each start it re-checks
 the sender with the live continuation's rule (`mayContinue`) and the sending
 device's or personal access token's route scope (`deviceMaySendChat`, one
 by-id lookup in the pairing service, `credentialHoldsScope`, which for an
@@ -1875,8 +1944,11 @@ visible and never reaches the model. Display notes have a separate 50-note
 capacity and expire after the seven-day settled retention period on the next
 submission. Steer keys and dismissed uncertain claims retain their replay fence.
 
-Native steer text and head persist before the durable claim. Recovery settles
-a confirmed receipt or surfaces unconfirmed without replaying a claimed handoff.
+New steer rows persist the text, head and the observed turn's opening event
+sequence before the durable claim. Both placement paths recheck that the
+target is still current. An ended target settles as refused before any handoff.
+Previously stored rows without a target retain their original placement rules.
+Recovery settles a confirmed receipt or surfaces an unconfirmed handoff.
 The current Station tool-loop hook calls
 [inbox step preparation](../../src-server/runtime/conversation/inbox-model-step.ts)
 through VoltAgent's prepareStep after tools settle. The
@@ -1966,12 +2038,15 @@ connection. It creates nothing. The chat schedule read lists open proposals
 as `automationProposals`, with the conversation's current untrusted mark
 (`untrustedContentNow`). A person's Confirm also needs the operator in
 person. It reruns the scope rule for the recorded proposer and requires each
-recorded Agent binding (slug, Project, definition digest) to be unchanged,
-before claiming and again inside the store's creation and enabling locks.
-It creates through `AutomationStore` under an id derived from the proposal
-(`automationIdForProposal`), so retries and startup reconciliation adopt
-rather than duplicate. It creates disabled or `observe` unless the
-confirmation sets `enable`, and records the mark at confirm. The
+recorded Agent binding (slug, Project, definition digest and incarnation) to
+match. The Agent identity lock holds across the store's creation and activation
+writes. Confirm refuses an older proposal whose target lacks the incarnation
+binding. It creates through `AutomationStore` under an id derived from the
+proposal (`automationIdForProposal`), so retries and startup reconciliation
+adopt rather than duplicate. It creates sources disabled and rules observing,
+then attempts activation if the confirmation sets `enable`. The chat displays
+the distinct save and activation outcomes after the open list refreshes.
+Confirm also records the untrusted-content mark. The
 [authority test](../../src-server/security/__tests__/automation-proposal-authority.routes.test.ts)
 drives the composition through the real boundary, guard, `EventStore`,
 `AutomationStore` and untrusted-content ledger.
@@ -2238,6 +2313,14 @@ framework's native memory companion retain their separate contracts.
 
 [Saved fork context](../../src-server/services/orchestration/conversation-fork-context.ts)
 is an owner-scoped immutable copy with an independent Conversation identity.
+The fork route reads its source through
+[`readConversationForkSource`](../../src-server/services/orchestration/conversation-lineage.ts),
+the same authorized whole-Session read a handoff's carried history uses
+(including rows an earlier fork copied in), before any stored Agent record,
+and cuts it at the branch-point turn. Its size is read from SQL first (event count and
+stored bytes, out-of-line content included), after authorization, and a history
+past the fork read bound is refused before any payload loads. The copy keeps messages whole within its
+2 MB bound and only their text past it.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion
@@ -2289,7 +2372,11 @@ reserved only when the current session cannot take the turn:
 - it was explicitly closed (terminal `completed`);
 - its engine binding is `closed`, `dead`, or `error`;
 - the engine cannot apply a requested model switch per turn;
-- an explicit handoff or a context boundary asks for one.
+- an explicit handoff or a context boundary asks for one;
+- what an external engine was launched with (its Agent, tool servers or
+  connection) was replaced and the engine cannot resume; the old engine is
+  then stopped. A resumable one is instead parked by the turn's dispatch and
+  restarted in place under the current configuration.
 
 The conversation-open read reports that decision for the next ordinary turn
 without reserving anything (`nextTurnStartsSession`, from
@@ -2297,7 +2384,16 @@ without reserving anything (`nextTurnStartsSession`, from
 a reserved child that has not started. A model switch depends on the send that
 asks for it and is not counted. It reports nothing for a turn the send would
 refuse: a handoff awaiting its target, or a continuation, fork, or handoff
-context delivery not yet completed on the current Session.
+context delivery not yet completed on the current Session. The composer only
+predicts a new Session when the open read describes its current child and
+permits continuation.
+
+An authorized, unstarted empty-context reservation opens as
+`fresh-context-ready`. The predecessor's messages remain in Conversation
+history and the next ordinary send starts the reserved Session with fresh
+engine context. The read publishes the two reservation identities separately
+from a current Session or execution binding. Claimed, cancelled, and
+indeterminate boundaries do not receive this ready state.
 
 `OrchestrationService` parks an at-rest engine left unused past
 `idleSessionParkAfterMs`, provided it is at rest, has no active turn or reported running child work,
@@ -2394,13 +2490,27 @@ ownership, or an implicit change to completed-session behavior.
 
 ## SessionCommandModule
 
-The dormant [CLI Session group owner](../../src-server/services/orchestration/cli-session-group.ts)
-captures create inputs before acquiring the storage lock and reserves each
-member start durably before calling its host adapter. Flow supplies dependency
-readiness and claims. A missing Session receipt leaves the reservation occupied.
-A zero dispatch allowance closes admission at creation. The allowance counts
-reserved member starts. Dollar, token, and physical-attempt caps are unavailable.
-Issue #91 tracks production composition with Station Session authority.
+The [CLI Session group owner](../../src-server/services/orchestration/cli-session-group.ts)
+is reachable through the personal Station's **Session groups** preview. It
+captures the plan before acquiring the storage lock and reserves each member
+start before invoking authorized Task dispatch. Flow owns dependency readiness
+and claims. Station checks the creating credential and exact reserved Session
+and first-turn IDs at the provider boundaries. A missing receipt leaves the
+reservation occupied. Cancel targets an accepted initial turn and checks
+authority again before interruption or escalation. A zero dispatch allowance
+closes admission at creation. The allowance counts reserved member starts.
+Dollar, token, and physical-attempt caps are unavailable in this preview.
+
+The [retained activation owner](../../src-server/services/orchestration/orchestration-service.ts)
+remains dormant. It admits one reserved turn in a persistent personal Claude
+Session, waits for the previous process exit, and resumes the same native
+conversation with wildcard tool denial. The adapter qualifies the launched
+runtime before accepting the turn. The owner reads the exact terminal event
+and requires confirmed release before returning its receipt. An uncertain
+activation remains fenced until explicit teardown. Group reservation,
+acknowledgment, and the HTTP, SDK, and CLI callers remain separate work in #91.
+The [service tests](../../src-server/services/orchestration/__tests__/retained-session-sync.test.ts)
+exercise restricted activation, authority withdrawal, and exit custody.
 
 Starting a Session crosses two boundaries: an engine may start, and Station must record the command’s result. The [command owner](../../src-server/services/orchestration/session-command-module.ts) reports those facts separately; losing a receipt must not invite a second engine start.
 
@@ -2448,7 +2558,9 @@ does not redact engine history or establish engine acknowledgement.
 Each `turn.started` a send produces records who caused the turn
 (`dispatchOrigin`, #4512): `interactive`, `task-dispatch`, `delegation`,
 `automation` or `unknown`. Station classifies it when it admits the
-`sendTurn`, never from a request body or an engine. A server caller passes
+`sendTurn`, never from a request body or an engine. The same classification is
+passed to server-owned turn admission observers, which is how the Automation
+runtime admits a person's own turn into an automation Session (#4511). A server caller passes
 its own classification in the dispatch's internal options
 (`dispatchOrigin`); without one, `classifyTurnDispatchOrigin` in the
 [orchestration service](../../src-server/services/orchestration/orchestration-service.ts)
@@ -2529,6 +2641,25 @@ run into a Task-bound chat reads `automation`), `coordinator-wake-dispatch.test.
 `task-review-send.test.ts`, `task-dispatch-agent-binding.routes.test.ts`
 (a real dispatched Task Session) and the classifier table in
 `thread-inbox.test.ts`.
+
+### Delegation grants
+
+[DelegationGrantStore](../../src-server/security/confinement/delegation-grants.ts)
+stores operator choices and resolves the narrowest matching scope. The
+[configuration route](../../src-server/routes/system/delegation-grants.ts)
+requires a current operator principal. The
+[delegation executor](../../src-server/tools/station-control-delegation.ts)
+combines caller proof, resolved target, and verified workspace ownership
+before handing a grant to the session lifecycle. The runtime's worktree
+provisioner uses the same per-repository queue for delegation and Task
+worktrees. The
+[turn-admission boundary](../../src-server/services/orchestration/orchestration-service.ts)
+refuses further turns when the standing grant ends. The
+[Codex profile owner](../../src-server/providers/adapters/codex-confinement.ts)
+gives confined children private objects and refs, with the shared object
+store as a read-only alternate. It protects upstream reference snapshots and
+the grant signing key alongside worktree metadata such as `config.worktree`.
+Station preserves worktrees with private Git storage at session exit.
 
 ## SessionLifecycleModule
 
@@ -2611,17 +2742,21 @@ Ownership candidate and activity reads use one SQLite snapshot. Inventory and co
 summaries report `running` while verified owned descendants run or stop
 obligations remain pending, retaining the own fold in `ownedWork`.
 Descendant work activity uses the same event-based lifecycle projection as
-the descendant's own summary. An attached adapter or stale provider status
-does not keep a finished child running. Pending starts, unresolved provider
-invocations and stop obligations still keep the parent busy.
+the descendant's own summary. An attached child awaiting its first turn and
+a finished child with stale provider status both count as idle. A start
+reservation enrolls the child for cancellation. The parent shows activity
+when a child has an admitted start, an unresolved invocation, active work,
+or a pending stop obligation. Parking and archival checks also account for
+children whose starts are still reserved.
 Turn coordination continues to describe the parent's own turn.
 `ownedWork.pendingStops` exposes grouped custody, reason and count;
 `ownedWork.state` distinguishes `running`, `stopping`, `waiting-on-peer` and
 `unknown`. The shared status ladder carries custody through its existing fact
 record and shows **Stopping**, **Waiting on another Station process**, or
 **Unknown** in Session lists, detail headers, project work and Inbox status
-lines. A closed parent with pending cleanup stays in the busy lane; the own
-lifecycle remains separate. Approval and failure retain their existing priority.
+lines. Unknown cleanup alone goes in the idle lane. Live turns, child work and
+cleanup with known custody stay in the busy lane. Approval and failure retain
+their existing priority.
 Unknown custody also names its reason in plain words. Session detail offers
 **Release and remove**, with explicit confirmation that child processes may
 still be running and will no longer be tracked by this Session. The command
@@ -2682,6 +2817,8 @@ response, before a completion in the same transport chunk can arrive. Unknown
 or reused native IDs remain unattributed on notifications. Teardown terminals
 use the departing record's attribution even after it has been unregistered. Embedded memory uses local event/fence ordinals and the public pure decisions without a restart claim; unavailable linked custody refuses.
 
+**Held turn starts.** A send whose engine call failed after invocation leaves its row `indeterminate` under this live process, and later starts on that Session are refused, because the turn may be running. Before such a refusal answers, the [execution coordinator](../../src-server/services/orchestration/session-execution-coordinator.ts) hands this process's own held rows to the service, which settles them through [interrupted-turn recovery](../../src-server/services/orchestration/interrupted-turn-recovery.ts) once the adapter that dispatched the start reports that its engine has ended. The refusal codes, and what clears each, are in the [Session API](../reference/session-api.md).
+
 Local begun/accepted identity, early-terminal memory, lifecycle anchors and workspace release follow actual invocation disposition. Acknowledged definitive refusal removes only its local invocation; uncertain settlement retains it. Cold and batched activity seeds preserve the selected invocation, and live tool updates select that identity before changing its tool ledger. Untagged non-provider starts remain observed facts while structured identity and its tools persist. Bounded reads retain the latest structured or genuine provider start before selecting terminal/error companions; a newer provider start prevents reviving an older invocation. A matching partial index on canonical events bounds positive-start seeks, including long raw suffixes and legacy-only histories. Malformed start rows remain decode blockers. Migration builds the index atomically; required-name and definition checks refuse absent or replaced indexes rather than falling back to a history scan. A terminal cannot release workspace custody while a durable effect remains. Untagged terminal acknowledgement and new native/sequence result effects require a read-only host disposition proving inactive, genuinely inputless storage: full current records and retained prepared audits must contain no captured input. This deliberately makes untagged legacy acknowledgement unavailable on a thread with retained capture history, even after its active fence is gone; exact positively scoped current/witness proof remains a separate path. Missing or corrupt proof holds, and local busy state alone grants no authority. Wait and delegated-result consumers carry the proved settled invocation into bounded output reads; keyed native-return status reads the retained prepared association and canonical terminal disposition. Untagged start observations cannot consume an exact invocation reservation or receive invocation or Skill credit. A separate bounded legacy routing slot can stamp the principal, client origin and send key after matching the accepted native turn; that routing key is not invocation or terminal authority. Internal result keys use distinct versioned invocation/native/sequence tuples. Retained older rows deduplicate by semantic identity across states without changing their delivery ids; ambiguous old encodings hold rather than granting effect authority. Earliest native-only result rows retain their format provenance and block a new invocation-key delivery when the native association is ambiguous; their pending effects cannot borrow a later invocation's proof. Stop uses the same retained-start identity decision while preserving deferred-retry targeting. Inputless engine-opened turns retain their separate accepted-row and event co-commit protocol, capacity, provider-trigger provenance and legacy retirement. Task-dispatch, lifecycle and passive settlement audits remain outside ordinary terminal cleanup.
 
 **Evidence and limits.** The owning regressions are `session-turn-boundary.test.ts`, `session-execution-coordinator.test.ts`, `session-lifecycle-service.test.ts`, `session-turn-wait.test.ts`, `delegation-result-delivery.test.ts` and the real service/process fixture `prepared-turn-intent-crash.process.test.ts`. Legacy oracle and append owners remain `monument-boundary-host.test.ts` and `monument-boundary-append.test.ts`; session sequence and migration owners remain `session-turn-boundary-sequence.test.ts` and `turn-boundary-sequence-migration.test.ts`. Fixture execution and source review do not qualify installed providers, supported old writers, hosted landing or release. Raw reused-ID native notifications without positive origin remain unattributed and cannot release an identity-aware fence. Neither terminal disposition nor row absence authorizes another adapter call.
@@ -2729,17 +2866,17 @@ A retained explicit prepared settlement makes both `claim` and `inspect` throw `
 - **Transition latch.** A claim latches its exact transition: after a durable write fault the same transition may retry, while a changed transition or double success is rejected.
 - **Retry window and tombstones.** Each resolved key is replayable for at least seven days after resolution, measured by Station's wall clock; other threads' pressure does not evict it. The next dedup write expires older resolved rows and leaves key-only tombstones. Legacy resolved rows with no recorded resolution time begin a fresh window on first observation. A malformed resolution time is retained rather than treated as expired. Unresolved claims are never pruned. Thread tombstones last until `deleteThread`; direct `chat:` tombstones have no thread cleanup and remain indefinitely. Resolved rows within their window, unresolved rows and chat tombstones can grow without a count bound. A SQLite deletion fence blocks legacy count-based deletion of resolved rows; the current kernel issues short-lived permits in the same transaction for expiry and explicit thread deletion. This is not a general fence against arbitrary older writes, and a forward wall-clock jump can shorten the elapsed window.
 
-**Bounded input-conflict contract (#3567).** Existing keyed orchestration sends capture a versioned SHA-256 digest after authorization, before transcript, first-turn instructions, ambient prompt composition or model-option preparation. The foreground executor captures exact submitted text and ambient context, requested model/options, target (Environment, Agent, workspace and engine preconditions), privacy and approval picks, selected Skill identity/effect inputs, and ordered authorized attachment metadata/content digests. Attachment staging grants, expiry, ids and base64 representation are excluded; credentials are never inputs. Direct dispatch captures its submitted text/model/context/attachments and thread scope before preparation; nonempty server metadata is explicitly refused as `client_turn_input_unsupported` because that bag's effects are outside this bounded contract. Keyless direct dispatch retains its prior behavior; the foreground, delegated, background and continuation routes refuse an omitted key.
+**Bounded input-conflict contract (#3567).** Existing keyed orchestration sends capture a versioned SHA-256 digest after authorization, before transcript, first-turn instructions, ambient prompt composition or model-option preparation. The foreground executor captures exact submitted text and ambient context, requested model/options, target (Environment, Agent, workspace and engine preconditions), privacy and approval picks, selected Skill identity/effect inputs, and ordered authorized attachment metadata/content digests. The content digest excludes staging grants, expiry, stage IDs and base64 representation. A staged send also binds a digest of the authenticated owner and the exact ordered stage identities to the durable claim. Credentials never enter either digest. Direct dispatch captures its submitted text/model/context/attachments and thread scope before preparation; nonempty server metadata is explicitly refused as `client_turn_input_unsupported` because that bag's effects are outside this bounded contract. Keyless direct dispatch retains its prior behavior; the foreground, delegated, background and continuation routes refuse an omitted key.
 
 Keyed owners copy submitted JSON intent before their first asynchronous resolution or session read and use those owned values for both identity and execution, including nested model options, targets and Skill inputs. Authorized attachment hydration is copied immediately on return. Cancellation signals and server-branded authority remain separate live references; the copy neither freezes caller objects nor replaces fresh authorization/binding checks.
 
-Conversation-wide replay and live-key joins compare known original submission digests before returning a turn or reserving a successor Session. The foreground owner checks the existing authorized inbox entry before a live send: different known input conflicts, while identical input returns its existing FIFO receipt without sending. Only trusted placement context lets the inbox deliver its own entry. The durable inbox compares known proof before accepting a queued retry, carries only the server-generated digest alongside its existing payload, and checks it during placement and abandoned-start recovery. A queued start forwards that identity through trusted server context, so reconstructing its bound target cannot replace the original submitted identity. Older inbox entries without that digest retain unknown compatibility. The route's active-placement guard can first return retryable `client_turn_in_flight`; this refusal accepts and replays nothing. Staged retries retain the authorized original claim's Session for digest inspection even when it is indeterminate or reclaimable. Inspection validates owner, reference and existing binding without binding fresh uploads; a permitted start/replay binds them to its actual Session. No holder or proof is invented for a bare tombstone. The production foreground ports carry the request's read authority across the full materialized lineage, and an unavailable lookup refuses the send before any key inspection or staged callback; it never becomes an empty lookup or falls back to internal read authority. Queue admission refuses the same scoped null before submit; the inbox passes its recorded actor ID through its inspection port, and runtime binds current read authority for submit, placement and abandoned-start recovery before any retained proof comparison. Null or unavailable inspection cannot accept a queue entry or authorize replay.
+Conversation-wide replay and live-key joins compare known original submission digests before returning a turn or reserving a successor Session. The foreground owner checks the existing authorized inbox entry before a live send: different known input conflicts, while identical input returns its existing FIFO receipt without sending. Only trusted placement context lets the inbox deliver its own entry. The durable inbox compares known proof before accepting a queued retry, carries only the server-generated digest alongside its existing payload, and checks it during placement and abandoned-start recovery. A queued start forwards that identity through trusted server context, so reconstructing its bound target cannot replace the original submitted identity. Older inbox entries without that digest retain unknown compatibility. The route's active-placement guard can first return retryable `client_turn_in_flight`; this refusal accepts and replays nothing. A matching staged retry returns the retained turn or authorized queued entry without hydrating or accepting the files again. A different stage under the same key conflicts even when its bytes match. The owner validates and binds staged bytes for a fresh provider send or first queue submission. No holder or proof is invented for a bare tombstone. The production foreground ports carry the request's read authority across the full materialized lineage, and an unavailable lookup refuses the send before any key inspection or staged callback; it never becomes an empty lookup or falls back to internal read authority. Queue admission refuses the same scoped null before submit; the inbox passes its recorded actor ID through its inspection port, and runtime binds current read authority for submit, placement and abandoned-start recovery before any retained proof comparison. Null or unavailable inspection cannot accept a queue entry or authorize replay.
 
 Accepted handoff replay checks the retained turn row's known submitted digest read-only before returning its provider turn or evaluating the older handoff marker digest. This does not restart the terminal Session, claim a turn, resend, or stamp retry input as original proof. When the row has no original digest (or only a key tombstone remains), the older marker's prepared-effect comparison still governs replay; it binds trimmed text and does not prove original raw submission identity. No new marker version or migration is introduced by this replay check.
 
 Canonical JSON sorts object keys, preserves array order and text exactly, and rejects unsupported values (including nested `undefined`, nonfinite numbers, accessors, sparse arrays and cycles) instead of silently omitting them. No whitespace or Unicode normalization occurs. A known digest mismatch returns `client_turn_input_conflict`, with no new adapter send or accepted result. The foreground, background, continue and explicit handoff transports return HTTP 409; SDK execution callers retain the code in `ChatHttpError`. Submission identity is distinct from the prepared model payload or durable turn intent (#3566); this digest slice adds no retrievable input body or resumable intent; the inbox retains its existing queued payload.
 
-Legacy rows without original digest proof remain unknown, even after reclaim: a retry never supplies their original digest. SQLite mirrors the digest in the current owner JSON and the digest column, and trusts it only when they agree. An older writer replacing the owner JSON drops that marker, so a leftover column is unknown. Mixed-version operation therefore cannot guarantee conflict enforcement; missing-digest callers and legacy rows retain legacy replay behavior. Tombstone expiry and unresolved-claim safety remain unchanged. This is only the existing-key conflict slice of #3567: mandatory/generated keys, `/chat`'s independent stream ledger, CLI coverage and retention-policy expansion remain outside it.
+Legacy rows without original digest proof remain unknown, even after reclaim. SQLite mirrors the content digest in the current owner JSON and the digest column, and trusts it only when they agree. A staged retry cannot use a legacy resolved row as proof of its exact references. A matching reservation that provably never began invoking can be reclaimed, with the new witness recorded atomically for the new owner while the historical content digest stays intact. An older writer replacing the owner JSON drops that marker, so a leftover column is unknown. Mixed-version operation therefore cannot guarantee conflict enforcement; missing-digest callers and legacy rows retain legacy replay behavior. Tombstone expiry and unresolved-claim safety remain unchanged. This is only the existing-key conflict slice of #3567: mandatory/generated keys, `/chat`'s independent stream ledger, CLI coverage and retention-policy expansion remain outside it.
 
 **Code and evidence.** `EventStore` composes Monument's turn-dedup owner and SQLite commands directly with Station-owned table bindings; orchestration callers receive the Monument Interface. The claim, begin, resolve, release, retention and tombstone rules are the turn-dedup commands of [`@kontourai/monument`](../../packages/monument/CONTEXT.md), run through its `node:sqlite` adapter on `EventStore`'s own connection and bound to the existing `orchestration_turn_dedup` and `orchestration_turn_dedup_expired` tables, which stay the source of truth. Additive migrations supply nullable `input_digest` and `resolved_at`; the owner id remains `token`. Older binaries can still read and write the tables, but cannot enforce input conflicts. Additive encoding compatibility does not qualify legacy writers for prepared intent; those need host-enforced fencing. What stays in Station is the key scheme (`turnDedupKey`, `chatTurnDedupKey`), the `chat:` rule that reads an unmarked legacy row as `untracked`, the persistent `chat:` tombstones, private prepared-claim custody, process-identity probing, and the metrics. The one-way owner handle lives in Monument. `monument-station-tables.conformance.test.ts` runs Monument's conformance suite against that binding, and `deleteThread` forgets a thread's claims and tombstones through Monument's `turnDedup.forgetPrefix` inside its own transaction, so the prefix comparison is byte-exact for any thread id. `src-server/services/orchestration/__tests__/turn-deduplicator.test.ts` uses real temporary SQLite for ownership, restart, and fault behaviour, and `turn-dedup-crash.process.test.ts` SIGKILLs a real owner process before and after its provider call.
 
@@ -2876,7 +3013,7 @@ worker exit or response completion for accounting settlement.
 ### Engine setup handoff
 
 The [ACP routes](../../src-server/routes/connections/acp.ts) expose a bounded,
-owner-only setup read on personal Stations behind **Guided engine setup**.
+owner-only setup read on personal Stations.
 [engine-setup](../../src-server/services/acp/engine-setup.ts) projects existing
 catalog, saved configuration and recorded probe facts into destinations for the
 existing engine pane, without executable configuration or credential values.
@@ -2918,11 +3055,70 @@ and result projection. Cancellation and a deadline come from the optional caller
 the inspector does not start its own timeout. It distinguishes a `TimeoutError` abort
 from other aborts. Built-in adapters declaring awaited abort settlement get a separate
 bounded cleanup wait; arbitrary asynchronous work is not forcibly stopped. The
-launchable-model refresh supplies a signal, while ordinary runtime inventory calls can
-omit one. Command, model-catalog and prerequisite inclusion and discovery policy are
+ordinary engine inventory routes supply a five-second deadline and propagate client
+cancellation through the model and engine reads. A deadline refuses the incomplete
+inventory without publishing fresh rows. An abandoned adapter operation remains owned
+until actual settlement. Later reads report that operation as unavailable. Healthy
+overlapping reads retain separate results. A sibling that fails within budget keeps its own unavailable catalog
+and does not overwrite live observations from other engines.
+ACP rows carry the last measured handshake time and the current probe state. Command,
+model-catalog and prerequisite inclusion and discovery policy are
 explicit inputs. The boot-time built-in agent binding excludes model discovery and
 commands, because either can start an engine's program and readiness comes from
 prerequisites alone.
+Inspection detects an engine without starting it unless the engine is added and
+turned on. For any other engine (turned off, or in the engine catalogue without
+a registry entry), `ConnectionService` passes `engineAdded` and the inspector asks
+the Adapter for `getPrerequisites({ detectOnly: true })`: the program is found on
+the path and the sign-in is read from files, and no `--version`, sign-in status
+command, SDK query or model-catalogue read runs. The catalogue then says its
+models were not listed, instead of claiming none exist. The system status route
+applies the same rule to the engine readiness and prerequisite reads, passing
+each saved command engine's registration and effective switch
+(`mayStartConnection`) so one saved after a failed first add is not run. The
+inspector checks registry identity before it asks a Station-signed-in command
+engine for its sign-in rows. The account, sign-in-profile, saved-profile and ACP
+sign-in-panel reads and the quota read refuse to start a turned-off or
+unregistered engine and answer from its credential files, the Station vault or
+what was last recorded (a turned-off Codex reads `auth.json`). The connection
+save path reads the connection without inspection, so turning one off starts
+nothing before or after the save. It reads the registry binding and every other
+refusal before it writes anything, asks the registry whether the identity can
+ever be registered (a retired id, an Agent that owns it) before saving the
+settings, and puts the settings back if a native engine's registration still
+refuses at write time, so the two stores move together. The settings are written
+first on purpose: an engine the person turned off is never registered on its
+default (on) settings, so a settings write that fails registers nothing. It
+never registers an already-registered identity again. A command-backed connection the person added
+is not saved by this path at all: the save refuses it before reading anything for
+writing (`EngineRouteRequiredError`, 400 `use_engine_route`), because its name,
+switch and default model are the ACP route's (`PUT /acp/connections/:id`), which
+also owns its process and registration. That route merges only the connection's
+own `config` keys into the stored settings under the settings file's mutation
+authority, registers nothing when only settings change, and keeps them under
+`acpConnectionSettingsId` (the connection's id, or `acp-connection:acp` for a
+connection called `acp`) so they never land in the global ACP adapter's entry.
+The settings are written before the connection's record; if the record write
+fails, the route takes its own settings keys back, so a failed save leaves no
+model committed. A model-only save never touches `acp.json`, and a record save
+normalizes only the fields it sent. A model an earlier version saved for a
+connection called `acp` under the global entry is read as that connection's
+model until it has its own key, and moves to it on the first save that changes
+anything (a rename included): that locked write also removes it from the global
+entry, which keeps its switch and other fields, and leaves no empty placeholder
+key, so nothing can bring a cleared model back. Every later changing save removes
+a model left on the global entry the same way and keeps the own value. A failed record write restores
+both model fields and keeps a peer's commit to other keys.
+The inspector projects the default model back on the connection. Boot warms Claude Code's probe only when it
+is added and turned on. Background ACP probing (boot, a registry
+reload, the periodic sweep) admits only a registered connection that is turned
+on under a turned-on ACP switch, and `ACPManager.addConnection` retires the
+probe of one that is turned off; the running periodic sweep reads the live ACP switch from the saved
+settings before every round and starts nothing while it is off (`setSwitchReader`); an explicit Add or Retry still runs. The engine
+page's sign-in panel does not check on open for an engine that is turned off
+(`autoCheck`), only its own "Check again" does.
+Adapters with no program to start (Station's own engine, Ollama, Bedrock) ignore
+`detectOnly`.
 Public connection identity is mapped at the composition Seam from the Adapter's
 canonical EngineId. Partial results state whether facts came from live observation,
 built-in fallback, or neither. Adapter failure cannot throw through the total Interface
@@ -3173,9 +3369,12 @@ provider-name reconciliation, or read-time identity aliases.
 `providers/finish-reason-authority.ts` owns `PROVIDER_PROVEN_FINISH_REASONS`: the
 allowlist of `turn.completed` finish reasons that positively prove a provider ran a
 whole turn — the single decision point for every "does this completion clear a recorded
-failure" question. Two consumers: runtime auth-health clearing
-(`runtime-auth-health-monitor.ts`) and session-scoped `runtime.error` supersession in
-both event-store projection folds (station#3485). Membership is typed against the
+failure" question. Runtime auth-health clearing (`runtime-auth-health-monitor.ts`),
+session-scoped supersession in the event store, and same-turn failure
+supersession in the session and run projections all use it. The bounded
+projection retains displaced decisive facts for a turn when a late cancellation
+occupies its latest-terminal slot. The full event log retains every observation.
+A different turn determines its own outcome. Membership is typed against the
 contracts `finishReason` union, and each consumer pins its own stake with tests, so
 widening the set is a decision made once, visibly, for all of them. **Do not
 reintroduce:** a per-consumer copy of the set, an exclusion-list ("everything except
@@ -3378,6 +3577,13 @@ every reviewed import item before it may publish a Skill, then exposes that jour
 the sole itemized receipt projection: relative source ID, reviewed target,
 state/outcome, stable reason/repair codes, known canonical target revision, and
 retryable rollback state—never source bytes or filesystem identities.
+Its source check applies the preview's own location checks, so a symlinked
+Codex home or prompts folder is reported unavailable rather than offered. A
+prompts folder past the 128-entry enumeration limit is refused as
+`TOO_MANY_FILES`, and a file name holding a control or direction-changing
+character is excluded as `unsafe-name`. A target that names an existing Skill in
+any letter case or Unicode composition is refused on every host, since a Mac's
+file system treats it as the same folder.
 
 **Contract.** Capabilities are keyed by the discovered local Skill directory and
 acquired in deterministic order for a rename, so ordinary, conditional, and registry
@@ -3409,13 +3615,14 @@ same-protocol coordination guarantee, not an upgrade-wide filesystem lock.
 **Seam, Implementation, callers, and tests.** `skill-local-mutation.ts` is the one local
 writer/revision capability; `SkillService`, registry installation, and the setup-import
 module compose it with their owned helpers and the guarded receipt-store Adapter.
-Routes, React-free SDK transport, React query Adapter, CLI JSON, and the shared stepper
-pass that canonical receipt through without client reconstruction. Focused evidence is
+Routes, React-free SDK transport, React query Adapter, CLI JSON, and the Skills page's
+Codex import dialog pass that canonical receipt through without client reconstruction. Focused evidence is
 `src-server/services/agents/__tests__/skill-revision.test.ts`,
 `src-server/services/agents/__tests__/skill-service-install.test.ts`,
 `src-server/services/agents/__tests__/skill-service.test.ts`,
-`src-server/services/setup/__tests__/existing-agent-setup-import.test.ts`, and
-`src-ui/src/components/setup/__tests__/ExistingSetupImportStepper.test.tsx`. **Do not
+`src-server/services/setup/__tests__/existing-agent-setup-import.test.ts`,
+`src-server/routes/__tests__/setup-imports.routes.test.ts`, and
+`src-ui/src/components/setup/__tests__/CodexPromptImportDialog.test.tsx`. **Do not
 reintroduce:** a setup-only lock, a conditional check outside the local capability,
 direct import target writes, pre-effect consumption without a durable item record, a
 terminal aggregate that hides an unresolved item, browser-invented receipt rows, or a
@@ -3677,8 +3884,11 @@ built-in default-file and Obsidian adapters implement the checked-in Kit record
 contract; the conversation adapter is a read-only projection of Session history.
 Personal and Project are scope tags, not a universal uniqueness or authorization proof:
 the registry can allocate suffixed personal IDs, and the conversation root also has
-personal scope. The Settings card currently selects the first personal root. Root
-removal clears the cached adapter. File storage registers newly allocated root IDs
+personal scope. The Settings card shows the first ordinary personal root the
+operator can read, excluding author-private memory and read-only conversation
+history. The Settings catalog calls this row `personal`; it uses the
+operator-owned root registry through the Knowledge API. Root removal clears
+the cached adapter. File storage registers newly allocated root IDs
 with create-only conflict checks; concurrent providers cannot overwrite a registered
 root. Exact disconnect compares the observed root inside the registry mutation and
 refuses a changed incarnation. Neither removal form deletes source files. There is
@@ -4000,9 +4210,9 @@ any unknown record or unreadable or linked `bindings/` level refuses it with
 only: with every Station process stopped, fix or remove the damaged record
 under `bindings/`. A non-empty, linked or unreadable `repair/` (an earlier
 build's inbox) blocks uploads and releases and is never applied or deleted. The store never
-evicts by age or size. Task rooms keep age and size retention (#4947) and
-share only the whole-record write. Persisted records are validated
-against their row identities before use. History reads use a deferred transaction;
+evicts by age or size. Task rooms share the file lock and whole-record write
+and reclaim only blobs a complete scan proves are unbound. Persisted records
+are validated against their row identities before use. History reads use a deferred transaction;
 discovery is lookup-only. Explicit opening requires current discussion authority.
 
 The [access adapter](../../src-server/runtime/routes/project-room-access.ts)
@@ -4023,6 +4233,12 @@ feed (`project-room-mention-notifications.ts`). The stream also carries each roo
 newest Agent request records and its newest 50 still working (unsettled with no
 recorded failure), never their Sessions (#4800). The [SDK](../reference/sdk.md#shared-project-room)
 retains exact send intents and retires protected content when authority changes.
+The mounted SDK rolls its newest window within the 500-message span, reading
+that range in 25-message spans even in a long-running room. Older paging starts
+at the rolled boundary. A contiguous live append passes departed rows to the
+Room's retained history without a network reread, and the same live updates
+reach those retained rows. In-flight reads retain ordering and retry if a
+live row they needed fell out of the merge journal.
 
 [ProjectRoomAgentModule](../../src-server/services/projects/project-room-agent-module.ts)
 journals explicit requests before canonical Session launch. It captures a bounded
@@ -4037,6 +4253,50 @@ bounded in-memory requester authority, refreshes authorization, and reconciles t
 captured request without relaunching it. Request/reconcile routes register the observer;
 restart or lease expiry requires fresh authorized recovery. Room checkpoint changes
 refresh the UI request handle.
+
+**Coordinator in #general (#5063, preview `project-room-coordinator`).** With the
+preview on, a request in a Project's default channel carries a `coordinator` frame
+(routing instructions and a report per coordinator Task) and its answer is routed
+by [ProjectRoomCoordinator](../../src-server/services/projects/project-room-coordinator.ts)
+before publication: an answer in place, a card of proposed Tasks bound to the posted
+message, or a framed inbox turn to a coordinator Task's chat. The coordinator's
+brief and memory arrive through its Session start (`composeProjectSessionContext`,
+#5132), and each request rebuilds its picture from the
+[store](../../src-server/services/projects/project-room-coordinator-store.ts)'s rows
+and the room, so a replacement coordinator Session loses nothing (#3513).
+The private `security/project-room-coordinator.sqlite` store is Station home
+state. Home backups check and checkpoint the database before copying it.
+Rows move
+proposed → waiting → starting → working → done, failed or refused by compare-and-set,
+and slots are claimed in one SQLite transaction against the Project's
+`roomCoordinator.maxConcurrentTasks`. A starting row creates its Task with
+`createTaskIdempotent` keyed by the row, dispatches it through the canonical
+`TaskDispatcher` as the person who pressed Start, and queues the first turn through
+the conversation inbox under a row key; boot, a turn-terminal subscription and a
+60-second fallback resume rows without repeating an effect. A successful turn
+leaves its slot held until the Task is Done. Cancellation or an unsuccessful
+initial dispatch reports a stopped status. Before publishing, the coordinator
+commits the exact linked status, which it reuses on transient room-write
+failure or restart. Private answer text, prompts and engine diagnostics stay
+out of settlement and sweep messages. Refusal cards project reviewed public
+messages or fixed guidance. Detailed start and dispatch diagnostics stay in
+the private coordinator journal. The sweep checks whether the Task has a
+stored answer and links the independently authorized Task read. Earlier
+preview text already in the private prepared journal is retained and withheld
+from replay. The coordinator posts under a stable room intent via
+[`coordinatorRoomPublisher`](../../src-server/runtime/routes/project-room-coordinator-runtime.ts),
+which rechecks the Project incarnation, the room and the starter's `execute`
+permission inside the room store's write transaction. `matchPullRequestOpen` in
+`pull-request-watch-guard.ts` feeds the coordinator's stage of the
+`pullRequestWatchPolicy` slot, refusing matching tool calls when a person did
+not ask for a pull request. Coordinator routes and handshake capability are
+available on personal hosts with Project sharing and deployment sign-in
+disabled. Shared publication needs its own recipient authorization and
+qualification.
+Evidence: `project-room-coordinator.test.ts` (restart, cap and exactly-once, with
+fault injection), `project-room-coordinator-module.test.ts` (the real agent module
+and room store), `project-room-coordinator-runtime.test.ts`,
+`project-room-coordinator.routes.test.ts` and `ProjectRoomCoordinator.test.tsx`.
 
 The Room's **Recap Project** action prepares an editable scoped prompt without
 dispatch. The normal Agent picker and explicit request remain the execution
@@ -4170,7 +4430,10 @@ serves both room and thread composers. The
 [Task asset store](../../src-server/services/projects/task-room-attachments.ts)
 binds descriptors to the Project, Task and creation time and keeps bytes in a
 separate content-addressed store. Upload and provider resolution require current
-message-write authority; downloads require history-read authority. Room messages
+message-write authority; downloads require history-read authority. Upload
+rechecks the binding under the store-wide lock, which also covers capacity
+admission and publication. Reclamation requires a complete binding scan.
+New unique bytes must fit the budget after reclamation. Room messages
 and request journals retain descriptors, while dispatch passes resolved bytes to
 the provider attachment contract. Attachment-bearing history advances to at least
 v4; member records advance to v5, with permanent old-writer fences. The private request journal advances to v4;
@@ -4924,8 +5187,8 @@ leaving it only on a transient event.
 **Seam, Implementation, callers, and tests.** Runtime route composition supplies the
 existing plugin-module quiescence, operational-event subscription quiescence/reconcile,
 provider registry, Adapter retirement, and engine-connection Adapters. Both direct
-revocation and the distinct-origin trusted regrant path invoke the same service. The
-Plugins surface renders terminal, winding, and incomplete truth with an actionable
+revocation and the distinct-origin trusted regrant path invoke the same service.
+Apps › Library renders terminal, winding, and incomplete truth with an actionable
 idempotent check/retry path. Adversarial evidence covers drain ordering, disjoint
 supersession, stale revoke/regrant generations, content-locked activation,
 content-generation replacement, timeout ownership, partial failure, retained consent
@@ -5035,9 +5298,12 @@ inventory at 256 and materialize the newest 512 receipts. They may repair the
 reference index under its lock. Unreadable/contended Projects are reported;
 a missing workspace contributes no receipts rather than proving it has none.
 
-Confirmed-start shutdown failure, executor timeout and an unconfirmed Session
-start retain the workspace. A start invocation whose reply throws or lacks a
-confirmed Session does not classify its checkout as safe to remove.
+A definitive start refusal with an exact persisted rejection receipt can release
+the workspace. If the start was accepted but the receipt is unavailable, the
+executor attempts bounded Stop only for the exact Session returned by the
+dispatch owner. Confirmed Stop permits release. Unknown Session identity,
+failed shutdown and a Stop that exceeds the cleanup deadline retain the
+workspace. A repeated review request returns its original recorded cleanup.
 
 **Task association.** [TaskCodeReviewModule](../../src-server/services/evidence/task-code-review-module.ts)
 projects the submission owner's server-derived Task/Project incarnation binding.
@@ -5135,13 +5401,52 @@ sample; recent readers reuse it. The sampler computes busy time from two
 `reserveEngineStart()` is a different capability: one in-memory lease per
 controller instance. It does not sample CPU. An interactive start waits FIFO
 for the lease, for at most 60 seconds and up to 32 waiting starts. When the
-caller supplies an abort signal, aborting it removes that start from the queue;
-the person's `/chat` path does not currently supply one. Other starts are refused immediately with
-`resource_engine_start_capacity` while the lease is held, including while it is
-handed to a waiting person. Recovery and credential-profile restarts currently
-use this background behavior: the shared respawn seam does not distinguish a
-person from automated callers, and the credential restart does not pass its
-signal to admission. The composer has no capacity-wait status channel.
+caller supplies an abort signal, aborting it removes that start from the queue.
+Other starts are refused immediately with `resource_engine_start_capacity`
+while the lease is held, including while it is handed to a waiting person.
+
+A start for an existing Session derives its intent on the server. A cold
+Session's respawn for a `sendTurn` waits only when Station classifies the turn
+as a person's (`interactive` dispatch origin); an automatic send
+(`/chat/background`, including automatic inbox delivery), Automation, Task,
+delegation and unclassified turns keep the immediate refusal. A person
+joining an in-flight background respawn that was refused starts again under
+their intent. Their Stop cancels a respawn still waiting for the lease, and no
+provider start follows. A credential-profile restart takes its intent from the
+source turn's recorded `resourceAdmissionIntent`, independently of its actor's
+`dispatchOrigin`. An automatic send can keep interactive source attribution
+while retaining background admission. Legacy events without the policy field
+fall back to origin; unrecognized policy values remain background. The recovery
+owner's signal reaches admission and preparation. A credential restart takes
+the lease before stopping the current provider, so a queued cancellation or
+capacity refusal leaves that provider in place. While a person's
+start for an existing Session is queued, its summary carries
+`engineStartWait`, published through the session-projection update the
+composer refreshes from. The wait clears on admission, cancellation, timeout
+or failure. A brand-new Session's first start publishes the same wait on the
+authorized `orchestration:engine-start-wait` stream, with a pending-start
+identity owned by its authenticated caller and tenant. It grants no Session
+read or successful-start claim. The identity remains cancellable through
+preparation after admission, then clears when the provider start settles.
+The stream rechecks read authority before writing; its unscoped event route
+never forwards these statuses. Reconnection and overflow snapshots replace
+transient status with current owned starts. A `/chat` request's own signal
+never cancels a send Station has accepted.
+
+A pending start binds targeted Stop to its accepted submission key, or to the
+recovery source's recorded turn/key. A delayed Stop naming another target does
+not cancel the current pending start. Untargeted Stop keeps its existing owner
+authorization. Recovered portable starts retain a snapshot of the receiver's
+admitted coordinate and recheck the offer after capacity and workspace
+preparation, immediately before the provider boundary.
+
+[Engine-start preparation](../../src-server/services/orchestration/engine-start-preparation.ts)
+uses the canonical abortable async helper before the provider effect. Stop can
+retire the caller's wait, lease and pending identity while a preparation promise
+remains unresolved; its late continuation is fenced. Once the adapter is
+invoked, cancellation no longer races its result into a pre-start refusal:
+possible provider effects retain their normal outcome and uncertainty custody.
+
 Other Station runtimes have their own controllers; this is not the verification
 coordinator's host-wide scheduler.
 
@@ -5161,6 +5466,13 @@ or that a provider will start successfully.
 [Posture tests](../../src-server/services/infra/__tests__/resource-posture.test.ts)
 and runtime/scheduler composition tests exercise progress at a synthetic
 99-percent CPU reading and preserve the product/verification import boundary.
+[Capacity tests](../../src-server/services/orchestration/__tests__/engine-start-capacity-recovery.test.ts)
+drive first start, respawn, Stop, timeout and credential restart through the
+real service and its published projection. The late-Stop cases hold the
+production workspace reauthorization boundary after admission.
+[Stream route tests](../../src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts)
+exercise principal isolation, reconnect replay, fresh `/chat` production
+composition, accepted-request disconnect and the UI status consumer.
 Keep CPU classification observational; do not make high load a hidden product
 refusal, require an override token or import verification scheduling into the
 application.
@@ -5183,10 +5495,16 @@ engine launch names, which the [workload routes](../../src-server/routes/system/
 and the [workload_status tool](../../src-server/tools/station-control-workload-tools.ts)
 read from cgroup v2 files, including each scope's kernel `oom_kill` count
 (scopes launch with `OOMPolicy=continue`, so a command, not the engine, is
-normally killed). The launcher's 1 s poll logs each kill as it sees it with
-the scope's largest processes, reports near-cap memory pressure on entering
-and leaving it, and raises an engine's commands' `oom_score_adj` above the
-engine's so the kernel takes a command first. Each pressure transition and
+normally killed). The launcher polls in bounded batches with a one-second
+delay between passes and logs newly observed kills with the scope's largest
+processes. It samples pressure less often for scopes well below their limits,
+reports pressure transitions, and raises engine commands' `oom_score_adj` above the
+active engine baseline. Orchestration raises the engine leader's score at
+turn settlement and restores it at turn start. The workload status reads
+report the slice's configured aggregate `MemoryMax`.
+The idle sweep uses the existing park path for oversized idle engines,
+rechecking turn, child and request state under the Session lifecycle lock.
+Each pressure transition and
 each kill announced while the engine lives is also a workload notice to the
 engine process's subscribers (`watchChildWorkloadNotices`), never one per poll;
 WorkloadResources knows no adapter. The
@@ -5278,7 +5596,9 @@ Outbox rows, claims, terminal evidence and lookup/flush operations carry Station
 principal and conversation identity. Edit, reorder, merge, undo and discard controls
 pass that same Station and conversation to the durable queue. Dismissing an
 unsent message removes its matching durable copy, without touching colliding
-host or other-conversation keys. The [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
+host or other-conversation keys. A chat's first-send row also keeps the engine and
+account it was shown, a replay states them again unchanged, and a merge refuses such
+a row rather than drop them. The [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
 exercise these actions against persisted queue state.
 
 [OutboundQueueFlushMount](../../src-ui/src/hooks/OutboundQueueFlushMount.tsx)
@@ -5442,8 +5762,10 @@ executes those claims through a required `ScheduledTurnAdapter` whose result
 is `completed`, `definitely-not-invoked` or `indeterminate`.
 
 **State, retry and authority.** SQLite serializes claims and mutations across
-processes. A stable `jobId` is distinct from the editable name; deleting and
-recreating a job gives it a new scheduled-job principal. The due claim records
+processes. A stable `jobId` is distinct from the job's `name` (a slug that routes and
+runs are keyed by) and from its optional `displayName`, the only name an edit
+can change; deleting and recreating a job gives it a new scheduled-job
+principal. The due claim records
 its occurrence and firing time. Terminal outcomes consume that occurrence;
 manual runs do not advance the recurring cursor. Claim and `beginInvocation`
 persist before their respective effects. A dead initial pre-invocation owner
@@ -5515,7 +5837,15 @@ are the creator's, so the Session's station-control caller, Project role and
 scope follow from them. The run first checks that the creator holds `execute`
 in the Project (`createProjectPrincipalPermission`, the dispatch scope's
 membership rule) and refuses before creating a Task otherwise; an ownerless
-Project job starts nothing and its view carries `ownerNeeded`. The
+Project job starts nothing and its view carries `ownerNeeded`.
+[Agent schedule composition](../../src-server/runtime/routes/agent-schedule-composition.ts)
+supplies the Project existence and creator `execute` checks for creation,
+edits, enablement and manual runs. Disabling and deleting use the existing
+owner or person-operator admission even after the creator loses `execute`.
+The built-in ledger verifies the admitted job ID on update, removal and manual
+claim, so a replacement with the same name does not inherit admission.
+Schedule composition uses Project `view` or person-operator authority for job and run reads,
+with the run's recorded destination or legacy owner rule still applied.
 [ProjectLifecycleService](../../src-server/services/projects/project-lifecycle-service.ts),
 composed in [project-lifecycle-composition](../../src-server/runtime/routes/project-lifecycle-composition.ts),
 is an orchestration turn admission (a paused or archived Project's chats admit
@@ -5549,7 +5879,13 @@ job after five consecutive failed occurrences (retries of one occurrence count
 once; a re-enable resets the count) through `applyFatigue`, one transaction
 that disables the job and records its owed notification
 (`scheduler_fatigue_announcements`), reconciled at startup, each tick and
-after every failed run. Without an inbox (hosted) no runner is composed and a
+after every failed run. The same row stores the one failure the paused runs
+shared (`reason`, each occurrence's newest attempt compared as recorded; none
+when they differed), and a pause stored before the column existed has none.
+The row also stores whether the paused runs each recorded a reason and the reasons differed (`reasons_differed`, null on an older pause). The list read derives `pausedItself` (with that `reason` and `reasonsDiffered`) from that record
+(newer than the job's last re-enable, so turning the job back on clears it) and `recentOutcomes`, the last 12
+finished occurrences counted the same way; the route withholds both with the
+other run-derived fields. Without an inbox (hosted) no runner is composed and a
 targeted run fails before invocation. See the
 [dispatch test](../../src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts)
 and [automation rule tests](../../src-server/services/scheduling/__tests__/automation-targets.test.ts).
@@ -5582,7 +5918,11 @@ claims or attempts
 ([observe mode](../design/automations.md#per-rule-observe-mode)). Separately enabled native Task actions and
 isolated repairs consume retained intents after source/rule/grant and `live`-mode checks; the
 scheduler invokes both consumers and awaits their shutdown before closing the
-shared ledger.
+shared ledger. Both compare an authority-only policy fingerprint, and the native
+runtime adopts an instructions/budget amendment or stops a revoked action with
+a reason on its Session and Task ([policy changes](../design/automations.md#policy-changes-and-the-start-mandate)).
+The [operator routes](../../src-server/routes/operations/automations.ts) serve
+`AUTOMATION_OPERATOR_SURFACE` ([operator surface](../design/automations.md#operator-surface)).
 
 [Ledger tests](../../src-server/services/scheduling/__tests__/scheduler-ledger.test.ts),
 [execution tests](../../src-server/services/scheduling/__tests__/builtin-scheduler-execution.test.ts),
@@ -5758,15 +6098,17 @@ route tests cover the surrounding authority and lifecycle behavior.
 
 **Chat proposal acceptance.** The [shaping prompt](../../src-ui/src/lib/task-shaping.ts),
 [shared proposal contract](../../packages/contracts/src/task-graph.ts),
-[entry host](../../src-ui/src/components/chat/TaskShapingComposer.tsx),
+[entry host](../../src-ui/src/components/chat/DeferredTaskShapingHost.tsx),
+[deferred controller](../../src-ui/src/components/chat/TaskShapingComposer.tsx),
 and [proposal card](../../src-ui/src/components/chat/TaskProposalCard.tsx) own
 Station's conversational intake. [Task routes](../../src-server/routes/orchestration/tasks.ts)
 authorize the exact completed source turn and require its parsed proposal to match the acceptance payload; `TaskGraphService.createTask`
-commits the Goal sentence and source Session link in one store mutation, without assigning an Agent or execution Session. The room runtime then seeds the complete proposal markdown through its human edit-plan/batch authority. A transient seed failure returns a visible recovery error; retrying reuses the Task and preserves populated documents. Document-capacity refusals require a shorter proposal; proposal seeding does not reserve revision-history capacity. A seed refusal after creation names the existing Task so the card can offer Open Task. The normal shared start composer owns New Task's existing project/agent chips and removable mode; New Task from this sends immediately in the source conversation. A persisted chat flag supplies shaping context on every turn until acceptance or explicit mode removal. Successful brief seeding marks the source link so a reloaded card opens the accepted Task; a transient seed failure keeps acceptance retryable.
+commits the Goal sentence and source Session link in one store mutation, without assigning an Agent or execution Session. The room runtime then seeds the complete proposal markdown through its human edit-plan/batch authority. A transient seed failure returns a visible recovery error; retrying reuses the Task and preserves populated documents. Document-capacity refusals require a shorter proposal; proposal seeding does not reserve revision-history capacity. A seed refusal after creation names the existing Task so the card can offer Open Task. The normal shared start composer owns New Task's existing project/agent chips and removable mode; New Task from this submits in the source conversation, preserving its draft and queuing a follow-up when a turn is busy. Its eager entry host captures Station and navigation intent before loading the controller; cancellation cleans up only an untouched, unadopted provisional chat on the original current Station. A persisted chat flag supplies shaping context on every turn until acceptance or explicit mode removal. Successful brief seeding marks the source link so a reloaded card opens the accepted Task; a transient seed failure keeps acceptance retryable.
 The [VoltAgent adapter](../../src-server/runtime/frameworks/voltagent-adapter.ts) binds model-only input composition to the registered Agent as well as its wrapper, so shaping instructions reach the model while authored messages remain unchanged in storage. The real Agent/model/file-store proof lives in `src-server/runtime/frameworks/__tests__/voltagent-model-input.test.ts`.
 The source link also deduplicates repeated acceptance. Tests in
 `task-proposal-acceptance.test.ts`, `TaskProposalFlow.test.tsx` and
-`TaskShapingComposer.test.tsx` cover those separate boundaries. This Station
+`TaskShapingComposer.test.tsx`, `TaskShapingHydration.test.tsx` and the foreground
+sender tests cover those separate boundaries. This Station
 prompt seam makes no Builder Kit invocation or breakdown-gate claim; a
 published shaping-result contract and selected-Agent delivery proof are still
 needed for that adapter.
@@ -5805,7 +6147,9 @@ conversation nor grants execution.
 
 **Project Overview groups (#5064, preview `project-overview`).** [`task-overview`](../../packages/contracts/src/task-overview.ts) files each Task's `deriveTaskLane` derivation under Waiting on you, Ready for review, Working, Landing, Idle or Resolved. It is a projection: the only stored input is a person's reopen (`TaskRecord.overviewReopenedAt`, `POST /api/tasks/:taskId/overview-reopen`, refused with the typed preview 404 while the preview is off), which restarts the Project's quiet period (`ProjectConfig.overviewAutoResolveDays`, default 7). Landing reads `TaskPullRequestFact.status.landing`. The GitHub status read observes it from `autoMergeRequest`, plus one GraphQL `isInMergeQueue` read for an open, unarmed pull request while the preview is on. `GET /api/tasks` carries each Task's summary line as `latestReport` from `TaskMemoryStore.currentSummaries`. The UI ([`ProjectOverviewSection`](../../src-ui/src/views/project-page/ProjectOverviewSection.tsx), [`useProjectsWaitingOnYou`](../../src-ui/src/views/project-page/useProjectsWaitingOnYou.ts)) reuses the Tasks board's read model. Evidence: `task-overview.test.ts`, `task-overview.routes.test.ts`, `github-pull-request-provider-read-cache.test.ts` and `ProjectOverviewSection.test.tsx`.
 
-**Start Task from a tracker item (#4003, in delivery).** `POST /api/tasks/from-work-item` takes a `github:owner/repo#N` ref that the Project's board lists (the runtime re-reads the board through `WorkItemProviderService`; a ref the board does not list is refused before the open-Task lookup and before the tracker is read). `parseGitHubWorkItemRef` lowercases owner and repository, and refs compare by `workItemRefKey`. `TaskGraphService.createTaskForWorkItem` returns the item's open Task, in any Project, with `existing: true` (another Project's as `{id, projectId}` only), checked under the store's mutation lock; otherwise it records the Task with `sourceProvider: 'github'`, the ref, `workItemObservedAt` and `workItemProvenance: 'project-board'`. Every create that names a work item keeps one open Task per item under that lock (`TaskWorkItemTakenError`, `409` from `POST /api/tasks`): across Projects only for board-checked GitHub refs, within the Project (compared through `localProjectIdFor`) for every other ref, and `POST /api/tasks` takes a `github:` ref only when the board lists it, recording the same provenance. Dispatch, `get_task_brief` and the Task header read the tracker only for a ref with that provenance. The room runtime seeds the Task document from [`work-item-task-brief.ts`](../../src-server/services/work-item-providers/work-item-task-brief.ts): the issue body and its last three comments, quoted so tracker headings never become document headings, plus a link back, cut to 3,000 characters with a visible marker (the room refused a single-batch document of about 3,650 characters). `GET /api/tasks/:taskId/work-item` re-reads the item for the Task header, with comments created after `workItemObservedAt`; the header reads it when the Task opens and nothing polls. Both routes are personal-only, and no Station Control tool names them. Reads go through the runtime's one [`GitHubWorkItemObserver`](../../src-server/services/work-item-providers/github-work-item-observer.ts) (the `workItemObserver` route context): the host's `gh` login, started in an empty directory with prompts off, a deadline, a caller's abort signal, an output bound and `--hostname github.com`, with an observed answer kept 30 s per ref and comments-since mark. GitHub Enterprise hosts and pull requests are `unsupported`. **Task tracker follow-ups (#4508, preview `task-tracker-follow-ups`).** [`TaskFollowUpPoller`](../../src-server/services/work-item-providers/task-follow-up-poller.ts) is started, not awaited, on each built-in scheduler `automationPoller` tick (composed in `runtime-route-support.ts`, not in hosted mode), on its own single flight with a 60-second deadline and a 15-minute backoff when `gh` is missing, signed out or rate limited. It reads each eligible Task's primary item and the kept pull requests in that item's repository through [`GhGitHubFollowUpReader`](../../src-server/services/work-item-providers/github-follow-up-reader.ts) (`gh api graphql`, keyset cursors), and records into [`TaskFollowUpStore`](../../src-server/services/work-item-providers/task-follow-up-store.ts), the runtime's one `taskFollowUps` holder that `composeTaskBriefSource` also reads for the brief's "Tracker follow-ups" section. [`TaskFollowUpWake`](../../src-server/services/work-item-providers/task-follow-up-wake.ts), composed beside the poller, sends a Task's lead one conversation-inbox entry (`tf-` key) for the items the poller marked to wake (members' comments and reviews, failing checks), through the same durable inbox path as the Task question lead wake; `configureRuntimeRoutes` chains its placement re-check into `ThreadInboxDelivery`. Evidence: `task-follow-ups.test.ts`. Evidence: `github-work-item-observer.test.ts` (a fake `gh` at the process seam), `task-from-work-item.routes.test.ts`, `work-item-ref.test.ts`, and the `ProjectTasksSection` and `TaskWorkspaceView` UI tests. See [Tracker-backed Tasks](../design/tracker-backed-tasks.md). **Pull request agent feedback (preview `pull-request-agent-feedback`).** [`composePullRequestFeedbackRuntime`](../../src-server/runtime/routes/runtime-pull-request-feedback.ts) (not in hosted mode, and only with an event store and conversation inbox) composes [`PullRequestFeedbackStore`](../../src-server/services/pull-requests/pull-request-feedback-store.ts) (`<home>/pull-request-feedback/pull-request-feedback.sqlite`), [`PullRequestFeedbackOwnership`](../../src-server/services/pull-requests/pull-request-feedback-ownership.ts) (one owning conversation per pull request, claimable only for an explicit link or a Task-kept pull request), [`PullRequestFeedbackPoller`](../../src-server/services/pull-requests/pull-request-feedback-poller.ts) (started, not awaited, on the same `automationPoller` tick, one [`gh api graphql`](../../src-server/services/pull-requests/github-feedback-observation.ts) per due pull request) and [`PullRequestFeedbackDelivery`](../../src-server/services/pull-requests/pull-request-feedback-delivery.ts), which sends the owning conversation one `prf-` inbox entry through `submitStationFramedTurn` while its agent is idle; `configureRuntimeRoutes` chains its placement re-check into `ThreadInboxDelivery` and mounts `/api/pull-request-feedback`. `TaskFollowUpWake` skips checks and reviews on a pull request it owns. The same routes answer one pull request's feedback whichever chat is open (`by-pull-request`, for the pull request panel), and the runtime's `factFor` gives `GET /api/tasks/pull-request-facts` a kept pull request's feedback ([`pull-request-feedback-task-fact.ts`](../../src-server/services/pull-requests/pull-request-feedback-task-fact.ts)), both naming the owning chat only to a reader of it. [`PullRequestFeedbackTaskBranches`](../../src-server/services/pull-requests/pull-request-feedback-task-branches.ts) holds Project defaults and, first on each poller tick (at most 3 [`gh pr list --head`](../../src-server/services/pull-requests/github-pull-requests-by-head.ts) reads), finds a live Task's own-branch pull request, records it as the lead chat's `branch-derived` link and claims it from the defaults; the chat's linked pull requests include those links. Evidence: `pull-request-feedback-task-branches.test.ts`, `runtime-pull-request-feedback-task-branches.test.ts`, `pull-request-feedback.test.ts` (real inbox harness), `pull-request-feedback-ownership.test.ts`, `pull-request-feedback-poller.test.ts`, `github-pull-request-provider-feedback.test.ts`, `pull-request-feedback.routes.test.ts`, `pull-request-feedback-by-pull-request.routes.test.ts`, `runtime-pull-request-feedback-facts.test.ts` (real inbox harness). See [the decision](../decisions/pull-request-agent-feedback.md). **Task-owned pull requests (#5066, same preview).** The same runtime composes [`PullRequestWatch`](../../src-server/services/pull-requests/pull-request-watch.ts): on each tick it claims, for a Task that watches (its own `pullRequestWatch`, else its Project's), the kept pull requests no chat owns, marked with the Task (`ClaimWatch`), and releases them on Stop watching or when the Task ends. Delivery counts failing-check messages as fix attempts and, when they are spent, pauses the claim (`fix-budget`, one feedback notice) and has the watch move the Task to `blocked` with `pullRequestWatchHold`. Its `guard`, matched by [`pull-request-watch-guard.ts`](../../src-server/services/pull-requests/pull-request-watch-guard.ts), is the `pullRequestWatchPolicy` stage of [`createStagedPreToolPolicyEvaluator`](../../src-server/runtime/agents/pre-tool-policy.ts), bound by `configureRuntimeRoutes` into a slot `StationRuntime` passes to every agent's hooks and external engine evaluator. `GET`/`PUT /api/tasks/:taskId/pull-request-watch` and `PUT /api/projects/:slug/pull-request-watch` read and set it. Evidence: `pull-request-watch.test.ts` (real inbox harness and policy evaluator), `pull-request-watch-guard.test.ts`, `task-pull-request-watch.test.ts`. See [the decision](../decisions/task-owned-pull-requests.md). **Review each new head (preview `pull-request-head-review`).** [`PullRequestHeadReviewer`](../../src-server/services/pull-requests/pull-request-head-review.ts), composed in the same runtime and bound to the review module by `bindHeadReview` once `ReviewEvidenceModule` exists, is considered after each delivery decision: it runs one independent review per stable head of a claim with `reviewEachHead` against the Project's own checkout (never fetching), records it in the feedback store's `head_reviews` table, and delivery sends its required findings as a `review-findings` block. It holds no forge provider. Evidence: `pull-request-head-review.test.ts` (real git repository, real inbox harness), `PullRequestReviewPanel.headReview.test.tsx`. See [the decision](../decisions/pull-request-agent-feedback.md).
+**Ended Task resume (#4554).** Every move into `done` or `canceled` writes `TaskRecord.endedAt` in the same store write (status changes, merge completion, and automation run completion); the follow-up poller follows by it. Behind the `task-resume` preview, [`task-resume.ts`](../../src-server/routes/orchestration/task-resume.ts) mounts `GET`/`POST /api/tasks/:taskId/resume` on personal Stations, and `TaskGraphService.resumeTask` moves a `done` board-checked GitHub Task to `ready` inside the Task worktree custody queue and one synchronous store mutation: the caller's authority (in person and not an agent, Task read, Project execution, the dispatch route's scope) is read under the lock first, then an authorized same-principal replay, then the incarnation/status/`endedAt` compare and set and the other refusals. The write clears `endedAt`, `closeOnMerge` and the lead attachment and appends an immutable `TaskRecord.resumes` record; clearing `sessionId` is what keeps Task question and tracker follow-up wakes (`taskLeadPlacementCurrent`, `TaskFollowUpWake.placementRefusal`) off the earlier lead. Resume starts nothing. See [Resuming ended Tasks](../design/ended-task-resume.md#implementation).
+
+**Start Task from a tracker item (#4003, in delivery).** `POST /api/tasks/from-work-item` takes a `github:owner/repo#N` ref that the Project's board lists (the runtime re-reads the board through `WorkItemProviderService`; a ref the board does not list is refused before the open-Task lookup and before the tracker is read). `parseGitHubWorkItemRef` lowercases owner and repository, and refs compare by `workItemRefKey`. `TaskGraphService.createTaskForWorkItem` returns the item's open Task, in any Project, with `existing: true` (another Project's as `{id, projectId}` only), checked under the store's mutation lock; otherwise it records the Task with `sourceProvider: 'github'`, the ref, `workItemObservedAt` and `workItemProvenance: 'project-board'`. Every create that names a work item keeps one open Task per item under that lock (`TaskWorkItemTakenError`, `409` from `POST /api/tasks`): across Projects only for board-checked GitHub refs, within the Project (compared through `localProjectIdFor`) for every other ref, and `POST /api/tasks` takes a `github:` ref only when the board lists it, recording the same provenance. Dispatch, `get_task_brief` and the Task header read the tracker only for a ref with that provenance. The room runtime seeds the Task document from [`work-item-task-brief.ts`](../../src-server/services/work-item-providers/work-item-task-brief.ts): the issue body and its last three comments, quoted so tracker headings never become document headings, plus a link back, cut to 3,000 characters with a visible marker (the room refused a single-batch document of about 3,650 characters). `GET /api/tasks/:taskId/work-item` re-reads the item for the Task header, with comments created after `workItemObservedAt`; the header reads it when the Task opens and nothing polls. Both routes are personal-only, and no Station Control tool names them. Reads go through the runtime's one [`GitHubWorkItemObserver`](../../src-server/services/work-item-providers/github-work-item-observer.ts) (the `workItemObserver` route context): the host's `gh` login, started in an empty directory with prompts off, a deadline, a caller's abort signal, an output bound and `--hostname github.com`, with an observed answer kept 30 s per ref and comments-since mark. GitHub Enterprise hosts and pull requests are `unsupported`. **Task tracker follow-ups (#4508, preview `task-tracker-follow-ups`).** [`TaskFollowUpPoller`](../../src-server/services/work-item-providers/task-follow-up-poller.ts) is started, not awaited, on each built-in scheduler `automationPoller` tick (composed in `runtime-route-support.ts`, not in hosted mode), on its own single flight with a 60-second deadline and a 15-minute backoff when `gh` is missing, signed out or rate limited. It reads each eligible Task's primary item and the kept pull requests in that item's repository through [`GhGitHubFollowUpReader`](../../src-server/services/work-item-providers/github-follow-up-reader.ts) (`gh api graphql`, keyset cursors), and records into [`TaskFollowUpStore`](../../src-server/services/work-item-providers/task-follow-up-store.ts), the runtime's one `taskFollowUps` holder that `composeTaskBriefSource` also reads for the brief's "Tracker follow-ups" section. [`TaskFollowUpWake`](../../src-server/services/work-item-providers/task-follow-up-wake.ts), composed beside the poller, sends a Task's lead one conversation-inbox entry (`tf-` key) for the items the poller marked to wake (members' comments and reviews, failing checks), through the same durable inbox path as the Task question lead wake; `configureRuntimeRoutes` chains its placement re-check into `ThreadInboxDelivery`. Evidence: `task-follow-ups.test.ts`. Evidence: `github-work-item-observer.test.ts` (a fake `gh` at the process seam), `task-from-work-item.routes.test.ts`, `work-item-ref.test.ts`, and the `ProjectTasksSection` and `TaskWorkspaceView` UI tests. See [Tracker-backed Tasks](../design/tracker-backed-tasks.md). **Pull request agent feedback (preview `pull-request-agent-feedback`).** [`composePullRequestFeedbackRuntime`](../../src-server/runtime/routes/runtime-pull-request-feedback.ts) (not in hosted mode, and only with an event store and conversation inbox) composes [`PullRequestFeedbackStore`](../../src-server/services/pull-requests/pull-request-feedback-store.ts) (`<home>/pull-request-feedback/pull-request-feedback.sqlite`), [`PullRequestFeedbackOwnership`](../../src-server/services/pull-requests/pull-request-feedback-ownership.ts) (one owning conversation per pull request, claimable only for an explicit link or a Task-kept pull request), [`PullRequestFeedbackPoller`](../../src-server/services/pull-requests/pull-request-feedback-poller.ts) (started, not awaited, on the same `automationPoller` tick, one core [`gh api graphql`](../../src-server/services/pull-requests/github-feedback-observation.ts) per due pull request and an optional open pull request merge queue read) and [`PullRequestFeedbackDelivery`](../../src-server/services/pull-requests/pull-request-feedback-delivery.ts), which sends the owning conversation one `prf-` inbox entry through `submitStationFramedTurn` while its agent is idle; `configureRuntimeRoutes` chains its placement re-check into `ThreadInboxDelivery` and mounts `/api/pull-request-feedback`. `TaskFollowUpWake` skips checks and reviews on a pull request it owns. The same routes answer one pull request's feedback whichever chat is open (`by-pull-request`, for the pull request panel), and the runtime's `factFor` gives `GET /api/tasks/pull-request-facts` a kept pull request's feedback ([`pull-request-feedback-task-fact.ts`](../../src-server/services/pull-requests/pull-request-feedback-task-fact.ts)), both naming the owning chat only to a reader of it. [`PullRequestFeedbackTaskBranches`](../../src-server/services/pull-requests/pull-request-feedback-task-branches.ts) holds Project defaults and, first on each poller tick (at most 3 [`gh pr list --head`](../../src-server/services/pull-requests/github-pull-requests-by-head.ts) reads), finds a live Task's own-branch pull request, records it as the lead chat's `branch-derived` link and claims it from the defaults; the chat's linked pull requests include those links. Evidence: `pull-request-feedback-task-branches.test.ts`, `runtime-pull-request-feedback-task-branches.test.ts`, `pull-request-feedback.test.ts` (real inbox harness), `pull-request-feedback-ownership.test.ts`, `pull-request-feedback-poller.test.ts`, `github-pull-request-provider-feedback.test.ts`, `pull-request-feedback.routes.test.ts`, `pull-request-feedback-by-pull-request.routes.test.ts`, `runtime-pull-request-feedback-facts.test.ts` (real inbox harness). See [the decision](../decisions/pull-request-agent-feedback.md). **Linked pull request facts (same preview).** The conversation link projection reuses observations younger than two minutes and falls back to the provider's narrow status read. The conversation inventory serves link observations from [a bounded snapshot cache](../../src-server/services/pull-requests/linked-pull-request-snapshots.ts) warmed on scheduler ticks. It batches stored links by the readable page's conversation lineages. [Workspace observations](../../src-server/services/projects/session-diff-stat-snapshots.ts) use the confined Project repository reader on the scheduler tick and expire after 15 minutes without a read. The inventory resolves each Project root once per page. The inventory carries a branch and, for a worktree with a recorded base commit, timed diff counts. Inbox rows use these observations for the PR chip and status filter, with independent controls for opening the selected PR. Task rollups combine readable chat links and kept pull request facts. Merge queue removal IDs identify feedback deliveries across repeated observations when Fix failing checks is enabled. **Task-owned pull requests (#5066, same preview).** The same runtime composes [`PullRequestWatch`](../../src-server/services/pull-requests/pull-request-watch.ts): on each tick it claims, for a Task that watches (its own `pullRequestWatch`, else its Project's), the kept pull requests no chat owns, marked with the Task (`ClaimWatch`), and releases them on Stop watching or when the Task ends. Delivery counts failing-check messages as fix attempts and, when they are spent, pauses the claim (`fix-budget`, one feedback notice) and has the watch move the Task to `blocked` with `pullRequestWatchHold`. Its `guard`, matched by [`pull-request-watch-guard.ts`](../../src-server/services/pull-requests/pull-request-watch-guard.ts), is the `pullRequestWatchPolicy` stage of [`createStagedPreToolPolicyEvaluator`](../../src-server/runtime/agents/pre-tool-policy.ts), bound by `configureRuntimeRoutes` into a slot `StationRuntime` passes to every agent's hooks and external engine evaluator. `GET`/`PUT /api/tasks/:taskId/pull-request-watch` and `PUT /api/projects/:slug/pull-request-watch` read and set it. Evidence: `pull-request-watch.test.ts` (real inbox harness and policy evaluator), `pull-request-watch-guard.test.ts`, `task-pull-request-watch.test.ts`. See [the decision](../decisions/task-owned-pull-requests.md). **Review each new head (preview `pull-request-head-review`).** [`PullRequestHeadReviewer`](../../src-server/services/pull-requests/pull-request-head-review.ts), composed in the same runtime and bound to the review module by `bindHeadReview` once `ReviewEvidenceModule` exists, is considered after each delivery decision: it runs one independent review per stable head of a claim with `reviewEachHead` against the Project's own checkout (never fetching), records it in the feedback store's `head_reviews` table, and delivery sends its required findings as a `review-findings` block. It holds no forge provider. Evidence: `pull-request-head-review.test.ts` (real git repository, real inbox harness), `PullRequestReviewPanel.headReview.test.tsx`. See [the decision](../decisions/pull-request-agent-feedback.md).
 
 **Task memory and the Task brief (#4003, in delivery).** Task memory is the judgment layer above the facts the event store derives. [`task-memory-store.ts`](../../src-server/services/orchestration/task-memory-store.ts) (`EventStore.taskMemoryStore()`, migration [`020-task-memory.ts`](../../src-server/domain/migrations/020-task-memory.ts)) keeps every revision of one bounded Task summary and every version of keyed decisions, questions and dead ends, in two append-only tables whose CHECKs and triggers hold the shape. Each write runs in one `BEGIN IMMEDIATE` transaction with the caller's authority re-check, the base-revision or record-state read, the live-record cap and the insert; bounds are refusals, never cuts. Shapes, defaults and refusal wording are the [`task-memory` contract](../../packages/contracts/src/task-memory.ts). `ProjectTaskRoomRuntime` owns authority: a Session writes the Task its immutable room execution binding names while it is that Task's lead or a recorded independent request, through `task_summary_update` and `task_record` ([tools](../../src-server/tools/station-control-task-memory-tools.ts), [routes](../../src-server/routes/orchestration/task-memory.ts)); a person reads and writes through the room's request authority (`/api/tasks/:taskId/room/memory`, `…/summary`, `…/summary/revisions`, `…/records`). Neither reaches Task status or the Task document. [`task-brief.ts`](../../src-server/services/projects/task-brief.ts) renders everything agents, people or a tracker wrote as quoted lines under a label naming who wrote it, and composes the digest-pinned brief from the Task, the observed work item, the summary, standing records, open questions, recent dead ends, a line per Session from the session digest facts ([`readSessionDigestHead`](../../src-server/services/orchestration/session-digest.ts), the same fold as `get_session_digest`) with each Session's active Task-scoped claims (`listActiveClaims({ projectId, taskId })` from [`work-claims.ts`](../../src-server/services/orchestration/work-claims.ts)), and counted omissions; [`task-brief-source.ts`](../../src-server/services/projects/task-brief-source.ts) gathers it for dispatch and for `get_task_brief`, whose `include` option lists every record or the summary history. `GET /api/tasks` adds `openQuestionCount`, which the Home and inbox Task fold (`taskLifecycleLabel`, `buildWorkFacts`) turns into "Task · Needs input" in Needs you. The Task workspace shows it in [`TaskMemoryPanel`](../../src-ui/src/views/task-workspace/TaskMemoryPanel.tsx). Evidence: `task-memory-store.test.ts`, `project-task-room-task-memory.test.ts`, `runtime-routes-task-memory-engine.test.ts` (the real Station Control MCP connection), `task-brief.test.ts`, `task-brief-dispatch.test.ts`, `TaskMemoryPanel.test.tsx` and `work-status.test.ts`. **Learning (layer 4):** when a Task is done, [`task-learning.ts`](../../src-server/services/projects/task-learning.ts) derives promotion candidates from its active standing decisions and dead ends, reads "promoted" back from the Project's knowledge stores, and promotes one, as a person edited it, with one `create` through the store's adapter under an id derived from the Task incarnation and record version. Before that write it inserts an append-only row naming the chosen store (`task_learning_promotions`, migration [`022-task-learning-promotions.ts`](../../src-server/domain/migrations/022-task-learning-promotions.ts)), so a version is written once across the Project's stores. Dismissals are kept in `task_learning_dismissals` (migration [`021-task-learning-dismissals.ts`](../../src-server/domain/migrations/021-task-learning-dismissals.ts)). Its [routes](../../src-server/routes/orchestration/task-learning.ts) (`/api/tasks/:taskId/room/memory/learning`, `…/promote`, `…/dismiss`) take the room's request authority through `ProjectTaskRoomRuntime.personTaskLearningAccess`, and no Station Control tool names them; the Task workspace shows them in [`TaskLearningPanel`](../../src-ui/src/views/task-workspace/TaskLearningPanel.tsx). Evidence: `runtime-routes-task-learning.test.ts` (closing, candidates, promotion with provenance, idempotency, search after reindex, dismissal, agent refusal, no store), `task-learning-promotion.test.ts` (two concurrent promotions into two stores write one record), `task-memory-store.test.ts` and `TaskLearningPanel.test.tsx`.
 
@@ -6012,8 +6356,10 @@ requires a clean committed baseline, owns child processes through the shared
 process helper, records exact replacement bytes, and verifies baseline,
 intended caught failure and restored pass. Restoration refuses to overwrite
 intervening edits. A nonzero exit from missing prerequisites or empty selection
-is not a caught behavioral defect. The existing E2E runner still owns the app,
-home and ports; these tools do not create a second app-lifecycle authority.
+is not a caught behavioral defect. The mutation runner retains the canonical
+E2E runner's ownership of the Station app, home and ports. The opt-in UI-only
+profiling lane separately owns a production UI preview and browser process
+trees; it does not start a Station server or use a Station home.
 
 Policy known-bad/control tests, factory-to-caller checks, profile-schema tests
 and mutation verdict/restoration tests exercise the named contracts. Preserve
@@ -6541,9 +6887,9 @@ automatic rollback of commands, conversation history, or external effects.
 [Runtime composition](../../src-server/runtime/routes/runtime-routes.ts) wraps
 restore in `OrchestrationService.runWorkspaceRestore`, which excludes admitted
 turns for the same canonical Git working-tree root. It is not a filesystem
-lease against arbitrary external editors/processes. The chat SDK selects only
-`settle`; the CLI's separate authentication and preview gaps are tracked in
-[#2734](https://github.com/kontourai/station/issues/2734).
+lease against arbitrary external editors/processes. The chat control previews
+`settle`. The CLI uses the same authenticated SDK endpoints to preview either
+phase and requires the reviewed preview ID and tree hash for confirmation.
 
 **Follow the evidence.** Begin with the
 [user journey](../user/workspace-checkpoints.md), then
@@ -6646,12 +6992,13 @@ execution and persists it in the Station home. Session/run resolution uses the
 request's principal; the Board is not a separate grant to read its references.
 The [Pane](../../src-ui/src/workspace-panes/SpatialBoardWorkspacePane.tsx)
 uses the public SDK and only displays resolutions matching its loaded Board
-revision. That check does not prove a newly loaded owner observation: queries
-can retain cached data on return, and conflicting writes require manual refresh.
-Cleanup checks Board revision and pinned identities but trusts the supplied
-missing-reference selection rather than rereading each owner. It removes pins,
-not underlying work. [#2736](https://github.com/kontourai/station/issues/2736)
-records the proposed freshness/cleanup policy.
+revision. Both queries refetch when the Pane mounts and may display cached data
+while fetching. A conflict invalidates both observations without replaying the
+write. Cleanup checks the Board revision and resolves only the exact pinned
+references named by the request using the same request-bound owner resolver.
+It refuses the whole selection if any result is other than missing. The
+store checks the revision again before removing pins. Linked work remains
+owned by its source, so it can change after the cleanup observation.
 
 **Follow the evidence.** The [user guide](../user/work-board.md) describes
 controls and recovery. [SDK mutations](../../packages/sdk/src/spatial-board.ts),

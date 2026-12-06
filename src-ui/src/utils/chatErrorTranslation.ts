@@ -1,8 +1,17 @@
+import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
-import { APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE } from '@kontourai/station-contracts/orchestration';
+import {
+  APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
+  CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
+  SESSION_CONFIGURATION_REPLACED_CODE,
+  TURN_START_BUSY_CODE,
+  TURN_START_HELD_CODE,
+  TURN_START_HELD_UNTIL_RESTART_CODE,
+} from '@kontourai/station-contracts/orchestration';
 import { PRINCIPAL_UNRESOLVED_CODE } from '@kontourai/station-contracts/principal';
 import {
   ACP_APPROVAL_GOVERNANCE_REFUSED_CODE,
@@ -425,6 +434,38 @@ export function translateChatError(
     };
   }
 
+  // A send refused because an earlier start on this Session blocks it.
+  // Nothing was sent, and "try again in a moment" would be wrong: each code
+  // says what actually clears it, and only that (the engine decides whether
+  // Station can see it stop).
+  if (
+    code === TURN_START_HELD_CODE ||
+    code === TURN_START_HELD_UNTIL_RESTART_CODE
+  )
+    return {
+      title: 'Your earlier message may still be running',
+      body: 'Station cannot tell whether your earlier message reached the agent, so this one was not sent.',
+      hint:
+        code === TURN_START_HELD_CODE
+          ? 'Wait for that turn to finish. If the agent has stopped, send again: the earlier turn is then recorded as interrupted.'
+          : 'This agent does not report when it stops. To send now, restart Station (quit and reopen the app): the earlier turn is then interrupted.',
+      retryable: false,
+    };
+  if (code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE)
+    return {
+      title: 'The previous agent is still stopping',
+      body: 'This chat’s agent failed, and its process has not stopped yet, so Station did not start a new one beside it. This message was not sent.',
+      hint: 'Send again in a moment. If this keeps happening, restart Station (quit and reopen the app), which stops that process.',
+      retryable: false,
+    };
+  if (code === TURN_START_BUSY_CODE)
+    return {
+      title: 'Another start is still in progress',
+      body: 'Another message or the agent’s own start has not finished on this chat, so this one was not sent.',
+      hint: 'Send again once it has finished.',
+      retryable: false,
+    };
+
   // A dispatch refused because the session's lifecycle already ended — a
   // Station-side refusal, not an agent failure. The server's message is
   // already user-readable, but the structured code is what lets this branch
@@ -438,6 +479,29 @@ export function translateChatError(
       hint: 'Start a new chat to continue.',
       callerHints: { noSend: true, noNewChat: null, neither: null },
       terminalSession: true,
+    };
+  }
+
+  // The agent's configuration (its Agent, tool servers or engine connection)
+  // changed under this chat's engine. Nothing was sent. Either the engine is
+  // still running work it started before the change (that work can no longer
+  // use tools, so it ends; sending again after it restarts the engine in
+  // place), or the engine cannot resume (sending again starts a new session
+  // from this conversation). The server's text says which; the hint is true
+  // of both.
+  if (code === SESSION_CONFIGURATION_REPLACED_CODE) {
+    return {
+      title: "This agent's settings changed",
+      // The server's text already says what to do; the hint stands in only
+      // when it sent none.
+      body: text || '',
+      ...(text
+        ? {}
+        : {
+            hint: 'Send your message again once any work still running has finished: the chat continues this conversation with the new settings.',
+          }),
+      // A caller that may not send here has nothing true to be told.
+      callerHints: { noNewChat: true, noSend: null, neither: null },
     };
   }
 
@@ -479,6 +543,23 @@ export function translateChatError(
   // re-read the Agent, so the chips now show the engine it is on; resending
   // blindly would run there without the user having looked, so there is no
   // Retry and the hint asks for the look. Not a terminal chat: nothing started.
+  // The account this chat would run on is not the one that was signed in to
+  // for it: refused before anything ran, with the message kept. A resend would
+  // run on whichever account it is now, so there is no Retry; the hint asks for
+  // the look.
+  if (code === EXECUTION_CREDENTIAL_CHANGED_CODE) {
+    return {
+      title: 'This would run on a different account',
+      // The server's sentence already says nothing was sent ("Nothing was
+      // sent." or "not sent"): shown once.
+      body: /(nothing was (sent|started)|not (sent|started))/i.test(text)
+        ? text
+        : `${text || 'The account this chat would use is not the one you signed in to.'} Nothing was sent.`,
+      hint: 'Check which account is in use under Customize › Engines, then send again.',
+      retryable: false,
+    };
+  }
+
   if (code === EXECUTION_ENGINE_CHANGED_CODE) {
     return {
       title: 'This Agent now runs somewhere else',
@@ -596,6 +677,12 @@ export function translateChatError(
   }
 
   if (code === ENGINE_TURN_FAILED_CODE) {
+    if (text === CLAUDE_PROXY_VERSION_FAILURE) {
+      return {
+        title: 'This turn did not complete',
+        body: text,
+      };
+    }
     const auth = engineAuthTranslation(text);
     if (auth) return auth;
     return {
@@ -620,14 +707,14 @@ export function translateChatError(
       body: classifiedReason[0],
       hint:
         classifiedReason[1] === 'rejected the credentials'
-          ? "Check the model connection's credentials, then send your message again."
+          ? "Check the provider's credentials, then send your message again."
           : 'Your message was kept. Send it again to retry.',
       callerHints:
         classifiedReason[1] === 'rejected the credentials'
           ? {
               noNewChat: true,
-              noSend: "The model connection's credentials need checking.",
-              neither: "The model connection's credentials need checking.",
+              noSend: "The provider's credentials need checking.",
+              neither: "The provider's credentials need checking.",
             }
           : { noNewChat: true, noSend: null, neither: null },
     };
@@ -640,7 +727,7 @@ export function translateChatError(
       title: 'Sign in to this tool integration',
       body: text,
       // "→" matches the server's own sign-in body this hint sits under.
-      hint: 'Open Connections → Tools, sign in to the integration, then try again.',
+      hint: 'Open Customize › Tools, sign in to the integration, then try again.',
       retryable: false,
     };
 
@@ -648,16 +735,16 @@ export function translateChatError(
     return {
       title: 'Sign in to this engine',
       body: text || 'This engine needs you to sign in before it can run.',
-      hint: "Sign in from the engine's page in Connections, then start a new chat.",
+      hint: "Sign in from the engine's page in Customize, then start a new chat.",
       // Signing in lets the engine run later turns; it does not resend this
       // one, and without a new chat this conversation is where they go.
       callerHints: {
         noSend: true,
         noNewChat:
-          "Signing in from the engine's page in Connections lets this engine run again. It does not resend this message.",
+          "Signing in from the engine's page in Customize lets this engine run again. It does not resend this message.",
         // No "resend" even in the negative: this caller cannot send at all.
         neither:
-          "Signing in from the engine's page in Connections lets this engine run again. This message is not delivered by signing in.",
+          "Signing in from the engine's page in Customize lets this engine run again. This message is not delivered by signing in.",
       },
       retryable: false,
     };
@@ -752,7 +839,7 @@ export function translateChatError(
   if (ABORTED_PATTERN.test(text)) {
     return {
       title: 'Response stopped before it finished',
-      body: 'The connection to this Station ended mid-response. Your model connection is fine.',
+      body: 'The connection to this Station ended mid-response. Your provider is fine.',
       hint: 'Your message was kept. Send it again to retry.',
     };
   }
@@ -760,16 +847,16 @@ export function translateChatError(
   if (STALLED_PATTERN.test(text)) {
     return {
       title: 'Station stopped responding',
-      body: 'No response arrived for a while, likely a dropped connection or Station restart. Your model connection is fine.',
+      body: 'No response arrived for a while, likely a dropped connection or Station restart. Your provider is fine.',
       hint: 'Your message was kept. Retry to reconnect and resend it.',
     };
   }
 
   if (status === 401 || CREDENTIALS_PATTERN.test(text)) {
     return {
-      title: 'Model connection credentials were rejected',
-      body: 'The credentials for this Model connection are invalid or have expired.',
-      hint: 'Open Connections › Models, update the access key, secret, or token for this connection, then retry.',
+      title: 'Provider credentials were rejected',
+      body: 'The credentials for this Provider are invalid or have expired.',
+      hint: 'Open Customize › Providers, update the access key, secret, or token for this connection, then retry.',
     };
   }
 
@@ -777,7 +864,7 @@ export function translateChatError(
     return {
       title: 'Model is not enabled for this account/region',
       body: "This model isn't enabled for your AWS account in the selected region yet.",
-      hint: 'In the AWS Bedrock console for this region, request or verify model access and retry, or choose a different model connection.',
+      hint: 'In the AWS Bedrock console for this region, request or verify model access and retry, or choose a different provider.',
     };
   }
 

@@ -43,6 +43,7 @@ export function conversationPartToContentParts(
       ? { stationControlRefusal: part.stationControlRefusal }
       : {}),
     ...(part.outputTruncated ? { outputTruncated: true } : {}),
+    ...(part.modelReroute ? { modelReroute: part.modelReroute } : {}),
     error: part.error,
     cancelled: part.cancelled,
     state: part.state,
@@ -66,6 +67,7 @@ export function conversationPartToContentParts(
     approvalSessionGrant: part.approvalSessionGrant,
     approvalServerGrant: part.approvalServerGrant,
     approvalRuleGrant: part.approvalRuleGrant,
+    ...(part.approvalAllGrant ? { approvalAllGrant: true as const } : {}),
     approvalStatus: part.approvalStatus,
     ...(part.inputRequestRecord
       ? { inputRequestRecord: { ...part.inputRequestRecord } }
@@ -162,9 +164,11 @@ export function conversationMessageToChatMessage(
     sessionId: metadata?.sessionId,
     sourceEventId: metadata?.sourceEventId,
     steerInterruptedRun: metadata?.steerInterruptedRun,
+    steer: metadata?.steer,
     stationCheckBack: metadata?.stationCheckBack,
     stationMemoryContinuation: metadata?.stationMemoryContinuation,
     stationRestartContinuation: metadata?.stationRestartContinuation,
+    stationOrigin: metadata?.stationOrigin,
     rewound: metadata?.rewound,
     interruptedTurnBoundaryId: metadata?.interruptedTurnBoundaryId,
     sender: metadata?.sender,
@@ -174,5 +178,6 @@ export function conversationMessageToChatMessage(
     turnEnded: metadata?.turnEnded,
     turnEndedReason: metadata?.turnEndedReason,
     turnStoppedBy: metadata?.turnStoppedBy,
+    turnCutOff: metadata?.turnCutOff,
   };
 }

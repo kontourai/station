@@ -1,0 +1,7 @@
+{
+  "revision": "598c17a50c30af4a5e360bfa9c00e44147e37b55",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the approval-toast change in approvalHandlers.ts: an unconfirmed toast decision now offers Check status (read-only inspectApprovalAnswer) instead of re-offering decisions; added a sentence saying so. Existing claims on coalescing, the 15 s send and 5 s inspection, the 256-entry cache and locked uncertain decisions still match answerRequest.ts, which is unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/hooks/orchestration/__tests__/approvalHandlers.test.ts","src-ui/src/hooks/orchestration/approvalHandlers.ts"]}
+  ]
+}

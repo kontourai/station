@@ -14,6 +14,21 @@
       "route": "POST /acp/connections/:id/station-tools",
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
+    },
+    "project-parallel-writer-policy": {
+      "route": "GET /config/app",
+      "cli": ["config get"],
+      "tools": ["get_config"]
+    },
+    "storage report": {
+      "route": "GET /api/diagnostics/storage",
+      "cli": ["storage"],
+      "tools": ["storage_report"]
+    },
+    "task resume": {
+      "route": "POST /api/tasks/:taskId/resume",
+      "exempt": "person-only",
+      "reason": "Only the operator in person may resume an ended Task; a CLI call on the host carries the same home credential an agent's shell could, so it cannot present that witness."
     }
   },
   "cli": {
@@ -92,9 +107,75 @@
       "exempt": "person-only",
       "reason": "Person directory lookup (/api/users/search)."
     },
-    "automation deliveries": {
+    "automation delete": {
       "exempt": "person-only",
-      "reason": "Operator-only observation history; the Automation ledger has no Project or agent audience binding."
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation deliveries": {
+      "tools": ["list_automation_deliveries"]
+    },
+    "automation disable": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation enable": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation episodes": {
+      "tools": ["list_automation_episodes"]
+    },
+    "automation retry-episode": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation rule-create": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation rule-update": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation rules": {
+      "tools": ["list_automation_rules"]
+    },
+    "automation source-create": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation source-delete": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation source-disable": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation source-enable": {
+      "exempt": "person-only",
+      "reason": "Changes an Automation trigger, its authority or its episode; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never create, widen, enable or retry its own triggers."
+    },
+    "automation sources": {
+      "tools": ["list_automation_sources"]
+    },
+    "board move": {
+      "tools": ["board_move"]
+    },
+    "board pin": {
+      "tools": ["board_pin"]
+    },
+    "board read": {
+      "tools": ["board_read"]
+    },
+    "board unpin": {
+      "tools": ["board_unpin"]
+    },
+    "boards get": {
+      "tools": ["get_personal_board"]
+    },
+    "boards list": {
+      "tools": ["list_personal_boards"]
     },
     "branding get": {
       "exempt": "presentation",
@@ -109,16 +190,16 @@
       "note": "`chat --session` is the person's own send (POST /api/orchestration/chat); send_to_session uses the agent-only session-control leaf."
     },
     "checkpoints history": {
-      "missing": 4281,
-      "want": "a tool for the restore history the server serves at GET /api/orchestration/sessions/:threadId/checkpoint-restores"
+      "exempt": "local-host",
+      "reason": "Reads the local Station home audit for one thread. The authenticated application history route remains scoped to a readable Session and has no agent tool."
     },
     "checkpoints prune": {
       "exempt": "local-host",
       "reason": "Reads or prunes git checkpoint refs in this Station home on disk."
     },
     "checkpoints restore": {
-      "missing": 4281,
-      "want": "a tool that previews and restores a turn checkpoint"
+      "exempt": "person-only",
+      "reason": "Restoration replaces workspace files. The authenticated person owns the approval and restoration audit, so there is no agent tool."
     },
     "checkpoints retention": {
       "exempt": "local-host",
@@ -246,6 +327,10 @@
       "missing": 4286,
       "want": "Update_connection"
     },
+    "conversation delete": {
+      "tools": ["delete_conversation"],
+      "note": "The CLI uses the person-only owned file route. The tool uses its existing caller authorization."
+    },
     "conversation export": {
       "tools": ["get_conversation_messages", "read_conversation"],
       "note": "Export endpoint GET /agents/:slug/conversations/:id/export?format= has no tool; transcript read is covered."
@@ -255,6 +340,10 @@
     },
     "conversation reopen": {
       "tools": ["settle_conversation"]
+    },
+    "conversation search": {
+      "tools": ["search_conversations"],
+      "note": "The CLI uses the person’s conversation read authority. The tool keeps the verified agent’s Project and transcript rules."
     },
     "conversation settle": {
       "tools": ["settle_conversation"]
@@ -576,6 +665,10 @@
     "plugin preview": {
       "exempt": "person-only",
       "reason": "Preview yields the permission set/digest a person approves; agents must not echo it into an install."
+    },
+    "plugin recover": {
+      "exempt": "person-only",
+      "reason": "Recovery takes a person's decision on the recovery review (POST /api/plugins/:name/recover is person-only); an agent must not approve it."
     },
     "plugin recovery-backups": {
       "exempt": "person-only",
@@ -903,6 +996,9 @@
       "exempt": "local-host",
       "reason": "Acts on this machine's install, not a Station API."
     },
+    "storage": {
+      "tools": ["storage_report"]
+    },
     "supervisor status": {
       "exempt": "local-host",
       "reason": "Local supervisor process state."
@@ -994,6 +1090,10 @@
       "missing": 4287,
       "want": "Task_show_turn"
     },
+    "telemetry confirm": {
+      "exempt": "person-only",
+      "reason": "Product usage sharing requires a person's choice through the authenticated configuration API."
+    },
     "telemetry producers": {
       "exempt": "person-only",
       "reason": "Telemetry opt-in and producer config (/api/telemetry-producers, /api/usage-telemetry) are the person's consent."
@@ -1078,20 +1178,16 @@
       "want": "Knowledge records add"
     },
     "board_move": {
-      "missing": 4282,
-      "want": "Board move"
+      "cli": ["board move"]
     },
     "board_pin": {
-      "missing": 4282,
-      "want": "Board pin"
+      "cli": ["board pin"]
     },
     "board_read": {
-      "missing": 4282,
-      "want": "Board read"
+      "cli": ["board read"]
     },
     "board_unpin": {
-      "missing": 4282,
-      "want": "Board unpin"
+      "cli": ["board unpin"]
     },
     "browser_capture_to_task": {
       "exempt": "agent-self",
@@ -1169,6 +1265,10 @@
       "exempt": "agent-ui",
       "reason": "Reads the person's Browser pane for the bound agent."
     },
+    "cancel_coordination_subscription": {
+      "exempt": "agent-self",
+      "reason": "Cancels a subscription owned by the verified calling conversation."
+    },
     "cancel_wake_up": {
       "exempt": "agent-self",
       "reason": "Cancels the caller's own wake-up."
@@ -1221,8 +1321,7 @@
       "cli": ["agents delete"]
     },
     "delete_conversation": {
-      "missing": 4281,
-      "want": "Agents delete-conversation"
+      "cli": ["conversation delete"]
     },
     "delete_integration": {
       "cli": ["tools delete"]
@@ -1339,8 +1438,7 @@
       "want": "Knowledge records get"
     },
     "get_personal_board": {
-      "missing": 4282,
-      "want": "Boards get"
+      "cli": ["boards get"]
     },
     "get_project": {
       "cli": ["projects get"]
@@ -1429,9 +1527,21 @@
       "cli": ["agents list"],
       "note": "Different route: MCP GET /agents, CLI GET /api/agents."
     },
+    "list_automation_deliveries": {
+      "cli": ["automation deliveries"]
+    },
+    "list_automation_episodes": {
+      "cli": ["automation episodes"]
+    },
     "list_automation_proposals": {
       "exempt": "agent-self",
       "reason": "Lists the caller's own Automation proposals."
+    },
+    "list_automation_rules": {
+      "cli": ["automation rules"]
+    },
+    "list_automation_sources": {
+      "cli": ["automation sources"]
     },
     "list_conversations": {
       "cli": ["agents conversations"]
@@ -1465,8 +1575,7 @@
       "note": "Different route: MCP GET /api/models, CLI GET /api/connections/models."
     },
     "list_personal_boards": {
-      "missing": 4282,
-      "want": "Boards list"
+      "cli": ["boards list"]
     },
     "list_plugins": {
       "cli": ["plugin list"]
@@ -1639,6 +1748,10 @@
       "missing": 3427,
       "want": "Claims renew"
     },
+    "request_device_agent_access": {
+      "exempt": "agent-proposal",
+      "reason": "Creates a request in the calling agent’s chat for the Station operator to decide. People can enable access directly in Settings."
+    },
     "respond_to_task_request": {
       "cli": ["delegate respond"]
     },
@@ -1653,8 +1766,7 @@
       "reason": "Wake-up is bound to the caller's own conversation (route rule wake-up-stays-in-own-conversation)."
     },
     "search_conversations": {
-      "missing": 4281,
-      "want": "Conversations search"
+      "cli": ["conversation search"]
     },
     "search_knowledge": {
       "cli": ["knowledge search"]
@@ -1668,11 +1780,14 @@
     },
     "send_to_session": {
       "cli": ["chat"],
-      "note": "Different route and authority: MCP POST /api/orchestration/session-control/send (agent-to-agent, caller required, sender named); `chat --session <id>` is the person's own send via POST /api/orchestration/chat. Issue #3427 says the person send is the intended CLI equivalent. Modes (steer/auto/requestKey) not exposed by CLI."
+      "note": "Different route and authority: MCP POST /api/orchestration/session-control/send (agent-to-agent, caller required, sender named); `chat --session <id>` is the person's own send via POST /api/orchestration/chat. Issue #3427 says the person send is the intended CLI equivalent. Modes (steer/auto/requestKey) not exposed by CLI. The notifyOnSettle and notifyOnAttention parameters require a verified agent Session to receive the wake and have no person-send equivalent."
     },
     "settle_conversation": {
       "cli": ["conversation settle", "conversation reopen"],
       "note": "Both reach PUT /api/conversations/:id/work-state, the person's own Open and Settled inbox record."
+    },
+    "storage_report": {
+      "cli": ["storage"]
     },
     "system_status": {
       "missing": 4284,
@@ -1736,6 +1851,10 @@
     },
     "wait_session": {
       "cli": ["sessions wait"]
+    },
+    "watch_pull_request_status": {
+      "exempt": "agent-self",
+      "reason": "The verified calling Session receives status wakes for a pull request linked in its Project."
     },
     "workload_status": {
       "exempt": "agent-self",

@@ -211,6 +211,8 @@ server, not two.
   resolved the same way. Each is added with
   `PUT /api/experimental/mcp/{name}`
   ([native MCP](../../src-server/providers/adapters/opencode-native-mcp.ts)).
+  Station checks the registered servers for readiness before starting the
+  session and warns if readiness fails or remains unconfirmed after two seconds.
   An added server belongs to the server's location, which every session on
   that server shares. So the pool key includes `openCodeMcpDigest` of the
   session's set, and sessions whose tool servers differ never share a server.
@@ -280,6 +282,10 @@ Natively ([rules](../../src-server/services/acp/opencode-approval-native.ts)):
   `session.moved` is published, so no check after the event could keep that
   code from running. A wholly denied tool leaves OpenCode's catalog, and
   children inherit the rule.
+- A Station Project session keeps its recorded checkout in every approval
+  mode. Its native session rules disable Code Mode's move tool. Station stops
+  a live Project session moved by another client and refuses native recovery
+  if OpenCode reports a different checkout.
 - **A session that moves anyway** (another client of its server, or a resume
   of a session moved earlier) is followed. In a governed session, a
   `session.moved` for it or a descendant runs the #3924 scan on the new
@@ -299,9 +305,20 @@ Natively ([rules](../../src-server/services/acp/opencode-approval-native.ts)):
   plugins) without asking (`openCodeNativeAskNeedsPerson`, the native
   counterpart of the ACP path's `openCodeEditNeedsPerson`). Otherwise, a
   session grant or the mode (full access answers everything, Auto answers
-  `edit`) answers `once`. Otherwise a person decides, except in a delegated
-  session whose delegation sets `denyApprovals`: nobody can answer it, so the
-  ask is rejected at once with the delegated denial as OpenCode's feedback,
+  `edit`) answers `once`. "Allow for this session" (`acceptForSession`
+  without a `sessionGrantScope`) grants the ask's whole action, as the ACP
+  adapter's per-tool grant does. Granted on a `shell` ask, it answers every
+  later `shell` ask whatever its commands, not only those matching
+  OpenCode's `save` patterns for the answered ask (for shell, a command
+  prefix such as `gh search *`). With `sessionGrantScope: 'all'` ("Allow
+  everything for this session", offered on every ask not addressed to a
+  person) the grant covers every later ask. Neither grant answers an ask
+  addressed to a person (`toolRequestNeedsPerson`: a plan exit, a question,
+  a Station authority change), and a session answer to one is a one-call
+  accept that grants nothing. A `rule` answer is a one-call accept here,
+  because only the Claude adapter declares it. Otherwise a person decides,
+  except in a delegated session whose delegation sets `denyApprovals`:
+  nobody can answer it, so the ask is rejected at once with the delegated denial as OpenCode's feedback,
   at the point where the ACP adapter declines it (after the policy, a grant
   and the mode). Such a session's questions are cancelled, as ACP declines
   them. Station never answers `always` (ruling R4).
@@ -405,8 +422,9 @@ Natively ([rules](../../src-server/services/acp/opencode-approval-native.ts)):
   new agent's rules. `subagent` stays rejected under Ask and Auto, but a `subtask: true`
   command starts a child without that permission, and its asks are governed
   this way.
-  "Allow for this session" is a grant the adapter holds, scoped to the asked
-  patterns, and dropped when the mode changes.
+  "Allow for this session" is a grant the adapter holds for the asked
+  action ("Allow everything for this session": for every ask), and dropped
+  when the mode changes.
 - **Before a governed start**, the #3924 project-code scan runs, then Station
   reads the agent's rules and the saved approvals. It refuses the start if a
   saved allow would let a governed action run without asking. A governed

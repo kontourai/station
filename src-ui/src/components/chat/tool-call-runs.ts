@@ -1,4 +1,8 @@
-import type { HtmlReplyReference } from '@kontourai/station-contracts/html-reply';
+import {
+  HTML_REPLY_PUBLICATION_ID_PREFIX,
+  type HtmlReplyReference,
+} from '@kontourai/station-contracts/html-reply';
+import { stationControlToolName } from '@kontourai/station-contracts/station-control-refusal';
 import { htmlReplyReference } from './html-reply-reference';
 import { transcriptMcpToolRef } from './mcp-app-tool-ref';
 
@@ -21,22 +25,15 @@ import { transcriptMcpToolRef } from './mcp-app-tool-ref';
 import { hasStationControlCallRow } from './agent-message/station-control-calls';
 import { isAppearanceProposalCall } from './appearance-proposal-result';
 import { claudeArtifactLinkOf } from './claude-artifact-link';
+import { isDeviceAccessProposalCall } from './device-access-proposal-result';
 
 /** A call shown as its own row rather than one line of a collapsed run. */
 function hasOwnCallRow(part: ToolCallLike): boolean {
   return (
     hasStationControlCallRow(part) ||
     isAppearanceProposalCall(part) ||
+    isDeviceAccessProposalCall(part) ||
     claudeArtifactLinkOf(part) !== undefined
-  );
-}
-
-/** A single-call run whose call is a published Claude Code artifact. */
-function isArtifactRun(block: { calls: { part: ToolCallLike }[] }): boolean {
-  return (
-    block.calls.length === 1 &&
-    (claudeArtifactLinkOf(block.calls[0]!.part) !== undefined ||
-      isAppearanceProposalCall(block.calls[0]!.part))
   );
 }
 
@@ -130,6 +127,7 @@ export function splitToolCallRuns<P extends ToolCallLike>(
   parts: P[] | undefined | null,
   appTools: ReadonlySet<string> = new Set(),
   showReasoning = true,
+  anchoredCallIds: ReadonlySet<string> = new Set(),
 ): RunBlock<P>[] {
   if (!parts || parts.length === 0) return [];
 
@@ -177,24 +175,29 @@ export function splitToolCallRuns<P extends ToolCallLike>(
       isToolCallPart(part) &&
       !appTools.has(transcriptMcpToolRef(part) ?? '')
     ) {
-      pending.push({ part, index });
+      const previous = pending.at(-1)?.part.toolCallId;
+      const anchored = anchoredCallIds.has(part.toolCallId ?? '');
+      if (pending.length && anchored !== anchoredCallIds.has(previous ?? ''))
+        flushRun();
       const name = part.toolName ?? part.name ?? part.type;
+      const reference =
+        stationControlToolName(name) === 'html_render'
+          ? (htmlReplyReference(part) ??
+            htmlReplyReference(part.output ?? part.result))
+          : undefined;
       if (
-        /^(?:mcp__station-control__|station-control[_/]|Tool: station-control\/)html_render$/.test(
-          name,
-        )
-      ) {
-        const reference =
-          htmlReplyReference(part) ??
-          htmlReplyReference(part.output ?? part.result);
-        if (reference) {
-          flushRun();
-          blocks.push({
-            type: 'html-reply',
-            key: `html-reply:${part.toolCallId ?? index}:${reference.pageId}`,
-            reference,
-          });
-        }
+        !reference ||
+        part.toolCallId !==
+          `${HTML_REPLY_PUBLICATION_ID_PREFIX}${reference.pageId}`
+      )
+        pending.push({ part, index });
+      if (reference) {
+        flushRun();
+        blocks.push({
+          type: 'html-reply',
+          key: `html-reply:${part.toolCallId ?? index}:${reference.pageId}`,
+          reference,
+        });
       }
       return;
     }
@@ -218,7 +221,7 @@ function isFoldableProse(part: ToolCallLike): boolean {
 }
 
 /**
- * The phone transcript's shape for a SETTLED assistant turn: every tool call
+ * The transcript's shape for a settled assistant turn: every tool call
  * from the first to the last — and the narration between them — becomes ONE
  * run, placed where the first call was. Text after the last call (the
  * outcome) and text before the first (the intent) stay as they were.
@@ -234,10 +237,38 @@ export function foldTurnWork<P extends ToolCallLike>(
   parts: P[] | undefined | null,
   appTools: ReadonlySet<string> = new Set(),
   showReasoning = true,
+  anchoredCallIds: ReadonlySet<string> = new Set(),
 ): RunBlock<P>[] {
-  const blocks = splitToolCallRuns(parts, appTools, showReasoning);
-  if (!parts) return blocks;
-  if (blocks.some((block) => block.type === 'html-reply')) return blocks;
+  const blocks = splitToolCallRuns(
+    parts,
+    appTools,
+    showReasoning,
+    anchoredCallIds,
+  );
+  const folded: RunBlock<P>[] = [];
+  let start = 0;
+  for (const [index, block] of blocks.entries()) {
+    const childRow =
+      block.type === 'tool-call-run' &&
+      block.calls.some(
+        ({ part }) => part.toolCallId && anchoredCallIds.has(part.toolCallId),
+      );
+    if (
+      !childRow &&
+      block.type !== 'html-reply' &&
+      !(block.type === 'content-part' && isToolCallPart(block.part))
+    )
+      continue;
+    folded.push(...foldToolRuns(blocks.slice(start, index), childRow), block);
+    start = index + 1;
+  }
+  return [...folded, ...foldToolRuns(blocks.slice(start))];
+}
+
+function foldToolRuns<P extends ToolCallLike>(
+  blocks: RunBlock<P>[],
+  followedByChild = false,
+): RunBlock<P>[] {
   const runCount = blocks.filter((b) => b.type === 'tool-call-run').length;
   if (runCount < 2) return blocks;
 
@@ -249,14 +280,19 @@ export function foldTurnWork<P extends ToolCallLike>(
   const interludes: { part: P; index: number }[] = [];
   const kept: RunBlock<P>[] = [];
   for (const block of blocks.slice(firstRun, lastRun + 1)) {
-    // A published artifact is something the agent produced: like a file, it
-    // stays in the transcript instead of folding into the work sheet.
-    if (block.type === 'tool-call-run' && isArtifactRun(block)) {
+    if (
+      block.type === 'tool-call-run' &&
+      block.calls.length === 1 &&
+      hasOwnCallRow(block.calls[0].part)
+    ) {
       kept.push(block);
     } else if (block.type === 'tool-call-run') {
       calls.push(...block.calls);
       interludes.push(...(block.interludes ?? []));
-    } else if (block.type === 'content-part' && isFoldableProse(block.part)) {
+    } else if (
+      block.type === 'content-part' &&
+      (block.part.type === 'reasoning' || isFoldableProse(block.part))
+    ) {
       interludes.push({ part: block.part, index: block.index });
     } else {
       kept.push(block);
@@ -280,7 +316,7 @@ export function foldTurnWork<P extends ToolCallLike>(
     lastProse -= 1;
   }
   const lastWords =
-    !hasOutcome && lastProse >= 0
+    !followedByChild && !hasOutcome && lastProse >= 0
       ? interludes.splice(lastProse, 1)[0]
       : undefined;
   if (lastWords) {

@@ -1,0 +1,7 @@
+{
+  "revision": "13078264e592b8249fa5cfced127df3f65746b41",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"api.md's engine-save paragraph changed; searched this page for engine connection saves, registration and settings writes: it makes no such claim, only terminal-gateway and shortcut registration.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

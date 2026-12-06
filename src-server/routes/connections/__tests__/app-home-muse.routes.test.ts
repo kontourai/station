@@ -59,7 +59,7 @@ function museConnectionService() {
 
 function fakeChild() {
   let onData: ((chunk: unknown) => void) | undefined;
-  const signals: string[] = [];
+  const stop = vi.fn(async () => undefined);
   const stream = {
     on(_event: 'data', listener: (chunk: unknown) => void) {
       onData = listener;
@@ -67,16 +67,13 @@ function fakeChild() {
     },
   };
   return {
-    signals,
+    stop,
     emitPrompt: () => onData?.(Buffer.from(MUSE_DEVICE_CODE_STDOUT, 'utf8')),
     child: {
       stdout: stream as unknown as NodeJS.ReadableStream,
       stderr: null,
       on: () => undefined,
-      kill: (signal?: NodeJS.Signals) => {
-        signals.push(signal ?? 'SIGTERM');
-        return true;
-      },
+      stop,
     } as unknown as DeviceCodeChildProcess,
   };
 }
@@ -108,6 +105,7 @@ function museRoutes() {
   const app = createAppHomeRoutes({
     connectionService: service as never,
     isLoginReadCurrent: () => true,
+    mayLogin: () => true,
     loginCapabilities: capabilities,
     accountAuth: (async () => ({ state: 'unauthenticated' })) as never,
     deviceCodeLogins,
@@ -163,7 +161,7 @@ describe('Muse credential-profile sign-in (#1942)', () => {
       XDG_CONFIG_HOME: profileDir,
     });
     // The sign-in state was asked of the PROFILE home before anything ran.
-    expect(verify).toHaveBeenCalledWith('muse', profileDir);
+    expect(verify).toHaveBeenCalledWith('muse', profileDir, undefined);
     expect(existsSync(profileDir)).toBe(true);
 
     spawned.emitPrompt();
@@ -189,7 +187,7 @@ describe('Muse credential-profile sign-in (#1942)', () => {
       data: { login: { phase: string } };
     }>(cancelled);
     expect(cancelBody.data.login.phase).toBe('cancelled');
-    expect(spawned.signals).toContain('SIGTERM');
+    expect(spawned.stop).toHaveBeenCalledOnce();
   });
 
   test('the home Station signs in is the home a Muse session runs under', async () => {

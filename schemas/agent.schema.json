@@ -101,7 +101,7 @@
     },
     "maxSteps": {
       "type": ["integer", "null"],
-      "description": "Maximum conversation steps (optional, falls back to global default)",
+      "description": "VoltAgent model steps per turn (1–100). Null or absent uses the fallback. Strands and external engines do not apply this field.",
       "minimum": 1,
       "maximum": 100
     },
@@ -178,6 +178,10 @@
           "type": "boolean",
           "description": "Include built-in browser tools. Defaults to true."
         },
+        "stationInstructions": {
+          "type": "boolean",
+          "description": "Include Station tool guidance when available. Defaults to true."
+        },
         "mcpMode": { "type": "string", "enum": ["add", "replace"] },
         "mcpLoading": {
           "type": "string",
@@ -209,10 +213,33 @@
         },
         "unattendedAutoApprove": {
           "type": "array",
-          "description": "Explicit opt-in: tools this agent may run with nobody present (scheduled jobs, /invoke, CLI, delegated children) on Station's engine. Same pattern syntax and name forms as autoApprove. The approval guardian is consulted before the opt-in: in enforce mode only a guardian allow lets the call run, and a deny or a defer (including its error fallback) blocks it; in review mode the guardian never blocks the opt-in.",
+          "description": "Explicit opt-in: tools this agent may run with nobody present (scheduled jobs, /invoke, CLI, delegated children whose delegating Agent sets delegation.denyApprovals) on Station's engine. Same pattern syntax and name forms as autoApprove. The approval guardian is consulted before the opt-in: in enforce mode only a guardian allow lets the call run, and a deny or a defer (including its error fallback) blocks it; in review mode the guardian never blocks the opt-in.",
           "items": {
             "type": "string"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "delegation": {
+      "type": "object",
+      "description": "Limits for the sessions this Agent delegates work to (delegate_task, send_message). Each field can only restrict them, and a delegate's own delegates keep them.",
+      "properties": {
+        "denyApprovals": {
+          "type": "boolean",
+          "description": "When true, this Agent's delegates never ask a person: a tool call that would need approval is denied (on Station's engine, tools.unattendedAutoApprove still applies). Absent or false: their approval requests reach a person in the Inbox and the delegate's Session."
+        },
+        "maxDepth": {
+          "type": "integer",
+          "description": "How many levels of delegation may start below this Agent's sessions (default 2). Only lowers the limit.",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "blockedTools": {
+          "type": "array",
+          "description": "Tool patterns refused to this Agent's delegates, in addition to the built-in delegation denials.",
+          "maxItems": 128,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
         }
       },
       "additionalProperties": false
@@ -229,8 +256,16 @@
             "version": { "const": "station.agent-shared-turns/v1" },
             "mode": { "const": "model-only" },
             "allowedModelIds": {
-              "type": "array", "minItems": 1, "maxItems": 160, "uniqueItems": true,
-              "items": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" }
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 160,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+              }
             }
           }
         },
@@ -265,26 +300,6 @@
       },
       "additionalProperties": false
     },
-    "streaming": {
-      "type": ["object", "null"],
-      "deprecated": true,
-      "description": "Deprecated and ignored: Station reads none of these fields. Accepted so existing agent files still load; removal is tracked in #3879.",
-      "properties": {
-        "useNewPipeline": {
-          "type": "boolean",
-          "deprecated": true
-        },
-        "enableThinking": {
-          "type": "boolean",
-          "deprecated": true
-        },
-        "debugStreaming": {
-          "type": "boolean",
-          "deprecated": true
-        }
-      },
-      "additionalProperties": false
-    },
     "ui": {
       "type": "object",
       "description": "UI customization metadata for desktop application",
@@ -294,34 +309,6 @@
           "description": "Identifier for the React workspace component to mount",
           "minLength": 1,
           "maxLength": 120
-        },
-        "quickPrompts": {
-          "type": "array",
-          "description": "Predefined prompts rendered as quick action buttons",
-          "items": {
-            "type": "object",
-            "required": ["id", "label", "prompt"],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "Unique identifier for the quick prompt",
-                "minLength": 1,
-                "maxLength": 80
-              },
-              "label": {
-                "type": "string",
-                "description": "Button label shown in the UI",
-                "minLength": 1,
-                "maxLength": 60
-              },
-              "prompt": {
-                "type": "string",
-                "description": "Plain-text prompt content submitted to the agent",
-                "minLength": 1
-              }
-            },
-            "additionalProperties": false
-          }
         },
         "workflowShortcuts": {
           "type": "array",
@@ -372,7 +359,7 @@
             "description": "Command parameters",
             "items": {
               "type": "object",
-              "required": ["name", "description"],
+              "required": ["name"],
               "properties": {
                 "name": {
                   "type": "string"

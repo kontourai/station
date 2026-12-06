@@ -1,65 +1,109 @@
 /**
- * The two facts the Connections IA renders about a section — how many items
- * it holds, and whether it needs attention — derived ONCE (lane design P5;
- *).
+ * The facts the Customize page renders about each connection-backed item —
+ * how many things it holds, and which of them need you — derived ONCE (lane
+ * design P5).
  *
- * There used to be two attention derivations. The rail's
- * (`ConnectionsSectionFrame`) read the filtered model inventory, the agent
- * connections list, tool PROBE results and the knowledge status; the
- * `/connections` root resolver had its own, which read `/api/connections`
- * raw for both Models and Engines and ignored Knowledge entirely. So the
- * rail could show a warn dot on Knowledge while the resolver, asked which
- * section needs attention first, sent the user to Models. A redirect is a
- * claim about the same state the dots describe; two derivations of it will
- * disagree eventually, and here they already did.
+ * There used to be two attention derivations: the old section rail's, and
+ * the retired `/connections` resolver's, which read `/api/connections` raw
+ * and ignored Knowledge entirely. So the rail could show a warn dot on
+ * Knowledge while the resolver sent the user to Models. Anything that says
+ * which item needs attention asks this one derivation.
  *
- * Counts have the same rule. `computers` comes from `useComputerRows`, the
- * list the Computers body itself renders, so the badge cannot count records
- * the body identity-folds into one row (or miss manual entries it shows).
+ * What raises a dot is only a failure Station recorded (see
+ * `ConnectionHealth.needsAttention`): an engine that cannot start or whose
+ * sign-in or install is unmet, a provider whose check failed or whose key is
+ * missing, a tool server whose last probe failed. Turned off on purpose,
+ * found but not connected, saved but untested and a search model not set up
+ * are resting states and raise nothing. Agents and Skills record no
+ * readiness, and Knowledge records none either, so they never raise one.
  */
 
+import type { IntegrationViewModel } from '@kontourai/station-sdk';
 import {
   useEngineConnectionsQuery,
-  useGlobalKnowledgeStatusQuery,
   useIntegrationsQuery,
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import type { ProviderConnection } from '../provider-settings/types';
 import { filterModelProviders } from '../provider-settings/utils';
+import { useSubscriptionProviders } from '../providers/useSubscriptionProviders';
 import {
   deriveConnectionHealth,
   engineHealthInput,
   modelHealthInput,
 } from './connection-health';
 import {
-  CONNECTION_SECTIONS,
-  type ConnectionSectionId,
-} from './connection-sections';
-import { useComputerRows } from './useComputerRows';
+  type ConnectionProblem,
+  connectionProblem,
+} from './connection-problems';
+import type { ConnectionSectionId } from './connection-sections';
 
 interface ConnectionSectionSignals {
-  count: (id: ConnectionSectionId) => number;
+  /** Null where a number would not mean anything to a reader. */
+  count: (id: ConnectionSectionId) => number | null;
+  /** The recorded failures behind an item's dot; empty means no dot. */
+  problems: (id: ConnectionSectionId) => ConnectionProblem[];
   needsAttention: (id: ConnectionSectionId) => boolean;
-  /** The section `/connections` resolves to, or undefined when none needs it. */
-  firstNeedingAttention: (typeof CONNECTION_SECTIONS)[number] | undefined;
-  /**
-   * Every read attention depends on has answered (data or error). Before
-   * that, "nothing needs attention" only means "nothing has loaded yet".
-   */
-  settled: boolean;
 }
 
-export function useConnectionSectionSignals(): ConnectionSectionSignals {
+/**
+ * A tool server's last probe failed. A server that is off was turned off on
+ * purpose, and a probe that never ran is not a failure. Whether the failure
+ * is a sign-in is the probe's own authorization record.
+ */
+function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
+  const probe = item.probe;
+  if (item.enabled === false || !probe || probe.ok) return null;
+  const name = item.displayName ?? item.id;
+  const route = `/customize/tools/${encodeURIComponent(item.id)}`;
+  const state = probe.authorization?.state;
+  const key = `tool:${item.id}`;
+  if (
+    state === 'never-authorized' ||
+    state === 'awaiting-operator-consent' ||
+    state === 'authorization-failed' ||
+    state === 'token-expired-refresh-failed'
+  )
+    return {
+      key,
+      words: `${name} needs sign-in`,
+      fix: { label: 'Sign in', route },
+    };
+  if (state === 'client-id-required')
+    return {
+      key,
+      words: `${name} needs setup`,
+      fix: { label: 'Set up', route },
+    };
+  return {
+    key,
+    words: `${name} couldn't connect`,
+    fix: {
+      label: 'Check connection',
+      route,
+      check: { kind: 'tool', id: item.id },
+    },
+  };
+}
+
+export function useConnectionSectionSignals({
+  providerCount = false,
+}: {
+  /**
+   * The view draws the Providers count. Only then does Station read the
+   * accounts of engines that go through a proxy key (the count needs them);
+   * every other caller keeps the dots and the other counts and makes no
+   * account request.
+   */
+  providerCount?: boolean;
+} = {}): ConnectionSectionSignals {
   const modelsQuery = useModelConnectionsQuery();
+  const connections = modelsQuery.data ?? [];
   const enginesQuery = useEngineConnectionsQuery();
   const toolsQuery = useIntegrationsQuery();
-  const knowledgeQuery = useGlobalKnowledgeStatusQuery();
-  const { data: connections = [] } = modelsQuery;
-  const { data: engines = [] } = enginesQuery;
-  const { data: tools = [] } = toolsQuery;
-  const { data: knowledge } = knowledgeQuery;
-  const { rows: computers } = useComputerRows();
+  const engines = enginesQuery.data ?? [];
+  const tools = toolsQuery.data ?? [];
   const managedStateFor = useManagedEngineStateFor();
 
   /**
@@ -80,64 +124,80 @@ export function useConnectionSectionSignals(): ConnectionSectionSignals {
    * first time.
    */
   const models = filterModelProviders(connections as ProviderConnection[], '');
+  const subscriptions = useSubscriptionProviders(engines, models, {
+    enabled: providerCount,
+  });
 
-  const count = (id: ConnectionSectionId): number => {
-    if (id === 'models') return models.length;
-    if (id === 'engines') return engines.length;
-    if (id === 'tools') return tools.length;
-    if (id === 'knowledge')
-      return (knowledge?.vectorDb ? 1 : 0) + (knowledge?.embedding ? 1 : 0);
-    return computers.length;
+  // A count is a claim about a list, so it needs the list: while a read is
+  // pending, or after it failed with nothing to show, there is no number.
+  const count = (id: ConnectionSectionId): number | null => {
+    if (id === 'engines') return enginesQuery.data ? engines.length : null;
+    if (id === 'tools') return toolsQuery.data ? tools.length : null;
+    // A provider is a subscription signed in through an engine or a key or
+    // local model Station keeps: the two groups the Providers page lists.
+    // Both reads must have answered and the last refresh of neither may have
+    // failed (a failed refresh keeps its old data, which is not a count), and
+    // every proxied engine's own accounts must be read (not pending, not
+    // failed): a count that leaves one out would say less than the page.
+    if (id === 'providers')
+      return providerCount &&
+        enginesQuery.data &&
+        modelsQuery.data &&
+        !enginesQuery.isError &&
+        !modelsQuery.isError &&
+        !subscriptions.pending &&
+        !subscriptions.unavailable
+        ? subscriptions.providers.length + models.length
+        : null;
+    // Knowledge holds one store and one search model, not a list: "2" beside
+    // it counted settings.
+    return null;
   };
 
-  const needsAttention = (id: ConnectionSectionId): boolean => {
-    // A store with no embedding model is a resting state (semantic search
-    // off), like an unconnected computer: the Knowledge page says so.
-    if (id === 'knowledge') return Boolean(knowledge && !knowledge.vectorDb);
+  const problems = (id: ConnectionSectionId): ConnectionProblem[] => {
+    // Knowledge records no readiness: a store with no search model is a
+    // resting state the page itself explains, so it never raises a problem.
+    if (id === 'knowledge') return [];
     // CI-R3: `connected` is "an agent session currently holds a client",
     // which is false for every tool server — including the built-ins — until
     // a turn runs, so deriving attention from it put a warn dot on a healthy
     // section forever. A probe that FAILED is the observation that means
     // attention; never-probed is not a failure.
-    if (id === 'tools')
-      return tools.some((item) => item.probe && !item.probe.ok);
-    // Computers claims nothing: this client holds no liveness evidence for a
-    // paired device or a manual entry, and an SSH profile's phase is "not
-    // connected" for every computer nobody has connected yet — which is a
-    // resting state, not a problem to fix.
-    if (id === 'computers') return false;
-    // The same verdict its list row shows, and its own attention rule
-    // (`ConnectionHealth.needsAttention`): an engine marks whenever it is not
-    // dispatchable, including under managed policy; a model connection only
-    // for something the reader must fix. Engines the list does not show
-    // (supported, never added) claim nothing here either.
-    if (id === 'models')
-      return models.some(
-        (item) => deriveConnectionHealth(modelHealthInput(item)).needsAttention,
+    if (id === 'tools') return tools.flatMap((item) => toolProblem(item) ?? []);
+    if (id === 'providers')
+      return models.flatMap(
+        (item) =>
+          connectionProblem(deriveConnectionHealth(modelHealthInput(item)), {
+            kind: 'provider',
+            id: item.id,
+            name: item.name,
+            route: `/customize/providers/${encodeURIComponent(item.id)}`,
+          }) ?? [],
       );
+    // Engines the list does not show (supported, never added) claim nothing
+    // here either. A managed policy that refuses an engine is not something
+    // the reader can fix, so it is never a problem.
     return engines
       .filter((engine) => engine.setup?.state !== 'available')
-      .some(
+      .flatMap(
         (engine) =>
-          deriveConnectionHealth(engineHealthInput(engine), {
-            policyDisallowed: managedStateFor(engine)?.disallowed === true,
-          }).needsAttention,
+          connectionProblem(
+            deriveConnectionHealth(engineHealthInput(engine), {
+              policyDisallowed: managedStateFor(engine)?.disallowed === true,
+            }),
+            {
+              kind: 'engine',
+              id: engine.id,
+              name: engine.name,
+              route: `/customize/engines/${encodeURIComponent(engine.id)}`,
+            },
+          ) ?? [],
       );
   };
 
   return {
     count,
-    needsAttention,
-    // `isLoading` is a first fetch in flight. A disabled read (no Station
-    // to ask) is pending but not loading, and must not hold the redirect
-    // forever. Computers claims no attention, so its read is not waited on;
-    // the ACP reads behind managed policy are not waited on either, and the
-    // resolver's own time bound covers a slow one.
-    settled: [modelsQuery, enginesQuery, toolsQuery, knowledgeQuery].every(
-      (query) => !query.isLoading,
-    ),
-    firstNeedingAttention: CONNECTION_SECTIONS.find((section) =>
-      needsAttention(section.id),
-    ),
+    problems,
+    needsAttention: (id) => problems(id).length > 0,
   };
 }

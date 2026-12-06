@@ -101,12 +101,12 @@ use limits: for approvals, [`limits.maxApprovalMode`](#approval-mode-ceiling) is
 | Setting | Still applies over a lock |
 | --- | --- |
 | `defaultApprovalMode` | A mode a person picks for a conversation, an Agent's own approval default and a person's per-engine default still apply. The hard approval bound is `limits.maxApprovalMode` (#4518). |
-| `region` | An Agent's own region, then a model connection's region, still apply before this one. |
-| `defaultModel` | An Agent's own model, the model a person picks for a chat, and a model connection's own default model still apply before this one. |
-| `defaultLLMProvider` | An Agent's own model connection and the connection a person picks for a chat still apply. |
+| `region` | An Agent's own region, then a provider's region, still apply before this one. |
+| `defaultModel` | An Agent's own model, the model a person picks for a chat, and a provider's own default model still apply before this one. |
+| `defaultLLMProvider` | An Agent's own provider and the one a person picks for a chat still apply. |
 | `invokeModel` | An invoke request that names its own model still uses it. |
 | `structureModel` | `approvalGuardian`'s own model, `reviewGuideModel` for review guides, and an invoke request that names a structure model still apply first. |
-| `defaultMaxTurns` | An Agent's own step limit (`maxSteps` or `guardrails.maxSteps`) still applies first. |
+| `defaultMaxTurns` | On VoltAgent, an Agent's own `maxSteps` still applies first. |
 | `defaultMaxOutputTokens` | An Agent's own `guardrails.maxTokens` still applies first. |
 | `defaultWorkspaceIsolation` | Task runs, Station delegations and adopted attached sessions always use the shared checkout, and a continued conversation keeps the isolation it started in. |
 | `defaultChatFontSize` | A person's own Chat font size (an account setting) still applies first. |
@@ -316,7 +316,7 @@ Users see one sentence wherever a switch refuses something, for example
 https://help.example.com/station". Settings shows it instead of the sharing
 choices, beside a refused marketplace and in the product and OpenTelemetry
 delivery status, where the connection checks are disabled;
-the Connections page shows it for webhooks, and `station telemetry status`
+Customize › Tools shows it for webhooks, and `station telemetry status`
 prints it. API refusals answer `403` with code
 `managed-policy-capability-disabled`. A refused registry install also carries
 `reason: "managed-signature-required"` when the signature requirement refused
@@ -384,11 +384,10 @@ Without `remote`:
 - **Nothing new can pair.** Pairing codes, access requests, relay setup and
   invitations, personal access tokens and Tailscale Serve setup
   (`station environment offer --tailscale`) are refused. Nearby discovery
-  stays off and cannot be turned on. **Pair device** in Settings, **Pair
-  phone** in the header, **Connect another device** in Connections and in
-  first-run setup, and **Control this Station from another device** under
-  Add a computer are disabled and show the policy's message, with a **Get
-  help** link when the policy has a support link.
+  stays off and cannot be turned on. **Connect a device** in the Station
+  menu, on the Station page and under Add a computer is disabled and shows the
+  policy's message, with a **Get help** link when the policy has a support
+  link.
 - **Devices paired earlier are suspended, not revoked.** Their credentials,
   relay links and personal access tokens stop working, and they get no
   notifications. Paired devices lists each one as, for example,
@@ -691,12 +690,12 @@ fills only what the user left unset:
 | --- | --- | --- |
 | `binaryPath` | Always the program run. | Claude, Codex and Muse: used, because the user names no program. ACP: the connection's own command is used. |
 | `launchArgs` | Claude, Codex and Muse: added after Station's own arguments. ACP: replace the connection's arguments. | Claude, Codex and Muse: added after Station's own arguments. ACP: used only when the connection has none. |
-| `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Connect through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
+| `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Runs through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
 
 The pins apply to every launch of the engine that runs it: chats, Claude's
 model discovery, ACP availability probes and sign-in, and the OpenCode model
 listing. Claude's version and sign-in checks run the pinned program. The
-Connections page's installed check for Claude, Codex and Muse still looks the
+Customize › Engines installed check for Claude, Codex and Muse still looks the
 program up by name, so with only the pinned program installed it can report
 the engine as missing even though chats run. A Claude
 launch that would not run the pinned program (for example because the path is

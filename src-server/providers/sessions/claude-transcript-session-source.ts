@@ -22,6 +22,7 @@ import {
 import type {
   AttachedSessionCursor,
   AttachedSessionDescriptor,
+  AttachedSessionDiscoveryPage,
   AttachedSessionDiscoveryResult,
   AttachedSessionReadResult,
   AttachedSessionSource,
@@ -196,7 +197,9 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
     { directoryMs: number; scannedAt: number; newest: number }
   >();
 
-  async discover(): Promise<AttachedSessionDiscoveryResult> {
+  async discover(
+    page?: AttachedSessionDiscoveryPage,
+  ): Promise<AttachedSessionDiscoveryResult> {
     const sourceHome = deriveConfigHomeAffinity(
       SOURCE_HOME_NAMESPACE,
       this.configDir,
@@ -338,19 +341,22 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         this.newestTranscriptByFolder.delete(project.path);
       }
     }
+    const offset = page?.offset ?? 0;
+    const end = offset + (page?.limit ?? this.maxCandidates);
     const candidateLimit =
-      candidatesTruncated || candidates.length > this.maxCandidates;
+      candidatesTruncated || (!page && candidates.length > end);
     // Only the selected files are canonicalized; their folder already is.
-    const files: string[] = [];
+    const files: Array<{ path: string; modifiedAt: number }> = [];
     for (const candidate of candidates
       .sort(
         (left, right) =>
           right.modifiedAt - left.modifiedAt ||
           left.path.localeCompare(right.path),
       )
-      .slice(0, this.maxCandidates)) {
+      .slice(offset, end)) {
       const canonical = this.canonicalInside(root, candidate.path);
-      if (canonical) files.push(canonical);
+      if (canonical)
+        files.push({ path: canonical, modifiedAt: candidate.modifiedAt });
       else rejected = true;
     }
 
@@ -363,7 +369,7 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
     const refusals: Partial<Record<AttachedSessionSourceOutcome, number>> = {};
     const previousIdentities = this.leadingIdentities;
     this.leadingIdentities = new Map();
-    for (const file of files) {
+    for (const { path: file, modifiedAt } of files) {
       const descriptor = this.discoverFile(
         file,
         sourceHome.affinity,
@@ -378,7 +384,7 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         continue;
       }
       this.handles.set(descriptor.session.sourceHandle, file);
-      sessions.push(descriptor.session);
+      sessions.push({ ...descriptor.session, modifiedAtMs: modifiedAt });
     }
     this.warnWhenNothingAccepted(
       files.length,
@@ -386,7 +392,11 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
       outcome,
       refusals,
     );
-    return { outcome, sessions };
+    return {
+      outcome,
+      sessions,
+      ...(page && candidates.length > end ? { nextOffset: end } : {}),
+    };
   }
 
   /**
@@ -598,6 +608,7 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
     let content: Buffer;
     let windowStart: number;
     let byteLimited = false;
+    let hasMoreBytes = false;
     try {
       const stat = lstatSync(canonical);
       if (cursorOffset > stat.size) {
@@ -636,7 +647,8 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         );
       }
       const bytesToRead = Math.min(this.maxBytes, stat.size - windowStart);
-      byteLimited = windowStart > 0 || windowStart + bytesToRead < stat.size;
+      hasMoreBytes = windowStart + bytesToRead < stat.size;
+      byteLimited = windowStart > 0 || hasMoreBytes;
       content = readWindow(canonical, windowStart, bytesToRead);
     } catch {
       return {
@@ -656,10 +668,13 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         return {
           outcome: 'byte_limit',
           events: [],
+          ...(hasMoreBytes ? { hasMore: true as const } : {}),
           cursor: {
             offset: windowStart + content.length,
             usageAggregationVersion: 1,
-            usageDeferred: true,
+            ...(activeTurnId ? { turnId: activeTurnId } : {}),
+            ...(usage ? { usage } : {}),
+            ...(usageDeferred ? { usageDeferred } : {}),
             sourceState: {
               ...encodeRecordTurns(recordTurns),
               skipPartialLine: true,
@@ -671,6 +686,33 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
     }
     const finalNewline = content.lastIndexOf(0x0a);
     const completeEnd = finalNewline < start ? start : finalNewline + 1;
+    if (completeEnd === start && content.length - start > this.maxLineBytes) {
+      return {
+        outcome: 'line_limit',
+        events: [
+          transcriptLineSkippedWarning(
+            session,
+            windowStart + start,
+            content.length - start,
+            this.maxLineBytes,
+            activeTurnId,
+            session.createdAt,
+          ),
+        ],
+        ...(hasMoreBytes ? { hasMore: true as const } : {}),
+        cursor: {
+          offset: windowStart + content.length,
+          usageAggregationVersion: 1,
+          ...(activeTurnId ? { turnId: activeTurnId } : {}),
+          ...(usage ? { usage } : {}),
+          ...(usageDeferred ? { usageDeferred } : {}),
+          sourceState: {
+            ...encodeRecordTurns(recordTurns),
+            skipPartialLine: true,
+          },
+        },
+      };
+    }
     const incompleteTail = completeEnd < content.length;
     const events: CanonicalRuntimeEvent[] = [];
     let outcome: AttachedSessionSourceOutcome = byteLimited
@@ -733,8 +775,8 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         activeTurnId,
         recordTurns,
       );
-      // `turn_duration` is only an optional early close signal. A string user
-      // message definitively starts the next turn, so flush the prior complete
+      // `turn_duration` is only an optional early close signal. A recognized user
+      // prompt definitively starts the next turn, so flush the prior complete
       // accumulator before mapping that new turn. A final file turn remains in
       // the cursor at EOF (93 of 2,075 turns across the 120 most recently
       // modified local transcripts): emitting it partially here would mislabel
@@ -782,6 +824,7 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         return {
           outcome,
           events,
+          hasMore: true,
           cursor: {
             offset: absoluteLineStart,
             usageAggregationVersion: 1,
@@ -814,6 +857,9 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
     return {
       outcome,
       events,
+      ...(hasMoreBytes || offset < completeEnd
+        ? { hasMore: true as const }
+        : {}),
       cursor: {
         offset: windowStart + offset,
         usageAggregationVersion: 1,
@@ -856,13 +902,17 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
       if (!isRecord(raw)) continue;
       const message = isRecord(raw.message) ? raw.message : undefined;
       const recordId = text(raw.uuid) ?? `offset-${start + lineStart}`;
-      if (raw.type === 'user' && typeof message?.content === 'string') {
-        inActiveTurn = recordId === activeTurnId;
-      }
+      const startsTurn =
+        raw.type === 'user' && claudeUserPrompt(raw, message) !== undefined;
+      if (startsTurn) inActiveTurn = recordId === activeTurnId;
       if (
         inActiveTurn &&
-        (raw.type === 'user' || raw.type === 'assistant') &&
-        message
+        message &&
+        (startsTurn ||
+          raw.type === 'assistant' ||
+          (raw.type === 'user' &&
+            Array.isArray(message.content) &&
+            message.content.some(isClaudeToolResult)))
       ) {
         retainRecordTurn(recordTurns, recordId, activeTurnId);
       }
@@ -1037,6 +1087,43 @@ interface CachedLeadingIdentity {
   identity: LeadingIdentity;
 }
 
+function claudeUserPrompt(
+  record: Record<string, unknown>,
+  message: Record<string, unknown> | undefined,
+): string | undefined {
+  if (
+    record.isMeta === true ||
+    record.isSynthetic === true ||
+    record.isCompactSummary === true ||
+    record.isVisibleInTranscriptOnly === true
+  ) {
+    return undefined;
+  }
+  const content = message?.content;
+  if (typeof content === 'string') return content;
+  // The CLI stamps SDK prompts with both fields. Text-shaped reminders and
+  // tool follow-ups can also use the user role without being SDK prompts.
+  if (
+    record.promptSource !== 'sdk' ||
+    record.turnOrigin !== 'sdk' ||
+    record.isSidechain === true ||
+    message?.role !== 'user' ||
+    !Array.isArray(content)
+  ) {
+    return undefined;
+  }
+  const blocks: string[] = [];
+  for (const block of content) {
+    if (!isRecord(block)) return undefined;
+    if (block.type === 'text' && typeof block.text === 'string') {
+      blocks.push(block.text);
+    } else if (block.type !== 'image' && block.type !== 'document') {
+      return undefined;
+    }
+  }
+  return blocks.length > 0 ? blocks.join('') : undefined;
+}
+
 function mapClaudeRecord(
   raw: unknown,
   session: AttachedSessionDescriptor,
@@ -1069,12 +1156,13 @@ function mapClaudeRecord(
 
   if (type === 'user') {
     const content = message ? message.content : undefined;
-    if (typeof content === 'string') {
+    const prompt = claudeUserPrompt(raw, message);
+    if (prompt !== undefined) {
       const turnId = recordId;
       // station#2210: a pasted prompt is real user data of unbounded size.
       // Bounded with a marker, never dropped — a wedge here stalled this
       // source's cursor for good.
-      const bounded = boundedPrompt(content, {
+      const bounded = boundedPrompt(prompt, {
         maxBytes: MAX_PROMPT_BYTES,
         source: PROMPT_SOURCE,
       });
@@ -1095,18 +1183,16 @@ function mapClaudeRecord(
     }
     if (Array.isArray(content)) {
       const turnId = activeTurnId ?? parentId ?? recordId;
-      return {
-        events: content.flatMap((block, index) =>
-          mapToolResult(
-            block,
-            { ...base, turnId },
-            session.sessionId,
-            recordId,
-            index,
-          ),
+      const events = content.flatMap((block, index) =>
+        mapToolResult(
+          block,
+          { ...base, turnId },
+          session.sessionId,
+          recordId,
+          index,
         ),
-        nextTurnId: turnId,
-      };
+      );
+      return { events, nextTurnId: events.length ? turnId : activeTurnId };
     }
     return { events: [], nextTurnId: activeTurnId };
   }
@@ -1448,6 +1534,16 @@ function mapAssistantBlock(
   return [];
 }
 
+function isClaudeToolResult(
+  block: unknown,
+): block is Record<string, unknown> & { tool_use_id: string } {
+  return (
+    isRecord(block) &&
+    block.type === 'tool_result' &&
+    typeof block.tool_use_id === 'string'
+  );
+}
+
 function mapToolResult(
   raw: unknown,
   base: {
@@ -1460,12 +1556,7 @@ function mapToolResult(
   recordId: string,
   index: number,
 ): CanonicalRuntimeEvent[] {
-  if (
-    !isRecord(raw) ||
-    text(raw.type) !== 'tool_result' ||
-    typeof raw.tool_use_id !== 'string'
-  )
-    return [];
+  if (!isClaudeToolResult(raw)) return [];
   // station#2210: a tool_result's content is engine output of unbounded
   // size — the exact shape that exceeded the 64 KiB ingress ceiling on the
   // live instance (a 64,675-byte `output` string), failed ingestion every

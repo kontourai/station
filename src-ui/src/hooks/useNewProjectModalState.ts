@@ -1,7 +1,7 @@
 import {
-  describeProjectSlugConflict,
   findProjectSlugConflict,
   type ProjectMetadata,
+  type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import { useProjectIconCandidatesQuery } from '@kontourai/station-sdk';
 import { useEffect, useRef } from 'react';
@@ -12,13 +12,15 @@ import {
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useNewProjectDraft } from './useNewProjectDraft';
-import { useNewProjectStarter } from './useNewProjectStarter';
-import { useNewProjectSubmit } from './useNewProjectSubmit';
+import {
+  type ProjectNameConflict,
+  useNewProjectSubmit,
+} from './useNewProjectSubmit';
 
 interface ProjectsQueryResult {
   data?: ProjectMetadata[];
   isSuccess: boolean;
-  refetch: () => Promise<{ data?: ProjectMetadata[] }>;
+  refetch: () => Promise<{ data?: ProjectMetadata[]; isError?: boolean }>;
 }
 
 /**
@@ -48,33 +50,52 @@ function useCachedSlugConflictNotice(
     projects.map((project) => project.slug),
   );
   if (!conflict) return undefined;
-  // Deliberately NOT `describeProjectSlugConflict`: that sentence states a
-  // conflict as fact and names the free slug to move to. This one says only
-  // what a possibly-stale cache can support.
-  return `A project called '${resolvedName}' may already exist. Station checks with the server when you create it.`;
+  // Deliberately NOT a stated conflict: this one says only what a
+  // possibly-stale cache can support.
+  return `A project called ${resolvedName} may already exist. Station checks with the server when you create it.`;
 }
 
-export function useNewProjectModalState(isOpen: boolean, onClose: () => void) {
+/**
+ * The free name that derives the free slug: "Plain" with `plain-2` taken reads
+ * "Plain 3" when `plain-3` is the first free one, so offering it cannot collide
+ * again.
+ */
+function suggestedProjectName(
+  name: string,
+  conflict: ProjectSlugConflict,
+): string {
+  const suffix = conflict.suggestedSlug.slice(conflict.takenSlug.length + 1);
+  return `${name} ${/^\d+$/.test(suffix) ? suffix : '2'}`;
+}
+
+export function useNewProjectModalState(
+  isOpen: boolean,
+  onClose: () => void,
+  onCreated?: (slug: string) => void,
+) {
+  const completionActive = useRef(isOpen);
+  useEffect(() => {
+    completionActive.current = isOpen;
+    return () => {
+      completionActive.current = false;
+    };
+  }, [isOpen]);
   const { apiBase } = useApiBase();
   const { setProject, setLayout, navigate } = useNavigation();
-  const authority = useHostRequestAuthorityScope();
+  const requestScope = useHostRequestAuthorityScope();
+  const authority = requestScope?.isCurrent() ? requestScope : undefined;
   const partition = authority
     ? JSON.stringify([
         authority.apiBase,
         authority.draftRecoveryKey ?? authority.authorityKey,
       ])
     : undefined;
-  const draft = useNewProjectDraft(isOpen, partition);
+  const draft = useNewProjectDraft(isOpen, partition, authority);
   // Local artwork discovery reads the folder's own files, so it stays on the
   // deliberate "the user finished a folder path" signal. Repo discovery owns
-  // its own, wider gate (`useNewProjectStarter`), because its answer is what
-  // the starter recommendation is made of.
+  // its own, wider gate (`useNewProjectFolderDetection`), because its answer
+  // is the detection line shown under the folder field.
   const directoryLikelyExists = draft.directory.trim().endsWith('/');
-  const starter = useNewProjectStarter({
-    isOpen,
-    normalizedDirectory: draft.normalizedDirectory,
-    partition,
-  });
   const iconCandidates = useProjectIconCandidatesQuery(
     draft.normalizedDirectory || undefined,
     { enabled: isOpen && directoryLikelyExists },
@@ -93,7 +114,8 @@ export function useNewProjectModalState(isOpen: boolean, onClose: () => void) {
   /**
    * The only client-side check allowed to refuse a submission: it re-reads the
    * project list from the server first, so the veto is a fresh fact rather than
-   * a cache entry. Returns the sentence to show, or `null` to let the POST go.
+   * a cache entry. Returns the name conflict to show, or `null` to let the POST
+   * go.
    *
    * Every uncertain outcome resolves to `null` — a refetch that threw, or that
    * answered with anything other than a list, tells us nothing, and the server's
@@ -103,7 +125,7 @@ export function useNewProjectModalState(isOpen: boolean, onClose: () => void) {
   async function verifySlugAvailability(candidate: {
     name: string;
     slug: string;
-  }): Promise<string | null> {
+  }): Promise<ProjectNameConflict | null> {
     let refreshed: ProjectMetadata[] | undefined;
     try {
       refreshed = (await projects.refetch())?.data;
@@ -116,20 +138,35 @@ export function useNewProjectModalState(isOpen: boolean, onClose: () => void) {
       refreshed.map((project) => project.slug),
     );
     return conflict
-      ? describeProjectSlugConflict(candidate.name, conflict)
+      ? { suggestedName: suggestedProjectName(candidate.name, conflict) }
       : null;
   }
 
   const submission = useNewProjectSubmit({
     apiBase,
     isOpen,
+    continuationId: draft.continuationId,
     derivedSlug: draft.derivedSlug,
     normalizedDirectory: draft.normalizedDirectory,
-    starterLayoutId: starter.selectedLayoutId,
     startIntent: draft.startIntent,
     verifySlugAvailability,
-    onComplete: (slug, layoutSlug, intent) => {
-      if (intent === 'knowledge' || intent === 'connections') {
+    onComplete: async (slug, layoutSlug, intent) => {
+      if (onCreated) {
+        const result = await projects.refetch();
+        if (!completionActive.current) return;
+        if (authority && !authority.isCurrent())
+          throw new Error(
+            'Station access changed. Return to the account that created this Project.',
+          );
+        if (
+          result?.isError ||
+          !result?.data?.some((project) => project.slug === slug)
+        )
+          throw new Error(
+            'Project created. Try again to select it in the draft.',
+          );
+        onCreated(slug);
+      } else if (intent === 'knowledge' || intent === 'connections') {
         setProject(slug);
         navigate(`/projects/${slug}/edit`, {
           section: intent === 'knowledge' ? 'resources' : 'tools',
@@ -152,16 +189,17 @@ export function useNewProjectModalState(isOpen: boolean, onClose: () => void) {
     restoredRequest.current = marker;
     draft.setName(pending.draft.name);
     draft.setStartIntent(pending.startIntent ?? 'workspace');
+    draft.setSource(pending.draft.workingDirectory ? 'folder' : 'empty');
     draft.setNameTouched(true);
     draft.setIcon(pending.draft.icon ?? '');
     draft.setIconDisabled(pending.draft.iconDisabled ?? false);
     draft.setDescription(pending.draft.description ?? '');
     draft.setDirectory(pending.draft.workingDirectory ?? '');
+    draft.setFolderPath(pending.draft.workingDirectory ?? '');
     draft.setDefaultEnvironment(
       pending.draft.defaultEnvironment ?? { kind: 'current' },
     );
-    starter.selectLayout(pending.starterLayoutId);
-  }, [isOpen, pending, partition, draft, starter]);
+  }, [isOpen, pending, partition, draft]);
 
-  return { apiBase, draft, iconCandidates, nameAdvisory, starter, submission };
+  return { apiBase, draft, iconCandidates, nameAdvisory, submission };
 }

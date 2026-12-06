@@ -19,7 +19,7 @@
   padding-block: var(--k-space-5);
   text-align: center;
 }
-.start-composer__destination h2 {
+.start-composer__destination :is(h1, h2) {
   flex-basis: 100%;
   margin: 0;
   color: var(--k-text);
@@ -134,15 +134,6 @@
   /* Match the global focus rule's priority; the box draws the ring. */
   outline: none !important;
 }
-.start-composer--compact .start-composer__destination {
-  justify-content: flex-start;
-  padding-block: 0;
-  text-align: left;
-}
-.start-composer--compact .start-composer__destination h2 {
-  flex-basis: auto;
-  font-size: var(--k-text-md);
-}
 .start-composer__input {
   width: 100%;
   box-sizing: border-box;
@@ -151,6 +142,13 @@
 }
 .start-composer--compact .start-composer__input {
   min-height: 44px;
+}
+@supports (field-sizing: content) {
+  .start-composer--compact .start-composer__input {
+    field-sizing: content;
+    max-height: calc(5lh + 2 * var(--k-space-2));
+    overflow-y: auto;
+  }
 }
 /* Touch: the resize grip is too small to drag with a finger; a long draft
    scrolls inside the field instead. */
@@ -178,6 +176,7 @@
 .start-composer__actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--k-space-2);
   flex: 0 0 auto;
 }
@@ -233,6 +232,17 @@
 }
 .start-composer__start {
   min-height: 44px;
+  /* "Sign in and start" carries a lock before its words. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-2);
+}
+/* Why Start is not pressable yet, beside Start itself (nothing installed). */
+.start-composer__start-reason {
+  align-self: center;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 /* A failed read or start under the composer: the warning tone, with its
    retry on the same line when one fits. The attribute outranks the start
@@ -614,4 +624,17 @@
 .start-menu__list .start-menu__station--unavailable:disabled {
   background: transparent;
   cursor: not-allowed;
+}
+
+/* First-run Home: the lede sits right under the heading, centred and muted. */
+.start-composer__destination .start-composer__lede {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--k-text-muted);
+}
+/* First-run Home: the project chip sits in the bar beside attach and voice. */
+.start-composer--first-run .start-composer__tools > .start-composer__project {
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
 }

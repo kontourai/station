@@ -18,9 +18,12 @@ import type { useToast } from '../../contexts/ToastContext';
 import type { useChatInput } from '../../hooks/useChatInput';
 import type { ChatSession } from '../../types';
 import { ConversationContextResetDialog } from './ConversationContextResetDialog';
+import {
+  ConversationForkDialog,
+  type ForkTargetChoice,
+} from './ConversationForkDialog';
 import { ConversationHandoffDialog } from './ConversationHandoffDialog';
 import type { ContinuedOnStation } from './ConversationStationHandoff';
-import { writeConversationContextBoundaryUiState } from './conversationContextBoundaryUiState';
 import {
   acceptConversationHandoffUiState,
   beginConversationHandoffUiState,
@@ -29,9 +32,9 @@ import {
 import type { ConversationBoundaryDialogsState } from './useConversationBoundaryDialogs';
 
 /**
- * The dock's Agent-handoff and context-reset overlays.
+ * The dock's Agent-handoff, fork and context-reset overlays.
  *
- * Both are driven entirely by `useConversationBoundaryDialogs`; everything
+ * All are driven entirely by `useConversationBoundaryDialogs`; everything
  * else this takes is the ambient dock context the two dialogs report back
  * into (the composer's draft, the active-chat store, the query cache and the
  * toast surface). Splitting them out of `ChatWorkspacePane` keeps that
@@ -59,6 +62,9 @@ export function ConversationBoundaryDialogs({
   showToast,
   refetchOrchestrationSessions,
   continueOnStation,
+  onFork,
+  onStageAgentChange,
+  handoffAvailable = true,
 }: {
   dialogs: ConversationBoundaryDialogsState;
   apiBase: string;
@@ -84,6 +90,12 @@ export function ConversationBoundaryDialogs({
   refetchOrchestrationSessions: ReturnType<
     typeof useOrchestrationSessionsQuery
   >['refetch'];
+  handoffAvailable?: boolean;
+  onStageAgentChange?: React.ComponentProps<
+    typeof ConversationHandoffDialog
+  >['onStage'];
+  /** Forks the held fork source to the chosen Agent (the dock's `runFork`). */
+  onFork: (agent: AgentData, choice: ForkTargetChoice) => void;
   /** Opens the paired Station's new chat and sends its first turn there. */
   continueOnStation?: (
     result: ContinuedOnStation,
@@ -99,10 +111,18 @@ export function ConversationBoundaryDialogs({
     contextResetSource,
     setContextResetSource,
     contextBoundarySessionId,
-    setContextBoundaryStored,
+    contextBoundaryAuthority,
     hasLocalDeferredMessages,
+    forkSource,
+    forkOperation,
+    cancelFork,
   } = dialogs;
   const handoffIsActive = handoffSession?.id === activeSession?.id;
+  const handoffDraft =
+    handoffIsActive &&
+    handoffReturnFocusRef.current instanceof HTMLTextAreaElement
+      ? handoffReturnFocusRef.current
+      : undefined;
   // The client turn this chat is busy with (the handoff's own dispatch marks
   // it `handoff:<key>`), read live from the chat store.
   const handoffBusyTurnId = useActiveChatSelector(
@@ -111,7 +131,32 @@ export function ConversationBoundaryDialogs({
   );
   return (
     <>
-      {handoffSource && handoffSession?.conversationId && (
+      {forkSource && (!forkSource.quiet || forkOperation.error) && (
+        <ConversationForkDialog
+          // A new dialog per fork source: no choice crosses turns.
+          key={`${forkSource.id}\0${forkSource.turnId}`}
+          title={
+            forkSource.followUp?.mode === 'regenerate'
+              ? 'Regenerate'
+              : forkSource.followUp
+                ? 'Edit and resend'
+                : 'Fork from here'
+          }
+          sourceAgentId={forkSource.agentSlug}
+          sourceModel={forkSource.model}
+          projectSlug={forkSource.projectSlug}
+          agents={agents}
+          projects={projects}
+          pending={forkOperation.pending}
+          error={forkOperation.error}
+          onFork={onFork}
+          onClose={() => {
+            cancelFork();
+            requestAnimationFrame(() => chatInput.textareaRef.current?.focus());
+          }}
+        />
+      )}
+      {handoffAvailable && handoffSource && handoffSession?.conversationId && (
         <ConversationHandoffDialog
           // A new dialog per open: request state never crosses chats.
           key={`${handoffSource.id}\0${handoffSource.nonce}`}
@@ -119,6 +164,7 @@ export function ConversationBoundaryDialogs({
           conversationId={handoffSession.conversationId}
           sessionId={handoffSession.id}
           currentAgentId={handoffSession.agentSlug}
+          onStage={handoffIsActive ? onStageAgentChange : undefined}
           executionPreset={handoffSource.executionPreset}
           prepareDraft={
             handoffIsActive ? chatInput.prepareOutgoingText : undefined
@@ -157,8 +203,13 @@ export function ConversationBoundaryDialogs({
               refuseConversationHandoffUiState(state, clientTurnId),
             );
           }}
+          returnFocusTarget={handoffDraft}
           onClose={() => {
             setHandoffSource(null);
+            if (handoffDraft) {
+              handoffDraft.focus({ preventScroll: true });
+              return;
+            }
             // The engine picker has no trigger to return to: the composer.
             requestAnimationFrame(() => {
               // The trigger can be gone (Run setup closed on a phone, or the
@@ -245,6 +296,12 @@ export function ConversationBoundaryDialogs({
       {contextResetSource &&
         activeSession?.conversationId === contextResetSource.id && (
           <ConversationContextResetDialog
+            key={JSON.stringify([
+              contextBoundaryAuthority?.namespace,
+              activeSession.conversationId,
+              contextBoundarySessionId,
+            ])}
+            authority={contextBoundaryAuthority}
             apiBase={apiBase}
             conversationId={activeSession.conversationId}
             sessionId={contextBoundarySessionId ?? activeSession.id}
@@ -268,13 +325,7 @@ export function ConversationBoundaryDialogs({
                 composerMenuTriggerRef.current?.focus(),
               );
             }}
-            onReserved={(boundary, idempotencyKey) => {
-              setContextBoundaryStored(
-                writeConversationContextBoundaryUiState(
-                  idempotencyKey,
-                  boundary,
-                ),
-              );
+            onReserved={(boundary) => {
               invalidate(orchestrationQueries.sessions().queryKey);
               if (boundary.status === 'reserved')
                 showToast('Agent context reset is ready', 'success');

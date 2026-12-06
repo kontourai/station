@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createEngineOAuthProxyRoutes } from '../../../routes/mcp/engine-oauth-proxy-route.js';
 import {
   ACP_ENGINE_DURABILITY,
@@ -129,7 +130,7 @@ import {
   tenantExecutionContextOutcomes,
   turnProvenanceProjections,
 } from '../../../telemetry/metrics.js';
-import { execGitSync } from '../../../utils/git-exec.js';
+import { execGit, execGitSync } from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
 import { LOG_BINDING_KEYS } from '../../../utils/logger-correlation.js';
 import { AgentPolicyService } from '../../agents/agent-policy-service.js';
@@ -836,6 +837,7 @@ describe('OrchestrationService', () => {
   let workflowSidecarService: WorkflowSidecarService;
   let configuredProjects: Array<{
     slug: string;
+    defaultWorkspaceIsolation?: 'shared' | 'worktree';
     workingDirectory?: string;
     id?: string;
   }>;
@@ -2535,6 +2537,87 @@ describe('OrchestrationService', () => {
     ).toEqual({ kind: 'available', active: false });
   });
 
+  // #5739: the attention list reads every Session's Flow binding on each
+  // poll. The binding is one event, so the read must neither replay the
+  // Session nor build its summary, and must still refuse an unreadable one.
+  test('reads a Flow run binding without replaying or summarising the Session', async () => {
+    const threadId = 'flow-binding-read-5739';
+    await service.dispatch({
+      type: 'startSession',
+      input: { threadId, provider: 'claude' },
+    });
+    // The first event carrying `metadata.userId` names the owner.
+    eventStore.appendEvent({
+      eventId: 'evt-5739-configured',
+      provider: 'claude',
+      threadId,
+      sessionId: threadId,
+      method: 'session.configured',
+      metadata: { userId: 'owner-user' },
+      createdAt: new Date().toISOString(),
+    } as never);
+    const owner = sessionReadAuthorityFromRequest(
+      'owner-user',
+      undefined,
+      undefined,
+    );
+    const other = sessionReadAuthorityFromRequest(
+      'other-user',
+      undefined,
+      undefined,
+    );
+    for (const [index, runId] of ['run-old', 'run-current'].entries()) {
+      eventStore.appendEvent({
+        eventId: `evt-5739-flow-${index}`,
+        provider: 'claude',
+        threadId,
+        createdAt: new Date().toISOString(),
+        method: 'flow.run-attached',
+        runId,
+        definitionId: 'test-flow',
+        cwd: '/workspace/flow',
+        resumed: index > 0,
+      } as never);
+    }
+    for (let index = 0; index < 50; index += 1)
+      eventStore.appendEvent({
+        eventId: `evt-5739-noise-${index}`,
+        provider: 'claude',
+        threadId,
+        createdAt: new Date().toISOString(),
+        method: 'content.delta',
+        itemId: `item-${index}`,
+        delta: 'x',
+      } as never);
+    const getRun = vi.spyOn(flowRunService, 'getRun').mockResolvedValue({
+      state: { status: 'active' },
+      openGates: [],
+      manifest: { evidence: [] },
+    } as never);
+    const listEvents = vi.spyOn(eventStore, 'listEvents');
+    const ownedWork = vi.spyOn(eventStore, 'ownedSessionActivities');
+
+    await expect(
+      service.readSessionFlowRun(threadId, owner),
+    ).resolves.toMatchObject({
+      runId: 'run-current',
+      definitionId: 'test-flow',
+      cwd: '/workspace/flow',
+    });
+    expect(getRun).toHaveBeenCalledWith('/workspace/flow', 'run-current');
+    expect(listEvents).not.toHaveBeenCalledWith(threadId);
+    expect(ownedWork).not.toHaveBeenCalled();
+
+    // Same readability rule as the full read: a reader the Session refuses
+    // learns nothing, and no Flow run is opened for it.
+    getRun.mockClear();
+    await expect(service.readSession(threadId, other)).resolves.toBeNull();
+    await expect(
+      service.readSessionFlowRun(threadId, other),
+    ).resolves.toBeNull();
+    expect(getRun).not.toHaveBeenCalled();
+  });
+
   /**
    * archive#4237: Station OBSERVES a connected runtime's tool calls, it does
    * not dispatch them. What it spools must therefore carry no exit code and no
@@ -3451,9 +3534,15 @@ describe('OrchestrationService', () => {
         stationDelegationProvenance: 'caller-derived',
         delegation: { parentSessionId: threadId },
       });
+      const childStart = eventStore
+        .sessionTurnBoundaryAuthority()
+        .claimSessionStart('held-finish-owned-child', new Date().toISOString());
+      if (childStart.kind !== 'owner') throw new Error('Expected start owner');
       expect(holdService.readFinishedAlertHold(threadId)).toEqual([
         'owned-session',
       ]);
+
+      expect(childStart.claim.notInvoked()).toEqual({ kind: 'applied' });
 
       expect(holdService.isDelegatedChildSession(threadId)).toBe(false);
       eventStore.delegationResultStore().arm({
@@ -4516,7 +4605,10 @@ describe('OrchestrationService', () => {
   // presents the cursor deterministically dies with the CLI's
   // "No conversation found with session ID: <uuid>". The continuation must
   // take the transcript-seed fresh child instead.
-  test('#765 A1: a predecessor without engine persistence continues by transcript seed, never its cursor', async () => {
+  test.each([
+    ['a predecessor without engine persistence', false],
+    ['a deliberate Continue from history after a failed native reopen', true],
+  ] as const)('%s uses a fresh Session and transcript seed', async (_label, continueFromHistory) => {
     claude.startSession.mockImplementationOnce(async (input) => {
       const session: ProviderSession = {
         provider: 'claude' as const,
@@ -4526,7 +4618,7 @@ describe('OrchestrationService', () => {
         // The live adapter records the start posture on its ProviderSession
         // (claude-adapter.ts `startTrackedSession`); this is that exact
         // shape for a chat started before #765 forced persistence on.
-        persistSession: false,
+        persistSession: continueFromHistory,
         createdAt: '2026-08-29T00:00:00.000Z',
         updatedAt: '2026-08-29T00:00:00.000Z',
       };
@@ -4578,6 +4670,34 @@ describe('OrchestrationService', () => {
       createdAt: '2026-08-29T00:00:01.000Z',
     });
 
+    if (continueFromHistory) {
+      eventStore.appendEvent({
+        eventId: 'conversation-unpersisted-turn-completed',
+        provider: 'claude',
+        threadId: 'conversation-unpersisted',
+        turnId: 'unpersisted-turn',
+        method: 'turn.completed',
+        finishReason: 'stop',
+        sessionState: 'idle',
+        previousState: 'running',
+        transitionReason: 'turn_completed',
+        transitionSource: 'runtime',
+        createdAt: '2026-08-29T00:00:01.100Z',
+      });
+    }
+
+    const boundary = continueFromHistory
+      ? await service.reserveConversationContextBoundary(
+          'conversation-unpersisted',
+          INTERNAL_SESSION_READ_SCOPE,
+          {
+            policy: 'continue-from-history',
+            idempotencyKey: 'resume-by-transcript',
+            expectedCurrentSessionId: 'conversation-unpersisted',
+            actorId: 'owner-user',
+          },
+        )
+      : undefined;
     const next = await service.resolveConversationContinuation(
       'conversation-unpersisted',
       INTERNAL_SESSION_READ_SCOPE,
@@ -4588,6 +4708,7 @@ describe('OrchestrationService', () => {
       transcriptSeed: expect.stringContaining('first-turn-token coral-7'),
     });
     expect(next).not.toHaveProperty('resumeCursor');
+    if (boundary) expect(next.sessionId).toBe(boundary.successorSessionId);
   });
 
   // #765 A1: `dead` is the engine's own structured verdict that this binding
@@ -10766,6 +10887,42 @@ describe('OrchestrationService', () => {
     }
   });
 
+  test('a guarded exact stop refuses deferred delivery when its provider Session is unavailable', async () => {
+    vi.useFakeTimers();
+    try {
+      const threadId = 'guarded-stop-before-session';
+      const turnId = 'reserved-initial-turn';
+      await expect(
+        service.dispatchWithReceipt(
+          { type: 'interruptTurn', threadId, turnId },
+          undefined,
+          { beforeProviderInterrupt: vi.fn() },
+        ),
+      ).rejects.toThrow(
+        'Exact delegated turn cancellation requires a current provider Session.',
+      );
+
+      await service.dispatch({
+        type: 'startSession',
+        input: { threadId, provider: 'claude' },
+      });
+      claude.events.push({
+        eventId: 'guarded-stop-before-session-started',
+        provider: 'claude',
+        threadId,
+        turnId,
+        createdAt: new Date().toISOString(),
+        method: 'turn.started',
+        prompt: 'Accepted initial turn',
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(claude.interruptTurn).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // UX audit T1 review (MEDIUM): keyed on the thread alone, a cancel whose
   // intended turn never started stayed armed for the whole TTL and would
   // interrupt whatever turn started next. Correlated by the dispatch key, it
@@ -13268,7 +13425,7 @@ describe('OrchestrationService', () => {
         input: 'Be terse.\nHello',
         // Transcript-facing text stays the typed text alone.
         displayInput: 'Hello',
-        // Relay-only passthrough is preserved for the station-agent relay.
+        // Raw ambient context accompanies the composed text.
         ambientContext: 'Be terse.',
       }),
     );
@@ -17362,7 +17519,7 @@ describe('OrchestrationService', () => {
     });
 
     // The adapter receives the composed model input, typed display text,
-    // relay-only ambient context, and the server-owned launch plan.
+    // raw ambient context, and the server-owned launch plan.
     expect(claude.sendTurn).toHaveBeenCalledWith(
       expect.objectContaining({
         threadId: 'thread-ambient',
@@ -18701,16 +18858,26 @@ describe('OrchestrationService', () => {
       const reached = new Promise<void>((resolve) => {
         entered = resolve;
       });
-      const read = service.readSession.bind(service);
+      const listSessions = claude.listSessions.bind(claude);
       const spy = vi
-        .spyOn(service, 'readSession')
-        .mockImplementationOnce(async (...args) => {
+        .spyOn(claude, 'listSessions')
+        .mockImplementationOnce(async () => {
+          const sessions = await listSessions();
+          expect(sessions.some((session) => session.threadId === threadId)).toBe(
+            true,
+          );
           entered();
           await held;
-          return read(...args);
+          return sessions;
         });
       const pending = service.dispatch({ type: 'sendTurn', input: original });
-      await reached;
+      await Promise.race([
+        reached,
+        pending.then(() => {
+          throw new Error('Send settled before adapter discovery');
+        }),
+      ]);
+      expect(claude.sendTurn).not.toHaveBeenCalled();
       original.modelOptions!.effort = 'high';
       original.input = 'B';
       original.ambientContext = 'context B';
@@ -20291,6 +20458,132 @@ describe('OrchestrationService', () => {
     expect(claude.startSession).not.toHaveBeenCalled();
   });
 
+  test.each([
+    'missing cwd',
+    'primary cwd',
+    'omitted isolation',
+    'Station default',
+  ] as const)(
+    'refuses a worktree start with %s and preserves the base checkout',
+    async (variant) => {
+      const projectDir = join(tmp, 'worktree-required');
+      mkdirSync(projectDir);
+      const git = async (...args: string[]) =>
+        (await execGit(args, { cwd: projectDir })).stdout;
+      await git('init', '--quiet');
+      await git(
+        '-c',
+        'user.name=Station Test',
+        '-c',
+        'user.email=test@example.com',
+        'commit',
+        '--allow-empty',
+        '-m',
+        'base',
+      );
+      const head = await git('rev-parse', 'HEAD');
+      const status = await git('status', '--porcelain');
+      configuredProjects.push({
+        slug: 'worktree-required',
+        workingDirectory: projectDir,
+        ...(variant === 'omitted isolation'
+          ? { defaultWorkspaceIsolation: 'worktree' }
+          : {}),
+      });
+
+      const runtime =
+        variant === 'Station default'
+          ? new OrchestrationService({
+              adapterRegistry: createRegistry([claude]),
+              eventBus,
+              eventStore,
+              listProjects: () => configuredProjects,
+              resolveStationDefaultWorkspaceIsolation: async () => 'worktree',
+              logger: { debug: vi.fn(), warn: vi.fn() },
+            })
+          : service;
+      const outcome = await runtime.sessionCommands.execute(
+        {
+          type: 'start-session',
+          input: {
+            threadId: 'worktree-required-thread',
+            provider: 'claude',
+            ...(variant === 'missing cwd' || variant === 'primary cwd'
+              ? { workspaceIsolation: { mode: 'worktree' } }
+              : {}),
+            ...(variant !== 'missing cwd' ? { cwd: projectDir } : {}),
+            metadata: { projectSlug: 'worktree-required' },
+          },
+        },
+        {},
+      );
+
+      expect(claude.startSession).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({
+        status: 'rejected',
+        code: 'worktree_unavailable',
+      });
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    },
+  );
+
+  test('legacy worktree records keep their workspace readable but cannot admit a turn', async () => {
+    const projectDir = realpathSync.native(tmp);
+    const threadId = 'legacy-worktree-record';
+    const at = new Date().toISOString();
+    eventStore.upsertSession({
+      provider: 'claude',
+      threadId,
+      cwd: projectDir,
+      status: 'ready',
+      createdAt: at,
+      updatedAt: at,
+    });
+    eventStore.appendEvent({
+      eventId: randomUUID(),
+      method: 'session.started',
+      provider: 'claude',
+      threadId,
+      sessionId: threadId,
+      createdAt: at,
+      metadata: {
+        projectSlug: 'legacy',
+        localProjectId: 'legacy-id',
+        workspaceIsolation: { mode: 'worktree' },
+        userId: 'owner',
+      },
+    });
+    const runtime = new RawOrchestrationService({
+      adapterRegistry: createRegistry([claude]),
+      eventBus,
+      eventStore,
+      resolveProjectSessionDirectory: async () => projectDir,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    try {
+      await expect(
+        runtime.authorizedConversationWorkspace(threadId),
+      ).resolves.toEqual({ projectSlug: 'legacy', cwd: projectDir });
+      await expect(
+        runtime.readSession(threadId, INTERNAL_SESSION_READ_SCOPE),
+      ).resolves.toMatchObject({ session: { cwd: projectDir } });
+      await expect(
+        runtime.dispatch(
+          { type: 'sendTurn', input: { threadId, input: 'Keep working' } },
+          { userId: 'owner' },
+        ),
+      ).rejects.toMatchObject({
+        code: 'continuation_workspace_corrupt_worktree_binding',
+        message: expect.stringContaining('Start a fresh Session'),
+      });
+      expect(claude.startSession).not.toHaveBeenCalled();
+      expect(claude.sendTurn).not.toHaveBeenCalled();
+    } finally {
+      await runtime.shutdown();
+    }
+  });
+
   test('startSession keeps an explicit cwd inside the bound project (#686)', async () => {
     const projectDir = join(tmp, 'project-explicit');
     const worktreeDir = join(projectDir, 'nested-worktree');
@@ -20890,6 +21183,40 @@ describe('OrchestrationService', () => {
     await service.dispatch({ type: 'startSession', input: forged });
     expect(claude.startSession).toHaveBeenLastCalledWith(
       expect.not.objectContaining({ reviewIsolation: expect.anything() }),
+    );
+  });
+
+  test('the credential a first send was shown reaches the adapter only from the server’s own composition', async () => {
+    const expectedCredential = { profileRef: null, namespace: 'a'.repeat(32) };
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId: 'expect-thread', provider: 'claude' },
+      },
+      undefined,
+      { expectedCredential },
+    );
+    expect(claude.startSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedCredential }),
+    );
+
+    // A command body that names one is removed, with or without the server's.
+    const forged = {
+      threadId: 'forged-expect-thread',
+      provider: 'claude' as const,
+      expectedCredential,
+    };
+    await service.dispatch({ type: 'startSession', input: forged });
+    expect(claude.startSession).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ expectedCredential: expect.anything() }),
+    );
+    await service.dispatch(
+      { type: 'startSession', input: { ...forged, threadId: 'forged-two' } },
+      undefined,
+      { expectedCredential: { profileRef: 'work' } },
+    );
+    expect(claude.startSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedCredential: { profileRef: 'work' } }),
     );
   });
 
@@ -22923,7 +23250,7 @@ describe('OrchestrationService', () => {
 
     const first = service.dispatch(command);
     await vi.waitFor(() => expect(claude.startSession).toHaveBeenCalledOnce());
-    await expect(service.dispatch(command)).rejects.toThrow('already starting');
+    await expect(service.dispatch(command)).rejects.toThrow('The session is still starting.');
 
     const now = new Date().toISOString();
     pending.resolve({
@@ -23487,6 +23814,35 @@ describe('OrchestrationService', () => {
     await guardedService.shutdown();
   });
 
+  async function runScriptedSmoke(
+    input: Parameters<OrchestrationService['runConnectionSmoke']>[0],
+    advanceAfter: 'turn.completed' | 'turn.started' = 'turn.completed',
+  ) {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const published = deferred<void>();
+    const unsubscribe = eventBus.subscribe((frame) => {
+      if (frame.event !== 'orchestration:event') return;
+      const event = frame.data?.event as CanonicalRuntimeEvent | undefined;
+      if (
+        event?.method === advanceAfter &&
+        event.threadId.startsWith(`station-smoke-${input.provider}-`)
+      ) {
+        published.resolve();
+      }
+    });
+    try {
+      const result = service.runConnectionSmoke(input);
+      await Promise.race([published.promise, result]);
+      await vi.advanceTimersByTimeAsync(
+        advanceAfter === 'turn.started' ? input.timeoutMs : 100,
+      );
+      return await result;
+    } finally {
+      unsubscribe();
+      vi.useRealTimers();
+    }
+  }
+
   test('completes one smoke turn and deletes its ephemeral session artifacts', async () => {
     claude.sendTurn.mockImplementationOnce(async (input) => {
       const turnId = 'claude-smoke-turn';
@@ -23505,7 +23861,7 @@ describe('OrchestrationService', () => {
       return { threadId: input.threadId, turnId };
     });
 
-    const result = await service.runConnectionSmoke({
+    const result = await runScriptedSmoke({
       connectionId: 'claude',
       provider: 'claude',
       modelId: 'claude-sonnet',
@@ -23562,7 +23918,7 @@ describe('OrchestrationService', () => {
       return { threadId: input.threadId, turnId };
     });
 
-    const result = await service.runConnectionSmoke({
+    const result = await runScriptedSmoke({
       connectionId: 'claude',
       provider: 'claude',
       modelId: 'claude-sonnet',
@@ -23614,14 +23970,10 @@ describe('OrchestrationService', () => {
     });
 
     await expect(
-      service.runConnectionSmoke({
+      runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
-        // The assertion is about reasoning-only content classification, not a
-        // one-second latency SLA. The complete related corpus can delay this
-        // synthetic event loop on a two-core runner, so retain a bounded but
-        // non-racy operation window.
         timeoutMs: 5_000,
       }),
     ).resolves.toMatchObject({ ok: true });
@@ -23646,7 +23998,7 @@ describe('OrchestrationService', () => {
     });
 
     await expect(
-      service.runConnectionSmoke({
+      runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
@@ -23833,7 +24185,7 @@ describe('OrchestrationService', () => {
         return { threadId: input.threadId, turnId };
       });
 
-      const result = await service.runConnectionSmoke({
+      const result = await runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
@@ -23882,7 +24234,7 @@ describe('OrchestrationService', () => {
     });
 
     await expect(
-      service.runConnectionSmoke({
+      runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
@@ -23920,7 +24272,7 @@ describe('OrchestrationService', () => {
     });
 
     await expect(
-      service.runConnectionSmoke({
+      runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
@@ -23961,7 +24313,7 @@ describe('OrchestrationService', () => {
     });
 
     await expect(
-      service.runConnectionSmoke({
+      runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
@@ -23998,7 +24350,7 @@ describe('OrchestrationService', () => {
     });
 
     await expect(
-      service.runConnectionSmoke({
+      runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
@@ -24045,7 +24397,7 @@ describe('OrchestrationService', () => {
     });
 
     await expect(
-      service.runConnectionSmoke({
+      runScriptedSmoke({
         connectionId: 'claude',
         provider: 'claude',
         cwd: tmp,
@@ -24069,13 +24421,16 @@ describe('OrchestrationService', () => {
       });
       return { threadId: input.threadId, turnId: 'silent-smoke-turn' };
     });
-    const result = await service.runConnectionSmoke({
-      connectionId: 'claude',
-      provider: 'claude',
-      modelId: 'claude-sonnet',
-      cwd: tmp,
-      timeoutMs: 20,
-    });
+    const result = await runScriptedSmoke(
+      {
+        connectionId: 'claude',
+        provider: 'claude',
+        modelId: 'claude-sonnet',
+        cwd: tmp,
+        timeoutMs: 20,
+      },
+      'turn.started',
+    );
 
     expect(result).toMatchObject({ ok: false, reasonCode: 'timeout' });
     expect(claude.sessions.size).toBe(0);
@@ -29397,6 +29752,8 @@ describe('OrchestrationService', () => {
     > = {
       'session.started': 'non-fold',
       'session.configured': 'non-fold',
+      'session.approval-reviewer-observed': 'non-fold',
+      'session.engine-mode-observed': 'non-fold',
       'session.state-changed': 'non-fold',
       'session.stop-settled': 'non-fold',
       'session.cancellation-requested': 'non-fold',
@@ -32029,6 +32386,7 @@ describe('OrchestrationService', () => {
     function createPolicyWorkspace(): string {
       const cwd = mkdtempSync(join(tmpdir(), 'orchestration-policy-'));
       policyWorkspaces.push(cwd);
+      execFileSync('git', ['init', '--quiet'], { cwd, windowsHide: true });
       mkdirSync(join(cwd, '.flow-agents'), { recursive: true });
       return cwd;
     }
@@ -32369,6 +32727,7 @@ describe('OrchestrationService', () => {
     function createTaskWorkspace(): string {
       const cwd = mkdtempSync(join(tmpdir(), 'orchestration-task-'));
       taskWorkspaces.push(cwd);
+      execFileSync('git', ['init', '--quiet'], { cwd, windowsHide: true });
       return cwd;
     }
 
@@ -32450,6 +32809,33 @@ describe('OrchestrationService', () => {
           resumed: false,
         }),
       ]);
+    });
+
+    // #5739: the workflow binding is one event; reading it must not replay
+    // the Session (the attention list reads it for every listed Session).
+    test('reads the workflow binding without replaying the whole Session', async () => {
+      const cwd = createTaskWorkspace();
+      await service.dispatch({
+        type: 'startSession',
+        input: {
+          threadId: 'task-binding-read',
+          provider: 'claude',
+          modelId: 'claude-sonnet',
+          cwd,
+          metadata: { taskSlug: 'demo-task' },
+        },
+      });
+      const listEvents = vi.spyOn(eventStore, 'listEvents');
+
+      await expect(
+        service.readSessionWorkflowState('task-binding-read'),
+      ).resolves.toMatchObject({
+        taskSlug: 'demo-task',
+        cwd,
+        ownership: 'station-owned',
+        state: { task_slug: 'demo-task' },
+      });
+      expect(listEvents).not.toHaveBeenCalledWith('task-binding-read');
     });
 
     test('no taskSlug: zero workflow events, no sidecar created', async () => {

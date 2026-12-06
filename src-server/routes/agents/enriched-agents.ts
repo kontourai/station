@@ -28,6 +28,10 @@ import {
   unsupportedAgentProfileCapabilities,
 } from '../../services/agents/agent-profile-capabilities.js';
 import type { AgentMetadata } from '../../services/agents/agent-service.js';
+import { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execution-target-resolver.js';
+
+export { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execution-target-resolver.js';
+
 import { sessionAgentStartUnavailableReason } from '../../services/orchestration/session-agent-resolution.js';
 import type { Logger } from '../../utils/logger.js';
 import { sleep } from '../../utils/sleep.js';
@@ -67,6 +71,7 @@ export interface RuntimeConnectionSummary {
 export interface EngineConnectionIdentity {
   id: EngineConnectionId;
   engineId: EngineId;
+  icon?: string;
   /** The connection's type as the inspector projects it (`'acp'` or the engine id). */
   type: string;
 }
@@ -263,7 +268,7 @@ function unprovenEngineRefusal(connection: RuntimeConnectionSummary): string {
     : 'No live engine observation is available.';
   const action =
     connection.type === 'acp'
-      ? `Reconnect the engine from its setup page in Station's Connections (or run: station acp connections reconnect ${connection.id}), then retry.`
+      ? `Reconnect the engine from its page in Station's Customize → Engines (or run: station acp connections reconnect ${connection.id}), then retry.`
       : 'Run the connection\u2019s explicit smoke, then retry.';
   return `${engine} has not yet proved it can complete a chat turn. ${observed} ${action}`;
 }
@@ -389,8 +394,6 @@ export function externalEngineUnavailable(
  */
 const CATALOG_READ_ATTEMPTS = 3;
 const CATALOG_RETRY_DELAY_MS = 150;
-export const CATALOG_REFRESHING_REASON =
-  'Agent catalog is refreshing after a configuration change; retrying automatically.';
 
 /**
  * The catalog's two READ dependencies, bound to the service that owns the
@@ -494,6 +497,12 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       guardrails: spec.guardrails,
       maxSteps: spec.maxSteps,
       icon: spec.icon,
+      ...((engineDefault ||
+        (agentConnectionId &&
+          spec.provenance?.engineId === agentConnectionId)) &&
+      identity?.icon
+        ? { engineIcon: identity.icon }
+        : {}),
       commands: spec.commands,
       toolsConfig: spec.tools,
       execution: spec.execution,

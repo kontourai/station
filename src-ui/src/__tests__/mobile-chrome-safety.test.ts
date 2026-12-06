@@ -91,85 +91,16 @@ describe('shell chrome shares one mobile breakpoint', () => {
   });
 });
 
-describe('the toolbar replacement carries the inset the toolbar owned', () => {
+describe('the persistent toolbar owns the top safe area above a maximized dock', () => {
   const css = read('index.css');
-
-  it('still hides the app toolbar in full-screen mobile dock', () => {
-    // The premise of the assertion below. If this stops being true, the
-    // requirement changes rather than disappears.
-    expect(css).toMatch(
+  it('reserves the measured toolbar height and never adds the safe inset twice', () => {
+    const [maximized] = ruleBodies(css, '.app__main > .chat-dock.is-maximized');
+    expect(maximized).toMatch(/top:\s*calc\([^;]*--app-toolbar-total-height/);
+    expect(css).not.toMatch(
       /\.app__main--mobile-dock-fullscreen\s*>\s*\.app-toolbar\s*\{[^}]*display:\s*none/,
     );
-  });
-
-  it('counts the top safe area once for the full-screen mobile dock', () => {
-    // The toolbar is the only element that carries padding-top: var(--safe-top).
-    // Hiding it must not put the eyebrow and title under the status bar on
-    // edge-to-edge Android (archive#2287) — and it must not count the inset
-    // twice either. The dock itself starts below the inset (its `top` adds
-    // `--app-toolbar-total-height`, reduced to `--safe-top` in this mode), so
-    // a header that ALSO pads by it leaves a status-bar-tall empty band. The
-    // geometry is proven by the browser journey in
-    // tests/mobile-chat-composer.spec.ts; this pins the two declarations it
-    // measures.
-    expect(css).toMatch(
-      /\.app__main--mobile-dock-fullscreen\s*\{[^}]*--app-toolbar-total-height:\s*var\(--safe-top\)/,
-    );
-    const [maximized] = ruleBodies(css, '.app__main > .chat-dock.is-maximized');
-    expect(maximized, 'mobile maximized dock rule not found').toBeDefined();
-    expect(maximized).toMatch(/top:\s*calc\([^;]*--app-toolbar-total-height/);
-
-    const [body] = ruleBodies(css, '.chat-dock__mobile-header');
-    expect(body, '.chat-dock__mobile-header rule not found').toBeDefined();
-    const padding = /(^|[;{\s])padding:\s*([^;]+);/.exec(body)?.[2];
-    expect(padding, 'the header must declare its own padding').toBeDefined();
-    expect(padding).not.toContain('--safe-top');
-    expect(
-      ruleBodies(
-        css,
-        '.app__main--mobile-dock-fullscreen > .chat-dock .chat-dock__mobile-header',
-      ).join(''),
-    ).not.toContain('--safe-top');
-  });
-
-  it('pads a workspace tab strip if fullscreen chrome is ever applied to it', () => {
-    const [body] = ruleBodies(
-      css,
-      '.app__main--mobile-dock-fullscreen .workspace-tabs__header',
-    );
-    expect(body).toMatch(/padding-top:\s*var\(--safe-top\)/);
-  });
-
-  it('pads a PageFrame route header the same way (station#541)', () => {
-    // A framed route (Connections, Settings, ...) publishes its eyebrow/
-    // title through `.page-frame__header`, not `.workspace-tabs__header` —
-    // a different route family, the same missing-inset defect: with the
-    // toolbar hidden nothing else accounts for the status-bar inset before
-    // it. Layered on top of the header's own padding, not a replacement —
-    // `padding-top` alone, so the base horizontal/bottom padding survives.
-    //
-    // Review round 2: this rule now lives IN page-frame.css itself (a
-    // mobile-css-ratchet PRIMITIVE_ALLOWLIST entry — it renders every page
-    // header, so it already owns this header's one mobile treatment),
-    // beside the base padding it layers onto, rather than in index.css.
-    const pageFrameCss = read('components/page-frame/page-frame.css');
-    const bodies = ruleBodies(
-      pageFrameCss,
-      '.app__main--mobile-dock-fullscreen .page-frame__header',
-    );
-    expect(
-      bodies.length,
-      '.page-frame__header fullscreen rule (both breakpoints) not found',
-    ).toBe(2);
-    // The 641-768px rule adds the inset to page-frame.css's 2rem base...
-    expect(bodies[0]).toMatch(
-      /padding-top:\s*calc\(var\(--safe-top\)\s*\+\s*2rem\)/,
-    );
-    // ...and the <=640px rule (declared AFTER it, so the tie between two
-    // identical-specificity selectors resolves by source order) adds it to
-    // page-frame.css's narrower 1.5rem base instead.
-    expect(bodies[1]).toMatch(
-      /padding-top:\s*calc\(var\(--safe-top\)\s*\+\s*1\.5rem\)/,
+    expect(ruleBodies(css, '.chat-dock__mobile-header').join('')).not.toMatch(
+      /padding[^;]*--safe-top/,
     );
   });
 
@@ -197,16 +128,18 @@ describe('the mobile collapsed-dock header height matches the shared header (sta
 });
 
 describe('the toolbar connection chip fits the mobile action cluster', () => {
-  const chatCss = read('components/chat/chat.css');
+  const controlCss = read('components/control-surfaces.css');
 
-  /** The one mobile block in chat.css, by the shell breakpoint. */
+  /** The shared controls' mobile block, by the shell breakpoint. */
   function shellMobileBlock(css: string): string {
     css = css.replace(/\/\*[\s\S]*?\*\//g, '');
     let start = css.indexOf(SHELL_MOBILE_QUERY);
     while (start >= 0) {
       const open = css.indexOf('{', start);
       if (open < 0)
-        throw new Error('shell mobile media opener missing in chat.css');
+        throw new Error(
+          'shell mobile media opener missing in control-surfaces.css',
+        );
       let depth = 1;
       let end = open + 1;
       while (end < css.length && depth) {
@@ -215,13 +148,15 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
         end++;
       }
       if (depth !== 0)
-        throw new Error('unterminated shell mobile block in chat.css');
+        throw new Error(
+          'unterminated shell mobile block in control-surfaces.css',
+        );
       const block = css.slice(open + 1, end - 1);
       if (block.includes('.app-toolbar__action--secondary')) return block;
       start = css.indexOf(SHELL_MOBILE_QUERY, end);
     }
     throw new Error(
-      'shell mobile block containing action--secondary not found in chat.css',
+      'shell mobile block containing action--secondary not found in control-surfaces.css',
     );
   }
 
@@ -239,48 +174,43 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
 
   it('keeps long connection text out of the narrow mobile header', () => {
     // Runtime name and gesture behavior are exercised by HeaderActions and
-    // the narrow gallery; this guards the stylesheet. The full name and the
-    // state text stay hidden; the healthy compact chip keeps a short visible
-    // Station name (a bare dot told a phone user nothing), bounded so it
-    // truncates before the header row would grow.
-    const block = shellMobileBlock(chatCss);
+    // the narrow gallery; this guards the stylesheet. A phone's chip is the
+    // dot and the chevron: neither the Station's name (`-label`) nor the
+    // state word (`-state`) renders in the narrow header, so no Station name
+    // can widen the row. Both stay in the button's accessible name.
+    const block = shellMobileBlock(controlCss);
     for (const part of [
-      '.app-toolbar__conn-name',
+      '.app-toolbar__conn-label',
       '.app-toolbar__conn-state',
     ]) {
       const bodies = blockRulesFor(block, part);
       expect(
         bodies.length,
-        `${part} must keep a mobile rule (the full text stays out of the narrow header)`,
+        `${part} must keep a mobile rule (the name and state text stay out of the narrow header)`,
       ).toBeGreaterThan(0);
       for (const body of bodies) {
         expect(body).toMatch(/display:\s*none/);
       }
     }
-    const label = blockRulesFor(block, '.app-toolbar__conn-label');
+    // The name was a separate span before the chip's redesign; a revived
+    // `-name` element would need its own mobile rule, so none may reappear
+    // unguarded.
     expect(
-      label.length,
-      'the compact label keeps a mobile width bound',
-    ).toBeGreaterThan(0);
-    for (const body of label) {
-      expect(body).not.toMatch(/display:\s*none/);
-      expect(body).toMatch(/max-width:\s*min\(\s*28vw\s*,\s*120px\s*\)/);
-    }
-    // Truncation comes from the label's base rule, outside the mobile block.
-    const base =
-      chatCss.match(/\n\.app-toolbar__conn-label\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(base).toMatch(/text-overflow:\s*ellipsis/);
-    expect(base).toMatch(/white-space:\s*nowrap/);
+      read('components/header/HeaderActions.tsx'),
+      'a new name element in the chip needs a hidden mobile rule above',
+    ).not.toContain('app-toolbar__conn-name');
   });
 
   it('keeps the status-dot control at the 44px touch-target floor', () => {
-    const block = shellMobileBlock(chatCss);
+    const block = shellMobileBlock(controlCss);
     const [floor] = ruleBodies(block, '\n  .app-toolbar__icon-btn');
     expect(floor, 'the mobile icon-btn floor must stay').toBeDefined();
     expect(floor).toMatch(/min-width:\s*44px/);
     expect(floor).toMatch(/min-height:\s*44px/);
     const [connection] = blockRulesFor(block, '.app-toolbar__conn');
-    expect(connection).toMatch(/width:\s*44px/);
+    // The chip is dot, notice mark and chevron: it may grow past 44px, never
+    // below it.
+    expect(connection).toMatch(/min-width:\s*44px/);
 
     const headerActions = read('components/header/HeaderActions.tsx');
     expect(headerActions).toMatch(
@@ -289,18 +219,16 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
   });
 
   it('keeps the label bounds where the words still show', () => {
-    // The desktop premise the mobile suppression leans on: the full identity,
-    // short healthy label, and reserved state slot are bounded where they render.
-    const [name] = ruleBodies(chatCss, '\n.app-toolbar__conn-name');
-    expect(name).toMatch(/max-width:\s*\d+px/);
-    const [label] = ruleBodies(chatCss, '\n.app-toolbar__conn-label');
+    // The desktop premise the mobile suppression leans on: the Station name
+    // is bounded and truncates, and the state word stays on one line, where
+    // they render. The chip's width follows its state, so the state word has
+    // no reserved slot.
+    const [label] = ruleBodies(controlCss, '\n.app-toolbar__conn-label');
     expect(label).toMatch(/max-width:\s*\d+px/);
-    const [state] = ruleBodies(chatCss, '\n.app-toolbar__conn-state');
-    // #4692: the reservation may scale with the density's base size
-    // (`calc(<px>em / <base px>)`); either way the slot is reserved.
-    expect(state).toMatch(
-      /min-width:\s*(?:\d+px|calc\(\s*\d+em\s*\/\s*\d+\s*\))/,
-    );
+    expect(label).toMatch(/text-overflow:\s*ellipsis/);
+    expect(label).toMatch(/white-space:\s*nowrap/);
+    const [state] = ruleBodies(controlCss, '\n.app-toolbar__conn-state');
+    expect(state).toMatch(/white-space:\s*nowrap/);
   });
 });
 
@@ -356,14 +284,10 @@ describe('dock-owned view classification (#2636, station#4460)', () => {
     expect(isDockOwnedViewType('activity')).toBe(true);
   });
 
-  it('both isDockOwnedView call sites derive through the one shared predicate', () => {
-    // If either caller re-derives ad hoc, the two toggles drift — the exact
-    // double/zero drawer-toggle failure mobile-chrome.ts documents.
-    const app = read('App.tsx');
-    const dock = read('components/chat-dock/ChatDock.tsx');
-    expect(app).toMatch(/isDockOwnedView:\s*isDockOwnedViewType\(/);
-    expect(dock).toMatch(
-      /isDockOwnedView:[\s\S]*?isDockOwnedViewType\(resolveViewFromPath\(pathname\)\.type\)/,
+  it('the app shell owns the dock classification for toolbar clearance', () => {
+    expect(read('App.tsx')).toMatch(/isDockOwnedView:\s*isDockOwnedViewType\(/);
+    expect(read('components/chat-dock/ChatDock.tsx')).not.toContain(
+      'isDockOwnedViewType',
     );
   });
 });

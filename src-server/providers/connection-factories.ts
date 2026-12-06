@@ -18,17 +18,26 @@ import {
   OpenAICompatLLMProvider,
 } from './llm/openai-compat-provider.js';
 
+/**
+ * What a caller may hand a factory beside the saved settings. It is never
+ * persisted: a provider check passes the `fetch` that holds its requests to the
+ * check's destination policy.
+ */
+export interface ProviderFactoryOptions {
+  fetch?: typeof fetch;
+}
+
 interface OllamaConfig {
   baseUrl?: string;
   locality?: 'local' | 'remote' | 'unknown';
 }
 
-interface OpenAICompatConfig {
+type OpenAICompatConfig = {
   baseUrl: string;
   apiKey?: string;
   /** archive#1994: provider-wire completion-body defaults. */
   modelRequestOptions?: Record<string, unknown>;
-}
+};
 
 interface BedrockProviderConfig {
   region?: string;
@@ -59,6 +68,7 @@ interface BedrockEmbeddingConfig {
 export interface ProviderConnectionFactories {
   createLLM?: (
     connection: ProviderConnectionConfig,
+    options?: ProviderFactoryOptions,
   ) => ILLMProvider | null | undefined;
   createEmbedding?: (
     connection: ProviderConnectionConfig,
@@ -92,8 +102,9 @@ function getConnectionFactory(
 
 export function createLLMProvider(
   conn: ProviderConnectionConfig,
+  options?: ProviderFactoryOptions,
 ): ILLMProvider | null {
-  return getConnectionFactory(conn.type)?.createLLM?.(conn) ?? null;
+  return getConnectionFactory(conn.type)?.createLLM?.(conn, options) ?? null;
 }
 
 export function createVectorDbProvider(
@@ -108,38 +119,60 @@ export function createEmbeddingProvider(
   return getConnectionFactory(conn.type)?.createEmbedding?.(conn) ?? null;
 }
 
+/**
+ * The adapter settings for one request: the saved settings, then the caller's
+ * trusted `fetch` and nothing else. A saved connection is JSON a person can
+ * write, so a stored `fetch` field is dropped here and can never stand in for
+ * (or shadow) the function the caller passes.
+ */
+function adapterSettings<T extends object>(
+  saved: T,
+  options?: ProviderFactoryOptions,
+): Omit<T, 'fetch'> & ProviderFactoryOptions {
+  const { fetch: _stored, ...persisted } = saved as T & { fetch?: unknown };
+  return {
+    ...persisted,
+    ...(options?.fetch ? { fetch: options.fetch } : {}),
+  } as Omit<T, 'fetch'> & ProviderFactoryOptions;
+}
+
 registerConnectionFactory('ollama', {
-  createLLM: (conn) => new OllamaLLMProvider(conn.config as OllamaConfig),
+  createLLM: (conn, options) =>
+    new OllamaLLMProvider(
+      adapterSettings(conn.config as OllamaConfig, options),
+    ),
   createEmbedding: (conn) =>
     new OllamaEmbeddingProvider(conn.config as OllamaConfig),
 });
 
 registerConnectionFactory('openai-compat', {
-  createLLM: (conn) =>
-    new OpenAICompatLLMProvider(conn.config as unknown as OpenAICompatConfig),
-  createEmbedding: (conn) =>
-    new OpenAICompatEmbeddingProvider(
-      conn.config as unknown as OpenAICompatConfig,
+  createLLM: (conn, options) =>
+    new OpenAICompatLLMProvider(
+      adapterSettings(conn.config as OpenAICompatConfig, options),
     ),
+  createEmbedding: (conn) =>
+    new OpenAICompatEmbeddingProvider(conn.config as OpenAICompatConfig),
 });
 
 registerConnectionFactory('bedrock', {
   createLLM: (conn) =>
-    new BedrockLLMProvider(conn.config as unknown as BedrockProviderConfig),
+    new BedrockLLMProvider(conn.config as BedrockProviderConfig),
   createEmbedding: (conn) =>
-    new BedrockEmbeddingProvider(
-      conn.config as unknown as BedrockEmbeddingConfig,
-    ),
+    new BedrockEmbeddingProvider(conn.config as BedrockEmbeddingConfig),
 });
 
 registerConnectionFactory('anthropic', {
-  createLLM: (conn) =>
-    new AnthropicLLMProvider(conn.config as unknown as ApiKeyProviderConfig),
+  createLLM: (conn, options) =>
+    new AnthropicLLMProvider(
+      adapterSettings(conn.config as ApiKeyProviderConfig, options),
+    ),
 });
 
 registerConnectionFactory('google', {
-  createLLM: (conn) =>
-    new GoogleLLMProvider(conn.config as unknown as ApiKeyProviderConfig),
+  createLLM: (conn, options) =>
+    new GoogleLLMProvider(
+      adapterSettings(conn.config as ApiKeyProviderConfig, options),
+    ),
 });
 
 registerConnectionFactory('lancedb', {

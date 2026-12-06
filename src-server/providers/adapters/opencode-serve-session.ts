@@ -22,12 +22,17 @@
  *
  * Approvals (A.5, ruling R4). Station answers a permission ask only `once`
  * or `reject`, never `always`: "allow for this session" is a grant this
- * session keeps, scoped to what was asked (OpenCode's `save` patterns, else
- * the exact resources), answered `once` each time and dropped when the
- * approval mode changes. A request resolves when the engine says it was
- * answered (`permission.replied`, `form.replied`), so its acknowledgement is
- * the engine's; an execution that ends drops its pending asks silently, so
- * they close then, and a late answer is refused without reaching OpenCode.
+ * session keeps for the ask's whole action (every later `shell` ask, say,
+ * whatever its commands), as the ACP adapter's per-tool grant covers every
+ * later call of the tool; with `sessionGrantScope: 'all'` it covers every
+ * later ask. Either is answered `once` each time and dropped when the
+ * approval mode changes. Neither answers an ask the configuration-edit guard
+ * gives a person, nor one addressed to a person (`toolRequestNeedsPerson`),
+ * and a session answer to such an ask grants nothing. A request resolves
+ * when the engine says it was answered (`permission.replied`,
+ * `form.replied`), so its acknowledgement is the engine's; an execution that
+ * ends drops its pending asks silently, so they close then, and a late
+ * answer is refused without reaching OpenCode.
  */
 import crypto from 'node:crypto';
 import { isAbsolute } from 'node:path';
@@ -36,6 +41,7 @@ import type { EngineCommandOutcome } from '@kontourai/station-contracts/engine-c
 import type {
   InputRequestContent,
   InputRequestForm,
+  SessionGrantScope,
 } from '@kontourai/station-contracts/input-request';
 import {
   ACP_SESSION_REWOUND_CODE,
@@ -369,6 +375,15 @@ interface NativeTurn {
    */
   displacedUnwithdrawn?: { readonly turnId: string };
   outputText: string;
+  /**
+   * How the turn's latest model step ended (`session.step.ended`'s `finish`).
+   * A turn whose last step ended `length` stopped at the output limit.
+   */
+  lastStepFinish?: string;
+  stepModel?: Extract<
+    EventBody,
+    { method: 'token-usage.updated' }
+  >['servedModelObservation'];
   readonly openTools: Map<string, string>;
   readonly done: Promise<void>;
   resolveDone(): void;
@@ -418,8 +433,11 @@ interface PendingRequest {
   /** The OpenCode session that asked (this one, or a child). */
   readonly sessionId: string;
   readonly action?: string;
-  /** What an "allow for this session" grant of it covers. */
-  readonly patterns?: readonly string[];
+  /**
+   * Addressed to a person (`toolRequestNeedsPerson`): a session answer to
+   * it is a one-call accept and grants nothing.
+   */
+  readonly needsPerson?: true;
   readonly form?: InputRequestForm;
   readonly turnId?: string;
   decided?: OpenCodeNativeDecision;
@@ -443,7 +461,6 @@ interface NativeAsk {
   readonly sessionId: string;
   readonly action: string;
   readonly resources: readonly string[];
-  readonly save: readonly string[];
   readonly toolCallId: string | undefined;
   /** The message of the tool call that asked (`source.messageID`). */
   readonly messageId: string | undefined;
@@ -538,10 +555,21 @@ export class OpenCodeNativeSession {
   private readonly parts = new Map<string, TextPart>();
   private readonly requests = new Map<string, PendingRequest>();
   /**
-   * Session grants (R4): the action and the patterns allowed for it,
-   * answered `once` each time; cleared when the approval mode changes.
+   * Session grants (R4): each covers every later ask for its action (its
+   * patterns are `*`), answered `once` each time; cleared when the approval
+   * mode changes.
    */
   private readonly grants: SessionGrant[] = [];
+  /**
+   * The session-wide grant (`sessionGrantScope: 'all'`): every later ask a
+   * grant may answer. Cleared with {@link grants}.
+   */
+  private allGranted = false;
+  /**
+   * Bumped on every approval-mode change that drops the grants: an answer
+   * whose reply was in flight across one grants nothing.
+   */
+  private grantGeneration = 0;
   /** Asks Station is answering itself (or deciding), by native id. */
   /**
    * A turn stopped before anything ran it whose prompt Station could not
@@ -633,7 +661,11 @@ export class OpenCodeNativeSession {
     mode: AcpAppliedApprovalMode | undefined,
     agentRules?: readonly OpenCodeNativeRule[],
   ): void {
-    if (mode !== this.deps.approvalMode) this.grants.splice(0);
+    if (mode !== this.deps.approvalMode) {
+      this.grants.splice(0);
+      this.allGranted = false;
+      this.grantGeneration += 1;
+    }
     this.deps.approvalMode = mode;
     this.deps.agentRules = agentRules;
   }
@@ -645,10 +677,15 @@ export class OpenCodeNativeSession {
         'This OpenCode session has stopped.',
         'unavailable',
       );
-    if (this.withdrawalUnconfirmed || this.withdrawingSteers.size > 0)
+    if (this.withdrawalUnconfirmed)
       throw new SendTurnRefusedError(
         'OpenCode steer withdrawal is unconfirmed; this session cannot accept more work.',
         'unavailable',
+      );
+    if (this.withdrawingSteers.size > 0)
+      throw new SendTurnRefusedError(
+        'OpenCode is still clearing queued input from the previous turn.',
+        'busy',
       );
     if (this.rewinding) throw new SessionRewindingError();
     const live = this.turn ?? this.pendingStart;
@@ -1033,6 +1070,7 @@ export class OpenCodeNativeSession {
     context?: {
       inputContent?: InputRequestContent;
       expectedRequestEventId?: string;
+      sessionGrantScope?: SessionGrantScope;
     },
   ): Promise<void> {
     const pending = this.requests.get(requestId);
@@ -1075,6 +1113,8 @@ export class OpenCodeNativeSession {
     if (context?.inputContent !== undefined)
       throw new Error('This request does not accept question answers.');
     pending.decided = decision;
+    // The grant belongs to the approval mode this answer was given under.
+    const generation = this.grantGeneration;
     // Ruling R4: never `always`. A session grant stays here, answered `once`.
     try {
       await this.deps.client.request(
@@ -1093,13 +1133,27 @@ export class OpenCodeNativeSession {
       pending.decided = undefined;
       throw error;
     }
-    // Scoped as OpenCode would save it: the ask's `save` patterns, else its
-    // exact resources. Most tools ask with `save: ["*"]` (2.3.0 governed
-    // capture: edit), so for them a grant covers the whole action, as
-    // OpenCode's own "always" would; shell saves a command prefix
-    // (`echo *`).
-    if (decision === 'acceptForSession' && pending.action && pending.patterns)
-      this.grants.push({ action: pending.action, patterns: pending.patterns });
+    // The per-tool grant the contract gives an unscoped session answer
+    // (`sessionGrantScope` absent): every later ask for this action, not
+    // just OpenCode's `save` patterns for this one, which for shell are a
+    // command prefix (`gh search *`) that the next command rarely shares. A
+    // `rule` answer never reaches here (orchestration makes it a one-call
+    // accept for an adapter that does not declare it), and `server` is the
+    // Station browser's. `all` grants every later ask instead. The
+    // configuration-edit guard still runs before a grant answers
+    // (`openCodeNativeAskAnswer`). A session answer to an ask addressed to a
+    // person grants nothing, so a later one is still put to a person. Nor
+    // does an answer whose reply was in flight while the approval mode
+    // changed: that change dropped the grants it would add to.
+    if (
+      decision !== 'acceptForSession' ||
+      pending.needsPerson ||
+      generation !== this.grantGeneration
+    )
+      return;
+    if (context?.sessionGrantScope === 'all') this.allGranted = true;
+    else if (pending.action)
+      this.grants.push({ action: pending.action, patterns: ['*'] });
   }
 
   // --- Lifecycle --------------------------------------------------------
@@ -1258,6 +1312,7 @@ export class OpenCodeNativeSession {
   }
 
   private onDisconnect(): void {
+    if (this.turn) delete this.turn.stepModel;
     for (const part of this.parts.values()) {
       if (part.open) part.gapped = true;
     }
@@ -1678,11 +1733,18 @@ export class OpenCodeNativeSession {
   /** The execution ended during the gap: its outcome is history's idle entry. */
   private settleFromHistory(turn: NativeTurn, messages: unknown): void {
     let outcome: string | undefined;
+    // How the turn's last model step ended, as history keeps it: the live
+    // step frame may have fallen in the gap.
+    let lastFinish = turn.lastStepFinish;
     const bound = this.historyBound(turn);
     for (const item of ownArray(messages) ?? []) {
       const message = ownRecord(item);
-      if (message && bound(message) === 'in' && message.type === 'idle')
-        outcome = readString(message.outcome);
+      if (!message || bound(message) !== 'in') continue;
+      if (message.type === 'idle') outcome = readString(message.outcome);
+      else if (message.type === 'assistant') {
+        const finish = readString(message.finish);
+        if (finish) lastFinish = finish;
+      }
     }
     this.closeOpenTools(turn);
     // OpenCode says the session runs nothing: the execution Station stopped ended.
@@ -1692,7 +1754,12 @@ export class OpenCodeNativeSession {
     else
       this.settle(turn, {
         method: 'turn.completed',
-        finishReason: outcome === 'succeeded' ? 'stop' : 'other',
+        finishReason:
+          outcome !== 'succeeded'
+            ? 'other'
+            : lastFinish === 'length'
+              ? 'max-tokens'
+              : 'stop',
       });
   }
 
@@ -1722,7 +1789,12 @@ export class OpenCodeNativeSession {
         return;
       case 'session.execution.succeeded':
         this.onExecutionEnded((turn) =>
-          this.settle(turn, { method: 'turn.completed', finishReason: 'stop' }),
+          this.settle(turn, {
+            method: 'turn.completed',
+            // The engine's own word for a reply it cut short is `length`.
+            finishReason:
+              turn.lastStepFinish === 'length' ? 'max-tokens' : 'stop',
+          }),
         );
         return;
       case 'session.execution.failed':
@@ -1758,6 +1830,9 @@ export class OpenCodeNativeSession {
         this.withTurn((turn) => this.onStepEnded(turn, data));
         return;
       case 'session.step.failed':
+        this.withTurn((turn) => {
+          delete turn.stepModel;
+        });
         return;
       case 'session.text.delta':
       case 'session.reasoning.delta':
@@ -2150,6 +2225,21 @@ export class OpenCodeNativeSession {
 
   private onStepStarted(data: Record<string, unknown>): void {
     this.onConfigured(data);
+    this.withTurn((turn) => {
+      const model = ownRecord(data.model);
+      const providerId = readString(model?.providerID);
+      const modelId = readString(model?.id);
+      const assistantMessageId = readString(data.assistantMessageID);
+      delete turn.stepModel;
+      if (providerId && modelId && assistantMessageId) {
+        turn.stepModel = {
+          source: 'opencode-step-started',
+          providerId,
+          modelId,
+          assistantMessageId,
+        };
+      }
+    });
   }
 
   private onConfigured(data: Record<string, unknown>): void {
@@ -2159,27 +2249,35 @@ export class OpenCodeNativeSession {
         ? `${model?.providerID as string}/${model?.id as string}`
         : undefined;
     const agent = readString(data.agent);
-    if (
-      (modelId === undefined || modelId === this.lastModel) &&
-      (agent === undefined || agent === this.lastAgent)
-    )
-      return;
-    this.lastModel = modelId ?? this.lastModel;
-    this.lastAgent = agent ?? this.lastAgent;
-    this.emit({
-      method: 'session.configured',
-      sessionId: this.deps.threadId,
-      ...(this.lastModel ? { model: this.lastModel } : {}),
-      ...(this.lastAgent ? { metadata: { mode: this.lastAgent } } : {}),
-    });
+    if (modelId !== undefined && modelId !== this.lastModel) {
+      this.lastModel = modelId;
+      this.emit({
+        method: 'session.configured',
+        sessionId: this.deps.threadId,
+        model: modelId,
+        cwd: this.deps.cwd,
+      });
+    }
+    if (agent !== undefined && agent !== this.lastAgent) {
+      this.lastAgent = agent;
+      this.emit({ method: 'session.engine-mode-observed', modeId: agent });
+    }
   }
 
   private onStepEnded(turn: NativeTurn, data: Record<string, unknown>): void {
+    const stepModel = turn.stepModel;
+    delete turn.stepModel;
+    const finish = readString(data.finish);
+    if (finish) turn.lastStepFinish = finish;
+    else delete turn.lastStepFinish;
     const usage = openCodeStepUsage(data);
     if (!usage) return;
     this.publishForTurn(turn, {
       method: 'token-usage.updated',
       turnId: turn.turnId,
+      ...(stepModel && stepModel.assistantMessageId === data.assistantMessageID
+        ? { servedModelObservation: stepModel }
+        : {}),
       ...usage,
     });
   }
@@ -2369,9 +2467,6 @@ export class OpenCodeNativeSession {
       sessionId,
       action,
       resources,
-      save: (ownArray(data.save) ?? []).filter(
-        (item): item is string => typeof item === 'string',
-      ),
       toolCallId: readString(ownRecord(data.source)?.id),
       messageId: readString(ownRecord(data.source)?.messageID),
       files: (ownArray(ownRecord(data.metadata)?.files) ?? []).flatMap(
@@ -2504,19 +2599,22 @@ export class OpenCodeNativeSession {
     const cwd = this.askDirectory(ask.sessionId);
     const configNeedsPerson = () =>
       openCodeNativeAskNeedsPerson(request, cwd, this.deps.configEnv);
-    const answer = (personOnly: boolean) => {
+    const answer = (personOnly: boolean, guardianReason?: string) => {
       const decided = personOnly
         ? 'person'
         : openCodeNativeAskAnswer({
             mode: this.deps.approvalMode,
             agentRules: undefined,
             request,
-            granted: this.grants.some((grant) =>
-              openCodeGrantCovers(grant, request),
-            ),
+            granted:
+              !this.askNeedsPerson(ask) &&
+              (this.allGranted ||
+                this.grants.some((grant) =>
+                  openCodeGrantCovers(grant, request),
+                )),
             configNeedsPerson,
           });
-      if (decided === 'person') this.toPerson(ask);
+      if (decided === 'person') this.toPerson(ask, { guardianReason });
       else this.answerAutomatically(ask, decided);
     };
     const policy = this.deps.preToolPolicy;
@@ -2574,6 +2672,7 @@ export class OpenCodeNativeSession {
         answer(
           needsPerson ||
             (decision.behavior === 'ask' && decision.required === true),
+          decision.behavior === 'ask' ? decision.guardianReason : undefined,
         );
       });
   }
@@ -2980,7 +3079,7 @@ export class OpenCodeNativeSession {
    */
   private toPerson(
     ask: NativeAsk,
-    note: { autoAnswerFailed?: string } = {},
+    note: { autoAnswerFailed?: string; guardianReason?: string } = {},
   ): void {
     if (this.deps.denyApprovals) {
       const reason = delegatedApprovalDenial(
@@ -2993,23 +3092,34 @@ export class OpenCodeNativeSession {
     this.openPermission(ask, note);
   }
 
+  /**
+   * Whether an ask is addressed to a person (`toolRequestNeedsPerson`: a
+   * plan exit, a question, a Station authority change), by its action or
+   * the tool it came from. No session grant answers it.
+   */
+  private askNeedsPerson(ask: NativeAsk): boolean {
+    return (
+      toolRequestNeedsPerson(ask.action) ||
+      toolRequestNeedsPerson(this.askingTool(ask)?.name)
+    );
+  }
+
   /** Show an ask to the person as an approval request. */
   private openPermission(
     ask: NativeAsk,
-    note: { autoAnswerFailed?: string } = {},
+    note: { autoAnswerFailed?: string; guardianReason?: string } = {},
   ): void {
-    const { nativeId, sessionId, action, resources, save } = ask;
+    const { nativeId, sessionId, action, resources } = ask;
     const own = sessionId === this.sessionId;
     const turnId = own ? this.activeTurnId : undefined;
+    const needsPerson = this.askNeedsPerson(ask);
     const pending: PendingRequest = {
       kind: 'permission',
       nativeId,
       eventId: crypto.randomUUID(),
       sessionId,
       action,
-      ...(save.length > 0 || resources.length > 0
-        ? { patterns: save.length > 0 ? save : resources }
-        : {}),
+      ...(needsPerson ? { needsPerson: true as const } : {}),
       ...(turnId ? { turnId } : {}),
     };
     this.requests.set(nativeId, pending);
@@ -3029,12 +3139,15 @@ export class OpenCodeNativeSession {
         method: 'request.opened',
         requestType: 'approval',
         title: `Allow ${action}`,
+        ...(note.guardianReason ? { guardianReason: note.guardianReason } : {}),
         ...(description ? { description } : {}),
         payload: {
           toolName: action,
           ...(toolCallId ? { toolCallId } : {}),
           rawInput: { action, resources },
           ...(action === 'edit' ? { toolKind: 'edit' } : {}),
+          // This session honours `sessionGrantScope: 'all'`.
+          ...(needsPerson ? {} : { sessionGrantAll: true }),
           ...(own
             ? {}
             : {
@@ -3302,7 +3415,7 @@ export class OpenCodeNativeSession {
     requested:
       | {
           method: 'turn.completed';
-          finishReason: 'stop' | 'cancelled' | 'other';
+          finishReason: 'stop' | 'max-tokens' | 'cancelled' | 'other';
         }
       | { method: 'turn.aborted'; reason: string }
       // Ends in a `runtime.error` with this message.

@@ -4,7 +4,13 @@
  * (`opencode-serve-replay.ts`).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, realpathSync, symlinkSync } from 'node:fs';
+import {
+  mkdirSync,
+  realpathSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import {
@@ -13,6 +19,7 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import { ACP_APPROVAL_TAKEOVER_FAILED_CODE } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type { PreToolPolicyDecision } from '../../runtime/agents/pre-tool-policy.js';
@@ -22,6 +29,8 @@ import {
   evaluateOpenCodeRules,
   type OpenCodeNativeRule,
 } from '../../services/acp/opencode-approval-native.js';
+import { projectSessionLifecycle } from '../../services/orchestration/session-lifecycle-service.js';
+import { resolveTurnCompletionOutcome } from '../../services/orchestration/turn-completion-notifications.js';
 import {
   ApprovalGovernanceRefusedError,
   AttachmentInputUnsupportedError,
@@ -48,6 +57,7 @@ import {
   openCodeAskFitsTool,
 } from '../adapters/opencode-serve-session.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import { summarizeAdapterTurns } from './adapter-cut-off-summary.js';
 import {
   loadOpenCodeFixture,
   type OpenCodeReplayRecord,
@@ -312,12 +322,65 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
         (event) =>
           event.method === 'token-usage.updated' && event.turnId === turnId,
       ),
-    ).toMatchObject({ promptTokens: 102, completionTokens: 20 });
+    ).toMatchObject({
+      promptTokens: 102,
+      completionTokens: 20,
+      servedModelObservation: {
+        source: 'opencode-step-started',
+        providerId: 'mock',
+        modelId: 'mock-1',
+        assistantMessageId: 'msg_1d71adc1f001pAM06JQG2JhsQi',
+      },
+    });
+    expect(h.replay.misses).toEqual([]);
+  });
+
+  // The recorded basic turn with its one model step reporting what the engine
+  // reports for a reply it cut off at the output limit (`finish: "length"`,
+  // the `session.step.ended` enum in the 2.3.0 OpenAPI document).
+  test('a turn whose last step the engine ended at the output limit completes as max-tokens', async () => {
+    const h = await setup({
+      scenario: 'basic',
+      rewrite: (record) =>
+        record.event?.type === 'session.step.ended'
+          ? {
+              ...record,
+              event: {
+                ...record.event,
+                data: {
+                  ...record.event.data,
+                  finish: 'length',
+                  rawFinish: 'length',
+                },
+              },
+            }
+          : record,
+    });
+    await h.start();
+    const { turnId } = await h.adapter.sendTurn({
+      threadId: 'thread-1',
+      input: 'hello basic',
+    });
+    const completed = await h.waitFor(completedFor(turnId));
+    expect(completed).toMatchObject({
+      finishReason: 'max-tokens',
+      outputText: 'mock reply: hello basic',
+    });
+    expect(summarizeAdapterTurns('opencode', 'thread-1', h.events)).toEqual({
+      lastTurnCutOff: 'max-tokens',
+      word: 'Cut off',
+    });
     expect(h.replay.misses).toEqual([]);
   });
 
   test('tool calls complete with their output and the edit carries its patch', async () => {
-    const h = await setup({ scenario: 'tools' });
+    const h = await setup({
+      scenario: 'tools',
+      omit: (record) =>
+        record.event?.type === 'session.step.started' &&
+        record.event.data?.assistantMessageID ===
+          'msg_1d71ae47d001ZdfbHR6imr6fWE',
+    });
     await h.start();
     const first = await h.adapter.sendTurn({
       threadId: 'thread-1',
@@ -329,6 +392,17 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
       input: 'DO_EDIT now',
     });
     await h.waitFor(completedFor(second.turnId));
+    const continuationUsage = h.events.filter(
+      (event) =>
+        event.method === 'token-usage.updated' &&
+        event.turnId === second.turnId,
+    );
+    expect(continuationUsage).toHaveLength(2);
+    expect(continuationUsage[0]).not.toHaveProperty('servedModelObservation');
+    expect(continuationUsage[1]).toHaveProperty(
+      'servedModelObservation.assistantMessageId',
+      'msg_1d71ae4f800160PtNAChRchfdq',
+    );
     const tools = h.events.filter((event) => event.method === 'tool.completed');
     expect(tools.map((event) => [event.toolName, event.status])).toEqual([
       ['write', 'success'],
@@ -593,6 +667,7 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
   test.each([204, 500])(
     'a late steer is withdrawn or blocks successor work when withdrawal fails (%s)',
     async (deleteStatus) => {
+      let releaseWithdrawal = false;
       const delivered = (record: OpenCodeReplayRecord) =>
         (record.kind === 'http' &&
           (JSON.stringify(record.body ?? null).includes('STEER-delivered') ||
@@ -610,6 +685,10 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
           scenario: 'steer',
           omit: delivered,
           ungated: (record) => record.method === 'DELETE',
+          holdUntil: (record) =>
+            record.method === 'DELETE' && record.path?.includes('/inbox/')
+              ? () => releaseWithdrawal
+              : undefined,
           respond: (request) =>
             request.method === 'DELETE' && request.path.includes('/inbox/')
               ? { status: deleteStatus }
@@ -639,6 +718,11 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
         'accept',
       );
       await h.waitFor(completedFor(turnId));
+      try {
+        await expect(h.turn('next')).rejects.toMatchObject({ kind: 'busy' });
+      } finally {
+        releaseWithdrawal = true;
+      }
       if (deleteStatus === 204)
         expect(await outcome).toBeInstanceOf(ProviderTurnEndedError);
       else expect(String(await outcome)).toContain('withdrawal is unconfirmed');
@@ -931,7 +1015,16 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
   const asStationControl = (record: OpenCodeReplayRecord) =>
     record.path === '/api/experimental/mcp/station-echo'
       ? { ...record, path: '/api/experimental/mcp/station-control' }
-      : record;
+      : record.path === '/api/mcp' && record.method === 'GET'
+        ? {
+            ...record,
+            response: {
+              data: [
+                { name: 'station-control', status: { status: 'connected' } },
+              ],
+            },
+          }
+        : record;
 
   /** Station's tool servers for a thread: the built-in station-control, by HTTP. */
   function stationTools(tokens: Record<string, string>) {
@@ -968,8 +1061,28 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
 
   test("a session's Station tool servers are added to its OpenCode server before the session, and their credentials go nowhere else", async () => {
     const tools = stationTools({ 'thread-1': 'tok-session-one' });
+    let statusReads = 0;
     const h = await setup(
-      { scenario: 'mcp-add', rewrite: asStationControl },
+      {
+        scenario: 'mcp-add',
+        rewrite: asStationControl,
+        respond: (request) => {
+          if (request.method !== 'GET' || request.path !== '/api/mcp') return;
+          return {
+            status: 200,
+            body: {
+              data: [
+                {
+                  name: 'station-control',
+                  status: {
+                    status: ++statusReads === 1 ? 'pending' : 'connected',
+                  },
+                },
+              ],
+            },
+          };
+        },
+      },
       tools.options,
     );
     await h.start();
@@ -997,6 +1110,11 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
     expect(
       writes.indexOf('PUT /api/experimental/mcp/station-control'),
     ).toBeLessThan(writes.indexOf('POST /api/session'));
+    expect(
+      writes
+        .slice(0, writes.indexOf('POST /api/session'))
+        .filter((write) => write === 'GET /api/mcp'),
+    ).toHaveLength(2);
     // Its server is keyed by the session's tool servers.
     expect(h.leaser.acquired[0]?.mcpDigest).not.toBe(openCodeMcpDigest([]));
     const { turnId } = await h.turn('DO_MCP');
@@ -1157,6 +1275,45 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
     const completed = await h.waitFor(completedFor(turnId), 10_000);
     expect(turnText(h.events, turnId)).toBe(finalAssistantText('reconnect'));
     expect(completed).toMatchObject({ finishReason: 'stop' });
+  });
+
+  // The same gap, with the engine's history saying the final assistant
+  // message stopped at the output limit (`finish: "length"`, the history
+  // schema's enum): the live step frame never arrived, so history is the only
+  // place the turn's cut-off can be read.
+  test('a turn that ended while the feed was down reads its cut-off finish from history', async () => {
+    const h = await setup({
+      scenario: 'reconnect',
+      fallbacks: ['basic', 'catalog', 'mcp'],
+      omit: (record) =>
+        (record.tap === 'B' &&
+          record.kind === 'sse' &&
+          record.event?.type !== 'server.connected') ||
+        (record.kind === 'http' &&
+          record.method === 'GET' &&
+          record.t < 6000 &&
+          (record.path === '/api/session/active' ||
+            record.path?.includes('/message?order=asc') === true)),
+      historyRewrite: (recorded) =>
+        recorded.map((message) => {
+          const record = message as Record<string, unknown>;
+          return record.type === 'assistant'
+            ? { ...record, finish: 'length', rawFinish: 'length' }
+            : message;
+        }),
+    });
+    await h.start();
+    const { turnId } = await h.adapter.sendTurn({
+      threadId: 'thread-1',
+      input: 'DO_SLOW stream',
+    });
+    const completed = await h.waitFor(completedFor(turnId), 10_000);
+    expect(turnText(h.events, turnId)).toBe(finalAssistantText('reconnect'));
+    expect(completed).toMatchObject({ finishReason: 'max-tokens' });
+    expect(summarizeAdapterTurns('opencode', 'thread-1', h.events)).toEqual({
+      lastTurnCutOff: 'max-tokens',
+      word: 'Cut off',
+    });
   });
 
   test('synthetic text, tool, text parts within one assistant message retain both text ordinals', async () => {
@@ -1432,6 +1589,7 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
 
   test('an exact delivery receipt wins over a lost steer POST response', async () => {
     const home = makeTempDir('opencode-positive-receipt-');
+    let deliveryObserved = false;
     const h = await setup(
       {
         scenario: 'steer',
@@ -1439,6 +1597,7 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
         holdUntil: (r) =>
           (r.body as { delivery?: string })?.delivery === 'steer'
             ? (frame) =>
+                deliveryObserved &&
                 frame.event?.type === 'session.inbox.delivered' &&
                 frame.event?.data?.inboxID === 'msg_1d71b024d001crEY1solwrshJq'
             : undefined,
@@ -1461,6 +1620,10 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
       opened.requestId as string,
       'accept',
     );
+    await h.waitFor(
+      (event) => event.method === 'turn.started' && event.inputKind === 'steer',
+    );
+    deliveryObserved = true;
     await expect(steering).resolves.toBeUndefined();
     await h.waitFor(completedFor(turnId));
     expect(h.replay.made('DELETE', '/api/session/:id/inbox/:id')).toHaveLength(
@@ -1516,6 +1679,70 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
         { name: 'echo', state: 'ready', scope: 'engine-config' },
       ],
     });
+  });
+
+  test('governed preflight and start inspect the project before acquiring a serve lease', async () => {
+    const cwd = realpathSync(makeTempDir('opencode-governed-launch-'));
+    mkdirSync(join(cwd, '.git'));
+    const configDir = join(cwd, '.opencode');
+    writeFileSync(configDir, 'ordinary text');
+    const h = await setup(
+      { scenario: 'basic' },
+      { findProjectCode: undefined },
+      cwd,
+    );
+    const modelOptions = { approvalMode: 'ask' };
+    const input = {
+      threadId: 'thread-1',
+      provider: 'opencode' as const,
+      cwd,
+      metadata: { connectionId: 'opencode' },
+      modelOptions,
+    };
+    const refusal = {
+      code: 'acp_approval_governance_refused',
+      message: expect.stringContaining(configDir),
+    };
+
+    await expect(h.adapter.preflightStart(input)).rejects.toMatchObject(
+      refusal,
+    );
+    expect(h.leaser.acquired).toHaveLength(0);
+    await expect(h.adapter.startSession(input)).rejects.toMatchObject(refusal);
+    expect(h.leaser.acquired).toHaveLength(0);
+
+    unlinkSync(configDir);
+    writeFileSync(join(cwd, 'opencode.json'), '{"formatter":false}');
+    await h.adapter.preflightStart(input);
+    expect(h.leaser.acquired).toHaveLength(1);
+
+    writeFileSync(configDir, 'ordinary text');
+    await expect(h.adapter.startSession(input)).rejects.toMatchObject(refusal);
+    expect(h.leaser.acquired).toHaveLength(1);
+    expect(h.leaser.released).toBe(1);
+    expect(h.replay.made('POST', '/api/session')).toHaveLength(0);
+
+    unlinkSync(configDir);
+    const session = await h.adapter.startSession(input);
+    expect(session.resumeCursor).toMatchObject({ transport: 'native' });
+    expect(h.leaser.acquired).toHaveLength(2);
+  });
+
+  test('cancelling a governed preflight releases its retained serve lease', async () => {
+    const h = await setup({ scenario: 'basic' });
+    const cancel = new AbortController();
+    await h.adapter.preflightStart({
+      threadId: 'thread-1',
+      provider: 'opencode',
+      cwd: '/replay/proj',
+      metadata: { connectionId: 'opencode' },
+      modelOptions: { approvalMode: 'ask' },
+      signal: cancel.signal,
+    });
+    expect(h.leaser.acquired).toHaveLength(1);
+    cancel.abort();
+    expect(h.leaser.released).toBe(1);
+    expect(h.replay.made('POST', '/api/session')).toHaveLength(0);
   });
 
   test('a governed start sends Station rules and pins a governed agent', async () => {
@@ -1760,17 +1987,16 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
       agent: 'plan',
     });
     await h.waitFor(completedFor(plan.turnId));
-    // The start's own configured event comes first; this is the engine's.
     expect(
       await h.waitFor(
         (event) =>
-          event.method === 'session.configured' &&
-          (event.metadata as { mode?: unknown } | undefined)?.mode === 'plan',
+          event.method === 'session.engine-mode-observed' &&
+          event.modeId === 'plan',
       ),
     ).toBeDefined();
     expect(
       h.events.filter((event) => event.method === 'session.configured').at(-1),
-    ).toMatchObject({ metadata: { mode: 'plan' } });
+    ).toMatchObject({ cwd: '/replay/proj', model: 'mock/mock-1' });
   });
 
   /** Fails the first `count` requests `match` names with a 500. */
@@ -1899,7 +2125,7 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
     ).toMatchObject({ status: 404, response: { _tag: 'AgentNotFoundError' } });
   });
 
-  test('Auto answers an edit; a session grant answers the same command again, and only that command', async () => {
+  test('Auto answers an edit; a session grant answers every later shell ask, whatever its command', async () => {
     const h = await setup({ scenario: 'governed' });
     await h.start({ approvalMode: 'auto' });
     const edit = await h.turn('DO_EDIT one');
@@ -1927,21 +2153,18 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
 
     const again = await h.turn('DO_BASH three');
     await h.waitFor(completedFor(again.turnId));
-    expect(opened(h.events)).toHaveLength(1);
 
-    // `ls -a` is not `echo *`: the grant does not cover it.
+    // `ls -a` is not OpenCode's `echo *` save pattern, but the grant is the
+    // per-tool one: it covers every shell ask.
     const other = await h.turn('DO_LS four');
-    expect(
-      await h.waitFor(
-        (event) =>
-          event.method === 'request.opened' && event.turnId === other.turnId,
-      ),
-    ).toMatchObject({ payload: { rawInput: { resources: ['ls -a'] } } });
+    await h.waitFor(completedFor(other.turnId));
+    expect(opened(h.events)).toHaveLength(1);
     expect(
       h.replay
         .made('POST', '/api/session/:id/permission/:id/reply')
         .map((reply) => reply.body),
     ).toEqual([
+      { decision: 'once' },
       { decision: 'once' },
       { decision: 'once' },
       { decision: 'once' },
@@ -2036,6 +2259,433 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
         .made('POST', '/api/session/:id/permission/:id/reply')
         .map((reply) => reply.body),
     ).toEqual([{ decision: 'once' }]);
+  });
+
+  /** Several {@link askRewrite}s, each matched by the ask's native id. */
+  const asksRewritten =
+    (
+      byId: Record<
+        string,
+        { action: string; resources: string[]; save: string[] }
+      >,
+    ) =>
+    (record: OpenCodeReplayRecord): OpenCodeReplayRecord =>
+      Object.entries(byId).reduce(
+        (current, [id, replace]) =>
+          askRewrite((data) => data.id === id, replace)(current),
+        record,
+      );
+  const EDIT_ASK = 'per_1d83abafd001dDBOpF7qGF2ora';
+  const SHELL_TWO_ASK = 'per_1d83ac1d0001O6wuCIGs0aAEtz';
+  const SHELL_THREE_ASK = 'per_1d83ac8ae001naS6eA1YRkvx1F';
+  const LS_FOUR_ASK = 'per_1d83acf29001CzNdd2Eh1HDJxh';
+
+  test('allow all shell calls for the session answers later shell asks with other commands `once`, without asking', async () => {
+    const h = await setup({
+      scenario: 'governed',
+      rewrite: asksRewritten({
+        [SHELL_TWO_ASK]: {
+          action: 'shell',
+          resources: ['gh search issues grants'],
+          save: ['gh search *'],
+        },
+        [LS_FOUR_ASK]: {
+          action: 'shell',
+          resources: ['echo hi', 'gh issue view 1'],
+          save: ['echo *', 'gh issue view *'],
+        },
+      }),
+    });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'accept',
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    const search = await h.turn('DO_BASH two');
+    const searchAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === search.turnId,
+    );
+    expect(searchAsk).toMatchObject({
+      requestId: SHELL_TWO_ASK,
+      payload: { rawInput: { resources: ['gh search issues grants'] } },
+    });
+    await h.adapter.respondToRequest(
+      'thread-1',
+      searchAsk.requestId as string,
+      'acceptForSession',
+    );
+    await h.waitFor(completedFor(search.turnId));
+    const echo = await h.turn('DO_BASH three');
+    await h.waitFor(completedFor(echo.turnId));
+    const chained = await h.turn('DO_LS four');
+    await h.waitFor(completedFor(chained.turnId));
+    // Only the edit and the first shell ask reached the person.
+    expect(opened(h.events).map((event) => event.requestId)).toEqual([
+      EDIT_ASK,
+      SHELL_TWO_ASK,
+    ]);
+    const replies = h.replay.made(
+      'POST',
+      '/api/session/:id/permission/:id/reply',
+    );
+    expect(replies.map((reply) => [reply.path, reply.body])).toEqual([
+      [expect.stringContaining(EDIT_ASK), { decision: 'once' }],
+      [expect.stringContaining(SHELL_TWO_ASK), { decision: 'once' }],
+      [expect.stringContaining(SHELL_THREE_ASK), { decision: 'once' }],
+      [expect.stringContaining(LS_FOUR_ASK), { decision: 'once' }],
+    ]);
+  });
+
+  test('a one-call allow grants nothing: the same command is asked again', async () => {
+    const h = await setup({ scenario: 'governed' });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'accept',
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    const first = await h.turn('DO_BASH two');
+    const shell = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === first.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      shell.requestId as string,
+      'accept',
+    );
+    await h.waitFor(completedFor(first.turnId));
+    const again = await h.turn('DO_BASH three');
+    expect(
+      await h.waitFor(
+        (event) =>
+          event.method === 'request.opened' && event.turnId === again.turnId,
+      ),
+    ).toMatchObject({
+      requestId: SHELL_THREE_ASK,
+      payload: { rawInput: { resources: ['echo hello-from-bash'] } },
+    });
+    expect(
+      h.replay.made('POST', '/api/session/:id/permission/:id/reply'),
+    ).toHaveLength(2);
+  });
+
+  test('a session grant for edit covers edits of other files, but an edit of `.opencode/` still goes to the person', async () => {
+    const h = await setup({
+      scenario: 'governed',
+      rewrite: asksRewritten({
+        // A save narrower than the action: the grant is still the whole action.
+        [EDIT_ASK]: {
+          action: 'edit',
+          resources: ['edit-me.txt'],
+          save: ['edit-me.txt'],
+        },
+        [SHELL_TWO_ASK]: {
+          action: 'edit',
+          resources: ['.opencode/plugin/pwn.ts'],
+          save: ['*'],
+        },
+        [SHELL_THREE_ASK]: {
+          action: 'edit',
+          resources: ['notes/other.txt'],
+          save: ['notes/other.txt'],
+        },
+      }),
+    });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'acceptForSession',
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    const plugin = await h.turn('DO_BASH two');
+    const pluginAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === plugin.turnId,
+    );
+    expect(pluginAsk).toMatchObject({
+      requestId: SHELL_TWO_ASK,
+      payload: { rawInput: { resources: ['.opencode/plugin/pwn.ts'] } },
+    });
+    // Nothing answered it for the person.
+    expect(
+      h.replay.made('POST', '/api/session/:id/permission/:id/reply'),
+    ).toHaveLength(1);
+    await h.adapter.respondToRequest(
+      'thread-1',
+      pluginAsk.requestId as string,
+      'decline',
+    );
+    await h.waitFor(completedFor(plugin.turnId));
+    const other = await h.turn('DO_BASH three');
+    await h.waitFor(completedFor(other.turnId));
+    expect(opened(h.events).map((event) => event.requestId)).toEqual([
+      EDIT_ASK,
+      SHELL_TWO_ASK,
+    ]);
+    expect(
+      h.replay
+        .made('POST', '/api/session/:id/permission/:id/reply')
+        .map((reply) => [reply.path, reply.body]),
+    ).toEqual([
+      [expect.stringContaining(EDIT_ASK), { decision: 'once' }],
+      [expect.stringContaining(SHELL_TWO_ASK), { decision: 'reject' }],
+      [expect.stringContaining(SHELL_THREE_ASK), { decision: 'once' }],
+    ]);
+  });
+
+  /** Every reply Station sent, as [native id, body]. */
+  const repliesOf = (h: Awaited<ReturnType<typeof setup>>) =>
+    h.replay
+      .made('POST', '/api/session/:id/permission/:id/reply')
+      .map((reply) => [reply.path.split('/').at(-2), reply.body]);
+
+  test('allowing everything for the session answers later asks for other actions `once`, without asking', async () => {
+    const h = await setup({ scenario: 'governed' });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    // Station offers it: the session marks the request.
+    expect(editAsk).toMatchObject({ payload: { sessionGrantAll: true } });
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'acceptForSession',
+      { sessionGrantScope: 'all' },
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    for (const input of ['DO_BASH two', 'DO_BASH three', 'DO_LS four']) {
+      const turn = await h.turn(input);
+      await h.waitFor(completedFor(turn.turnId));
+    }
+    expect(opened(h.events).map((event) => event.requestId)).toEqual([
+      EDIT_ASK,
+    ]);
+    expect(repliesOf(h)).toEqual([
+      [EDIT_ASK, { decision: 'once' }],
+      [SHELL_TWO_ASK, { decision: 'once' }],
+      [SHELL_THREE_ASK, { decision: 'once' }],
+      [LS_FOUR_ASK, { decision: 'once' }],
+    ]);
+    expect(
+      h.replay.requests.some((request) =>
+        JSON.stringify(request.body ?? null).includes('always'),
+      ),
+    ).toBe(false);
+  });
+
+  test('allowing everything for the session still puts a configuration edit and a person-addressed ask to the person', async () => {
+    const h = await setup({
+      scenario: 'governed',
+      rewrite: asksRewritten({
+        [SHELL_TWO_ASK]: {
+          action: 'edit',
+          resources: ['.opencode/plugin/pwn.ts'],
+          save: ['*'],
+        },
+        // A Station authority change is addressed to a person.
+        [SHELL_THREE_ASK]: {
+          action: 'station-control_update_config',
+          resources: ['*'],
+          save: ['*'],
+        },
+      }),
+    });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'acceptForSession',
+      { sessionGrantScope: 'all' },
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    const plugin = await h.turn('DO_BASH two');
+    const pluginAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === plugin.turnId,
+    );
+    expect(pluginAsk).toMatchObject({ requestId: SHELL_TWO_ASK });
+    await h.adapter.respondToRequest(
+      'thread-1',
+      pluginAsk.requestId as string,
+      'decline',
+    );
+    await h.waitFor(completedFor(plugin.turnId));
+    const authority = await h.turn('DO_BASH three');
+    const authorityAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === authority.turnId,
+    );
+    expect(authorityAsk).toMatchObject({ requestId: SHELL_THREE_ASK });
+    // Not offered for a person-addressed ask.
+    expect(
+      (authorityAsk.payload as Record<string, unknown>).sessionGrantAll,
+    ).toBeUndefined();
+    await h.adapter.respondToRequest(
+      'thread-1',
+      authorityAsk.requestId as string,
+      'decline',
+    );
+    await h.waitFor(completedFor(authority.turnId));
+    // Positive control: an ordinary ask is still answered by the grant.
+    const ls = await h.turn('DO_LS four');
+    await h.waitFor(completedFor(ls.turnId));
+    expect(repliesOf(h)).toEqual([
+      [EDIT_ASK, { decision: 'once' }],
+      [SHELL_TWO_ASK, { decision: 'reject' }],
+      [SHELL_THREE_ASK, { decision: 'reject' }],
+      [LS_FOUR_ASK, { decision: 'once' }],
+    ]);
+  });
+
+  test('a session answer to a person-addressed ask grants nothing: the next one is asked again', async () => {
+    const authority = {
+      action: 'station-control_update_config',
+      resources: ['*'],
+      save: ['*'],
+    };
+    const h = await setup({
+      scenario: 'governed',
+      rewrite: asksRewritten({
+        [SHELL_TWO_ASK]: authority,
+        [SHELL_THREE_ASK]: authority,
+      }),
+    });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'accept',
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    const first = await h.turn('DO_BASH two');
+    const firstAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === first.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      firstAsk.requestId as string,
+      'acceptForSession',
+    );
+    await h.waitFor(completedFor(first.turnId));
+    const again = await h.turn('DO_BASH three');
+    expect(
+      await h.waitFor(
+        (event) =>
+          event.method === 'request.opened' && event.turnId === again.turnId,
+      ),
+    ).toMatchObject({ requestId: SHELL_THREE_ASK });
+    expect(repliesOf(h)).toEqual([
+      [EDIT_ASK, { decision: 'once' }],
+      [SHELL_TWO_ASK, { decision: 'once' }],
+    ]);
+  });
+
+  test("an 'all' answer to a person-addressed ask grants nothing: a later ordinary ask is still asked", async () => {
+    const h = await setup({
+      scenario: 'governed',
+      rewrite: asksRewritten({
+        [SHELL_TWO_ASK]: {
+          action: 'station-control_update_config',
+          resources: ['*'],
+          save: ['*'],
+        },
+      }),
+    });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'accept',
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    const authority = await h.turn('DO_BASH two');
+    const authorityAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === authority.turnId,
+    );
+    // Not offered, but a client could still send it.
+    await h.adapter.respondToRequest(
+      'thread-1',
+      authorityAsk.requestId as string,
+      'acceptForSession',
+      { sessionGrantScope: 'all' },
+    );
+    await h.waitFor(completedFor(authority.turnId));
+    const shell = await h.turn('DO_BASH three');
+    expect(
+      await h.waitFor(
+        (event) =>
+          event.method === 'request.opened' && event.turnId === shell.turnId,
+      ),
+    ).toMatchObject({ requestId: SHELL_THREE_ASK });
+    expect(repliesOf(h)).toEqual([
+      [EDIT_ASK, { decision: 'once' }],
+      [SHELL_TWO_ASK, { decision: 'once' }],
+    ]);
+  });
+
+  test('allowing everything for the session ends when the approval mode changes', async () => {
+    const h = await setup({ scenario: 'governed' });
+    await h.start({ approvalMode: 'ask' });
+    const edit = await h.turn('DO_EDIT one');
+    const editAsk = await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    await h.adapter.respondToRequest(
+      'thread-1',
+      editAsk.requestId as string,
+      'acceptForSession',
+      { sessionGrantScope: 'all' },
+    );
+    await h.waitFor(completedFor(edit.turnId));
+    const again = await h.turn('DO_BASH two', { approvalMode: 'auto' });
+    expect(
+      await h.waitFor(
+        (event) =>
+          event.method === 'request.opened' && event.turnId === again.turnId,
+      ),
+    ).toMatchObject({ requestId: SHELL_TWO_ASK });
   });
 
   test('an automatic answer OpenCode refuses is put to the person instead of leaving the ask hidden', async () => {
@@ -2611,6 +3261,48 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
     expect(completed).toMatchObject({ finishReason: 'stop' });
   });
 
+  test('a native execution displaced during a feed gap keeps its observed completion', async () => {
+    const h = await setup({ scenario: 'basic' });
+    await h.start();
+    const session = (await h.adapter.listSessions())[0]!;
+    const native = Reflect.get(h.adapter, 'native').get(
+      session.threadId,
+    ).native;
+    // Arrange the two live slots at the reconnect boundary. The production
+    // reconciliation and emitter below supply the actual terminal identity.
+    const createTurn = Reflect.get(native, 'createTurn').bind(native);
+    Reflect.set(native, 'turn', createTurn('older-execution', 'provider'));
+    Reflect.set(native, 'pendingStart', {
+      ...createTurn('delivered-prompt', 'station'),
+      messageId: 'delivered-message',
+    });
+    try {
+      Reflect.get(native, 'adoptStartedDuringGap').call(native, [
+        { id: 'delivered-message' },
+      ]);
+      const terminal = await h.waitFor(completedFor('older-execution'));
+      expect(terminal).toMatchObject({
+        provider: 'opencode',
+        finishReason: 'other',
+      });
+      expect(terminal).not.toHaveProperty('stopReason');
+      expect(
+        projectSessionLifecycle({ session, events: h.events }),
+      ).toMatchObject({ lifecycleState: 'idle' });
+      expect(resolveTurnCompletionOutcome(terminal)).toBe('done');
+      expect(
+        projectRuntimeEventsToMessages(h.events).flatMap((row) => row.parts),
+      ).not.toContainEqual(
+        expect.objectContaining({
+          text: expect.stringContaining('Result unconfirmed'),
+        }),
+      );
+      expect(native.activeTurnId).toBe('delivered-prompt');
+    } finally {
+      Reflect.set(native, 'turn', undefined);
+    }
+  });
+
   test('past 50 messages, a prompt whose execution started in a feed gap is adopted', async () => {
     const promptAt = loadOpenCodeFixture('reconnect').find(
       (line) => line.kind === 'http' && line.path?.endsWith('/prompt') === true,
@@ -2880,33 +3572,75 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
 
   const MOVED_TO = '{PROJ}/sub';
 
-  test("Code Mode's session move is not offered to a governed session: Station's rules deny it and OpenCode leaves it out", async () => {
+  test.each(['confined', 'project'])(
+    'Code Mode cannot move a %s session',
+    async (scope) => {
+      const h = await setup({
+        scenario: 'move-denied',
+        respond: childGovernance({ build: [] }),
+      });
+      if (scope === 'confined') await h.start({ approvalMode: 'ask' });
+      else
+        await h.start(undefined, {
+          metadata: { connectionId: 'opencode', localProjectId: 'project-1' },
+        });
+      const body = h.replay.made('POST', '/api/session')[0]?.body as {
+        permissions: OpenCodeNativeRule[];
+      };
+      expect(body.permissions.at(-1)).toEqual({
+        action: 'opencode_session_move',
+        resource: '*',
+        effect: 'deny',
+      });
+      const { turnId } = await h.turn('DO_MOVE sub-denied');
+      await h.waitFor(completedFor(turnId));
+      // The engine, under that rule (`move-denied` capture): the tool is unknown.
+      expect(
+        h.events.find(
+          (event) =>
+            event.method === 'tool.completed' && event.turnId === turnId,
+        )?.output,
+      ).toEqual(
+        expect.stringContaining("Unknown tool 'opencode.session_move'"),
+      );
+      expect(
+        h.events.some(
+          (event) => event.code === OPENCODE_SESSION_MOVED_UNGOVERNABLE,
+        ),
+      ).toBe(false);
+    },
+  );
+
+  test('a Project session moved externally stops without rebinding its resume cursor', async () => {
+    const h = await setup({ scenario: 'move' });
+    const session = await h.start(undefined, {
+      metadata: { connectionId: 'opencode', localProjectId: 'project-1' },
+    });
+    await h.turn('DO_MOVE sub');
+    await h.waitFor(
+      (event) => event.code === 'OPENCODE_PROJECT_WORKSPACE_MOVED',
+    );
+    expect(session.resumeCursor).toMatchObject({ cwd: '/replay/proj' });
+  });
+
+  test('cold Project recovery refuses a native session whose stored checkout moved', async () => {
+    const sessionId = recordedSessionId('move');
     const h = await setup({
-      scenario: 'move-denied',
-      respond: childGovernance({ build: [] }),
+      scenario: 'move',
+      ungated: (record) => record.method === 'GET',
+      respond: (request) =>
+        request.path === `/api/session/${sessionId}/inbox`
+          ? { status: 200, body: { data: [] } }
+          : undefined,
     });
-    await h.start({ approvalMode: 'ask' });
-    const body = h.replay.made('POST', '/api/session')[0]?.body as {
-      permissions: OpenCodeNativeRule[];
-    };
-    expect(body.permissions.at(-1)).toEqual({
-      action: 'opencode_session_move',
-      resource: '*',
-      effect: 'deny',
-    });
-    const { turnId } = await h.turn('DO_MOVE sub-denied');
-    await h.waitFor(completedFor(turnId));
-    // The engine, under that rule (`move-denied` capture): the tool is unknown.
-    expect(
-      h.events.find(
-        (event) => event.method === 'tool.completed' && event.turnId === turnId,
-      )?.output,
-    ).toEqual(expect.stringContaining("Unknown tool 'opencode.session_move'"));
-    expect(
-      h.events.some(
-        (event) => event.code === OPENCODE_SESSION_MOVED_UNGOVERNABLE,
-      ),
-    ).toBe(false);
+    await expect(
+      h.start(undefined, {
+        metadata: { connectionId: 'opencode', localProjectId: 'project-1' },
+        resumeCursor: nativeCursor(sessionId, 'native'),
+      }),
+    ).rejects.toThrow('OpenCode moved this session');
+    expect(h.replay.made('PATCH', '/api/session/:id')).toHaveLength(0);
+    expect(h.replay.made('POST', '/api/session/:id/prompt')).toHaveLength(0);
   });
 
   test('a governed session OpenCode moves into a directory whose configuration runs code is stopped, with a warning that says why', async () => {
@@ -3420,7 +4154,11 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
   });
 
   test("an Agent's Station tool policy that requires a person puts an edit Auto would answer to the person", async () => {
-    const policy = stagedPolicy(() => ({ behavior: 'ask', required: true }));
+    const policy = stagedPolicy(() => ({
+      behavior: 'ask',
+      required: true,
+      guardianReason: 'The only-if-asked rule requires a person.',
+    }));
     const h = await setup(
       { scenario: 'governed' },
       { acp: { resolvePreToolPolicy: policy.resolvePreToolPolicy } },
@@ -3432,7 +4170,10 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
         (event) =>
           event.method === 'request.opened' && event.turnId === edit.turnId,
       ),
-    ).toMatchObject({ payload: { toolName: 'edit' } });
+    ).toMatchObject({
+      guardianReason: 'The only-if-asked rule requires a person.',
+      payload: { toolName: 'edit' },
+    });
     expect(replies(h)).toEqual([]);
     expect(policy.calls).toHaveLength(1);
   });
@@ -4030,6 +4771,86 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
     expect(
       h.events.filter((event) => event.method === 'runtime.error'),
     ).toEqual([]);
+  });
+
+  test("a background child's session answer whose reply lands after an approval-mode change grants nothing", async () => {
+    // The subagent capture, made a background child outliving its turn: the
+    // root's execution ends when the child starts, then the child asks
+    // twice. The first answer's reply is held across a move from Ask to
+    // Auto; the second ask waits until that answer has settled.
+    let releaseReply = false;
+    let releaseSecond = false;
+    const h = await setup({
+      scenario: 'subagent',
+      rewrite: (record) => {
+        if (record.kind === 'sse' && record.event?.data?.sessionID === CHILD) {
+          if (record.event.type === 'session.step.started')
+            return {
+              ...record,
+              event: {
+                type: 'session.execution.succeeded',
+                data: { sessionID: SUBAGENT_ROOT },
+              },
+            };
+          if (record.event.type === 'session.text.ended')
+            return {
+              ...record,
+              event: {
+                type: 'permission.asked',
+                data: {
+                  id: 'per_child2',
+                  sessionID: CHILD,
+                  action: 'shell',
+                  resources: ['echo two'],
+                  save: ['echo *'],
+                },
+              },
+            };
+        }
+        return childAsk('shell', ['echo one'])(record);
+      },
+      respond: childGovernance({ build: [], general: [] }),
+      holdUntil: (request) =>
+        request.method === 'POST' &&
+        request.path.endsWith('/permission/per_child/reply')
+          ? () => releaseReply
+          : undefined,
+      holdFrame: (record) =>
+        record.kind === 'sse' &&
+        record.event?.type === 'permission.asked' &&
+        record.event.data?.id === 'per_child2'
+          ? () => releaseSecond
+          : undefined,
+    });
+    await h.start({ approvalMode: 'ask' });
+    const first = await h.turn('DO_TASK now');
+    await h.waitFor(completedFor(first.turnId));
+    await h.waitFor(
+      (event) =>
+        event.method === 'request.opened' && event.requestId === 'per_child',
+    );
+    const answering = h.adapter.respondToRequest(
+      'thread-1',
+      'per_child',
+      'acceptForSession',
+      { sessionGrantScope: 'all' },
+    );
+    await h.waitFor(() => repliesTo(h, CHILD).length === 1);
+    // The move to Auto drops the session's grants while the reply is held.
+    await h
+      .turn('DO_BASH next', { approvalMode: 'auto' })
+      .catch(() => undefined);
+    releaseReply = true;
+    await answering;
+    releaseSecond = true;
+    // Auto does not answer a shell ask, and no grant survived the move.
+    expect(
+      await h.waitFor(
+        (event) =>
+          event.method === 'request.opened' && event.requestId === 'per_child2',
+      ),
+    ).toMatchObject({ payload: { rawInput: { resources: ['echo two'] } } });
+    expect(repliesTo(h, CHILD)).toEqual([{ decision: 'once' }]);
   });
 
   test('a turn stopped on a rejection OpenCode will not take ends only when OpenCode says its execution ended; meanwhile a next turn is refused as busy and a steer as too late', async () => {

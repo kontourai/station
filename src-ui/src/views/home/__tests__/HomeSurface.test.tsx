@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -22,6 +24,12 @@ vi.mock('../../../contexts/useShowSurface', () => ({
 // and Project queries (the dock's own hooks), and this file mounts no query
 // client. The cross-surface agreement is pinned in ActivityList.test and
 // ChatInboxHoverCard.test, which feed those reads.
+vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../contexts/ApiBaseContext')
+  >()),
+  useHostRequestAuthorityScope: () => null,
+}));
 vi.mock('../../../hooks/useGitLocationByThreadId', () => ({
   useGitLocationByThreadId: () => new Map(),
 }));
@@ -39,6 +47,22 @@ vi.mock('../../../components/home/HomeStartComposer', () => ({
     <form aria-label="Start work" data-compact={String(Boolean(compact))} />
   ),
 }));
+// What Station found on first run has its own tests (`FoundEngines.test.tsx`);
+// Home only decides where it stands, and reads nothing from the server here.
+vi.mock('../../../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({
+    rows: [],
+    hostName: 'this computer',
+    loading: false,
+    error: false,
+    refetch: () => undefined,
+    lede: undefined,
+  }),
+  FoundEngines: () => <section aria-label="What Station found" />,
+}));
+vi.mock('../../../hooks/useProjectNames', () => ({
+  useProjectNames: () => new Map(),
+}));
 vi.mock('../../../hooks/useProjectIcons', () => ({
   useProjectIcons: () => new Map(),
 }));
@@ -46,6 +70,21 @@ vi.mock('../../../hooks/useProjectIcons', () => ({
 // is the pinned entry whose place Home decides.
 vi.mock('../../../components/home/HomeCoordinatorCard', () => ({
   HomeCoordinatorCard: () => <section aria-label="Coordinator pin" />,
+}));
+
+// What Station found owns its own tests (`FoundEngines.test.tsx`); it reads
+// the engine connections and the system status, which this file does not
+// mount. Here it is the block a first visit puts where the action cards go.
+vi.mock('../../../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({ lede: undefined }),
+  FoundEngines: () => <section aria-label="What Station found" />,
+}));
+// The card slot owns its own tests (`HomeCardSlot.routes.test.tsx`); here it
+// is the one card whose place under the composer Home decides.
+vi.mock('../../../components/home/HomeCardSlot', () => ({
+  HomeCardSlot: ({ fresh }: { fresh: boolean }) => (
+    <section aria-label="Home card" data-fresh={String(fresh)} />
+  ),
 }));
 
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
@@ -160,6 +199,79 @@ describe('HomeSurface live-lane focus', () => {
     expect(screen.queryByRole('heading', { name: /^Running/ })).toBeNull();
     expect(document.activeElement).toBe(open('Wire the delegate verbs'));
   });
+});
+
+test('Home forgets Details when its row leaves and moves focus after snoozing', async () => {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    matches: media === '(pointer: coarse)',
+    media,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  try {
+    const current = item(
+      'action-item',
+      'Review current work',
+      'Station',
+      2,
+      'Ready',
+    );
+    const following = item(
+      'next-item',
+      'Review following work',
+      'Station',
+      3,
+      'Ready',
+    );
+    const client = new QueryClient();
+    const home = (workItems: HomeWorkItem[]) => (
+      <QueryClientProvider client={client}>
+        <HomeSurface
+          model={model({ workItems })}
+          continuation={null}
+          onNavigate={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const view = render(home([current, following]));
+    const row = () =>
+      screen.getByRole('button', { name: /^Review current work/ });
+    const sheet = () =>
+      screen.queryByRole('dialog', { name: 'Details for Review current work' });
+    fireEvent.contextMenu(row());
+    await screen.findByRole('dialog', {
+      name: 'Details for Review current work',
+    });
+
+    view.rerender(home([following]));
+    expect(sheet()).toBeNull();
+    view.rerender(home([current, following]));
+    expect(sheet()).toBeNull();
+    expect(row()).toBeTruthy();
+
+    row().focus();
+    fireEvent.contextMenu(row());
+    const choice = within(
+      await screen.findByRole('dialog', {
+        name: 'Details for Review current work',
+      }),
+    ).getByRole('button', { name: /^In 1 hour,/ });
+    choice.focus();
+    fireEvent.click(choice);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen
+          .getByText('Review following work', { exact: true })
+          .closest('button'),
+      ),
+    );
+    expect(sheet()).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Review current work/ }),
+    ).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 describe('HomeSurface composition', () => {
@@ -669,5 +781,42 @@ describe('HomeSurface coordinator pin (#3628)', () => {
     expect(
       actions.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+});
+
+describe('HomeSurface card slot', () => {
+  beforeEach(() => localStorage.clear());
+
+  test('a first visit puts the one card after what Station found', () => {
+    renderHome({ firstSession: true, projects: [], workItems: [] });
+    const found = screen.getByRole('region', { name: 'What Station found' });
+    const card = screen.getByRole('region', { name: 'Home card' });
+    expect(card.getAttribute('data-fresh')).toBe('true');
+    expect(
+      found.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Home card' })).toHaveLength(
+      1,
+    );
+  });
+
+  test('a page with work puts the one card right under the composer, not as a first visit', () => {
+    renderHome({
+      firstSession: false,
+      workItems: [item('a', 'Wire the verbs', 'Station', 2)],
+    });
+    const composer = screen.getByRole('form', { name: 'Start work' });
+    const card = screen.getByRole('region', { name: 'Home card' });
+    const recent = screen.getByText('Wire the verbs');
+    expect(card.getAttribute('data-fresh')).toBe('false');
+    expect(
+      composer.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      card.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Home card' })).toHaveLength(
+      1,
+    );
   });
 });

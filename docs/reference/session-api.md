@@ -59,6 +59,16 @@ bounded replay. An explicit fork creates a separate Conversation. A handoff
 while the current Session still has a turn running, or has not settled, is
 refused (`409`) with `code: "conversation_handoff_predecessor_busy"`
 (`CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE`).
+The handoff routes refuse a request that conflicts with the conversation's
+state with `409` and a code from `CONVERSATION_HANDOFF_REFUSAL_CODES`:
+`conversation_handoff_idempotency_conflict` (the key already names a different
+target or message), `conversation_handoff_awaiting_target` (an earlier handoff
+is reserved and its target Session has not started),
+`conversation_handoff_session_changed` (a staged handoff named a Session the
+conversation has moved past) and `conversation_handoff_context_change_pending`
+(a staged handoff met an unsent context change). An ordinary `/chat` send that
+meets a reserved handoff is refused the same way, `409` with
+`conversation_handoff_awaiting_target`.
 
 An ordinary follow-up is refused while the native return's seed-bearing turn
 has no observed completion, including a failed or uncertain turn. Acceptance of
@@ -103,8 +113,10 @@ identity with context sent to its predecessor. Context-start consumption
 remains a separate boundary; ordinary context replacement and fork delivery are
 not qualified by this native-return receipt.
 
-New seed-backed ordinary continuations and `continue-from-history` context starts
-also pin their exact text and source cutoffs before the replacement provider
+A `continue-from-history` context boundary starts a fresh engine Session and
+carries the chat text. It skips native resume even when the predecessor
+recorded a cursor. Both these starts and seed-backed ordinary continuations
+pin their exact text and source cutoffs before the replacement provider
 starts. A seed reads each message at its full size, including a reply Station
 stored out of line, so a long reply is seeded whole or disclosed as omitted,
 never cut to its preview. Retries recheck source access and use that pin, even if a cursor becomes
@@ -345,7 +357,8 @@ the operator's `coding:exec` grant to name one (one of the owner's own devices
 with owner-device standing counts as the operator in person); without it the route answers
 `403` with `code: "working-directory-not-granted"` and starts nothing. This
 applies to `/chat`, `/chat/delegated`, `/chat/background`,
-`/conversations/:conversationId/handoff` and `POST /api/orchestration/delegations`;
+`/conversations/:conversationId/handoff`, `/conversations/:conversationId/staged-handoff`
+and `POST /api/orchestration/delegations`;
 the other routes the rule covers are listed in the [API reference](api.md#choosing-a-working-folder).
 The operator credential is unaffected, and so is the roundtrip script at the end
 of this page when it runs with the operator credential (a paired device's
@@ -413,14 +426,13 @@ affects new Sessions; continuing a qualified retained Session still requires
 current authorization for its recorded directory. The receipt itself grants no
 authority.
 
-A station-control call to `delegate_task` or `send_message` from a delegated
-child is refused before anything starts: `POST /api/orchestration/delegations`
-and `/chat`, `/chat/delegated` and `/chat/background` answer `403` with
-`delegated_tool_blocked`, ahead of the delegation depth limit and on every
-engine whose call carries a verified station-control caller. The decision uses
-the calling Session's own recorded delegation context, so a request body cannot
-re-allow it. See [tool-policy delivery](../conformance/tool-policy-delivery.md)
-for the callers this covers.
+Station derives delegation lineage from the verified calling Session. A child
+can call `delegate_task` to start another child in its current Project on
+this Station, subject to its inherited tool and depth limits. The request never
+chooses its own parent or root. A child calling `send_message` still receives
+`403` with `delegated_tool_blocked`. A child at its depth limit receives
+`delegation_depth_exceeded` if it tries to delegate. See [tool-policy
+delivery](../conformance/tool-policy-delivery.md).
 
 A delegation's dispatch response (`POST /api/orchestration/delegations`) also
 carries `resolution.confinement` once its session has started (#2494). It is
@@ -542,17 +554,17 @@ Sessions. A continuation can move to a new Session (the one it used ended, or
 the request names a model its engine cannot switch to mid-Session), so before
 it may do that Station reads the turn ledger for the key across every Session
 of the conversation. Known original input is compared before replay or a new
-provider effect: changed input returns `client_turn_input_conflict`. Matching input, or legacy unknown proof,
-can replay a started turn (`providerTurnId`); authorized staged attachments
-are bound to that turn. Staged bytes are authorized against the earlier claim's
-Session and read without binding before digest comparison, including retained,
-dead-invoked and reclaimable claims. The production continuation uses the caller's
-read authority across every materialized Session; an unavailable or unreadable
-lineage fails closed before key inspection or staged hydration. The same rule
-applies before inbox admission and to the recorded sender's inspections during
-placement and abandoned-start recovery; an unavailable result is never an empty
-ledger or permission to send. Only after a safe start or replay is chosen
-are they bound to its actual Session; tombstones retain no input proof.
+provider effect. Changed input returns `client_turn_input_conflict`. An exact
+staged retry can replay a started turn (`providerTurnId`) without reading its
+bytes. The turn claim identifies the authenticated uploader and ordered refs.
+Different refs conflict even if the bytes are the same. Unverifiable legacy
+turns cannot acknowledge a staged retry. Station binds the refs only for a
+fresh provider send or the first queue submission. The production continuation
+uses the caller's read authority across every materialized Session. An
+unavailable or unreadable lineage fails closed before key inspection or staged
+hydration. The same rule applies before inbox admission and to the recorded
+sender's inspections during placement and abandoned-start recovery. Retention
+tombstones preserve the key without preserving input proof.
 An identical key another attempt still holds
 joins that attempt: the retry waits (bounded) for its turn and answers with
 it, or is refused `409` with the retryable `code: "client_turn_in_flight"` if
@@ -627,7 +639,9 @@ refusal; a request alone does not prove storage.
   reference is accepted for the held entry (released if it is not queued), the
   entry lists them as `attachments` descriptors (kind, name, MIME type, size;
   never bytes), and placement sends them with the message. The same key with
-  different files is a different message. Without the flag a busy send with
+  different file bytes or different staged refs is a different message. An
+  older inbox entry without exact stage identity cannot acknowledge a staged
+  retry. Without the flag a busy send with
   files is not held. Plain automatic replay may queue; its background
   resource-admission class persists through placement. Its `target.agent` and
   `target.workspace` must name exactly the conversation's binding, since that
@@ -684,11 +698,11 @@ DELETE /api/orchestration/conversations/<conversationId>/inbox/<clientTurnId>
 
 `GET` lists the conversation's held messages (`ConversationInboxEntry`:
 `state` is `queued`, `sending`, `sent`, `unconfirmed`, `refused` or
-`cancelled`, with `position` among those still waiting, and for a `refused`
+`cancelled`, with `position` among the follow-ups still waiting, and for a `refused`
 or `unconfirmed` one a `reasonCode` and a fixed `reason`, never the refusal's
 own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `may_have_been_sent`, `start_deadline`, `unreadable_entry`, `session_ended`,
-`execution_engine_changed`, `provider_session_start_failed`,
+`execution_engine_changed`, `execution_credential_changed`, `provider_session_start_failed`,
 `model_not_advertised`, `continuation_workspace_unbound`,
 `continuation_workspace_direct_mismatch`,
 `continuation_workspace_project_context_missing`,
@@ -733,13 +747,16 @@ retry returns its retained entry even after the head advances. Changed input
 returns HTTP409 `inbox_key_conflict`. A new entry with a stale head returns
 HTTP409 `inbox_stale_head` and `currentHead`, without a write.
 
-- **Steer:** text and head are durable before handoff. Native placement is
+- **Steer:** Station records the active Session and the turn's opening event
+  with the text before handoff. If the head has no active turn, admission
+  answers `inbox_stale_head`. If the target ends before placement, the entry
+  is refused with `steer_turn_ended`. Native placement is
   engine-defined and disclosed, including OpenCode and ACP sessions whose
   handshake selects a native channel. Other ACP sessions can interrupt the
   active prompt, wait for its terminal answer, and re-prompt with a continuation
   instruction on the same turn. Where Station owns the loop,
-  input waits for its next observed post-tool boundary; otherwise it waits
-  for the next turn boundary. The current VoltAgent loop observes the boundary
+  input waits for its next observed post-tool boundary in that turn.
+  The current VoltAgent loop observes the boundary
   after the preceding step's tools settle. Prompt injection leaves the entry
   claimed. It becomes sent only after the carrying model request returns and
   its user message and steer event are recorded durably. A crash before that
@@ -765,6 +782,25 @@ HTTP409 `inbox_stale_head` and `currentHead`, without a write.
   notes older than seven days (`inboxSettledRetentionMs`). Steer replay fences
   remain until conversation deletion.
 
+When the inbox read includes `data.queueControls: true`, the same POST
+supports these actions on the caller's still-waiting follow-ups:
+
+- `{kind: 'edit', key, previous, message}` replaces the text if the previously
+  read text still matches. It preserves the key, attachments and position.
+- `{kind: 'move', key, neighbor, direction}` swaps two adjacent entries from
+  the same sender if the observed order still matches. Direction is `up` or
+  `down`.
+- `{kind: 'promote', key, source, message, expectedTurn}` uses a fresh UUID for
+  `key`, the waiting entry's key for `source`, and the inbox read's opaque
+  `data.queueSteerTarget` for `expectedTurn`. The target stays stable as the
+  turn streams. Station withdraws the source and admits an attachment-free
+  steer in the same transaction. The source key stays retired so an older
+  client retry cannot restore the follow-up. A changed turn or unavailable
+  steering leaves the source queued.
+
+Edit and move return 200, while accepted promotion returns 202 with the steer
+entry. An entry already claimed for placement cannot be edited or moved.
+
 A handoff occurs at most once per durable claim. A crash between claim and
 acknowledgement leaves `unconfirmed`: the UI says **May have been sent** and
 never automatically replays it. **Review and resend** restores text into an
@@ -779,8 +815,12 @@ with `whenBusy: 'queue'`; a definitive unqueued refusal of a composer send
 restores the draft. A replay neither clears nor restores the composer.
 Legacy sessionStorage records lack a Station/authority identity and remain
 review-only, without automatic drain or reassignment to the current account.
-Offline steering can retain an already observed, authority-scoped head; without
-one the text stays in the composer.
+New hosts expose `steerHead` in the inbox snapshot. Pass it as the steer’s
+`expectedHead`. It identifies the running turn and stays valid while that turn
+streams; a different turn refuses it. A null value means there is no running
+turn to steer. Older hosts expose only `currentHead`. Offline steering can
+retain an already observed, authority-scoped head; without one the text stays
+in the composer.
 
 ### State the engine you expect
 
@@ -800,7 +840,44 @@ the message names the two engines. Absent, no expectation is stated. The fields
 are strict: nothing beside `kind` (and `connectionId` for a connection) is
 accepted, so it cannot carry an endpoint or credential.
 
-The Station UI states it only on a chat's first send, only to this Station
+### State the account you signed in to
+
+A client that has just had a person sign an engine in, and starts their message on
+it, states the credential selection it was shown as a second precondition:
+
+```json
+{ "expectedCredential": { "profileRef": null, "namespace": "<opaque name>" } }
+```
+
+`profileRef` is the saved account (`null` is the engine's default account) and
+`namespace` the opaque name the accounts read gave the default account's
+credential namespace. It never selects. The target Station resolves the credential
+selection itself, from the Agent's own pin and the connection's saved settings, at
+the point it prepares the engine, and when that is another account (a saved account
+became the active one, the Agent selects one, the namespace moved), or cannot be
+read, the request is refused with `409` and `code: "execution_credential_changed"`
+before anything is started. It is judged twice, from two reads: when the target is
+resolved, and again where the engine's adapter selects its credential and builds its
+launch environment, against the very settings the spawn is built from, so a change
+made between the two refuses the start before a process is created. The Agent's own
+saved account wins over the connection's active one, as it does when a session
+starts. A default-account expectation also holds only while the launch still
+authenticates with the engine's CLI login: a Runs through proxy key or an explicit
+credential selected after the sign-in was shown refuses the start with the same code.
+The refusal's message is one plain sentence for its reason (a saved proxy, the
+connection's custom settings, the Agent's saved account, another active account, a
+moved namespace, or a selection that could not be read); it names no Agent, account or
+path and says once that nothing was sent. The fields are strict (nothing beside `profileRef` and
+`namespace`), so it carries no path and no secret. A Station that predates the field
+ignores it, so a caller that needs the guarantee must know its receiver's version;
+one that cannot check it refuses rather than run on an unverified selection. The
+Station UI states it only on the first send of a chat started from "Sign in and
+start".
+
+The Station UI keeps what a first send was shown (the engine and the account) in
+its durable outbox row, and a replay of that row after the app lost its answer
+states them again unchanged, so a replay never runs on an engine or account the
+person was not shown. The Station UI states `expectedEngine` only on a chat's first send, only to this Station
 (an explicit current Environment, not a Project's default Environment), and
 only when its Agent catalog snapshot is settled; it re-reads the catalog and
 asks the user to look again after a refusal. A receiver from before this field
@@ -837,6 +914,33 @@ binding and expected fingerprint. Continuation reconstructs them from persisted
 session metadata. Changing the engine on a bound conversation requires an
 explicit handoff; omitting the override on that handoff restores the authored
 binding and model default.
+
+### Send a staged Agent change
+
+With **Stage chat Agent changes** enabled, submit the first message with
+`POST /api/orchestration/conversations/:conversationId/staged-handoff`. Supply
+the ordinary handoff target and idempotency key, `target.expectedEngine`, and
+`stagedHandoff: { expectedCurrentSessionId, contextPolicy: "continue-from-history" }`.
+A selected model travels as `target.model.override` on that exact connection.
+A receiver-owned engine default with its own engine connection uses the Agent
+selector for engine changes. General-purpose profiles can use a compatible
+execution override under the same profile checks as other handoffs.
+
+Station requires an idle, current source Session and refuses while a follow-up
+is queued. A successful Send starts a fresh Session with bounded authorized
+conversation text, a short record of recent work, and the submitted first
+message. The record includes the source working directory, settled turn outcomes,
+reported tool names and counts, reported file changes and pull requests, and a
+redacted excerpt of the latest recorded source error when those facts are available.
+Tool arguments and outputs stay with the source. Prior attachment bytes,
+engine-native cursors and engine-local tool state stay with the source.
+The message can include attachments supported by the selected engine. If the
+response is lost, check the handoff status using the same key before trying
+another Send. A same-key retry must identify the same request.
+A conversation owner can withdraw a request that has no reservation with
+`DELETE /api/orchestration/conversations/:conversationId/handoffs/:idempotencyKey`.
+The withdrawal is durable. A late request under the same key cannot reserve
+a successor. Station refuses withdrawal after the reservation exists.
 
 The optional conversation-open `execution.environment: { kind: "current" }`
 requires the authorized current child's persisted start Environment identity to
@@ -981,7 +1085,7 @@ requests through simulated process streams; they are not a live Codex receipt.
   "threadId": "string, required, min length 1",
   "requestId": "string, required, min length 1 — from the request.opened event",
   "decision": "'accept' | 'acceptForSession' | 'decline' | 'cancel'",
-  "sessionGrantScope": "'server' | 'rule', optional, only with acceptForSession",
+  "sessionGrantScope": "'server' | 'rule' | 'all', optional, only with acceptForSession",
   "expectedRequestEventId": "string, optional — the exact request.opened event answered",
   "viewedContentDigest": "'sha256-<hex>', required to allow a request with spilledContent"
 }
@@ -1151,6 +1255,28 @@ one-call accept, never a wider grant. A prefix containing `*` or `"` is
 not offered. The inbox offers it as the
 `acceptForSessionRule` action.
 
+`sessionGrantScope: 'all'` ("Allow everything for this session") widens an
+`acceptForSession` answer to every later request in that Session that a
+grant may answer. It is for a Session that cannot run at full access, such
+as a confined, automation-dispatched one, and changes neither its
+confinement nor its approval mode. Claude, Codex, native OpenCode, and ACP
+Sessions offer it when the `request.opened` payload carries
+`sessionGrantAll: true`. Requests addressed to a person (a plan exit,
+a question, a Station authority change) are excluded. ACP requires an
+allow-once option and rejects an `all` answer without one, leaving the request
+open. Orchestration keeps `sessionGrantAll` only for adapters that declare the
+scope. The adapter keeps the grant itself and mints no tool
+grant with it. It answers the answered request and each later one once
+(never OpenCode's `always` or an ACP engine's allow-always; an ACP request
+offering only allow-always goes to a person), after Station's own
+rejections and staged policy, and never for a request addressed to a
+person, an OpenCode configuration edit Station gives a person, or a
+delegated child that may not grant approvals. A change of approval mode
+drops it, and a reply still in flight across that change grants nothing.
+An engine that does not declare the scope
+takes the answer as the plain per-tool `acceptForSession`, which is
+narrower. The inbox offers it as the `acceptForSessionAll` action.
+
 A Claude Session also treats these as escalations that always prompt, even
 under a tool grant or an agent's `autoApprove` of `*` (#2932): the sandbox
 network-host ask (`SandboxNetworkAccess`), which offers no session option and
@@ -1246,8 +1372,9 @@ as `acknowledgement`:
   and no `acknowledgement`; a later decision on it is refused. A close that
   crosses Station's reply in flight still reads `acknowledged`, although
   Codex discarded that reply: its close does not say which came first.
-- `in-process` (Station's own engine): consumed in-process; no delivery
-  event follows.
+- `in-process` (Station's own engine, and the GitHub Copilot (SDK)
+  engine's permission callback): consumed in-process; no delivery event
+  follows.
 - `none` (Claude Code, ACP): the protocol has no acknowledgement, so
   delivery is not reported.
 
@@ -1348,9 +1475,16 @@ The remaining controls are defined by
   handshake advertises this command and instruction history; an absent flag or
   an older host rejecting the unknown command is not permission to fall back.
 
+  With `controls.steer.images`, input may be `{ text, attachmentRefs }`.
+  Stage images using the same Station credential. The references, their order
+  and text are bound to the child instruction receipt. Text may be empty for
+  an image-only instruction. Expired or foreign stages fail before dispatch.
+
   Codex support follows observed child protocol and active turn facts, not model
   names. Captures with Codex 0.164 show v1 accepting child `turn/steer` and v2
-  rejecting direct app-server input. This provider evidence does not establish
+  rejecting direct app-server input. With codex-cli 0.167.0, the Station
+  adapter sent a PNG to an active v1 child and a local model endpoint received
+  its pixels in that child's next request. This provider evidence does not establish
   an end-to-end Station HTTP or deployed-device journey.
 
   A Muse workflow's turn ends when it launches its children, so the Muse
@@ -1400,6 +1534,18 @@ and `stopSession` (`{ type: 'stopSession', threadId }`).
 
 External transcript observation does not grant control of the original terminal
 process.
+
+When Station builds a conversation index for older events, it picks the newest
+text value for owner, Agent, and Project metadata. Startup can also recover a
+missing Project label in a bounded batch of already-indexed conversations.
+Existing owner and Agent bindings are kept during that Project-label repair.
+
+On cold follow, Station reads at most 64 recent configuration events to find
+the attachment's prior Project attribution. A full window without a claim
+leaves that attribution unknown. A new Project observation can record a
+recovery tied to the newest configuration in the window. An unattributed
+observation alone leaves a possibly older Project label in place. The follower
+advances its remembered attribution only after the configuration event commits.
 
 A read-only attached session's summary carries `attachedSourceActivity`
 (`{ state: 'active' | 'quiet' | 'idle', lastWriteAt? }`), derived at read time
@@ -1789,13 +1935,30 @@ could not be made durable. Foreground execution can return
 `outcome: "indeterminate"` and `code: "foreground_message_indeterminate"` with
 the known Session/receipt detail. Inspect that Session; do not resend the
 request merely because it returned an error or the receipt lookup is empty.
+Until Station can tell whether that turn reached the engine, later sends to the
+same Session are refused with `turn_start_held` (or
+`turn_start_held_until_restart` on an engine that cannot report its process
+ending). Once the Session's engine process is observed gone, the next send
+records the held turn as interrupted (the same banner and abort boot recovery
+writes, with an engine-ended reason) and proceeds; otherwise the turn's own
+end or the next boot settles it. If the engine is seen to end before any
+further send, its Session's end records the held turn as interrupted the same
+way. A Claude engine observed to exit ends its
+Session, so the next message by the conversation id runs in a new Session. If
+that Session failed while its engine process still runs, Station stops the
+process first; until it has stopped, a continuation or an Agent handoff is
+refused with `conversation_predecessor_engine_live` and nothing is sent. A
+send that names an earlier Session of a conversation whose engine cannot be
+resumed is refused with the conversation id to continue by instead.
 A transport failure after dispatch can also leave the outcome uncertain.
 In the [chat UI](../../src-ui/src/hooks/orchestration/queueDrain.ts), an intermediary's
 error page during a queued send leaves the message in the queue; the page does
 not establish a Station refusal. An uncertain
 [Agent change](../../src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx)
-also retains its request. Use **Check status** or the
-offered retry for that request rather than starting another handoff.
+also retains its request. The dialog automatically checks status on a bounded
+background schedule (and on visibility or online recovery), falling back to
+**Check status** or the offered retry for that request rather than starting
+another handoff.
 These endpoints establish recorded receipt state, not permission to retry:
 
 ```
@@ -2287,7 +2450,9 @@ GET /api/orchestration/events?threadId=X   # filtered to one session
 A connect without a usable cursor takes the snapshot path. A valid numeric
 `Last-Event-ID` can instead replay the authorized gap and catch up without an
 initial snapshot. Retain the server's SSE `id` and stream epoch; send the epoch
-back as `X-Station-Stream-Epoch`. A changed epoch, invalid/ahead cursor or gap
+back as `X-Station-Stream-Epoch`. The epoch stays the same across ordinary
+restarts and changes when a supported home restore brings back an older event
+store. A changed epoch, invalid/ahead cursor or gap
 outside the replay budget requires snapshot recovery. The
 `orchestration:caughtUp` marker carries the safe resume cursor (and epoch when
 available) after the replay/snapshot boundary, before buffered live delivery.
@@ -2562,6 +2727,11 @@ answer it instead of offering a local reply. The field is absent for work this
 Station runs. A server that predates the field omits it; a reply sent to a peer
 record through that server is still refused, not delivered elsewhere.
 
+An item for a session this Station runs links to the chat dock on that session,
+inside its Project when it has one (`notificationSessionHref`, the href its
+notification opens). That includes `session-failed`: the dock shows the recorded
+failure.
+
 The same record also opens in Activity from every work-item surface: Home's
 continue action and lists, the dock inbox, the mobile task switcher, the
 Sessions list, and a project's live work. Its agent slug and conversation id
@@ -2742,3 +2912,27 @@ reply**. This display does not enable Stop or Steer for a closed turn.
 
 Elapsed displays share `src-ui/src/utils/relativeTime.ts` and use `45s`,
 `2m 1s`, and `1h 4m`. Under an hour, live clocks retain seconds.
+
+## Third-party history preview
+
+A Station owner can browse the host's provider transcripts through the enabled
+**Third-party history** Feature Preview on a personal Station.
+
+- `GET /api/orchestration/external-history?offset=0&search=` returns one bounded
+  recent catalog page. Specify `provider` to page further through that engine.
+  It reports partial results when a scan reaches its budget or cannot complete.
+- `GET /api/orchestration/external-history/:id/transcript` reads a bounded text
+  preview without importing it. The response sets `truncated` when it shortens
+  or omits text to keep the preview small. Pass the returned `nextCursor` on a later
+  request to keep reading the same transcript. Pass `from=start` to start at the
+  beginning. Only sources that can read
+  transcripts expose this operation.
+- `POST /api/orchestration/external-history/:id/import?operationId=…` saves a bounded batch
+  through the ordinary attached-session owner. The returned `threadId` is
+  the saved Session. Repeat with the same operation ID while `more` is true.
+  Use `DELETE /api/orchestration/external-history/:id/import/:operationId` to
+  cancel independently of the HTTP transport. Canceling stops pending work
+  between writes. Already committed records and progress remain available.
+
+The catalog IDs and cursors are opaque and scoped to the serving Station.
+Refresh the catalog if a source or its cursor expires.

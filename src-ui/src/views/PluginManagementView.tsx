@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
-import type { NavigationView } from '../types';
 import './PluginManagementView.css';
 import './page-layout.css';
 import './editor-layout.css';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { describePermission } from '../core/permission-vocabulary';
+import { APPS_SUBTITLE } from './apps/appsCopy';
 import { NewPluginModal } from './plugin-management/NewPluginModal';
 import { PluginDetailPanel } from './plugin-management/PluginDetailPanel';
 import { PluginEmptyState } from './plugin-management/PluginEmptyState';
@@ -18,11 +18,7 @@ import { usePluginManagementViewModel } from './plugin-management/usePluginManag
 import { soleLayoutTargetProject } from './plugin-management/view-utils';
 
 /* ── Main View ── */
-export function PluginManagementView({
-  onNavigate,
-}: {
-  onNavigate: (view: NavigationView) => void;
-}) {
+export function PluginManagementView() {
   const {
     activeProposal,
     cancelProposedUpdate,
@@ -56,6 +52,7 @@ export function PluginManagementView({
     layoutAssignment,
     loadingProviderDetails,
     message,
+    setMessage,
     plugins,
     previewData,
     previewMutation,
@@ -93,19 +90,36 @@ export function PluginManagementView({
     togglePreviewSkip,
     toggleProjectSelection,
     toggleProvider,
+    updateCheck,
     updateMutation,
     updatePlugin,
     updates,
   } = usePluginManagementViewModel();
   const [showNewPlugin, setShowNewPlugin] = useState(false);
+  const checkStatus = updateCheck.isError
+    ? 'unavailable'
+    : updateCheck.data?.status;
+  const checkMessage = updateCheck.isFetching
+    ? 'Checking for plugin updates…'
+    : checkStatus === 'unavailable'
+      ? 'Plugin update check unavailable.'
+      : checkStatus === 'partial'
+        ? 'Some plugin update sources could not be checked.'
+        : checkStatus === 'unknown'
+          ? 'This Station did not report whether the update check completed.'
+          : updateCheck.data?.managedByPolicy?.length
+            ? 'Some plugin updates are managed by policy.'
+            : checkStatus === 'complete' && updates.length === 0
+              ? 'No plugin updates found.'
+              : null;
 
   return (
     <>
       <SplitPaneLayout
-        label="plugins"
+        label="apps"
         listClassName="plugins__list"
-        title="Plugins"
-        subtitle="Manage installed plugins"
+        title="Apps"
+        subtitle={APPS_SUBTITLE}
         items={items}
         loading={isLoading}
         error={pluginsError}
@@ -125,7 +139,7 @@ export function PluginManagementView({
         }}
         addLabel="Install plugin"
         listEmptyTitle="No plugins installed yet"
-        listEmptyDescription="Install one from a folder or Git URL, or browse Registry."
+        listEmptyDescription="Find apps in Discover, or install a plugin from a folder or Git URL."
         headerActions={
           <>
             {/* Beside Install plugin: someone looking to add a plugin is
@@ -138,15 +152,23 @@ export function PluginManagementView({
             >
               New plugin
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="plugins__registry-btn"
-              onClick={() => onNavigate({ type: 'registry', tab: 'plugins' })}
-            >
-              Browse Registry
-            </Button>
           </>
+        }
+        listIntro={
+          checkMessage && (
+            <div className="plugins__update-check">
+              <span role="status">{checkMessage}</span>
+              {checkStatus && checkStatus !== 'complete' && (
+                <Button
+                  size="sm"
+                  disabled={updateCheck.isFetching}
+                  onClick={() => void updateCheck.refetch()}
+                >
+                  Retry update check
+                </Button>
+              )}
+            </div>
+          )
         }
         emptyIcon={<PlugGlyph />}
         emptyDescription="Select a plugin from the list or install a new one"
@@ -185,6 +207,7 @@ export function PluginManagementView({
               })
             }
             onRemove={setRemoveConfirm}
+            onRecoveryOutcome={setMessage}
             onToggleProviders={toggleExpandedProviders}
             onToggleProvider={toggleProvider}
             onSaveSetting={savePluginSetting}

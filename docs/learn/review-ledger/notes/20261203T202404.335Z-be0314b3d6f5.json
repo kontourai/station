@@ -1,0 +1,7 @@
+{
+  "revision": "13078264e592b8249fa5cfced127df3f65746b41",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Native-engine paragraph after the ACP one now says the settings are written before registration, a failed settings write registers nothing, and a refused registration puts the settings back. Checked against connection-service.ts saveConnection and its two tests.","inputs":["docs/reference/api.md","src-server/services/connections/connection-service.ts"]}
+  ]
+}

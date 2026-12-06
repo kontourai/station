@@ -1,0 +1,7 @@
+{
+  "revision": "4ad3926e9e3f015aee378fcef6cadc260bb95451",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Only the trailing column's reserved width changed, so a row title ellipsizes before the widened action; the motion page's claims about row hover and reveal timing are unchanged.","inputs":["src-ui/src/components/inbox-row/InboxRow.css"]}
+  ]
+}

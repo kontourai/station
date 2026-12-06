@@ -27,7 +27,6 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { trackRecentLayout } from '../hooks/useRecentLayouts';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
@@ -37,6 +36,7 @@ import {
   workspacePaneDirectRoute,
   workspacePaneRequiresLayoutIdentity,
 } from '../workspace-panes/workspacePaneDirectRoute';
+import { COMPUTERS_PATH } from './connections-hub/connection-sections';
 import { MemberProjectPage } from './project-page/MemberProjectPage';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
 import { ProjectKnowledgeSection } from './project-page/ProjectKnowledgeSection';
@@ -53,14 +53,17 @@ import {
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectPageHeader } from './project-page/ProjectPageHeader';
 import { ProjectPluginPublishSection } from './project-page/ProjectPluginPublishSection';
-import type { ProjectRoomProps } from './project-page/ProjectRoom';
 import { ProjectRoom } from './project-page/ProjectRoom';
 import { ProjectTasksSection } from './project-page/ProjectTasksSection';
+import { ProjectWebMcpShare } from './project-page/ProjectWebMcp';
 import { useProjectSearch } from './project-page/project-room-navigation';
 import { SetupRecommendationsCard } from './project-page/SetupRecommendationsCard';
 import type { AvailableLayout } from './project-page/types';
 import { useListScrollMemory } from './project-page/useListScrollMemory';
-import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
+import {
+  ProjectRepositoriesSection,
+  ProjectSourcesSection,
+} from './project-settings/ProjectSourcesSection';
 import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
 import './project-page-frame.css';
 import './ProjectPage.css';
@@ -100,7 +103,7 @@ export function ProjectPage({ slug }: { slug: string }) {
               title="Sign in to this Station account"
               description="A native relay route is selected. Sign in to its Station account before opening shared Projects."
               action={
-                <Button onClick={() => navigate('/connections/computers')}>
+                <Button onClick={() => navigate(COMPUTERS_PATH)}>
                   Open Station connections
                 </Button>
               }
@@ -215,7 +218,9 @@ function ProjectOperatorPage({
 }: {
   slug: string;
   project: ProjectConfig;
-  requestScope: ProjectRoomProps['requestScope'];
+  requestScope: NonNullable<
+    ReturnType<typeof useScopedProjectPageViewQuery>['requestScope']
+  >;
 }) {
   const { setLayout, navigate, updateParams } = useNavigation();
   // #5072: this Project's own alerts are not sent here while it is shown.
@@ -253,9 +258,19 @@ function ProjectOperatorPage({
   const {
     data: layouts = [],
     isLoading: layoutsLoading,
+    isFetching: layoutsFetching,
     isError: layoutsError,
     refetch: refetchLayouts,
-  } = useProjectLayoutsQuery(slug);
+  } = useProjectLayoutsQuery(slug, {
+    // IndexedDB can still hold the list from before an applied layout.
+    refetchOnMount: 'always',
+  });
+  const layoutsPending = layoutsLoading || layoutsFetching;
+  const layoutOpenNotice = layoutsPending
+    ? 'Layouts are still loading.'
+    : layoutsError
+      ? 'Could not load layouts. Close this picker and retry.'
+      : undefined;
   const { data: gitStatus } = useGitStatus(slug, project?.workingDirectory);
   const { data: gitLog = [] } = useGitLog(slug, project?.workingDirectory, 5);
   const {
@@ -273,6 +288,7 @@ function ProjectOperatorPage({
 
   const [showAddLayout, setShowAddLayout] = useState(false);
   const [showAddPane, setShowAddPane] = useState(false);
+  const [layoutOpenBlocked, setLayoutOpenBlocked] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<unknown>(null);
 
@@ -288,7 +304,6 @@ function ProjectOperatorPage({
     setApplyError(null);
     try {
       await applyLayoutMutation.mutateAsync(item.id);
-      trackRecentLayout(item.id);
       setShowAddLayout(false);
     } catch (error: unknown) {
       // 4-HOME-014, same defect as the Settings picker: this was
@@ -300,10 +315,14 @@ function ProjectOperatorPage({
 
   function openPane(entry: WorkspacePaneAvailabilityCatalogEntry) {
     if (!entry.instance) return;
-    setShowAddPane(false);
     const requiresLayout = workspacePaneRequiresLayoutIdentity(
       entry.descriptor,
     );
+    if (requiresLayout && layoutOpenNotice) {
+      setLayoutOpenBlocked(true);
+      return;
+    }
+    setShowAddPane(false);
     // Every renderer in today's closed `requiresLayout` set reads Coding
     // layout configuration, so Coding is the intentional host capability.
     // Making this generic requires a versioned descriptor field naming its
@@ -353,7 +372,7 @@ function ProjectOperatorPage({
     }
     if (action.code === 'enable-distribution') {
       navigate('/registry/layouts');
-      return 'Opening the layout registry to review distribution.';
+      return 'Opening Browse layouts to review distribution.';
     }
     return 'This build can explain the requirement but cannot complete that step from the pane catalog.';
   }
@@ -371,6 +390,9 @@ function ProjectOperatorPage({
               ? { goal: project.goal }
               : {})}
             gitStatus={gitStatus}
+            invitePeople={() =>
+              navigate(`/projects/${slug}/edit`, { section: 'access' })
+            }
             navigateToSettings={() => navigate(`/projects/${slug}/edit`)}
           />
         )}
@@ -379,9 +401,7 @@ function ProjectOperatorPage({
         )}
 
         <div className="section-nav-rail project-page__layout">
-          {!roomScreen && (
-            <ProjectNavigation slug={slug} projectId={project.id} />
-          )}
+          {!roomScreen && <ProjectNavigation slug={slug} />}
           <section className="section-nav-rail__body project-page__content">
             <section
               hidden={destination !== 'overview'}
@@ -415,6 +435,7 @@ function ProjectOperatorPage({
                 />
               )}
               <SetupRecommendationsCard
+                requestScope={requestScope}
                 project={{
                   id: project.id,
                   slug,
@@ -438,6 +459,16 @@ function ProjectOperatorPage({
                   Add files
                 </Button>
               </div>
+              {destination === 'overview' && (
+                <>
+                  <ProjectWebMcpShare project={project} scope={requestScope} />
+                  <ProjectRepositoriesSection
+                    slug={slug}
+                    projectId={project.id}
+                    onManageSources={() => selectDestination('sources')}
+                  />
+                </>
+              )}
               <ProjectOverviewSection
                 slug={slug}
                 projectId={project.id}
@@ -562,7 +593,10 @@ function ProjectOperatorPage({
                     <button
                       type="button"
                       className="project-page__add-btn"
-                      onClick={() => setShowAddPane(true)}
+                      onClick={() => {
+                        setLayoutOpenBlocked(false);
+                        setShowAddPane(true);
+                      }}
                     >
                       + Add pane
                     </button>
@@ -583,7 +617,7 @@ function ProjectOperatorPage({
                 <ProjectLayoutsSection
                   slug={slug}
                   layouts={layouts}
-                  loading={layoutsLoading}
+                  loading={layoutsPending}
                   error={layoutsError}
                   onRetry={() => void refetchLayouts()}
                   setLayout={setLayout}
@@ -597,6 +631,7 @@ function ProjectOperatorPage({
             >
               <ProjectTasksSection
                 slug={slug}
+                active={destination === 'tasks'}
                 projectId={project.id}
                 projectWorkingDirectory={project.workingDirectory}
                 gitStatus={gitStatus}
@@ -613,7 +648,11 @@ function ProjectOperatorPage({
               aria-label="Files and connections"
             >
               <ProjectLibrarySection slug={slug} />
-              <ProjectSourcesSection slug={slug} projectId={project.id} />
+              <ProjectSourcesSection
+                slug={slug}
+                projectId={project.id}
+                showRepositories={destination === 'sources'}
+              />
               {namespacesQuery.isError && (
                 <ErrorState
                   title="Could not load document categories"
@@ -656,6 +695,7 @@ function ProjectOperatorPage({
         </div>
         <ProjectAddLayoutModal
           show={showAddLayout}
+          slug={slug}
           available={available}
           appliedLayouts={layouts}
           adding={adding}
@@ -669,6 +709,7 @@ function ProjectOperatorPage({
         {extensionAccess.dialog}
         <ProjectWorkspacePaneModal
           show={showAddPane}
+          notice={layoutOpenBlocked ? layoutOpenNotice : undefined}
           entries={paneCatalog.entries}
           loading={paneCatalog.isLoading}
           error={paneCatalog.isError}

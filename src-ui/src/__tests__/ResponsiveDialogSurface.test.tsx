@@ -18,6 +18,7 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../components/ResponsiveDialogSurface';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { flushHistoryTraversals } from './fixtures/history-traversals';
 
 class FakeViewport extends EventTarget {
@@ -1185,7 +1186,7 @@ describe('ResponsiveDialogSurface', () => {
 
     render(
       <ResponsiveDialogSurface
-        layer="dialog"
+        layer="popover"
         ariaLabel="Anchored picker"
         anchorRef={{ current: anchor }}
         onClose={vi.fn()}
@@ -1202,6 +1203,7 @@ describe('ResponsiveDialogSurface', () => {
         .getByRole('dialog', { name: 'Anchored picker' })
         .getAttribute('aria-modal'),
     ).toBe('true');
+    expect(overlay.getAttribute('data-responsive-layer')).toBe('popover');
     expect(overlay.hasAttribute('data-anchored')).toBe(true);
     expect(overlay.style.getPropertyValue('--responsive-anchor-top')).toBe(
       '600px',
@@ -1265,7 +1267,7 @@ describe('ResponsiveDialogSurface', () => {
 
     render(
       <ResponsiveDialogSurface
-        layer="dialog"
+        layer="popover"
         ariaLabel="Sheet picker"
         anchorRef={{ current: anchor }}
         onClose={vi.fn()}
@@ -1282,8 +1284,74 @@ describe('ResponsiveDialogSurface', () => {
         .getByRole('dialog', { name: 'Sheet picker' })
         .getAttribute('aria-modal'),
     ).toBe('true');
+    expect(overlay.getAttribute('data-responsive-layer')).toBe('dialog');
     expect(overlay.hasAttribute('data-anchored')).toBe(false);
     expect(overlay.style.getPropertyValue('--responsive-anchor-top')).toBe('');
     anchor.remove();
+  });
+});
+
+describe('the phone sheet drag handle', () => {
+  /** jsdom has no layout: dock the panel to its overlay's bottom edge. */
+  function dockPanel() {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const panel = this.classList.contains('fixture-panel');
+        return DOMRect.fromRect({
+          x: 0,
+          y: panel ? 400 : 0,
+          width: 390,
+          height: panel ? 300 : 700,
+        });
+      },
+    );
+  }
+
+  beforeEach(() => {
+    deviceSettingsStore.set('developerToolsEnabled', false);
+    deviceSettingsStore.set('experimentalSheetGesturesEnabled', false);
+  });
+
+  test('a dismissible phone dialog carries the handle with the Sheet gestures preview off', () => {
+    setMobileViewport(true);
+    dockPanel();
+    render(
+      <ResponsiveDialogSurface
+        layer="dialog"
+        historyMode="none"
+        ariaLabel="Phone sheet"
+        onClose={vi.fn()}
+        panelClassName="fixture-panel"
+      >
+        <p>Sheet</p>
+      </ResponsiveDialogSurface>,
+    );
+    expect(document.querySelector('[data-sheet-handle]')).not.toBeNull();
+  });
+
+  test('no handle on a desktop dialog, an alert dialog, or one that opts out', () => {
+    dockPanel();
+    const sheet = (props: { role?: 'alertdialog'; sheetGesture?: false }) =>
+      render(
+        <ResponsiveDialogSurface
+          layer="dialog"
+          historyMode="none"
+          ariaLabel="Phone sheet"
+          onClose={vi.fn()}
+          panelClassName="fixture-panel"
+          {...props}
+        >
+          <p>Sheet</p>
+        </ResponsiveDialogSurface>,
+      );
+    setMobileViewport(false);
+    sheet({}).unmount();
+    expect(document.querySelector('[data-sheet-handle]')).toBeNull();
+    setMobileViewport(true);
+    const alert = sheet({ role: 'alertdialog' });
+    expect(document.querySelector('[data-sheet-handle]')).toBeNull();
+    alert.unmount();
+    sheet({ sheetGesture: false });
+    expect(document.querySelector('[data-sheet-handle]')).toBeNull();
   });
 });

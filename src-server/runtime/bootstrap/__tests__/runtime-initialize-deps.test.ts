@@ -9,7 +9,6 @@ describe('createRuntimeInitializationDeps', () => {
       .fn()
       .mockImplementation(async (slug: string) => ({ slug }));
     const configureRoutes = vi.fn();
-    const reloadAgents = vi.fn(async () => {});
     const onACPConnectionsReady = vi.fn(async () => {});
     const getReviewedTariffConfiguration = vi.fn(() => undefined);
     const replaceTemplateVariables = vi.fn(
@@ -96,10 +95,10 @@ describe('createRuntimeInitializationDeps', () => {
       claudeAdapter: { kind: 'claude' } as any,
       codexAdapter: { kind: 'codex' } as any,
       museAdapter: { kind: 'muse' } as any,
+      copilotSdkAdapter: { kind: 'copilot-sdk' } as any,
       ollamaAdapter: { kind: 'ollama' } as any,
       createVoltAgentInstance,
       configureRoutes,
-      reloadAgents,
       replaceTemplateVariables,
       checkBedrockCredentials,
       createDefaultSkillRegistryProvider,
@@ -118,7 +117,6 @@ describe('createRuntimeInitializationDeps', () => {
     expect(deps.approvalRegistry).toBeDefined();
     expect(deps.createVoltAgentInstance).toBe(createVoltAgentInstance);
     expect(deps.configureRoutes).toBe(configureRoutes);
-    expect(deps.reloadAgents).toBe(reloadAgents);
     expect(deps.onACPConnectionsReady).toBe(onACPConnectionsReady);
     expect(deps.getReviewedTariffConfiguration).toBe(
       getReviewedTariffConfiguration,

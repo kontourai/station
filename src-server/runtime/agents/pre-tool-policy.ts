@@ -26,7 +26,11 @@ import type {
   UnattendedGrantResolution,
 } from '../types.js';
 import { isDelegatedToolAllowed } from './delegation.js';
-import { type QuotedDenialText, stationDenial } from './denial-message.js';
+import {
+  approvalGuardianReason,
+  type QuotedDenialText,
+  stationDenial,
+} from './denial-message.js';
 
 type ToolDenialReason =
   | 'stale_generation'
@@ -71,8 +75,14 @@ export type PreToolPolicyDecision =
        */
       toolGrant?: true;
     }
-  | { behavior: 'deny'; denial: ToolCallDenial }
-  | { behavior: 'ask'; required?: true }
+  | {
+      behavior: 'deny';
+      denial: ToolCallDenial;
+      staleGeneration?: true;
+      /** A change is still being applied: the text says to retry. */
+      generationSettling?: true;
+    }
+  | { behavior: 'ask'; required?: true; guardianReason?: string }
   | { behavior: 'defer' };
 
 /**
@@ -98,6 +108,8 @@ export type StagedPreToolPolicyEvaluator = (
      * an untrusted-content ask is not raised. Refusals still apply.
      */
     fullAccess?: boolean;
+    /** The adapter can answer a proved workspace read after Station's policy checks. */
+    engineWorkspaceRead?: true;
   },
 ) => Promise<PreToolPolicyDecision>;
 
@@ -126,7 +138,14 @@ interface StagedPreToolPolicyDeps {
   approvalGuardian?: ApprovalGuardianService;
   /** #4827: defaults to the ledger shared by every Agent's evaluator. */
   guardianDenialLedger?: GuardianDenialLedger;
-  isCurrentRuntimeGeneration?: () => boolean;
+  /**
+   * Whether the hooks deciding this call belong to the Agent generation in
+   * force now. `'settling'`: a configuration change is being applied or
+   * re-read, so the same call may pass shortly. `false`: what this session
+   * was launched with was replaced, and only a restarted engine session runs
+   * under the new configuration.
+   */
+  isCurrentRuntimeGeneration?: () => boolean | 'settling';
   resolveUnattendedGrant?: (
     tool: ToolCallContext,
     invocation: InvocationContext,
@@ -361,6 +380,15 @@ function nobodyPresent(
   );
 }
 
+function guardianDeferralDenial(toolName: string, reason: string) {
+  return deny(
+    'guardian_deferred_unattended',
+    toolName,
+    'was not run: the approval guardian did not approve it, and nobody is present to decide.',
+    { source: 'approval guardian', text: reason },
+  );
+}
+
 type GuardianOutcome =
   | { kind: 'decided'; decision: PreToolPolicyDecision }
   | { kind: 'undecided'; enforceDeferral?: string };
@@ -456,9 +484,14 @@ async function reviewWithGuardian(
           reason: review.reason,
         },
       );
+      const guardianReason = approvalGuardianReason(review.reason);
       return {
         kind: 'decided',
-        decision: { behavior: 'ask', required: true },
+        decision: {
+          behavior: 'ask',
+          required: true,
+          ...(guardianReason ? { guardianReason } : {}),
+        },
       };
     }
     deps.logger.warn('Approval guardian denied tool execution', {
@@ -478,6 +511,15 @@ async function reviewWithGuardian(
         'was denied by the approval guardian.',
         { source: 'approval guardian', text: review.reason ?? '' },
       ),
+    };
+  }
+  if (
+    options.interaction === 'external' &&
+    !personCanDecide(invocation, options, conversation.currentTurnInteractive)
+  ) {
+    return {
+      kind: 'decided',
+      decision: guardianDeferralDenial(tool.toolName, review.reason ?? ''),
     };
   }
   return { kind: 'undecided', enforceDeferral: review.reason ?? '' };
@@ -500,17 +542,30 @@ export function createStagedPreToolPolicyEvaluator(
       delegationToolName: tool.toolName,
       configProtectionToolName: tool.toolName,
     };
-    if (deps.isCurrentRuntimeGeneration && !deps.isCurrentRuntimeGeneration()) {
+    const generation = deps.isCurrentRuntimeGeneration?.() ?? true;
+    if (generation !== true) {
       deps.logger.warn('Stale agent generation blocked tool execution', {
         toolName: identity.delegationToolName,
         agentSlug: invocation.agentSlug,
         conversationId: invocation.conversationId,
+        generation: generation === 'settling' ? 'settling' : 'replaced',
       });
-      return deny(
+      // The text tells the model what will work. A replaced Agent is never
+      // re-bound inside the running turn, so retrying there only repeats the
+      // refusal; the next message runs under the current configuration (a
+      // restarted or successor engine session for an external engine, the
+      // rebuilt Agent here). `staleGeneration` lets an adapter end the turn
+      // there (ACP); a change still being applied is retried instead.
+      const denial = deny(
         'stale_generation',
         tool.toolName,
-        "was blocked because the agent's runtime configuration changed mid-run. Retry the request.",
+        generation === 'settling'
+          ? "was blocked while Station re-reads this agent's configuration after a change. Retry it in a moment."
+          : "was blocked because this agent's configuration changed after this session started. Retrying in this turn will be refused again: stop, and tell the person that the agent's configuration changed. Their next message continues the conversation under the current configuration.",
       );
+      return generation === 'settling'
+        ? { ...denial, generationSettling: true }
+        : { ...denial, staleGeneration: true };
     }
 
     if (
@@ -587,7 +642,11 @@ export function createStagedPreToolPolicyEvaluator(
     ): Promise<PreToolPolicyDecision> => {
       const review =
         reviewed ?? (await reviewWithGuardian(deps, tool, invocation, options));
-      if (review.kind === 'decided' && review.decision.behavior === 'deny')
+      if (
+        review.kind === 'decided' &&
+        (review.decision.behavior === 'deny' ||
+          review.decision.behavior === 'ask')
+      )
         return review.decision;
       if (invocation.delegation?.denyApprovals)
         return delegatedApprovalDenial(tool.toolName, options.interaction);
@@ -768,12 +827,7 @@ export function createStagedPreToolPolicyEvaluator(
           agentSlug: invocation.agentSlug,
           conversationId: invocation.conversationId,
         });
-        return deny(
-          'guardian_deferred_unattended',
-          tool.toolName,
-          'was not run: the approval guardian did not approve it, and nobody is present to decide.',
-          { source: 'approval guardian', text: guardian.enforceDeferral },
-        );
+        return guardianDeferralDenial(tool.toolName, guardian.enforceDeferral);
       }
       if (deps.isUnattendedGranted?.(tool) === true) {
         deps.logger.info('Unattended auto-approval allowed tool execution', {
@@ -784,6 +838,9 @@ export function createStagedPreToolPolicyEvaluator(
         return { behavior: 'allow' };
       }
     }
+
+    if (options.interaction === 'external' && options.engineWorkspaceRead)
+      return { behavior: 'defer' };
 
     if (invocation.delegation?.denyApprovals) {
       deps.logger.warn('Delegated child agent denied approval-bound tool', {
@@ -799,9 +856,8 @@ export function createStagedPreToolPolicyEvaluator(
     // `defer` is Station declining to decide — see `PreToolPolicyDecision`: it
     // is never Claude's `permissionDecision: 'defer'`.
     //
-    // KNOWN GAP (#1536 follow-up): this returns before the unattended stages
-    // below, so an external session with nobody to ask waits on an approval
-    // request instead of taking their fail-fast denial.
+    // Enforce-mode guardian deferrals with no person were denied above.
+    // General external unattended grants remain a separate gap (#1536).
     //
     // What blocks a straight reorder is not that the signal is unavailable —
     // it exists and has three writers (`strands-adapter.ts`,

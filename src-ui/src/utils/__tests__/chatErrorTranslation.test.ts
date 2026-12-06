@@ -1,4 +1,9 @@
 // @vitest-environment jsdom
+
+import {
+  AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
+  AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+} from '@kontourai/station-contracts/managed-model-binding';
 import { PRINCIPAL_UNRESOLVED_CODE } from '@kontourai/station-contracts/principal';
 import {
   MUSE_TURN_IDLE_TIMEOUT_CODE,
@@ -11,6 +16,7 @@ import {
   translateChatError,
   translateProjectedRuntimeError,
 } from '../chatErrorTranslation';
+import { describeProviderDefaultFailure } from '../providerDefaultFailure';
 
 // Fixture-based per the plan's Stop-short risks: the real AWS Bedrock
 // "model not enabled" exception text could not be captured live in
@@ -63,6 +69,39 @@ describe('translateChatError', () => {
     expect(result.retryable).toBe(false);
     expect(result.title).toMatch(/couldn’t be resumed/);
     expect(formatChatErrorDisplay(result)).not.toMatch(/retrying may help/i);
+  });
+
+  it.each([
+    "This agent's settings changed while the chat was still working. That work can no longer use tools. When it finishes, send your message again: the chat continues this conversation with the new settings.",
+    "This agent's settings changed and this chat's engine can't pick up where it left off. Send your message again: the chat continues this conversation in a new session with the new settings.",
+    "This agent's settings changed again before your message was sent, so nothing was sent. Send it again: the chat continues with the new settings.",
+  ])(
+    'shows a replaced-configuration refusal as the server wrote it, with no hint repeating it: %s',
+    (message) => {
+      const result = translateChatError({
+        status: 409,
+        code: 'session_configuration_replaced',
+        message,
+      });
+      expect(result.title).toBe("This agent's settings changed");
+      expect(result.body).toBe(message);
+      expect(result.hint).toBeUndefined();
+      expect(formatChatErrorDisplay(result)).not.toMatch(/retrying may help/i);
+      expect(result.title).not.toBe('Error');
+    },
+  );
+
+  it('falls back to a one-sentence hint when the server sent no text for a replaced configuration', () => {
+    const result = translateChatError({
+      status: 409,
+      code: 'session_configuration_replaced',
+      message: '',
+    });
+    expect(result.title).toBe("This agent's settings changed");
+    expect(result.body).toBe('');
+    expect(result.hint).toBe(
+      'Send your message again once any work still running has finished: the chat continues this conversation with the new settings.',
+    );
   });
 
   it('classifies an ended-session refusal by backend code as a Station-side end, not an error', () => {
@@ -128,7 +167,7 @@ describe('translateChatError', () => {
 
     expect(result.title).toBe('This chat can’t continue');
     expect(result.body).toBe('Synthetic provider failure');
-    expect(result.hint).not.toMatch(/Model connection settings/i);
+    expect(result.hint).not.toMatch(/Provider settings/i);
   });
 
   it('classifies a 401 status as a bad-credentials failure', () => {
@@ -140,7 +179,7 @@ describe('translateChatError', () => {
 
     expect(result.title).toMatch(/credentials/i);
     expect(result.body).not.toContain('UnrecognizedClientException');
-    expect(result.hint).toMatch(/Connections.*Models/);
+    expect(result.hint).toMatch(/Customize.*Providers/);
   });
 
   it('classifies a credential-shaped message even without a 401 status', () => {
@@ -203,7 +242,7 @@ describe('translateChatError', () => {
     expect(result.hint).not.toBe('Retry your request.');
     expect(result.hint).toMatch(/temporary/i);
     expect(`${result.title} ${result.body} ${result.hint}`).not.toMatch(
-      /Model connection/i,
+      /Provider/i,
     );
   });
 
@@ -257,7 +296,7 @@ describe('translateChatError', () => {
         message: RAW_STREAM_ERROR,
       });
 
-      expect(result.title).toBe('Model connection credentials were rejected');
+      expect(result.title).toBe('Provider credentials were rejected');
     });
   });
 
@@ -317,7 +356,7 @@ describe('translateChatError', () => {
 
       expect(result.title).toBe(title);
       expect(result.body).toBe(message);
-      expect(result.hint).not.toMatch(/Model connection settings/i);
+      expect(result.hint).not.toMatch(/Provider settings/i);
     },
   );
 
@@ -359,7 +398,7 @@ describe('translateChatError', () => {
     expect(result.hint).toMatch(/Retry/);
     expect(`${result.title} ${result.body}`).not.toMatch(/credential/i);
     expect(`${result.title} ${result.body}`).not.toMatch(
-      /check your Model connection settings/i,
+      /check your Provider settings/i,
     );
   });
 
@@ -369,7 +408,7 @@ describe('translateChatError', () => {
     });
 
     expect(result.title).toMatch(/stopped/i);
-    expect(result.hint).not.toMatch(/Model connection settings/i);
+    expect(result.hint).not.toMatch(/Provider settings/i);
     expect(`${result.title} ${result.body} ${result.hint ?? ''}`).not.toMatch(
       /credential|unreachable/i,
     );
@@ -391,7 +430,7 @@ describe('translateChatError', () => {
 
     expect(result.title).toMatch(/model is not available/i);
     expect(result.hint).toMatch(/model picker/i);
-    expect(result.hint).not.toMatch(/Model connection settings/i);
+    expect(result.hint).not.toMatch(/Provider settings/i);
   });
 
   it('falls back gracefully when message is empty', () => {
@@ -413,7 +452,7 @@ describe('translateChatError', () => {
     // it must not invent a cause (no model-connection claim from this code).
     expect(result.hint).toMatch(/send it again to retry/i);
     expect(`${result.title} ${result.body}`).not.toMatch(
-      /model connection|ollama|credential/i,
+      /provider|ollama|credential/i,
     );
     expect(result.terminalSession).toBeUndefined();
     // The raw text adds nothing beyond the headline, so there is no
@@ -723,6 +762,57 @@ describe('engine changed (execution_engine_changed)', () => {
   });
 });
 
+describe('credential refusal (execution_credential_changed)', () => {
+  // The literals the server forwards: one plain sentence per reason, which
+  // already says nothing was sent.
+  const sentences = [
+    'The connection now goes through a saved proxy and would use its key, not the account you signed in to. Nothing was sent.',
+    'The connection’s custom settings now give the engine a key of its own, not the account you signed in to. Nothing was sent.',
+    'The Agent now selects a saved account, not the one you signed in to. Nothing was sent.',
+    'Another account is now the one chats use, not the one you signed in to. Nothing was sent.',
+    'The engine now keeps its sign-in somewhere else, not where you signed in. Nothing was sent.',
+    'Station couldn’t check which account this would run on. Nothing was sent.',
+  ];
+
+  it.each(sentences)(
+    'shows the server sentence as it is, with "Nothing was sent." once and no repeated action: %s',
+    (message) => {
+      const translated = translateChatError({
+        status: 409,
+        code: 'execution_credential_changed',
+        message,
+      });
+      expect(translated.title).toBe('This would run on a different account');
+      expect(translated.body).toBe(message);
+      expect(translated.body.match(/Nothing was sent/g)).toHaveLength(1);
+      expect(translated.body).not.toMatch(/Agent '/);
+      expect(translated.hint).toBe(
+        'Check which account is in use under Customize › Engines, then send again.',
+      );
+      expect(translated.retryable).toBe(false);
+    },
+  );
+
+  it('adds "Nothing was sent." once to a sentence that does not say it, and has a fallback with none', () => {
+    expect(
+      translateChatError({
+        status: 409,
+        code: 'execution_credential_changed',
+        message: 'The account moved.',
+      }).body,
+    ).toBe('The account moved. Nothing was sent.');
+    expect(
+      translateChatError({
+        status: 409,
+        code: 'execution_credential_changed',
+        message: '',
+      }).body,
+    ).toBe(
+      'The account this chat would use is not the one you signed in to. Nothing was sent.',
+    );
+  });
+});
+
 describe('model refusal (model_not_advertised)', () => {
   const refusal = {
     status: 400,
@@ -743,5 +833,43 @@ describe('model refusal (model_not_advertised)', () => {
     expect(translated.hint).not.toContain('temporary');
     expect(translated.hint).not.toContain('may already have started');
     expect(translated.retryable).toBe(false);
+  });
+});
+
+// One fixture per server sentence: the provider service's ("application
+// default") and an unbound agent's ("explicit default"), each as the
+// station-agent relay records it.
+const AMBIGUITY_CASES = [
+  ['the provider service', AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE],
+  ['an unbound agent', AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE],
+] as const;
+
+describe('describeProviderDefaultFailure (slice 0.17)', () => {
+  const expected = {
+    summary:
+      'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    actionLabel: 'Open providers',
+    actionHref: '/customize/providers',
+  };
+
+  it.each(AMBIGUITY_CASES)(
+    'names the refusal thrown for %s, wrapped by the relay or bare',
+    (_source, message) => {
+      expect(
+        describeProviderDefaultFailure(
+          `Station agent did not accept the task turn: ${message}`,
+        ),
+      ).toEqual(expected);
+      expect(describeProviderDefaultFailure(message)).toEqual(expected);
+    },
+  );
+
+  it('leaves every other cause alone', () => {
+    expect(
+      describeProviderDefaultFailure(
+        'An application default LLM provider and model must be configured.',
+      ),
+    ).toBeNull();
+    expect(describeProviderDefaultFailure('ECONNREFUSED host:8443')).toBeNull();
   });
 });

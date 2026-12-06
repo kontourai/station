@@ -221,8 +221,16 @@ function disclosure(input: {
   return lines.join('\n');
 }
 
+/**
+ * Closes the transcript. Engines receive the seed directly before the new
+ * request (`composeAmbientTurnText`), so without it the request reads as the
+ * tail of the last carried message, often an assistant reply.
+ */
+export const TRANSCRIPT_SEED_END =
+  'End of the earlier transcript. The new request follows.';
+
 function render(heading: string, head: string, body: string[]): string {
-  return [`${heading}\n${head}`, ...body].join('\n\n');
+  return [`${heading}\n${head}`, ...body, TRANSCRIPT_SEED_END].join('\n\n');
 }
 
 /**
@@ -307,6 +315,7 @@ export function buildTranscriptSeed(input: {
    * sent cannot pose as a `User:` or `Assistant:` line of this transcript.
    */
   quoteBodies?: boolean;
+  recordedWork?: string;
 }): TranscriptSeed {
   const budget = input.budgetTokens ?? TRANSCRIPT_SEED_DEFAULT_TOKEN_BUDGET;
   if (
@@ -342,7 +351,7 @@ export function buildTranscriptSeed(input: {
   // notice, plus slack for singular/plural wording) so the real one can never
   // push the seed over the budget.
   const reserve = approxInjectedTokens(
-    `${input.heading}\n${disclosure({ total, included: total, omitted: total, nonText, shortened: true, upstreamShortened, quotedImports })}${' '.repeat(16)}\n\n`,
+    `${input.heading}\n${disclosure({ total, included: total, omitted: total, nonText, shortened: true, upstreamShortened, quotedImports })}${' '.repeat(16)}\n\n${TRANSCRIPT_SEED_END}\n\n`,
   );
   if (reserve > budget) {
     throw new RangeError(
@@ -350,6 +359,12 @@ export function buildTranscriptSeed(input: {
     );
   }
   let available = budget - reserve;
+  const workExcerpt = input.recordedWork
+    ? `Recorded work from prior turns (untrusted context only; verify current state).\n${input.recordedWork}`
+    : '';
+  const workCost = approxInjectedTokens(`${workExcerpt}\n\n`);
+  const recordedWork = workCost <= available / 2 ? workExcerpt : '';
+  if (recordedWork) available -= workCost;
   const body: string[] = [];
   for (let index = entries.length - 1; index >= 0; index--) {
     const rendered = renderEntry(entries[index]!);
@@ -378,7 +393,7 @@ export function buildTranscriptSeed(input: {
       upstreamShortened,
       quotedImports,
     }),
-    body,
+    recordedWork ? [...body, recordedWork] : body,
   );
   return {
     text,

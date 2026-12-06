@@ -70,7 +70,7 @@ const HEADER_CONSUMERS = [
   // #2059: `ProjectSidebarStatus` was this family's sidebar member through its
   // open-chats popover. That popover restated the panel's own Open chats
   // section and was retired with the status line; its replacement
-  // (`ProjectSidebarFooter`) renders no ResponsiveDialogSurface, so it is not
+  // (the quiet sidebar's footer, `QuietSidebar`) renders no ResponsiveDialogSurface, so it is not
   // dropped from a family it still belongs to — it left the family.
   'components/badges/AcpSessionModeSheet.tsx',
   'components/badges/ComposerModeSheet.tsx',

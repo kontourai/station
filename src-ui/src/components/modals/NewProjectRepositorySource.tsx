@@ -1,23 +1,14 @@
-import type {
-  RepositoryAcquisition,
-  RepositoryAcquisitionRequest,
-} from '@kontourai/station-contracts/project';
-import {
-  getJson,
-  mutateJson,
-  readEnvelopeOrThrow,
-} from '@kontourai/station-sdk';
-import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useRepositoryAcquisition } from '../../hooks/useRepositoryAcquisition';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
 
 interface Props {
+  expanded?: boolean;
   onUseCheckout: (path: string, name: string, acquisitionId: string) => void;
   onBusyChange: (busy: boolean) => void;
 }
@@ -36,159 +27,56 @@ export function NewProjectRepositorySource(props: Props) {
   );
 }
 
-function retainedId(key: string) {
-  try {
-    return sessionStorage.getItem(key) ?? '';
-  } catch {
-    return '';
-  }
-}
-
 function RepositorySourceControls({
   scope,
   onUseCheckout,
   onBusyChange,
   stationName,
+  expanded,
 }: Props & {
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   stationName: string;
 }) {
-  const storageKey = JSON.stringify([
-    'repository-acquisition',
-    scope.apiBase,
-    scope.draftRecoveryKey,
-  ]);
-  const [requestId, setRequestId] = useState(() => retainedId(storageKey));
   const [sourceUrl, setSourceUrl] = useState('');
   const [sourceRef, setSourceRef] = useState('');
   const [subdirectory, setSubdirectory] = useState('');
-  const [storageError, setStorageError] = useState(false);
   const sourceId = useId();
+  const sourceFailureId = useId();
   const refId = useId();
   const subdirectoryId = useId();
-  const client = useQueryClient();
-  const key = [
-    'repository-acquisition',
-    scope.apiBase,
-    scope.authorityKey,
-    requestId,
-  ];
-  const acquire = useMutation({
-    retry: false,
-    mutationFn: async (input: {
-      request: RepositoryAcquisitionRequest;
-      retry: boolean;
+  const acquireRef = useRef<HTMLButtonElement>(null);
+  const sourceFieldRef = useRef<HTMLDivElement>(null);
+  const restoreSource = useCallback(
+    (request: {
+      sourceUrl: string;
+      sourceRef?: string;
+      subdirectory?: string;
     }) => {
-      const path = input.retry
-        ? `/api/projects/repository-acquisitions/${encodeURIComponent(input.request.requestId)}/retry`
-        : '/api/projects/repository-acquisitions';
-      const response = await mutateJson(
-        `${scope.apiBase}${path}`,
-        'POST',
-        { requestScope: scope, timeoutMs: 180000 },
-        input.retry ? {} : input.request,
-      );
-      const data = await readEnvelopeOrThrow<RepositoryAcquisition>(response);
-      if (!data) throw new Error('Repository operation was not returned.');
-      return data;
+      setSourceUrl(request.sourceUrl);
+      setSourceRef(request.sourceRef ?? '');
+      setSubdirectory(request.subdirectory ?? '');
     },
-    onSuccess: (data) =>
-      client.setQueryData(
-        [
-          'repository-acquisition',
-          scope.apiBase,
-          scope.authorityKey,
-          data.request.requestId,
-        ],
-        data,
-      ),
-  });
-  const cancel = useMutation({
-    retry: false,
-    mutationFn: async () => {
-      const response = await mutateJson(
-        `${scope.apiBase}/api/projects/repository-acquisitions/${encodeURIComponent(requestId)}/cancel`,
-        'POST',
-        { requestScope: scope },
-        {},
-      );
-      return readEnvelopeOrThrow<RepositoryAcquisition>(response);
-    },
-    onSuccess: (data) => client.setQueryData(key, data),
-  });
-  const [reuseSearch, setReuseSearch] = useState<URLSearchParams | null>(null);
+    [],
+  );
+  const {
+    acquire,
+    begin: beginAcquisition,
+    cancel,
+    clear,
+    operation,
+    record,
+    requestId,
+    reusable,
+    reuse,
+    reuseSearch,
+    setReuseSearch,
+    setSourceFailure,
+    sourceFailure,
+    storageError,
+  } = useRepositoryAcquisition({ scope, onRestoreSource: restoreSource });
   const search = new URLSearchParams({ sourceUrl: sourceUrl.trim() });
   if (sourceRef.trim()) search.set('sourceRef', sourceRef.trim());
   if (subdirectory.trim()) search.set('subdirectory', subdirectory.trim());
-  const reusable = useQuery({
-    queryKey: [
-      'repository-reuse',
-      scope.apiBase,
-      scope.authorityKey,
-      reuseSearch?.toString(),
-    ],
-    enabled: Boolean(reuseSearch) && !requestId,
-    retry: false,
-    staleTime: 0,
-    queryFn: async () => {
-      const response = await getJson(
-        `${scope.apiBase}/api/projects/repository-acquisitions?${reuseSearch}`,
-        { requestScope: scope },
-      );
-      return (
-        (await readEnvelopeOrThrow<RepositoryAcquisition[]>(response)) ?? []
-      );
-    },
-  });
-  const reuse = useMutation({
-    retry: false,
-    mutationFn: async (id: string) => {
-      const response = await mutateJson(
-        `${scope.apiBase}/api/projects/repository-acquisitions/${encodeURIComponent(id)}/reuse`,
-        'POST',
-        { requestScope: scope },
-        {},
-      );
-      const data = await readEnvelopeOrThrow<RepositoryAcquisition>(response);
-      if (!data) throw new Error('Verified checkout was not returned.');
-      return data;
-    },
-    onSuccess: (data) => {
-      if (!scope.isCurrent()) return;
-      try {
-        sessionStorage.setItem(storageKey, data.request.requestId);
-      } catch {
-        setStorageError(true);
-      }
-      client.setQueryData(
-        [
-          'repository-acquisition',
-          scope.apiBase,
-          scope.authorityKey,
-          data.request.requestId,
-        ],
-        data,
-      );
-      setRequestId(data.request.requestId);
-    },
-  });
-  const operation = useQuery({
-    queryKey: key,
-    enabled: Boolean(requestId) && !acquire.isPending,
-    retry: false,
-    staleTime: 0,
-    refetchInterval: (query) =>
-      query.state.data?.phase === 'acquiring' ? 2000 : false,
-    queryFn: async () => {
-      const response = await getJson(
-        `${scope.apiBase}/api/projects/repository-acquisitions/${encodeURIComponent(requestId)}`,
-        { requestScope: scope },
-      );
-      const data = await readEnvelopeOrThrow<RepositoryAcquisition>(response);
-      if (!data) throw new Error('Repository operation was not returned.');
-      return data;
-    },
-  });
   useEffect(() => {
     onBusyChange(
       reuse.isPending ||
@@ -197,50 +85,25 @@ function RepositorySourceControls({
     return () => onBusyChange(false);
   }, [acquire.isPending, cancel.data?.phase, reuse.isPending, onBusyChange]);
 
+  // The reason is beside the URL, but the next step is Acquire, which can sit
+  // below the dialog's fold. Bringing the URL field (label, input and reason)
+  // and then the button into view with `nearest` shows both when they fit,
+  // keeps the button in view with the reason just above it when they do not,
+  // and leaves an already visible form alone. Scrolling never moves focus.
+  useEffect(() => {
+    if (!sourceFailure || requestId) return;
+    sourceFieldRef.current?.scrollIntoView?.({ block: 'nearest' });
+    acquireRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [sourceFailure, requestId]);
+
   function begin() {
-    cancel.reset();
-    const id = randomCorrelationId();
-    // Retain identity before dispatch so a lost response can be inspected.
-    try {
-      sessionStorage.setItem(storageKey, id);
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
-    }
-    setRequestId(id);
-    acquire.mutate({
-      request: {
-        requestId: id,
-        sourceUrl: sourceUrl.trim(),
-        ...(sourceRef.trim() ? { sourceRef: sourceRef.trim() } : {}),
-        ...(subdirectory.trim() ? { subdirectory: subdirectory.trim() } : {}),
-      },
-      retry: false,
-    });
+    beginAcquisition({ sourceUrl, sourceRef, subdirectory });
   }
-  function clear() {
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch {
-      setStorageError(true);
-    }
-    setRequestId('');
-    acquire.reset();
-    cancel.reset();
-    reuse.reset();
-    setReuseSearch(null);
-  }
-  const record = operation.data;
-  return (
-    <details className="new-project-modal__options">
-      <summary>Start from a Git repository</summary>
+  const controls = (
+    <>
       <p className="editor-hint">
         Create a working copy via {stationName} using that Station's Git
         credentials.
-      </p>
-      <p className="editor-hint">
-        Repository setup is separate. Attaching a repository does not grant an
-        Agent remote access.
       </p>
       {!requestId ? (
         <>
@@ -251,37 +114,59 @@ function RepositorySourceControls({
               setSourceRef(branch ?? '');
             }}
           />
-          <label className="editor-label" htmlFor={sourceId}>
-            Repository URL
-          </label>
-          <input
-            className="editor-input"
-            id={sourceId}
-            value={sourceUrl}
-            onChange={(event) => setSourceUrl(event.target.value)}
-            placeholder="https://github.com/owner/repository.git"
-            autoComplete="off"
-          />
-          <label className="editor-label" htmlFor={refId}>
-            Branch or tag (optional)
-          </label>
-          <input
-            className="editor-input"
-            id={refId}
-            value={sourceRef}
-            onChange={(event) => setSourceRef(event.target.value)}
-            placeholder="Remote default branch"
-          />
-          <label className="editor-label" htmlFor={subdirectoryId}>
-            Repository subdirectory (optional)
-          </label>
-          <input
-            className="editor-input"
-            id={subdirectoryId}
-            value={subdirectory}
-            onChange={(event) => setSubdirectory(event.target.value)}
-            placeholder="packages/my-app"
-          />
+          <div className="editor-field" ref={sourceFieldRef}>
+            <label className="editor-label" htmlFor={sourceId}>
+              Repository URL
+            </label>
+            <input
+              className="editor-input"
+              id={sourceId}
+              value={sourceUrl}
+              onChange={(event) => {
+                setSourceUrl(event.target.value);
+                setSourceFailure('');
+              }}
+              placeholder="https://github.com/owner/repository.git"
+              autoComplete="off"
+              aria-invalid={sourceFailure ? true : undefined}
+              aria-describedby={sourceFailure ? sourceFailureId : undefined}
+            />
+            {sourceFailure && (
+              <p className="editor-error" id={sourceFailureId} role="alert">
+                {sourceFailure}
+              </p>
+            )}
+          </div>
+          <div className="editor-field">
+            <label className="editor-label" htmlFor={refId}>
+              Branch or tag (optional)
+            </label>
+            <input
+              className="editor-input"
+              id={refId}
+              value={sourceRef}
+              onChange={(event) => {
+                setSourceRef(event.target.value);
+                setSourceFailure('');
+              }}
+              placeholder="Remote default branch"
+            />
+          </div>
+          <div className="editor-field">
+            <label className="editor-label" htmlFor={subdirectoryId}>
+              Repository subdirectory (optional)
+            </label>
+            <input
+              className="editor-input"
+              id={subdirectoryId}
+              value={subdirectory}
+              onChange={(event) => {
+                setSubdirectory(event.target.value);
+                setSourceFailure('');
+              }}
+              placeholder="packages/my-app"
+            />
+          </div>
           <p className="editor-hint">
             Use HTTPS or SSH without credentials in the URL. An absolute path to
             a local Git mirror is also supported. This step requires the Station
@@ -344,6 +229,7 @@ function RepositorySourceControls({
             </p>
           )}
           <Button
+            ref={acquireRef}
             type="button"
             disabled={!sourceUrl.trim() || acquire.isPending || reuse.isPending}
             onClick={begin}
@@ -389,7 +275,6 @@ function RepositorySourceControls({
               </Button>
             </>
           )}
-          {record?.phase === 'failed' && <p role="alert">{record.error}</p>}
           {record?.phase === 'cancelled' && (
             <p role="status">
               Acquisition cancelled. Existing files are preserved. An in-flight
@@ -432,9 +317,7 @@ function RepositorySourceControls({
                     },
                   ]
                 : []),
-              ...(acquire.isPending ||
-              record?.phase === 'acquiring' ||
-              record?.phase === 'failed'
+              ...(acquire.isPending || record?.phase === 'acquiring'
                 ? [
                     {
                       key: 'cancel',
@@ -463,11 +346,21 @@ function RepositorySourceControls({
           result after closing this form.
         </p>
       )}
-      {record?.phase !== 'ready' && (acquire.error || operation.error) && (
-        <p role="alert">
-          {userFacingErrorMessage(acquire.error ?? operation.error)}
-        </p>
-      )}
+      {requestId &&
+        record?.phase !== 'ready' &&
+        (acquire.error || operation.error) && (
+          <p role="alert">
+            {userFacingErrorMessage(acquire.error ?? operation.error)}
+          </p>
+        )}
+    </>
+  );
+  return expanded ? (
+    <div className="project-sources__form">{controls}</div>
+  ) : (
+    <details className="new-project-modal__options">
+      <summary>Start from a Git repository</summary>
+      {controls}
     </details>
   );
 }

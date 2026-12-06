@@ -58,7 +58,6 @@ export interface AgentGuardrails {
    * Do not treat it as a working safety control until an adapter wires it.
    */
   stopSequences?: string[];
-  maxSteps?: number;
 }
 
 /** Default agent guardrails applied when an agent doesn't specify its own. */
@@ -88,6 +87,8 @@ export interface AgentTools {
   mcpMode?: 'add' | 'replace';
   /** MCP loading preference; supported by Claude native tool search. */
   mcpLoading?: 'on-demand' | 'always';
+  /** Include Station's tool guidance when available. Defaults to true. */
+  stationInstructions?: boolean;
   available?: string[];
   /**
    * Tools that run without asking in ATTENDED chat. Patterns may name the
@@ -140,7 +141,6 @@ export interface AgentQuickPrompt {
 
 export interface AgentUIConfig {
   component?: string;
-  quickPrompts?: AgentQuickPrompt[];
   workflowShortcuts?: string[];
 }
 
@@ -230,10 +230,22 @@ export interface AgentExecutionConfig {
   turnStallWindowMs?: number;
 }
 
+/**
+ * `AgentSpec.delegation`: limits on the sessions an Agent delegates work to.
+ * `createChildDelegationContext` (src-server/runtime/agents/delegation.ts)
+ * folds them into each child's context, which its own children inherit.
+ * `schemas/agent.schema.json` admits `denyApprovals`, `maxDepth` (1-2) and
+ * `blockedTools` on a stored Agent; `allowedTools` is not yet storable.
+ */
 export interface AgentDelegationPolicy {
   maxDepth?: number;
   allowedTools?: string[];
   blockedTools?: string[];
+  /**
+   * The delegates never ask a person: a call that would need approval is
+   * denied. Absent or false (the default since 2026-11-28): their requests
+   * reach a person like the delegating chat's.
+   */
   denyApprovals?: boolean;
 }
 
@@ -257,10 +269,6 @@ export const BUILTIN_DELEGATION_DENIALS: readonly BuiltinDelegationDenial[] = [
     pattern: 'station-control_send_message',
     refusal:
       'Refuses a delegated child from sending messages through Station control.',
-  },
-  {
-    pattern: 'station-control_delegate_task',
-    refusal: 'Refuses a delegated child from delegating additional tasks.',
   },
   {
     pattern: 'station-control_add_*',
@@ -410,20 +418,9 @@ export interface AgentSpec {
   execution?: AgentExecutionConfig;
   delegation?: AgentDelegationPolicy;
   region?: string;
-  maxSteps?: number;
+  /** VoltAgent model steps per turn (1–100). Null or absent uses the fallback. */
+  maxSteps?: number | null;
   guardrails?: AgentGuardrails;
-  /**
-   * @deprecated Nothing reads this block. It stays declared because the
-   * agent schema rejects unknown keys, so removing it would stop existing
-   * agent files that carry it from loading.
-   * SUNSET(#3879): remove from this type and `schemas/agent.schema.json` once
-   * agent files no longer carry it.
-   */
-  streaming?: {
-    useNewPipeline?: boolean;
-    enableThinking?: boolean;
-    debugStreaming?: boolean;
-  };
   tools?: AgentTools;
   skills?: string[];
   commands?: Record<string, SlashCommand>;
@@ -434,6 +431,34 @@ export interface AgentSpec {
     engineId: string;
     detectedAt: string;
   };
+}
+
+/** Remove only the retired fields at legacy configuration boundaries. */
+export function withoutRetiredAgentConfigFields(value: AgentSpec): AgentSpec;
+export function withoutRetiredAgentConfigFields(value: unknown): unknown;
+export function withoutRetiredAgentConfigFields(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  const ui = record.ui;
+  const hasQuickPrompts =
+    ui !== null &&
+    typeof ui === 'object' &&
+    !Array.isArray(ui) &&
+    Object.getOwnPropertyDescriptor(ui, 'quickPrompts') !== undefined;
+  if (
+    Object.getOwnPropertyDescriptor(record, 'streaming') === undefined &&
+    !hasQuickPrompts
+  )
+    return value;
+
+  const next = { ...record };
+  delete next.streaming;
+  if (hasQuickPrompts) {
+    const nextUi = { ...ui } as Record<string, unknown>;
+    delete nextUi.quickPrompts;
+    next.ui = nextUi;
+  }
+  return next;
 }
 
 export interface AgentMetadata {
