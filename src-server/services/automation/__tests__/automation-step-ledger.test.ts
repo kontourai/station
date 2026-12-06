@@ -230,6 +230,89 @@ describe('AutomationLedger step transitions', () => {
     ).toContain(parked.intentId);
   });
 
+  test('pending stepped intents a caller cannot run never take a place in its scan', () => {
+    for (let index = 0; index < 300; index += 1)
+      retain(`held${index}`, { ruleId: 'rule-stepped' });
+    // Newer than every one of them: another rule's action without steps.
+    const fresh = retain('fresh', { ruleId: 'rule-plain', steps: null });
+    const ids = (listed: AutomationActionIntent[]) =>
+      listed.map(({ intentId }) => intentId);
+    // The steps preview is off: the stepped intents are left out by the
+    // query, before its limit.
+    expect(
+      ids(
+        ledger.listActionIntents({
+          actionKind: 'dispatch-task',
+          steppedPending: false,
+        }),
+      ),
+    ).toEqual([fresh.intentId]);
+    // The preview is on: one rule's backlog, longer than the scan, still
+    // cannot hide another rule's action. Each rule's oldest comes first.
+    const on = ledger.listActionIntents({
+      actionKind: 'dispatch-task',
+      steppedPending: true,
+    });
+    expect(on).toHaveLength(AUTOMATION_EXECUTION_LIMITS.maxRules);
+    expect(on.slice(0, 2).map(({ ruleId }) => ruleId)).toEqual([
+      'rule-stepped',
+      'rule-plain',
+    ]);
+    expect(ids(on)).toContain(fresh.intentId);
+    // Another consumer's scan sees none of them.
+    expect(ledger.listActionIntents({ actionKind: 'isolated-repair' })).toEqual(
+      [],
+    );
+  });
+
+  test('an indeterminate run holds a slot until it is released, once, and stays indeterminate', () => {
+    expect(AUTOMATION_EXECUTION_LIMITS.maxConcurrentActions).toBe(2);
+    const unknown = ['a', 'b'].map((name) => {
+      const intent = retain(name);
+      ledger.updateIntent(
+        intent.intentId,
+        { state: 'indeterminate', reason: 'turn_start_unconfirmed' },
+        tick(),
+      );
+      return intent;
+    });
+    const next = retain('next', { steps: null });
+    // Both slots are held.
+    expect(
+      ledger.claimIntent(next, { now: tick(), maxStartsPerHour: 12 }),
+    ).toBeUndefined();
+    expect(ledger.readIntent(next.intentId)?.state).toBe('pending');
+    expect(ledger.releaseIndeterminateSlot(unknown[0]!.intentId, tick())).toBe(
+      true,
+    );
+    expect(ledger.releaseIndeterminateSlot(unknown[0]!.intentId, tick())).toBe(
+      false,
+    );
+    expect(ledger.readIntent(unknown[0]!.intentId)).toMatchObject({
+      state: 'indeterminate',
+      reason: 'turn_start_unconfirmed',
+      slotReleasedAt: expect.any(String),
+    });
+    // One slot is free, and the released run is no longer scanned as work
+    // in flight; the other still is.
+    const listed = ledger.listActionIntents().map(({ intentId }) => intentId);
+    expect(listed).not.toContain(unknown[0]!.intentId);
+    expect(listed).toContain(unknown[1]!.intentId);
+    expect(
+      ledger.claimIntent(next, { now: tick(), maxStartsPerHour: 12 }),
+    ).toBeDefined();
+    // Only a run with an unknown outcome has a slot to give up this way.
+    const running = retain('running');
+    ledger.updateIntent(
+      running.intentId,
+      { state: 'running', deadlineAt: now + 3_600_000 },
+      tick(),
+    );
+    expect(ledger.releaseIndeterminateSlot(running.intentId, tick())).toBe(
+      false,
+    );
+  });
+
   test('a rule may have only so many stepped runs open: the next is refused at start, by name', () => {
     const limit = AUTOMATION_EXECUTION_LIMITS.maxWaitingRunsPerRule;
     for (let index = 0; index < limit; index += 1)
