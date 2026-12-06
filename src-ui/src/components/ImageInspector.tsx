@@ -20,7 +20,7 @@ interface Point {
 export function ImageInspector({
   src,
   name,
-  errorMessage = 'This image could not be loaded. Close the preview and try again.',
+  errorMessage = "Couldn't load this image. Close the preview and try again.",
   onNavigate,
   galleryHeader,
 }: {

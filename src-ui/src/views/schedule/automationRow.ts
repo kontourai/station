@@ -5,6 +5,7 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { cronToHuman } from '../../components/scheduler/CronEditor';
 import { formatSchedule } from '../../components/scheduler/scheduleValue';
+import { runInstant } from '../../utils/relativeTime';
 
 const WEEKDAYS = [
   'Sundays',
@@ -82,13 +83,7 @@ export function scheduleSentence(
 
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {
-  const far = at - now > 6 * 86_400_000;
-  return new Date(at).toLocaleString(undefined, {
-    weekday: 'short',
-    ...(far ? { day: 'numeric', month: 'short' } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return runInstant(at, { weekday: true, date: at - now > 6 * 86_400_000 });
 }
 
 /**
@@ -116,12 +111,7 @@ function wasMissed(job: SchedulerJob): boolean {
 }
 
 function shortDate(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return runInstant(ms, { date: true });
 }
 
 /** What the row says about the next run. */

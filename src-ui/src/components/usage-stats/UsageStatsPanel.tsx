@@ -45,7 +45,7 @@ function UsagePeriodSection({ from, to }: { from: string; to: string }) {
     return (
       <ErrorState
         variant="compact"
-        title="Could not load this period"
+        title="Couldn't load this period"
         action={
           <button
             type="button"

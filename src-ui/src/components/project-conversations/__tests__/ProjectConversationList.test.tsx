@@ -285,7 +285,7 @@ test('a failed summary keeps channels listed and offers a retry for Task rooms',
   const row = await screen.findByRole('button', { name: 'general' });
   expect(bold(row)).toBe(false);
   await waitFor(() =>
-    expect(screen.getByText('Task rooms could not be loaded.')).toBeTruthy(),
+    expect(screen.getByText("Couldn't load task rooms")).toBeTruthy(),
   );
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 });
@@ -307,7 +307,7 @@ test('a failed summary with no Tasks still says unread is unknown and retries it
   // The channels stay listed, at normal weight: unknown is not unread.
   const row = await screen.findByRole('button', { name: 'general' });
   expect(bold(row)).toBe(false);
-  await screen.findByText('Unread state could not be loaded.');
+  await screen.findByText("Couldn't load unread state");
   failSummary = false;
   await userEvent
     .setup()
@@ -316,7 +316,7 @@ test('a failed summary with no Tasks still says unread is unknown and retries it
     name: 'general, 3 unread',
   });
   expect(bold(unread)).toBe(true);
-  expect(screen.queryByText('Unread state could not be loaded.')).toBeNull();
+  expect(screen.queryByText("Couldn't load unread state")).toBeNull();
 });
 
 test('a Project this Station does not have lists nothing and offers no retry', async () => {
@@ -334,6 +334,6 @@ test('a Project this Station does not have lists nothing and offers no retry', a
   await screen.findByText("This Project isn't on this Station.");
   // Not an older host (whose fallback is #general), and not an outage.
   expect(screen.queryByRole('button', { name: 'general' })).toBeNull();
-  expect(screen.queryByText('Channels could not be loaded.')).toBeNull();
+  expect(screen.queryByText("Couldn't load channels")).toBeNull();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });

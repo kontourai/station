@@ -197,7 +197,7 @@ export function KitCatalog() {
         )}
         {projectionError && (
           <div className="page__subtitle" role="alert">
-            Could not load this Kit’s view:{' '}
+            Couldn't load this Kit’s view:{' '}
             {describeStationFailure(projectionError).body}
           </div>
         )}

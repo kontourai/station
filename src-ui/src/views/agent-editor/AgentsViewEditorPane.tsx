@@ -468,8 +468,8 @@ export function AgentsViewEditorPane({
           ) : (
             toolsActivationTimedOut && (
               <div className="agent-editor__error-banner" role="alert">
-                This agent hasn’t finished activating, so its tools couldn’t be
-                loaded. Everything else here is saved and editable.
+                This agent hasn’t finished activating, and couldn't load its
+                tools. Everything else here is saved and editable.
                 <div className="agent-editor__state-actions">
                   <button
                     type="button"

@@ -102,15 +102,25 @@ export function useRunDestinations(onNotice: (notice: string | null) => void) {
   );
   const openTask = async (row: AutomationRun) => {
     onNotice(null);
-    try {
-      if (!row.run.outputRef) throw new Error('No output');
-      const output = await fetchOutput.mutateAsync(row.run.outputRef);
-      const taskId = taskIdFromRunOutput(output.content);
-      if (!taskId) throw new Error('No Task');
-      navigate(`/tasks/${encodeURIComponent(taskId)}`);
-    } catch {
-      onNotice('That run did not record a Task to open.');
+    // Three different facts: the run recorded no output, the read failed, or
+    // the read succeeded and named no Task. Only the last is "No Task recorded".
+    if (!row.run.outputRef) {
+      onNotice('No Task recorded');
+      return;
     }
+    let content: string;
+    try {
+      content = (await fetchOutput.mutateAsync(row.run.outputRef)).content;
+    } catch {
+      onNotice("Couldn't load that run's output");
+      return;
+    }
+    const taskId = taskIdFromRunOutput(content);
+    if (!taskId) {
+      onNotice('No Task recorded');
+      return;
+    }
+    navigate(`/tasks/${encodeURIComponent(taskId)}`);
   };
   return { openChat, openTask };
 }

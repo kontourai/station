@@ -192,7 +192,7 @@ function Catalog() {
           <Empty variant="compact" label="No open Tasks" />
           <ErrorState
             variant="compact"
-            title="Could not load Tasks"
+            title="Couldn't load Tasks"
             action={
               <Button variant="secondary" onClick={() => setRetrying(true)}>
                 Retry

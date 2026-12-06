@@ -23,7 +23,7 @@ function ProposalActions({
     return (
       <ErrorState
         variant="compact"
-        title="Could not load the device access request"
+        title="Couldn't load the device access request"
         action={<Button onClick={() => void proposal.refetch()}>Retry</Button>}
       />
     );

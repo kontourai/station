@@ -857,7 +857,7 @@ export function LayoutStackHost({
   if (catalog.isError && catalog.data === undefined) {
     return chatOnly(
       <ErrorState
-        title={`Couldn’t load ${workspaceName}`}
+        title={`Couldn't load ${workspaceName}`}
         action={
           <button type="button" onClick={() => void catalog.refetch()}>
             Retry

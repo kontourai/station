@@ -10,11 +10,10 @@ import {
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { getInitials } from '../../utils/layout';
-import { Button } from '../Button';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../state';
+import { ErrorState, SkeletonList } from '../state';
 import type { ProjectLayoutChip } from './ProjectLayoutChips';
 import { sidebarLayoutPaneId } from './pill-region-placement';
 import { SidebarPopover } from './SidebarPopover';
@@ -442,17 +441,14 @@ function ProjectSidebarViews({
   isError: boolean;
   retry: () => void;
 }) {
-  if (isPending) return <SkeletonBlock count={2} label="Loading views" />;
+  if (isPending)
+    return <SkeletonList count={2} withIcon={false} label="Loading views" />;
   if (isError)
     return (
       <ErrorState
         variant="compact"
-        title="Unable to load views"
-        action={
-          <Button size="sm" onClick={retry}>
-            Retry
-          </Button>
-        }
+        title="Couldn't load views"
+        onRetry={retry}
       />
     );
   if (chips.length === 0) return null;
@@ -460,7 +456,9 @@ function ProjectSidebarViews({
     <LazyBoundary
       load={loadProjectLayoutChips}
       componentProps={{ projectName, chips }}
-      pending={<SkeletonBlock count={2} label="Loading views" />}
+      pending={
+        <SkeletonList count={2} withIcon={false} label="Loading views" />
+      }
       shareAcrossMounts
     />
   );

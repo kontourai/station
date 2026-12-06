@@ -9,6 +9,20 @@ export const READ_FAILURE_FALLBACK = 'Try again in a moment.';
 export const READ_FAILURE_UNREADABLE = STATION_FAILURE_UNREADABLE;
 export const READ_FAILURE_UNREACHABLE = STATION_FAILURE_UNREACHABLE;
 
+/**
+ * What Station can say about a failed read, or `undefined` when it named no
+ * cause. A failed read says "Couldn't load {thing}" and offers Retry; a generic
+ * "try again" line under it only repeats the button, so a surface that can
+ * leave the line out passes this as its description.
+ */
+export function describeReadFailureDetail(
+  error: unknown,
+  connection?: StationConnection,
+): string | undefined {
+  const failure = describeStationFailure(error, connection);
+  return failure.unexplained ? undefined : failure.body;
+}
+
 /** Shared safe read copy; raw errors belong behind Details. */
 export function describeReadFailure(
   error: unknown,

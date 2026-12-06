@@ -124,7 +124,7 @@ export function PluginManagementView() {
         loading={isLoading}
         error={pluginsError}
         onRetry={() => void refetchPlugins()}
-        listErrorTitle="Unable to load plugins"
+        listErrorTitle="Couldn't load plugins"
         selectedId={selectedPlugin}
         onSelect={selectPlugin}
         onDeselect={deselectPlugin}

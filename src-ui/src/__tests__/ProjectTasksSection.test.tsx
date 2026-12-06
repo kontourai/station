@@ -1579,7 +1579,7 @@ describe('ProjectTasksSection error state (Review H1)', () => {
     render(<ProjectTasksSection slug="project-alpha" />);
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load tasks')).toBeTruthy();
+    expect(screen.getByText("Couldn't load tasks")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('No tasks yet.')).toBeNull();
   });

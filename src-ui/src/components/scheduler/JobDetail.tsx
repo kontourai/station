@@ -1,15 +1,18 @@
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
-  useFetchRunOutputRef,
   useResolveIndeterminateJobMonitor,
   useRestartJobMonitor,
   useRunsQuery,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
-import { relativeTimeAgo } from '../../utils/relativeTime';
+import {
+  durationText,
+  relativeTimeAgo,
+  runInstant,
+} from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import {
@@ -19,15 +22,16 @@ import {
   WarningGlyph,
 } from '../icons/Glyph';
 import {
-  describeReadFailure,
   Empty,
   ErrorState,
+  ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../state';
 import { jobLabel } from './jobName';
-import { runMatchesLink } from './runLink';
+import { occurrenceOf, runMatchesLink } from './runLink';
 import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
+import { useRunOutput } from './useRunOutput';
 import './JobDetail.css';
 
 /**
@@ -79,16 +83,6 @@ function runStatusVisual(status: RunStatus): {
   }
 }
 
-/** A run's occurrence: its log id without the attempt suffix. */
-function occurrenceOf(run: RunSummary): string {
-  const logId =
-    typeof run.metadata?.legacyLogId === 'string'
-      ? run.metadata.legacyLogId
-      : run.runId;
-  const suffix = `-${run.attempt}`;
-  return logId.endsWith(suffix) ? logId.slice(0, -suffix.length) : logId;
-}
-
 /** The shared sentence form ("5m ago"); "never" before a first run. */
 export function relTime(iso: string | null) {
   if (!iso) return 'never';
@@ -109,15 +103,9 @@ export function relTime(iso: string | null) {
  */
 export function localTime(iso: string | null) {
   if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  });
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return iso;
+  return runInstant(at, { date: true, zone: true });
 }
 
 export function JobDetail({
@@ -142,13 +130,11 @@ export function JobDetail({
   const { navigate } = useNavigation();
   const runsQuery = useRunsQuery();
   const { data: runs = [] } = runsQuery;
-  const retainedFailure = useRetainedReadFailure(runsQuery);
+  const historyFailure = useRetainedReadFailure(runsQuery, { held: true });
   const { data: jobs = [] } = useSchedulerJobs();
   const restartMonitor = useRestartJobMonitor();
   const resolveMonitor = useResolveIndeterminateJobMonitor();
-  const fetchOutput = useFetchRunOutputRef();
-  const [viewIdx, setViewIdx] = useState<number | null>(null);
-  const [outputContent, setOutputContent] = useState<string | null>(null);
+  const output = useRunOutput();
   const focusedRunRef = useRef<HTMLTableRowElement>(null);
 
   const scheduleRuns = useMemo(
@@ -172,26 +158,6 @@ export function JobDetail({
     ? `/tasks/${encodeURIComponent(monitorState.triggeredTaskId)}`
     : null;
 
-  const handleViewOutput = useCallback(
-    async (i: number) => {
-      setViewIdx(i);
-      setOutputContent(null);
-      try {
-        const run = reversedRuns[i];
-        const outputRef = run.outputRef;
-        if (!outputRef) {
-          setOutputContent(run.failureMessage || 'No output available');
-          return;
-        }
-        const data = await fetchOutput.mutateAsync(outputRef);
-        setOutputContent(data.content);
-      } catch {
-        setOutputContent('Failed to load output');
-      }
-    },
-    [fetchOutput, reversedRuns],
-  );
-
   // The run a link names, by its run id, the log id a notification carries,
   // or its output's id: the one row that takes focus.
   const targetRunId = useMemo(() => {
@@ -211,13 +177,16 @@ export function JobDetail({
   // Focus lands on the named run once, and only while it is still unclaimed.
   useDeepLinkRunFocus(autoOpenRun, targetRunId, focusedRunRef, linkArrival);
 
+  // Only output Station fetched is downloadable: a recorded failure message
+  // and a failed read are not the run's output.
   const handleDownload = () => {
-    if (!outputContent || viewIdx === null) return;
-    const blob = new Blob([outputContent], { type: 'text/plain' });
+    const { selected } = output;
+    if (selected?.view.kind !== 'text') return;
+    const blob = new Blob([selected.view.content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${reversedRuns[viewIdx].sourceId || 'run'}-${reversedRuns[viewIdx].attempt}.txt`;
+    a.download = `${selected.run.sourceId || 'run'}-${selected.run.attempt}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -303,28 +272,11 @@ export function JobDetail({
     </section>
   ) : null;
 
-  const historyFailure =
-    retainedFailure ??
-    (runsQuery.error
-      ? {
-          error: runsQuery.error,
-          retrying: runsQuery.fetchStatus !== 'idle',
-        }
-      : null);
   const historyNotice = historyFailure ? (
-    <ErrorState
-      variant="compact"
-      title="Run history unavailable"
-      description={describeReadFailure(historyFailure.error)}
-      action={
-        <Button
-          size="sm"
-          pending={historyFailure.retrying}
-          onClick={() => void runsQuery.refetch()}
-        >
-          Retry
-        </Button>
-      }
+    <ReadFailure
+      thing="run history"
+      failure={historyFailure}
+      onRetry={() => void runsQuery.refetch()}
     />
   ) : runsQuery.isPending ? (
     <SkeletonBlock count={3} label="Loading run history" />
@@ -355,7 +307,7 @@ export function JobDetail({
           </tr>
         </thead>
         <tbody>
-          {reversedRuns.map((r, i: number) => {
+          {reversedRuns.map((r) => {
             const visual =
               r.metadata?.schedulerState === 'indeterminate'
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
@@ -377,14 +329,7 @@ export function JobDetail({
                 data-run-id={r.runId}
                 tabIndex={focused ? -1 : undefined}
               >
-                <td>
-                  {new Date(r.startedAt).toLocaleString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </td>
+                <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
                 {/* No aria-label/title here: the status word is now visible
                     text inside the cell, and an element name overrides its
                     contents — labelling this "Failed" would have hidden the
@@ -403,9 +348,11 @@ export function JobDetail({
                   )}
                 </td>
                 <td>
-                  {typeof r.metadata?.durationSecs === 'number'
-                    ? `${r.metadata.durationSecs.toFixed(1)}s`
-                    : '-'}
+                  {durationText(
+                    typeof r.metadata?.durationSecs === 'number'
+                      ? r.metadata.durationSecs
+                      : undefined,
+                  )}
                 </td>
                 <td>
                   {(r.metadata?.missedCount as number | undefined) || '-'}
@@ -419,10 +366,11 @@ export function JobDetail({
                 <td>
                   <Button
                     size="sm"
-                    onClick={() => handleViewOutput(i)}
+                    onClick={() => void output.open(r)}
                     disabled={
                       (!r.outputRef && !r.failureMessage) ||
-                      (fetchOutput.isPending && viewIdx === i)
+                      (output.selected?.run.runId === r.runId &&
+                        output.selected.view.kind === 'loading')
                     }
                   >
                     Output
@@ -433,7 +381,7 @@ export function JobDetail({
           })}
         </tbody>
       </table>
-      {viewIdx !== null && (
+      {output.selected && (
         // Was a hand-rolled overlay: no focus trap, no Escape, no focus
         // restoration — a dialog in appearance only. On the shared `Dialog` it
         // gets all three, plus the one dialog chrome (SHELL-02).
@@ -441,22 +389,34 @@ export function JobDetail({
           eyebrow="Automations"
           title={`${thisJob ? jobLabel(thisJob) : name} — Run Output`}
           closeLabel="Close run output"
-          onClose={() => setViewIdx(null)}
+          onClose={output.close}
           size="lg"
           footer={
             <Button
               variant="primary"
               onClick={handleDownload}
-              disabled={!outputContent}
+              disabled={output.selected.view.kind !== 'text'}
             >
               Download
             </Button>
           }
         >
-          {outputContent === null ? (
+          {output.selected.view.kind === 'loading' ? (
             <SkeletonBlock count={3} label="Loading run output" />
+          ) : output.selected.view.kind === 'error' ? (
+            <ErrorState
+              variant="compact"
+              title="Couldn't load output"
+              onRetry={() => {
+                if (output.selected) void output.open(output.selected.run);
+              }}
+            />
           ) : (
-            <pre className="schedule__output-modal-body">{outputContent}</pre>
+            <pre className="schedule__output-modal-body">
+              {output.selected.view.kind === 'text'
+                ? output.selected.view.content
+                : output.selected.view.text}
+            </pre>
           )}
         </Dialog>
       )}

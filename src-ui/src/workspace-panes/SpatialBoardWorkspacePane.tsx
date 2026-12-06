@@ -83,7 +83,7 @@ export function SpatialBoardWorkspacePane({
   if (board.isError || !board.data)
     return (
       <ErrorState
-        title="Could not load Work Board"
+        title="Couldn't load Work Board"
         description="The personal board store is unavailable or could not be verified."
         action={<Button onClick={refresh}>Retry</Button>}
       />

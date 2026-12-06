@@ -112,6 +112,7 @@ class HomeRoleRecoveryBoundary extends Component<
 function HomeRoleFallback({
   grant,
   reason,
+  message,
   onRetry,
   onRevoke,
   builtinHome,
@@ -120,6 +121,8 @@ function HomeRoleFallback({
   grant: WorkspaceHomeRoleGrant;
   extensionBlocked?: boolean;
   reason: string;
+  /** A failure that is one sentence of its own: shown instead of the composed one. */
+  message?: string;
   onRetry?: () => void;
   onRevoke: () => void;
   builtinHome: ReactNode;
@@ -128,9 +131,13 @@ function HomeRoleFallback({
     <>
       <div className="home-role-fallback" role="status">
         <p className="home-role-fallback__reason">
-          Station is showing the built-in Home. The Workspace Pane “
-          {grant.descriptor.name}” from plugin{' '}
-          {grant.descriptor.provenance.pluginId} could not render: {reason}
+          {message ?? (
+            <>
+              Station is showing the built-in Home. The Workspace Pane “
+              {grant.descriptor.name}” from plugin{' '}
+              {grant.descriptor.provenance.pluginId} could not render: {reason}
+            </>
+          )}
         </p>
         <div className="home-role-fallback__actions">
           {extensionBlocked && <StationExtensionsAccess onlyWhenOff compact />}
@@ -202,7 +209,8 @@ function GrantedHomeSelection({
     return (
       <HomeRoleFallback
         grant={grant}
-        reason={unavailableReason(grant, loadStatus)}
+        reason={unavailableReason(loadStatus)}
+        message={codeLoadFailureMessage(grant, loadStatus)}
         extensionBlocked={loadStatus.failure === 'remote-isolation'}
         onRevoke={onRevoke}
         builtinHome={builtinHome}
@@ -301,23 +309,27 @@ export function HomeRolePane({
   );
 }
 
-function unavailableReason(
+/** The plugin's code did not load: one line, naming the plugin. */
+function codeLoadFailureMessage(
   grant: WorkspaceHomeRoleGrant,
   loadStatus: ReturnType<typeof pluginRegistry.getLoadStatus>,
-): string {
+): string | undefined {
   const pluginId = grant.descriptor.provenance.pluginId;
+  return loadStatus.failure === 'bundle-load-failure' &&
+    pluginId !== undefined &&
+    loadStatus.failedPluginNames.includes(pluginId)
+    ? `Couldn't load the code for ${pluginId}.`
+    : undefined;
+}
+
+function unavailableReason(
+  loadStatus: ReturnType<typeof pluginRegistry.getLoadStatus>,
+): string {
   if (loadStatus.failure === 'remote-isolation') {
     return 'Extensions from this Station are off on this device.';
   }
   if (loadStatus.failure === 'registry-unavailable') {
     return PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE;
-  }
-  if (
-    loadStatus.failure === 'bundle-load-failure' &&
-    pluginId !== undefined &&
-    loadStatus.failedPluginNames.includes(pluginId)
-  ) {
-    return 'Its plugin’s code failed to load.';
   }
   return 'Its plugin is not installed, or its installed version no longer matches what was approved.';
 }

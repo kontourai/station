@@ -183,7 +183,7 @@ describe.skipIf(!chromiumAvailable)(
       const { page, close } = await pageWith(
         markupOf(<FullScreenLoader label="layout" />) +
           markupOf(<FullScreenLoader label="Station" />) +
-          markupOf(<FullScreenError title="Failed to load layout" />),
+          markupOf(<FullScreenError title="Couldn't load layout" />),
       );
       try {
         // The reason this function exists: `.fs-screen` alone is shared with
@@ -224,7 +224,7 @@ describe.skipIf(!chromiumAvailable)(
     test('a failure rendered BESIDE a target that arrived is still ready', async () => {
       const { ErrorState } = await import('@kontourai/station-sdk');
       const { page, close } = await pageWith(
-        markupOf(<ErrorState title="Unable to load Models" />) + TARGET,
+        markupOf(<ErrorState title="Couldn't load Models" />) + TARGET,
       );
       try {
         // The resolve-for-the-wrong-reason case, and the reason `target` is
@@ -482,7 +482,7 @@ describe.skipIf(!chromiumAvailable)(
       const inbox = await lazyBoundaryFailureMarkup(mobileInbox);
       const actions = await lazyBoundaryFailureMarkup(chatActions);
       const hidden = actions.replace(
-        'Unable to load Chat actions.',
+        "Couldn't load Chat actions.",
         'Hidden decoy',
       );
       expect(hidden).toContain('Hidden decoy');
@@ -494,7 +494,7 @@ describe.skipIf(!chromiumAvailable)(
         expect(await matches.count()).toBe(2);
         expect(await matches.first().isVisible()).toBe(false);
         await expect(watchChatActions(page)).rejects.toThrow(
-          /The Chat actions sheet is unavailable.*Unable to load Chat actions\./s,
+          /The Chat actions sheet is unavailable.*Couldn't load Chat actions\./s,
         );
       } finally {
         await close();
@@ -535,7 +535,7 @@ describe.skipIf(!chromiumAvailable)(
             600,
           ),
         ).rejects.toThrow(
-          /The Chats list is unavailable.*Unable to load Chats\./s,
+          /The Chats list is unavailable.*Couldn't load Chats\./s,
         );
         await page.locator('#error-slot').evaluate((slot, markup) => {
           slot.innerHTML = markup;

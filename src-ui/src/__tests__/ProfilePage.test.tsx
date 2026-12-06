@@ -233,7 +233,7 @@ describe('ProfilePage', () => {
     renderProfile();
 
     expect(screen.queryByText(/Daily activity not recorded/i)).toBeNull();
-    expect(screen.getByText('Unable to load profile')).toBeTruthy();
+    expect(screen.getByText("Couldn't load profile")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.getByText('My access')).toBeTruthy();
     expect(screen.getByText('Paired people')).toBeTruthy();
@@ -251,7 +251,7 @@ describe('ProfilePage', () => {
     renderProfile();
 
     expect(screen.getByLabelText('Loading profile')).toBeTruthy();
-    expect(screen.queryByText('Unable to load profile')).toBeNull();
+    expect(screen.queryByText("Couldn't load profile")).toBeNull();
     expect(screen.getByText('My access')).toBeTruthy();
     expect(screen.getByText('Paired people')).toBeTruthy();
   });

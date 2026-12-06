@@ -380,7 +380,7 @@ describe('MCPToolUIFrame', () => {
       expect(screen.getByText('Used engine-only/read')).toBeTruthy();
       expect(
         screen.queryByText(
-          /MCP UI unsupported|MCP server unavailable|MCP UI failed to load/,
+          /MCP UI unsupported|MCP server unavailable|Couldn't load the MCP UI/,
         ),
       ).toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -1174,7 +1174,7 @@ describe('MCPToolUIFrame', () => {
 
     renderFrame({ ref: 'github/create_issue' });
 
-    expect(await screen.findByText('MCP UI failed to load')).toBeTruthy();
+    expect(await screen.findByText("Couldn't load the MCP UI")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
   });
 
@@ -1183,7 +1183,7 @@ describe('MCPToolUIFrame', () => {
 
     renderFrame({ ref: 'github/create_issue' });
 
-    expect(await screen.findByText('MCP UI failed to load')).toBeTruthy();
+    expect(await screen.findByText("Couldn't load the MCP UI")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
   });
 
@@ -1192,7 +1192,7 @@ describe('MCPToolUIFrame', () => {
 
     renderFrame({ ref: 'github/create_issue' });
 
-    expect(await screen.findByText('MCP UI failed to load')).toBeTruthy();
+    expect(await screen.findByText("Couldn't load the MCP UI")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
   });
 
@@ -1712,7 +1712,7 @@ describe('MCPToolUIFrame', () => {
       onResolutionStatus,
     });
 
-    await screen.findByText('MCP UI failed to load');
+    await screen.findByText("Couldn't load the MCP UI");
     await waitFor(() =>
       expect(onResolutionStatus).toHaveBeenCalledWith({
         ref: 'github/create_issue',

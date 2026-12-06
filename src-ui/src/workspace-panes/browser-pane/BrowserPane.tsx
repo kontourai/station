@@ -320,7 +320,7 @@ function BrowserDriverChip({
             {history.isPending ? (
               <SkeletonBlock count={1} label="Loading recent actions" />
             ) : history.isError ? (
-              'Could not load actions.'
+              "Couldn't load actions."
             ) : (
               <ol className="browser-pane__history">
                 {history.data.history.entries
@@ -944,7 +944,7 @@ function BrowserSessionPane({
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
           : result.errorText
-            ? `The page could not load (${result.errorText}).`
+            ? `Couldn't load the page (${result.errorText}).`
             : null,
       );
     },

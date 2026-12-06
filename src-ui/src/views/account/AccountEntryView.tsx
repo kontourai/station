@@ -509,7 +509,7 @@ export function AccountEntryView({
           ) : descriptor.isError ? (
             <ErrorState
               title="Sign-in is unavailable"
-              description="This Station’s account service could not be loaded. Contact its operator or try again."
+              description="Couldn't load this Station's account service. Contact its operator or try again."
               action={
                 <Button onClick={() => void descriptor.refetch()}>Retry</Button>
               }

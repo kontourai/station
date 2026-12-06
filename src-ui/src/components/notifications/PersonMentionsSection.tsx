@@ -8,9 +8,8 @@ import type { ReactNode } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { CLIENT_DOCUMENT_SESSION_ID } from '../../hooks/clientDocumentSession';
-import { Button } from '../Button';
 import { roomShortTime } from '../room/groupRows';
-import { ErrorState } from '../state';
+import { ErrorState, readFailureRetryable } from '../state';
 import './PersonMentionsSection.css';
 
 /** What a person mention record is stored under (#4799). */
@@ -61,8 +60,13 @@ export function PersonMentionsSection({
         </h2>
         <ErrorState
           variant="compact"
-          title="Your mentions could not be loaded."
-          action={<Button onClick={() => void feed.refetch()}>Retry</Button>}
+          title="Couldn't load mentions"
+          onRetry={
+            readFailureRetryable(feed.error)
+              ? () => void feed.refetch()
+              : undefined
+          }
+          retrying={feed.isFetching}
         />
       </section>
     );

@@ -125,7 +125,7 @@ export function TaskTurnReferenceView({
       {error ? (
         <ErrorState
           variant="compact"
-          title="Unable to load kept answers"
+          title="Couldn't load kept answers"
           description={describeStationFailure(error).body}
           action={
             <Button size="sm" onClick={() => void refetch()}>

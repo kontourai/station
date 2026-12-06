@@ -320,7 +320,7 @@ describe('TaskRoomEditorPane', () => {
         text: 'older query text',
       },
       isError: true,
-      status: 'Couldn’t load the shared document. Resync to edit again.',
+      status: "Couldn't load the shared document. Resync to edit again.",
     },
   ])(
     'keeps stream text visible but revokes edit/save authority after $label query truth',
@@ -1150,7 +1150,7 @@ describe('TaskRoomEditorPane', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'The latest shared document read failed.',
     );
-    expect(screen.getByText(/Couldn’t load the shared document/i)).toBeTruthy();
+    expect(screen.getByText(/Couldn't load the shared document/i)).toBeTruthy();
   });
 
   test('keeps the last readable document visible and blocks writes after stream revocation', () => {

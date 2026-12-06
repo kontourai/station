@@ -156,7 +156,7 @@ describe('Agent feedback defaults', () => {
     sdk.read.mockRejectedValueOnce(new Error('network down'));
     renderSection();
     expect(
-      await screen.findByText('Could not load agent feedback defaults'),
+      await screen.findByText("Couldn't load agent feedback defaults"),
     ).toBeTruthy();
     sdk.read.mockResolvedValue(defaults());
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

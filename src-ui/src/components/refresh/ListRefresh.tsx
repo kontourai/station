@@ -1,4 +1,3 @@
-import { onlineManager } from '@tanstack/react-query';
 import {
   type ReactNode,
   type RefObject,
@@ -8,9 +7,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { isOnline, useOnline } from '../../hooks/useOnline';
 import { triggerHaptic } from '../../platform/native/haptics';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { RefreshGlyph } from '../icons/Glyph';
@@ -25,12 +24,6 @@ const BACKGROUND_DELAY_MS = 300;
 const RESULT_HOLD_MS = 1_800;
 const PULL_THRESHOLD_PX = 64;
 const GESTURE_SLOP_PX = 8;
-
-const subscribeOnline = (listener: () => void) =>
-  onlineManager.subscribe(listener);
-const isOnline = () =>
-  onlineManager.isOnline() &&
-  (typeof navigator === 'undefined' || navigator.onLine !== false);
 
 type Refetch = (options: {
   cancelRefetch: boolean;
@@ -118,20 +111,24 @@ export function useListRefresh({
 
 export type ListRefresh = ReturnType<typeof useListRefresh>;
 
+/**
+ * What a list's refresh is doing, in the section header beside its refresh
+ * control. It sits in the flow, never over rows: a floating pill hid the first
+ * row of the list it was reporting on. Render it inside the header, or at the
+ * head of the list when the section has no header of its own.
+ */
 export function ListRefreshStatus({
   phase = 'idle',
   updating = false,
   activity,
-  dockClearance = false,
 }: {
   phase?: RefreshPhase;
   updating?: boolean;
   activity: string;
-  dockClearance?: boolean;
 }) {
   const [showBackground, setShowBackground] = useState(false);
   useEffect(trackPageVisibilityForStatusMotion, []);
-  const online = useSyncExternalStore(subscribeOnline, isOnline, () => true);
+  const online = useOnline();
   useEffect(() => {
     if (!updating) {
       setShowBackground(false);
@@ -168,12 +165,7 @@ export function ListRefreshStatus({
   };
 
   return (
-    <div
-      className="list-refresh__status"
-      data-dock-clearance={dockClearance || undefined}
-      aria-live="polite"
-      aria-atomic="true"
-    >
+    <div className="list-refresh__status" aria-live="polite" aria-atomic="true">
       {state !== 'idle' && (
         <div
           className="list-refresh__pill"

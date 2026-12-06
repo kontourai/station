@@ -1,7 +1,34 @@
-/* ErrorState is Empty with a fixed error affordance — only the icon needs
-   its own styling; layout is inherited from Console Kit's Empty. */
+/* ErrorState is Empty with a fixed error affordance. Layout, and the 32px
+   badge, come from the state family's rules for `.empty` (Station's
+   `components/state/state-family.css`, or Console Kit's own in a host that
+   has none). Here the badge only takes the danger tone, so an error reads
+   as a failure by colour and glyph, not by a bigger card.
+
+   The `--st-*` roles are Station's; a host without them falls back to the
+   kit's error colour. */
 .error-state__icon {
-  color: var(--color-error, #ef4444);
-  font-size: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--st-danger-ink, var(--k-negative));
+  font-size: var(--k-text-lg);
   line-height: 1;
+}
+
+.error-state .empty__icon {
+  background: var(
+    --st-danger-soft,
+    color-mix(in srgb, var(--k-negative) 12%, transparent)
+  );
+}
+
+.error-state .empty__action .button {
+  white-space: nowrap;
+}
+
+/* Likewise the error state: no dashed kit frame in a host without Station's
+   state-family stylesheet. */
+.error-state .empty--compact,
+.error-state .empty--prominent {
+  border: 0;
 }

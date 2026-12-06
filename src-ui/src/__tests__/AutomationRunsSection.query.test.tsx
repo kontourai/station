@@ -156,7 +156,7 @@ test('the Runs card keeps pending, refused and empty reads apart, and retries in
     // Refused: its own state with a Retry, and still not "hasn't run yet".
     const refusal = await screen.findByRole('alert');
     expect(refusal.textContent?.trim()).not.toBe('');
-    expect(screen.getByText('Run history unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load run history")).toBeTruthy();
     expect(screen.queryByText('Hasn’t run yet')).toBeNull();
     const retry = within(refusal).getByRole('button', { name: 'Retry' });
     await user.tab();
@@ -167,7 +167,7 @@ test('the Runs card keeps pending, refused and empty reads apart, and retries in
     // skeleton flicker, and no "hasn't run yet".
     expect(screen.queryByLabelText('Loading run history')).toBeNull();
     expect(screen.queryByText('Hasn’t run yet')).toBeNull();
-    expect(screen.getByText('Run history unavailable')).toBeTruthy();
+    expect(screen.getByText("Couldn't load run history")).toBeTruthy();
 
     await act(async () => {
       retryRead.resolve(response({ success: true, data: [] }));
@@ -293,18 +293,22 @@ test.each([
           ? screen.getByRole('table')
           : screen.getByRole('list', { name: 'Runs' });
       await waitFor(() => expect(cachedRuns()).toBeTruthy());
-      expect(screen.queryByText('Run history unavailable')).toBeNull();
+      expect(screen.queryByText("Couldn't refresh run history")).toBeNull();
       // A refresh is refused: the cached run stays, and so does the failure.
       await act(async () => {
         await client.refetchQueries().catch(() => {});
       });
       await waitFor(() => expect(runReads).toBe(2));
-      expect(await screen.findByText('Run history unavailable')).toBeTruthy();
+      expect(
+        await screen.findByText("Couldn't refresh run history"),
+      ).toBeTruthy();
       // One notice, not one from the card and another from the table.
-      expect(screen.getAllByText('Run history unavailable')).toHaveLength(1);
+      expect(screen.getAllByText("Couldn't refresh run history")).toHaveLength(
+        1,
+      );
       expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
       // The cached runs stay, and the notice is above the strip that sits above them.
-      const notice = screen.getByText('Run history unavailable');
+      const notice = screen.getByText("Couldn't refresh run history");
       const strip = document.querySelector(
         '.automation-page__strip',
       ) as Element;
@@ -323,7 +327,7 @@ test.each([
       await user.keyboard('{Enter}');
       await waitFor(() => expect(runReads).toBe(3));
       await waitFor(() =>
-        expect(screen.queryByText('Run history unavailable')).toBeNull(),
+        expect(screen.queryByText("Couldn't refresh run history")).toBeNull(),
       );
       expect(cachedRuns()).toBeTruthy();
       expect(unexpected).toEqual([]);

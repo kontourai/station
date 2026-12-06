@@ -147,6 +147,10 @@
   justify-content: space-between;
   gap: 16px;
 }
+/* The refresh status sits just before its button, not mid-header. */
+.home-view__section-heading > .list-refresh__status {
+  margin-inline-start: auto;
+}
 .home-view__recent .empty__action button {
   min-height: 44px;
   padding: 8px 12px;

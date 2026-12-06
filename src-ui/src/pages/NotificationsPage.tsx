@@ -17,9 +17,10 @@ import { NotificationSection } from '../components/notifications/NotificationSec
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
-  describeReadFailure,
+  describeReadFailureDetail,
   Empty,
   ErrorState,
+  readFailureRetryable,
   SkeletonList,
 } from '../components/state';
 import { useApiBase } from '../contexts/ApiBaseContext';
@@ -361,12 +362,12 @@ export function NotificationsPage() {
           }
         />
         <ErrorState
-          title="Unable to load notifications"
-          description={describeReadFailure(loadError)}
-          action={
-            <Button size="sm" onClick={() => void inbox.retry()}>
-              Retry
-            </Button>
+          title="Couldn't load notifications"
+          description={describeReadFailureDetail(loadError)}
+          onRetry={
+            readFailureRetryable(loadError)
+              ? () => void inbox.retry()
+              : undefined
           }
         />
         <RecentAppMessages />

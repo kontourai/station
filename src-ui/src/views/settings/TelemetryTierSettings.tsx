@@ -205,7 +205,7 @@ export function TelemetryTierSettings({
             role="alert"
             ariaLabel="Sharing status error"
           >
-            Sharing status could not be loaded. Detailed sharing is unavailable
+            Couldn't load the sharing status. Detailed sharing is unavailable
             until it loads.
           </PageCallout>
         )}

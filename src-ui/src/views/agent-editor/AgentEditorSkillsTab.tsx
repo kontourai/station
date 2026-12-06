@@ -1,6 +1,7 @@
 import type { AgentEngineValidationFinding } from '@kontourai/station-contracts/agent-validation';
 import { resolveSkillCommandName } from '@kontourai/station-contracts/skill-command';
 import { Checkbox } from '../../components/Checkbox';
+import { Empty } from '../../components/state';
 import type { AgentEditorFormProps } from './types';
 
 const READONLY_TRAILER =
@@ -79,18 +80,9 @@ export function AgentEditorSkillsTab({
               </span>
             )}
           {form.skills.length === 0 ? (
-            <div className="editor__tools-empty">
-              No skills enabled.{' '}
-              {!effectiveLocked && availableSkills.length > 0 && (
-                <button
-                  type="button"
-                  className="editor__tools-link"
-                  onClick={() => onOpenAddModal('skills')}
-                >
-                  Add skills
-                </button>
-              )}
-            </div>
+            // The header's Add control above is the one way to add: it is shown
+            // once, not repeated inside the empty state.
+            <Empty variant="compact" label="Nothing enabled yet" />
           ) : (
             <div className="editor__tools-server">
               <div className="editor__tools-list">

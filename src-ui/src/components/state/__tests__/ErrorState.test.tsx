@@ -31,7 +31,7 @@ describe('ErrorState', () => {
   });
 
   test('defaults to the prominent variant and renders an aria-hidden icon', () => {
-    const { container } = render(<ErrorState title="Failed to load" />);
+    const { container } = render(<ErrorState title="Couldn't load" />);
 
     const icon = container.querySelector('.error-state__icon');
     expect(icon).toBeTruthy();

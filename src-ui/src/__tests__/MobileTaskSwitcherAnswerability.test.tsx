@@ -108,12 +108,12 @@ describe('MobileInboxPanel answerability basis', () => {
         .getByRole('status', { name: 'Loading chats and tasks' })
         .getAttribute('aria-busy'),
     ).toBe('true');
-    expect(screen.queryByText('No chats yet.')).toBeNull();
+    expect(screen.queryByText('No chats yet')).toBeNull();
   });
 
   test('claims the settled empty state only after pending clears', () => {
     renderSheet([]);
-    expect(screen.getByText('No chats yet.')).toBeTruthy();
+    expect(screen.getByText('No chats yet')).toBeTruthy();
   });
 
   test('a failed read offers retry instead of claiming the list is empty', () => {
@@ -132,7 +132,7 @@ describe('MobileInboxPanel answerability basis', () => {
         onOpenSession={vi.fn()}
       />,
     );
-    expect(screen.queryByText('No chats yet.')).toBeNull();
+    expect(screen.queryByText('No chats yet')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
   });

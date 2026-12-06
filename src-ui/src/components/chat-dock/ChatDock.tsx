@@ -25,6 +25,7 @@ import type {
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { ContinueInProjectDialog } from './ContinueInProjectDialog';
+import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -827,6 +828,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     status: orchestrationSessionsStatus,
     isFetching: orchestrationSessionsFetching,
     isError: orchestrationSessionsFailed,
+    error: orchestrationSessionsError,
     refetch: refetchOrchestrationSessions,
     isFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
   } = useOrchestrationSessionsQuery();
@@ -915,14 +917,31 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inventory.isFetching ||
     durableTasks.isFetching ||
     remoteInboxSessions.isFetching;
+  // The newest answer any of the lists gave: what "From 4:52 PM" says when a
+  // later refresh fails and the rows are the ones already held.
+  const inboxHeldSince = Math.max(
+    inventory.dataUpdatedAt ?? 0,
+    durableTasks.dataUpdatedAt ?? 0,
+  );
+  // Retry is offered unless a read that failed names a refusal Retry cannot fix.
+  const inboxRetryableNow = inboxRetryable({
+    inventory: inventory.error,
+    tasks: durableTasks.error,
+    remote: remoteInboxSessions.error,
+    orchestration: orchestrationSessionsError,
+  });
   const inboxSync = useMemo(
     () => ({
+      retryable: inboxRetryableNow,
       failed: taskItemsFailed,
       pending: taskItemsPending,
       updating: inboxUpdating,
       refresh: requestAuthority ? inboxRefresh : undefined,
+      heldSince: inboxHeldSince,
     }),
     [
+      inboxRetryableNow,
+      inboxHeldSince,
       taskItemsFailed,
       taskItemsPending,
       inboxUpdating,
@@ -2403,18 +2422,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     dockMode: effectiveDockSlotPlacement,
     isFullscreenPlacement,
   });
-  const refreshInboxActions: DockMoreAction[] =
-    desktopInboxAvailable && workspaceShown && isInboxOpen && requestAuthority
-      ? [
-          {
-            key: 'refresh-inbox',
-            group: 'switch',
-            label: 'Refresh chats',
-            glyph: <RefreshGlyph />,
-            onSelect: () => inboxRefresh.run(),
-          },
-        ]
-      : [];
+  const refreshInboxActions: DockMoreAction[] = refreshInboxActionList(
+    desktopInboxAvailable &&
+      workspaceShown &&
+      isInboxOpen &&
+      Boolean(requestAuthority),
+    // The overflow's Refresh follows the same decision as the inline Retry: a
+    // refusal that asking again cannot change offers neither.
+    inboxRetryableNow,
+    {
+      key: 'refresh-inbox',
+      group: 'switch',
+      label: 'Refresh chats',
+      glyph: <RefreshGlyph />,
+      onSelect: () => inboxRefresh.run(),
+    },
+  );
   const dockMoreActions: DockMoreAction[] = [
     ...refreshInboxActions,
     ...(turnIntoTask
@@ -4948,6 +4971,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             authority: requestAuthority,
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
+                            heldSince: inboxHeldSince,
+                            retryable: inboxRetryableNow,
                             updating: inboxUpdating,
                             refresh: inboxSync.refresh,
                             agents,

@@ -237,7 +237,7 @@ export function MarketplaceSources({
       </div>
       {sources.error && (
         <p role="alert">
-          Connected sources could not be loaded. Check your connection and
+          Couldn't load the connected sources. Check your connection and
           operator access.
           <Button variant="secondary" onClick={() => void sources.refetch()}>
             Retry

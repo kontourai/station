@@ -4,7 +4,7 @@ import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { SkeletonBlock } from '../state';
+import { Empty, SkeletonBlock } from '../state';
 
 function getInitials(name: string): string {
   return (
@@ -69,7 +69,7 @@ export function UserDetailModal({
             <div className="user-detail-hero-info">
               <div className="user-detail-name">{alias}</div>
               <div className="user-detail-subtitle user-detail-subtitle--warning">
-                Could not load profile
+                Couldn't load profile
               </div>
             </div>
             <ResponsiveDialogCloseButton
@@ -157,10 +157,11 @@ export function UserDetailModal({
               )}
             </div>
           ) : (
-            <div className="user-detail-empty">
-              No additional details available. Install a user directory plugin
-              for richer profiles.
-            </div>
+            <Empty
+              variant="compact"
+              label="Nothing here yet"
+              description="Install a user directory plugin for richer profiles."
+            />
           )}
 
           {person.profileUrl && (

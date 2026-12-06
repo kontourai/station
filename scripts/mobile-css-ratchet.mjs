@@ -39,8 +39,6 @@ export const PRIMITIVE_REASONS = {
     'renders every page header; owns its one stacked mobile treatment',
   'src-ui/src/views/page-layout.css':
     'the single-page skeleton — .page roots plus the section/card/tab/row families',
-  'src-ui/src/components/state/FilteredEmpty.css':
-    'shared filtered-empty primitive',
   'src-ui/src/app-shell/route-pending-skeleton.css':
     'the shell placeholder; reads the destination route shape, so it is responsive by construction',
   'src-ui/src/app-shell/route-transition.css': 'the shell entrance primitive',

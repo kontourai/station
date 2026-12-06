@@ -66,7 +66,7 @@ describe('FeaturePreviewsSection', () => {
 
     state.query.error = new Error('store unavailable');
     rerender(<FeaturePreviewsSection />);
-    expect(screen.getByText('Could not load feature previews')).toBeTruthy();
+    expect(screen.getByText("Couldn't load feature previews")).toBeTruthy();
     expect(
       screen.getByText(
         'Station could not determine which previews this instance currently offers.',

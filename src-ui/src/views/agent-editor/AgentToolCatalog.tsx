@@ -82,7 +82,7 @@ export function AgentToolCatalog({
       {loading ? (
         <SkeletonList count={3} label="Loading catalog" />
       ) : error ? (
-        <p role="alert">Could not load this catalog.</p>
+        <p role="alert">Couldn't load this catalog.</p>
       ) : available.length === 0 ? (
         <Empty variant="compact" label="Nothing matches." />
       ) : (

@@ -56,7 +56,7 @@ function CatalogContents({
   if (error && entries.length === 0 && !hasData) {
     return (
       <ErrorState
-        title="Couldn’t load panes"
+        title="Couldn't load panes"
         action={
           <button type="button" onClick={onRetry}>
             Retry

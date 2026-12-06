@@ -286,7 +286,7 @@ describe('OAuthClientSection', () => {
   test('a failed binding read offers a retry that refetches', () => {
     mocks.bindingsError = new Error('offline');
     render(<Harness initial={{ ...base, oauthClient: { clientId: 'c' } }} />);
-    expect(screen.getByText('Couldn’t load secrets')).toBeTruthy();
+    expect(screen.getByText("Couldn't load secrets")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.bindingsRefetch).toHaveBeenCalled();
   });

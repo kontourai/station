@@ -1430,7 +1430,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
-    await screen.findByText('Not created. Try again in a moment.');
+    await screen.findByText('Not created.');
     expect(screen.queryByText('Name taken')).toBeNull();
   });
 

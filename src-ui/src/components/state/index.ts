@@ -33,9 +33,14 @@ export {
 } from '../Skeleton';
 export {
   describeReadFailure,
+  describeReadFailureDetail,
   READ_FAILURE_FALLBACK,
 } from './describeReadFailure';
 export { Empty, type EmptyProps } from './Empty';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { FilteredEmpty } from './FilteredEmpty';
-export { useRetainedReadFailure } from './useRetainedReadFailure';
+export { HeldReadNote, ReadFailure } from './ReadFailure';
+export {
+  readFailureRetryable,
+  useRetainedReadFailure,
+} from './useRetainedReadFailure';

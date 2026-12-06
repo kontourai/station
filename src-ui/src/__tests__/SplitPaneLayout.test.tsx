@@ -194,7 +194,7 @@ describe('SplitPaneLayout', () => {
           onSelect={vi.fn()}
           onSearch={vi.fn()}
           error={new Error('skills read failed')}
-          listErrorTitle="Unable to load skills"
+          listErrorTitle="Couldn't load skills"
           emptyTitle="Nothing selected"
           emptyDescription="Select a skill from the list"
         >
@@ -202,7 +202,7 @@ describe('SplitPaneLayout', () => {
         </SplitPaneLayout>,
       );
 
-      expect(screen.getByText('Unable to load skills')).toBeTruthy();
+      expect(screen.getByText("Couldn't load skills")).toBeTruthy();
       expect(screen.queryByText('Nothing selected')).toBeNull();
       expect(screen.queryByText('Select a skill from the list')).toBeNull();
     });
@@ -244,14 +244,14 @@ describe('SplitPaneLayout', () => {
         listEmptyTitle="No installed skills yet"
         error={new Error('skills read failed')}
         onRetry={onRetry}
-        listErrorTitle="Unable to load skills"
+        listErrorTitle="Couldn't load skills"
       >
         <div />
       </SplitPaneLayout>,
     );
 
     expect(screen.queryByText('No installed skills yet')).toBeNull();
-    expect(screen.getByText('Unable to load skills')).toBeTruthy();
+    expect(screen.getByText("Couldn't load skills")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -275,14 +275,14 @@ describe('SplitPaneLayout', () => {
         onSearch={vi.fn()}
         error={new Error('skills read failed')}
         onRetry={onRetry}
-        listErrorTitle="Unable to load skills"
+        listErrorTitle="Couldn't load skills"
       >
         <div />
       </SplitPaneLayout>,
     );
 
     expect(screen.getByText('Pizza skill')).toBeTruthy();
-    expect(screen.queryByText('Unable to load skills')).toBeNull();
+    expect(screen.queryByText("Couldn't load skills")).toBeNull();
     expect(screen.queryByText('Try again in a moment.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
@@ -302,7 +302,7 @@ describe('SplitPaneLayout', () => {
       </SplitPaneLayout>,
     );
 
-    expect(screen.getByText('Unable to load skills')).toBeTruthy();
+    expect(screen.getByText("Couldn't load skills")).toBeTruthy();
   });
 
   // The wait is the more specific fact while it holds: a first read in flight
@@ -324,7 +324,7 @@ describe('SplitPaneLayout', () => {
     );
 
     expect(screen.getByLabelText('Loading list')).toBeTruthy();
-    expect(screen.queryByText('Unable to load skills')).toBeNull();
+    expect(screen.queryByText("Couldn't load skills")).toBeNull();
   });
 
   test('distinguishes a filtered-empty list and clears its controlled search', () => {

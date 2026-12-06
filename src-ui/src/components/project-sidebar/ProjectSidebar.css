@@ -208,27 +208,22 @@
   color: var(--text-primary);
 }
 
-/* Cold-start placeholder rows — mirror a project row's icon + label. */
-.sidebar__project-skeleton {
+/* A failed Projects read in the icon rail: one warning mark that retries. */
+.sidebar__projects-failed-rail {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-}
-
-.sidebar__project-skeleton-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.sidebar__project-skeleton-label {
-  width: 60%;
-  height: 0.7rem;
-}
-
-.sidebar--collapsed .sidebar__project-skeleton {
   justify-content: center;
-  padding: 8px 0;
+  width: 100%;
+  color: var(--st-danger-ink);
+}
+
+/* Both forms (the button that retries and the mark that cannot) draw the same
+   glyph: sized and inked on the svg itself, so the ghost button's own ink,
+   hover colour and 12px font never reach it. */
+.sidebar__projects-failed-rail svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+  color: var(--st-danger-ink);
 }
 
 /* Scrollable body */

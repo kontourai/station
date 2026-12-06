@@ -163,7 +163,7 @@ export function ReleaseNotes({
               {query.isError ? (
                 <ErrorState
                   variant="compact"
-                  title="Could not load release notes."
+                  title="Couldn't load release notes."
                   action={
                     <Button onClick={() => void query.refetch()}>
                       Retry release notes
@@ -232,7 +232,7 @@ export function ReleaseHistory({
           {query.isError && (
             <ErrorState
               variant="compact"
-              title="Could not load release history."
+              title="Couldn't load release history."
               action={
                 <Button onClick={() => void query.refetch()}>
                   Retry release history

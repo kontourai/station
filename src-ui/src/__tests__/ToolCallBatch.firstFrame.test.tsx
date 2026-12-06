@@ -168,7 +168,7 @@ describe('tool-call batches in their first frame', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(shape(view.container)).toEqual({ standalone: 2, batches: 0 });
-    expect(view.container.textContent).not.toContain('Unable to load');
+    expect(view.container.textContent).not.toContain("Couldn't load");
     vi.doUnmock('../components/chat/ToolCallBatch');
   });
 });

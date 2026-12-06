@@ -77,7 +77,7 @@ function ShareTargetProjectList({
     return (
       <ErrorState
         variant="compact"
-        title="Couldn’t load projects"
+        title="Couldn't load projects"
         action={
           <Button onClick={() => void projectsQuery.refetch()}>Retry</Button>
         }

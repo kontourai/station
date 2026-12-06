@@ -21,7 +21,7 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
-import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 import './InsightsDashboard.css';
 import {
@@ -433,11 +433,21 @@ function FeedbackTab() {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="insights-empty feedback-empty">
-            {ratings.length === 0
-              ? 'No ratings yet. Rate agent messages to start building your feedback profile.'
-              : 'No ratings match this filter.'}
-          </div>
+          ratings.length === 0 ? (
+            <Empty
+              variant="compact"
+              label="Nothing here yet"
+              description="Rate agent messages to start building your feedback profile."
+            />
+          ) : (
+            <FilteredEmpty
+              query=""
+              title="Nothing matches this filter"
+              description="Show every rating again."
+              clearLabel="Show all"
+              onClear={() => setFilter('all')}
+            />
+          )
         ) : (
           <div className="feedback-grid">
             {filtered.map((r) => (
@@ -532,10 +542,11 @@ function FeedbackTab() {
         )}
 
         {!summary ? (
-          <div className="insights-empty feedback-empty">
-            No analysis yet. Rate some messages, then click Analyze or wait for
-            the automatic 10-minute cycle.
-          </div>
+          <Empty
+            variant="compact"
+            label="Nothing here yet"
+            description="Rate some messages, then click Analyze or wait for the automatic 10-minute cycle."
+          />
         ) : (
           <>
             <div className="feedback-behavior-section">

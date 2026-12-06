@@ -1,18 +1,28 @@
 /* The .skeleton base + variants now come from @kontourai/ui/react/styles.css.
    This file only holds the Station-specific list layout that mirrors
    .split-pane__item (icon + name + subtitle). */
+/* The kit's placeholder is a raised panel with a hairline: on a page canvas it
+   all but disappears, and a wait read as a blank page (the Inbox, obs 12). A
+   placeholder here is a visibly darker block, no border, at the row's own
+   rhythm. */
+.skeleton-list .skeleton,
+.skeleton-block .skeleton {
+  border: 0;
+  background: color-mix(in oklab, var(--st-text) 9%, var(--st-surface));
+}
+
 .skeleton-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px;
+  padding: var(--st-space-label);
 }
 
 .skeleton-list__item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: var(--st-row-x);
+  padding: var(--st-row-y) var(--st-row-x);
 }
 
 /* Without this, the icon placeholder falls back to the shared circle's
@@ -24,6 +34,10 @@
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
+}
+
+.skeleton-list[data-icon-only] .skeleton-list__item {
+  justify-content: center;
 }
 
 .skeleton-list__text {

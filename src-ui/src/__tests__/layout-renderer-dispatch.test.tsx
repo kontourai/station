@@ -231,7 +231,7 @@ describe('LayoutRenderer component dispatch', () => {
 
     renderSingleTab('knowledge-sources');
 
-    expect(screen.getByText('Extensions could not load')).toBeTruthy();
+    expect(screen.getByText("Couldn't load extensions")).toBeTruthy();
     expect(
       screen.getByText(
         'Station could not read the installed plugin inventory.',

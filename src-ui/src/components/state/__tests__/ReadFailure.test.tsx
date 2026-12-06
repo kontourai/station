@@ -1,0 +1,91 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+import { onlineManager } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { HeldReadNote, ReadFailure } from '../ReadFailure';
+
+const failure = {
+  retrying: false,
+  retryable: true,
+  detail: undefined,
+  held: false,
+};
+
+describe('ReadFailure', () => {
+  test('says "Couldn\'t load {thing}" with one ghost Retry', () => {
+    const onRetry = vi.fn();
+    render(
+      <ReadFailure thing="projects" failure={failure} onRetry={onRetry} />,
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Couldn't load projects",
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  test('a refresh that failed over held rows says "Couldn\'t refresh"', () => {
+    render(
+      <ReadFailure
+        thing="run history"
+        failure={{ ...failure, held: true }}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Couldn't refresh run history")).toBeTruthy();
+  });
+
+  test('offers no Retry when retrying cannot help', () => {
+    render(
+      <ReadFailure
+        thing="this request"
+        failure={{ ...failure, retryable: false }}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  test('a pending re-check disables Retry rather than offering a dead button', () => {
+    render(
+      <ReadFailure
+        thing="projects"
+        failure={{ ...failure, retrying: true }}
+        onRetry={vi.fn()}
+      />,
+    );
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry.hasAttribute('disabled')).toBe(true);
+    expect(retry.getAttribute('aria-busy')).toBe('true');
+  });
+});
+
+describe('HeldReadNote', () => {
+  afterEach(() => act(() => onlineManager.setOnline(true)));
+  const at = new Date(2026, 11, 5, 16, 52).getTime();
+
+  test('says nothing while the held rows are fresh and online', () => {
+    const { container } = render(<HeldReadNote since={at} />);
+    expect(container.textContent).toBe('');
+  });
+
+  test('a failed refresh says "From {time}" with Refresh', () => {
+    const onRefresh = vi.fn();
+    render(<HeldReadNote since={at} failed onRefresh={onRefresh} />);
+    expect(screen.getByRole('status').textContent).toContain('From 4:52');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  test('offline it says "Offline · from {time}" and offers no Refresh', () => {
+    act(() => onlineManager.setOnline(false));
+    render(<HeldReadNote since={at} failed onRefresh={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toContain(
+      'Offline · from 4:52',
+    );
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+});

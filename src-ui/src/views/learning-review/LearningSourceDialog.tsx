@@ -7,9 +7,10 @@ import {
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
 import {
-  describeReadFailure,
   ErrorState,
+  ReadFailure,
   SkeletonList,
+  useRetainedReadFailure,
 } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useLocale } from '../../i18n/LocaleContext';
@@ -41,6 +42,7 @@ export function LearningSourceDialog({
     authority,
     current,
   );
+  const failure = useRetainedReadFailure(query);
   const observed =
     current && query.data?.state === 'observed' ? query.data : undefined;
   return (
@@ -62,16 +64,11 @@ export function LearningSourceDialog({
             variant="compact"
             title="Station authorization changed. Close and inspect the source again."
           />
-        ) : query.isError ? (
-          <ErrorState
-            variant="compact"
-            title="Couldn't inspect the source"
-            description={describeReadFailure(query.error)}
-            action={
-              <Button onClick={() => void query.refetch()}>
-                Retry inspection
-              </Button>
-            }
+        ) : failure ? (
+          <ReadFailure
+            thing="the source"
+            failure={failure}
+            onRetry={() => void query.refetch()}
           />
         ) : query.isLoading ? (
           <SkeletonList count={3} label="Checking the exact learning source" />

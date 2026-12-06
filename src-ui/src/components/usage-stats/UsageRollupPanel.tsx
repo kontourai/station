@@ -166,7 +166,7 @@ export function UsageRollupPanel() {
       ) : error ? (
         <ErrorState
           variant="compact"
-          title="Usage rollup could not be loaded"
+          title="Couldn't load the usage rollup"
           action={
             <Button size="sm" onClick={() => void refetch()}>
               Retry

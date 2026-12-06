@@ -227,7 +227,7 @@ describe('SkillsView', () => {
 
     expect(screen.queryByText('No skills yet')).toBeNull();
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load skills')).toBeTruthy();
+    expect(screen.getByText("Couldn't load skills")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('skills read failed')).toBeNull();
   });
@@ -959,7 +959,7 @@ describe('SkillsView', () => {
       renderEditor();
 
       expect(screen.getByRole('alert')).toBeTruthy();
-      expect(screen.getByText('Unable to load skill')).toBeTruthy();
+      expect(screen.getByText("Couldn't load skill")).toBeTruthy();
       expect(screen.getByText('Try again in a moment.')).toBeTruthy();
       expect(screen.queryByText('detail read failed')).toBeNull();
       expect(

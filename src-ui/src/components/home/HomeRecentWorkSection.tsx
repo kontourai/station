@@ -162,6 +162,13 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
       <div className="home-view__section-heading">
         <h2 id="recent-work-heading">Recent work</h2>
         {props.refresh && (
+          <ListRefreshStatus
+            activity="Refreshing recent work…"
+            phase={props.refresh.phase}
+            updating={props.updating && !props.workLoading}
+          />
+        )}
+        {props.refresh && (
           <ListRefreshActions
             direct
             label="Recent work actions"
@@ -196,14 +203,6 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
           <ReadStatusNote items={props.workItems} />
           <HomeWorkContent {...props} controller={controller} />
         </ListRefreshPull>
-        {props.refresh && (
-          <ListRefreshStatus
-            activity="Refreshing recent work…"
-            phase={props.refresh.phase}
-            updating={props.updating && !props.workLoading}
-            dockClearance
-          />
-        )}
       </div>
     </section>
   );
@@ -330,7 +329,7 @@ function RecentWorkError({ onRetry }: { onRetry: () => void }) {
     <ErrorState
       variant="compact"
       title="Recent work unavailable"
-      description="Station could not load recent work."
+      description="Couldn't load recent work."
       action={
         <button type="button" onClick={onRetry}>
           Retry

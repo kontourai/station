@@ -148,9 +148,7 @@ describe('SkillShortcutRegistrar', () => {
     const lastToast = () => mocks.toast.mock.calls.at(-1)?.[0];
 
     press(chat({ conversationOpenPending: true }));
-    expect(lastToast()).toBe(
-      'This chat is still opening. Try again in a moment.',
-    );
+    expect(lastToast()).toBe('This chat is still opening.');
     press(chat({ conversationOpenState: resolved(false) }));
     expect(lastToast()).toBe("This chat can't take messages right now.");
     press(chat({ conversationOpenFailed: true }));
