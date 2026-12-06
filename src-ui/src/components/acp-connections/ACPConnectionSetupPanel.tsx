@@ -149,6 +149,7 @@ export function ACPConnectionSetupPanel({
     : null;
   const installed =
     !liveEntry || registryEntryDiscovery(liveEntry) !== 'not-installed';
+  const managed = Boolean(liveEntry?.managedRuntime);
   const readiness =
     resultConnection && getACPConnectionStatusView(resultConnection);
   const isCustom = !state.selectedEntry && editable;
@@ -193,7 +194,7 @@ export function ACPConnectionSetupPanel({
             onAdvancedChange={(open) => dispatch({ type: 'advanced', open })}
           />
         )}
-        {state.selectedEntry?.source === 'core' ? (
+        {state.selectedEntry?.source === 'core' && !managed ? (
           <EngineInstallTerminal
             id={state.selectedEntry.id}
             installNeeded={!installed}
@@ -229,6 +230,7 @@ export function ACPConnectionSetupPanel({
           firstContact={awaitingFirstContact}
           attempt={state.attempt}
           engineName={engineName}
+          managed={managed}
           onSignedIn={() => void retryCheck()}
         />
         {state.stage === 'result' &&
@@ -240,7 +242,7 @@ export function ACPConnectionSetupPanel({
           stage={state.stage}
           isCustom={isCustom}
           canSubmit={Boolean(state.draft.name && state.draft.command)}
-          canConfirm={installed && !installerRunning}
+          canConfirm={(managed || installed) && !installerRunning}
           ready={readiness?.statusLabel === 'Ready'}
           firstContact={awaitingFirstContact}
           canRetryCheck={
@@ -248,7 +250,11 @@ export function ACPConnectionSetupPanel({
             readiness?.statusLabel === 'Unavailable'
           }
           errorKind={state.errorKind}
-          confirmLabel={`Connect ${state.selectedEntry?.name ?? engineName}`}
+          confirmLabel={
+            managed
+              ? 'Set up Kiro'
+              : `Connect ${state.selectedEntry?.name ?? engineName}`
+          }
           engineName={engineName}
           onBack={onBack}
           onConfirm={() => void submit(liveEntry)}

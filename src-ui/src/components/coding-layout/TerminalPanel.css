@@ -1,0 +1,37 @@
+.coding-terminal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--terminal-background);
+}
+
+.coding-terminal-shell {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.coding-terminal-connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2);
+  flex-shrink: 0;
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .coding-terminal-connection .button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .coding-terminal-command-executor__input {
+    font-size: 16px !important;
+  }
+}

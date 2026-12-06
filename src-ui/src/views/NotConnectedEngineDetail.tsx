@@ -1,3 +1,4 @@
+import { managedRuntimeInstallIdOf } from '@kontourai/station-contracts/managed-engine-install';
 import { useDeleteACPConnectionMutation } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
@@ -9,6 +10,7 @@ import { Button } from '../components/Button';
 import { DetailHeader } from '../components/DetailHeader';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { EngineSignInDisclosure } from '../components/engine-sign-in/EngineSignInDisclosure';
+import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
 import {
@@ -36,6 +38,7 @@ export function NotConnectedEngineDetail({
   onRemoved: () => void;
 }) {
   const { connection, custom } = engine;
+  const managed = Boolean(managedRuntimeInstallIdOf(connection.command));
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
   const remove = useDeleteACPConnectionMutation();
@@ -79,42 +82,51 @@ export function NotConnectedEngineDetail({
         badge={{ label: 'Not connected yet', variant: 'warning' }}
       />
       <div className="agent-editor__section">
-        <div className="acp-add-dialog__result" role="status">
-          {/* The header badge already says "Not connected yet". */}
-          <span>
-            Station saved this engine but couldn't connect. Its agent appears
-            once it connects.
-          </span>
-          {connection.lastError ? (
-            <span className="acp-add-dialog__result-reason">
-              {describeEngineProbeFailure(
-                connection.lastError,
-                connection.name,
-              )}
+        {!managed && (
+          <div className="acp-add-dialog__result" role="status">
+            {/* The header badge already says "Not connected yet". */}
+            <span>
+              Station saved this engine but couldn't connect. Its agent appears
+              once it connects.
             </span>
-          ) : null}
-          <span>
-            <TroubleshootAction
-              size="sm"
-              request={{
-                code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
-                message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
-              }}
-            />
-          </span>
-        </div>
-        {connection.installerId ? (
+            {connection.lastError ? (
+              <span className="acp-add-dialog__result-reason">
+                {describeEngineProbeFailure(
+                  connection.lastError,
+                  connection.name,
+                )}
+              </span>
+            ) : null}
+            <span>
+              <TroubleshootAction
+                size="sm"
+                request={{
+                  code: `engine-${connection.lastError?.phase ?? 'not-connected'}`,
+                  message: `${connection.name}: ${connection.lastError?.message ?? 'not connected yet'}`,
+                }}
+              />
+            </span>
+          </div>
+        )}
+        {!managed && connection.installerId ? (
           <EngineInstallTerminal
             id={connection.installerId}
             installNeeded={connection.installerDetected !== true}
             onFinished={() => onRepairingChange('recheck')}
           />
         ) : null}
-        <EngineSignInDisclosure
-          connectionId={connection.id}
-          engineName={connection.name}
-          onSignedIn={() => onRepairingChange('recheck')}
-        />
+        {managed ? (
+          <EngineSignInPanel
+            connectionId={connection.id}
+            onSignedIn={() => onRepairingChange('recheck')}
+          />
+        ) : (
+          <EngineSignInDisclosure
+            connectionId={connection.id}
+            engineName={connection.name}
+            onSignedIn={() => onRepairingChange('recheck')}
+          />
+        )}
         <ActionRow
           className="engine-setup__actions"
           overflowLabel={`Manage ${connection.name}`}

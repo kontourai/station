@@ -483,7 +483,7 @@ function ScopedEngineSignInPanel({
           {data.methodsError}
         </small>
       )}
-      {methods.length === 0 && data.signInHint && (
+      {!data.hostAuth && methods.length === 0 && data.signInHint && (
         <small>{data.signInHint}</small>
       )}
 

@@ -502,7 +502,7 @@ const bundleView = {
     install: {
       installId: 'kiro-kas',
       version: '0.66.104',
-      state: { kind: 'not-installed' },
+      state: { kind: 'installed', version: '0.66.104' },
     },
     allowed: { install: true },
   },
@@ -510,16 +510,26 @@ const bundleView = {
 
 test('an engine Station signs in: install with consent, then a Builder ID sign-in shows the code and opens the link only on request', async () => {
   let login: unknown = null;
+  let installed = false;
   const calls = serve(bundleView, (call) => {
-    if (call.path.endsWith('/managed-install'))
+    if (call.path.endsWith('/managed-install')) {
+      installed = true;
+      return { data: bundleView.hostAuth.install.state };
+    }
+    if (call.path.endsWith('/sign-in') && !installed) {
       return {
         data: {
-          kind: 'installing',
-          startedAt: '2026-11-13T10:00:01.000Z',
-          receivedBytes: 0,
-          totalBytes: 54_000_000,
+          ...bundleView,
+          hostAuth: {
+            ...bundleView.hostAuth,
+            install: {
+              ...bundleView.hostAuth.install,
+              state: { kind: 'not-installed' },
+            },
+          },
         },
       };
+    }
     if (call.path.endsWith('/host-auth/login')) {
       if (call.method === 'POST')
         login = {
@@ -545,24 +555,27 @@ test('an engine Station signs in: install with consent, then a Builder ID sign-i
   );
   expect(
     screen.getByText(
-      /checked against pinned checksums and installed read-only/,
+      /Station downloads and verifies the engine on this computer/,
     ),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Install Kiro' }));
   await waitFor(() =>
     expect(
       calls.find((call) => call.path.endsWith('/managed-install'))?.body,
     ).toBe(JSON.stringify({ consent: true })),
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
   expect(await screen.findByText('ABCD-EFGH')).toBeTruthy();
   const start = calls.find(
     (call) => call.path.endsWith('/host-auth/login') && call.method === 'POST',
   );
   expect(JSON.parse(start?.body ?? '{}')).toEqual({ identity: 'builder-id' });
   expect(openLink).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Open link' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Open verification page' }),
+  );
   expect(openLink).toHaveBeenCalledWith(
     'https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH',
   );
@@ -574,11 +587,9 @@ test('Identity Center needs a start URL and region before it can start', async (
   );
   renderPanel();
   await screen.findByText(/Station keeps .*sign-in itself/);
-  fireEvent.change(screen.getByLabelText('Sign in with'), {
-    target: { value: 'identity-center' },
-  });
+  fireEvent.click(screen.getByRole('radio', { name: /IAM Identity Center/ }));
   const submit = screen.getByRole('button', {
-    name: 'Sign in',
+    name: 'Continue',
   }) as HTMLButtonElement;
   expect(submit.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Start URL'), {
@@ -692,10 +703,8 @@ test('on the Station computer, Google or GitHub starts a social sign-in and open
   expect(
     screen.queryByText(/needs a browser on the computer Station runs on/),
   ).toBeNull();
-  fireEvent.change(screen.getByLabelText('Sign in with'), {
-    target: { value: 'social' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  fireEvent.click(screen.getByRole('radio', { name: /Google or GitHub/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
   expect(
     await screen.findByText(
       'Finish signing in to Kiro in the browser on this computer.',
@@ -733,8 +742,8 @@ test('from another device, Google or GitHub is not offered and the panel says wh
       'Google and GitHub sign-in needs a browser on the computer Station runs on.',
     ),
   ).toBeTruthy();
-  expect(screen.queryByRole('option', { name: 'Google or GitHub' })).toBeNull();
-  expect(screen.getByRole('option', { name: 'AWS Builder ID' })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: /Google or GitHub/ })).toBeNull();
+  expect(screen.getByRole('radio', { name: /AWS Builder ID/ })).toBeTruthy();
 });
 
 test('a social sign-in is named by its provider', async () => {

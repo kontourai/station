@@ -1252,8 +1252,10 @@ confirms a sign-in. A fresh chat verifies the connection can answer.
 
 **Kiro (KAS, no CLI)** needs neither kiro-cli nor a login on the computer:
 
-1. **Install.** Its Sign-in panel has **Install**, which says what is
-   downloaded. Station fetches the pinned manifest for Kiro's agent service
+1. **Install.** In **Connections → Engines → Add engine**, choose
+   **Kiro (KAS, no CLI)** and select **Set up Kiro**. Select **Install Kiro**
+   to download the engine on the Station computer. The account choices appear
+   when the install is complete. Station fetches the pinned manifest for Kiro's agent service
    (`@kiro/agent` 0.66.104) and refuses it unless its sha256 matches the pin
    recorded in Station, before fetching anything else. It then downloads the
    engine and the Node runtime the manifest names for this computer, checks
