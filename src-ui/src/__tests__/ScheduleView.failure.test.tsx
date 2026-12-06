@@ -309,7 +309,10 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(screen.getByText(/cannot be decoded/)).toBeTruthy();
     fireEvent.click(runNow('healthy'));
     expect(runMutation.mutate).toHaveBeenCalledWith(
-      'healthy',
+      expect.objectContaining({
+        target: 'healthy',
+        requestKey: expect.any(String),
+      }),
       expect.any(Object),
     );
   });
@@ -843,9 +846,9 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     expect(document.querySelector('.schedule__log--focused')).toBeNull();
   });
 
-  test('a Run now refused before it started surfaces its error', () => {
+  test('a Run now refused before it started reads Not run in the row, with Retry', async () => {
     seedTwoRunnableJobs();
-    runMutation.mutate.mockImplementation((_: string, options: any) =>
+    runMutation.mutate.mockImplementation((_: unknown, options: any) =>
       options.onError(
         new SchedulerRunRefusedError(
           new StationHttpError(422, 'Provider policy refused this run.'),
@@ -860,17 +863,20 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     render(<ScheduleView />);
 
     fireEvent.click(runNow('nightly-digest'));
-    expect(screen.getByRole('alert').textContent).toMatch(
-      /^Failed to run 'nightly-digest': /,
-    );
-    expect(toast.showToast).toHaveBeenCalledWith(
-      screen.getByRole('alert').textContent,
-    );
+    const row = screen.getByTestId('job-row-nightly-digest');
+    expect(await within(row).findByText('Not run')).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      within(screen.getByTestId('job-row-weekly-report')).queryByText(
+        'Not run',
+      ),
+    ).toBeNull();
   });
 
-  test('a Run now that started and ended in failure names the run and invites no retry', () => {
+  test('a Run now that started and ended in failure names the run in the row and invites no retry', async () => {
     seedTwoRunnableJobs();
-    runMutation.mutate.mockImplementation((_: string, options: any) =>
+    runMutation.mutate.mockImplementation((_: unknown, options: any) =>
       options.onError(
         new SchedulerRunFailedError(
           new StationHttpError(422, 'Scheduler job failed.'),
@@ -885,52 +891,57 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     render(<ScheduleView />);
 
     fireEvent.click(runNow('nightly-digest'));
-    expect(toast.showToast).toHaveBeenCalledTimes(1);
-    const [words, , , actions] = toast.showToast.mock.calls[0]!;
-    expect(words).toBe("'nightly-digest' ran · didn't work");
-    expect(words).not.toMatch(/try again/i);
+    const row = screen.getByTestId('job-row-nightly-digest');
+    expect(await within(row).findByText("Ran · didn't work")).toBeTruthy();
+    expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(toast.showToast).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
-    actions[0].onClick();
+    fireEvent.click(within(row).getByRole('button', { name: 'See run' }));
     expect(navigateMock).toHaveBeenCalledWith(
       '/automations/nightly-digest?run=schedule%3Abuilt-in%3Anightly-digest%3Arun-3',
     );
   });
 
-  test('a Run now whose answer never came says Station could not confirm it, never "try again"', () => {
+  test('a Run now whose answer never came reads Couldn’t confirm · Check in the row, never "try again"', async () => {
     seedTwoRunnableJobs();
-    runMutation.mutate.mockImplementation((_: string, options: any) =>
+    runMutation.mutate.mockImplementation((_: unknown, options: any) =>
       options.onError(new StationHttpError(504, 'Gateway Timeout')),
     );
     render(<ScheduleView />);
 
     fireEvent.click(runNow('nightly-digest'));
-    expect(screen.getByRole('alert').textContent).toBe(
-      "Station couldn't confirm whether 'nightly-digest' ran. Open it to check its runs.",
-    );
+    const row = screen.getByTestId('job-row-nightly-digest');
+    expect(
+      await within(row).findByText("Couldn't confirm", undefined, {
+        timeout: 4000,
+      }),
+    ).toBeTruthy();
+    expect(within(row).getByRole('button', { name: 'Check' })).toBeTruthy();
+    expect(screen.queryByText(/try again/i)).toBeNull();
   });
 
-  test('starts an explicit run directly', () => {
+  test('starts an explicit run directly, with its own request key', () => {
     seedTwoRunnableJobs();
     render(<ScheduleView />);
 
     fireEvent.click(runNow('nightly-digest'));
     expect(runMutation.mutate).toHaveBeenCalledWith(
-      'nightly-digest',
+      expect.objectContaining({
+        target: 'nightly-digest',
+        requestKey: expect.any(String),
+      }),
       expect.any(Object),
     );
   });
 
   test('a pending Run now disables that job only, not every job', () => {
     seedTwoRunnableJobs();
-    const { rerender } = render(<ScheduleView />);
+    // The press is on its way: the mutation has not answered.
+    runMutation.mutate.mockImplementation(() => undefined);
+    render(<ScheduleView />);
     expect(runNow('nightly-digest').disabled).toBe(false);
     closeMenu();
-
-    // React Query reports the in-flight mutation's own variables; the button
-    // state is scoped to the job that was actually asked to run.
-    runMutation.isPending = true;
-    runMutation.variables = 'nightly-digest';
-    rerender(<ScheduleView />);
+    fireEvent.click(runNow('nightly-digest'));
 
     expect(runNow('nightly-digest').disabled).toBe(true);
     closeMenu();

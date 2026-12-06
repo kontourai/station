@@ -22,7 +22,6 @@ import { schedulerJobDialogStore } from '../contexts/scheduler-job-dialog-store'
 import { useToast } from '../contexts/ToastContext';
 import {
   useDeleteJob,
-  useRunJob,
   useRunsQuery,
   useSchedulerEvents,
   useSchedulerJobs,
@@ -45,7 +44,6 @@ import {
 } from './schedule/ScheduleAutomationList';
 import { ScheduleEmptyState } from './schedule/ScheduleEmptyState';
 import { NextDaysTitle, ScheduleNextDays } from './schedule/ScheduleNextDays';
-import { runNowFailure } from './schedule/useRunNow';
 import { selectSchedulerFailure } from './schedule/utils';
 import './ScheduleView.css';
 import './page-layout.css';
@@ -94,7 +92,6 @@ export function ScheduleView() {
   const schedulerAvailable = !jobsError && !statusError;
   const { isRunning, markErrorShown, getMissedCount } =
     useSchedulerEvents(schedulerAvailable);
-  const runJob = useRunJob();
   const toggleJob = useToggleJob();
   const deleteJob = useDeleteJob();
   const { showToast } = useToast();
@@ -205,48 +202,24 @@ export function ScheduleView() {
     );
   }, [matchedDeepLinkedJob, navigate, runTarget]);
 
-  // T5 / SHELL-16: a primary action the user pressed always answers, on
-  // success as well as failure.
-  const startRun = useCallback(
+  // T5 / SHELL-16: a primary action the user pressed always answers. Each
+  // row's Run now is the keyed operation of the automation page (`useRunNow`):
+  // a started run is a toast here, and every other end (ran and failed, not
+  // run, couldn't confirm) is the chip in the row's status slot, with the
+  // action that fits it.
+  const runStarted = useCallback(
     (job: SchedulerJob) => {
-      const label = jobLabel(job);
       setRunError(null);
-      runJob.mutate(job.name, {
-        onSuccess: () => {
-          showToast(`Started a run of '${label}'.`);
-        },
-        onError: (e: Error) => {
-          markErrorShown(job.name);
-          const failure = runNowFailure(e);
-          // A run that started and ended in failure is the run, not a request
-          // to try again: it would start a second paid run.
-          if (failure.kind === 'ran-failed') {
-            showToast(`'${label}' ran · didn't work`, undefined, 8000, [
-              ...(failure.runId
-                ? [
-                    {
-                      label: 'See run',
-                      onClick: () =>
-                        navigate(
-                          `/automations/${encodeURIComponent(job.name)}?run=${encodeURIComponent(failure.runId as string)}`,
-                        ),
-                      variant: 'secondary' as const,
-                    },
-                  ]
-                : []),
-            ]);
-            return;
-          }
-          const message =
-            failure.kind === 'unknown'
-              ? `Station couldn't confirm whether '${label}' ran. Open it to check its runs.`
-              : `Failed to run '${label}': ${errorText(e)}`;
-          setRunError(message);
-          showToast(message);
-        },
-      });
+      showToast(`Started a run of '${jobLabel(job)}'.`);
     },
-    [runJob, showToast, markErrorShown, navigate],
+    [showToast],
+  );
+  const runFailed = useCallback(
+    (job: SchedulerJob) => {
+      setRunError(null);
+      markErrorShown(job.name);
+    },
+    [markErrorShown],
   );
 
   // Pause, Resume and Delete answer the same way Run now does: a failure is
@@ -311,12 +284,6 @@ export function ScheduleView() {
   }
 
   const providers = Object.values(status?.providers ?? {});
-  // Scoped to the job actually being run: React Query reports the in-flight
-  // mutation's own variables, so one job's request cannot disable every other
-  // job's Run now.
-  const runPendingJob = runJob.isPending
-    ? (runJob.variables as string | undefined)
-    : undefined;
   const rowIssues = status?.providers['built-in']?.rowIssues ?? [];
 
   return (
@@ -440,10 +407,10 @@ export function ScheduleView() {
                     onOpen={openAutomation}
                     isRunning={isRunning}
                     getMissedCount={getMissedCount}
-                    runPendingJob={runPendingJob}
                     pendingAction={pendingAction}
                     actions={{
-                      onRun: startRun,
+                      onRunStarted: runStarted,
+                      onRunFailed: runFailed,
                       onPause: (job, running) => {
                         if (!running) {
                           changeJob(job, 'pause');

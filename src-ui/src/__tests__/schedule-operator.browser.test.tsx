@@ -89,6 +89,8 @@ const data: Plugin = {
         const weeks = ${JSON.stringify(weeks)};
         export const useSchedulerJobs=(start)=>({data:weeks[start],isLoading:false,isError:false,refetch(){}});
         export const useRunsQuery=()=>({data:[],isLoading:false});
+        export const useRunJob=()=>({mutate(){},isPending:false});
+        export const useSchedulerProviders=()=>({data:[]});
         export const useFetchRunOutputRef=()=>({mutateAsync:async()=>({content:''})});
         export const useRestartJobMonitor=()=>({mutateAsync:async()=>{}});
         export const useResolveIndeterminateJobMonitor=useRestartJobMonitor;
@@ -139,7 +141,7 @@ test('Automations: Next 7 days and the list fit phone and desktop in both themes
           agents={[{slug:'helper',name:'Release helper',engineDisplayName:'Codex'}]}
           projectName={() => undefined} expanded={null} onExpand={noop} autoOpenRun={null}
           isRunning={() => false} getMissedCount={() => 0}
-          actions={{onRun:noop,onPause:noop,onResume:noop,onEdit:noop,onDuplicate:noop,onDelete:noop}} />
+          actions={{onRunStarted:noop,onRunFailed:noop,onPause:noop,onResume:noop,onEdit:noop,onDuplicate:noop,onDelete:noop}} />
         </PageSection>
       </main>;
     }
