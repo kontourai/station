@@ -186,7 +186,8 @@ function SupervisionControls({
   });
   const intent = query.data?.intent;
   const latestAttention = query.data?.wakes.find(
-    (wake) => wake.state === 'attention',
+    (wake) =>
+      wake.state === 'attention' && wake.generation === intent?.generation,
   );
   return (
     <section
