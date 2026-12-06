@@ -71,7 +71,12 @@ function provider(
     enabled: true,
     status: 'ready',
     capabilities: ['llm'],
-    config: { baseUrl: `http://${id}.test`, apiKeyConfigured: true },
+    // Added by its address, as a proxy is: only those are routed from here.
+    config: {
+      baseUrl: `http://${id}.test`,
+      apiKeyConfigured: true,
+      isProxy: true,
+    },
     prerequisites: [],
     lastCheckedAt: null,
     readinessEvidence: {
@@ -102,9 +107,17 @@ const OPENAI_ONLY = {
   'anthropic-messages': 'does-not-answer',
 };
 
-function renderPicker(engine: 'claude' | 'codex' = 'claude') {
+function pickerElement(
+  engine: 'claude' | 'codex' = 'claude',
+  handlers: {
+    onChange?: (config: Record<string, unknown>) => void;
+    onSave?: () => void;
+    /** The provider the page is holding as the engine's choice. */
+    selected?: string;
+  } = {},
+) {
   const name = engine === 'claude' ? 'Claude Code' : 'Codex';
-  return render(
+  return (
     <EngineRunsThrough
       connection={
         {
@@ -115,18 +128,27 @@ function renderPicker(engine: 'claude' | 'codex' = 'claude') {
           enabled: true,
           status: 'ready',
           capabilities: [],
-          config: {},
+          config: handlers.selected
+            ? { proxyConnectionId: handlers.selected }
+            : {},
           prerequisites: [],
         } as never
       }
       engineName={name}
       engine={engine}
-      onChange={vi.fn()}
-      onSave={vi.fn()}
+      onChange={handlers.onChange ?? vi.fn()}
+      onSave={handlers.onSave ?? vi.fn()}
       saving={false}
       savedProxyId=""
-    />,
+    />
   );
+}
+
+function renderPicker(
+  engine: 'claude' | 'codex' = 'claude',
+  handlers: Parameters<typeof pickerElement>[1] = {},
+) {
+  return render(pickerElement(engine, handlers));
 }
 
 function options(group: string) {
@@ -233,7 +255,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
       provider(
         'open',
         'Open',
-        { config: { baseUrl: 'http://open.test' } },
+        { config: { baseUrl: 'http://open.test', isProxy: true } },
         ANTHROPIC,
       ),
     ];
@@ -310,13 +332,40 @@ describe('the route picker groups proxies by what the engine can use (customize-
     expect(checkFormats).not.toHaveBeenCalled();
   });
 
-  test('a service preset is never offered Check: its key is not sent to routes it does not use', () => {
-    state.providers = [provider('zai', 'Z.AI API')];
+  /** A service preset: no `isProxy` and no named format, so not added by address. */
+  const preset = (formats?: Record<string, string>) =>
+    provider(
+      'zai',
+      'Z.AI API',
+      { config: { baseUrl: 'http://zai.test', apiKeyConfigured: true } },
+      formats,
+    );
+
+  test('R3: a service preset is blocked with the proxy-address reason, with no Check and no promise of one', () => {
+    state.providers = [preset()];
     renderPicker('claude');
 
     expect(check()).toBeNull();
+    expect(options('Through a proxy')).toEqual([]);
     expect(options("Can't be used by Claude Code")).toEqual([
-      { text: 'Z.AI API · Not checked yet', disabled: true },
+      {
+        text: 'Z.AI API · Station routes Claude Code only through a proxy address',
+        disabled: true,
+      },
+    ]);
+    expect(screen.queryByText(/not checked yet/i)).toBeNull();
+  });
+
+  test('R3: a service preset with stored answers is still blocked: a preset is never routed from here', () => {
+    state.providers = [preset(ANTHROPIC)];
+    renderPicker('claude');
+
+    expect(options('Through a proxy')).toEqual([]);
+    expect(options("Can't be used by Claude Code")).toEqual([
+      {
+        text: 'Z.AI API · Station routes Claude Code only through a proxy address',
+        disabled: true,
+      },
     ]);
   });
 
@@ -337,8 +386,58 @@ describe('the route picker groups proxies by what the engine can use (customize-
       "This Station can't check formats. Update Station to check them.",
     );
     // What is stored is still chosen from.
-    expect(options('Through a proxy')).toEqual([
+    expect(
+      options('Through a proxy').filter((option) => /Known/.test(option.text)),
+    ).toEqual([
       { text: 'Known · Answers in Anthropic format', disabled: false },
+    ]);
+  });
+
+  test('Sol 4: on a host that cannot check formats, a keyed healthy proxy with no stored answers is chosen and saved as before', async () => {
+    const { ProviderFormatsUnsupportedError } = await import(
+      '@kontourai/station-sdk'
+    );
+    checkFormats.mockRejectedValue(new ProviderFormatsUnsupportedError());
+    state.providers = [addedProxy('legacy', 'Legacy proxy')];
+    const onChange = vi.fn();
+    const onSave = vi.fn();
+    const { rerender } = renderPicker('claude', { onChange, onSave });
+    // Before the host is known to be old, a proxy with no answers is not chosen.
+    expect(options('Through a proxy')).toEqual([]);
+
+    fireEvent.click(check() as HTMLElement);
+    await screen.findByRole('alert');
+
+    expect(options('Through a proxy')).toEqual([
+      { text: 'Legacy proxy', disabled: false },
+    ]);
+    fireEvent.change(screen.getByLabelText('Provider'), {
+      target: { value: 'legacy' },
+    });
+    expect(onChange).toHaveBeenCalledWith({ proxyConnectionId: 'legacy' });
+
+    // The page's own save action then keeps the original choice.
+    rerender(pickerElement('claude', { onChange, onSave, selected: 'legacy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  test('Sol 4: the older-host path never offers what the legacy picker never did: a preset, a keyless proxy, a failing one', async () => {
+    const { ProviderFormatsUnsupportedError } = await import(
+      '@kontourai/station-sdk'
+    );
+    checkFormats.mockRejectedValue(new ProviderFormatsUnsupportedError());
+    const keyless = addedProxy('open', 'Open');
+    keyless.config = { baseUrl: 'http://open.test', isProxy: true } as never;
+    state.providers = [addedProxy('legacy', 'Legacy proxy'), keyless, preset()];
+    renderPicker('claude');
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Check' })[0] as HTMLElement,
+    );
+    await screen.findAllByRole('alert');
+
+    expect(options('Through a proxy')).toEqual([
+      { text: 'Legacy proxy', disabled: false },
     ]);
   });
 

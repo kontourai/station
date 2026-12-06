@@ -72,7 +72,15 @@ export function proxyRouteFor(
   provider: Pick<ProviderConnection, 'type' | 'config' | 'readinessEvidence'>,
   engine: ProxyEngine,
   engineName: string,
-  state: { failing: boolean },
+  state: {
+    failing: boolean;
+    /**
+     * The Station was found not to check formats at all (an older version).
+     * Where nothing can be asked, a provider with no answers is offered as it
+     * was before formats were checked, and the page says it cannot check.
+     */
+    formatsUnsupported?: boolean;
+  },
   /** Answers to use in place of the provider's stored ones, such as a check's own. */
   formats:
     | Record<ProviderApiFormat, ProviderFormatAnswer>
@@ -85,6 +93,15 @@ export function proxyRouteFor(
     };
   }
   if (provider.type !== 'openai-compat') {
+    return {
+      state: 'blocked',
+      reason: `Station routes ${engineName} only through a proxy address`,
+    };
+  }
+  // A service preset's key goes only to the routes the preset uses, so it is
+  // never asked for a format and never routed from here. A person who wants an
+  // engine on a service's own address adds that address as a custom endpoint.
+  if (!addedByAddress(provider)) {
     return {
       state: 'blocked',
       reason: `Station routes ${engineName} only through a proxy address`,
@@ -110,6 +127,9 @@ export function proxyRouteFor(
   }
   if (answer === 'does-not-answer') {
     return { state: 'blocked', reason: FORMAT_WORDS[needs].notAddress };
+  }
+  if (answer === undefined && state.formatsUnsupported) {
+    return { state: 'usable', note: '' };
   }
   return {
     state: 'blocked',

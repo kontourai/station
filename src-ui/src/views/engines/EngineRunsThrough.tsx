@@ -96,6 +96,10 @@ export function EngineRunsThrough({
   const { ask, pendingId, failures } = useFormatCheck();
   const healthOf = (item: ProviderConnection) =>
     deriveConnectionHealth(modelHealthInput(item)).verdict;
+  // A host-level 404 on the formats route is an older Station: it cannot check
+  // formats for anyone, so what was offered before formats were checked stays
+  // offered, with the page saying it cannot check.
+  const formatsUnsupported = [...failures.values()].includes('unsupported');
 
   // Each provider is a route this engine can take, or one it cannot take, with
   // the reason in a short phrase. One that has not been checked is the second
@@ -112,7 +116,10 @@ export function EngineRunsThrough({
     }
     return {
       item,
-      route: proxyRouteFor(item, needsFormat, engineName, { failing }),
+      route: proxyRouteFor(item, needsFormat, engineName, {
+        failing,
+        formatsUnsupported,
+      }),
     };
   });
   const usable = routes.filter((entry) => entry.route.state === 'usable');

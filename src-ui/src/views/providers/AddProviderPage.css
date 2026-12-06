@@ -137,6 +137,8 @@
   .add-provider__actions {
   bottom: 0;
 }
+/* The touch floor on a phone; the control height everywhere else. The floor
+   must never fall back to 0: it would beat the button's own `min-height`. */
 .add-provider__actions > button {
-  min-block-size: var(--touch-target-min, 0px);
+  min-block-size: var(--touch-target-min, var(--st-control-h));
 }

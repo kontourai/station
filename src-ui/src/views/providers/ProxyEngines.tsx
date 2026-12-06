@@ -34,13 +34,9 @@ import {
 import type { ProviderConnection } from '../provider-settings/types';
 import { checkedWords } from './provider-rows';
 
-const ROUTED_ENGINES: ReadonlyArray<{
-  type: ProxyEngine;
-  name: string;
-  slug: string;
-}> = [
-  { type: 'claude', name: 'Claude Code', slug: 'claude-code' },
-  { type: 'codex', name: 'Codex', slug: 'codex' },
+const ROUTED_ENGINES: ReadonlyArray<{ type: ProxyEngine; name: string }> = [
+  { type: 'claude', name: 'Claude Code' },
+  { type: 'codex', name: 'Codex' },
 ];
 
 type Formats = Record<ProviderApiFormat, ProviderFormatAnswer>;
@@ -144,7 +140,7 @@ export function ProxyEngineRows({
 
   return (
     <>
-      {ROUTED_ENGINES.map(({ type, name, slug }) => {
+      {ROUTED_ENGINES.map(({ type, name }) => {
         const needs = ENGINE_PROXY_FORMAT[type];
         const engine = engines.find((entry) => entry.type === type);
         const answer = stored?.[needs];
@@ -165,7 +161,8 @@ export function ProxyEngineRows({
         return (
           <PageRow
             key={type}
-            icon={<AgentIcon agent={{ name, slug }} size={24} />}
+            // The engine type is the id its icon is drawn from, as on "What uses it".
+            icon={<AgentIcon agent={{ name, slug: type }} size={24} />}
             title={name}
             description={needsWords(needs, answer, checkedAt)}
             status={
@@ -177,7 +174,7 @@ export function ProxyEngineRows({
             }
             control={
               inUse ? (
-                <InlineLink to={`/customize/engines/${slug}`}>
+                <InlineLink to={`/customize/engines/${engine?.id ?? type}`}>
                   Change
                 </InlineLink>
               ) : // A route is offered only after the format check passes.

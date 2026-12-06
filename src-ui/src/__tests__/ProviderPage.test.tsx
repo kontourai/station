@@ -1110,7 +1110,39 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     ).toBeNull();
     expect(
       within(inUse).getByRole('link', { name: 'Change' }).getAttribute('href'),
-    ).toContain('/customize/engines/claude-code');
+    ).toContain('/customize/engines/claude');
+  });
+
+  test('R2: Claude Code wears the same brand mark in "Engines that can use it" as in "What uses it", and Codex too', () => {
+    state.engines = [
+      engine({ config: { proxyConnectionId: 'cliproxy' } }),
+      engine({
+        id: 'codex',
+        type: 'codex',
+        name: 'Codex',
+        config: { proxyConnectionId: 'cliproxy' },
+      }),
+    ];
+    renderPage(proxy(formats({})));
+
+    const mark = (region: string, name: string) =>
+      within(screen.getByRole('region', { name }))
+        .getByText(region, {
+          selector: '.page-row__label *, .page-row__label',
+        })
+        .closest('.page-row')
+        ?.querySelector('.brand-icon');
+    for (const [name, brand] of [
+      ['Claude Code', 'claude'],
+      ['Codex', 'codex'],
+    ] as const) {
+      const offered = mark(name, 'Engines that can use it');
+      const used = mark(name, 'What uses it');
+      expect(used?.getAttribute('data-brand-key')).toBe(brand);
+      expect(offered?.getAttribute('data-brand-key')).toBe(brand);
+      // Never the initials tile drawn for an engine Station cannot name.
+      expect(offered?.className).not.toContain('identicon');
+    }
   });
 
   test('3: OpenCode says Station cannot route it', () => {

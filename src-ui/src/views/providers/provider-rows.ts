@@ -324,7 +324,9 @@ export function checkedWords(checkedAt: string | null | undefined): string {
 }
 
 /** Added by address (a proxy or a custom endpoint): its engines are listed by format. */
-export function addedByAddress(provider: ProviderConnection): boolean {
+export function addedByAddress(
+  provider: Pick<ProviderConnection, 'type' | 'config'>,
+): boolean {
   return (
     provider.type === 'openai-compat' &&
     (provider.config.isProxy === true ||

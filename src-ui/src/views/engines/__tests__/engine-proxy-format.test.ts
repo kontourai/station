@@ -142,3 +142,100 @@ describe('proxyRouteFor with the answers a check just found', () => {
     });
   });
 });
+
+describe('proxyRouteFor: a provider that was not added by address (R3)', () => {
+  const REASON = 'Station routes Claude Code only through a proxy address';
+  const answered = {
+    'openai-chat': 'answers',
+    'openai-responses': 'answers',
+    'anthropic-messages': 'answers',
+  };
+
+  test('a keyed service preset with no `isProxy`, no named format and no answers is blocked with the proxy-address reason', () => {
+    expect(
+      proxyRouteFor(provider({}), 'claude', 'Claude Code', { failing: false }),
+    ).toEqual({ state: 'blocked', reason: REASON });
+  });
+
+  test('the same preset with stored answers is still blocked: a preset is never routed from the UI', () => {
+    expect(
+      proxyRouteFor(provider({}, {}, answered), 'claude', 'Claude Code', {
+        failing: false,
+      }),
+    ).toEqual({ state: 'blocked', reason: REASON });
+  });
+
+  test('the same preset is blocked for Codex too, in the engine’s own name', () => {
+    expect(
+      proxyRouteFor(provider({}, {}, answered), 'codex', 'Codex', {
+        failing: false,
+      }),
+    ).toEqual({
+      state: 'blocked',
+      reason: 'Station routes Codex only through a proxy address',
+    });
+  });
+
+  test('one added by address is not blocked by this rule', () => {
+    expect(
+      proxyRouteFor(
+        provider({ isProxy: true }, {}, answered),
+        'claude',
+        'Claude Code',
+        { failing: false },
+      ).state,
+    ).toBe('usable');
+  });
+});
+
+describe('proxyRouteFor on a Station that cannot check formats (Sol 4)', () => {
+  test('a keyed, healthy proxy with no answers is usable, as it was before formats were checked', () => {
+    const legacy = provider({ isProxy: true });
+    expect(
+      proxyRouteFor(legacy, 'claude', 'Claude Code', {
+        failing: false,
+        formatsUnsupported: true,
+      }).state,
+    ).toBe('usable');
+    expect(
+      proxyRouteFor(legacy, 'claude', 'Claude Code', { failing: false }).state,
+    ).toBe('blocked');
+  });
+
+  test('it still refuses what the legacy picker refused, and what a stored answer refuses', () => {
+    const unsupported = { failing: false, formatsUnsupported: true };
+    expect(
+      proxyRouteFor(
+        provider({ isProxy: true, apiKeyConfigured: false }),
+        'claude',
+        'Claude Code',
+        unsupported,
+      ).state,
+    ).toBe('blocked');
+    expect(
+      proxyRouteFor(provider({}), 'claude', 'Claude Code', unsupported).state,
+    ).toBe('blocked');
+    expect(
+      proxyRouteFor(provider({ isProxy: true }), 'claude', 'Claude Code', {
+        failing: true,
+        formatsUnsupported: true,
+      }).state,
+    ).toBe('blocked');
+    expect(
+      proxyRouteFor(
+        provider(
+          { isProxy: true },
+          {},
+          {
+            'openai-chat': 'answers',
+            'openai-responses': 'answers',
+            'anthropic-messages': 'does-not-answer',
+          },
+        ),
+        'claude',
+        'Claude Code',
+        unsupported,
+      ).state,
+    ).toBe('blocked');
+  });
+});
