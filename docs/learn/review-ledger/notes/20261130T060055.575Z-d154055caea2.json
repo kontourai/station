@@ -1,0 +1,7 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The Usage sharing presentation paragraph now says the host stages a choice's receipts under a durable journal and completes them only once the preference is written; the page's own claims do not depend on that.","inputs":["docs/decisions/telemetry-tiers.md"]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "revision": "c090e1be87bc1ee53ac35fe398e611c7a7bf5d8a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the Gallery sections against tests/screenshots.spec.ts. Updated the gallery-wide system-status paragraph for the Home-only fresh engine rows, the GET-only SSH sessions and install-terminal fixtures, the Home scenes' Install and remote-work assertions, and the child scenes' childWorkSteering handshake and empty instruction page. The capture, baseline, allowlist and audit descriptions are unchanged, and the new Refresh and consent framing live inside existing screens.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the claims that cite tests/screenshots.spec.ts. The change adds Home fixtures, child-chat fixtures, framing of the desktop sharing card and the 320px consent, and one disabled assertion. It touches no reduced-motion scene or animation claim, so the page stays accurate.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the gallery sentence against the spec. The usage-sharing scenes still define the same desktop and 390px variants. The desktop dialog scenes now centre the inline card before the photograph and test Refresh recent work clear of the dock after it, which the sentence does not describe. No claim changes.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the claims that cite Settings' PairingSection. The only product change is the Station page link gaining the shared tap-target class for a 44px touch area. Its text, destination and semantics are unchanged, and the guide makes no claim about the link's size.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/PairingSection.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Re-read after docs/guides/testing.md gained a paragraph on the Gallery fixtures (Home engine rows, the empty SSH inventory, install-terminal setup reads, the child chat handshake). The page makes no claim about those fixtures or the Gallery capture path they sit in, so it stays accurate.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Re-read after docs/guides/testing.md gained a paragraph on the Gallery fixtures (Home engine rows, the empty SSH inventory, install-terminal setup reads, the child chat handshake). The page makes no claim about those fixtures or the Gallery capture path they sit in, so it stays accurate.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Re-read after docs/guides/testing.md gained a paragraph on the Gallery fixtures (Home engine rows, the empty SSH inventory, install-terminal setup reads, the child chat handshake). The page makes no claim about those fixtures or the Gallery capture path they sit in, so it stays accurate.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Re-read after docs/guides/testing.md gained a paragraph on the Gallery fixtures (Home engine rows, the empty SSH inventory, install-terminal setup reads, the child chat handshake). The page makes no claim about those fixtures or the Gallery capture path they sit in, so it stays accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Re-read after docs/guides/testing.md gained a paragraph on the Gallery fixtures (Home engine rows, the empty SSH inventory, install-terminal setup reads, the child chat handshake). The page makes no claim about those fixtures or the Gallery capture path they sit in, so it stays accurate.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Re-read after docs/guides/testing.md changed. The page links the Gallery product assertions section, which this change leaves as it was; the new text is in the system-status paragraph above it.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]}
+  ]
+}

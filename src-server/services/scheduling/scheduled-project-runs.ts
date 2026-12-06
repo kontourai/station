@@ -188,6 +188,7 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
     const outcome = await this.ports.conversationRuns.run({
       jobId: input.principal.jobId,
       jobName: input.jobName,
+      jobLabel: input.jobLabel,
       runId,
       prompt: input.prompt,
       target: { kind: 'conversation', conversationId },

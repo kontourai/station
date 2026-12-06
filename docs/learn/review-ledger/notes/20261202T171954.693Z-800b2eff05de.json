@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Checked against the connect-modal change: the receiver fixture declares the registry, setup-import sources and integrations reads, which the smoke journey already issued. The smoke selection and its rules are unchanged.","inputs":["docs/testing/browser-smoke.md","tests/connect-modal.spec.ts"]}
+  ]
+}

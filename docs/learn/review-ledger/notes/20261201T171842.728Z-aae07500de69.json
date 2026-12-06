@@ -1,0 +1,13 @@
+{
+  "revision": "bfe136526cbe90c969ae44580749262608926174",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited the account-login paragraph: for Codex the explicit credential that replaces the stored login is CODEX_ACCESS_TOKEN only; OPENAI_API_KEY and CODEX_API_KEY are ignored by the codex app-server Station launches (enable_codex_api_key_env is false there), so they leave default sign-in available. Claude's three names, the proxy rule and the empty-value mask are unchanged. Re-read the surrounding hits (proxyConnectionId, POST /api/connections, attemptId, engine:login): unchanged. Checked against launch-credential.ts and its tests.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Changed source: docs/reference/api.md (the account-login paragraph's Codex credential names). Searched this page for account-login, engine sign-in, CODEX_ACCESS_TOKEN, OPENAI_API_KEY, CODEX_API_KEY and default account: no hit; the terminal design makes no claim about which environment credential authenticates a Codex launch.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Changed source: docs/reference/api.md (the account-login paragraph's Codex credential names). Searched this page for account-login, CODEX_ACCESS_TOKEN, OPENAI_API_KEY, CODEX_API_KEY and default-account sign-in: no hit; nothing to change.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Changed source: src-server/tools/station-docs-content.ts, the regenerated shipped bundle (one topic, the OutboundDispatchModule module-map paragraph, now matches its canonical page; docs:mcp:check exits 0). Re-read this page's description of the bundle, its generation and the check: unchanged and still true.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

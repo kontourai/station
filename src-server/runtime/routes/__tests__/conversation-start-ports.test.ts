@@ -139,6 +139,7 @@ describe('scheduled Automation dedicated start port (#4512)', () => {
         conversationId: 'dedicated-1',
         agent: 'ops-bot',
         message: 'run',
+        title: 'Weekly digest',
         clientTurnId: 'scheduler:run-1',
         actor: { userId: 'owner' },
       }),
@@ -151,7 +152,10 @@ describe('scheduled Automation dedicated start port (#4512)', () => {
     expect(calls[0]!.input).toMatchObject({
       clientOrigin: { actor: { kind: 'internal' } },
       fullAccessGrant: null,
+      // The chat is titled with the automation's display name.
+      startTitle: 'Weekly digest',
     });
+    expect(calls[0]!.input).not.toHaveProperty('delegation');
   });
 });
 

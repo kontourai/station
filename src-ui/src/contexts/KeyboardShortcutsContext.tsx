@@ -602,16 +602,11 @@ export function KeyboardShortcutsProvider({
       const eventKey = normalizeShortcutKey(e.key);
       for (const registered of shortcuts) {
         const shortcut = resolveShortcut(registered);
-        if (shortcut.disabled) continue;
-        // A plugin never shadows a reserved kernel chord, including one the
-        // user rebound after the plugin registered, or a plugin binding the
-        // user moved onto it.
-        if (isPluginShortcutId(shortcut.id)) {
-          reserved ??= reservedChords();
-          if (reserved.has(effectiveChordSignature(shortcut))) continue;
-        }
-        if (shortcut.when && !evaluateShortcutWhen(shortcut.when)) continue;
-        if (shouldIgnoreShortcut(shortcut, e)) continue;
+        if (
+          shortcut.disabled ||
+          eventKey !== normalizeShortcutKey(shortcut.key)
+        )
+          continue;
         const hasPrimary = shortcut.modifiers.includes('cmd');
         const hasControl = shortcut.modifiers.includes('ctrl');
         const hasShift = shortcut.modifiers.includes('shift');
@@ -621,13 +616,19 @@ export function KeyboardShortcutsProvider({
         const ctrlMatch = e.ctrlKey === (hasControl || (!isMac && hasPrimary));
         const shiftMatch = hasShift === e.shiftKey;
         const altMatch = hasAlt === e.altKey;
-        const keyMatch = eventKey === normalizeShortcutKey(shortcut.key);
-
-        if (metaMatch && ctrlMatch && shiftMatch && altMatch && keyMatch) {
-          if (shortcut.handler() === false) continue;
-          e.preventDefault();
-          break;
+        if (!metaMatch || !ctrlMatch || !shiftMatch || !altMatch) continue;
+        // A plugin never shadows a reserved kernel chord, including one the
+        // user rebound after the plugin registered, or a plugin binding the
+        // user moved onto it.
+        if (isPluginShortcutId(shortcut.id)) {
+          reserved ??= reservedChords();
+          if (reserved.has(effectiveChordSignature(shortcut))) continue;
         }
+        if (shortcut.when && !evaluateShortcutWhen(shortcut.when)) continue;
+        if (shouldIgnoreShortcut(shortcut, e)) continue;
+        if (shortcut.handler() === false) continue;
+        e.preventDefault();
+        break;
       }
     };
 

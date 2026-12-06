@@ -1428,10 +1428,10 @@ describe('Workspace Pane host invocation admission', () => {
       },
       { userId: proof.actor.principal.id },
     );
-    expect(forged.status).not.toBe('accepted');
-    expect('message' in forged ? forged.message : '').toContain(
-      'outside project',
-    );
+    expect(forged).toMatchObject({
+      status: 'rejected',
+      code: 'worktree_unavailable',
+    });
     expect(proof.streamText).toHaveBeenCalledOnce();
     ordinaryLookupAllowed = true;
     await storage.createProject({

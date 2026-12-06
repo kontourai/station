@@ -1,0 +1,19 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"PUT /config/app accepts request-only telemetryConsent carrying nothing else, gated like a telemetry raise; the save succeeds exactly when the preference and the journal both committed, and runtime effects after that are logged. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"PUT /config/app accepts request-only telemetryConsent carrying nothing else, gated like a telemetry raise; the save succeeds exactly when the preference and the journal both committed, and runtime effects after that are logged. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"PUT /config/app accepts request-only telemetryConsent carrying nothing else, gated like a telemetry raise; the save succeeds exactly when the preference and the journal both committed, and runtime effects after that are logged. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"PUT /config/app accepts request-only telemetryConsent carrying nothing else, gated like a telemetry raise; the save succeeds exactly when the preference and the journal both committed, and runtime effects after that are logged. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"PUT /config/app accepts request-only telemetryConsent carrying nothing else, gated like a telemetry raise; the save succeeds exactly when the preference and the journal both committed, and runtime effects after that are logged. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"PUT /config/app accepts request-only telemetryConsent carrying nothing else, gated like a telemetry raise; the save succeeds exactly when the preference and the journal both committed, and runtime effects after that are logged. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"PUT /config/app accepts request-only telemetryConsent carrying nothing else, gated like a telemetry raise; the save succeeds exactly when the preference and the journal both committed, and runtime effects after that are logged. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]}
+  ]
+}

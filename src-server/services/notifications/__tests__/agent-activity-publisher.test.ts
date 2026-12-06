@@ -1958,6 +1958,31 @@ describe('one "Agent finished" per completion episode', () => {
     await w.dispose();
   });
 
+  // The card owns the phone's alert: a turn the engine stopped at its output
+  // limit keeps the completed phase but must not be announced as finished.
+  test('a reply cut off at the output limit reads Cut off on the card and alerts as Reply cut off, with the cut-off record', async () => {
+    const w = await episodeWorld();
+    w.h.sessions.set('s1', sessionEvents('s1', 'running', START));
+    await w.push('s1', {
+      method: 'turn.completed',
+      turnId: 'turn-2',
+      finishReason: 'max-tokens',
+    });
+    await w.runFor(
+      FINISHED_ALERT_CONFIRM_MS + NATIVE_PUSH_MIN_SEND_INTERVAL_MS,
+    );
+
+    expect(w.lastPhase()).toBe('completed');
+    expect(w.h.delivered.at(-1)?.card.activity_line_0?.split('\t')[0]).toBe(
+      'Cut off',
+    );
+    expect(w.alerts()).toEqual(['Reply cut off']);
+    expect(await w.records()).toEqual([
+      expect.objectContaining({ title: "Your agent's reply was cut off" }),
+    ]);
+    await w.dispose();
+  });
+
   test('a user turn and the provider reply that follows it are one finish, on the card and in the record', async () => {
     const w = await episodeWorld();
     w.h.sessions.set('s1', sessionEvents('s1', 'running', START));

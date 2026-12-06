@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import { HomeRoutePendingSkeleton } from './app-shell/HomeRoutePendingSkeleton';
+import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
 import { MainRegionSurface, RegionShells } from './app-shell/RegionShells';
 import { resolveHomeSurface } from './app-shell/resolve-home-surface';
@@ -25,12 +26,13 @@ import {
   resolveViewFromPath,
 } from './app-shell/routing';
 import { useScrollRestoration } from './app-shell/useScrollRestoration';
-import { TaskShapingHost } from './components/chat/TaskShapingComposer';
+import { TaskShapingHost } from './components/chat/DeferredTaskShapingHost';
 import { ChatAuthRecoveryProvider } from './components/chat-dock/ChatAuthRecoveryContext';
 import {
   isDockOwnedViewType,
   isMobileDockFullscreen as isMobileDockFullscreenState,
 } from './components/chat-dock/mobile-chrome';
+import { DetailFooterSlot } from './components/DetailFooterSlot';
 import { DialogHistoryHostBoundary } from './components/DialogHistoryHost';
 import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
@@ -711,6 +713,7 @@ function App({
     <PushNotificationsProvider value={pushNotifications}>
       <ProjectsProvider>
         <TaskShapingHost />
+        <PromptLinkHost />
         {/* The route's Chat placement, for readers outside the layout: the
           region shells suspend the dock's Chat and the Chat chord goes to the
           Coding centre while it owns Chat (`resolveLayoutChatPlacement`). */}
@@ -852,6 +855,10 @@ function App({
                     )}
                   </div>
                 </main>
+                {/* A detail view's mobile action bar mounts here, not inside the
+                route outlet it is fixed over (DetailFooterSlot.tsx). It follows
+                the outlet when the full-screen dock hides it. */}
+                <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
                 {showAmbientChatDock && <RegionShells />}
                 {!isPanePopOut && (

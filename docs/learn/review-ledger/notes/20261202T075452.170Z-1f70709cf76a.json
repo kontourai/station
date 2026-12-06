@@ -1,0 +1,25 @@
+{
+  "revision": "a4e150a0a15c1eeaf742679c52b9d2f8f5072d94",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the passage on the telemetry disclosure receipt against the merged usage-telemetry-service: the receipt is still one complete value written by whole-file replacement, and its acknowledgement still names the displayed revision; the staged-choice undo now writes receipt bytes through TelemetryLocalState but that is the same whole-value write, so last-rename-wins as described holds.","inputs":["docs/architecture/module-map.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read the row naming UsageTelemetryService as the owner of disclosed product observations and local delivery health: ownership is unchanged by the merge (receipt-byte persistence moved into the local-state module the service already uses).","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the product-usage telemetry row against the merged service: Lite requires a confirmed choice and Full requires that publisher's current disclosure receipt, which is what the merged publisher service and the card's journal implement.","inputs":["docs/guides/monitoring.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Read the product-usage-telemetry row against the merged service: what is sent and collected is unchanged by the merge; the branch's choice journal and lock change when a send is admitted, not what an event contains.","inputs":["docs/privacy-policy.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the usage-telemetry route passages against the merged config route: added one sentence that the saved choice is the confirmation a send rests on (the telemetryConfirmation query), next to the existing telemetryConsent receipts, journal, lock and error-code text, which matches the code.","inputs":["docs/reference/api.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the telemetryTier row and the telemetryConsent line against the merged config route: Lite stays paused until a choice is confirmed, and telemetryConsent is still request-only receipts applied with the choice or not at all.","inputs":["docs/reference/config.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Read the STATION_PRODUCT_TELEMETRY_* rows that cite the service: the environment resolution they describe lives in telemetry-configuration and is unchanged by the merge; the service edit only relocated receipt-file persistence.","inputs":["docs/reference/env-vars.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Read the product-usage-telemetry row: the data collected and shared is unchanged by the merge; only when a send is admitted changed.","inputs":["docs/reference/play-data-safety.md","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Re-read the whole page against the merged code after resolving three conflicting hunks: the Home card, the dialog and the settings text now describe one rule (a send rests on a confirmed choice; a notice, a close and a terminal start do not confirm), the journal and lock text matches TelemetryLocalState and the service, and the local-state and route-seam test pointers still name the right files.","inputs":["docs/reference/usage-telemetry.md","src-server/services/telemetry-local-state.ts","src-server/services/usage-telemetry-service.ts","src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Read the broker README's Full-stream and acknowledgement passages: they describe the receiver side and the Full acknowledgement requirement, both unchanged by the merge.","inputs":["packages/telemetry-broker/README.md","src-server/services/usage-telemetry-service.ts"]}
+  ]
+}

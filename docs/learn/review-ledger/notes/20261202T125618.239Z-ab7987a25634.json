@@ -1,0 +1,7 @@
+{
+  "revision": "8647ef3e21d2482e0391b49a0dedabe1934b60e2",
+
+  "notes": [
+    {"path":"docs/user/personal-boards.md","note":"Rename mode is entered only in the expanded desktop sidebar. The guide says to rename from the row's menu otherwise, opening the drawer on a phone and expanding the rail first (the rail draws no row menu), checked against ProjectSidebarBoards.tsx.","inputs":["docs/user/personal-boards.md"]}
+  ]
+}

@@ -81,15 +81,6 @@ export function ProjectSidebarNav({
         }}
         title={collapsed ? label : undefined}
         aria-label={label}
-        // archive#2652: a stable anchor per management group so the
-        // first-run tour can point at a real nav affordance. Derived
-        // from the registry's semantic owner, so a group added or
-        // renamed later carries its anchor without a parallel list.
-        data-first-run-anchor={
-          destination.managementGroup
-            ? `nav-${destination.managementGroup}`
-            : undefined
-        }
       >
         {destination.icon ? destinationIcon(destination.icon) : null}
         <span className="sidebar__nav-label">{label}</span>

@@ -1,0 +1,7 @@
+{
+  "revision": "43622826da416608539c0fc06a0b7ddd529e7b22",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Edited this page: the install step now says a program is named only from a short list, whole lines are read, and npm warnings are set aside when npm printed an error; the folder wording follows the design owner. Checked against install-failure.ts and EngineInstallTerminal.tsx.","inputs":["docs/guides/acp.md"]}
+  ]
+}

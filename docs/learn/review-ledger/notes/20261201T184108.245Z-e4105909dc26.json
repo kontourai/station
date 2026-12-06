@@ -1,0 +1,7 @@
+{
+  "revision": "43ed3c047b577001f2cb54512d9715b8b4ab2b4f",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Rechecked after the follow-up: a request with no opened-event id cannot be inspected, so its unconfirmed toast offers no Check status and the decision stays locked. This is consistent with the documented rule that uncertain decisions stay locked until inspection or resolution; the added toast sentence still holds for every inspectable prompt.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/hooks/orchestration/__tests__/approvalHandlers.test.ts","src-ui/src/hooks/orchestration/approvalHandlers.ts"]}
+  ]
+}

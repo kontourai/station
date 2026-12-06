@@ -13,7 +13,6 @@ import type {
   useHomeViewModel,
 } from '../../views/home/useHomeViewModel';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
-import { agentRunnability } from '../agent-runnability';
 import {
   ListRefreshActions,
   ListRefreshPull,
@@ -105,10 +104,6 @@ export function HomeActionSection({
 }: HomeActionSectionProps) {
   const profile = usePlatformProfile();
   const canChooseFolder = hasLocalStationForProfile(profile);
-  const firstSession = model.firstSession;
-  const hasRunnableAgent = model.agents.some(
-    (agent) => agentRunnability(agent).runnable,
-  );
   const projectSources = canChooseFolder
     ? 'Repository, folder, documents or tools'
     : 'Repository, documents, tools or blank';
@@ -129,40 +124,14 @@ export function HomeActionSection({
         <HomeContinueCard model={model} />
       )}
       <HomeActionCard
-        label={firstSession ? '1 · Choose your AI' : 'Agents'}
-        title={
-          firstSession
-            ? hasRunnableAgent
-              ? 'View available agents'
-              : 'Set up an agent engine'
-            : 'Explore agents'
-        }
-        detail={
-          firstSession
-            ? hasRunnableAgent
-              ? // #4405 (A46): the card opens the Agents page, so it says
-                // what is there — not "pick one in the composer above".
-                'See the agents ready on this Station. Choose one in the composer when you start a chat.'
-              : 'Connect an AI app or configure a model in Connections.'
-            : undefined
-        }
-        onClick={() =>
-          onNavigate({
-            type:
-              firstSession && !hasRunnableAgent
-                ? 'connections-engines'
-                : 'agents',
-          })
-        }
+        label="Agents"
+        title="Explore agents"
+        onClick={() => onNavigate({ type: 'agents' })}
       />
       <HomeActionCard
-        label={firstSession ? '2 · Add a Project, if you need one' : 'Project'}
+        label="Project"
         title="New Project"
-        detail={
-          firstSession
-            ? `Optional: ordinary chats can start without a Project. ${projectSources}`
-            : projectSources
-        }
+        detail={projectSources}
         onClick={() => onNavigate({ type: 'project-new' })}
       />
       {continuation && (

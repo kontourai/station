@@ -293,6 +293,48 @@
   .home-view__start .start-composer__destination {
     padding-block: var(--k-space-2);
   }
+  /* First-run Home: the bar stacks into full-width, 44px rows: the project
+     picker, the engine picker, then Start. */
+  .home-view__start .start-composer--first-run .start-composer__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .home-view__start
+    .start-composer--first-run
+    .start-composer__actions
+    > .start-composer__tools {
+    flex-wrap: wrap;
+    margin-inline-end: 0;
+  }
+  .home-view__start
+    .start-composer--first-run
+    .start-composer__tools
+    > .start-composer__project {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    border-color: var(--k-line);
+  }
+  .home-view__start
+    .start-composer--first-run
+    .start-composer__actions
+    > .start-composer__chips {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+  .home-view__start
+    .start-composer--first-run
+    .start-composer__chips
+    .choice-trigger {
+    width: 100%;
+    justify-content: flex-start;
+    /* A bordered box like the project picker above it. */
+    border: var(--k-border-thin) solid var(--k-line);
+    border-radius: var(--k-radius-sm);
+    padding-inline: var(--k-space-2);
+  }
+  .home-view__start .start-composer--first-run .start-composer__start {
+    width: 100%;
+  }
   .home-view__action--primary {
     grid-column: auto;
   }

@@ -77,6 +77,7 @@ import {
   type ToolRequestServerGrant,
   type ToolRequestSessionGrant,
   toolRequestIsPlainCall,
+  toolRequestNeedsPerson,
   toolRequestRuleGrant,
   toolRequestServerGrant,
   toolRequestSessionGrant,
@@ -131,6 +132,10 @@ import {
   stampLaunchExit,
 } from '../../services/infra/session-tmpdir.js';
 import type { NativeSessionOwnership } from '../../services/orchestration/native-session-ownership.js';
+import {
+  type SessionToolRestriction,
+  sessionToolRestriction,
+} from '../../services/orchestration/session-tool-restriction.js';
 import type { EngineMcpOAuthResolver } from '../../services/plugins/engine-mcp-oauth.js';
 import {
   CLAUDE_NATIVE_WEB_READ_TOOLS,
@@ -177,10 +182,14 @@ import {
   SendTurnRefusedError,
 } from '../adapter-shape.js';
 import {
-  CredentialProfileEnvironmentError,
   type ResolvedAppHome,
   usageCredentialAccountKey,
 } from '../app-home/app-home-profiles.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import {
+  type ConnectionLaunchGuard,
+  resolveAppHomeEnvForStart,
+} from '../app-home/credential-profile-env.js';
 import {
   type ClaudeAuthStatusProbe,
   detectClaudeAuthState,
@@ -325,6 +334,7 @@ type PendingRequest = {
    * whether the approval surfaces offer it.
    */
   sessionGrant: ToolRequestSessionGrant;
+  allOffered: boolean;
   /**
    * The request is an escalation (`toolRequestStrictSessionGrant` gives no
    * tool grant): a session answer to it also covers the tool's later
@@ -367,6 +377,12 @@ function loadClaudeAgentSdk(): Promise<ClaudeAgentSdk> {
 
 /** The command Station resolves on PATH for this engine. */
 const CLAUDE_CLI_COMMAND = 'claude';
+// Exact native runtimes exercised by retained-context wildcard-deny controls.
+const CONTEXT_SYNC_RUNTIME_VERSIONS = new Set([
+  '2.1.308',
+  '2.1.318',
+  '2.1.322',
+]);
 /**
  * #2540: the oldest Claude Code whose hook reporting (`includeHookEvents`)
  * Station has checked: a settings hook, `async` and `asyncRewake` alike,
@@ -809,6 +825,8 @@ function claudeModelCapabilities(
 
 type ClaudeSessionRecord = {
   session: ProviderSession;
+  toolRestriction?: SessionToolRestriction;
+  toolRestrictionPending?: true;
   configuredClaudeEndpoint: boolean;
   deliveryProbeServerId?: string;
   /** #2932: the redacted end of the engine's stderr (claude-code-spawn.ts). */
@@ -903,6 +921,7 @@ type ClaudeSessionRecord = {
    * `setMode`). `undefined` until one of those (station#1950:
    * omit-the-knob inherits Claude settings). Turn metadata reports it. */
   currentPermissionMode?: PermissionMode;
+  allGranted?: boolean;
   /**
    * #2915/#2916: the mode Station last REQUESTED (at spawn or through
    * `setPermissionMode`), kept apart from `currentPermissionMode`, which
@@ -1209,7 +1228,8 @@ export interface ClaudeAdapterOptions {
    * `adoptSession`'s doc comment for why adoption deliberately never applies it.
    */
   getAppHomeEnv?: (
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -1233,7 +1253,9 @@ export interface ClaudeAdapterOptions {
    * {@link claudeArtifactsSpawnEnv} for what reaches the spawn.
    */
   getArtifactsEnabled?: () => Promise<boolean>;
-  getConnectionLaunch?: () => Promise<ReturnType<typeof engineProxyLaunch>>;
+  getConnectionLaunch?: (
+    guard?: ConnectionLaunchGuard,
+  ) => Promise<ReturnType<typeof engineProxyLaunch>>;
   /**
    * Station#1157 review fix (MEDIUM): the running instance's own
    * station-control operational env (`stationControlSpawnEnv(port)`'s
@@ -1838,7 +1860,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // #2540: with `earlyParkRefusal`, see there for what this rests on.
     openEngineWork: 'complete' as const,
     // `respondToRequest` forwards only the offered Bash prefix rules.
-    sessionGrantScopes: ['rule'] as const,
+    sessionGrantScopes: ['rule', 'all'] as const,
     recovery: {
       sameSession: true,
       maxAttempts: 1,
@@ -1883,6 +1905,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   private readonly events = new AsyncEventQueue();
   private readonly sessions = new Map<string, ClaudeSessionRecord>();
+  private readonly restrictedStartingProcesses = new Map<
+    string,
+    ClaudeEngineProcess
+  >();
   /** #1551: memoized `<claude> --version` probes, keyed by command + args. */
   private readonly versionProbes = new Map<
     string,
@@ -1908,10 +1934,33 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       this.continuity.nativeReturn = 'same-binding';
   }
 
+  async assertContextSyncRuntime(): Promise<void> {
+    const executable = await this.resolveClaudeExecutable();
+    const version =
+      executable.launch === 'installed'
+        ? executable.installedVersion
+        : executable.bundledVersion;
+    if (!CONTEXT_SYNC_RUNTIME_VERSIONS.has(version ?? ''))
+      throw new Error('group_sync_policy_unavailable');
+  }
+
   async startSession(
     input: ProviderSessionStartInput,
   ): Promise<ProviderSession> {
     try {
+      const restriction = sessionToolRestriction(input.threadId);
+      if (restriction) {
+        if (
+          this.nativeSessionIdentity(input.resumeCursor)?.sessionId !==
+          restriction.nativeSessionId
+        )
+          throw new Error('group_sync_identity_changed');
+        input = {
+          ...input,
+          requireNativeResumeIdentity: true,
+          nativeResumeBindingKey: restriction.nativeBindingKey,
+        };
+      }
       input = withoutUnconfinedFullAccess(input);
       if (
         input.requireNativeResumeIdentity &&
@@ -1933,16 +1982,32 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           input.threadId,
           input.agent,
         );
+      // A start that was shown an account is judged where the environment is
+      // selected; a resumed source home selects none, so it cannot be.
+      if (sourceCursor && input.expectedCredential)
+        throw new CredentialSelectionChangedError('unreadable');
       const resolvedHome = sourceCursor
         ? undefined
-        : await this.resolveAppHomeEnv(input.credentialProfileRef);
+        : await this.resolveAppHomeEnv(
+            input.credentialProfileRef,
+            input.expectedCredential,
+          );
       const appHomeEnv = resolvedHome?.env;
       // station#2072: the connection env's routing keys apply to every SDK
       // spawn, but its config-home key must NOT apply where the app-home env
       // is deliberately absent (adoption and source-affinity resume —
       // archive#896 decision 2's config-root orphaning concern: running the
       // child under a different config home would strand it there).
-      const connectionLaunch = await this.options.getConnectionLaunch?.();
+      const connectionLaunch = await this.options.getConnectionLaunch?.(
+        input.expectedCredential
+          ? {
+              ...(input.credentialProfileRef
+                ? { credentialProfileRef: input.credentialProfileRef }
+                : {}),
+              expectedCredential: input.expectedCredential,
+            }
+          : undefined,
+      );
       const connectionEnv = claudeConnectionEnvForSpawn(
         connectionLaunch
           ? connectionLaunch.env
@@ -2680,6 +2745,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     artifactsEnv: ClaudeArtifactsSpawnEnv = claudeArtifactsSpawnEnv(false),
     stationDocs?: ClaudeSessionRecord['stationDocs'],
   ): ProviderSession | Promise<ProviderSession> {
+    const restriction = sessionToolRestriction(input.threadId);
     const now = new Date().toISOString();
     const promptQueue = new AsyncUserMessageQueue();
     const requestedPermissionMode = this.resolvePermissionMode(
@@ -2815,9 +2881,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         options.env,
         appHomeEnv?.ANTHROPIC_BASE_URL ?? connectionEnv?.ANTHROPIC_BASE_URL,
       );
+      restriction?.assertCurrent();
       sdkQuery = sdk.query({ prompt: promptQueue, options });
     } catch (error) {
       this.options.revokeStationControlCallerToken?.(input.threadId);
+      if (restriction) {
+        this.restrictedStartingProcesses.set(input.threadId, engineProcess);
+        return engineProcess.terminate().then(async () => {
+          this.restrictedStartingProcesses.delete(input.threadId);
+          seatbelt?.launch.cleanup();
+          if (nativeId)
+            this.options.nativeSessionOwnership?.retired(input.threadId);
+          await stationDocs?.close();
+          throw error;
+        });
+      }
       seatbelt?.launch.cleanup();
       if (stationDocs)
         return stationDocs.close().then(() => {
@@ -2846,6 +2924,9 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const probeServer = probeSuffix ? `probe${probeSuffix}` : undefined;
     const record: ClaudeSessionRecord = {
       session,
+      ...(restriction
+        ? { toolRestriction: restriction, toolRestrictionPending: true }
+        : {}),
       configuredClaudeEndpoint,
       deliveryProbeServerId:
         probeServer &&
@@ -3093,6 +3174,39 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
       return session;
     };
+    const announceQualified = async (
+      confinementRecord?: ReturnType<typeof observedConfinementRecord>,
+    ): Promise<ProviderSession> => {
+      if (!restriction) return announce(confinementRecord);
+      this.sessions.set(input.threadId, record);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const init = await Promise.race([
+          sdkQuery.initializationResult(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error('group_sync_policy_unavailable')),
+              10_000,
+            );
+          }),
+        ]);
+        restriction.assertCurrent();
+        if (
+          record.stopping ||
+          this.sessions.get(input.threadId) !== record ||
+          !CONTEXT_SYNC_RUNTIME_VERSIONS.has(init.claude_code_version ?? '')
+        )
+          throw new Error('group_sync_policy_unavailable');
+        delete record.toolRestrictionPending;
+      } catch (error) {
+        if (this.sessions.get(input.threadId) === record && !record.stopping)
+          await this.stopSession(input.threadId);
+        throw error;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      return announce(confinementRecord);
+    };
     if (seatbelt && seatbeltSpawn) {
       // #2494: nothing is consumed or announced until the provider has
       // observed the started engine. The SDK sends `initialize` as the query
@@ -3133,10 +3247,12 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         }
         record.allowsBypassPermissions = true;
         delete record.confinementPending;
-        return announce(confinementRecord);
+        return restriction
+          ? announceQualified(confinementRecord)
+          : announce(confinementRecord);
       })();
     }
-    return announce();
+    return restriction ? announceQualified() : announce();
   }
 
   /**
@@ -3165,6 +3281,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   ): Promise<ProviderTurnStartResult> {
     this.options.nativeSessionOwnership?.assertMutable(input.threadId);
     const record = this.requireSession(input.threadId);
+    if (record.toolRestrictionPending)
+      throw new Error('group_sync_policy_unavailable');
+    if (
+      record.toolRestriction !== sessionToolRestriction(input.threadId) ||
+      (record.toolRestriction &&
+        record.toolRestriction.clientTurnId !== input.clientTurnId)
+    )
+      throw new Error('group_sync_activation_changed');
     // Refused before anything reaches the engine: its stream has ended, so
     // this turn cannot start. A refusal releases the turn-start claim; any
     // other error would hold it as a turn that may have started.
@@ -3518,6 +3642,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         if (targetPermissionMode !== record.currentPermissionMode) {
           await record.query.setPermissionMode(targetPermissionMode);
           record.currentPermissionMode = targetPermissionMode;
+          record.allGranted = false;
         }
         record.requestedPermissionMode = targetPermissionMode;
       }
@@ -3577,6 +3702,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       }
     }
 
+    if (record.toolRestrictionPending)
+      throw new Error('group_sync_policy_unavailable');
+    if (
+      record.toolRestriction !== sessionToolRestriction(input.threadId) ||
+      (record.toolRestriction &&
+        record.toolRestriction.clientTurnId !== input.clientTurnId)
+    )
+      throw new Error('group_sync_activation_changed');
     // #2324: synchronous from here to the push — nothing can interleave.
     this.refuseSendWhileTurnOwed(record);
     const enqueued = record.promptQueue.push({
@@ -3900,6 +4033,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     turnId: string,
   ): Promise<void> {
     const record = this.requireSession(threadId);
+    if (record.toolRestriction)
+      throw new Error('group_sync_activation_changed');
     // #2324 review M1: a send still queued behind another turn has not
     // started; there is nothing to steer yet. Refused before any effect.
     if (queuedClaudeTurn(record, turnId)) {
@@ -3977,6 +4112,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     record.pendingRequests.delete(requestId);
     const grant = pending.sessionGrant;
     const scope = context?.sessionGrantScope;
+    if (
+      decision === 'acceptForSession' &&
+      scope === 'all' &&
+      pending.allOffered
+    ) {
+      record.allGranted = true;
+    }
     // #2916 / #2915: where no session grant is offered (a plan exit, or an
     // escalation with no directory to forward), the answer is for this one
     // call: nothing is minted and no suggestion is forwarded. So is a
@@ -3984,7 +4126,9 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // falls back to a wider grant.
     const effectiveDecision =
       decision === 'acceptForSession' &&
-      (grant === 'none' || (scope === 'rule' && !pending.ruleGrant))
+      (scope === 'all' ||
+        grant === 'none' ||
+        (scope === 'rule' && !pending.ruleGrant))
         ? 'accept'
         : decision;
     // #2915: only a tool grant mints a Station tool grant. An edit-mode grant
@@ -4022,7 +4166,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const result = mapClaudeDecisionToPermissionResult(
       effectiveDecision,
       pending.toolInput,
-      scope === 'server'
+      scope === 'server' || scope === 'all'
         ? undefined
         : scope === 'rule'
           ? ruleGrantPermissionUpdates(pending.suggestions)
@@ -4085,7 +4229,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // minting, or a second stop). Revocation is id-tolerant.
     this.options.revokeStationControlCallerToken?.(threadId);
     const record = this.sessions.get(threadId);
-    if (!record) return;
+    if (!record) {
+      const pending = this.restrictedStartingProcesses.get(threadId);
+      if (pending) {
+        await pending.terminate();
+        this.restrictedStartingProcesses.delete(threadId);
+      }
+      return;
+    }
     // Settle outstanding canUseTool promises before teardown so the SDK
     // callback never hangs on a stopped session (mirrors acp-adapter, archive#148).
     this.cancelPendingRequests(record, threadId);
@@ -4247,7 +4398,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
    */
   engineEnded(threadId: string): boolean {
     const record = this.sessions.get(threadId);
-    return record === undefined || record.engineProcess?.exited() === true;
+    return record === undefined
+      ? !this.restrictedStartingProcesses.has(threadId)
+      : record.engineProcess?.exited() === true;
+  }
+
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    return this.sessions.get(threadId)?.currentPermissionMode === 'plan';
   }
 
   /**
@@ -4321,7 +4478,12 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   async stopAll(): Promise<void> {
     try {
       await Promise.all(
-        [...this.sessions.keys()].map((threadId) => this.stopSession(threadId)),
+        [
+          ...new Set([
+            ...this.sessions.keys(),
+            ...this.restrictedStartingProcesses.keys(),
+          ]),
+        ].map((threadId) => this.stopSession(threadId)),
       );
     } finally {
       this.events.close();
@@ -4336,6 +4498,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     // #4515: an engine the managed policy does not allow is never run, not
     // even for `--version` (boot priming and system status reach here).
@@ -4345,6 +4508,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       'Claude',
     );
     if (managed) return managed;
+    if (options?.detectOnly) return this.detectPrerequisites(options.signal);
     // #1551: resolve ONCE and hand that single answer to both the
     // install-status derivation (`findBinary`) and the description below, so
     // the executable this reports is the one the spawn path resolves — not a
@@ -4410,6 +4574,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           prerequisite.id === CLAUDE_CLI_PREREQUISITE_ID
             ? {
                 ...prerequisite,
+                // A lookup that failed is not an observation that nothing is
+                // installed, so it is never read as "missing": nothing offers
+                // to install over a program that may be there.
+                ...(executable.reason === 'resolution-failed' &&
+                prerequisite.status === 'missing'
+                  ? { status: 'error' as const }
+                  : {}),
                 description: prerequisite.description
                   ? `${prerequisite.description} ${sentence}`
                   : sentence,
@@ -4421,6 +4592,42 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       CLAUDE_CLI_COMMAND,
       await this.connectionProxyRouteLabel(),
     );
+  }
+
+  /**
+   * Whether `claude` is found and whether its sign-in files say signed in,
+   * without starting any Claude Code program: no `--version` (so no choice
+   * between the installed copy and the bundled one is made), no `auth status`,
+   * no SDK query. For an engine that is not added and turned on.
+   */
+  private async detectPrerequisites(
+    signal: AbortSignal | undefined,
+  ): Promise<Prerequisite[]> {
+    const pinned = managedEngineBinaryPath('claude');
+    const found =
+      (await (this.options.findBinary ?? findCliBinaryAsync)(
+        pinned ?? CLAUDE_CLI_COMMAND,
+      )) ?? null;
+    return buildCliRuntimePrerequisites({
+      command: CLAUDE_CLI_COMMAND,
+      displayName: 'Claude',
+      versionArgs: CLAUDE_VERSION_ARGS,
+      findBinary: () => found,
+      detectOnly: true,
+      // Credentials in the environment or in the config folder, read as files.
+      // No probe is given, so `claude auth status` is never asked.
+      detectAuthStateFromFiles: async () =>
+        detectClaudeAuthState({
+          ...process.env,
+          ...claudeConnectionEnvForSpawn(
+            await this.resolveConnectionEnv(),
+            true,
+          ),
+        }),
+      installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
+      authStep: 'Run `claude auth login` before starting Station.',
+      signal,
+    });
   }
 
   /**
@@ -4971,9 +5178,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     ];
     const resumeSessionId = claudeResumeSessionId(input.resumeCursor);
     const toolSearchEnv = claudeToolSearchEnv(input.agent?.toolServerLoading);
+    const restriction = sessionToolRestriction(input.threadId);
     return {
       cwd: input.cwd,
-      ...(disallowedTools.length ? { disallowedTools } : {}),
+      ...(restriction
+        ? { tools: [], disallowedTools: ['*'] }
+        : disallowedTools.length
+          ? { disallowedTools }
+          : {}),
       model: input.modelId,
       // #1551: run the Claude Code the user installed. Omitted when none
       // resolved, which is the SDK's documented "use the built-in executable"
@@ -5119,6 +5331,11 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // Station's tap has recorded each permission ask on it.
       spawnClaudeCodeProcess: engineProcess.spawn,
       canUseTool: async (toolName, toolInput, options) => {
+        if (restriction)
+          return {
+            behavior: 'deny',
+            message: 'Retained context sync disables tools.',
+          };
         // #2932: the structured reason of this ask, read from its frame and
         // consumed here. Null when no frame was recorded for the request
         // id: that ask counts as an escalation and prompts.
@@ -5310,6 +5527,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           const { denial } = delegatedApprovalDenial(toolName, 'external');
           return { behavior: 'deny', message: denial.reason };
         }
+        const allOffered =
+          !inputRequest &&
+          !toolRequestNeedsPerson(toolName) &&
+          sessionGrant !== 'none';
+        if (allOffered && !explicitAsk && record.allGranted) {
+          return { behavior: 'allow', updatedInput: toolInput };
+        }
         const requestId = crypto.randomUUID();
         const eventId = crypto.randomUUID();
         this.publish({
@@ -5337,6 +5561,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           ...(guardianReason ? { guardianReason } : {}),
           payload: {
             ...(inputRequest ? { inputRequest } : {}),
+            ...(allOffered ? { sessionGrantAll: true } : {}),
             toolName,
             // #2316: the SDK's id for this exact tool_use block — the same id
             // `tool.started` carries as `toolCallId` — so the transcript binds
@@ -5380,6 +5605,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             toolName,
             ...(options.agentID ? { agentId: options.agentID } : {}),
             sessionGrant,
+            allOffered,
             escalation,
             serverGrant,
             ...(ruleGrant ? { ruleGrant } : {}),
@@ -6078,21 +6304,18 @@ export class ClaudeAdapter implements ProviderAdapterShape {
    */
   private async resolveAppHomeEnv(
     credentialProfileRef?: string,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
-    } catch (error) {
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      (this.options.logger ?? console).warn?.(
-        `Claude app-home profile lookup failed; continuing with the global Claude Code config: ${errorMessage(error)}`,
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        (this.options.logger ?? console).warn?.(
+          `Claude app-home profile lookup failed; continuing with the global Claude Code config: ${errorMessage(error)}`,
+        );
+      },
+    );
   }
 
   /**

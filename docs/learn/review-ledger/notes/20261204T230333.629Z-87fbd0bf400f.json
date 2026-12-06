@@ -1,0 +1,9 @@
+{
+  "revision": "66a734e5cbf1572908fc51df30e0cbf620a7eb1b",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked the development guide transcript diagnosis and testing guide reply-profile claims against the gated 390px Chromium journey, its 4x throttle, timeline/tracer capture, and separate multiline input measurement. The seam check now uses the first in-flow composer surface, not the expanded clip box; transcript-tail, draft, and focus assertions and the measured callback remain intact. This is fixture-backed browser evidence, not physical-mobile validation.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the development guide transcript diagnosis and testing guide reply-profile claims against the gated 390px Chromium journey, its 4x throttle, timeline/tracer capture, and separate multiline input measurement. The seam check now uses the first in-flow composer surface, not the expanded clip box; transcript-tail, draft, and focus assertions and the measured callback remain intact. This is fixture-backed browser evidence, not physical-mobile validation.","inputs":["tests/transcript-load-stability.spec.ts"]}
+  ]
+}

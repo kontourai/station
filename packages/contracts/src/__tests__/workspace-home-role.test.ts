@@ -54,6 +54,71 @@ function validInput() {
   };
 }
 
+// Built-in Home words a cut-off reply from a fact beside the item
+// (`WorkFacts.cutOff`), not from a projection field. Adding a field would make
+// every existing grant lapse and be approved again, for nothing a granted
+// Home can not already read from the session summary
+// (docs/design/shell-plugins-distributions.md). A change to this list must be
+// a decision, so it fails here until the list below is changed with it.
+describe('the Home projection', () => {
+  test('carries no cut-off field, and its field list is the one existing grants were approved against', () => {
+    expect([...WORKSPACE_HOME_PROJECTION_FIELDS]).toEqual([
+      'acknowledgedAt',
+      'activeReason',
+      'agentLabel',
+      'agentSlug',
+      'chatSessionId',
+      'controlMode',
+      'conversationId',
+      'conversationUpdatedAt',
+      'cwdLabel',
+      'delegationEnvironmentKind',
+      'environmentId',
+      'environmentLabel',
+      'executionProviders',
+      'failureNotice',
+      'id',
+      'kind',
+      'kindLabel',
+      'lifecycleLabel',
+      'model',
+      'modelLabel',
+      'nextWakeUpAt',
+      'orchestrationThreadId',
+      'orchestrationThreadIds',
+      'projectLabel',
+      'projectSlug',
+      'provider',
+      'readStateUnavailable',
+      'readVersion',
+      'receivedAgentMessage',
+      'taskSessionId',
+      'terminalAt',
+      'title',
+      'turnProgress',
+      'unanswerableNotice',
+      'unread',
+      'updatedAt',
+    ]);
+    expect(
+      Object.keys(WORKSPACE_HOME_PROJECTION_FIELD_DESCRIPTIONS),
+    ).not.toContain('cutOff');
+  });
+
+  test('a grant approved before cut-off was worded still covers the projection', () => {
+    const grant = createWorkspaceHomeRoleGrant({
+      ...validInput(),
+      projectionFields: [...WORKSPACE_HOME_PROJECTION_FIELDS],
+    });
+    expect(
+      workspaceHomeRoleGrantCoversProjection(
+        grant!,
+        WORKSPACE_HOME_PROJECTION_FIELDS,
+      ),
+    ).toBe(true);
+  });
+});
+
 describe('Home role eligibility', () => {
   test('a trusted plugin React descriptor with standalone placement is eligible', () => {
     const descriptor = parseWorkspacePaneDescriptor(contributedHome);

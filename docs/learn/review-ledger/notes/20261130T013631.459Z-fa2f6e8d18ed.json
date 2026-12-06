@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked for Customize landing, banner, default-line and Ask claims: the page only links to Connections for setup steps. The sign-off edits to connections.md change the Ask fallback sentence only, so nothing here is affected.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

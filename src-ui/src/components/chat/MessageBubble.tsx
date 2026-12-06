@@ -1,6 +1,9 @@
+import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
-import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
-import { Badge } from '@kontourai/ui/react';
+import {
+  isSupportedTurnProvenanceEnvelope,
+  type TurnProvenanceEngine,
+} from '@kontourai/station-contracts/turn-provenance';
 import {
   Fragment,
   memo,
@@ -79,6 +82,8 @@ import { TaskProposalCard } from './TaskProposalCard';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
+import '../control-surfaces.css';
+import { StatusChip } from '../StatusChip';
 
 // The Task picker owns SDK queries, mutations, dialog primitives, and its own
 // styles. Keep that optional interaction out of the first-paint chat bundle;
@@ -228,7 +233,13 @@ interface MessageBubbleProps {
     agentSlug: string,
     approvalId: string,
     toolName: string,
-    action: 'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny',
+    action:
+      | 'once'
+      | 'trust'
+      | 'trust-server'
+      | 'trust-rule'
+      | 'trust-all'
+      | 'deny',
     approvalThreadId?: string,
     approvalEventId?: string,
   ) => Promise<ToolApprovalOutcome>;
@@ -241,6 +252,15 @@ interface MessageBubbleProps {
   owner?: OwnerAttribution | null;
   /** Display-only human accountability, shown in the expanded provenance. */
   accountableHuman?: string | null;
+  /**
+   * chat-24: on an engine-switch or fresh-context row, the engine the last
+   * recorded turn before it ran on (`transcriptChangeFacts`).
+   */
+  previousEngine?: TurnProvenanceEngine;
+  /** chat-24: on a switch row, how the fresh context before it started. */
+  startedFrom?: ConversationContextBoundaryPolicy;
+  /** chat-24: the row directly follows a drawn switch or fresh context. */
+  afterMarker?: boolean;
 }
 
 function MessageBubbleComponent({
@@ -262,6 +282,9 @@ function MessageBubbleComponent({
   anchorKey,
   owner,
   accountableHuman,
+  previousEngine,
+  startedFrom,
+  afterMarker = false,
 }: MessageBubbleProps) {
   const isLastMessage = idx === activeSession.messageCount - 1;
   const rowIsLiveTurn =
@@ -368,7 +391,13 @@ function MessageBubbleComponent({
   const handleContentToolApproval = useCallback(
     (
       part: MessageContentPart,
-      action: 'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny',
+      action:
+        | 'once'
+        | 'trust'
+        | 'trust-server'
+        | 'trust-rule'
+        | 'trust-all'
+        | 'deny',
     ) => {
       if (!onToolApproval)
         return Promise.reject(new Error('This chat cannot answer requests.'));
@@ -427,13 +456,25 @@ function MessageBubbleComponent({
     (part) => part.type === 'conversation-handoff',
   )?.conversationHandoff;
   if (handoff) {
-    return <ConversationHandoffBoundary handoff={handoff} agents={agents} />;
+    return (
+      <ConversationHandoffBoundary
+        handoff={handoff}
+        agents={agents}
+        previousEngine={previousEngine}
+        startedFrom={startedFrom}
+      />
+    );
   }
   const contextBoundary = msg.contentParts?.find(
     (part) => part.type === 'conversation-context-boundary',
   )?.conversationContextBoundary;
   if (contextBoundary) {
-    return <ConversationContextBoundary boundary={contextBoundary} />;
+    return (
+      <ConversationContextBoundary
+        boundary={contextBoundary}
+        previousEngine={previousEngine}
+      />
+    );
   }
   const transcriptMarker = transcriptMarkerLabel(msg.contentParts);
   if (transcriptMarker) {
@@ -1172,7 +1213,7 @@ function MessageBubbleComponent({
         data-message-mobile={isMobile}
         style={agentAccentStyle(sender)}
       >
-        <IncomingAgentCause sender={sender}>
+        <IncomingAgentCause sender={sender} origin={msg.stationOrigin}>
           <MessageContent
             contentParts={msg.contentParts}
             textContent={textContent}
@@ -1195,7 +1236,12 @@ function MessageBubbleComponent({
       className={`message-row ${msg.role === 'user' && !sender ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
         // Phone: a thin rule opens every exchange after the first. A steer is
         // more input on the same turn, not a new exchange.
-        isMobile && msg.role === 'user' && idx > 0 && !continuesTurn
+        // A change marker right above already opens it (chat-24).
+        isMobile &&
+        msg.role === 'user' &&
+        idx > 0 &&
+        !continuesTurn &&
+        !afterMarker
           ? ' message-row--exchange-start'
           : ''
       }`}
@@ -1239,7 +1285,7 @@ function MessageBubbleComponent({
         {...(sender
           ? {
               role: 'group' as const,
-              'aria-label': incomingMessageLabel(sender),
+              'aria-label': incomingMessageLabel(sender, msg.stationOrigin),
               'data-agent-sender-session': sender.sessionId,
             }
           : {})}
@@ -1250,12 +1296,14 @@ function MessageBubbleComponent({
           ) : (
             <IncomingAgentHeader sender={providerSender} />
           ))}
-        {sender && !isMobile && <IncomingAgentHeader sender={sender} />}
+        {sender && !isMobile && (
+          <IncomingAgentHeader sender={sender} origin={msg.stationOrigin} />
+        )}
         {!isMobile && metadataControls}
         {!isMobile && metadataIdentity}
         {rewound ? (
           <div className="message__rewound-badge">
-            <Badge value="Rewound" tone="neutral" />
+            <StatusChip tone="neutral">Rewound</StatusChip>
           </div>
         ) : null}
         {stationAuthored ? (
@@ -1296,6 +1344,9 @@ function MessageBubbleComponent({
               {hasTurnFooter && !isMobile ? turnFooterBar : null}
             </div>
           ) : null}
+          {msg.role === 'user' && msg.steer && (
+            <span className="chat-steer-mark">Steer</span>
+          )}
           <HostImagesContext.Provider value={settledHostImages(msg.hostImages)}>
             <MessageContent
               sessionId={answerSessionId}

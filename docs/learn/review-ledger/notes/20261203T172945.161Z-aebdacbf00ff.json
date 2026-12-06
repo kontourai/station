@@ -1,0 +1,7 @@
+{
+  "revision": "6ebef8ec969def9a3e0e2d78250d399089d05fe8",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"Changed source: docs/reference/sdk.md, whose edit was one sentence on useAgentConnectionQuery keeping the status of a failed read. The file routes contributors to the SDK reference, forbids app-internal imports by plugins and requires both cache and waiting-caller observations for cancellation and authority races; none of that is affected. Nothing to change.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

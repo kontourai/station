@@ -1,0 +1,17 @@
+{
+  "revision": "d82cd508fac24c6278f81ffeae8f59424e319b5d",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"InlineLink moved to a shared component with no change in behaviour. The landing's cards, banners and words are unchanged; the Providers card still links to Add a provider.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"InlineLink moved to a shared component with no change in behaviour. The landing's cards, banners and words are unchanged; the Providers card still links to Add a provider.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"InlineLink moved to a shared component with no change in behaviour. The landing's cards, banners and words are unchanged; the Providers card still links to Add a provider.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"InlineLink moved to a shared component with no change in behaviour. The landing's cards, banners and words are unchanged; the Providers card still links to Add a provider.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"InlineLink moved to a shared component with no change in behaviour. The landing's cards, banners and words are unchanged; the Providers card still links to Add a provider.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"InlineLink moved to a shared component with no change in behaviour. The landing's cards, banners and words are unchanged; the Providers card still links to Add a provider.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

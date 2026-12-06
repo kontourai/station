@@ -1,0 +1,7 @@
+{
+  "revision": "9b61be852d8a74da5cdabdf683e6c2bee52b1e16",
+
+  "notes": [
+    {"path":"docs/user/personal-boards.md","note":"Checked the create steps against ProjectSidebarBoards.tsx: rename mode is entered only in the expanded desktop sidebar, the collapsed rail draws no row menu, and a phone does not enter it. The guide now says to expand the sidebar and rename from the row's menu in those two cases.","inputs":["docs/user/personal-boards.md"]}
+  ]
+}

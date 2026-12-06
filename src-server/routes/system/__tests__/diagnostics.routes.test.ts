@@ -18,6 +18,8 @@ const { createDiagnosticsRoutes } = await import('../diagnostics.js');
 const { createServerLogReader } = await import(
   '../../../services/infra/server-log-reader.js'
 );
+const { bindStationControlRequestAuthority, bindStationControlRequestCurrent } =
+  await import('../../../security/station-control-request-authority.js');
 const { serverLogsRead } = await import('../../../telemetry/metrics.js');
 const {
   bindRuntimeLocalOperator,
@@ -200,6 +202,71 @@ describe('Diagnostics Routes — GET /bundle (unchanged)', () => {
     const body = await json(await app.request('/bundle'));
 
     expect(body).toEqual({ schemaVersion: 1 });
+  });
+});
+
+describe('Diagnostics Routes — GET /storage authority', () => {
+  test.each([
+    'member credential',
+    'non-operator agent',
+    'unverified agent',
+  ] as const)('refuses a %s before running the report', async (caller) => {
+    const report = vi.fn();
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      const request = c.req.raw;
+      if (caller === 'member credential') {
+        setRuntimeAuthenticatedRequestPrincipal(request, {
+          credential: 'member-fixture',
+          authority: 'device-credential',
+          source: 'bearer',
+        });
+      } else {
+        setRuntimeAuthenticatedRequestPrincipal(request, {
+          kind: 'internal',
+          credential: 'internal-fixture',
+          authority: 'operator-credential',
+          source: 'bearer',
+        });
+        bindStationControlRequestAuthority(
+          request,
+          caller === 'non-operator agent'
+            ? {
+                kind: 'caller',
+                caller: {
+                  sessionId: 'member-session',
+                  assurance: 'bound',
+                  principal: {
+                    id: 'human:fixture:member',
+                    source: 'session-owner',
+                    elevationEligible: true,
+                  },
+                },
+                boundOperator: false,
+              }
+            : { kind: 'caller-less' },
+        );
+        bindStationControlRequestCurrent(request, () => true);
+      }
+      return next();
+    });
+    app.route(
+      '/api/diagnostics',
+      createDiagnosticsRoutes(
+        fakeDiagnosticsService(),
+        mockLogger,
+        createServerLogReader({ directory: createTempLogDir() }),
+        {
+          storage: { preview: { select: ({ enabled }) => enabled() }, report },
+        },
+      ),
+    );
+
+    const response = await app.request('/api/diagnostics/storage');
+
+    expect(response.status).toBe(403);
+    expect(await json(response)).toMatchObject({ success: false });
+    expect(report).not.toHaveBeenCalled();
   });
 });
 

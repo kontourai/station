@@ -1,0 +1,7 @@
+{
+  "revision": "a234a4fc1a3afc1761a25c43fa78b1a0bab7cef8",
+
+  "notes": [
+    {"path":"docs/design/acp-chat-architecture.md","note":"Round 3 edited one parenthetical. The citing page (acp-chat-architecture.md) describes chat transport.","inputs":["docs/guides/acp.md"]}
+  ]
+}

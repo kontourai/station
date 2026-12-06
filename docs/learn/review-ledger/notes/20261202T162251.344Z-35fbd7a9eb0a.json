@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-tour.webm","note":"Not played or recaptured here. The connections-crud spec change renames locators only; the tour is a prior capture retained as evidence, which may show the Providers list as it looked before the overview became a flow page.","inputs":["docs/learn/media/connections-tour.webm","tests/connections-crud.spec.ts"]}
+  ]
+}

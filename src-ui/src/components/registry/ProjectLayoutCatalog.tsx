@@ -1,6 +1,10 @@
 import type { LayoutCatalogItem } from '@kontourai/station-contracts/distribution';
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
-import { layoutCatalogErrorReason, telemetry } from '@kontourai/station-sdk';
+import {
+  layoutCatalogErrorReason,
+  telemetry,
+  useBoardAvailabilityQuery,
+} from '@kontourai/station-sdk';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Empty, ErrorState, SkeletonList } from '../state';
@@ -197,8 +201,15 @@ export function ProjectLayoutCatalog({
   onSelect,
   selectedId,
   appliedLayouts = [],
+  projectSlug,
 }: {
   available: LayoutCatalogItem[];
+  /**
+   * The project the layout is for. Given one, a layout that needs something the
+   * project does not have yet is not offered: the Session Board waits for a
+   * Builder run. New Project has no project yet and offers the full list.
+   */
+  projectSlug?: string;
   /**
    * A stable catalog ID for selection-only callers such as New Project.
    * Omit it to retain the immediate-apply behavior used by existing callers.
@@ -214,7 +225,13 @@ export function ProjectLayoutCatalog({
   onRetry: () => void;
   onSelect: (item: LayoutCatalogItem) => void;
 }) {
-  const items = mergeAvailableProjectLayouts(available);
+  const { data: boardAvailability } = useBoardAvailabilityQuery(projectSlug);
+  const items = mergeAvailableProjectLayouts(available).filter(
+    (item) =>
+      !projectSlug ||
+      item.type !== 'session-board' ||
+      boardAvailability?.hasBuilderRun === true,
+  );
   const hasCatalogError = Boolean(catalogError);
 
   return (

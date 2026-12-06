@@ -380,13 +380,49 @@ export const LITE_TELEMETRY_INVENTORY_REVISION = createHash('sha256')
   .update(renderLiteTelemetryInventory())
   .digest('hex');
 
+/**
+ * The notice text. It points at the app; the terminal path is printed under it
+ * by `liteTelemetryTerminalLines`, one command per line, because a command that
+ * a person copies must not share its line with prose.
+ */
 export function liteTelemetryNoticeText(
   _publisher?: 'kontour' | 'operator',
 ): string {
-  return 'Station usage sharing: Anonymous usage counts are on by default when a destination is configured. One daily aggregate, including coarse token buckets per engine from conversations run in Station; outside CLI use is excluded. No ID, no account, no content. Turn sharing off in Privacy & sharing, or run station telemetry set kontour off and station telemetry set operator off. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.';
+  return `Station usage sharing: Anonymous usage counts are paused until you confirm. Lite sends one aggregate per active day to configured destinations, with app and device categories, feature use, customization, setup and connection outcomes, and coarse token buckets per engine from conversations run in Station; outside CLI use is excluded. No installation ID, account or content. Choose in Settings > Privacy & sharing. You can also set telemetryTier with station config set or set STATION_TELEMETRY_TIER. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.`;
 }
 
-/** A sender must show the new notice whenever this revision changes. */
+/**
+ * The terminal path under the notice. A confirmation names a saved Station
+ * (a bare one names none and is refused from a terminal that never paired), so
+ * the lines are the pair and the confirm, each a command that runs when copied
+ * once `<name>` is chosen, and one prose line for turning sharing off. Each
+ * label sits on its own line above its command, so copying a whole command
+ * line copies only the command.
+ * `pairApiBase` is an endpoint this terminal can reach; without it only the
+ * confirm is offered, for a terminal already paired with this Station.
+ */
+export function liteTelemetryTerminalLines(pairApiBase?: string): string[] {
+  // An IPv6 literal carries brackets, which a shell reads as a glob.
+  const endpoint = pairApiBase?.includes('[')
+    ? `'${pairApiBase}'`
+    : pairApiBase;
+  return [
+    ...(endpoint
+      ? [
+          '  Or pair a terminal:',
+          `    station stations add <name> ${endpoint} --pair`,
+          '  Then confirm:',
+          '    station telemetry confirm --tier lite --station=<name>',
+        ]
+      : [
+          '  Or, from a terminal paired with this Station:',
+          '    station telemetry confirm --tier lite --station=<name>',
+        ]),
+    '  To turn sharing off instead, use --tier off in that command.',
+  ];
+}
+
+/** Checks the stored presentation revision for older clients. */
 export function hasCurrentLiteTelemetryNotice(
   receipt: { inventoryRevision: string } | undefined,
 ): boolean {

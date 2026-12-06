@@ -71,6 +71,17 @@ describe('adaptive planner outputs (child process)', () => {
     [301, 4],
     [742, 4],
     [1193, 4],
+    // #5829: 1,571 files on four shards (~393 each) finished in 15.6 min.
+    [1571, 4],
+    [1600, 4],
+    [1601, 5],
+    [2000, 5],
+    [2001, 6],
+    // #5726's plan: ~689 files a shard on four overran the 20-minute budget.
+    [2758, 7],
+    [6400, 16],
+    [6401, 16],
+    [20000, 16],
   ])('%i selected files produce %i shards', (fileCount, expected) => {
     const { directory, head } = repository();
     const selected = planFor(
@@ -107,6 +118,27 @@ describe('adaptive planner outputs (child process)', () => {
   test('the old base workflow receives a four-way plan without the adaptive opt-in', () => {
     const { directory, head } = repository();
     const selected = planFor(head, ['a/a.test.ts']);
+    writeFileSync(
+      join(directory, 'scripts/run-ci-fast.mjs'),
+      'export const fastBase = () => "base-sha";',
+    );
+    writeFileSync(
+      join(directory, 'scripts/run-changed-verification.mjs'),
+      `export const planChangedVerificationShards = async () => (${JSON.stringify(selected)});`,
+    );
+    const result = cli(['plan', '--out=plan.json'], { cwd: directory });
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      JSON.parse(readFileSync(join(directory, 'plan.json'), 'utf8')).shardCount,
+    ).toBe(4);
+  });
+
+  test('a very large plan keeps its four-way split without the adaptive opt-in', () => {
+    const { directory, head } = repository();
+    const selected = planFor(
+      head,
+      Array.from({ length: 2758 }, (_, i) => `a/file-${i}.test.ts`),
+    );
     writeFileSync(
       join(directory, 'scripts/run-ci-fast.mjs'),
       'export const fastBase = () => "base-sha";',

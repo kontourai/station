@@ -1,0 +1,50 @@
+/* The groups keep the Providers page's spacing between them. */
+.engines-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+  min-width: 0;
+}
+
+.engines-page__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+
+/* Where an engine runs: its provider and account, then what is left. The
+   facts line is the shared one, so a phone stacks it with no rule of ours. */
+.engines-page__left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+}
+.engines-page__left .allowance-meter {
+  inline-size: 6rem;
+  flex: none;
+}
+.engines-page__left > span {
+  color: var(--k-text-muted);
+}
+
+.engines-page__skeleton {
+  inline-size: 8rem;
+}
+
+/* Retry check beside See why: the fix, then the way to look. */
+.engines-page__fixes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+
+/* A way in on a phone gets the touch floor in height; its width stays the words'. */
+.engines-page__why {
+  display: inline-flex;
+  font-size: var(--k-text-sm);
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}

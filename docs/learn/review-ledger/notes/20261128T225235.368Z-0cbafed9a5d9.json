@@ -1,0 +1,25 @@
+{
+  "revision": "184d11b7c286f20e6ff8480eea24841b4e97ba45",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/glossary.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Searched each citing page for the toolchain hub/update/agent-access routes, operator-only device setup and agent-caller wording. None states who may enable the helper or update device tools; the change only refuses Station's internal agent caller on enable/update, matching the existing agent-access refusal. No prose change needed.","inputs":["src-server/routes/device-toolchain.ts"]}
+  ]
+}

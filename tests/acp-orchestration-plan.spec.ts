@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   openChatRegion,
@@ -106,7 +105,6 @@ async function openChatDockAndStream(page: Page): Promise<void> {
     [SESSION_ID, CONVERSATION_ID, ACP_AGENT_SLUG],
   );
   await page.reload();
-  await dismissSetupLauncher(page);
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
 }

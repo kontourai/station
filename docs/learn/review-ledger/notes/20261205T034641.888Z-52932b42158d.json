@@ -1,0 +1,13 @@
+{
+  "revision": "9f99c25bde34b91bc27ef85e357ecf357bf97e45",
+
+  "notes": [
+    {"path":"docs/design/connection-broker.md","note":"Read the Evidence boundaries paragraph that cites the runtime-routes native pilot. The pilot's change gives its mocked system-route deps a getAppConfig so the identity route can name the Station; it still drives the real HTTP admission, channel, Pion adapter, stores and account provider the paragraph lists, so the claim is unchanged.","inputs":["docs/design/connection-broker.md","src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Read the Native protected Project pilot section that cites the native device proof pilot. The test change only supplies the system routes' getAppConfig in the pilot's mocked deps; what the pilot proves about Device-proof admission is unchanged.","inputs":["docs/guides/native-shell-verification.md","src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Connections row naming connect-remote-auth-recovery. The spec's change reads the Connect a phone or computer step's Done where it read Back; it still covers connection repair and phone-sized dialogs as the row says.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-remote-auth-recovery.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Read the connect-remote-auth-recovery row. The spec still covers phone-sized connection access and authentication recovery before protected bootstrap; only the helper's button name for leaving the Connect a phone or computer step changed.","inputs":["docs/testing/browser-smoke.md","tests/connect-remote-auth-recovery.spec.ts"]}
+  ]
+}

@@ -633,6 +633,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'scripts/__tests__/qualification-failure-manifest.test.ts': TEMP_VIA_FIXTURE,
   'scripts/__tests__/ci-event-environment.test.ts':
     'lists .github/workflows; the .github/workflows/** edge selects it',
+  'scripts/__tests__/ci-workflow-contract.test.ts':
+    'lists .github/workflows to find every pinned Playwright image; the .github/workflows/** edge selects it',
   'scripts/__tests__/promotion-full-regression-workflow.test.ts':
     'lists .github/workflows; the .github/workflows/** edge selects it',
   'scripts/__tests__/test-impact-incidents.test.ts':

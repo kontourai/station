@@ -1,0 +1,7 @@
+{
+  "revision": "a58666a89c51ae714d7826254d211755071776e7",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Changed source: docs/guides/connections.md (the default-account sign-in paragraph now says a connection with both a config home of its own and a proxy key or explicit credential gets the key's reason). This page only links to Connections (lines 7 and 76) and its sign-in hits (73, 129, 243) are about remote sign-in providers and passkeys, not engine sign-in; it makes no claim about why engine sign-in is unavailable; nothing to change.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

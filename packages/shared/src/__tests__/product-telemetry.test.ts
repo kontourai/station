@@ -4,6 +4,7 @@ import {
   hasCurrentLiteTelemetryNotice,
   LITE_TELEMETRY_INVENTORY_REVISION,
   liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
   monthlyTelemetryId,
   PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION,
   parseProductTelemetryBatch,
@@ -477,4 +478,30 @@ test('feedback skip is a local dismissal and cannot be submitted', () => {
 test('Lite notice scopes throughput to conversations run in Station and excludes outside CLI use', () => {
   expect(liteTelemetryNoticeText()).toContain('conversations run in Station');
   expect(liteTelemetryNoticeText()).toContain('outside CLI use is excluded');
+});
+
+test('the terminal lines pair then confirm, one command per line, and quote an IPv6 endpoint', () => {
+  expect(liteTelemetryTerminalLines('http://127.0.0.1:3141')).toEqual([
+    '  Or pair a terminal:',
+    '    station stations add <name> http://127.0.0.1:3141 --pair',
+    '  Then confirm:',
+    '    station telemetry confirm --tier lite --station=<name>',
+    '  To turn sharing off instead, use --tier off in that command.',
+  ]);
+  // Brackets are a glob to a shell, so the address is quoted.
+  expect(liteTelemetryTerminalLines('http://[::1]:3141')[1]).toContain(
+    "<name> 'http://[::1]:3141' --pair",
+  );
+  // With no endpoint to pair on, only the confirm for an already paired terminal.
+  expect(liteTelemetryTerminalLines().join('\n')).not.toContain('stations add');
+  // A line that holds a command holds nothing else, so copying the whole line
+  // runs it: no label before `station`, in either form.
+  for (const line of [
+    ...liteTelemetryTerminalLines('http://127.0.0.1:3141'),
+    ...liteTelemetryTerminalLines(),
+  ].filter((entry) => entry.includes('station ')))
+    expect(line.trim()).toMatch(/^station (stations add|telemetry confirm) /);
+  expect(liteTelemetryNoticeText()).toContain(
+    'Choose in Settings > Privacy & sharing.',
+  );
 });

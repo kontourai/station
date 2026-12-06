@@ -1,7 +1,8 @@
-import { type SemanticTone, StatusBadge } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import type { ChatEngineMcpServer } from '../../contexts/active-chats-state';
 import { Button } from '../Button';
 import './EngineMcpStatusPanel.css';
+import { StatusChip } from '../StatusChip';
 
 /** Ask the engine to restart one of its MCP servers; `startOAuth` begins a sign-in. */
 export type EngineMcpReconnect = (
@@ -70,10 +71,9 @@ export function EngineMcpStatusPanel({
             <li key={server.name} className="engine-mcp-status__row">
               <div className="engine-mcp-status__identity">
                 <span className="engine-mcp-status__name">{server.name}</span>
-                <StatusBadge
-                  status={STATE_LABEL[server.state]}
-                  tone={STATE_TONE[server.state]}
-                />
+                <StatusChip tone={STATE_TONE[server.state]}>
+                  {STATE_LABEL[server.state]}
+                </StatusChip>
                 {server.toolCount !== undefined && server.state === 'ready' ? (
                   <span className="engine-mcp-status__meta">
                     {server.toolCount === 1

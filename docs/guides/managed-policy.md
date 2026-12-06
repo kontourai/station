@@ -101,9 +101,9 @@ use limits: for approvals, [`limits.maxApprovalMode`](#approval-mode-ceiling) is
 | Setting | Still applies over a lock |
 | --- | --- |
 | `defaultApprovalMode` | A mode a person picks for a conversation, an Agent's own approval default and a person's per-engine default still apply. The hard approval bound is `limits.maxApprovalMode` (#4518). |
-| `region` | An Agent's own region, then a model connection's region, still apply before this one. |
-| `defaultModel` | An Agent's own model, the model a person picks for a chat, and a model connection's own default model still apply before this one. |
-| `defaultLLMProvider` | An Agent's own model connection and the connection a person picks for a chat still apply. |
+| `region` | An Agent's own region, then a provider's region, still apply before this one. |
+| `defaultModel` | An Agent's own model, the model a person picks for a chat, and a provider's own default model still apply before this one. |
+| `defaultLLMProvider` | An Agent's own provider and the one a person picks for a chat still apply. |
 | `invokeModel` | An invoke request that names its own model still uses it. |
 | `structureModel` | `approvalGuardian`'s own model, `reviewGuideModel` for review guides, and an invoke request that names a structure model still apply first. |
 | `defaultMaxTurns` | On VoltAgent, an Agent's own `maxSteps` still applies first. |
@@ -316,7 +316,7 @@ Users see one sentence wherever a switch refuses something, for example
 https://help.example.com/station". Settings shows it instead of the sharing
 choices, beside a refused marketplace and in the product and OpenTelemetry
 delivery status, where the connection checks are disabled;
-the Connections page shows it for webhooks, and `station telemetry status`
+Customize › Tools shows it for webhooks, and `station telemetry status`
 prints it. API refusals answer `403` with code
 `managed-policy-capability-disabled`. A refused registry install also carries
 `reason: "managed-signature-required"` when the signature requirement refused
@@ -384,11 +384,10 @@ Without `remote`:
 - **Nothing new can pair.** Pairing codes, access requests, relay setup and
   invitations, personal access tokens and Tailscale Serve setup
   (`station environment offer --tailscale`) are refused. Nearby discovery
-  stays off and cannot be turned on. **Pair device** in Settings, **Pair
-  phone** in the header, **Connect another device** in Connections and in
-  first-run setup, and **Control this Station from another device** under
-  Add a computer are disabled and show the policy's message, with a **Get
-  help** link when the policy has a support link.
+  stays off and cannot be turned on. **Connect a device** in the Station
+  menu, on the Station page and under Add a computer is disabled and shows the
+  policy's message, with a **Get help** link when the policy has a support
+  link.
 - **Devices paired earlier are suspended, not revoked.** Their credentials,
   relay links and personal access tokens stop working, and they get no
   notifications. Paired devices lists each one as, for example,
@@ -624,7 +623,7 @@ Station launches are started.
 
 | Key | Rules |
 | --- | --- |
-| `allowed` | The engines that may run: any of `claude`, `codex`, `muse`, `acp` (every ACP connection) and `station-agent` (Station's own agent). Leave it out to allow every engine. An engine a plugin adds is never on the list, so an allow list turns plugin engines off. |
+| `allowed` | The engines that may run: any of `claude`, `codex`, `muse`, `acp` (every ACP connection), `station-agent` (Station's own agent) and `remote-task` (chats on a remote task engine; `remoteTasks` still names which vendors). Leave it out to allow every engine. An engine a plugin adds is never on the list, so an allow list turns plugin engines off. |
 | `acpRegistryAgents` | `false` stops ACP connections added from the public ACP registry from running and from being added. A custom ACP connection is still allowed while `acp` is. `true` is refused. |
 | `engineHostAuth` | `"off"` stops Station giving any engine an access token from its own engine sign-in store (Kiro without kiro-cli asks for one). Engines that keep their own sign-in, such as kiro-cli, are unaffected. `"allowed"`, or leaving it out, lets it. Also off whenever `acp` is not allowed. |
 | `remoteTasks` | The remote task engines that may be used: any of `devin`, `github-copilot` and `cursor`. A remote task runs on the vendor's machines, so prompts and repository code leave the computer. Unlike every other key here, leaving it out restricts: on a machine with a policy, a vendor this list does not name is off. Without any policy, the Feature Preview and each connection's acknowledgement decide. See [remote task engines](../decisions/remote-task-engines.md). |
@@ -691,12 +690,12 @@ fills only what the user left unset:
 | --- | --- | --- |
 | `binaryPath` | Always the program run. | Claude, Codex and Muse: used, because the user names no program. ACP: the connection's own command is used. |
 | `launchArgs` | Claude, Codex and Muse: added after Station's own arguments. ACP: replace the connection's arguments. | Claude, Codex and Muse: added after Station's own arguments. ACP: used only when the connection has none. |
-| `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Connect through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
+| `environment` | Each variable overrides every other value, and the connection's own environment, config folder (`configHome`) and **Runs through** proxy are not applied. | Each variable is set only where the launch does not already set it. |
 
 The pins apply to every launch of the engine that runs it: chats, Claude's
 model discovery, ACP availability probes and sign-in, and the OpenCode model
 listing. Claude's version and sign-in checks run the pinned program. The
-Connections page's installed check for Claude, Codex and Muse still looks the
+Customize › Engines installed check for Claude, Codex and Muse still looks the
 program up by name, so with only the pinned program installed it can report
 the engine as missing even though chats run. A Claude
 launch that would not run the pinned program (for example because the path is
@@ -896,7 +895,7 @@ Every value is in `HKLM\SOFTWARE\Policies\Kontour\Station`.
 | Allow updates | `Updates` (`REG_DWORD`) | `limits.updates.mode: "off"` when Disabled |
 | Update mirror | `UpdateMirror` (`REG_DWORD` state), `UpdateFeedUrl` (`REG_SZ`) | `limits.updates.feedUrl` |
 | Allow the nightly channel | `NightlyChannel` (`REG_DWORD`) | `limits.updates.allowNightly: false` when Disabled |
-| Allowed engines | `AllowedEngines` (`REG_DWORD` state), `EngineClaude`, `EngineCodex`, `EngineMuse`, `EngineAcp`, `EngineStationAgent` (`REG_DWORD` each, 1 checked) | `limits.engines.allowed`, the checked engine ids |
+| Allowed engines | `AllowedEngines` (`REG_DWORD` state), `EngineClaude`, `EngineCodex`, `EngineMuse`, `EngineAcp`, `EngineStationAgent`, `EngineRemoteTask` (`REG_DWORD` each, 1 checked) | `limits.engines.allowed`, the checked engine ids |
 | Allow ACP registry agents | `AcpRegistryAgents` (`REG_DWORD`) | `limits.engines.acpRegistryAgents: false` when Disabled |
 | Allow Station to sign engines in | `EngineHostAuth` (`REG_DWORD`) | `limits.engines.engineHostAuth: "off"` when Disabled |
 | Allowed remote task engines | `RemoteTaskEngines` (`REG_DWORD` state), `RemoteTaskDevin`, `RemoteTaskGitHubCopilot`, `RemoteTaskCursor` (`REG_DWORD` each, 1 checked) | `limits.engines.remoteTasks`, the checked vendor ids. Not Configured allows none. |

@@ -1,0 +1,7 @@
+{
+  "revision": "23d8832969820f713d92e08005ab44be1f7d21c2",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited the account-login paragraph: the default account is admitted when the profile reference is omitted, runs under the environment its sessions run with, and an already signed-in default is refused like a profile. Checked against app-home.ts and app-home-default-account-login.routes.test.ts.","inputs":["docs/reference/api.md"]}
+  ]
+}

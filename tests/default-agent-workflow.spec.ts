@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
@@ -480,7 +479,6 @@ async function openDefaultAgentSession(
     localStorage.removeItem('recentAgents');
   });
   await page.goto('/?dock=open');
-  await dismissSetupLauncher(page);
   if (options?.firstMessage === undefined) return;
   await expect(
     page
@@ -853,7 +851,6 @@ test.describe('Default agent workflow', () => {
 
     await expect.poll(savedPlacement).toBe('right');
     await page.reload();
-    await dismissSetupLauncher(page);
     await expect(dock).toHaveClass(/chat-dock--right/);
     await expect.poll(savedPlacement).toBe('right');
     await expect
@@ -951,7 +948,6 @@ test.describe('Default agent workflow', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await dismissSetupLauncher(page);
     await expect(
       page.getByRole('button', { name: 'History', exact: true }),
     ).toBeVisible({
@@ -1019,7 +1015,6 @@ test.describe('Default agent workflow', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await dismissSetupLauncher(page);
     await expect(
       page.getByRole('button', { name: 'History', exact: true }),
     ).toBeVisible({

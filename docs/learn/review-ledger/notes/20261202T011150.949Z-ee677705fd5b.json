@@ -1,0 +1,11 @@
+{
+  "revision": "73242544f36f45cb4479a94e52b6d3fbb7b04d2a",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Edited the Connection Lifecycle paragraph to match src-server/services/acp/acp-manager.ts (addConnection retires and returns false for a connection that is turned off), acp-manager-orchestration.ts (the periodic round skips a probe whose connection is turned off), runtime-background-tasks.ts (admitBackgroundACPConnections: registered and turned-on connections only, none while the ACP switch is off) and runtime-routes.ts (the registry reload). Searched the rest of the guide for claims that every configured connection is probed, started at boot or reloaded; line 72 already says a disabled connection must be enabled in its engine page, and the Add/Retry paragraph near line 1749 describes the explicit add, which is unchanged.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Re-read docs/design/acp-chat-architecture.md against the edited ACP guide paragraph on the periodic probe: the design describes the chat adapter and its session path, not which connections the availability probe covers, so the narrowed probe scope does not contradict it.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The only change since the last review is that the recovery-pending notice renders from a named constant instead of the error's message; the words are identical to the sentence quoted in the Sharing recovery section (could not be saved or fully undone, so Station sends nothing until it is undone. Try again, or restart Station.), so the page's claims about the card and its notice are unchanged.","inputs":["src-ui/src/components/UsageSharingPrompt.tsx"]}
+  ]
+}

@@ -53,7 +53,7 @@ import {
 import { InboxDismissUndo } from './components/chat-dock/inbox-dismissals';
 import { ConversationWorkStateProvider } from './components/chat-dock/useConversationWorkState';
 import { DeferredCapabilityBoundary } from './components/DeferredCapabilityBoundary';
-import { NotificationContainer } from './components/notifications/NotificationContainer';
+import { LazyNotificationContainer } from './components/notifications/LazyNotificationContainer';
 import { StartupHandoff } from './components/StartupHandoff';
 import { UndoableActionShortcut } from './components/undo/UndoableActionShortcut';
 import { ActiveChatsProvider } from './contexts/ActiveChatsContext';
@@ -427,7 +427,7 @@ function renderApp(): void {
                                                               </WorkClaimsProvider>
                                                             </PaneRelationsProvider>
                                                           </RegionModelProvider>
-                                                          <NotificationContainer />
+                                                          <LazyNotificationContainer />
                                                         </LocaleProvider>
                                                       </PreviewProvider>
                                                     </AnalyticsProvider>

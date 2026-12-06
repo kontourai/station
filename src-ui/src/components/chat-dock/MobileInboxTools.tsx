@@ -8,7 +8,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import type { useInboxScope } from './InboxScopeFilter';
+import { InboxPullRequestFilter, type useInboxScope } from './InboxScopeFilter';
 
 export const INBOX_STATUSES = [
   'All statuses',
@@ -47,6 +47,9 @@ export function MobileInboxTools({
   const [station, setStation] = useState('all');
   const [project, setProject] = useState('all');
   const [draftStatus, setDraftStatus] = useState(status);
+  const [draftPullRequest, setDraftPullRequest] = useState(
+    scope.pullRequestFilter,
+  );
   const trigger = useRef<HTMLElement | null>(null);
   const labelId = useId();
   const choices = [...scope.projectChoices.values()].filter(
@@ -72,6 +75,7 @@ export function MobileInboxTools({
             (scope.value.startsWith('project:') ? scope.value : 'all')),
     );
     setDraftStatus(status);
+    setDraftPullRequest(scope.pullRequestFilter);
     setQuery('');
     setFilters(true);
   };
@@ -79,6 +83,7 @@ export function MobileInboxTools({
     const selected = project === 'all' ? station : project;
     if (scopeEdited && selected !== scope.value) scope.onChange(selected);
     onStatus(draftStatus);
+    scope.setPullRequestFilter(draftPullRequest);
     setFilters(false);
   };
   return (
@@ -88,7 +93,7 @@ export function MobileInboxTools({
           <Button
             variant="ghost"
             className="app-toolbar__icon-btn mobile-inbox__direct-tool"
-            aria-label="Search inbox"
+            aria-label="Search chats"
             aria-expanded={searchOpen}
             onClick={onSearch}
           >
@@ -97,12 +102,13 @@ export function MobileInboxTools({
           <Button
             variant="ghost"
             className="app-toolbar__icon-btn mobile-inbox__direct-tool"
-            aria-label="Filter inbox"
+            aria-label="Filter chats"
             aria-haspopup="dialog"
             aria-expanded={filters}
             data-filtered={
               scope.effectiveValue !== 'all' ||
               status !== 'All statuses' ||
+              !!scope.pullRequestFilter ||
               undefined
             }
             onClick={(e) => openFilters(e.currentTarget)}
@@ -112,15 +118,15 @@ export function MobileInboxTools({
         </>
       )}
       <ActionOverflowMenu
-        label="Inbox actions"
+        label="Actions for Chats"
         triggerClassName="app-toolbar__icon-btn mobile-inbox__more"
         actions={[
-          { key: 'search', label: 'Search inbox', onSelect: onSearch },
-          { key: 'filters', label: 'Filter inbox', onSelect: openFilters },
+          { key: 'search', label: 'Search chats', onSelect: onSearch },
+          { key: 'filters', label: 'Filter chats', onSelect: openFilters },
           { key: 'select', label: 'Select conversations', onSelect: onSelect },
           { key: 'arrange', label: 'Arrange sections', onSelect: onArrange },
           ...(onRefresh
-            ? [{ key: 'refresh', label: 'Refresh inbox', onSelect: onRefresh }]
+            ? [{ key: 'refresh', label: 'Refresh chats', onSelect: onRefresh }]
             : []),
           ...(onBack
             ? [{ key: 'chat', label: 'Back to chat', onSelect: onBack }]
@@ -130,7 +136,7 @@ export function MobileInboxTools({
       {filters && (
         <ResponsiveDialogSurface
           layer="popover"
-          ariaLabel="Filter inbox"
+          ariaLabel="Filter chats"
           historyMode="entry"
           onClose={() => setFilters(false)}
           returnFocusTarget={trigger.current}
@@ -139,11 +145,17 @@ export function MobileInboxTools({
           panelClassName="composer-popover-panel mobile-inbox-filters"
         >
           <ResponsiveDialogHeader
-            title="Filter inbox"
+            title="Filter chats"
             closeLabel="Close filters"
             onClose={() => setFilters(false)}
           />
           <div className="mobile-inbox-filters__body">
+            {scope.showPullRequestFilter && (
+              <InboxPullRequestFilter
+                value={draftPullRequest}
+                onChange={setDraftPullRequest}
+              />
+            )}
             <fieldset>
               <legend>Station</legend>
               <div className="mobile-inbox-filters__choices">
@@ -249,6 +261,7 @@ export function MobileInboxTools({
                   setStation('all');
                   setProject('all');
                   setDraftStatus('All statuses');
+                  setDraftPullRequest('');
                   setQuery('');
                 }}
               >

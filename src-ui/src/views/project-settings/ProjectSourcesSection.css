@@ -205,7 +205,7 @@
 .project-sources__repo-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: center;
   gap: var(--k-space-2);
 }
 
@@ -281,12 +281,6 @@
   .project-repositories__card
   + .project-repositories__card {
   border-top: 1px solid var(--k-line);
-}
-
-.project-repositories--compact .project-repositories__usage {
-  padding: var(--k-space-1) var(--k-space-2);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-panel-raised);
 }
 
 .project-repositories--compact .project-repositories__row-heading {

@@ -48,7 +48,11 @@ fails. An unkeyed legacy match is not proof for retiring the send, and a weaker
 lookup already in flight cannot erase a witnessed start. Acceptance retires the
 key and removes its overlapping attempts together. Durable flush dispatches
 (`options.dispatch`) retain their separate provider-turn settlement rules. A
-replay belongs to its outbox row, not to the composer: it neither clears nor
+chat's first send keeps what it was shown, the engine its snapshot showed the
+Agent on and the account the person signed in to, in its row, and a replay states
+both again exactly as recorded (never what the chat or catalog shows by then), so
+Station can refuse a replay whose engine or account has moved on; such a row is
+never merged under another. A replay belongs to its outbox row, not to the composer: it neither clears nor
 sends the text, attachments or staged files the composer holds by then, and a
 failed replay puts nothing back in the composer.
 If a send had no live row (attachments or a failed pre-request storage write),

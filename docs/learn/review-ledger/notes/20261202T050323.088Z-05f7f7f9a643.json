@@ -1,0 +1,21 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Fix round 2: a program found but failing its version check is detected, not ready, with no install offered. Checked the citing pages for claims about detected on native rows; connections.md and api.md (edited and reviewed) state the positive-miss rule, and the others make no claim.","inputs":["src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

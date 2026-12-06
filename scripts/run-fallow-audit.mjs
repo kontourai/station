@@ -38,7 +38,14 @@ function count(value, field) {
   return value;
 }
 
-/** Analysis metrics are observations, not measured test coverage or reviewed defects. */
+/**
+ * Analysis metrics are observations, not measured test coverage or reviewed defects.
+ *
+ * `duplication_clone_groups` counts clone GROUPS. Fallow 3.48 attributes
+ * duplication per clone REGION (one or more overlapping groups), so a region
+ * count is a different, smaller number; the code-health gate validates
+ * attribution against it (#5839) and names its unit.
+ */
 export function summarizeFallowReports(scope, reports) {
   if (scope === 'whole-tree') {
     const [dead, health, dupes] = reports;

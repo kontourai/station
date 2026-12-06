@@ -1,0 +1,7 @@
+{
+  "revision": "0e34056836da6921cda8309a844e417f8ad4dad6",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked separation of the loader and React tracing promises, explicit Retry and pending/error ownership. Only opted-in wrappers are reused; rejection evicts the matching wrapper for a later mount, not an automatic retry of the mounted surface. Named owner case passed, failed without eviction, then all 8 LazyBoundary cases passed after restoration. No browser chunk recovery claim.","inputs":["src-ui/src/components/LazyBoundary.tsx"]}
+  ]
+}

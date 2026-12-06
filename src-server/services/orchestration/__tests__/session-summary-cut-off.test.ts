@@ -75,6 +75,29 @@ describe('lastTurnCutOff on the session summary', () => {
     }
   });
 
+  // A delegated session is its parent's child work; a delegate whose latest
+  // reply was cut off is a finished child that says so.
+  test('a delegated session whose latest turn was cut off projects as a cut-off child', () => {
+    const delegated = (finishReason: 'stop' | 'max-tokens') => [
+      {
+        eventId: 'evt-0',
+        provider: 'claude',
+        threadId: THREAD,
+        createdAt: '2026-11-10T10:00:00.000Z',
+        method: 'session.started',
+        metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+      } as unknown as CanonicalRuntimeEvent,
+      started(1),
+      completed(2, 1, finishReason),
+    ];
+    expect(summarize(delegated('max-tokens')).childWork?.asChild).toMatchObject(
+      { producer: 'station-delegate', status: 'completed', cutOff: true },
+    );
+    const whole = summarize(delegated('stop')).childWork?.asChild;
+    expect(whole).toMatchObject({ status: 'completed' });
+    expect(whole).not.toHaveProperty('cutOff');
+  });
+
   test('a later turn clears it, whether running or finished normally', () => {
     const running = summarize([
       started(1),

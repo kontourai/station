@@ -145,6 +145,7 @@ export interface OperatorCredentialUseRecord {
     | 'GET /api/pairing/devices'
     | 'DELETE /api/pairing/devices/:deviceId'
     | 'POST /api/pairing/devices/:deviceId/scope'
+    | 'POST /api/pairing/devices/:deviceId/name'
     | 'DELETE /api/pairing/devices/:deviceId/record'
     | 'PUT /api/pairing/people/:principalId/group'
     | 'POST /api/pairing/people/:principalId/tokens'

@@ -1,0 +1,9 @@
+{
+  "revision": "d77dbc45899be775fa576e8bd4bbb536155d281f",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Read the page's links into the SDK reference. The edit adds two sentences to the Engine account queries section (engineAccountsQueryOptions and EngineAccountRequestError keeping the HTTP status); the public surface, anchors and every other statement the page relies on are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Read the page's links into the SDK reference. The edit adds two sentences to the Engine account queries section (engineAccountsQueryOptions and EngineAccountRequestError keeping the HTTP status); the public surface, anchors and every other statement the page relies on are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

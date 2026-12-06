@@ -1427,9 +1427,8 @@ describe('Project Routes', () => {
 
     expect(response.status).toBe(409);
     const body = await json(response);
-    expect(body.error).toBe(
-      "A project called 'Audit Alpha' already exists. The slug 'audit-alpha-3' is available.",
-    );
+    expect(body.error).toBe("A project called 'Audit Alpha' already exists.");
+    expect(body.error).not.toContain('slug');
     expect(body.error).not.toContain('storage changed');
     expect(body.data).toEqual({
       takenSlug: 'audit-alpha',

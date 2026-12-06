@@ -27,18 +27,14 @@
  * Each case confirms the connection state and the complete control inventory
  * before hit-testing every center and the toolbar's right gutter.
  *
- * A first-run overlay would legitimately cover the whole page in a fresh
- * profile. It is DISMISSED (`dismissSetupLauncher`, as the rest of this suite
- * does) rather than excluded from the hit test — scoping the hit test to the
- * toolbar's stacking context would have made the guard blind to exactly the
- * kind of full-page layer that #917's own comment records taking the hit test
- * at "More actions".
+ * The hit test covers the whole page rather than the toolbar's stacking
+ * context alone, so a full-page layer that takes the hit test at "More
+ * actions" (#917) is still caught.
  */
 
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import { devices, expect, type Page, test } from '@playwright/test';
-import { dismissSetupLauncher } from './helpers/orchestration';
 
 /** Pixel 7's own viewport height, held constant so only width varies. */
 const VIEWPORT_HEIGHT = 839;
@@ -770,7 +766,6 @@ for (const width of TOOLBAR_WIDTHS) {
           // connected width at all.
           await state.drive(page);
           await page.goto('/');
-          await dismissSetupLauncher(page);
 
           const toolbar = page.locator('.app-toolbar');
           await expect(toolbar).toBeVisible({ timeout: 15_000 });

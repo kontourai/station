@@ -8,10 +8,10 @@ import {
   useRemoveSpatialBoardPinMutation,
   useReplaceSpatialBoardPinMutation,
 } from '@kontourai/station-sdk/spatial-board';
-import { Badge } from '@kontourai/ui/react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { useRef, useState } from 'react';
 import { Button } from '../components/Button';
+import { StatusChip } from '../components/StatusChip';
 import { BoardMutationError } from './SpatialBoardControls';
 import { spatialBoardCardBounds } from './spatial-board-geometry';
 import {
@@ -41,10 +41,9 @@ function PinResolution({
         <span aria-hidden="true">◇</span>
         <span>{referenceKindLabel(reference)}</span>
         <span title={PIN_STATE_COPY[state].detail}>
-          <Badge
-            value={PIN_STATE_COPY[state].label}
-            tone={PIN_STATE_TONE[state]}
-          />
+          <StatusChip tone={PIN_STATE_TONE[state]}>
+            {PIN_STATE_COPY[state].label}
+          </StatusChip>
         </span>
       </div>
       {allowNavigation && resolution?.href ? (

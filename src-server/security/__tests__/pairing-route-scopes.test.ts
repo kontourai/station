@@ -94,7 +94,13 @@ test.each([
   ['GET', '/acp/connections/cursor/sign-in/attempt', true],
   ['PUT', '/acp/connections/cursor/credentials/CURSOR_API_KEY', true],
   ['GET', '/api/connections/agent/claude/device-code-profiles', false],
-  ['POST', '/api/connections/agent/claude/account-login', false],
+  ['POST', '/api/connections/agent/claude/enrolment/work/device-code', false],
+  // The default account's sign-in sheet (Home and Customize): the person at the
+  // host is admitted on exactly these leaves.
+  ['GET', '/api/connections/agent/claude/account-login', true],
+  ['POST', '/api/connections/agent/claude/account-login', true],
+  ['DELETE', '/api/connections/agent/codex/account-login', true],
+  ['PUT', '/api/connections/agent/claude/account-login', false],
 ] as const)(
   'a home-possession operator passes engine:login on %s %s only where the sign-in handler admits it (%s)',
   (method, path, admitted) => {
@@ -118,6 +124,39 @@ test.each([
     ).toBe(false);
   },
 );
+test('the host person reads the accounts index for the sign-in sheet, a read-only grant does not', () => {
+  const route = {
+    method: 'GET',
+    path: '/api/connections/agent/claude/accounts',
+  };
+  expect(requiredPairingScope(route.method, route.path)).toBe('engine:login');
+  // The launcher's signed-in session holds no engine:login grant of its own.
+  expect(
+    pairingScopeSatisfiesHttpRoute('orchestration:read', 'engine:login', route),
+  ).toBe(false);
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      route,
+      false,
+      true,
+    ),
+  ).toBe(true);
+  // Reading accounts is not managing profiles.
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      {
+        method: 'GET',
+        path: '/api/connections/agent/claude/device-code-profiles',
+      },
+      false,
+      true,
+    ),
+  ).toBe(false);
+});
 const RUNTIME_ROUTES_PATH = join(
   __dirname,
   '../../runtime/routes/runtime-routes.ts',

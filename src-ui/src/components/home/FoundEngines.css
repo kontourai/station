@@ -1,0 +1,83 @@
+/* What Station found: one row per engine, then plain links. */
+.home-found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  margin: var(--k-space-4) 0;
+}
+.home-found__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.home-found__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3) var(--k-space-4);
+}
+.home-found__row + .home-found__row {
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+.home-found__icon {
+  display: inline-flex;
+}
+.home-found__main {
+  min-width: 0;
+}
+.home-found__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.home-found__detail {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+/* A line about the links below it (a check that could not be made) sits on their axis. */
+.home-found__note {
+  text-align: center;
+}
+.home-found__state {
+  display: flex;
+  align-items: center;
+}
+.home-found__detail code {
+  font-family: var(--k-font-mono, monospace);
+}
+.home-found__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+/* A middot between links on desktop; any number of links slot in. */
+.home-found__dot {
+  margin-inline: var(--k-space-1);
+  color: var(--k-text-muted);
+}
+
+/* "Change default" opens the shared chooser in place, directly under the links.
+   The gap between sections is `.home-found`'s, not a margin here. */
+.home-found__chooser {
+  display: flex;
+  justify-content: center;
+}
+
+/* Said under the links when the default has no found-engine row to carry the tag. */
+.home-found__default {
+  margin: 0;
+  text-align: center;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.home-found__default strong {
+  color: var(--k-text);
+}

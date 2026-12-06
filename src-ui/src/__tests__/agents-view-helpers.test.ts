@@ -65,7 +65,7 @@ describe('agents view helpers', () => {
         slug: agentId('needs'),
         name: 'Coder',
         available: false,
-        unavailableReason: 'a model connection',
+        unavailableReason: 'a provider',
         unavailableFix: { kind: 'model-connection' },
       },
     ] satisfies AgentData[];
@@ -93,7 +93,7 @@ describe('agents view helpers', () => {
     );
     expect(markup).toContain('Not set up');
     expect(markup).toContain('Ready');
-    expect(markup).not.toContain('Needs: a model connection');
+    expect(markup).not.toContain('Needs: a provider');
     expect(markup).toContain('Enable');
     expect(markup).toContain('Chat');
     expect(markup).toContain('Connect');

@@ -1,13 +1,9 @@
 import { expect } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import {
-  dismissSetupLauncher,
-  openHeaderSettings,
-} from './helpers/orchestration';
+import { openHeaderSettings } from './helpers/orchestration';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
-  await dismissSetupLauncher(page);
   // archive#1009 targeted the gear's accessible name directly. #1552 D1 moved
   // that command into the account control's menu, and no Settings gear is
   // left in the header or the sidebar footer — so the route, not the control,
@@ -130,7 +126,7 @@ test.describe('Settings', () => {
   test.describe('mobile Customize', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('Customize offers management links at a thumb-sized target', async ({
+    test('the Customize landing lists its items at a thumb-sized target', async ({
       page,
     }) => {
       // Chromium can report 43.99998 for a 44px CSS border box.
@@ -140,16 +136,23 @@ test.describe('Settings', () => {
       await page
         .getByRole('button', { name: 'Customize', exact: true })
         .click();
-      const chooser = page.getByRole('dialog', { name: 'Customize' });
+      await expect(page).toHaveURL(/\/customize$/);
+      // On a phone the left list is hidden; the landing's list is the way in.
+      await expect(
+        page.getByRole('navigation', { name: 'Customize' }),
+      ).toBeHidden();
+      const chooser = page.locator('.customize-landing');
       for (const label of [
         'Agents',
         'Skills',
-        'Connections',
-        'Plugins',
-        'Appearance',
-        'Settings',
+        'Engines',
+        'Providers',
+        'Tools',
+        'Knowledge',
       ]) {
-        const entry = chooser.getByRole('link', { name: label, exact: true });
+        const entry = chooser.getByRole('link', {
+          name: new RegExp(`^${label}\\b`),
+        });
         await expect(entry).toBeVisible();
         await entry.scrollIntoViewIfNeeded();
         expect(
@@ -181,12 +184,17 @@ test.describe('Settings', () => {
           )
           .toBe(true);
       }
-      await expect(
-        chooser.getByRole('link', { name: 'Registry', exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        chooser.getByRole('link', { name: 'Developer', exact: true }),
-      ).toHaveCount(0);
+      for (const gone of [
+        'Registry',
+        'Developer',
+        'Plugins',
+        'Apps',
+        'Connections',
+      ]) {
+        await expect(
+          chooser.getByRole('link', { name: new RegExp(`^${gone}`) }),
+        ).toHaveCount(0);
+      }
     });
   });
 
@@ -212,17 +220,59 @@ test.describe('Settings', () => {
     }
   });
 
-  test('Customize opens Plugins and Settings remains easy to return to', async ({
+  test('Customize opens an item and Settings remains easy to return to', async ({
     page,
   }) => {
     await page.getByRole('button', { name: 'Customize', exact: true }).click();
     await page
-      .getByRole('dialog', { name: 'Customize' })
-      .getByRole('link', { name: 'Plugins', exact: true })
+      .getByRole('navigation', { name: 'Customize' })
+      .getByRole('link', { name: /^Tools\b/ })
       .click();
-    await expect(page).toHaveURL(/\/plugins$/);
+    await expect(page).toHaveURL(/\/customize\/tools$/);
+    // The list holds Overview and exactly its six items: Apps is not one.
+    const customizeList = page.getByRole('navigation', { name: 'Customize' });
+    await expect(customizeList.getByRole('link')).toHaveCount(7);
+    for (const label of [
+      'Overview',
+      'Agents',
+      'Skills',
+      'Engines',
+      'Providers',
+      'Tools',
+      'Knowledge',
+    ]) {
+      await expect(
+        customizeList.getByRole('link', { name: new RegExp(`^${label}\\b`) }),
+      ).toHaveCount(1);
+    }
+    await expect(
+      customizeList.getByRole('link', { name: /^Apps\b/ }),
+    ).toHaveCount(0);
     // The way back is the sidebar footer's account menu, which stays on
-    // screen beside Plugins.
+    // screen beside the Customize page.
+    await page
+      .getByRole('navigation', { name: 'Primary navigation' })
+      .getByRole('button', { name: /^Profile and settings:/ })
+      .click();
+    await page.getByRole('menuitem', { name: 'Open settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.locator('#section-agent-runs')).toBeVisible();
+  });
+
+  test('Apps keeps Settings easy to return to, outside Customize', async ({
+    page,
+  }) => {
+    await page.goto('/apps');
+    await expect(page).toHaveURL(/\/apps$/);
+    await expect(
+      page.getByRole('heading', { name: 'Apps', exact: true }),
+    ).toBeVisible();
+    // Apps is not a Customize item, so no Customize list stands beside it.
+    await expect(
+      page.getByRole('navigation', { name: 'Customize' }),
+    ).toHaveCount(0);
+    // The way back is the sidebar footer's account menu, which stays on
+    // screen beside Apps.
     await page
       .getByRole('navigation', { name: 'Primary navigation' })
       .getByRole('button', { name: /^Profile and settings:/ })
@@ -731,7 +781,6 @@ test.describe('Settings', () => {
 test('Save remains clickable above an open resized dock', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/settings?dock=open');
-  await dismissSetupLauncher(page);
   await openAgentDefaults(page);
   const prompt = page.locator('#systemPrompt');
   await prompt.fill(`${await prompt.inputValue()}\nDock occlusion check`);
@@ -1139,12 +1188,11 @@ test.describe('Settings discovery and preferences', () => {
     await expect(
       models.getByRole('button', { name: 'Clear recent models' }),
     ).toBeDisabled();
-    await models
-      .getByRole('button', { name: 'Open model connections' })
-      .click();
-    await expect(page).toHaveURL(/\/connections\/models$/);
+    await models.getByRole('button', { name: 'Open providers' }).click();
+    await expect(page).toHaveURL(/\/customize\/providers$/);
+    // The Providers overview lists each provider as a link row (2.11).
     await page
-      .getByRole('button', { name: 'Settings test models', exact: true })
+      .getByRole('link', { name: 'Settings test models', exact: true })
       .click();
     await expect(
       page.getByRole('button', { name: 'Remove Alpha from favorites' }),

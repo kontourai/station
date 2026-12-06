@@ -1,0 +1,7 @@
+{
+  "revision": "213db90fb53ad3ae92e33a2df9f0b512138730a5",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed scope, claim-based evidence, isolated resource ownership and frozen-input acceptance against the Home manifest classification repair. The spec keeps browser-local fixtures and per-invocation artifact paths; no campaign journey, lease rule, product capability or full-app completion claim changed. Five fixture-backed browser cases and mutation restoration remain diagnostic evidence, not physical-device or integrated whole-app qualification.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]}
+  ]
+}

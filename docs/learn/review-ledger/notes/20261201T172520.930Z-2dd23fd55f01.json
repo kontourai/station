@@ -1,0 +1,7 @@
+{
+  "revision": "e6dd28ec7441cde34f6b1d246da8ff8e3a2f2f89",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked against the additive read-from-end option (from=end / --from=end) and the incomplete-listing notice on list_conversations: documented from=end/from=start on GET /api/conversations/:id/read with conversation_read_from_conflict and conversation_read_from_invalid, matching the REFUSALS table and route order (checked after admission).","inputs":["docs/reference/api.md"]}
+  ]
+}

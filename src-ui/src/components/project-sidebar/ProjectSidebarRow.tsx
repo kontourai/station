@@ -3,6 +3,7 @@ import {
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveViewFromPath } from '../../app-shell/routing';
 import {
   useNavigation,
   useNavigationActions,
@@ -84,6 +85,13 @@ export function ProjectSidebarRow({
   // paths before any consumer sees them); reading `window.location` here
   // instead meant depending on a whole-store subscription to refresh it.
   const pathname = useNavigation((state) => state.pathname);
+  // Which page the path names comes from the route parser, never from the
+  // path's text: a project whose slug is `session-board` has its own page at
+  // `/projects/session-board`, and that is not the Session Board.
+  const routeView = resolveViewFromPath(pathname);
+  const onSessionBoard =
+    routeView.type === 'project-session-board' &&
+    routeView.slug === project.slug;
   // Layout and sidecar reads are demand-driven, including rail popups.
   const [folded, setFolded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -122,7 +130,7 @@ export function ProjectSidebarRow({
         key: BOARD_SHORTCUT_KEY,
         name: 'Board',
         type: 'session-board',
-        current: isActive && pathname.endsWith('/session-board'),
+        current: isActive && onSessionBoard,
         activate: () => {
           closeMenu();
           navigate(`/projects/${project.slug}/session-board`);
@@ -183,6 +191,10 @@ export function ProjectSidebarRow({
     onNavigate?.();
   };
 
+  // The page is this project's own when no view or Board inside it is the
+  // current one; then that chip carries `aria-current` instead, as it does for
+  // every other destination in the rail.
+  const nestedDestinationCurrent = activeLayout !== null || onSessionBoard;
   const btnClass = `sidebar__project-btn${
     isActive ? ' sidebar__project-btn--active' : ''
   }`;
@@ -267,6 +279,9 @@ export function ProjectSidebarRow({
           className={btnClass}
           ref={triggerRef}
           aria-label={collapsed ? railLabel : undefined}
+          aria-current={
+            isActive && !nestedDestinationCurrent ? 'page' : undefined
+          }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
           onPointerDown={(event) => {

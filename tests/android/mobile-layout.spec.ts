@@ -5,7 +5,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { FOCUSABLE_SELECTOR } from '../../src-ui/src/utils/focusable';
 import { mockEmptyKnowledgeRegistry } from '../helpers/knowledge-setup';
-import { dismissSetupLauncher } from '../helpers/orchestration';
 import { MIN_TOUCH_TARGET_PX } from '../helpers/touch-target';
 
 /**
@@ -15,7 +14,7 @@ import { MIN_TOUCH_TARGET_PX } from '../helpers/touch-target';
  * #2221 removed the phone-only Settings gear from `.app-toolbar`: on a phone
  * the header's `Toggle menu` opens the sidebar drawer, whose footer carries
  * the account control, and its menu's `Open settings` row reaches Settings
- * (`ProjectSidebarFooter`, `SidebarAccountControl`). Every tap is asserted
+ * (the quiet sidebar footer, `SidebarAccountControl`). Every tap is asserted
  * rather than only the destination, so a regression that shrinks a control
  * below the touch floor, or lets an overlay (a backdrop, say) sit on top
  * of it, fails here instead of reaching Settings by some other route.
@@ -117,7 +116,6 @@ test.describe('Android — Mobile Layout', () => {
   }) => {
     await page.goto('/');
     await expect(page.locator('.app-toolbar')).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
 
     // Per-ELEMENT, not `documentElement.scrollWidth > clientWidth`. The two
     // measure different things: a row that clips its overflowing child leaves
@@ -308,7 +306,6 @@ test.describe('Android — Mobile Layout', () => {
   }) => {
     await page.goto('/');
     // Same first-run backdrop that made this spec's siblings intermittent.
-    await dismissSetupLauncher(page);
     const toggle = page.getByRole('button', { name: 'Toggle menu' });
     await expect(toggle).toBeVisible();
     // The toolbar brand only shows on phones (index.css hides it on desktop),
@@ -373,7 +370,6 @@ test.describe('Android — Mobile Layout', () => {
     // Anchor on the rendered shell: an unrendered page has no controls, so
     // it would sweep clean.
     await expect(page.locator('.app-toolbar')).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
     const { candidates, tooSmall } = await page.evaluate((minimumTarget) => {
       const buttons = Array.from(
         document.querySelectorAll<HTMLElement>(
@@ -411,13 +407,53 @@ test.describe('Android — Mobile Layout', () => {
       return {
         candidates: visible.length,
         tooSmall: visible
-          .filter((el) => {
-            const rect = el.getBoundingClientRect();
-            return rect.width < minimumTarget || rect.height < minimumTarget;
-          })
           .map((el) => {
             const rect = el.getBoundingClientRect();
-            return `${el.tagName}.${el.className.toString().slice(0, 50)} ${rect.width.toFixed(3)}x${rect.height.toFixed(3)}`;
+            // The touch target is the region that answers a tap, not the
+            // border box: compact controls may extend a centred hit area past
+            // the drawn box (InfoTip.css, the compact brief-choice input —
+            // "a 44px press area centred on the Npx box"). Real hit tests
+            // measure it: walk outward from the box centre symmetrically and
+            // stop where taps stop resolving to the control, so an overlay,
+            // a one-sided pad or a plain undersized box earns no credit.
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const resolves = (x: number, y: number) => {
+              const hit = document.elementFromPoint(x, y);
+              return hit !== null && (hit === el || el.contains(hit));
+            };
+            const extent = (axis: 'x' | 'y') => {
+              const half = axis === 'x' ? rect.width / 2 : rect.height / 2;
+              let reach = half;
+              for (let d = Math.ceil(half); d < minimumTarget; d += 1) {
+                const px = axis === 'x' ? cx + d : cx;
+                const py = axis === 'y' ? cy + d : cy;
+                if (
+                  px < 0 ||
+                  py < 0 ||
+                  px >= window.innerWidth ||
+                  py >= window.innerHeight
+                )
+                  break;
+                if (!resolves(px, py) || !resolves(2 * cx - px, 2 * cy - py))
+                  break;
+                reach = d;
+              }
+              return 2 * reach;
+            };
+            return {
+              el,
+              rect,
+              width: Math.max(rect.width, extent('x')),
+              height: Math.max(rect.height, extent('y')),
+            };
+          })
+          .filter(
+            ({ width, height }) =>
+              width < minimumTarget || height < minimumTarget,
+          )
+          .map(({ el, rect, width, height }) => {
+            return `${el.tagName}.${el.className.toString().slice(0, 50)} box ${rect.width.toFixed(3)}x${rect.height.toFixed(3)} target ${width.toFixed(0)}x${height.toFixed(0)}`;
           })
           .slice(0, 20),
       };
@@ -435,7 +471,6 @@ test.describe('Android — Mobile Layout', () => {
     // which would float the footer above an invisible dock.
     await page.goto('/');
     await page.waitForTimeout(2000);
-    await dismissSetupLauncher(page);
     const toggle = page.locator('.app-toolbar__sidebar-toggle');
     await expect(toggle).toBeVisible();
 

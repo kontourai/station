@@ -22,6 +22,42 @@ import { parseEpochMs } from './parseEpochMs';
 const DAY_MS = 24 * 60 * 60_000;
 const SHORT_DATE_AFTER_MS = 7 * DAY_MS;
 
+const DATE_FORMATS = {
+  short: { month: 'short', day: 'numeric' },
+  year: { month: 'short', day: 'numeric', year: 'numeric' },
+  absolute: {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  },
+  clock: { hour: 'numeric', minute: '2-digit' },
+  weekday: { weekday: 'short' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+let dateFormatters:
+  | Partial<Record<keyof typeof DATE_FORMATS, Intl.DateTimeFormat>>
+  | undefined;
+
+function formatLocalDate(
+  date: Date,
+  format: keyof typeof DATE_FORMATS,
+): string {
+  if (Number.isNaN(date.getTime())) return 'Invalid Date';
+  if (!dateFormatters) {
+    dateFormatters = {};
+    queueMicrotask(() => {
+      dateFormatters = undefined;
+    });
+  }
+  dateFormatters[format] ??= new Intl.DateTimeFormat(
+    undefined,
+    DATE_FORMATS[format],
+  );
+  return dateFormatters[format].format(date);
+}
+
 export function relativeTime(
   updatedAt: number,
   now: number,
@@ -49,11 +85,7 @@ function compactRelativeTime(updatedAt: number, now: number): string {
 function shortDate(at: number, now: number): string {
   const date = new Date(at);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
+  return formatLocalDate(date, sameYear ? 'short' : 'year');
 }
 
 /**
@@ -63,13 +95,7 @@ function shortDate(at: number, now: number): string {
  */
 export function absoluteTime(at: number): string {
   if (!Number.isFinite(at) || at <= 0) return '';
-  return new Date(at).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatLocalDate(new Date(at), 'absolute');
 }
 
 /**
@@ -94,13 +120,28 @@ export function formatDateTime(
  */
 export function clockTime(at: number, now: number): string {
   const date = new Date(at);
-  const time = date.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const time = formatLocalDate(date, 'clock');
   return date.toDateString() === new Date(now).toDateString()
     ? time
-    : `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+    : `${formatLocalDate(date, 'weekday')} ${time}`;
+}
+
+/**
+ * When a snooze ends, so each choice tells days apart: the local time today
+ * ("6:00 PM"), "tomorrow 9:00 AM", the short weekday within six days
+ * ("Mon 9:00 AM"), and the short date after that ("Nov 30 9:00 AM"). Days are
+ * counted on the calendar, so a daylight-saving change does not shift them.
+ */
+export function wakeTime(at: number, now: number): string {
+  const date = new Date(at);
+  const time = formatLocalDate(date, 'clock');
+  const day = (value: Date) =>
+    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((day(date) - day(new Date(now))) / 86_400_000);
+  if (days <= 0) return time;
+  if (days === 1) return `tomorrow ${time}`;
+  if (days < 7) return `${formatLocalDate(date, 'weekday')} ${time}`;
+  return `${formatLocalDate(date, 'short')} ${time}`;
 }
 
 /**
@@ -113,10 +154,7 @@ export function clockTime(at: number, now: number): string {
 export function messageTime(at: number, now: number): string {
   if (!Number.isFinite(at) || at <= 0) return '';
   const date = new Date(at);
-  const time = date.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const time = formatLocalDate(date, 'clock');
   if (date.toDateString() === new Date(now).toDateString()) return time;
   return `${shortDate(at, now)}, ${time}`;
 }

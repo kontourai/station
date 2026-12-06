@@ -137,12 +137,21 @@ export function useStartSelection(selection: SelectionModel, context: string) {
   // chip.
   const picked = tabChoice ? findAgent(tabChoice.slug) : undefined;
   const rememberedAgent = remembered ? findAgent(remembered) : undefined;
-  const agent: AgentData | undefined =
-    picked && (!tabChoice?.untilReady || canStart(picked))
-      ? picked
-      : rememberedAgent && canStart(rememberedAgent)
-        ? rememberedAgent
-        : defaultSelection?.agent;
+  const pickedHere = Boolean(
+    picked && (!tabChoice?.untilReady || canStart(picked)),
+  );
+  const rememberedHere = Boolean(rememberedAgent && canStart(rememberedAgent));
+  const agent: AgentData | undefined = pickedHere
+    ? picked
+    : rememberedHere
+      ? rememberedAgent
+      : defaultSelection?.agent;
+  /** Whose choice the chip shows: the person's, their last one, or Station's default. */
+  const agentSource: 'picked' | 'remembered' | 'default' = pickedHere
+    ? 'picked'
+    : rememberedHere
+      ? 'remembered'
+      : 'default';
 
   // This tab keeps the choice, but only an Agent that can start becomes the
   // next session's default: opening setup and backing out must not leave a
@@ -239,6 +248,7 @@ export function useStartSelection(selection: SelectionModel, context: string) {
 
   return {
     agent,
+    agentSource,
     chooseAgent,
     modelFor,
     modelChoiceFor,

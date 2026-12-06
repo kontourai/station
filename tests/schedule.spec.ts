@@ -8,6 +8,11 @@ import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import { expect, type Page } from '@playwright/test';
 import { modelConnectionFixture } from './helpers/connection-fixtures';
 import { test } from './helpers/fixture-audit';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
+import {
+  LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
+  waitForLocalUiAccessReadiness,
+} from './helpers/local-ui-access-readiness';
 
 type ScheduleJobRecord = {
   name: string;
@@ -67,27 +72,39 @@ async function seedScheduleCrudApi(page: Page) {
   // The handshake is this Station's own, and it must advertise that the
   // host picks a display name's slug: the duplicate step below proves that
   // path, which the form takes only on this flag.
+  // The shell reads the handshake with a five second budget, and a form
+  // that opens without it sends a slug of its own. So the handshake is read
+  // once, checked, and every later read is answered from that copy.
+  let handshake:
+    | Promise<{
+        status: number;
+        headers: Record<string, string>;
+        body: { capabilities?: { schedulerJobDisplayName?: boolean } };
+      }>
+    | undefined;
   await page.route('**/.well-known/station/v1', async (route) => {
-    const response = await route.fetch();
-    const handshake = await response.json();
-    if (handshake.capabilities?.schedulerJobDisplayName !== true)
-      throw new Error(
-        'this Station does not advertise schedulerJobDisplayName',
-      );
-    await route.fulfill({ response, json: handshake });
+    handshake ??= route.fetch().then(async (response) => {
+      const body = await response.json();
+      if (body.capabilities?.schedulerJobDisplayName !== true)
+        throw new Error(
+          'this Station does not advertise schedulerJobDisplayName',
+        );
+      return { status: response.status(), headers: response.headers(), body };
+    });
+    try {
+      const { status, headers, body } = await handshake;
+      await route.fulfill({ status, headers, json: body });
+    } catch {
+      // The page closed while the handshake was in flight; nothing is left
+      // to answer.
+      await route.abort().catch(() => undefined);
+    }
   });
 
   // archive#947: this suite mocks every scheduler endpoint but left `/api/system/status`
-  // to the live instance, so whether the first-run setup launcher rendered was
-  // decided by whatever the server happened to have configured. On a clean
-  // `--temp-home` instance `providers.configuredChatReady` is false, the
-  // launcher's backdrop covers the page, and every click here dies on
-  // "onboarding-setup-launcher__backdrop intercepts pointer events". Inside the
-  // product bucket the same spec passed only because an earlier spec had already
-  // made the shared instance chat-ready — an ordering dependency, not a pass.
-  // `setupBannerVariant` (src-ui/src/components/onboardingGateUtils.ts) hides the
-  // launcher on `configuredChatReady`, so pin it here the way the other 41 specs
-  // pin their status. Nothing about the schedule assertions changes.
+  // to the live instance, so what the page showed depended on whatever the
+  // server happened to have configured. Pin chat readiness here the way the
+  // other specs pin their status. Nothing about the schedule assertions changes.
   await page.route('**/api/system/status', (route) =>
     route.fulfill({
       json: {
@@ -302,24 +319,61 @@ async function fillCron(
 }
 
 test.describe('Schedule Page', () => {
-  test('sortable headers expose native keyboard controls and aria-sort', async ({
+  test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({
     page,
   }) => {
+    // The shell's startup wait has its own budget, longer than the runner's
+    // default per-test timeout; the journey's assertions keep theirs.
+    test.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 60_000);
     await seedScheduleCrudApi(page);
+    const listed = [
+      makeJob({
+        name: 'aa-paused',
+        displayName: 'Alpha report',
+        enabled: false,
+        nextRun: undefined,
+      }),
+      makeJob({ name: 'b-active', displayName: 'Zulu report' }),
+      makeJob({
+        name: 'z-active',
+        displayName: 'Mike report',
+        nextRun: '2026-04-27T15:00:00.000Z',
+      }),
+    ];
+    // Registered after the seed, so it answers the list read first.
+    await page.route('**/scheduler/jobs', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: listed } })
+        : route.fallback(),
+    );
     await page.goto('/automations');
+    await waitForLocalUiAccessReadiness(page);
 
-    const lastRun = page.getByRole('columnheader', { name: /last run/i });
-    await expect(lastRun).toHaveAttribute('aria-sort', 'descending');
-    await lastRun.getByRole('button').press('Enter');
-    await expect(lastRun).toHaveAttribute('aria-sort', 'ascending');
-    await lastRun.getByRole('button').press('Space');
-    await expect(lastRun).toHaveAttribute('aria-sort', 'descending');
-
-    // Only the sorted column carries aria-sort. Writing "none" on the others
-    // makes every header announce a sort state it does not have.
-    const name = page.getByRole('columnheader', { name: /^name/i });
-    await expect(name.getByRole('button')).toBeVisible();
-    await expect(name).not.toHaveAttribute('aria-sort', /.*/);
+    const list = page.getByRole('list', { name: 'All automations' });
+    // The shell is up, but the Automations view is a lazy chunk: its first
+    // appearance gets the shared lazy-chunk allowance. Later checks keep theirs.
+    await expect(list.getByRole('listitem').first()).toBeVisible({
+      timeout: LAZY_CHUNK_ALLOWANCE_MS,
+    });
+    await expect(list.locator('.automations-row__name')).toHaveText([
+      'Mike report',
+      'Zulu report',
+      'Alpha report',
+    ]);
+    // The slug is never what a row says.
+    await expect(list).not.toContainText('z-active');
+    const mike = page.getByTestId('job-row-z-active');
+    await expect(mike.locator('.automations-row__status')).toHaveText('Active');
+    await expect(mike).toContainText(/Every day at 9:00 AM/);
+    await expect(mike).toContainText(/Next: /);
+    const alpha = page.getByTestId('job-row-aa-paused');
+    await expect(alpha.locator('.automations-row__status')).toHaveText(
+      'Paused',
+    );
+    await expect(alpha).toContainText("Won't run while paused");
+    // No column headers or tabs: the rows say it all.
+    await expect(page.getByRole('columnheader')).toHaveCount(0);
+    await expect(page.getByRole('tab')).toHaveCount(0);
   });
 
   test('an empty agent catalog leads from scheduled jobs to the model-connection agent choice', async ({
@@ -355,7 +409,7 @@ test.describe('Schedule Page', () => {
       .click();
     await expect(page).toHaveURL(/\/agents\/new$/);
     await expect(
-      page.getByRole('button', { name: /Use a model connection/ }),
+      page.getByRole('button', { name: /Use a provider/ }),
     ).toBeVisible();
     await page.goBack();
     await expect(dialog).toBeVisible();
@@ -380,11 +434,20 @@ test.describe('Schedule Page', () => {
     });
     // The fixture supplies the runtime health event emitted after a save;
     // the real shell owns invalidation, readiness checking and route return.
-    await page.route('**/events', async (route) => {
+    // The shell listens on the shared orchestration stream, where a general
+    // event is a `station:general` frame whose data is the envelope
+    // `{ event, data }` with `data` a JSON string; the response says it
+    // carries general events with `X-Station-General-Stream`, or the shell
+    // falls back to the legacy stream.
+    await page.route('**/api/orchestration/events*', async (route) => {
       await healthPublished;
       await route.fulfill({
         contentType: 'text/event-stream',
-        body: 'event: runtime:health-changed\ndata: {}\n\n',
+        headers: { 'X-Station-General-Stream': '1' },
+        body: `event: station:general\ndata: ${JSON.stringify({
+          event: 'runtime:health-changed',
+          data: '{}',
+        })}\n\n`,
       });
     });
     let model = modelConnectionFixture({
@@ -447,12 +510,12 @@ test.describe('Schedule Page', () => {
     await dialog
       .getByRole('button', { name: 'Repair this agent’s setup' })
       .click();
-    await expect(page).toHaveURL(/\/connections\/models$/);
+    await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(dialog).not.toBeVisible();
     await page
       .getByRole('button', { name: 'My local model', exact: true })
       .click();
-    await expect(page).toHaveURL(/\/connections\/models\/existing-model$/);
+    await expect(page).toHaveURL(/\/customize\/providers\/existing-model$/);
     await page
       .getByRole('textbox', { name: 'Base URL', exact: true })
       .fill('http://127.0.0.1:11435');
@@ -473,31 +536,33 @@ test.describe('Schedule Page', () => {
     await expect(page.getByTestId('job-row-recovered-check')).toBeVisible();
   });
 
-  test('covers add, edit, duplicate, run, filter, toggle, and delete', async ({
+  test('covers add, edit, duplicate, run, pause, resume and delete from the row menu', async ({
     page,
   }) => {
+    // The shell's startup wait has its own budget, which is longer than the
+    // runner's default per-test timeout; the journey's actions keep theirs.
+    test.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 60_000);
     const { runCalls, createBodies } = await seedScheduleCrudApi(page);
     await page.goto('/automations');
+    await waitForLocalUiAccessReadiness(page);
 
     await expect(
-      page.getByRole('heading', { name: 'Automations' }),
+      page.getByRole('heading', { name: 'Automations', exact: true, level: 1 }),
     ).toBeVisible();
-    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
-    await expect(
-      page.getByLabel('Scheduler statistics').getByText('100%'),
-    ).toBeVisible();
+    const daily = page.getByTestId('job-row-daily-report');
+    await expect(daily).toBeVisible();
+    await expect(daily.locator('.automations-row__status')).toHaveText(
+      'Active',
+    );
+    // One automation: no filter until there are more than 15.
+    await expect(page.getByPlaceholder('Filter automations…')).toHaveCount(0);
 
-    await page.getByPlaceholder('Filter automations…').fill('missing');
-    await expect(
-      page.getByText('Nothing in automations matches “missing”'),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Clear filter' }),
-    ).toBeVisible();
-    await page.reload();
-    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    const menu = async (label: string, item: string) => {
+      await page.getByRole('button', { name: `Actions for ${label}` }).click();
+      await page.getByRole('menuitem', { name: item, exact: true }).click();
+    };
 
-    await page.getByRole('button', { name: 'Duplicate daily-report' }).click();
+    await menu('daily-report', 'Duplicate');
     const duplicateDialog = page.getByRole('dialog', {
       name: 'New automation',
     });
@@ -520,7 +585,7 @@ test.describe('Schedule Page', () => {
     // The host picked that slug: the form sent only the name people read.
     expect(createBodies.at(-1)).toMatchObject({ displayName: 'daily-report' });
     expect(createBodies.at(-1)).not.toHaveProperty('name');
-    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    await expect(daily).toBeVisible();
 
     await page
       .getByRole('button', { name: 'New automation', exact: true })
@@ -534,9 +599,10 @@ test.describe('Schedule Page', () => {
     await page
       .getByRole('button', { name: 'Create automation', exact: true })
       .click();
-    await expect(page.getByTestId('job-row-weekly-brief')).toBeVisible();
+    const weekly = page.getByTestId('job-row-weekly-brief');
+    await expect(weekly).toBeVisible();
 
-    await page.getByRole('button', { name: 'Edit Weekly brief' }).click();
+    await menu('Weekly brief', 'Edit');
     await page
       .getByPlaceholder('What should the agent do?')
       .fill('Summarize weekly work and risks');
@@ -545,25 +611,9 @@ test.describe('Schedule Page', () => {
         .getByRole('dialog', { name: 'Edit: Weekly brief' })
         .locator('.schedule__cron-time'),
     ).not.toHaveText('...');
-    // archive#947: this Enter-submit was lost in ~2 of every 20 standalone runs — the
-    // dialog just stayed open. Diagnosed rather than assumed: adding
-    // `expect(saveChanges).toBeFocused()` immediately before the press still
-    // failed at the same rate, and the failing run's trace shows *no*
-    // `PUT /scheduler/jobs/weekly-brief` was ever issued. So the button was
-    // focused and the keystroke still did not activate it — a re-render (the
-    // cron editor's 400ms `setCronInput` debounce in JobFormModal, still
-    // pending when this modal opens) lands between Enter's keydown and keyup
-    // and the activation is dropped. A tight 30x focus+press loop on an
-    // already-settled page never lost one, which matches that window.
-    //
-    // Retrying the keystroke rather than switching to `.click()` keeps the only
-    // keyboard-submit coverage in this file. The assertion is unchanged — the
-    // dialog must still close — and a repeat Enter after a successful save is a
-    // no-op because the dialog is already gone.
-    // `JobFormModal.tsx:191` titles it `Edit: <name>`. The old
-    // `Edit job: weekly-brief` matched nothing, and `toBeHidden()` on a
-    // zero-element locator passes — so this whole Enter-submit assertion was
-    // asserting nothing.
+    // archive#947: an Enter-submit landing during the cron editor's debounce
+    // re-render was dropped about 2 runs in 20, so the keystroke is retried;
+    // the dialog must still close, and a repeat Enter after a save is a no-op.
     const editDialog = page.getByRole('dialog', {
       name: 'Edit: Weekly brief',
     });
@@ -573,26 +623,36 @@ test.describe('Schedule Page', () => {
       await expect(editDialog).toBeHidden({ timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
     await expect(editDialog).toBeHidden();
-    await page.getByTestId('job-row-weekly-brief').click();
+    // The name opens the automation's own page, which shows the edited
+    // instructions; the back link returns to the list.
+    await weekly
+      .getByRole('link', { name: 'Weekly brief', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
     await expect(
       page.getByText('Summarize weekly work and risks'),
     ).toBeVisible();
+    await page
+      .locator('#station-main')
+      .getByRole('link', { name: 'Automations', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/automations$/);
+    await expect(weekly).toBeVisible();
 
-    await page.getByRole('button', { name: 'Run Weekly brief' }).click();
+    await menu('Weekly brief', 'Run now');
     await expect.poll(() => runCalls).toEqual(['weekly-brief']);
 
-    await page.getByTestId('job-row-weekly-brief').locator('td').nth(2).click();
-    await expect(
-      page
-        .getByTestId('job-row-weekly-brief')
-        .getByText('off', { exact: true }),
-    ).toBeVisible();
-    await page.getByTestId('job-row-weekly-brief').locator('td').nth(2).click();
-    await expect(
-      page.getByTestId('job-row-weekly-brief').getByText('on', { exact: true }),
-    ).toBeVisible();
+    await menu('Weekly brief', 'Pause');
+    await expect(weekly.locator('.automations-row__status')).toHaveText(
+      'Paused',
+    );
+    await expect(weekly).toContainText("Won't run while paused");
+    await menu('Weekly brief', 'Resume');
+    await expect(weekly.locator('.automations-row__status')).toHaveText(
+      'Active',
+    );
 
-    await page.getByRole('button', { name: 'Duplicate Weekly brief' }).click();
+    await menu('Weekly brief', 'Duplicate');
     await expect(page.getByPlaceholder('Daily briefing')).toHaveValue(
       'Weekly brief copy',
     );
@@ -601,11 +661,9 @@ test.describe('Schedule Page', () => {
       .click();
     await expect(page.getByTestId('job-row-weekly-brief-copy')).toBeVisible();
 
-    await page
-      .getByRole('button', { name: 'Delete Weekly brief copy' })
-      .click();
+    await menu('Weekly brief copy', 'Delete');
     await expect(page.getByRole('alertdialog')).toContainText(
-      'Delete job "Weekly brief copy"?',
+      'Delete “Weekly brief copy”?',
     );
     await page
       .getByRole('alertdialog')
