@@ -148,7 +148,7 @@ describe('ProviderConnectionForm — the server address is marked invalid only o
       <ProviderConnectionForm
         form={form}
         isNew={isNew}
-        selectedProviderId={isNew ? null : 'openai-1'}
+        selectedProviderId={isNew ? undefined : 'openai-1'}
         testResult={null}
         testError={null}
         isTesting={false}
