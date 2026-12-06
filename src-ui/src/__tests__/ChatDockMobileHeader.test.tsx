@@ -145,6 +145,8 @@ function renderHeader(
     /** The subagent on screen under the trail, as `ChildChatNavigation` sets it. */
     childTitle?: string;
     reportedStart?: string;
+    /** Side chats preview: the chat this side chat was asked from. */
+    sideChatParent?: { title: string; onOpen: () => void };
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -209,6 +211,7 @@ function renderHeader(
           onOpenChatSettings: vi.fn(),
           onOpenProject: overrides.onOpenProject ?? null,
           openProjectName: overrides.openProjectName ?? null,
+          sideChatParent: overrides.sideChatParent,
           onOpenProfile: vi.fn(),
           onOpenAppSettings: vi.fn(),
           onCollapseDock: vi.fn(),
@@ -605,6 +608,34 @@ describe('the ⋯ sheet’s Conversation stats row', () => {
     await screen.findByRole('menuitem', { name: 'Chat settings' });
     expect(
       screen.queryByRole('menuitem', { name: /^Conversation stats/ }),
+    ).toBeNull();
+  });
+});
+
+/**
+ * Side chats preview (#5865), difference 5: inside a side chat the phone's ⋯ sheet
+ * lists the way back to the chat it was asked from. Without the row a phone has
+ * no link at all (the desktop header link is not drawn there).
+ */
+describe('the ⋯ sheet’s Back to parent chat row (Side chats preview)', () => {
+  test('names the way back, runs it and dismisses the sheet', async () => {
+    const onOpen = vi.fn<() => void>();
+    renderHeader({ sideChatParent: { title: 'Pulse chat', onOpen } });
+    await openActions();
+    const row = await screen.findByRole('menuitem', {
+      name: /Back to parent chat/,
+    });
+    expect(row.textContent).toContain('Pulse chat');
+    fireEvent.click(row);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Chat actions' })).toBeNull();
+  });
+  test('an ordinary chat has no such row', async () => {
+    renderHeader();
+    await openActions();
+    await screen.findByRole('menuitem', { name: 'Chat settings' });
+    expect(
+      screen.queryByRole('menuitem', { name: /Back to parent chat/ }),
     ).toBeNull();
   });
 });
