@@ -67,6 +67,7 @@ export interface DailyDriverShellOptions {
   agents: ShellAgentPath[];
   conversations: ShellConversation[];
   messagesByConversation?: Record<string, Array<Record<string, unknown>>>;
+  workspaceInventoryUnavailable?: boolean;
   /**
    * `/api/conversations` inventory payload, recomputed per request so a test
    * can flip state (for example fork provenance) mid-run. Defaults to the
@@ -103,6 +104,9 @@ export interface DailyDriverShell {
   historyByConversation: Map<string, string[]>;
   sessionIds(conversationId: string): string[];
   markCurrentSessionTerminal(conversationId: string): Promise<void>;
+  startHeldFollowUp(
+    request: ExecutionRequest & { conversationId: string },
+  ): string;
   restorePersistedLineage(conversationId: string): Promise<boolean>;
   terminalPredecessorCount(conversationId: string): number;
   attemptTerminalSessionReuse(conversationId: string): Promise<boolean>;
@@ -153,6 +157,35 @@ export async function seedDailyDriverShell(
     Object.entries(options.messagesByConversation ?? {}),
   );
   const { agents, conversations } = options;
+  function startExecution(
+    request: ExecutionRequest & { conversationId: string },
+  ) {
+    const { conversationId } = request;
+    const existing = sessionIdsByConversation.get(conversationId) ?? [];
+    const predecessor = existing.at(-1);
+    if (predecessor && !terminalSessions.has(predecessor))
+      throw new Error(`Current Session ${predecessor} is not terminal`);
+    const sessionId = predecessor
+      ? `${conversationId}:session:${existing.length}`
+      : conversationId;
+    const agent = request.target?.agent ?? agents[0]?.agentSlug ?? 'claude';
+    const path = agents.find((candidate) => candidate.agentSlug === agent);
+    if (!path) throw new Error(`Undeclared fixture Agent ${agent}`);
+    sessionIdsByConversation.set(conversationId, [...existing, sessionId]);
+    if (typeof request.message === 'string') {
+      const history = historyByConversation.get(conversationId) ?? [];
+      history.push(request.message);
+      historyByConversation.set(conversationId, history);
+    }
+    executionBySession.set(sessionId, {
+      sessionId,
+      agentId: agentId(agent),
+      provider: engineIdFor(path.provider),
+      engineConnectionId: path.connectionId,
+      model: request.target?.model?.override ?? path.defaultModel,
+    });
+    return { sessionId, agent, path };
+  }
   const acknowledgements = new Map<string, string>();
   let preferences: AccountPreferencesView = {
     schemaVersion: 1,
@@ -261,6 +294,22 @@ export async function seedDailyDriverShell(
     const openConversation = (id: string) =>
       conversations.some((entry) => entry.id === id);
     if (method === 'GET') {
+      const inventory =
+        /^\/api\/orchestration\/sessions\/([^/]+)\/inventory$/.exec(path);
+      if (
+        options.workspaceInventoryUnavailable &&
+        inventory &&
+        url.search === '?scope=whole-session'
+      ) {
+        const sessionId = decodeURIComponent(inventory[1]!);
+        if (openConversation(sessionId) || executionBySession.has(sessionId))
+          return route.fulfill(
+            json(
+              { success: false, error: 'Workspace inventory unavailable' },
+              503,
+            ),
+          );
+      }
       const schedule = /^\/api\/orchestration\/agent-schedule\/([^/]+)$/.exec(
         path,
       );
@@ -446,6 +495,7 @@ export async function seedDailyDriverShell(
               return {
                 threadId,
                 conversationId,
+                displayTitle: conversation.title,
                 provider:
                   executionBySession.get(threadId)?.provider ?? provider,
                 assignedAgentSlug:
@@ -503,8 +553,7 @@ export async function seedDailyDriverShell(
       const conversationId = continuationMatch
         ? decodeURIComponent(continuationMatch[1]!)
         : (body.conversationId ?? 'conversation:unbound');
-      const existing = sessionIdsByConversation.get(conversationId) ?? [];
-      const predecessor = existing.at(-1);
+      const predecessor = sessionIdsByConversation.get(conversationId)?.at(-1);
       if (predecessor && !terminalSessions.has(predecessor))
         return route.fulfill(
           json(
@@ -516,33 +565,13 @@ export async function seedDailyDriverShell(
       // resolver in product wiring. The semantic route is continuation when
       // the request carries an existing conversationId; URL spelling is not
       // the capability (archive#3912 review).
-      const routeKind = predecessor ? 'continue' : 'start';
-      const sessionId = predecessor
-        ? `${conversationId}:session:${existing.length}`
-        : conversationId;
-      const sessions = [...existing, sessionId];
-      sessionIdsByConversation.set(conversationId, sessions);
-      const request: ExecutionRequest = {
+      const request: ExecutionRequest & { conversationId: string } = {
         ...body,
-        route: routeKind,
+        route: predecessor ? 'continue' : 'start',
         conversationId,
       };
+      const { sessionId, agent, path } = startExecution(request);
       executionRequests.push(request);
-      if (typeof request.message === 'string') {
-        const history = historyByConversation.get(conversationId) ?? [];
-        history.push(request.message);
-        historyByConversation.set(conversationId, history);
-      }
-      const agent = request.target?.agent ?? agents[0]?.agentSlug ?? 'claude';
-      const path = agents.find((candidate) => candidate.agentSlug === agent);
-      if (!path) throw new Error(`Undeclared fixture Agent ${agent}`);
-      executionBySession.set(sessionId, {
-        sessionId,
-        agentId: agentId(agent),
-        provider: engineIdFor(path.provider),
-        engineConnectionId: path.connectionId,
-        model: request.target?.model?.override ?? path.defaultModel,
-      });
       return route.fulfill(
         json(
           foregroundMessageReceiptEnvelope({
@@ -890,6 +919,11 @@ export async function seedDailyDriverShell(
     sessionIds: (conversationId) => [
       ...(sessionIdsByConversation.get(conversationId) ?? []),
     ],
+    startHeldFollowUp(request) {
+      if (!sessionIdsByConversation.has(request.conversationId))
+        throw new Error('A held follow-up requires an existing conversation');
+      return startExecution(request).sessionId;
+    },
     async markCurrentSessionTerminal(conversationId) {
       const sessionId = sessionIdsByConversation.get(conversationId)?.at(-1);
       if (!sessionId)
