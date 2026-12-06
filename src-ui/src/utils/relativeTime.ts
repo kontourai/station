@@ -183,6 +183,15 @@ export function runInstant(
   });
 }
 
+/**
+ * A time and its AM or PM, joined by a no-break space (code point 0xA0), so a
+ * narrow row breaks at its separators and never between "8:00" and "AM".
+ * Apply it where the text is drawn, not to a string other code compares.
+ */
+export function keepMeridiem(text: string): string {
+  return text.replace(/\s([AP]M)\b/gi, `${String.fromCharCode(0xa0)}$1`);
+}
+
 /** How long a run took: "2 min", or seconds for a run under a minute. */
 export function durationText(secs: number | undefined): string {
   if (secs === undefined || !Number.isFinite(secs)) return '—';

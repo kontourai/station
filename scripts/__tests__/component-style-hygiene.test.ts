@@ -411,6 +411,62 @@ export function Shadow(Edit: Component) {
 }`,
       ),
     ).toEqual([{ kind: 'retired-button', key: 'size="lg"' }]);
+    // A `var` belongs to its function, not to the block it is written in: it
+    // hides an outer alias for the code after that block too.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import { Button } from '../components/Button';
+const Edit = Button;
+export function Row({ ok }: { ok: boolean }) {
+  if (ok) {
+    var Edit = Local;
+  }
+  return <Edit size="lg" />;
+}`,
+      ),
+    ).toEqual([]);
+    // Only an undeclared name is matched by its spelling. A name the file
+    // declares as a parameter, a destructured binding, a local function or a
+    // local class is not the shared Button, whatever it is called.
+    expect(
+      inspectComponentStyle(
+        file,
+        `export function Param(Button: Component) {
+  return <Button variant="link" />;
+}
+export function Destructured({ Button }: { Button: Component }) {
+  return <Button size="lg" />;
+}
+export function Local() {
+  function Button() {
+    return null;
+  }
+  return <Button variant="danger-outline" />;
+}
+class Badge {}
+const row = <Badge value="x" />;`,
+      ),
+    ).toEqual([]);
+    // A default import is the Button when its module owns one, and not when it
+    // does not; an undeclared Button is still read by its spelling.
+    expect(
+      inspectComponentStyle(
+        file,
+        `import Button from '../components/Button';
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([{ kind: 'retired-button', key: 'variant="link"' }]);
+    expect(
+      inspectComponentStyle(
+        file,
+        `import Button from '../forms/Button';
+const row = <Button variant="link" />;`,
+      ),
+    ).toEqual([]);
+    expect(inspectComponentStyle(file, '<Button variant="link" />')).toEqual([
+      { kind: 'retired-button', key: 'variant="link"' },
+    ]);
     // Only an expression that can supply the prop value counts: the guard of
     // `&&`, a comparison and a conditional's condition never become it.
     expect(

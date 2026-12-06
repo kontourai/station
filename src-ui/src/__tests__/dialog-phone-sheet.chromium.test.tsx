@@ -64,7 +64,9 @@ describe.skipIf(!chromiumAvailable)(
           viewport: { width: 390, height: 844 },
         });
         try {
-          await page.setContent(`<!doctype html><style>${css}</style>${html}`);
+          await page.setContent(
+            `<!doctype html><style>${css}</style><style>*{animation:none!important;transition:none!important}</style>${html}`,
+          );
           const box = await page.evaluate(() => {
             const panel = document.querySelector(
               '.station-dialog',

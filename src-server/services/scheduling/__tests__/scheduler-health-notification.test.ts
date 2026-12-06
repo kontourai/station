@@ -30,7 +30,7 @@ test('a stale scheduler heartbeat reads as automations not running, with an Open
     string,
     {
       title: string;
-      body: string;
+      body?: string;
       category: string;
       actions: Array<{ id: string; label: string }>;
     },
@@ -38,8 +38,10 @@ test('a stale scheduler heartbeat reads as automations not running, with an Open
   expect(source).toBe('scheduler');
   expect(notice.category).toBe('scheduler-unhealthy');
   expect(notice.title).toBe("Automations aren't running");
-  // 152 s is about two and a half minutes: whole minutes, never raw seconds.
-  expect(notice.body).toBe('Last checked 3 min ago');
+  // The bell row shows the notice's own age ("3m"); a body that said the same
+  // age again ("Last checked 3 min ago") put it on screen twice.
+  expect(notice.body).toBeUndefined();
+  expect(JSON.stringify(notice)).not.toMatch(/min ago/);
   expect(notice.actions).toEqual([
     { id: 'view-scheduler', label: 'Open Automations' },
   ]);

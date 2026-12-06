@@ -7,6 +7,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { keepMeridiem } from '../utils/relativeTime';
 
 /**
  * Shell polish that only a real layout can show, measured with the real
@@ -21,6 +22,7 @@ const css = [
   '../index.css',
   '../components/notifications/NotificationContainer.css',
   '../components/chat-dock/MobileInboxPanel.css',
+  '../views/schedule/automations-list.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -94,8 +96,9 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
           'a part of the toast left the message line',
         ).toBeLessThanOrEqual(3);
       }
-      // One line of text plus the card's padding, not two stacked rows.
-      expect(m.card?.height).toBeLessThanOrEqual(56);
+      // One row of controls plus the card's padding, not two stacked rows: a
+      // touch screen's 44px floor makes that row taller than a desktop's.
+      expect(m.card?.height).toBeLessThanOrEqual(width < 768 ? 74 : 56);
       // × stays at the card's right edge.
       expect(m.dismissRight).toBeGreaterThan((m.card?.right ?? 0) - 24);
     },
@@ -152,6 +155,45 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       });
       expect(inner.style).not.toBe('none');
       expect(inner.width).not.toBe('0px');
+    } finally {
+      await page.close();
+    }
+  });
+  test('a phone automation row breaks at its separator, never between a time and its AM', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const when = keepMeridiem('Weekdays at 8:00 AM');
+      const next = keepMeridiem('Next: Mon 8:00 AM');
+      await page.setContent(
+        `<!doctype html><style>${css}</style><div style="width:170px"><div class="automations-row__when"><span id="a">${when}</span><span class="automations-row__muted" id="b">${next}</span></div></div>`,
+      );
+      const split = await page.evaluate(() => {
+        // The line of the last digit and of the "AM" that follows it.
+        const lineOf = (id: string, offset: number) => {
+          const node = document.getElementById(id)?.firstChild as Text;
+          const range = document.createRange();
+          range.setStart(node, offset);
+          range.setEnd(node, offset + 1);
+          return Math.round(range.getBoundingClientRect().top);
+        };
+        const lines = (id: string) => {
+          const text = document.getElementById(id)?.textContent ?? '';
+          const meridiem = text.search(/[AP]M/);
+          return {
+            digit: lineOf(id, meridiem - 2),
+            meridiem: lineOf(id, meridiem),
+          };
+        };
+        return { a: lines('a'), b: lines('b') };
+      });
+      expect(split.a.meridiem, 'AM fell onto a line of its own').toBe(
+        split.a.digit,
+      );
+      expect(split.b.meridiem, 'AM fell onto a line of its own').toBe(
+        split.b.digit,
+      );
     } finally {
       await page.close();
     }

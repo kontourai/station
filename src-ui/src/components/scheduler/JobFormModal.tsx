@@ -33,6 +33,7 @@ import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
 import { CronPreview } from './CronEditor';
 import { freeAutomationName, jobLabel, slugForJobName } from './jobName';
+import { noteJustCreated } from './justCreated';
 import { ScheduleModeEditor } from './ScheduleModeEditor';
 import {
   SCHEDULER_ENGINE_AGENT_NOTE,
@@ -203,7 +204,14 @@ export function JobFormModal({
         return { said: userFacingErrorMessage(error), retryable: false };
       return undefined;
     },
-    onSaved: () => onClose(),
+    onSaved: (result, input) => {
+      // The list this dialog leaves behind says which row is new.
+      const created =
+        (result as { name?: string } | undefined)?.name ??
+        (typeof input.name === 'string' ? input.name : undefined);
+      if (created) noteJustCreated(created);
+      onClose();
+    },
   });
   const [nameTouched, setNameTouched] = useState(false);
   const activeProvider = providers.find((p) => p.id === selectedProvider);

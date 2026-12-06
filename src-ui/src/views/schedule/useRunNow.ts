@@ -23,11 +23,15 @@ import {
 export function runNowFailure(
   error: unknown,
 ):
-  | { kind: 'ran-failed'; runId?: string }
+  | { kind: 'ran-failed'; runId?: string; said?: string }
   | { kind: 'refused' }
   | { kind: 'unknown' } {
   if (error instanceof SchedulerRunFailedError)
-    return { kind: 'ran-failed', runId: error.receipt.runId };
+    return {
+      kind: 'ran-failed',
+      runId: error.receipt.runId,
+      said: error.receipt.message?.trim() || undefined,
+    };
   if (
     error instanceof SchedulerRunRefusedError ||
     (error instanceof StationHttpError &&
@@ -86,7 +90,10 @@ export function useRunNow(job: SchedulerJob) {
     provider?.capabilities?.includes('request-key-replay'),
   );
   const replayMs = provider?.requestKeyReplayMs;
-  const [ranFailed, setRanFailed] = useState<{ runId?: string } | null>(null);
+  const [ranFailed, setRanFailed] = useState<{
+    runId?: string;
+    said?: string;
+  } | null>(null);
   const write = useConfirmedWrite<
     { requestKey: string; issuedAt: number },
     void
@@ -107,7 +114,7 @@ export function useRunNow(job: SchedulerJob) {
             onError: (error: Error) => {
               const failure = runNowFailure(error);
               if (failure.kind === 'ran-failed') {
-                setRanFailed({ runId: failure.runId });
+                setRanFailed({ runId: failure.runId, said: failure.said });
                 resolve();
               } else reject(error);
             },

@@ -2,10 +2,13 @@ import type {
   SchedulerJob,
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
+import { useEffect } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { WarningGlyph } from '../../components/icons/Glyph';
+import { StatusChip } from '../../components/StatusChip';
 import { relTime } from '../../components/scheduler/JobDetail';
 import { jobLabel } from '../../components/scheduler/jobName';
+import { useJustCreatedName } from '../../components/scheduler/justCreated';
 import {
   browserTimeZone,
   scheduleForJob,
@@ -13,6 +16,7 @@ import {
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
+import { keepMeridiem } from '../../utils/relativeTime';
 import {
   automationAgentSlug,
   automationCreatedOn,
@@ -165,6 +169,15 @@ export function ScheduleAutomationList({
   now?: number;
 }) {
   const readerZone = browserTimeZone();
+  const justCreated = useJustCreatedName();
+  const createdRow = jobs.find((job) => job.name === justCreated);
+  // The new row comes into view, wherever the list had been scrolled to.
+  useEffect(() => {
+    if (!createdRow) return;
+    document
+      .getElementById(automationRowId(createdRow))
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [createdRow]);
   return (
     <ul className="automations-list" aria-label="All automations">
       {jobs.map((job) => {
@@ -203,6 +216,9 @@ export function ScheduleAutomationList({
               <p className="automations-row__who">
                 <span>{whoAndWhere(job, agents, projectName)}</span>
                 {createdOn && <Tag>{createdOn}</Tag>}
+                {justCreated === job.name && (
+                  <StatusChip tone="positive">Created</StatusChip>
+                )}
                 {flag && (
                   <span className="automations-row__flag">
                     <WarningGlyph /> {flag}
@@ -216,9 +232,13 @@ export function ScheduleAutomationList({
               </p>
             </div>
             <div className="automations-row__when">
-              <span>{scheduleSentence(scheduleForJob(job), readerZone)}</span>
+              <span>
+                {keepMeridiem(
+                  scheduleSentence(scheduleForJob(job), readerZone),
+                )}
+              </span>
               <span className="automations-row__muted">
-                {nextRunText(job, now)}
+                {keepMeridiem(nextRunText(job, now))}
               </span>
             </div>
             <div className="automations-row__runs">

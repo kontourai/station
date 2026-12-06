@@ -91,6 +91,41 @@ function unwrapExpression(node) {
 
 const OTHER_DECLARATION = Object.freeze({ other: true });
 
+/** A `var` list: it is not block-scoped, so it belongs to the function. */
+function isVarList(list) {
+  return (list.flags & ts.NodeFlags.BlockScoped) === 0;
+}
+
+/**
+ * The `var` declarations a function (or the file, or a namespace) holds
+ * anywhere in its body, nested blocks and loops included, which is where a
+ * `var` is scoped. A nested function keeps its own.
+ */
+function hoistedVar(root, name) {
+  let found;
+  const walk = (node) => {
+    if (found) return;
+    if (ts.isVariableDeclarationList(node) && isVarList(node)) {
+      for (const declaration of node.declarations) {
+        if (ts.isIdentifier(declaration.name)) {
+          if (declaration.name.text === name) {
+            found = declaration;
+            return;
+          }
+        } else if (boundNames(declaration.name).includes(name)) {
+          found = OTHER_DECLARATION;
+          return;
+        }
+      }
+    }
+    if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node)))
+      return;
+    ts.forEachChild(node, walk);
+  };
+  walk(root);
+  return found;
+}
+
 /** The identifiers a binding name (a name or a destructuring pattern) declares. */
 function boundNames(name, out = []) {
   if (ts.isIdentifier(name)) out.push(name.text);
@@ -116,9 +151,16 @@ function declarationIn(scope, name) {
     }
     return undefined;
   };
+  // A `var` is the function's, not the block's: a nested block does not
+  // declare it, and the function (or file) that holds it does.
+  const holdsVars =
+    ts.isSourceFile(scope) ||
+    ts.isModuleBlock(scope) ||
+    (ts.isBlock(scope) && ts.isFunctionLike(scope.parent));
   const fromStatements = (statements) => {
     for (const statement of statements) {
       if (ts.isVariableStatement(statement)) {
+        if (isVarList(statement.declarationList) && !holdsVars) continue;
         const found = fromList(statement.declarationList);
         if (found) return found;
       } else if (
@@ -129,7 +171,11 @@ function declarationIn(scope, name) {
         return OTHER_DECLARATION;
       else if (ts.isImportDeclaration(statement)) {
         const clause = statement.importClause;
-        if (clause?.name?.text === name) return OTHER_DECLARATION;
+        if (clause?.name?.text === name)
+          return {
+            other: true,
+            defaultImportFrom: statement.moduleSpecifier.text,
+          };
         const bindings = clause?.namedBindings;
         if (!bindings) continue;
         if (ts.isNamespaceImport(bindings)) {
@@ -148,19 +194,28 @@ function declarationIn(scope, name) {
     ts.isCaseClause(scope) ||
     ts.isDefaultClause(scope)
   )
-    return fromStatements(scope.statements);
-  if (ts.isFunctionLike(scope))
-    return scope.parameters.some((parameter) =>
-      boundNames(parameter.name).includes(name),
+    return (
+      fromStatements(scope.statements) ??
+      (ts.isSourceFile(scope) || ts.isModuleBlock(scope)
+        ? hoistedVar(scope, name)
+        : undefined)
+    );
+  if (ts.isFunctionLike(scope)) {
+    if (
+      scope.parameters.some((parameter) =>
+        boundNames(parameter.name).includes(name),
+      )
     )
-      ? OTHER_DECLARATION
-      : undefined;
+      return OTHER_DECLARATION;
+    return scope.body ? hoistedVar(scope.body, name) : undefined;
+  }
   if (
     (ts.isForStatement(scope) ||
       ts.isForInStatement(scope) ||
       ts.isForOfStatement(scope)) &&
     scope.initializer &&
-    ts.isVariableDeclarationList(scope.initializer)
+    ts.isVariableDeclarationList(scope.initializer) &&
+    !isVarList(scope.initializer)
   )
     return fromList(scope.initializer);
   if (ts.isCatchClause(scope) && scope.variableDeclaration)
@@ -179,6 +234,12 @@ function declarationIn(scope, name) {
  * matched by its own spelling, as before. Namespace and member names come from
  * the syntax tree, so spacing never matters.
  */
+const NOT_A_COMPONENT = Object.freeze({
+  badge: undefined,
+  button: false,
+  namespace: undefined,
+});
+
 function createResolver() {
   const spelled = (name) => ({
     badge: KIT_STATE_BADGE.test(name) ? name : undefined,
@@ -211,8 +272,15 @@ function createResolver() {
           namespace: undefined,
         };
       }
+      if (found.defaultImportFrom !== undefined)
+        // A default import is a Button only when its module owns one.
+        return {
+          badge: undefined,
+          button: BUTTON_MODULE.test(found.defaultImportFrom),
+          namespace: undefined,
+        };
       if (ts.isVariableDeclaration(found) && found.initializer) {
-        if (seen.has(found)) return spelled(name);
+        if (seen.has(found)) return NOT_A_COMPONENT;
         seen.add(found);
         const target = unwrapExpression(found.initializer);
         if (ts.isIdentifier(target))
@@ -229,8 +297,12 @@ function createResolver() {
             seen,
           );
       }
-      return spelled(name);
+      // Declared here as something else (a parameter, a destructured binding,
+      // a local function or class, a variable of another kind): it is not the
+      // shared component, whatever it is called.
+      return NOT_A_COMPONENT;
     }
+    // Spelling stands in only for a name the file never declares.
     return spelled(name);
   };
   const resolveMember = (namespace, member, from, seen = new Set()) => {

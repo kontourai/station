@@ -2437,14 +2437,15 @@ button:hover:where(:not(:disabled)) {
   border-bottom: 1px solid var(--border-primary);
 }
 
-.active-work-frame__header h2 {
-  margin: 0;
-  font-size: var(--text-md);
-}
-
+.active-work-frame__header h2,
 .active-work-frame__attachments h3 {
   margin: 2px 0 0;
   font-size: var(--text-md);
+}
+
+/* The header's title has no eyebrow above it to leave room for. */
+.active-work-frame__header h2 {
+  margin: 0;
 }
 
 .active-work-frame__files,
