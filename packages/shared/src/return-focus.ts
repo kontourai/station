@@ -57,6 +57,8 @@
 export function captureReturnFocus(
   explicitTarget?: HTMLElement | null,
 ): HTMLElement[] {
+  // A call with no DOM (a server render, a Node test) has nothing to capture.
+  if (typeof document === 'undefined') return [];
   const trigger =
     explicitTarget ??
     (document.activeElement instanceof HTMLElement
@@ -115,6 +117,7 @@ export function applyReturnFocus(
   chain: readonly HTMLElement[],
   surface?: HTMLElement | null,
 ): void {
+  if (typeof document === 'undefined') return;
   const active = document.activeElement;
   if (
     active &&
@@ -141,6 +144,14 @@ export function applyReturnFocus(
     if (document.activeElement === node) return;
     if (added) node.removeAttribute('tabindex');
   }
+  // Nothing in the chain survived (the whole region was replaced): the nearest
+  // landmark is the sensible substitute, never `body`.
+  const landmark = document.querySelector<HTMLElement>('main, [role="main"]');
+  if (landmark && !surface?.contains(landmark)) {
+    if (landmark.tabIndex < 0 && !landmark.hasAttribute('tabindex'))
+      landmark.setAttribute('tabindex', '-1');
+    landmark.focus();
+  }
 }
 
 /**
@@ -152,6 +163,7 @@ export function restoreReturnFocus(
   chain: readonly HTMLElement[],
   surface?: HTMLElement | null,
 ): number {
+  if (typeof requestAnimationFrame === 'undefined') return 0;
   return requestAnimationFrame(() => applyReturnFocus(chain, surface));
 }
 
@@ -215,6 +227,26 @@ export function wrapTabFocus(
   return false;
 }
 
+const dismissLayers: object[] = [];
+
+/**
+ * The open surfaces that close on Escape, oldest first: a dialog, a sheet, a
+ * popover or a menu. Only the newest is asked to close, so a menu inside a
+ * dialog closes first and the dialog stays, whichever of the two listens first.
+ * Register when the surface opens and `leave` when it closes.
+ */
+export function enterDismissLayer(): { isTop(): boolean; leave(): void } {
+  const layer = {};
+  dismissLayers.push(layer);
+  return {
+    isTop: () => dismissLayers[dismissLayers.length - 1] === layer,
+    leave: () => {
+      const index = dismissLayers.indexOf(layer);
+      if (index >= 0) dismissLayers.splice(index, 1);
+    },
+  };
+}
+
 /**
  * One keyboard contract for a modal surface: Escape dismisses, Tab wraps inside
  * the container. Shell dialogs and the SDK's own dialogs call this with their
@@ -232,11 +264,14 @@ export function handleSurfaceKey(
   surface: {
     container: HTMLElement | null | undefined;
     onEscape?: () => void;
+    /** False while a newer surface is open over this one. */
+    canDismiss?: () => boolean;
     requireLayout?: boolean;
   },
 ): boolean {
   if (event.defaultPrevented) return false;
   if (event.key === 'Escape' && surface.onEscape) {
+    if (surface.canDismiss && !surface.canDismiss()) return false;
     event.preventDefault();
     surface.onEscape();
     return true;
@@ -246,4 +281,29 @@ export function handleSurfaceKey(
     event,
     tabStops(surface.container, { requireLayout: surface.requireLayout }),
   );
+}
+
+/**
+ * The control a Tab from `reference` would reach next in page order, skipping
+ * anything inside `exclude` (an open popover that is about to close). Null when
+ * the reference is the last tab stop. A popover that is not modal hands focus
+ * here when it closes on Tab, so the reader moves on from the button that
+ * opened it instead of from the end of the document.
+ */
+export function nextTabStopAfter(
+  reference: HTMLElement,
+  exclude?: Element | null,
+): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  for (const candidate of tabStops(document.body)) {
+    if (exclude?.contains(candidate)) continue;
+    if (
+      reference.compareDocumentPosition(candidate) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+    ) {
+      if (reference.contains(candidate)) continue;
+      return candidate;
+    }
+  }
+  return null;
 }

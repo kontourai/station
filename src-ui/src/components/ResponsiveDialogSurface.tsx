@@ -1,5 +1,6 @@
 import {
   captureReturnFocus,
+  enterDismissLayer,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
@@ -436,9 +437,25 @@ export function ResponsiveDialogSurface({
     };
   }, [open]);
 
+  // While open, this surface is a layer: a menu opened inside it is newer, and
+  // Escape goes to the newest layer first.
+  const dismissLayerRef = useRef<ReturnType<typeof enterDismissLayer> | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!open || !dismissible) return;
+    const layer = enterDismissLayer();
+    dismissLayerRef.current = layer;
+    return () => {
+      layer.leave();
+      dismissLayerRef.current = null;
+    };
+  }, [open, dismissible]);
+
   const containFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape' && dismissible) {
+      if (dismissLayerRef.current && !dismissLayerRef.current.isTop()) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();

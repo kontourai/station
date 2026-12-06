@@ -1,5 +1,6 @@
 import {
   captureReturnFocus,
+  enterDismissLayer,
   handleSurfaceKey,
   restoreReturnFocus,
   tabStops,
@@ -88,10 +89,12 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
       tabStops(dialogRef.current, { requireLayout: true })[0]?.focus();
     });
 
+    const layer = enterDismissLayer();
     const handleKeyDown = (event: KeyboardEvent) => {
       handleSurfaceKey(event, {
         container: dialogRef.current,
         onEscape: onEscapeRef.current,
+        canDismiss: layer.isTop,
         requireLayout: true,
       });
     };
@@ -99,6 +102,7 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
 
     return () => {
       window.clearTimeout(focusTimer);
+      layer.leave();
       document.removeEventListener('keydown', handleKeyDown);
       for (const { element, inert, ariaHidden } of inertedBackground) {
         element.inert = inert;

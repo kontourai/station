@@ -309,3 +309,20 @@ describe('handleSurfaceKey', () => {
     expect(event.preventDefault).not.toHaveBeenCalled();
   });
 });
+
+describe('when the whole chain is gone', () => {
+  test('focus goes to the nearest landmark, never to body', () => {
+    document.body.innerHTML =
+      '<main id="main"><section><div id="row"><button id="trigger" type="button">Open</button></div></section></main>';
+    const trigger = document.querySelector<HTMLElement>('#trigger')!;
+    const chain = captureReturnFocus(trigger);
+    // The region the opener lived in is replaced outright.
+    document.querySelector('section')!.remove();
+    expect(document.activeElement).toBe(document.body);
+
+    applyReturnFocus(chain);
+
+    expect(document.activeElement).toBe(document.querySelector('#main'));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+});
