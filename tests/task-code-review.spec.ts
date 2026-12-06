@@ -11,6 +11,8 @@ import {
   createRepository,
 } from './helpers/live-station-task';
 
+test.use({ hasTouch: true });
+
 test('repo-free Tasks keep human review available without showing code-specific controls', async ({
   page,
 }) => {
@@ -68,6 +70,8 @@ test('repo-free Tasks keep human review available without showing code-specific 
   ).toHaveCount(0);
 });
 
+const fixtureGoal = 'Verify the committed feature against the Task plan.';
+
 async function fixture(page: Page, info: TestInfo) {
   const directory = info.outputPath('repository');
   await createRepository(directory, 'main');
@@ -98,6 +102,7 @@ async function fixture(page: Page, info: TestInfo) {
     body: JSON.stringify({
       projectId: slug,
       title: 'Review the committed feature',
+      description: fixtureGoal,
       agentId: 'station',
       createdBy: 'user',
       workspaceBinding: {
@@ -204,9 +209,7 @@ async function capture(
       ? page.getByText('Code review unavailable', { exact: true })
       : page.getByRole('region', { name: 'Code review', exact: true });
     await expect(panel).toBeVisible();
-    await expect(
-      page.getByText('Add the goal to the plan.', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await panel.scrollIntoViewIfNeeded();
@@ -374,8 +377,12 @@ test('controlled review transport loss never automatically starts another review
   await expect(request).toBeEnabled();
   await request.press('Enter');
   await expect(
-    f.panel.getByText('Request outcome unknown', { exact: true }),
+    f.panel.getByText('Confirming review request…', { exact: true }),
   ).toBeVisible();
+  // The unknown-outcome message follows three status reads scheduled over 10.5 seconds.
+  await expect(
+    f.panel.getByText('Request outcome unknown', { exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
   await page.reload();
   await expect(
     f.panel.getByRole('button', { name: 'Retry request', exact: true }),
@@ -386,19 +393,7 @@ test('controlled review transport loss never automatically starts another review
     name: 'Retry request',
     exact: true,
   });
-  await retry.scrollIntoViewIfNeeded();
-  const retryBounds = await retry.boundingBox();
-  expect(retryBounds).not.toBeNull();
-  const touch = await page.context().newCDPSession(page);
-  try {
-    await touch.send('Input.synthesizeTapGesture', {
-      x: retryBounds!.x + retryBounds!.width / 2,
-      y: retryBounds!.y + retryBounds!.height / 2,
-      gestureSourceType: 'touch',
-    });
-  } finally {
-    await touch.detach();
-  }
+  await retry.tap();
   await expect(f.panel.getByText('Running', { exact: true })).toBeVisible();
   expect(submissions).toBe(2);
   view.requests[0] = {
@@ -407,6 +402,7 @@ test('controlled review transport loss never automatically starts another review
     baseSha: f.view.workspace.baseSha,
     headSha: f.view.workspace.headSha,
     freshness: 'different-revision',
+    requirementsFreshness: 'changed',
     reviewers: [{ name: 'Independent reviewer', status: 'failed' }],
   };
   await f.panel
@@ -418,7 +414,26 @@ test('controlled review transport loss never automatically starts another review
   await expect(
     f.panel.getByText('Reviewer execution did not complete.', { exact: true }),
   ).toBeVisible();
+  await expect(
+    f.panel.getByText(
+      'Task requirements changed after this review was requested.',
+      { exact: false },
+    ),
+  ).toBeVisible();
   await capture(page, info, f.task.id, 'pass-2-review');
+  view.requests[0] = { ...view.requests[0], freshness: 'same-revision' };
+  await f.panel
+    .getByRole('button', { name: 'Refresh code review', exact: true })
+    .click();
+  await expect(
+    f.panel.getByText('Same committed revision', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    f.panel.getByText(
+      'Task requirements changed after this review was requested.',
+      { exact: false },
+    ),
+  ).toBeVisible();
   expect(submissions).toBe(2);
   view.requests = [];
   view.requestsUnavailable = true;

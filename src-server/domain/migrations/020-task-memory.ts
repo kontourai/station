@@ -84,6 +84,12 @@ CREATE TABLE IF NOT EXISTS task_record_versions (
   CHECK ((answer IS NOT NULL) = (state = 'answered')),
   CHECK ((reason IS NOT NULL) = (action = 'retire'))
 );
+CREATE TABLE IF NOT EXISTS task_brief_answers (
+  task_id TEXT NOT NULL, task_created_at TEXT NOT NULL, ordinal INTEGER NOT NULL,
+  PRIMARY KEY (task_id, task_created_at, ordinal),
+  FOREIGN KEY (task_id, task_created_at, ordinal)
+    REFERENCES task_record_versions(task_id, task_created_at, ordinal)
+);
 CREATE INDEX IF NOT EXISTS idx_task_record_versions_key
   ON task_record_versions(task_id, task_created_at, kind, record_key, version);
 CREATE TRIGGER IF NOT EXISTS task_record_versions_no_update
