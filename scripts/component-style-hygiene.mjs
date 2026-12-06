@@ -408,8 +408,14 @@ export function inspectComponentStyle(file, source) {
             ts.forEachChild(child, count);
           };
           count(action.initializer);
-          if (controls > 1 || primary)
-            findings.push({ kind: 'callout-action', key: tag });
+          // Counted independently, so an inherited filled primary cannot
+          // absorb a new control: a baselined callout that gains a second
+          // control raises `:extra` and fails, though its `:primary` is the
+          // same one the baseline already holds.
+          if (primary)
+            findings.push({ kind: 'callout-action', key: `${tag}:primary` });
+          for (let extra = 1; extra < controls; extra += 1)
+            findings.push({ kind: 'callout-action', key: `${tag}:extra` });
         }
       }
       // A form choice is a Select; a native element brings the OS chevron and

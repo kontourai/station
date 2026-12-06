@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -242,13 +242,16 @@ describe('component and style policy', () => {
         file,
         '<PageCallout calloutId="a" action={<><Button variant="primary">Open</Button><InlineLink to="/x">More</InlineLink></>} />',
       ),
-    ).toEqual([{ kind: 'callout-action', key: 'PageCallout' }]);
+    ).toEqual([
+      { kind: 'callout-action', key: 'PageCallout:primary' },
+      { kind: 'callout-action', key: 'PageCallout:extra' },
+    ]);
     expect(
       inspectComponentStyle(
         file,
         '<PageCallout calloutId="a" action={<Button variant="primary">Start</Button>} />',
       ),
-    ).toEqual([{ kind: 'callout-action', key: 'PageCallout' }]);
+    ).toEqual([{ kind: 'callout-action', key: 'PageCallout:primary' }]);
     for (const source of [
       '<PageCallout calloutId="a" action={<Button variant="ghost" tone="link">Open</Button>} />',
       '<PageCallout calloutId="a" action={<InlineLink to="/x">Open</InlineLink>} />',
@@ -256,6 +259,41 @@ describe('component and style policy', () => {
       '<Panel action={<><Button variant="primary">A</Button><Button>B</Button></>} />',
     ])
       expect(inspectComponentStyle(file, source)).toEqual([]);
+  });
+  it('a baselined callout that gains a control fails: the inherited primary does not absorb it', () => {
+    // The real baselined site: the automation callout's one filled primary.
+    const file = 'src-ui/src/views/schedule/AutomationFacts.tsx';
+    const baseline = JSON.parse(
+      readFileSync('scripts/component-style-hygiene-baseline.json', 'utf8'),
+    ).files;
+    expect(baseline[file]['callout-action:PageCallout:primary']).toBe(1);
+    const source = (action: string) =>
+      `<PageCallout calloutId="a" action={${action}} />`;
+    const inventoryOf = (action: string) => {
+      const counts: Record<string, number> = {};
+      for (const { kind, key } of inspectComponentStyle(file, source(action)))
+        counts[`${kind}:${key}`] = (counts[`${kind}:${key}`] ?? 0) + 1;
+      return { [file]: counts };
+    };
+    // Today's shape matches the baseline: nothing new.
+    expect(
+      compareComponentStyle(
+        inventoryOf('<Button variant="primary">Go</Button>'),
+        baseline,
+      ),
+    ).toEqual([]);
+    // A second, then a third control: each is a new finding, though the
+    // primary is the one the baseline already holds.
+    for (const [extra, added] of [
+      ['<Button>More</Button>', 1],
+      ['<Button>More</Button><Button>Again</Button>', 2],
+    ] as const)
+      expect(
+        compareComponentStyle(
+          inventoryOf(`<><Button variant="primary">Go</Button>${extra}</>`),
+          baseline,
+        ),
+      ).toEqual([{ file, key: 'callout-action:PageCallout:extra', added }]);
   });
   it('reads the kit badge and the retired Button props through an import alias, a namespace import and a conditional', () => {
     const file = 'src-ui/src/views/Panel.tsx';
