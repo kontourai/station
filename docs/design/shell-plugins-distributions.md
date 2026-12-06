@@ -639,8 +639,8 @@ behavior.
     ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
-  - The palette offers "New Board", which creates an "Untitled Board", opens it
-    and, on an expanded desktop sidebar, enters rename.
+  - The palette has no "New Board" entry; the Apps library's New Board button
+    asks for a name first.
   - Rename, delete and promote exist
     ([personal-layouts.ts](../../src-server/routes/me/personal-layouts.ts),
     [service](../../src-server/services/layouts/personal-layout-service.ts)).
