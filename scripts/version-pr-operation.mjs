@@ -2,6 +2,7 @@
 import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { checkChangesets } from './check-changesets.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 export function needsVersionPr(changesets, preState) {
@@ -48,16 +49,28 @@ export async function versionPrOperation(cwd, eventName, ref) {
   );
 }
 
+export async function planVersionOperation(cwd, eventName, ref) {
+  const versionPr = await versionPrOperation(cwd, eventName, ref);
+  const skipEmptyVersion =
+    eventName === 'push' &&
+    versionPr &&
+    (await checkChangesets(cwd)).packages.length === 0;
+  return { versionPr, skipEmptyVersion };
+}
+
 if (invokedDirectly(import.meta.url)) {
   try {
     if (!process.env.GITHUB_OUTPUT)
       throw new Error('Missing workflow output path');
-    const versionPr = await versionPrOperation(
+    const { versionPr, skipEmptyVersion } = await planVersionOperation(
       process.cwd(),
       process.env.GITHUB_EVENT_NAME,
       process.env.GITHUB_REF,
     );
-    appendFileSync(process.env.GITHUB_OUTPUT, `version-pr=${versionPr}\n`);
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `version-pr=${versionPr}\nskip-empty-version=${skipEmptyVersion}\n`,
+    );
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
