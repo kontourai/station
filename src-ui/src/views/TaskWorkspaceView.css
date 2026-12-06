@@ -258,6 +258,11 @@
   min-width: 0;
 }
 
+/* A value that is prose (an automation's steps) takes the whole row. */
+.task-workspace__detail--wide {
+  grid-column: 1 / -1;
+}
+
 .task-workspace__detail dt,
 .task-workspace__reference-kind {
   color: var(--text-muted);

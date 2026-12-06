@@ -412,26 +412,41 @@ describe('Task memory panel', () => {
     expect(within(open).getByRole('button', { name: 'Open it' })).toBeTruthy();
   });
 
-  test('a choice for a run that is no longer waiting says so, not "try again" (#5869)', async () => {
-    askAutomationQuestion();
-    answerRun = () =>
-      Response.json(
-        {
-          success: false,
-          error: 'That run is not waiting for an answer.',
-          code: 'not-waiting',
-        },
-        { status: 409 },
-      );
-    renderPanel(WAITING);
-    const open = await screen.findByRole('region', { name: /^Open questions/ });
-    fireEvent.click(
-      await within(open).findByRole('button', { name: 'Leave it' }),
-    );
-    expect((await within(open).findByRole('alert')).textContent).toBe(
+  test.each([
+    [
+      409,
+      'not-waiting',
+      'That run is not waiting for an answer.',
       'This run is no longer waiting.',
-    );
-  });
+    ],
+    [
+      404,
+      'automation_not_found',
+      'No automation run with that id.',
+      'This run no longer exists.',
+    ],
+    [
+      409,
+      'taken-over',
+      'A person took over that run’s chat, so it no longer continues.',
+      'A person took over this chat.',
+    ],
+  ])(
+    'a choice the server refuses with %i %s says why, not "try again" (#5869)',
+    async (status, code, error, shown) => {
+      askAutomationQuestion();
+      answerRun = () =>
+        Response.json({ success: false, error, code }, { status });
+      renderPanel(WAITING);
+      const open = await screen.findByRole('region', {
+        name: /^Open questions/,
+      });
+      fireEvent.click(
+        await within(open).findByRole('button', { name: 'Leave it' }),
+      );
+      expect((await within(open).findByRole('alert')).textContent).toBe(shown);
+    },
+  );
 
   test('a recorded choice shows as answered and offers no buttons (#5869)', async () => {
     askAutomationQuestion();

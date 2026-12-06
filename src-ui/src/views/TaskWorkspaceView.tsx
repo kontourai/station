@@ -1536,7 +1536,7 @@ function AutomationMandateSection({
         ) : null}
         <TaskDetail label="Instructions" value={action.instructions} />
         {automation.steps && action.kind === 'dispatch-task' && action.steps ? (
-          <div className="task-workspace__detail">
+          <div className="task-workspace__detail task-workspace__detail--wide">
             <dt>
               Step {automation.steps.stepIndex + 1} of{' '}
               {automation.steps.stepCount}

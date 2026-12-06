@@ -1,4 +1,5 @@
 import type { AutomationStep } from '@kontourai/station-contracts/automation';
+import './AutomationStepList.css';
 
 /**
  * #5869: a rule's steps, read-only: each step's instructions, then the
@@ -7,13 +8,11 @@ import type { AutomationStep } from '@kontourai/station-contracts/automation';
  */
 export function AutomationStepList({
   steps,
-  className,
 }: {
   steps: readonly AutomationStep[];
-  className?: string;
 }) {
   return (
-    <ol className={className} data-testid="automation-step-list">
+    <ol className="automation-step-list" data-testid="automation-step-list">
       {steps.map((step) => (
         <li key={step.id}>
           {step.instructions}

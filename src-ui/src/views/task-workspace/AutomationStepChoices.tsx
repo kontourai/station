@@ -2,6 +2,7 @@ import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts
 import { useAnswerAutomationStep } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
 import { errorText } from '../../utils/errorText';
+import { formatDateTime } from '../../utils/relativeTime';
 
 /**
  * Why an answer was refused, in this surface's own words. The shared
@@ -9,6 +10,7 @@ import { errorText } from '../../utils/errorText';
  */
 const REFUSALS: Readonly<Record<string, string>> = {
   operator_required: 'Only the Station operator can answer this.',
+  automation_not_found: 'This run no longer exists.',
   'not-waiting': 'This run is no longer waiting.',
   'taken-over': 'A person took over this chat.',
   'already-answered': 'This was already answered.',
@@ -77,7 +79,7 @@ export function AutomationStepChoices({
           <p className="task-memory__hint">
             Stops if unanswered by{' '}
             <time dateTime={question.expiresAt}>
-              {new Date(question.expiresAt).toLocaleString()}
+              {formatDateTime(question.expiresAt, question.expiresAt)}
             </time>
           </p>
         </>

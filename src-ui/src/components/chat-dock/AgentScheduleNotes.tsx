@@ -593,10 +593,7 @@ function AutomationProposalCard({
                 <>
                   <dt>Steps</dt>
                   <dd className="agent-schedule-card__verbatim">
-                    <AutomationStepList
-                      steps={rule.action.steps}
-                      className="agent-schedule-card__conditions"
-                    />
+                    <AutomationStepList steps={rule.action.steps} />
                   </dd>
                 </>
               ) : null}
