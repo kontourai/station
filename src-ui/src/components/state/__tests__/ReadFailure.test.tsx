@@ -4,7 +4,7 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { HeldReadNote, ReadFailure } from '../ReadFailure';
 
 const failure = {
@@ -64,7 +64,16 @@ describe('ReadFailure', () => {
 });
 
 describe('HeldReadNote', () => {
-  afterEach(() => act(() => onlineManager.setOnline(true)));
+  // The note names the time alone only on the day it was held; the clock is
+  // pinned to that evening so the test does not depend on the day it runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 5, 18, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    act(() => onlineManager.setOnline(true));
+  });
   const at = new Date(2026, 11, 5, 16, 52).getTime();
 
   test('says nothing while the held rows are fresh and online', () => {
