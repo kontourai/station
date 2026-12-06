@@ -398,7 +398,15 @@ export function ProjectDocumentImport({
                   <ul>
                     {currentReceipt?.documents.map((file) => (
                       <li key={file.recordId}>
-                        {file.filename} <ImportChip phase={file.phase} />
+                        {file.filename}
+                        {/* Said only when it differs from the import's own
+                            chip above: a file never repeats it. */}
+                        {file.phase !== currentReceipt.phase && (
+                          <>
+                            {' '}
+                            <ImportChip phase={file.phase} />
+                          </>
+                        )}
                       </li>
                     ))}
                   </ul>

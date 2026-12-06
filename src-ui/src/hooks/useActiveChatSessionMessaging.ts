@@ -579,11 +579,8 @@ export function useSendMessage(
       // What this send starts from: the closure's own, unless it waited. After
       // a wait the settled preferences and the authority as they are now decide
       // the first dispatch, never the ones from before the save.
-      let prefs = accountPreferences;
-      let authority = {
-        namespace: experienceNamespace,
-        status: experienceAuthorityStatus,
-      };
+      let prefs = accountPreferencesRef.current;
+      let authority = authorityRef.current;
       if (firstInteractiveSend && !remote && preferencesSaving) {
         savedInTime = (await accountPreferences.whenSaved?.()) ?? false;
         prefs = accountPreferencesRef.current;
@@ -2327,7 +2324,6 @@ export function useSendMessage(
     },
     [
       addEphemeralMessage,
-      accountPreferences.data,
       accountPreferences.requestScope,
       accountPreferences.status,
       accountPreferences.saving,

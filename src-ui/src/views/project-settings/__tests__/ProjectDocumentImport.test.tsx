@@ -329,11 +329,22 @@ test('a receipt that cannot be read reads Couldn’t confirm · Check', () => {
   expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
 });
 
-test('each file of an import takes the same chip, with no action of its own', () => {
+test('an uncertain import says Couldn’t confirm once: its files repeat nothing the import’s chip already says', () => {
   saved();
   render(<ProjectDocumentImport {...props} />);
+  expect(screen.getAllByText("Couldn't confirm")).toHaveLength(1);
+});
+
+test('a file whose phase differs from the import’s says its own, with no action of its own', () => {
+  saved();
+  state.data = {
+    ...state.data!,
+    phase: 'partial',
+    documents: [{ ...state.data!.documents[0]!, phase: 'imported' }],
+  };
+  render(<ProjectDocumentImport {...props} />);
   const item = document.querySelector('li')!;
-  expect(item.textContent).toContain("Couldn't confirm");
+  expect(item.textContent).toContain('Imported');
   expect(item.querySelector('button')).toBeNull();
 });
 

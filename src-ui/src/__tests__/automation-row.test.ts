@@ -236,6 +236,38 @@ describe('automationCreatedOn', () => {
     expect(second).toMatch(/^Created Dec 5, \d{1,2}:\d{2}/);
   });
 
+  test('two made in the same minute are told apart by the second', () => {
+    const a = made('Audit', '2026-12-05T10:15:07Z');
+    const b = made('Audit', '2026-12-05T10:15:41Z');
+    const first = automationCreatedOn(a, [a, b], label, now);
+    const second = automationCreatedOn(b, [a, b], label, now);
+    expect(first).not.toBe(second);
+    expect(first).toMatch(/^Created Dec 5, \d{1,2}:15:07/);
+    expect(second).toMatch(/^Created Dec 5, \d{1,2}:15:41/);
+  });
+
+  test('two made in the very same second are told apart by an ordinal, in creation order', () => {
+    const a = made('Audit', '2026-12-05T10:15:07Z');
+    const b = made('Audit', '2026-12-05T10:15:07Z');
+    const first = automationCreatedOn(a, [a, b], label, now);
+    const second = automationCreatedOn(b, [a, b], label, now);
+    expect(first).not.toBe(second);
+    expect(first).toMatch(/ #1$/);
+    expect(second).toMatch(/ #2$/);
+  });
+
+  test('precision is added only where the short labels collide', () => {
+    const early = made('Audit', '2026-12-04T10:15:07Z');
+    const a = made('Audit', '2026-12-05T10:15:00Z');
+    const b = made('Audit', '2026-12-05T11:30:00Z');
+    expect(automationCreatedOn(early, [early, a, b], label, now)).toBe(
+      'Created Dec 4',
+    );
+    expect(automationCreatedOn(a, [early, a, b], label, now)).toMatch(
+      /^Created Dec 5, \d{1,2}:\d{2}\s?[AP]M$/,
+    );
+  });
+
   test('one made in an earlier year adds the year, and nothing is ever relative', () => {
     const a = made('Audit', '2025-12-05T12:00:00Z');
     const b = made('Audit', '2026-12-04T12:00:00Z');

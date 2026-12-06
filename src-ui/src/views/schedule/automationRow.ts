@@ -237,17 +237,22 @@ export function duplicateAutomationPrefill(job: SchedulerJob) {
 /** The same name, as people compare names: case and spacing aside. */
 const sameName = (label: string) => label.trim().toLowerCase();
 
-/** The day a job was created, in the reader's own calendar. */
-function createdDay(created: number): string {
-  return new Date(created).toLocaleDateString();
-}
+/** How much of the creation moment a label carries. */
+type CreatedPrecision = 'day' | 'time' | 'seconds';
+const CREATED_PRECISIONS: readonly CreatedPrecision[] = [
+  'day',
+  'time',
+  'seconds',
+];
 
 /**
  * "Created Dec 5": what tells apart automations that share a name. A name
- * nothing else shares carries none. Two with the same name on different days
- * read by day; two made the same day add the time; one from an earlier year
- * adds the year. Never relative, so a row reads the same tomorrow. Absent when
- * the Station recorded no usable creation time.
+ * nothing else shares carries none. The label is as short as can tell the row
+ * from the others of its name: the day; then, when another was made the same
+ * day, the time; then, when another reads the same minute, the second; and
+ * when even that collides, an ordinal (#1, #2) by creation order. One from an
+ * earlier year adds the year. Never relative, so a row reads the same
+ * tomorrow. Absent when the Station recorded no usable creation time.
  */
 export function automationCreatedOn(
   job: SchedulerJob,
@@ -256,21 +261,34 @@ export function automationCreatedOn(
   now = Date.now(),
 ): string | null {
   const name = sameName(label(job));
-  const siblings = jobs.filter(
-    (other) => other !== job && sameName(label(other)) === name,
-  );
-  if (siblings.length === 0) return null;
-  const created = Date.parse(
-    typeof job.createdAt === 'string' ? job.createdAt : '',
-  );
-  if (!Number.isFinite(created)) return null;
-  const sameDay = siblings.some((other) => {
+  const group = jobs.filter((other) => sameName(label(other)) === name);
+  if (group.length < 2) return null;
+  const times = new Map<SchedulerJob, number>();
+  for (const member of group) {
     const at = Date.parse(
-      typeof other.createdAt === 'string' ? other.createdAt : '',
+      typeof member.createdAt === 'string' ? member.createdAt : '',
     );
-    return Number.isFinite(at) && createdDay(at) === createdDay(created);
-  });
-  return createdText(created, sameDay, now);
+    if (Number.isFinite(at)) times.set(member, at);
+  }
+  const created = times.get(job);
+  if (created === undefined) return null;
+  const labels = (precision: CreatedPrecision) =>
+    [...times.values()].map((at) => createdText(at, precision, now));
+  for (const precision of CREATED_PRECISIONS) {
+    const mine = createdText(created, precision, now);
+    if (labels(precision).filter((other) => other === mine).length === 1)
+      return mine;
+  }
+  // The same second: told apart by who was made first, then by name.
+  const last = createdText(created, 'seconds', now);
+  const sharing = [...times.entries()]
+    .filter(([, at]) => createdText(at, 'seconds', now) === last)
+    .sort(
+      ([left, leftAt], [right, rightAt]) =>
+        leftAt - rightAt || left.name.localeCompare(right.name),
+    )
+    .map(([member]) => member);
+  return `${last} #${sharing.indexOf(job) + 1}`;
 }
 
 /**
@@ -285,11 +303,15 @@ export function automationCreatedLabel(
     typeof job.createdAt === 'string' ? job.createdAt : '',
   );
   return Number.isFinite(created)
-    ? createdText(created, false, now)
+    ? createdText(created, 'day', now)
     : undefined;
 }
 
-function createdText(created: number, withTime: boolean, now: number): string {
+function createdText(
+  created: number,
+  precision: CreatedPrecision,
+  now: number,
+): string {
   const date = new Date(created);
   const parts = [
     date.toLocaleDateString(undefined, {
@@ -299,9 +321,13 @@ function createdText(created: number, withTime: boolean, now: number): string {
         ? {}
         : { year: 'numeric' as const }),
     }),
-    ...(withTime
-      ? [date.toLocaleTimeString(undefined, { timeStyle: 'short' })]
-      : []),
+    ...(precision === 'day'
+      ? []
+      : [
+          date.toLocaleTimeString(undefined, {
+            timeStyle: precision === 'seconds' ? 'medium' : 'short',
+          }),
+        ]),
   ];
   return `Created ${parts.join(', ')}`;
 }

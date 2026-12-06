@@ -165,6 +165,10 @@ test.describe('error/danger token family contrast', () => {
     await page.addStyleTag({
       content: '*, *::before, *::after { transition: none !important; }',
     });
+    // The chips are measured only once the shipped chip rule is in the page: a
+    // chip probed before its stylesheet lands reads as unpainted, which is the
+    // reading an undefined token produces and means nothing here.
+    await waitForStyleRule(page, 'status-pill');
   });
 
   test.afterEach(async ({ page }) => {
@@ -384,6 +388,10 @@ test.describe('success token family contrast', () => {
     await page.addStyleTag({
       content: '*, *::before, *::after { transition: none !important; }',
     });
+    // The chips are measured only once the shipped chip rule is in the page: a
+    // chip probed before its stylesheet lands reads as unpainted, which is the
+    // reading an undefined token produces and means nothing here.
+    await waitForStyleRule(page, 'status-pill');
   });
 
   test.afterEach(async ({ page }) => {

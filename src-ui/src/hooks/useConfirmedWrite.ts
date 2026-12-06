@@ -99,6 +99,13 @@ const REREAD_DELAYS_MS: readonly number[] = [300, 900];
 const READ_DEADLINE_MS = 8_000;
 const SAVED_SHOWN_MS = 3_000;
 
+/** What a read that did not end Saved leaves: found nothing, or could not tell. */
+function unconfirmed(found: ReadBack): WriteState {
+  return found === 'absent'
+    ? { kind: 'unconfirmed', foundNothing: true }
+    : { kind: 'unconfirmed' };
+}
+
 /**
  * Whether the Station said, in its own answer, that it refused the write
  * before storing anything. The SDK keeps the marker on the error it throws.
@@ -187,11 +194,6 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
     },
     [current, read],
   );
-
-  const unconfirmed = (found: ReadBack): WriteState =>
-    found === 'absent'
-      ? { kind: 'unconfirmed', foundNothing: true }
-      : { kind: 'unconfirmed' };
 
   const run = useCallback(
     async (input: I): Promise<WriteResult<R>> => {
