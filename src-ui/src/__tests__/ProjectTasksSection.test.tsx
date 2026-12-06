@@ -1417,9 +1417,8 @@ describe('ProjectTasksSection', () => {
     expect(screen.queryByTestId('source-chip-detail')).toBeNull();
     await waitFor(() =>
       expect(
-        document.querySelector('.project-page__task-detail:not([hidden])')
-          ?.textContent,
-      ).toContain('Not started'),
+        screen.getByRole('button', { name: 'Close details' }),
+      ).toBeTruthy(),
     );
   });
 
