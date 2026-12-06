@@ -1718,9 +1718,9 @@ simple per-device preference rather than claiming to detect an attached keyboard
   blocked send; slash-command output and status notices are not repeated, and
   a later accepted send clears it). A queued retry keeps its notice in the
   transcript. If the plain layout cannot leave 44px of transcript content
-  height for its action, the dock gives the composer priority. The controls
-  row then offers the same labelled **Discard** as a 44px target without adding
-  another row. The toolbar's **Queue** dialog also lists the waiting message
+  height for its action, the controls row offers the same labelled **Discard**
+  as a 44px target without adding another row or hiding transcript scrolling.
+  The toolbar's **Queue** dialog also lists the waiting message
   and its delivery actions. If the message may already have reached Station,
   **Discard…** asks first. The composer opens confirmation in a popover (a
   sheet on a phone) so the short dock cannot clip it: focus moves to **Keep

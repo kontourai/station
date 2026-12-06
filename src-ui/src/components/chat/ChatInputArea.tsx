@@ -1280,9 +1280,8 @@ export function ChatInputArea({
         const edge = (name: string) =>
           Number.parseFloat(style.getPropertyValue(name)) || 0;
         const margins = edge('margin-top') + edge('margin-bottom');
-        const isTranscript = child.classList.contains('chat-messages');
         if (
-          isTranscript ||
+          child.classList.contains('chat-messages') ||
           child.classList.contains('chat-dock__session-failure')
         ) {
           yielding +=
@@ -1291,11 +1290,6 @@ export function ChatInputArea({
             edge('padding-bottom') +
             edge('border-top-width') +
             edge('border-bottom-width');
-          if (
-            isTranscript &&
-            root.querySelector('.chat-input__queued-retry-actions')
-          )
-            yielding += RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX;
         } else if (child.classList.contains('queued-messages-presence')) {
           // The pending list yields down to its toggle row and, while open,
           // its first row whole; the rest scroll.
@@ -1309,7 +1303,14 @@ export function ChatInputArea({
           others += child.getBoundingClientRect().height + margins;
         }
       }
-      const priority = needed + others + yielding > body.clientHeight + 0.5;
+      const transcriptSpace = body.clientHeight - (needed + others + yielding);
+      const priority = transcriptSpace < -0.5;
+      body.toggleAttribute(
+        'data-composer-retry-action',
+        !priority &&
+          transcriptSpace < RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
+          root.querySelector('.chat-input__queued-retry-actions') !== null,
+      );
       if (priority) {
         body.setAttribute('data-composer-priority', '');
         // The send-failure line shows only now, and it is part of what the
@@ -1361,6 +1362,7 @@ export function ChatInputArea({
       // `.chat-dock__body`, which outlives this composer (replay mounts
       // none): do not leave it behind.
       body?.removeAttribute('data-composer-priority');
+      body?.removeAttribute('data-composer-retry-action');
       body?.removeAttribute('data-status-floats');
       body?.removeAttribute('data-status-room');
       root.style.minHeight = '';

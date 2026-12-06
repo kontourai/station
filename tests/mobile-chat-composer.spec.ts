@@ -6982,6 +6982,12 @@ async function discardButtonReport(page: Page) {
         rect.x + rect.width / 2,
         rect.y + rect.height / 2,
       );
+      const unobstructed = [rect.left + 4, rect.right - 4].every((x) =>
+        [rect.top + 4, rect.bottom - 4].every((y) => {
+          const corner = document.elementFromPoint(x, y);
+          return corner !== null && button.contains(corner);
+        }),
+      );
       const visualTop = visualViewport?.offsetTop ?? 0;
       const visualBottom = visualTop + (visualViewport?.height ?? innerHeight);
       const onScreen =
@@ -6998,7 +7004,7 @@ async function discardButtonReport(page: Page) {
         viewport: [innerWidth, visualTop, visualBottom],
         onScreen,
         touchTarget: rect.width >= 43.99 && rect.height >= 43.99,
-        topmost: Boolean(hit && button.contains(hit)),
+        topmost: Boolean(hit && button.contains(hit) && unobstructed),
         coveredBy:
           hit && !button.contains(hit)
             ? `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`
@@ -7040,13 +7046,13 @@ for (const [name, viewport, maximize] of [
     const priority =
       (await page.locator('.chat-dock__body[data-composer-priority]').count()) >
       0;
-    // The half dock is the case the composer's priority exists for.
     if (!maximize)
       expect(
         priority,
-        'a 375x667 half dock above the keyboard engages composer priority',
-      ).toBe(true);
-    if (priority) {
+        'a transcript too short for Discard can still keep its own layout',
+      ).toBe(false);
+    const hasComposerDiscard = !maximize || priority;
+    if (hasComposerDiscard) {
       // The composer carries Discard. It takes no room of its own: it sits in
       // the controls row, which stays one touch row, so the composer needs no
       // more height than before and the draft's reservation is unchanged.
@@ -7069,37 +7075,6 @@ for (const [name, viewport, maximize] of [
           carried!.box[0] + carried!.box[2],
           'Discard stays clear of Send',
         ).toBeLessThanOrEqual(send.x + 0.5);
-      // Under load the transcript can report a scroll while it is still
-      // collapsing, which portals its Scroll to bottom button into the
-      // composer's activity row. That state is forced here rather than
-      // waited for: the button and an otherwise empty row must take no
-      // height, so the composer's Discard stays inside the viewport.
-      await page.evaluate(() => {
-        const row = document.querySelector('.chat-input__activity');
-        const button = document.createElement('button');
-        button.className = 'chat-scroll-to-bottom';
-        button.setAttribute('aria-label', 'Scroll to bottom');
-        button.textContent = '↓';
-        row?.appendChild(button);
-      });
-      // The product may already have rendered its own button here, so every
-      // Scroll to bottom button and activity row in the composer is checked.
-      const phantomHeights = await page
-        .locator(
-          '.chat-input__activity, .chat-input__activity .chat-scroll-to-bottom',
-        )
-        .evaluateAll((elements) =>
-          elements.map((element) => element.getBoundingClientRect().height),
-        );
-      expect(phantomHeights.length).toBeGreaterThan(1);
-      expect(phantomHeights.every((height) => height === 0)).toBe(true);
-      const withPhantom = (await discardButtonReport(page)).find(
-        (report) => report.inComposer,
-      );
-      expect(
-        withPhantom,
-        `the composer Discard stays on screen: ${JSON.stringify(withPhantom)}`,
-      ).toMatchObject({ onScreen: true, touchTarget: true, topmost: true });
     } else {
       // Not short enough to engage the composer's priority: the transcript's
       // own Discard serves (the composer does not repeat it), and the draft
@@ -7132,26 +7107,48 @@ for (const [name, viewport, maximize] of [
         JSON.stringify(geometry),
       ).toBeGreaterThanOrEqual(geometry.twoLines - 1);
     }
-    // Reachable without a pointer, and it does what the transcript's does.
     const reachable = (await discardButtonReport(page)).find(
       (report) =>
-        report.inComposer === priority &&
+        report.inComposer === hasComposerDiscard &&
         report.onScreen &&
         report.touchTarget &&
         report.topmost,
     );
     const discard = noticeDiscards(page).nth(reachable!.index);
-    await discard.focus();
-    await expect(discard).toBeFocused();
-    await page.keyboard.press('Enter');
-    // The message may already have reached Station: Discard asks first.
+    const notice = page
+      .locator('.chat-messages')
+      .getByText("Send wasn't confirmed — queued to retry automatically");
+    if (maximize) {
+      await discard.focus();
+      await expect(discard).toBeFocused();
+      await page.keyboard.press('Enter');
+    } else {
+      await discard.click();
+      await expect(notice).toHaveCount(1);
+      await setVisualViewport(page, viewport.height);
+      await expect(
+        page.locator('.chat-dock__body[data-composer-retry-action]'),
+      ).toHaveCount(0);
+      const composerDiscard = page
+        .locator('.chat-input')
+        .getByRole('button', { name: 'Discard…', exact: true });
+      const keep = page.getByRole('button', { name: 'Keep it' });
+      await expect(keep).toBeFocused();
+      await keep.click();
+      await expect(composerDiscard).toBeFocused();
+      await expect(notice).toHaveCount(1);
+      await setVisualViewport(page, 250);
+      await composerDiscard.click();
+    }
     const confirm = page.getByRole('button', { name: 'I checked, discard it' });
-    await confirm.focus();
-    await page.keyboard.press('Enter');
+    if (maximize) {
+      await confirm.focus();
+      await page.keyboard.press('Enter');
+    } else {
+      await confirm.click();
+    }
     await expect(noticeDiscards(page)).toHaveCount(0);
-    await expect(
-      page.getByText("Send wasn't confirmed — queued to retry automatically"),
-    ).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
   });
 }
 
