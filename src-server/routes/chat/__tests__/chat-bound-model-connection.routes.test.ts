@@ -84,9 +84,15 @@ function relay(options: {
   appDefault?: string;
   execution?: AgentSpec['execution'];
   projectDefault?: { providerId: string; model: string };
+  /** The Project the Session belongs to; the relay forwards its slug. */
+  projectSlug?: string;
+  extraConnections?: ProviderConnectionConfig[];
 }) {
   const storage = {
-    listProviderConnections: () => options.connections,
+    listProviderConnections: () => [
+      ...options.connections,
+      ...(options.extraConnections ?? []),
+    ],
     getProject: vi.fn(() =>
       options.projectDefault
         ? {
@@ -152,7 +158,10 @@ function relay(options: {
     await adapter.startSession({
       threadId,
       provider: 'station-agent',
-      metadata: { agentId: AGENT },
+      metadata: {
+        agentId: AGENT,
+        ...(options.projectSlug ? { projectSlug: options.projectSlug } : {}),
+      },
     });
     return adapter.sendTurn({
       threadId,
@@ -202,13 +211,33 @@ describe('a relayed turn runs on the Agent’s bound model connection', () => {
       connections: two,
       appDefault: 'conn-other',
       projectDefault: { providerId: 'conn-other', model: 'shared-model' },
+      projectSlug: 'project-a',
       execution: { modelConnectionId: 'conn-bound' },
     });
 
     await send('shared-model');
 
+    // The Project is on the Session and has a default on another connection;
+    // the binding is what decides.
     expect(handedConnections.map((h) => h.providerConnection?.id)).toEqual([
       'conn-bound',
+    ]);
+  });
+
+  test('the same Project default decides for an Agent with no binding', async () => {
+    const send = relay({
+      connections: two,
+      appDefault: 'conn-other',
+      projectDefault: { providerId: 'conn-project', model: 'shared-model' },
+      projectSlug: 'project-a',
+      // conn-project must exist for the default to resolve.
+      extraConnections: [connection('conn-project', ['shared-model'])],
+    });
+
+    await send('shared-model');
+
+    expect(handedConnections.map((h) => h.providerConnection?.id)).toEqual([
+      'conn-project',
     ]);
   });
 

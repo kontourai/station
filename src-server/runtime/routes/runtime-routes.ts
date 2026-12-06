@@ -471,7 +471,6 @@ import { createAgentRoutes } from '../../routes/agents/agents.js';
 import {
   agentCatalogReadSeam,
   createEnrichedAgentRoutes,
-  isHonestlyAvailableConnectedAgent,
   runtimeConnectionSummary,
 } from '../../routes/agents/enriched-agents.js';
 import { createInvokeRoutes } from '../../routes/agents/invoke.js';
@@ -1259,8 +1258,10 @@ import {
   pullRequestFeedbackTaskBranchPorts,
 } from './runtime-pull-request-feedback.js';
 import {
+  checkStarterAgentReadiness as checkStarterAgentReadinessFor,
   configureRuntimeSupportServices,
   createRuntimeSystemRouteDeps,
+  readExecutionTargetAgent,
 } from './runtime-route-support.js';
 import { createTaskBasisMcpInitialRead } from './task-basis-mcp-initial-read.js';
 import {
@@ -6483,45 +6484,8 @@ export function configureRuntimeRoutes(
   // Starter Work's TaskGraph adapter is personal-home authority. Hosted
   // requests have no equivalent per-tenant task owner, so do not expose a
   // global home-backed ledger across tenant boundaries.
-  const checkStarterAgentReadiness = async (requestedAgentId?: string) => {
-    const agents = await context.agentService.listAgents();
-    const agentId =
-      requestedAgentId ??
-      agents.map((agent) => agent.slug).find((slug) => slug === 'station') ??
-      agents[0]?.slug;
-    if (!agentId)
-      return {
-        state: 'unavailable' as const,
-        reason:
-          'No ready Agent is available. Choose an Agent before starting Starter Work.',
-      };
-    try {
-      const spec = await context.agentService.getAgent(agentId);
-      const managed = createStationEngineAvailabilityReader(context)(spec);
-      if (managed) return { state: 'unavailable' as const, reason: managed };
-      if (!spec.execution?.agentConnectionId)
-        return { state: 'ready' as const, agentId };
-      const connections = new Map(
-        (await context.connectionService.listRuntimeConnections()).map(
-          (connection) => [
-            connection.id,
-            runtimeConnectionSummary({ ...connection, parseEngineId }),
-          ],
-        ),
-      );
-      return isHonestlyAvailableConnectedAgent(spec, connections)
-        ? { state: 'ready' as const, agentId }
-        : {
-            state: 'deferred' as const,
-            reason: 'The selected Agent engine is still becoming ready.',
-          };
-    } catch {
-      return {
-        state: 'unavailable' as const,
-        reason: 'The selected Agent is unavailable.',
-      };
-    }
-  };
+  const checkStarterAgentReadiness = (requestedAgentId?: string) =>
+    checkStarterAgentReadinessFor(context, requestedAgentId);
   const createPersonalStarterRegistry = !isHostedTenantExecutionRequired()
     ? (
         owners: StarterOwnerAdapter,
@@ -10710,18 +10674,7 @@ export function configureRuntimeRoutes(
             environmentName: hostname(),
           };
         },
-        getAgent: async (_access, id) => {
-          const spec = await context.agentService.getAgent(id);
-          const unavailable = spec.execution?.agentConnectionId
-            ? null
-            : createStationEngineAvailabilityReader(context)(spec);
-          return {
-            ...spec,
-            ...(unavailable
-              ? { available: false, unavailableReason: unavailable }
-              : {}),
-          };
-        },
+        getAgent: (_access, id) => readExecutionTargetAgent(context, id),
         getConnection: async (_access, id) => {
           const connection = await context.connectionService.getConnection(id);
           if (!connection) throw new ProjectMembershipRefusal('unavailable');

@@ -14,6 +14,7 @@ import type { BedrockAuthMode } from '../../providers/llm/bedrock-credentials.js
 import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import { resolveBedrockRegion } from '../../providers/llm/bedrock-region.js';
 import { resolveExactModelSelector } from '../../providers/llm/model-catalog.js';
+import { boundConnectionUnusableMessage } from '../../services/connections/bound-connection-usability.js';
 import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import { errorMessage } from '../../utils/error-message.js';
@@ -302,7 +303,14 @@ export function resolveManagedAvailabilityReason(
   },
 ): string | null {
   try {
-    resolveManagedModelIdentity(spec, options);
+    const identity = resolveManagedModelIdentity(spec, options);
+    // An Agent bound to a connection saved without a setting it cannot run
+    // without is not ready: the relay refuses it with this same sentence, so
+    // readiness must not report it runnable. Only the Agent's own binding is
+    // judged; a default chain is judged where it is chosen.
+    if (spec.execution?.modelConnectionId?.trim()) {
+      return boundConnectionUnusableMessage(identity.providerConnection);
+    }
     return null;
   } catch (error) {
     if (error instanceof ManagedModelUnavailableError) {

@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import { connectionUnusableReason } from '@kontourai/station-contracts/connection-usability';
 import {
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
@@ -13,6 +12,7 @@ import { resolveExactModelSelector } from '../../providers/llm/model-catalog.js'
 import type { ILLMProvider } from '../../providers/llm/model-provider-types.js';
 import { providerOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
+import { boundConnectionUnusableMessage } from './bound-connection-usability.js';
 import { LaunchabilityRevision } from './launchability-revision.js';
 
 const logger = createLogger({ name: 'provider-service' });
@@ -377,12 +377,8 @@ export class ProviderService {
         `This Agent is set to use the provider '${label}', but that provider isn't available. Turn it on, or choose another provider for the Agent.`,
       );
     }
-    const unusable = connectionUnusableReason(connection);
-    if (unusable) {
-      throw new Error(
-        `This Agent is set to use the provider '${label}'. ${unusable}`,
-      );
-    }
+    const unusable = boundConnectionUnusableMessage(connection);
+    if (unusable) throw new Error(unusable);
     return binding.connectionId;
   }
 
