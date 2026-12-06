@@ -5756,7 +5756,14 @@ creates/edits/removes built-in jobs and issues `claimDue`/`claimManual` receipts
 Only the exact receipt can begin invocation, settle an attempt or advance a
 proved pre-invocation failure. [BuiltinScheduler](../../src-server/services/scheduling/builtin-scheduler.ts)
 executes those claims through a required `ScheduledTurnAdapter` whose result
-is `completed`, `definitely-not-invoked` or `indeterminate`.
+is `completed`, `definitely-not-invoked`, `failed` (a turn that ran and ended
+in failure, answered with its receipt) or `indeterminate`. A create or a manual
+run may carry a `requestKey`: the ledger's `scheduler_request_keys` table binds
+the key, in the insert's own transaction, to a normalized fingerprint of the
+request and to the job (or, for a manual run, to the run). The same key and
+request is answered with the first result; the same key with a different
+request is refused as `request_key_reused` before anything is stored. The key
+is freed with its job, and no read projects it.
 
 **State, retry and authority.** SQLite serializes claims and mutations across
 processes. A stable `jobId` is distinct from the job's `name` (a slug that routes and

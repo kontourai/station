@@ -243,18 +243,28 @@ with AA-checked pairs for markup that has not moved. A custom status style uses
 the `--st-*` tones and always carries a text label: color only reinforces it.
 A write ends on one chip beside its control: `WriteOutcome`
 (`components/WriteOutcome`), driven by `useConfirmedWrite`
-(`hooks/useConfirmedWrite`). The chip reads **Saved**, **Saving…**,
-**Couldn't confirm** with **Check**, **Not saved** with **Retry**, or the fix for
-a refusal a retry cannot change (**Name taken** with **Rename**). Only the
-Station's own refusal (`persisted: false` on a 4xx) says nothing was stored; a
-timeout or any other failure is read back first (`readBack`), and an answer that
-cannot be read is **Couldn't confirm**, never a failure that invites a blind
-retry. A write that is safe to send again (a request key, or setting a value
-that is already set) says so with `idempotent`, and Check then sends it again.
-Name the words with the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets
-beside the chip. A tool call's outcome is derived once in `toolCallOutcomes`
-(`components/chat/tool-call-labels`): one word and one tone each, and one
-phrase, **No result recorded**, for a call with no result.
+(`hooks/useConfirmedWrite`). The chip reads **Saved**, **Saving…**, **Checking…**
+while a read is under way, **Couldn't confirm** with **Check**, **Not saved**
+with **Retry**, or the fix for a refusal a retry cannot change (**Name taken**
+in danger, with **Use {name} 2**). **Saved** needs proof the write landed;
+**Not saved** needs proof it was refused: the Station's own `persisted: false`
+on a 4xx, or a structured code the caller names with `refusal`. Anything else is
+read back first (`readBack`, which answers `applied`, `absent` or `unknown`,
+each under its own deadline). Only `applied` ends **Saved**. A read that
+succeeds but shows no sign of the write (`absent`) is still **Couldn't confirm**
+(its hover says Station found nothing), because a stale read proves nothing, and
+**Check** reads again. **Check** never sends the write again unless the caller
+passes `replayable`, which is true only when the Station promised to answer a
+repeated request key with the first result (`capabilities` on
+`GET /scheduler/providers` includes `request-key-replay`). Name the words with
+the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets. The chip sits beside its
+control, in the slot the layout gives it (`ActionRow` `status`, `PageRow`
+`outcome`, a dialog footer or a card with `lead`), and its responsive rules live
+in the shared `@media` blocks only. A tool call's outcome is derived once in
+`toolCallOutcomes` (`components/chat/tool-call-labels`): one word and one tone
+each. A call a person or Station refused reads **User denied** or **Blocked by
+Station**, after a reload as well, and never also **No result recorded**, the one
+phrase for a call with no result.
 Check `node_modules/@kontourai/ui/tokens/tokens.css` before using a token that
 is not listed here. Existing components also use the older Station variables
 in `src-ui/src/index.css` (`--text-primary`, `--bg-secondary` and similar);
