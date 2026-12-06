@@ -146,6 +146,21 @@ export async function storeConversation(page: Page, awaitingApproval = false) {
       ),
   );
   await page.route(
+    `**/agents/station/conversations/${THREAD_ID}/messages`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: [
+                { role: 'user', parts: [{ type: 'text', text: PROMPT }] },
+                { role: 'assistant', parts: [{ type: 'text', text: ANSWER }] },
+              ],
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
     `**/api/conversations/${THREAD_ID}/acknowledgement`,
     (route) => route.fulfill(json({ success: true })),
   );
