@@ -1,0 +1,159 @@
+/** @vitest-environment jsdom */
+import { resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import {
+  assertNoImportsSurvive,
+  chromiumIsInstalled,
+  resolveCssImports,
+} from '../../../tests/helpers/css-cascade-fixture';
+
+/**
+ * Shell polish that only a real layout can show, measured with the real
+ * stylesheets:
+ *
+ * - a plain toast is one line when it fits, and its actions wrap only when
+ *   the message does;
+ * - the phone dock sheet's panel takes focus from script and draws no ring.
+ */
+const REPO_ROOT = resolve(import.meta.dirname, '../../..');
+const css = [
+  '../index.css',
+  '../components/notifications/NotificationContainer.css',
+  '../components/chat-dock/MobileInboxPanel.css',
+]
+  .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+  .join('\n');
+assertNoImportsSurvive(css);
+const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
+
+/** The structure `NotificationContainer` renders for a plain link toast. */
+function toast(message: string, withActions = true) {
+  return `<div class="notification-container" style="position:static;width:min(400px,calc(100vw - 40px))">
+    <div class="toast-card" data-testid="toast-card">
+      <div class="toast-card__header">
+        <div class="toast-card__content">
+          <div class="toast-card__message"><span class="toast-card__repeat">!</span><span id="message">${message}</span><span class="toast-card__repeat"> ×3</span></div>
+        </div>
+        <button type="button" class="toast-card__dismiss" id="dismiss" aria-label="Dismiss notification">×</button>
+      </div>
+      ${
+        withActions
+          ? `<div class="toast-card__actions"><button type="button" class="toast-card__action toast-card__action--link" id="link">Runs</button><button type="button" class="action-overflow__trigger toast-card__more" id="more" aria-label="More actions">⋯</button></div>`
+          : ''
+      }
+    </div>
+  </div>`;
+}
+
+describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
+  let browser: Awaited<ReturnType<typeof chromium.launch>>;
+  beforeAll(async () => {
+    browser = await chromium.launch();
+  });
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  async function rows(width: number, html: string) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    await page.setContent(`<!doctype html><style>${css}</style>${html}`);
+    const measured = await page.evaluate(() => {
+      const centre = (id: string) => {
+        const box = document.getElementById(id)?.getBoundingClientRect();
+        return box ? Math.round(box.top + box.height / 2) : null;
+      };
+      const card = document
+        .querySelector('.toast-card')
+        ?.getBoundingClientRect();
+      return {
+        card: card
+          ? { height: Math.round(card.height), right: Math.round(card.right) }
+          : null,
+        message: centre('message'),
+        link: centre('link'),
+        more: centre('more'),
+        dismiss: centre('dismiss'),
+        dismissRight: Math.round(
+          document.getElementById('dismiss')?.getBoundingClientRect().right ??
+            0,
+        ),
+      };
+    });
+    await page.close();
+    return measured;
+  }
+
+  test.each([[1440], [390]])(
+    'at %ipx a short toast keeps icon, message, ×n, link, ⋯ and × on one line',
+    async (width) => {
+      const m = await rows(width, toast('Daily digest started'));
+      for (const part of [m.link, m.more, m.dismiss]) {
+        expect(
+          Math.abs((part ?? 0) - (m.message ?? 0)),
+          'a part of the toast left the message line',
+        ).toBeLessThanOrEqual(3);
+      }
+      // One line of text plus the card's padding, not two stacked rows.
+      expect(m.card?.height).toBeLessThanOrEqual(56);
+      // × stays at the card's right edge.
+      expect(m.dismissRight).toBeGreaterThan((m.card?.right ?? 0) - 24);
+    },
+  );
+
+  test('a long message wraps first, and the actions drop under it with × still last', async () => {
+    const long =
+      'The nightly digest failed because the connection to the engine was refused twice in a row and again';
+    const m = await rows(390, toast(long));
+    expect(m.link, 'the link stayed beside a wrapped message').toBeGreaterThan(
+      (m.message ?? 0) + 8,
+    );
+    expect(m.more).toBe(m.link);
+    expect(m.dismiss, 'the × left the actions line').toBe(m.link);
+  });
+
+  test('a toast with no actions keeps × at the right edge, level with the message', async () => {
+    const m = await rows(390, toast('Copied', false));
+    expect(Math.abs((m.dismiss ?? 0) - (m.message ?? 0))).toBeLessThanOrEqual(
+      3,
+    );
+    expect(m.dismissRight).toBeGreaterThan((m.card?.right ?? 0) - 24);
+  });
+
+  test('the phone dock sheet panel takes focus without painting a ring', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      await page.setContent(
+        `<!doctype html><style>${css}</style><button id="before" type="button">Open</button><section class="mobile-inbox" id="panel" tabindex="-1" style="height:200px"><button type="button">Inside</button></section>`,
+      );
+      // Keyboard modality first, so the engine treats the focus as visible.
+      await page.keyboard.press('Tab');
+      await page.evaluate(() =>
+        (document.getElementById('panel') as HTMLElement).focus(),
+      );
+      const ring = await page.evaluate(() => {
+        const panel = document.getElementById('panel') as HTMLElement;
+        const style = getComputedStyle(panel);
+        return {
+          focused: document.activeElement === panel,
+          style: style.outlineStyle,
+          width: style.outlineWidth,
+        };
+      });
+      expect(ring.focused).toBe(true);
+      expect(ring.style === 'none' || ring.width === '0px').toBe(true);
+      // The control inside keeps its own ring.
+      await page.keyboard.press('Tab');
+      const inner = await page.evaluate(() => {
+        const style = getComputedStyle(document.activeElement as HTMLElement);
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      expect(inner.style).not.toBe('none');
+      expect(inner.width).not.toBe('0px');
+    } finally {
+      await page.close();
+    }
+  });
+});

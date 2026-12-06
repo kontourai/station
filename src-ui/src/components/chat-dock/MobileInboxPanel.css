@@ -13,6 +13,14 @@
   display: none;
 }
 
+/* The panel takes focus from script (`tabIndex={-1}`) so the sheet is
+   announced; it is a container, not a control, so it paints no ring of its own.
+   Focus rings belong to the controls inside, which keep theirs. */
+.mobile-inbox:focus,
+.mobile-inbox:focus-visible {
+  outline: none;
+}
+
 .mobile-inbox__toolbar {
   display: flex;
   align-items: center;

@@ -336,6 +336,29 @@ export type ResolveModelLabel = (modelId: string | null | undefined) => string;
 export const defaultResolveModelLabel: ResolveModelLabel = (modelId) =>
   modelIdentityLabel(modelId);
 
+/**
+ * A chat that stored no project name falls back to its slug, which is an id,
+ * not a name. Where the project list is at hand, a row reads the project's
+ * name, the way the compact dock row looks it up. A slug the list does not
+ * know stays as it is: that row has nothing better to say.
+ */
+export function withProjectNames(
+  items: HomeWorkItem[],
+  projectNames: ReadonlyMap<string, string>,
+): HomeWorkItem[] {
+  if (projectNames.size === 0) return items;
+  let changed = false;
+  const named = items.map((item) => {
+    const name = item.projectSlug
+      ? projectNames.get(item.projectSlug)
+      : undefined;
+    if (!name || item.projectLabel !== item.projectSlug) return item;
+    changed = true;
+    return { ...item, projectLabel: name };
+  });
+  return changed ? named : items;
+}
+
 export function buildHomeWorkItems({
   chats,
   sessions,

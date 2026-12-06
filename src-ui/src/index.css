@@ -989,6 +989,14 @@ button:hover:where(:not(:disabled)) {
   box-shadow: var(--st-elev-2);
 }
 
+/* On a phone the dialog is the shared bottom sheet (`responsive-sheet`, below):
+   it rests on the bottom edge with no border under it, and keeps a gap above
+   so the screen underneath still shows. */
+.station-dialog__overlay.responsive-sheet[data-sheet] > .station-dialog {
+  max-height: calc(100% - var(--k-space-6)) !important;
+  border-bottom-width: 0;
+}
+
 .station-dialog--sm {
   width: min(420px, 100%);
 }
