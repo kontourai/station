@@ -282,6 +282,7 @@ export function SubagentTranscriptCard({
               childId={item.childId}
               turnId={item.controls?.steer?.turnId}
               running={running}
+              statusLabel={statusLabel}
               name={title}
               historyAvailable={!!item.transcript}
             />

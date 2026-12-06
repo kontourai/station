@@ -92,7 +92,7 @@ function measureFullHeight(
 ) {
   const overlayTop = overlay.getBoundingClientRect().top;
   return Math.max(
-    panelRect.height,
+    0,
     Math.round(panelRect.bottom - overlayTop - fullTopGap(handle)),
   );
 }
@@ -147,7 +147,6 @@ export function useResponsiveSheetGesture({
   const handleRef = useRef<HTMLDivElement>(null);
   const [docked, setDocked] = useState(false);
   const [handleStyle, setHandleStyle] = useState<CSSProperties>({});
-  const defaultHeightRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const onDismissRef = useRef(onDismiss);
@@ -219,7 +218,6 @@ export function useResponsiveSheetGesture({
     if (enabled) return;
     cleanupRef.current?.();
     clearSettleTimer();
-    defaultHeightRef.current = null;
     overlayRef.current?.removeAttribute(EXPANDED_ATTRIBUTE);
     if (overlayRef.current) publishFullHeight(overlayRef.current, null);
     const panel = panelRef.current;
@@ -271,7 +269,6 @@ export function useResponsiveSheetGesture({
               const current = panelRef.current;
               if (!current?.isConnected) return;
               overlayRef.current?.removeAttribute(EXPANDED_ATTRIBUTE);
-              defaultHeightRef.current = null;
               clearInlineGeometry(current);
               syncHandle();
             }),
@@ -292,7 +289,6 @@ export function useResponsiveSheetGesture({
       }
       panel.style.height = `${metrics.defaultHeight}px`;
       after(() => {
-        defaultHeightRef.current = null;
         clearInlineGeometry(panel);
       });
     },
@@ -316,12 +312,11 @@ export function useResponsiveSheetGesture({
       const wasExpanded = overlay.hasAttribute(EXPANDED_ATTRIBUTE);
       const panelRect = panel.getBoundingClientRect();
       const startHeight = panelRect.height;
-      // Default is the height the consumer's CSS gives the sheet; measured
-      // the first time it is dragged from rest and kept while expanded,
-      // where the CSS height is no longer on screen to measure.
-      if (!wasExpanded || defaultHeightRef.current === null)
-        defaultHeightRef.current = startHeight;
-      const defaultHeight = defaultHeightRef.current;
+      // Read the current CSS default again after rotation or a keyboard resize.
+      if (wasExpanded) overlay.removeAttribute(EXPANDED_ATTRIBUTE);
+      const defaultHeight = wasExpanded
+        ? panel.getBoundingClientRect().height
+        : startHeight;
       // Snapshotted per gesture, like the dock's drag (archive#1052): the
       // Android URL bar collapsing mid-drag must not move the ceiling.
       const fullHeight = Math.max(
@@ -332,13 +327,10 @@ export function useResponsiveSheetGesture({
       const canExpand = sheetCanExpand(defaultHeight, fullHeight);
 
       // From here the inline style owns the geometry: freeze the current
-      // height so leaving the expanded attribute (whose CSS is !important)
-      // is not a visible jump, and lift the consumer's max-height so the
-      // panel can grow past it.
+      // height before painting and lift the consumer’s height cap.
       panel.style.transition = 'none';
       panel.style.height = `${startHeight}px`;
       panel.style.maxHeight = 'none';
-      overlay.removeAttribute(EXPANDED_ATTRIBUTE);
 
       const pointerId = event.pointerId;
       const startY = event.clientY;

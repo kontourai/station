@@ -41,7 +41,7 @@ installVisualViewportInset(window);
 const icon = <span className="composer-choice__icon"><svg width="24" height="24"/></span>;
 createRoot(document.getElementById('root')).render(<>
   <DialogHistoryHostBoundary>
-    <ResponsiveDialogSurface onClose={()=>{}} ariaLabel="Notifications" layer="dialog" overlayClassName="notification-history-overlay" panelClassName="notification-history notification-history--sheet">
+    <ResponsiveDialogSurface onClose={()=>{}} ariaLabel="Notifications" layer="dialog" overlayClassName="notification-history-overlay responsive-sheet" panelClassName="notification-history notification-history--sheet">
       <div style={{height: 120}}>All caught up</div>
     </ResponsiveDialogSurface>
   </DialogHistoryHostBoundary>
