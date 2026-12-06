@@ -105,6 +105,7 @@ export function GlobalFind({
   const includesCommands = kind === 'All' || kind === 'Commands';
   const wantRecentTasks = !needle && (kind === 'Tasks' || kind === 'All');
   const recent = useTasksQuery(projectId, {
+    limit: 4,
     requestScope: scope ?? undefined,
     enabled: !!scope?.isCurrent() && wantRecentTasks && !inspector,
   });
@@ -174,7 +175,7 @@ export function GlobalFind({
         (chat) =>
           (!projectId || chat.projectSlug === projectId) &&
           (!needle ||
-            chat.title
+            (chat.title || chat.agentSlug)
               .toLocaleLowerCase()
               .includes(needle.toLocaleLowerCase())),
       )
@@ -194,9 +195,7 @@ export function GlobalFind({
     }
   }
   if (wantRecentTasks && scope?.isCurrent()) {
-    for (const task of [...(recent.data ?? [])]
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, 4)) {
+    for (const task of recent.data ?? []) {
       candidates.push({
         id: `task:${task.id}`,
         title: task.title,
@@ -281,14 +280,21 @@ export function GlobalFind({
     kind !== 'Chats' &&
     needle.length >= 2 &&
     (!ready || search.isFetching);
+  const chatsComplete =
+    inventory.isSuccess &&
+    inventory.isFetchedAfterMount &&
+    !inventory.isFetching &&
+    !inventory.hasMore;
   const showEmpty =
     needle &&
     !visible.length &&
     (kind === 'Chats'
-      ? inventory.isSuccess && !inventory.isFetching && !inventory.hasMore
+      ? chatsComplete
       : kind === 'Commands'
         ? shell.settingsState === 'idle'
-        : ready &&
+        : (kind !== 'All' ||
+            (chatsComplete && (projectId || shell.settingsState === 'idle'))) &&
+          ready &&
           !search.isError &&
           !search.isFetching &&
           search.data?.state === 'complete');
@@ -417,7 +423,7 @@ export function GlobalFind({
           }
         />
       )}
-      {kind === 'Chats' && inventory.hasMore && (
+      {wantChats && inventory.hasMore && (
         <Button
           variant="secondary"
           disabled={inventory.isFetching}

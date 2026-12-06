@@ -32,7 +32,17 @@ does not open while another dialog is open, and you can rebind it under
 in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
-With nothing typed, the palette starts with **Suggestions** (such as New chat
+When the **Global find** Feature Preview is enabled in Settings → Advanced,
+the header and keyboard shortcut open one search for chats, Tasks, messages,
+places and commands. An empty search shows recent work and suggested actions.
+Type two characters to search Task and message content. Choose **Commands**
+or start with `>` to search commands. Use **Project scope** to narrow your
+search. Search from a Project starts there, and **All Projects** widens it.
+Choose **Read matched message** to inspect the exact text. **Back to search**
+returns to the selected result. Under **Messages**, **Search connected Stations**
+opens the connected message search.
+
+With the preview off and nothing typed, the palette starts with **Suggestions** (such as New chat
 and New Board), then **Recent** (up to five items you ran on this device,
 newest first), then **Places** to go. Every other command follows under its
 usual group. Rows with a shortcut show it.
