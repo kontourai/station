@@ -1,0 +1,9 @@
+{
+  "revision": "203c70cfa335bc825be575b3be5e0d4bd2458777",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Clarifies the earlier note on this page, which said a cut-off delegate reads Cut off on its card and row. The Agents row and the background-task chip read Cut off for a completed delegate. The chat's sub-agent card has the same logic, but nothing sends it a cut-off child yet (a delegate has no card in its parent's transcript, and engine sub-agents do not report the stop). The Cut off glossary entry itself stays accurate.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Clarifies the earlier note on this page, which said a cut-off delegate reads Cut off instead of Run finished on its subagent card. That holds for the Agents row and the background-task chip. The chat's sub-agent card does not receive a cut-off delegate today, and the page names no status words, so nothing on it changes.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/background-tasks-store.ts","src-ui/src/utils/child-work-display.ts"]}
+  ]
+}

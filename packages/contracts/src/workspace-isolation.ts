@@ -1,3 +1,15 @@
+export type ParallelWriterPolicy = 'isolate' | 'share-with-warning' | 'refuse';
+
+export const PARALLEL_WRITER_REFUSED_CODE = 'parallel_writer_refused';
+export const PARALLEL_WRITER_WARNING_CODE = 'parallel_writer_workspace';
+
+export const PARALLEL_WRITER_DECISION_METADATA_KEY = 'parallelWriterDecision';
+
+export interface ParallelWriterDecision {
+  policy: ParallelWriterPolicy;
+  reason: string;
+}
+
 export type WorkspaceIsolationMode = 'shared' | 'worktree';
 
 /**
@@ -238,3 +250,14 @@ export type WorktreeOutputSettlementRefusal =
   | 'pull-request-unavailable'
   | 'pull-request-not-open-or-merged'
   | 'pull-request-mismatch';
+
+export interface ObservedSessionWorkspace {
+  branch?: string;
+  diffStat?: {
+    insertions: number;
+    deletions: number;
+    files: number;
+    baseRef: string;
+    observedAt: string;
+  };
+}

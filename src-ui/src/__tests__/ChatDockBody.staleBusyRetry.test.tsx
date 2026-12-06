@@ -506,14 +506,34 @@ describe('ChatDockBody stale busy wait', () => {
     expect(chatInputPropsMock.current?.turnInFlight).toBe(false);
   });
 
-  test('a busy wait with no turn in flight offers Check again', () => {
-    const onRetryConversationOpen = vi.fn();
-    renderDock({ onRetryConversationOpen });
-    expect(
-      screen.getByText(/waiting for the active turn to finish/i),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    expect(onRetryConversationOpen).toHaveBeenCalledOnce();
+  test('a busy wait with no turn in flight reconciles in the background and falls back to Check again after exhaustion', async () => {
+    vi.useFakeTimers();
+    try {
+      const onRetryConversationOpen = vi.fn();
+      renderDock({ onRetryConversationOpen });
+      expect(
+        screen.queryByText(/waiting for the active turn to finish/i),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_500);
+      });
+      expect(onRetryConversationOpen).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9_000);
+      });
+      expect(onRetryConversationOpen).toHaveBeenCalledTimes(3);
+      expect(
+        screen.getByText(/waiting for the active turn to finish/i),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+      expect(onRetryConversationOpen).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // A chat reopened mid-turn resolves `busy`, but its open turn is live: the
@@ -557,7 +577,7 @@ describe('ChatDockBody stale busy wait', () => {
     ).toBeTruthy();
   });
 
-  test('the live wait sends the draft into the open turn', async () => {
+  test('the live wait queues the draft for the next turn', async () => {
     realControlsMock.enabled = true;
     renderDock({
       session: buildSession({
@@ -566,9 +586,9 @@ describe('ChatDockBody stale busy wait', () => {
       }),
     });
     expect(
-      await screen.findByPlaceholderText('Queue a follow-up…'),
+      await screen.findByRole('textbox', { name: 'Message' }),
     ).toBeTruthy();
-    const send = screen.getByRole('button', { name: 'Send' });
+    const send = screen.getByRole('button', { name: 'Queue for next turn' });
     expect(send.hasAttribute('disabled')).toBe(false);
     await act(async () => {
       fireEvent.click(send);

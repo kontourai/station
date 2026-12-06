@@ -36,6 +36,7 @@ import { useBranding } from '../../hooks/useBranding';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
+import { useCustomizePins } from '../../views/customize/useCustomizePins';
 import {
   projectLiveCount,
   projectLiveLabel,
@@ -50,15 +51,11 @@ import { Skeleton } from '../state';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
+import { PinAnnouncer } from './pinAnnouncer';
 import { useProjectListReorder } from './useProjectListReorder';
 import { useProjectSidebarState } from './useProjectSidebarState';
 import { buildSidebarClassName } from './utils';
 import './ProjectSidebar.css';
-
-const loadProjectSidebarFooter = () =>
-  import('./ProjectSidebarFooter').then((module) => ({
-    default: module.ProjectSidebarFooter,
-  }));
 
 // #5064: the Waiting on you count runs in its own chunk, only while the
 // project-overview preview is on, so the sidebar's first paint reads no
@@ -68,10 +65,12 @@ const loadWaitingOnYouSource = () =>
     (module) => ({ default: module.ProjectWaitingOnYouSource }),
   );
 
-const loadProjectSidebarBoards = () =>
-  import('./ProjectSidebarBoards').then((module) => ({
-    default: module.ProjectSidebarBoards,
-  }));
+// The quiet sidebar's rows (New chat, Automations, Apps and the footer) load
+// in their own chunk, after the frame, the Home row and the Projects list.
+const loadQuietSidebar = () => import('./QuietSidebar');
+
+// The Customize items a person pinned load only once they have one.
+const loadPinnedRows = () => import('./PinnedRows');
 
 // Capture before React removes breakpoint-keyed rows during the commit.
 class NavigationFocusSnapshot extends Component<{
@@ -214,6 +213,11 @@ function ProjectSidebarImpl() {
   // the conversation inventory here inline; see that module for what changed
   // and why.
   const projectOverviewOn = useProjectOverviewPreview();
+  const hasPins = useCustomizePins().pinned.length > 0;
+  // Once a person has had pins the announcer stays, so the words for removing
+  // the last one are said. A sidebar that never had pins draws nothing extra.
+  const hadPins = useRef(false);
+  if (hasPins) hadPins.current = true;
   const waitingOnYouBySlug = useWaitingOnYouCounts();
   const liveLanesByProject = useMemo(
     () =>
@@ -232,11 +236,37 @@ function ProjectSidebarImpl() {
     mobileTriggerRef,
     setMobileOpen,
   } = useProjectSidebarState();
+  // One set of props for every part the quiet chunk draws.
+  const quietProps = {
+    collapsed: effectiveCollapsed,
+    isMobile,
+    navigate,
+    activePath: pathname,
+    onAfterNavigate: () => setMobileOpen(false),
+    // The quiet New chat closes the drawer for the chat dock, which takes
+    // focus itself, so the drawer does not hand it back to its trigger.
+    onCloseForChat: () => {
+      keepFocusForChat.current = true;
+      setMobileOpen(false);
+    },
+  } as const;
+  const keepFocusForChat = useRef(false);
   const navigationRef = useRef<HTMLElement>(null);
   const wasMobileOpen = useRef(false);
   const returnFocusRef = useRef<HTMLElement[]>([]);
   const breakpointFocusRef = useRef<Element | null>(null);
   const [navigationHidden, setNavigationHidden] = useState(false);
+
+  // The open phone drawer is modal: a backdrop covers the page and Tab wraps
+  // inside it, so the page behind it is `inert` too, and its controls are not
+  // targets under the drawer's own rows. Declared before the focus return
+  // below: closing clears it first, so the control focus returns to can take it.
+  useLayoutEffect(() => {
+    if (!isMobile || !mobileOpen) return;
+    const shell = document.querySelector('.app__main');
+    shell?.setAttribute('inert', '');
+    return () => shell?.removeAttribute('inert');
+  }, [isMobile, mobileOpen]);
 
   useLayoutEffect(() => {
     const closed = isMobile && !mobileOpen;
@@ -253,6 +283,12 @@ function ProjectSidebarImpl() {
         ),
       );
       const main = document.querySelector<HTMLElement>('main');
+      if (keepFocusForChat.current) {
+        // Out of the closing drawer, and nowhere else: the dock focuses.
+        (document.activeElement as HTMLElement | null)?.blur();
+        setNavigationHidden(closed);
+        return;
+      }
       const chain = wasMobileOpen.current
         ? returnFocusRef.current
         : [
@@ -296,6 +332,10 @@ function ProjectSidebarImpl() {
     wasMobileOpen.current = false;
     const chain = returnFocusRef.current;
     returnFocusRef.current = [];
+    if (keepFocusForChat.current) {
+      keepFocusForChat.current = false;
+      return;
+    }
     const frame = restoreReturnFocus(chain, navigationRef.current);
     return () => cancelAnimationFrame(frame);
   }, [isMobile, mobileOpen, mobileTriggerRef]);
@@ -360,6 +400,11 @@ function ProjectSidebarImpl() {
           />
 
           <div className="sidebar__body">
+            <LazyBoundary
+              load={loadQuietSidebar}
+              pending={null}
+              componentProps={{ part: 'new-chat' as const, ...quietProps }}
+            />
             <button
               type="button"
               className={`sidebar__project-btn${isHomeActive ? ' sidebar__project-btn--active' : ''}`}
@@ -378,6 +423,11 @@ function ProjectSidebarImpl() {
               </span>
               <span className="sidebar__project-name">Home</span>
             </button>
+            <LazyBoundary
+              load={loadQuietSidebar}
+              pending={null}
+              componentProps={{ part: 'places' as const, ...quietProps }}
+            />
             {/* #2059 (D3): Activity sits directly under Home as the panel's
               other place. The destination rows used to be a band at the
               BOTTOM of the panel, below the projects, because that band was
@@ -390,6 +440,20 @@ function ProjectSidebarImpl() {
               activePath={pathname}
               onAfterNavigate={() => setMobileOpen(false)}
             />
+            {hasPins && (
+              <LazyBoundary
+                key={`pinned:${durableAuthorityNamespace ?? ''}`}
+                load={loadPinnedRows}
+                pending={null}
+                componentProps={{
+                  collapsed: effectiveCollapsed,
+                  isMobile,
+                  navigate,
+                  activePath: pathname,
+                  onAfterNavigate: () => setMobileOpen(false),
+                }}
+              />
+            )}
             <div className="sidebar__section-label sidebar__section-label--projects">
               <span className="sidebar__section-label-text">Projects</span>
               <button
@@ -493,15 +557,9 @@ function ProjectSidebarImpl() {
             )}
             <LazyBoundary
               key={durableAuthorityNamespace ?? ''}
-              load={loadProjectSidebarBoards}
+              load={loadQuietSidebar}
               pending={null}
-              componentProps={{
-                collapsed: effectiveCollapsed,
-                isMobile,
-                navigate,
-                activePath: pathname,
-                onAfterNavigate: () => setMobileOpen(false),
-              }}
+              componentProps={{ part: 'apps' as const, ...quietProps }}
             />
             <span
               role="status"
@@ -510,18 +568,15 @@ function ProjectSidebarImpl() {
             >
               {reorderAnnouncement}
             </span>
+            {/* Stays mounted once there were pins, so a pin's words are said even
+              when the pinned list that made them is gone. */}
+            {hadPins.current && <PinAnnouncer />}
           </div>
 
           <LazyBoundary
             key={`${durableAuthorityNamespace ?? ''}:${isMobile}`}
-            load={loadProjectSidebarFooter}
-            componentProps={{
-              activePath: pathname,
-              navigate,
-              isMobile,
-              collapsed: effectiveCollapsed,
-              onAfterNavigate: () => setMobileOpen(false),
-            }}
+            load={loadQuietSidebar}
+            componentProps={{ part: 'footer', ...quietProps }}
             pending={null}
           />
         </nav>

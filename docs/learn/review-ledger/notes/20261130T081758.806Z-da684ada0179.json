@@ -1,0 +1,11 @@
+{
+  "revision": "040fc1398dc2e09dcd84c8c867b54c5b98836282",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked after the Gallery's New Project steps were retargeted to the redesigned form (Name, Start empty, Create project, and the URL clone chip): the motion, testing and usage-telemetry pages cite the spec for other scenes, whose behaviour and screen names are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked after the Gallery's New Project steps were retargeted to the redesigned form (Name, Start empty, Create project, and the URL clone chip): the motion, testing and usage-telemetry pages cite the spec for other scenes, whose behaviour and screen names are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked after the Gallery's New Project steps were retargeted to the redesigned form (Name, Start empty, Create project, and the URL clone chip): the motion, testing and usage-telemetry pages cite the spec for other scenes, whose behaviour and screen names are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

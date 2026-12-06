@@ -33,6 +33,12 @@ export interface AiSdkProviderConfig {
    * connection as `config.modelRequestOptions`.
    */
   modelRequestOptions?: Record<string, unknown>;
+  /**
+   * The `fetch` this provider's own requests go through (the catalogue and the
+   * chat request alike). Unset means the global one. A provider check hands in
+   * one that holds the request to the check's destination policy.
+   */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -207,14 +213,26 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
   protected readonly apiKey?: string;
   protected readonly baseUrl?: string;
   protected readonly modelRequestOptions?: Record<string, unknown>;
+  /** The injected `fetch`, when there is one; see {@link AiSdkProviderConfig.fetch}. */
+  protected readonly injectedFetch?: typeof fetch;
 
-  constructor({ apiKey, baseUrl, modelRequestOptions }: AiSdkProviderConfig) {
+  constructor({
+    apiKey,
+    baseUrl,
+    modelRequestOptions,
+    fetch: injectedFetch,
+  }: AiSdkProviderConfig) {
+    this.injectedFetch = injectedFetch;
     this.apiKey = AiSdkLLMProvider.clean(apiKey);
     this.baseUrl = AiSdkLLMProvider.clean(baseUrl);
     this.modelRequestOptions = resolveModelRequestOptions({
       modelRequestOptions,
     });
   }
+
+  /** The `fetch` for this provider's catalogue and health requests. */
+  protected readonly httpFetch: typeof fetch = (input, init) =>
+    (this.injectedFetch ?? fetch)(input, init);
 
   private static clean(value?: string): string | undefined {
     return typeof value === 'string' && value.trim().length > 0

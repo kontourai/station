@@ -1,0 +1,9 @@
+{
+  "revision": "52edc8def5547784e783124e3724d5a2bca2bdde",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map and the getting-started guide after fix round 4: the dock pane's open-draft content check now starts from what the draft was accepted with (prompt, files, restored text) until the composer reports, so Ask keeps a draft that is still loading. New chat, drafts and the dock behave as those pages describe.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the module map and the getting-started guide after fix round 4: the dock pane's open-draft content check now starts from what the draft was accepted with (prompt, files, restored text) until the composer reports, so Ask keeps a draft that is still loading. New chat, drafts and the dock behave as those pages describe.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]}
+  ]
+}

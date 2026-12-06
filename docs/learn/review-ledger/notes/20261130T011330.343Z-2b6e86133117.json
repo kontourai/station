@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Sign-off fixes: Customize banners now render through PageCallout (same words), the card badge is the shared status pill, Ask opens on the default Agent when the Assistant cannot start. Checked the Customize landing paragraph against CustomizeLanding.tsx and AskStationButton.tsx; added the Ask fallback sentence; banner, line and Change claims still hold.","inputs":["docs/guides/connections.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

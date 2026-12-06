@@ -1,0 +1,15 @@
+{
+  "revision": "0e34056836da6921cda8309a844e417f8ad4dad6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Followed the normal host/direct/relay reader composition through its existing message-list lazy boundary. Resolved wrapper reuse does not change its props, pending UI, route authority, renderer ownership or draft identity. Built Chromium switching and long-transcript checks passed; the separate scroll diagnostic found that both builds return to the newest row after switching chats, not restored reader position.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Followed the normal host/direct/relay reader composition through its existing message-list lazy boundary. Resolved wrapper reuse does not change its props, pending UI, route authority, renderer ownership or draft identity. Built Chromium switching and long-transcript checks passed; the separate scroll diagnostic found that both builds return to the newest row after switching chats, not restored reader position.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Followed the normal host/direct/relay reader composition through its existing message-list lazy boundary. Resolved wrapper reuse does not change its props, pending UI, route authority, renderer ownership or draft identity. Built Chromium switching and long-transcript checks passed; the separate scroll diagnostic found that both builds return to the newest row after switching chats, not restored reader position.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Followed the normal host/direct/relay reader composition through its existing message-list lazy boundary. Resolved wrapper reuse does not change its props, pending UI, route authority, renderer ownership or draft identity. Built Chromium switching and long-transcript checks passed; the separate scroll diagnostic found that both builds return to the newest row after switching chats, not restored reader position.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Followed the normal host/direct/relay reader composition through its existing message-list lazy boundary. Resolved wrapper reuse does not change its props, pending UI, route authority, renderer ownership or draft identity. Built Chromium switching and long-transcript checks passed; the separate scroll diagnostic found that both builds return to the newest row after switching chats, not restored reader position.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

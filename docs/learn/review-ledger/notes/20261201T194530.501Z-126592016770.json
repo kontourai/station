@@ -1,0 +1,7 @@
+{
+  "revision": "6c000e7bbc8ce16a1dba2f1ea0f92027c8a7b902",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Cites the connections guide, whose change is the detection paragraph; this page makes no claim about engine detection or probes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"README.md","note":"Read each citing page's links to the CLI reference: invocation, chat, environment and the availability table, and the doctor mention in cli-triage. The edit renames one phrase in the environment update description; no command, flag, exit status or anchor changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read each citing page's links to the CLI reference: invocation, chat, environment and the availability table, and the doctor mention in cli-triage. The edit renames one phrase in the environment update description; no command, flag, exit status or anchor changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Read each citing page's links to the CLI reference: invocation, chat, environment and the availability table, and the doctor mention in cli-triage. The edit renames one phrase in the environment update description; no command, flag, exit status or anchor changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read each citing page's links to the CLI reference: invocation, chat, environment and the availability table, and the doctor mention in cli-triage. The edit renames one phrase in the environment update description; no command, flag, exit status or anchor changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Read each citing page's links to the CLI reference: invocation, chat, environment and the availability table, and the doctor mention in cli-triage. The edit renames one phrase in the environment update description; no command, flag, exit status or anchor changed.","inputs":["docs/reference/cli.md"]}
+  ]
+}

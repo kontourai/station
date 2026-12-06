@@ -16,7 +16,6 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'lastProject', // Navigation restore pointer to the last visited project.
   'lastProjectLayout', // Navigation restore pointer to the last visited layout.
   'recentAgents', // Derived MRU used for picker ordering, not a setting.
-  'recentLayouts', // Derived MRU used for picker ordering, not a setting.
   'station.room.recent-emoji', // Derived MRU of this viewer's reaction picks (bounded to 8) for the room reaction picker's ordering; not a setting.
   'station.switcher.recent', // Derived MRU of saved Station ids for switcher ordering (bounded to 20), not a setting.
   'station-device-settings-v1', // The versioned device-settings envelope itself.
@@ -25,7 +24,6 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station.staged-handoff-recovery.v1', // Authority-partitioned pointers to exact staged Send attempts. Payloads remain in IndexedDB.
   'station-browser-relay-account-scope-event-v1', // Transient cross-tab relay account-scope signal; written and removed, never a setting or credential.
   'station-outbound-unlocked-renderers', // Cross-window runtime signal: boot ids of renderers whose outbox liveness lock could not be taken, so other windows read them as unknown rather than gone (lib/outboundQueueLease.ts). Bounded to 32 ids; never a setting or credential.
-  'station.background-tasks.sections', // Ephemeral panel disclosure state.
   'station.agents-pane.scope', // Ephemeral Agents pane scope (this chat / all chats), view state not a setting.
   'station.agents-pane.collapsed-chats', // Agents pane chat groups this viewer collapsed; disclosure view state, not a setting.
   'station.chatDock.snap', // Ephemeral dock geometry/snap state.
@@ -69,6 +67,8 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'core/remotePluginBundleConsent.ts', // Consent is scoped by the normalized remote plugin origin.
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
   'utils/activity-snooze-store.ts', // Authority-partitioned snooze map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
+  'utils/inbox-pin-store.ts', // Bounded, authority-partitioned pins with private storage keys.
+  'utils/home-card-dismissals.ts', // Which Home cards this device closed, kept per verified Station: the key is `[module-private prefix, authority namespace]` and never leaves the module, every export takes a semantic card id and namespace, and with no verified authority nothing is read or written. Bounded to five known card ids, not a setting and never sent to the server.
   'utils/inbox-dismissal-store.ts', // Authority-partitioned bounded dismissal map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
 ]);
 

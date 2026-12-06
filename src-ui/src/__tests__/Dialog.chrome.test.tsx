@@ -4,7 +4,8 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { Dialog } from '../components/Dialog';
 
@@ -12,6 +13,18 @@ const INDEX_CSS = readFileSync(
   join(import.meta.dirname, '..', 'index.css'),
   'utf8',
 );
+
+function Result() {
+  const [long, setLong] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setLong((value) => !value)}>
+        toggle
+      </button>
+      {long && <p>a long result arrives</p>}
+    </>
+  );
+}
 
 describe('Dialog — the one Station dialog chrome (SHELL-02)', () => {
   test('renders eyebrow, title, subtitle, close X, body and footer in one contract', () => {
@@ -36,6 +49,69 @@ describe('Dialog — the one Station dialog chrome (SHELL-02)', () => {
     ).toBeTruthy();
     expect(document.querySelector('.station-dialog__body')).toBeTruthy();
     expect(document.querySelector('.station-dialog__footer')).toBeTruthy();
+  });
+
+  test('the body is a keyboard stop only while its content overflows', () => {
+    const sizes = { scrollHeight: 100, clientHeight: 400 };
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(() => sizes.scrollHeight);
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => sizes.clientHeight);
+    try {
+      const view = render(
+        <Dialog title="Short" closeLabel="Close short" onClose={vi.fn()}>
+          <p>fits</p>
+        </Dialog>,
+      );
+      const body = () =>
+        document.querySelector('.station-dialog__body') as HTMLElement;
+      // Nothing to scroll: the body is not in the Tab order.
+      expect(body().hasAttribute('tabindex')).toBe(false);
+      sizes.scrollHeight = 900;
+      view.rerender(
+        <Dialog title="Short" closeLabel="Close short" onClose={vi.fn()}>
+          <p>fits</p>
+          <p>and then it grows</p>
+        </Dialog>,
+      );
+      expect(body().getAttribute('tabindex')).toBe('0');
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
+  });
+
+  test('a child that grows or shrinks by its own state moves the stop with it (Dialog is not re-rendered)', async () => {
+    const sizes = { scrollHeight: 100, clientHeight: 400 };
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(() => sizes.scrollHeight);
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(() => sizes.clientHeight);
+    try {
+      render(
+        <Dialog title="Output" closeLabel="Close output" onClose={vi.fn()}>
+          <Result />
+        </Dialog>,
+      );
+      const body = () =>
+        document.querySelector('.station-dialog__body') as HTMLElement;
+      expect(body().hasAttribute('tabindex')).toBe(false);
+      // The child updates by itself: the extent grows, the box stays capped.
+      sizes.scrollHeight = 900;
+      fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+      await waitFor(() => expect(body().getAttribute('tabindex')).toBe('0'));
+      // …and gives the stop back when the content shrinks again.
+      sizes.scrollHeight = 100;
+      fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+      await waitFor(() => expect(body().hasAttribute('tabindex')).toBe(false));
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
   });
 
   test('the title names the dialog for assistive tech', () => {

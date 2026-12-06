@@ -492,9 +492,15 @@ export async function runSessionsTranscript(
   const cursor = optionalValueFlag(parsed, 'cursor');
   if (aroundMessageId && cursor)
     throw new Error('Use --around or --cursor, not both.');
+  const from = optionalValueFlag(parsed, 'from');
+  if (from !== undefined && from !== 'start' && from !== 'end')
+    throw new Error('--from must be start or end.');
+  if (from === 'end' && (aroundMessageId || cursor))
+    throw new Error('Use --from=end alone, not with --around or --cursor.');
   const limit = parseCount(parsed, 'limit', 1);
   const page = await readConversation(apiBase, id, {
     ...(aroundMessageId ? { aroundMessageId } : {}),
+    ...(from ? { from } : {}),
     ...(cursor ? { cursor } : {}),
     ...(limit !== undefined ? { limit } : {}),
   });

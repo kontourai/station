@@ -184,6 +184,13 @@ function git(args) {
 // expression from acquiring the same exception elsewhere in the file.
 const REVIEWED_PROTOCOL_BRANCHES = [
   {
+    file: 'src-server/services/orchestration/session-agent-resolution.ts',
+    expression: "provider !== 'acp'",
+    count: 1,
+    reason:
+      'Only the ACP adapter withholds a prepared first-turn Station guidance receipt while resuming and republishes it when the resume falls back to a fresh native session (#5703); other engines resume their transcript or start fresh, so a resume needs no first-turn guidance.',
+  },
+  {
     file: 'packages/sdk/src/device-code-login.ts',
     expression: "value.engine !== 'codex'",
     count: 1,
@@ -220,7 +227,7 @@ const REVIEWED_PROTOCOL_BRANCHES = [
   },
   {
     file: 'src-server/routes/connections/app-home.ts',
-    expression: "target.engine.provider === 'claude'",
+    expression: "at.engine === 'claude'",
     count: 1,
     reason:
       'Cancels the matching browser-code or device-code sign-in protocol.',

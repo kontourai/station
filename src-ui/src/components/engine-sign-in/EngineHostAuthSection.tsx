@@ -45,12 +45,14 @@ function InstallBlock({
   engineName,
   install,
   allowed,
+  engineOn,
   connectionId,
   scope,
 }: {
   engineName: string;
   install: NonNullable<EngineHostAuthView['install']>;
   allowed: boolean;
+  engineOn: boolean;
   connectionId: string;
   scope: Scope;
 }) {
@@ -83,11 +85,14 @@ function InstallBlock({
       {!allowed && (
         <small>This device is not allowed to install engines.</small>
       )}
+      {allowed && !engineOn && (
+        <small>Turn this engine on to install it.</small>
+      )}
       <div className="engine-sign-in__key">
         <Button
           size="sm"
           variant="primary"
-          disabled={!allowed}
+          disabled={!allowed || !engineOn}
           pending={mutation.isPending}
           onClick={() => mutation.mutate({ consent: true })}
         >
@@ -211,6 +216,7 @@ export function EngineHostAuthSection({
   engineName,
   hostAuth,
   signInAllowed,
+  engineOn,
   scope,
   onSignedIn,
 }: {
@@ -218,6 +224,8 @@ export function EngineHostAuthSection({
   engineName: string;
   hostAuth: EngineHostAuthView;
   signInAllowed: boolean;
+  /** False for a turned-off engine: no new sign-in or install starts. */
+  engineOn: boolean;
   scope: Scope;
   onSignedIn: () => void;
 }) {
@@ -237,11 +245,12 @@ export function EngineHostAuthSection({
   const current = login.data ?? null;
   const completedAt = useRef<string | null>(null);
   useEffect(() => {
-    if (current?.phase !== 'completed') return;
+    // A turned-off engine reconnects for nothing, not even an earlier login.
+    if (!engineOn || current?.phase !== 'completed') return;
     if (completedAt.current === current.startedAt) return;
     completedAt.current = current.startedAt;
     onSignedIn();
-  }, [current, onSignedIn]);
+  }, [current, onSignedIn, engineOn]);
 
   const running =
     current?.phase === 'starting' ||
@@ -251,6 +260,7 @@ export function EngineHostAuthSection({
   const error = loginMutation.error || signOut.error;
   const canStart =
     signInAllowed &&
+    engineOn &&
     !running &&
     hostAuth.policy === 'allowed' &&
     hostAuth.identities.includes(identity) &&
@@ -264,6 +274,7 @@ export function EngineHostAuthSection({
           engineName={engineName}
           install={hostAuth.install}
           allowed={hostAuth.allowed.install}
+          engineOn={engineOn}
           connectionId={connectionId}
           scope={scope}
         />
@@ -330,7 +341,7 @@ export function EngineHostAuthSection({
               <select
                 id={`host-auth-identity-${connectionId}`}
                 value={identity}
-                disabled={!signInAllowed || running}
+                disabled={!signInAllowed || !engineOn || running}
                 onChange={(event) =>
                   setIdentity(event.target.value as HostAuthIdentityChoice)
                 }

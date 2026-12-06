@@ -34,6 +34,9 @@ test('approval picker notes line up with its menu rows at phone and desktop widt
       content:
         resolveCssImports(resolve(import.meta.dirname, '../index.css')) +
         resolveCssImports(
+          resolve(import.meta.dirname, '../components/control-surfaces.css'),
+        ) +
+        resolveCssImports(
           resolve(import.meta.dirname, '../components/chat/chat.css'),
         ),
     });

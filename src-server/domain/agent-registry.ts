@@ -23,6 +23,7 @@ import {
   STATION_AGENT_ID,
 } from '@kontourai/station-contracts/agent-identity';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import { raceWithSignal } from '../utils/bounded-async.js';
 import type { ConfigLoader } from './config-loader.js';
 import {
   canonicalStationHome,
@@ -403,7 +404,9 @@ export async function loadOrCreateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
-  await ensureStationHomeSchema(homeDir);
+  // The recheck read's ceiling cannot bound a synchronous wait on the home
+  // schema lock taken inside this call (#5842).
+  await raceWithSignal(ensureStationHomeSchema(homeDir), signal);
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {
     signal?.throwIfAborted();
     const signature = await registrySignature(homeDir);
@@ -499,6 +502,28 @@ interface RegisterEngineConnectionOptions {
   onDeclined?: 'clear' | 'abort';
 }
 
+/**
+ * Everything about an identity that can refuse its registration without
+ * reading the registry: the retired and reserved ids, and an Agent that
+ * already owns the id. A caller that persists settings for the identity runs
+ * this first, so a refusal never leaves those settings behind.
+ */
+export async function assertEngineConnectionRegistrable(
+  configLoader: ConfigLoader,
+  id: EngineConnectionId,
+): Promise<void> {
+  assertCustomAgentIdentity(id);
+  if (id === 'station') throw new ReservedStationIdentityError();
+  // A matching persisted definition is the desired materialized form. An
+  // unrelated record using this id remains a collision.
+  if (await configLoader.agentExists(String(id))) {
+    const existing = await configLoader.loadAgent(String(id));
+    if (existing.execution?.agentConnectionId !== id) {
+      throw new DefaultAgentMutationError(String(id));
+    }
+  }
+}
+
 async function registerEngineConnectionDetailed(
   configLoader: ConfigLoader,
   id: EngineConnectionId,
@@ -507,17 +532,8 @@ async function registerEngineConnectionDetailed(
   },
   options: RegisterEngineConnectionOptions = {},
 ): Promise<{ registry: AgentRegistry; created: boolean }> {
-  assertCustomAgentIdentity(id);
+  await assertEngineConnectionRegistrable(configLoader, id);
   const connectionId = id;
-  if (connectionId === 'station') throw new ReservedStationIdentityError();
-  // A matching persisted definition is the desired materialized form. An
-  // unrelated record using this id remains a collision.
-  if (await configLoader.agentExists(String(connectionId))) {
-    const existing = await configLoader.loadAgent(String(connectionId));
-    if (existing.execution?.agentConnectionId !== connectionId) {
-      throw new DefaultAgentMutationError(String(connectionId));
-    }
-  }
 
   const onDeclined = options.onDeclined ?? 'clear';
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {

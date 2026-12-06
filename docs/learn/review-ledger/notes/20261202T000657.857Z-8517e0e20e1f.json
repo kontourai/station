@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Edited for slice 1.10b: removed the guided-engine-setup row; docs:feature-previews:check passes with no stale row.","inputs":["docs/user/settings.md"]}
+  ]
+}

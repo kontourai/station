@@ -58,21 +58,6 @@ export function useAgentsLoaded(): boolean {
 }
 
 /**
- * True once the catalog has ANSWERED — successfully or not. Deliberately
- * distinct from `useAgentsLoaded` (success only): a caller that must not
- * stall forever on an unavailable catalog needs "the question was asked and
- * answered", not "the answer was good". The first-run engines chapter
- * (archive#3027) gates on both — it waits for an answer here, then treats a
- * FAILED catalog as "no work", because without the agent list it cannot tell
- * an engine that is already enabled from one that is not, and guessing
- * creates duplicates.
- */
-export function useAgentsSettled(): boolean {
-  const { isSuccess, isError } = useAgentsQuery();
-  return isSuccess || isError;
-}
-
-/**
  * The catalog READ's own state, for a surface that must distinguish "still
  * arriving" from "answered, and the answer was a failure" — and offer the
  * retry in the second case.

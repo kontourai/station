@@ -27,13 +27,20 @@ interface ConversationEnvelope<T> {
 export async function readConversation(
   apiBase: string,
   conversationId: string,
-  query: { cursor?: string; aroundMessageId?: string; limit?: number } = {},
+  query: {
+    cursor?: string;
+    aroundMessageId?: string;
+    /** `end` reads the newest page first; not with cursor or aroundMessageId. */
+    from?: 'start' | 'end';
+    limit?: number;
+  } = {},
   opts?: ClientRequestOptions,
 ): Promise<ConversationReadPage> {
   const params = new URLSearchParams();
   if (query.cursor !== undefined) params.set('cursor', query.cursor);
   if (query.aroundMessageId !== undefined)
     params.set('aroundMessageId', query.aroundMessageId);
+  if (query.from !== undefined) params.set('from', query.from);
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   const response = await getJson(
     `${apiBase}/api/conversations/${encodeURIComponent(conversationId)}/read${params.size ? `?${params}` : ''}`,
@@ -189,9 +196,10 @@ export async function listAgentConversations(
 export async function listAgentConversationPage(
   apiBase: string,
   agentSlug: string,
-  opts?: ConversationInventoryOptions,
+  opts?: ConversationInventoryOptions & { source?: 'runtime' },
 ): Promise<ConversationInventoryPage> {
   const params = new URLSearchParams();
+  if (opts?.source) params.set('source', opts.source);
   if (opts?.cursor) params.set('cursor', opts.cursor);
   if (opts?.limit !== undefined) params.set('limit', String(opts.limit));
   const query = params.size ? `?${params.toString()}` : '';

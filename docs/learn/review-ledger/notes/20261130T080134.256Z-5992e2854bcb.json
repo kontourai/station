@@ -1,0 +1,9 @@
+{
+  "revision": "1e6589aebc4a26c6cd79f1fe67ba50d40429fdfa",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the optional mixed-age fixture delta at 1e6589aeb: four recent sessions, 996 sessions aged 8-90 days, and createdAt before updatedAt. Default recent fixture behavior is retained. Testing and E2E matrix still describe fixture-backed Home evidence, not real backend or physical-device performance; implementer mutation catches removal of the intended age span.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the optional mixed-age fixture delta at 1e6589aeb: four recent sessions, 996 sessions aged 8-90 days, and createdAt before updatedAt. Default recent fixture behavior is retained. Testing and E2E matrix still describe fixture-backed Home evidence, not real backend or physical-device performance; implementer mutation catches removal of the intended age span.","inputs":["tests/helpers/task-first-home.ts"]}
+  ]
+}

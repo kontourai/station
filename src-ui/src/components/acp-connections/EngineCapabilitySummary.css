@@ -50,14 +50,10 @@
   font-size: var(--k-text-sm);
 }
 
-.engine-capability-summary__recovery > summary {
-  min-height: 44px;
-  align-content: center;
-  cursor: pointer;
+/* The folded recovery details sit in a card: the toggle reads at the body
+   size, not the page's section-title size. */
+.engine-capability-summary__recovery > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 44px);
   color: var(--k-text-muted);
-}
-
-.engine-capability-summary__recovery > summary:focus-visible {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 2px;
+  font-size: var(--k-text-sm);
 }

@@ -39,6 +39,11 @@ export interface ConfirmModalProps {
   pending?: boolean;
   /** A failed confirmation stays in context and is announced in the dialog. */
   error?: string | null;
+  /**
+   * Extra overlay classes, e.g. `responsive-sheet` to dock as the shared
+   * bottom sheet on a phone.
+   */
+  overlayClassName?: string;
 }
 
 /**
@@ -77,6 +82,7 @@ export function ConfirmModal({
   pending = false,
   error = null,
   eyebrow,
+  overlayClassName,
 }: ConfirmModalProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -115,6 +121,7 @@ export function ConfirmModal({
         onClose={onCancel}
         role={role}
         size="sm"
+        {...(overlayClassName ? { overlayClassName } : {})}
         panelClassName={`station-dialog--${variant}`}
         initialFocusRef={cancelRef}
         initialFocusPolicy="always"

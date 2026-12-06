@@ -150,7 +150,11 @@
 /* The pill is the shared viewer chrome (`.live-surface-controls`), placed
    in the player's corner. Its look lives with that component; here it is
    one tight row of 44px targets, so most of the picture stays in view. */
-.float-over-chat__pill {
+.live-surface-controls.float-over-chat__pill {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 2px;
   position: absolute;
   right: 2px;
@@ -279,9 +283,25 @@
 }
 
 .float-over-chat__resize--southwest {
-  bottom: -8px;
+  bottom: -4px;
   cursor: nesw-resize;
-  left: -8px;
+  height: 28px;
+  left: -4px;
+  width: 28px;
+}
+
+.float-over-chat__resize--southwest::after {
+  background: var(--k-panel);
+  border-bottom: 2px solid var(--k-text);
+  border-left: 2px solid var(--k-text);
+  border-radius: 2px;
+  bottom: 7px;
+  content: "";
+  height: 11px;
+  left: 7px;
+  pointer-events: none;
+  position: absolute;
+  width: 11px;
 }
 
 .float-over-chat__resize--southeast {
@@ -356,4 +376,51 @@
   flex: 1 1 200px;
   font-size: 0.8125rem;
   margin: 0;
+}
+
+.float-over-chat__browser-handoff {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--k-space-2);
+}
+
+.float-over-chat__browser-handoff button,
+.float-over-chat__browser-dialog-header button {
+  min-height: 44px;
+}
+
+.float-over-chat__browser-dialog-overlay.responsive-surface-overlay {
+  padding: 0;
+}
+
+.float-over-chat__browser-dialog.responsive-surface-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  background: var(--k-panel);
+  color: var(--k-text);
+  padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px)
+    var(--safe-left, 0px);
+}
+
+.float-over-chat__browser-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2);
+}
+
+.float-over-chat__browser-dialog-header strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.float-over-chat__browser-dialog-view {
+  flex: 1;
+  min-height: 0;
 }

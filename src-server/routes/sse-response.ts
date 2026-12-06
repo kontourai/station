@@ -1,6 +1,8 @@
+import type { Context } from 'hono';
 import type { SSEStreamingApi } from 'hono/streaming';
 import { streamSSE as honoStreamSSE } from 'hono/streaming';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../constants.js';
+import { beginSyncWork, endSyncWork } from '../utils/sync-work-timing.js';
 
 /**
  * Construct an SSE response that reverse proxies must deliver incrementally.
@@ -10,6 +12,17 @@ export const streamSSE: typeof honoStreamSSE = (c, callback, onError) => {
   c.header('X-Accel-Buffering', 'no');
   return honoStreamSSE(c, callback, onError);
 };
+
+/** Response for streams that check authority at the consumer's pull boundary. */
+export function demandSseResponse(
+  c: Context,
+  body: ReadableStream<Uint8Array>,
+): Response {
+  c.header('X-Accel-Buffering', 'no');
+  c.header('Content-Type', 'text/event-stream');
+  c.header('Cache-Control', 'private, no-store');
+  return c.body(body);
+}
 
 /**
  * The `event: ping` keepalive frame shared by the four event-style ping
@@ -80,16 +93,21 @@ export function sseKeepalive(
 ): () => void {
   let pending = false;
   const timer = setInterval(() => {
-    if (pending || stream.aborted || stream.closed) return;
-    pending = true;
-    stream
-      .writeSSE(SSE_KEEPALIVE_FRAME)
-      .catch((error: unknown) => {
-        options.onWriteError?.(error);
-      })
-      .finally(() => {
-        pending = false;
-      });
+    const startedAt = beginSyncWork();
+    try {
+      if (pending || stream.aborted || stream.closed) return;
+      pending = true;
+      stream
+        .writeSSE(SSE_KEEPALIVE_FRAME)
+        .catch((error: unknown) => {
+          options.onWriteError?.(error);
+        })
+        .finally(() => {
+          pending = false;
+        });
+    } finally {
+      endSyncWork('timer.sse-keepalive', startedAt);
+    }
   }, intervalMs);
   const stop = (): void => {
     clearInterval(timer);

@@ -1,0 +1,7 @@
+{
+  "revision": "217e3b2dc008e3caca40228c8d970e60143ce7bd",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Slice 1.7: read the page against the diff. First-run wizard, launcher, Set up Station card and tour are removed; Home lists what Station found (FoundEngines); About you is a Settings section. Page text updated to match; claims re-checked in code and tests.","inputs":["docs/guides/starter-work.md","src-ui/src/views/HomeView.tsx"]}
+  ]
+}

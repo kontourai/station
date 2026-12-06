@@ -1,7 +1,6 @@
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
 import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
-import { StatusBadge } from '@kontourai/ui/react';
 import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import {
@@ -27,6 +26,7 @@ import '../ProjectPage.css';
 import { MemberProjectHeader } from './ProjectPageHeader';
 import '../project-page-frame.css';
 import './MemberProjectPage.css';
+import { StatusChip } from '../../components/StatusChip';
 
 const loadMemberConversations = () =>
   import('../../components/project-conversations/ProjectConversationList').then(
@@ -217,10 +217,9 @@ export function MemberProjectPage({
                   {sharedWork.data.map((item) => (
                     <li key={`${item.shareId}:${item.task.id}`}>
                       <strong>{item.task.title}</strong>
-                      <StatusBadge
-                        tone="neutral"
-                        status={taskStatusLabel(item.task.status)}
-                      />
+                      <StatusChip tone="neutral">
+                        {taskStatusLabel(item.task.status)}
+                      </StatusChip>
                       <Button
                         aria-expanded={selectedShareId === item.shareId}
                         onClick={() =>

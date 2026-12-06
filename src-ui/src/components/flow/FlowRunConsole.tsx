@@ -18,7 +18,7 @@ import {
   useAttachTaskFlowGateEvaluationMutation,
   useProjectFlowGateEvaluationQuery,
 } from '@kontourai/station-sdk/flow-gate-evaluations';
-import { Badge, Metric } from '@kontourai/ui/react';
+import { Metric } from '@kontourai/ui/react';
 import {
   type RefObject,
   useEffect,
@@ -43,6 +43,7 @@ import { Empty, Skeleton, SkeletonList } from '../state';
 import { FlowGateDiagnostics } from './FlowGateDiagnostics';
 import './flow-events.css';
 import './FlowRunConsole.css';
+import { StatusChip } from '../StatusChip';
 
 // ─── FlowRunConsole ───────────────────────────────────────────────────────────
 // Project-wide gated-run visibility (roadmap): every Flow run in the
@@ -111,11 +112,12 @@ function RunListItem({
           {flowRunDisplayIdentity(run.definition_id, run.run_id)}
         </span>
         <span className="flow-run-console__run-meta">
-          <Badge
-            value={run.status}
+          <StatusChip
             tone={flowRunStatusTone(run.status)}
             className="flow-run-console__status"
-          />
+          >
+            {run.status}
+          </StatusChip>
           <span>{flowRunDisplayIdentity(run.definition_id)}</span>
         </span>
         <span className="flow-run-console__run-meta">
@@ -470,11 +472,12 @@ function RunDetailBody({
         <p className="flow-run-console__detail-sub">
           {flowRunDisplayIdentity(data.run.definition_id)} v
           {data.run.definition_version} ·{' '}
-          <Badge
-            value={data.run.status ?? 'unknown'}
+          <StatusChip
             tone={flowRunStatusTone(data.run.status)}
             className="flow-run-console__status"
-          />{' '}
+          >
+            {data.run.status ?? 'unknown'}
+          </StatusChip>{' '}
           · step: {data.current_step ?? 'done'} · updated{' '}
           {formatTimestamp(data.run.updated_at)}
         </p>

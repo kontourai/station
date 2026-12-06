@@ -16,6 +16,10 @@ import { devNull } from 'node:os';
 import { dirname } from 'node:path';
 
 import { fsyncDirectorySync } from './fs-windows-compat.js';
+import {
+  foldEnvName,
+  NO_GLOBAL_GIT_CONFIG_ENV,
+} from './git-no-global-config.js';
 
 export function writePrivateNewFile(path: string, data: Buffer): void {
   const fd = openSync(
@@ -165,8 +169,12 @@ export function packageGit(
   input?: Buffer | string,
   contentPolicyQuery = false,
 ): Buffer {
+  // Every `GIT_*` name goes, in any spelling the host treats as the same
+  // name (Windows folds case, so a lowercase `git_config_parameters` is one).
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+    Object.entries(process.env).filter(
+      ([key]) => !foldEnvName(key).startsWith('GIT_'),
+    ),
   );
   if (
     contentPolicyQuery &&
@@ -188,8 +196,7 @@ export function packageGit(
   Object.assign(env, {
     ...(!contentPolicyQuery
       ? {
-          GIT_CONFIG_NOSYSTEM: '1',
-          GIT_CONFIG_GLOBAL: devNull,
+          ...NO_GLOBAL_GIT_CONFIG_ENV,
           GIT_ATTR_NOSYSTEM: '1',
         }
       : {}),

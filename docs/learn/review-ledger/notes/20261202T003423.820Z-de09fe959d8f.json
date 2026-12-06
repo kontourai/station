@@ -1,0 +1,17 @@
+{
+  "revision": "307ecd430be2fbe8f4e9f2220e4b1ff5ddb970a6",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the citing pages for claims about the engine page's account row, prerequisite chips and the optional sign-in row of a turned-off engine; none contradicts the change (the default account of an off engine says to turn the engine on, and the optional sign-in row reads Not checked in a neutral chip; real errors keep their label).","inputs":["src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "3eca3a6d698264221c6b21395fa0fb303ac012ff",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Config reference gained one sentence about the request-only telemetryConsent key; the page's settings-write claims (managed policy overrides, destinations, S1 references) are unaffected, and the new key is gated like a telemetry raise.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]}
+  ]
+}

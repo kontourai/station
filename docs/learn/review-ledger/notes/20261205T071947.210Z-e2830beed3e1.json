@@ -1,0 +1,13 @@
+{
+  "revision": "0e34056836da6921cda8309a844e417f8ad4dad6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Followed the embedded Chats list through committed close and header focus restoration. Synchronous return to the committed trigger preserves the existing deferred replacement fallback. Built Chromium retained sampled Chats focus and exact drafts; direct-link Back passed for default and reduced motion. Does not claim operating-system Back or IME verification.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Followed the embedded Chats list through committed close and header focus restoration. Synchronous return to the committed trigger preserves the existing deferred replacement fallback. Built Chromium retained sampled Chats focus and exact drafts; direct-link Back passed for default and reduced motion. Does not claim operating-system Back or IME verification.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Followed the embedded Chats list through committed close and header focus restoration. Synchronous return to the committed trigger preserves the existing deferred replacement fallback. Built Chromium retained sampled Chats focus and exact drafts; direct-link Back passed for default and reduced motion. Does not claim operating-system Back or IME verification.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed the embedded Chats list through committed close and header focus restoration. Synchronous return to the committed trigger preserves the existing deferred replacement fallback. Built Chromium retained sampled Chats focus and exact drafts; direct-link Back passed for default and reduced motion. Does not claim operating-system Back or IME verification.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]}
+  ]
+}

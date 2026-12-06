@@ -11,6 +11,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render as renderView,
   screen,
@@ -63,9 +64,21 @@ const deleteProfileMutate = vi.fn();
 const resetMutate = vi.fn();
 const importProfileMutate = vi.fn();
 let saveFailure: Error | null = null;
+/** A save answer that arrives only when the test releases it, as a slow server's does. */
+let holdSaveAnswer = false;
+let heldSaveAnswer: (() => void) | null = null;
+let latestSaveOptions: {
+  onError?: (error: Error, variables: unknown) => void;
+  onSuccess?: (saved: unknown) => void;
+} | null = null;
 /** What a successful save answers; null leaves the save unanswered. */
 let saveResult: unknown = null;
 const checkConnection = vi.fn();
+let smokeData: unknown = null;
+let smokeError: Error | null = null;
+const connectAndMaterialize = vi.fn();
+/** The one-click ACP add fails after the server saved the connection. */
+let connectFailure: Error | null = null;
 let modelConnections: unknown[] = [];
 /**
  * The device projection this page reads. `undefined` is the honest default --
@@ -76,9 +89,67 @@ let modelConnections: unknown[] = [];
 let devicePresentation:
   | { deviceClass: 'host' | 'paired'; hostName: string }
   | undefined;
+// The Details card names the default engine; which one is the default is the
+// config's business, not this page's.
+vi.mock('../hooks/useNewChatDefaultEngineId', () => ({
+  useNewChatDefaultEngineId: () => undefined,
+}));
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => devicePresentation,
 }));
+// The engine page names itself in the Customize frame's header. There is no
+// frame here, so the title it publishes is captured and drawn on demand.
+const published = vi.hoisted(() => ({
+  last: null as { title: unknown; subtitle?: unknown } | null,
+}));
+vi.mock('../views/CustomizeSectionFrame', () => ({
+  useCustomizeDetailHeader: (detail: {
+    title: unknown;
+    subtitle?: unknown;
+  }) => {
+    published.last = detail;
+  },
+}));
+/** The frame's one h1 and its subtitle, drawn from what the page published. */
+function frameHeader() {
+  const mounted = renderView(
+    <>
+      <h1>{published.last?.title as ReactNode}</h1>
+      <p data-testid="frame-subtitle">
+        {published.last?.subtitle as ReactNode}
+      </p>
+    </>,
+  );
+  return {
+    heading: screen.getByRole('heading', { level: 1 }),
+    subtitle: screen.getByTestId('frame-subtitle'),
+    unmount: mounted.unmount,
+  };
+}
+/** The title the page published, drawn as the frame draws it. */
+function publishedTitle(): HTMLElement {
+  const mounted = renderView(
+    <div data-testid="published-title">
+      {published.last?.title as ReactNode}
+    </div>,
+  );
+  return mounted.getByTestId('published-title');
+}
+/**
+ * Opens the engine page's Advanced section, once: it is closed by default and
+ * mounts its fields (and their reads) only when opened.
+ */
+async function openAdvanced() {
+  const toggle = screen.getByRole('button', { name: 'Advanced' });
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle);
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+}
+/** The Runs through card, by its heading. */
+function runsThroughCard(): HTMLElement {
+  return screen
+    .getByRole('heading', { name: 'Runs through' })
+    .closest('section') as HTMLElement;
+}
 
 /**
  * What `buildCliRuntimePrerequisites` ACTUALLY writes when the binary is
@@ -130,6 +201,17 @@ function museMissingBinaryConnection() {
   };
 }
 let connectionQueryData: unknown = null;
+/** What the engine-record read failed with, when it did; carries its status. */
+let connectionQueryError: Error | null = null;
+const refetchConnection = vi.fn();
+/** The sign-in options read failed, until a sign-in check asks again. */
+let signInMethodsError = false;
+const signInChecks: string[] = [];
+/** What the accounts read answers; null is no accounts. */
+let accountsFixture: unknown = null;
+const updateAcp = vi.fn();
+/** What the ACP settings owner answers to a change; the effective switch. */
+let updateAcpAnswer: unknown = null;
 /** Each engine-record read the view asked for, and whether it was enabled. */
 let connectionReads: [unknown, boolean | undefined][] = [];
 let appHomeProfileQueryData: unknown = null;
@@ -227,6 +309,8 @@ vi.mock('../components/acp-connections/useStartChatWithEngine', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // The account overview names the host from the scope it reads accounts on.
+  useDevicePresentation: () => devicePresentation,
   splitACPArgs: (value: string) => value.split(' ').filter(Boolean),
   joinACPArgs: (args: string[]) => args.join(' '),
   useCreateACPConnectionMutation: () => ({
@@ -239,6 +323,46 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useUpdateACPConnectionMutation: () => ({
     mutateAsync: vi.fn(),
+    mutate: (
+      variables: unknown,
+      options?: { onSuccess?: (data: unknown) => void },
+    ) => {
+      updateAcp(variables);
+      // The change reaches the server before the answer, and the invalidation
+      // then re-reads the engine: the record the page reads is the answer.
+      const answer = updateAcpAnswer as {
+        enabled?: boolean;
+        name?: string;
+      } | null;
+      const record = connectionQueryData as {
+        enabled?: boolean;
+        name?: string;
+      } | null;
+      if (
+        answer &&
+        record &&
+        (record.enabled !== answer.enabled || record.name !== answer.name)
+      )
+        connectionQueryData = {
+          ...(connectionQueryData as object),
+          enabled: answer.enabled,
+          name: answer.name,
+        };
+      // The default model it carried is saved with the same request.
+      const model = (
+        variables as { updates?: { config?: { defaultModel?: string } } }
+      ).updates?.config?.defaultModel;
+      if (model !== undefined && record) {
+        const saved = connectionQueryData as {
+          config?: Record<string, unknown>;
+        };
+        connectionQueryData = {
+          ...saved,
+          config: { ...saved.config, defaultModel: model },
+        };
+      }
+      options?.onSuccess?.(updateAcpAnswer);
+    },
     isPending: false,
   }),
   useCheckACPConnectionMutation: () => ({
@@ -268,19 +392,51 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useAgentConnectionQuery: (id: unknown, config?: { enabled?: boolean }) => {
     connectionReads.push([id, config?.enabled]);
-    return { data: connectionQueryData };
+    // A read the view did not enable returns nothing, as the real query does.
+    return {
+      data: config?.enabled === false ? undefined : connectionQueryData,
+      isLoading: false,
+      error: config?.enabled === false ? null : connectionQueryError,
+      refetch: refetchConnection,
+    };
   },
   useSaveAgentConnectionMutation: (options: {
-    onError?: (error: Error) => void;
+    onError?: (error: Error, variables: unknown) => void;
     onSuccess?: (saved: unknown) => void;
-  }) => ({
-    mutate: (variables: unknown) => {
-      save(variables);
-      if (saveFailure) options.onError?.(saveFailure);
-      else if (saveResult) options.onSuccess?.(saveResult);
+  }) => {
+    latestSaveOptions = options;
+    return {
+      mutate: (variables: unknown) => {
+        save(variables);
+        if (saveFailure) {
+          const failure = saveFailure;
+          // A held answer arrives later, through the options of the latest
+          // render, as a pending mutation's callbacks do.
+          if (holdSaveAnswer)
+            heldSaveAnswer = () =>
+              latestSaveOptions?.onError?.(failure, variables);
+          else options.onError?.(failure, variables);
+        } else if (saveResult) options.onSuccess?.(saveResult);
+      },
+      isPending: false,
+      variables: undefined,
+    };
+  },
+  useConnectAndMaterializeEngineMutation: () => ({
+    mutate: (
+      id: string,
+      options?: {
+        onSuccess?: (data: unknown) => void;
+        onError?: (error: Error) => void;
+        onSettled?: () => void;
+      },
+    ) => {
+      connectAndMaterialize(id);
+      if (connectFailure) options?.onError?.(connectFailure);
+      else options?.onSuccess?.({});
+      options?.onSettled?.();
     },
     isPending: false,
-    variables: undefined,
   }),
   useDeleteAgentConnectionMutation: () => ({
     mutate: resetMutate,
@@ -290,6 +446,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   useSmokeAgentConnectionMutation: () => ({
     mutate: checkConnection,
     isPending: false,
+    data: smokeData,
+    error: smokeError,
   }),
   useModelConnectionsQuery: () => ({ data: modelConnections }),
   useReconnectACPConnectionMutation: (options: {
@@ -429,6 +587,9 @@ import { AgentConnectionView } from '../views/AgentConnectionView';
 
 describe('AgentConnectionView', () => {
   beforeEach(() => {
+    published.last = null;
+    smokeData = null;
+    smokeError = null;
     acpRegistryPending = false;
     acpRegistryError = null;
     queryClient = new QueryClient({
@@ -450,22 +611,35 @@ describe('AgentConnectionView', () => {
           return reply({ success: true, data: [] });
         if (path.endsWith('/sign-in/attempt'))
           return reply({ success: true, data: null });
-        if (path.endsWith('/sign-in'))
+        if (path.endsWith('/sign-in') || path.endsWith('/sign-in/check')) {
+          if (path.endsWith('/sign-in/check')) {
+            signInChecks.push(path);
+            // The check asks the engine again: this time it lists its options.
+            signInMethodsError = false;
+          }
           return reply({
             success: true,
             data: {
-              connectionId: path.split('/').at(-2),
+              connectionId: path
+                .split('/')
+                .at(path.endsWith('/check') ? -3 : -2),
               engineName: 'Command engine',
               status: {
                 state: 'unauthenticated',
                 source: 'refusal',
                 checkable: false,
               },
-              methods: [],
+              methods: signInMethodsError ? undefined : [],
+              ...(signInMethodsError
+                ? { methodsError: 'handshake failed' }
+                : {}),
               credentials: [],
               allowed: { signIn: true, terminal: false },
             },
           });
+        }
+        if (path.endsWith('/accounts') && accountsFixture)
+          return reply({ success: true, data: accountsFixture });
         if (path.endsWith('/accounts'))
           return reply({
             success: true,
@@ -505,6 +679,9 @@ describe('AgentConnectionView', () => {
     deleteProfileMutate.mockReset();
     importProfileMutate.mockReset();
     saveFailure = null;
+    connectFailure = null;
+    holdSaveAnswer = false;
+    heldSaveAnswer = null;
     saveResult = null;
     agentConnections = DEFAULT_AGENT_CONNECTIONS;
     agentCatalog = DEFAULT_AGENT_CATALOG;
@@ -518,7 +695,14 @@ describe('AgentConnectionView', () => {
     startChat.mockReset();
     reconnectMutate.mockReset();
     reconnectMutationError = null;
+    signInMethodsError = false;
+    signInChecks.length = 0;
     connectionQueryData = null;
+    connectionQueryError = null;
+    refetchConnection.mockReset();
+    accountsFixture = null;
+    updateAcp.mockReset();
+    updateAcpAnswer = null;
     appHomeProfileQueryData = null;
     credentialRecoveryQueryData = null;
     credentialRecoveryQueryError = null;
@@ -587,18 +771,13 @@ describe('AgentConnectionView', () => {
       },
     ];
 
-    const { rerender } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-    // Not a configured engine, so the list is right to omit it.
-    expect(screen.queryByText('Muse')).toBeNull();
-
-    rerender(
+    await render(
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
-    //.which makes Add the only place it can be reached. Being absent from
-    // both is the reported dead end.
+    // Not a configured engine, so the Engines list omits it (see
+    // EnginesPage.test), which makes Add the only place it can be reached.
+    // Being absent from both is the reported dead end.
     expect(screen.getByText('Muse')).toBeTruthy();
     expect(
       screen.queryByText('Every supported engine is already listed'),
@@ -634,9 +813,7 @@ describe('AgentConnectionView', () => {
     // "supported engine" claim above — it must still be there, and usable,
     // when both catalog populations are exhausted.
     expect(screen.getByText('Custom engine')).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Set up custom engine' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Custom engine' })).toBeTruthy();
   });
 
   // #592 slice 2, review M4a: `hasCatalogEntries` reads
@@ -667,104 +844,25 @@ describe('AgentConnectionView', () => {
     expect(screen.getByText('Kiro CLI')).toBeTruthy();
   });
 
-  test('titles the engines route Engines, not Providers', async () => {
-    await render(<AgentConnectionView onNavigate={vi.fn()} />);
-
-    expect(screen.getByRole('heading', { name: 'Engines' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Providers' })).toBeNull();
-    // The breadcrumb reads CONNECTIONS / ENGINES too; nothing on this route
-    // says "Providers" any more.
-    expect(screen.queryAllByText('Providers')).toHaveLength(0);
-    expect(screen.getAllByText('Engines').length).toBeGreaterThan(1);
-  });
-
-  // archive#771 regression: `useEngineConnectionsQuery`'s isLoading was
-  // consulted by `SplitPaneLayout`'s `loading` prop but its error was never
-  // passed through, so a settled read failure rendered the same "no engines"
-  // empty state as a host with none configured — no error, no retry.
-  test('renders the engines list error state with retry when the connections query fails', async () => {
-    agentConnections = [];
-    agentConnectionsQueryError = new Error('engines unavailable');
-
-    await render(<AgentConnectionView onNavigate={vi.fn()} />);
-
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
-    expect(screen.queryByText('engines unavailable')).toBeNull();
-    expect(screen.queryByText('Codex')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(refetchAgentConnections).toHaveBeenCalledTimes(1);
-  });
-
-  // The section frame owns this section's single add action and reaches the
-  // catalogue by route (`/connections/engines/new`), not by an in-view button
-  // so the route is what these two drive now.
-  test('a connected ACP engine row draws its saved icon, not initials', async () => {
-    agentConnections = [
-      {
-        id: 'kiro-kas',
-        kind: 'agent',
-        type: 'acp',
-        name: 'Kiro (KAS)',
-        enabled: true,
-        status: 'ready',
-        capabilities: ['agent-runtime'],
-        prerequisites: [],
-        // What connection-inspector projects for a saved built-in.
-        config: { engineId: 'acp', icon: 'brand:kiro' },
-        setup: { state: 'ready', detected: true, configured: true },
-      },
-    ];
-    const { container } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-    expect(screen.getByText('Kiro (KAS)')).toBeTruthy();
-    expect(container.querySelector('.brand-icon--kiro')).toBeTruthy();
-    expect(screen.queryByText('KK')).toBeNull();
-  });
-
-  test('keeps available apps in Add and shows the Station engine returned by the API', async () => {
-    const { rerender } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-
-    expect(screen.getByText('Codex')).toBeTruthy();
-    expect(screen.queryByText('Claude Code')).toBeNull();
-    expect(screen.getByText('Station engine')).toBeTruthy();
-
-    rerender(
+  test('keeps available apps in Add and leaves the Station engine out of it', async () => {
+    await render(
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
     expect(
-      screen.getByRole('heading', { name: 'Choose an engine' }),
+      screen.getByRole('searchbox', { name: 'Find an engine' }),
     ).toBeTruthy();
-    expect(screen.getByText('Claude Code')).toBeTruthy();
-    // #592 slice 2: the bespoke Detected/Available chip retired in favor of
-    // the same ProviderReadiness vocabulary every other picker uses —
-    // `setup.state: 'available', detected: true` reads "Found, not
-    // connected" everywhere else on Connections.
-    expect(screen.getByText('Found, not connected')).toBeTruthy();
+    // An engine found on this computer is in its own group, ready to add.
+    const found = screen
+      .getByRole('heading', { name: /^Found on this computer/ })
+      .closest('section') as HTMLElement;
+    expect(within(found).getByText('Claude Code')).toBeTruthy();
     expect(screen.queryByText('Station engine')).toBeNull();
-
-    // #592 slice 2 review M3: bare "Add" is ambiguous with more than one row
-    // in the catalogue — the accessible name carries the engine's own name.
-    // Choosing it opens its confirm step in place; nothing is saved yet.
-    fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
-    expect(save).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('heading', { name: 'Add Claude Code' }),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
-    expect(save).toHaveBeenCalledWith({
-      connection: expect.objectContaining({ id: 'claude' }),
-      isNew: false,
-    });
   });
 
-  // One journey: a native engine's confirm, Checking and result all stay in
-  // the Add pane, and Ready offers a chat with that engine.
-  test('a native engine added from the catalogue lands on its result in place and offers a chat', async () => {
+  // The one-click add: a found engine is saved at once, and the page goes on to
+  // the engine's own page.
+  test('a found engine is added in one click, and its page opens', async () => {
     saveResult = {
       ...(DEFAULT_AGENT_CATALOG[0] as object),
       status: 'ready',
@@ -776,7 +874,37 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
     );
 
+    expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({
+      connection: expect.objectContaining({ id: 'claude' }),
+      isNew: false,
+    });
+    expect(onNavigate).toHaveBeenCalledWith({
+      type: 'connections-engine-edit',
+      id: 'claude',
+    });
+  });
+
+  // One journey for an engine to install: its confirm, Checking and result all
+  // stay in the Add pane, and Ready offers a chat with that engine.
+  test('a native engine set up from its own link lands on its result in place and offers a chat', async () => {
+    saveResult = {
+      ...(DEFAULT_AGENT_CATALOG[0] as object),
+      status: 'ready',
+      prerequisites: [],
+      setup: { state: 'ready', detected: true, configured: true },
+    };
+    const onNavigate = vi.fn();
+    await render(
+      <AgentConnectionView
+        selectedRuntimeId="new"
+        addChoiceId="claude"
+        onNavigate={onNavigate}
+      />,
+    );
+
     fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
 
     expect(screen.getByRole('status').textContent).toContain('Ready');
@@ -793,10 +921,9 @@ describe('AgentConnectionView', () => {
     });
   });
 
-  // A native row the catalogue labels "Setup required" still adds the engine
-  // and opens it, where setup continues; a bare "Add" beside that label
-  // promised a usable engine.
-  test('a native row that still needs setup says Add and set up', async () => {
+  // A native engine that still needs setup is not a one-click add: it is one to
+  // install, and its setup continues on its own step.
+  test('a native row that still needs setup is one to install, not a one-click add', async () => {
     // The exact shape the server writes for a missing Muse CLI.
     agentCatalog = [...DEFAULT_AGENT_CATALOG, museMissingBinaryConnection()];
 
@@ -804,19 +931,72 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
-    expect(screen.getByText('Setup required')).toBeTruthy();
     // The found, ready-to-connect row keeps its plain Add.
     expect(
       screen.getByRole('button', { name: 'Add Claude Code' }),
     ).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Add and set up Muse Code' }),
+    expect(screen.queryByRole('button', { name: 'Add Muse Code' })).toBeNull();
+    const install = screen
+      .getByRole('heading', { name: /^Install one/ })
+      .closest('section') as HTMLElement;
+    expect(
+      within(install).getByText('Required to launch the Muse Code engine.'),
+    ).toBeTruthy();
+    fireEvent.click(within(install).getByRole('button', { name: 'Muse Code' }));
+    // Not on the computer yet: the same install review and re-check a
+    // command-backed engine has, and no Add that would save its settings first.
+    const header = frameHeader();
+    expect(header.heading.textContent).toMatch(/Muse Code$/);
+    // No installer is promised: this device may not be able to run one, and
+    // the body says how to install it, once.
+    expect(header.subtitle.textContent).toBe(
+      'Not on the computer Station runs on yet.',
     );
+    expect(header.subtitle.textContent).not.toMatch(/installer/);
+    header.unmount();
+    expect(
+      screen.getByTestId('native-engine-install').getAttribute('data-add-step'),
+    ).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Add Muse Code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add / })).toBeNull();
+    // Back is the one way out, and nothing was saved.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: /^Install one/ })).toBeTruthy();
+  });
+
+  test('a native engine found while its step is open becomes its add confirmation, and adding it saves then', async () => {
+    agentCatalog = [...DEFAULT_AGENT_CATALOG, museMissingBinaryConnection()];
+    const view = await render(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    const install = screen
+      .getByRole('heading', { name: /^Install one/ })
+      .closest('section') as HTMLElement;
+    fireEvent.click(within(install).getByRole('button', { name: 'Muse Code' }));
+    expect(screen.queryByRole('button', { name: 'Add Muse Code' })).toBeNull();
+
+    // A look for the program finds it: the catalogue's own copy says so.
+    agentCatalog = [
+      ...DEFAULT_AGENT_CATALOG,
+      {
+        ...museMissingBinaryConnection(),
+        status: 'ready',
+        prerequisites: [],
+        setup: { state: 'available', detected: true, configured: false },
+      },
+    ];
+    view.rerender(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Add Muse Code' })).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add Muse Code' }));
     expect(save).toHaveBeenCalledWith({
       connection: expect.objectContaining({ id: 'muse' }),
       isNew: false,
     });
+    view.unmount();
   });
 
   // #592 slice 2, review M1: the catalog endpoint is not
@@ -860,7 +1040,7 @@ describe('AgentConnectionView', () => {
   // is now this same list's second population, sharing its readiness
   // vocabulary and continuing into the existing ACP setup route rather than
   // a second catalogue.
-  test('the merged catalogue offers both populations and opens an ACP choice on its confirm step in place', async () => {
+  test('the merged catalogue offers both populations: a found engine is one click, one to install opens its setup in place', async () => {
     acpRegistryEntries = [
       {
         id: 'kiro',
@@ -893,46 +1073,35 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
     );
 
-    // Native population, unchanged.
-    expect(screen.getByText('Claude Code')).toBeTruthy();
-    // ACP population, sharing the same readiness vocabulary.
-    expect(screen.getByText('Kiro CLI')).toBeTruthy();
-    expect(screen.getAllByText('Found, not connected').length).toBeGreaterThan(
-      0,
-    );
-    expect(screen.getByText('OpenCode')).toBeTruthy();
-    expect(screen.getByText('Not installed')).toBeTruthy();
+    const found = screen
+      .getByRole('heading', { name: /^Found on this computer/ })
+      .closest('section') as HTMLElement;
+    expect(within(found).getByText('Claude Code')).toBeTruthy();
+    expect(within(found).getByText('Kiro CLI')).toBeTruthy();
+    const install = screen
+      .getByRole('heading', { name: /^Install one/ })
+      .closest('section') as HTMLElement;
+    expect(within(install).getByText('OpenCode')).toBeTruthy();
     expect(screen.queryByText('Configured CLI')).toBeNull();
     // The always-available manual escape hatch.
     expect(screen.getByText('Custom engine')).toBeTruthy();
 
-    expect(
-      screen.getByRole('button', { name: 'Set up OpenCode' }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Check again for OpenCode' }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Connect OpenCode' }),
-    ).toBeNull();
+    // A found engine adds in one click and its page opens.
+    fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+    expect(connectAndMaterialize).toHaveBeenCalledWith('kiro');
+    expect(onNavigate).toHaveBeenCalledWith({
+      type: 'connections-engine-edit',
+      id: 'kiro',
+    });
 
-    // #592 slice 2 review M3: bare "Connect" is ambiguous across rows — the
-    // accessible name carries the engine's own name too. Choosing it opens
-    // its confirm step in this pane: no route, no second catalogue.
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Kiro CLI' }));
+    // One to install opens its setup in this pane: no route, no second catalogue.
+    onNavigate.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'OpenCode' }));
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('heading', { name: 'Connect Kiro CLI' }),
-    ).toBeTruthy();
-    expect(screen.getByText(/Saves a connection to Kiro CLI/)).toBeTruthy();
+    const opencode = frameHeader();
+    expect(opencode.heading.textContent).toMatch(/OpenCode$/);
+    opencode.unmount();
     expect(screen.queryByText('Custom engine')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Kiro CLI' }));
-    expect(acpInstall).toHaveBeenCalledWith('kiro');
-
-    // Leaving while it checks cancels nothing and returns to the list.
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'connections-engines' });
   });
 
   test.each([undefined, 'antigravity'])(
@@ -948,7 +1117,7 @@ describe('AgentConnectionView', () => {
         />,
       );
       expect(
-        screen.queryByRole('heading', { name: 'Choose an engine' }),
+        screen.queryByRole('searchbox', { name: 'Find an engine' }),
       ).toBeNull();
       expect(screen.queryByText('Engine not found')).toBeNull();
       acpRegistryPending = false;
@@ -1002,12 +1171,15 @@ describe('AgentConnectionView', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('heading', { name: 'Connect Kiro CLI' }),
-    ).toBeTruthy();
+    const kiro = frameHeader();
+    expect(kiro.heading.textContent).toMatch(/Kiro CLI$/);
+    expect(kiro.subtitle.textContent).toBe(
+      'Review what adding this engine changes.',
+    );
+    kiro.unmount();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(
-      screen.getByRole('heading', { name: 'Choose an engine' }),
+      screen.getByRole('searchbox', { name: 'Find an engine' }),
     ).toBeTruthy();
   });
 
@@ -1046,7 +1218,7 @@ describe('AgentConnectionView', () => {
     );
 
     expect(screen.queryByTestId('engine-install-hint')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Set up Goose' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Goose' }));
     const hints = screen.getAllByTestId('engine-install-hint');
     expect(hints).toHaveLength(1);
     const goose = screen.getByRole('group', { name: 'How to install Goose' });
@@ -1101,7 +1273,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Set up Goose' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Goose' }));
     const goose = screen.getByRole('group', { name: 'How to install Goose' });
     fireEvent.click(
       within(goose).getByRole('button', { name: 'Check again for Goose' }),
@@ -1135,7 +1307,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Set up Acme Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Acme Agent' }));
     const hint = screen.getByRole('group', {
       name: 'How to install Acme Agent',
     });
@@ -1159,7 +1331,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Set up Goose' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Goose' }));
     const goose = screen.getByRole('group', { name: 'How to install Goose' });
     expect(
       within(goose).getByText(
@@ -1189,30 +1361,92 @@ describe('AgentConnectionView', () => {
     );
 
     expect(screen.getByText('Custom engine')).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Set up custom engine' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Custom engine' }));
     expect(onNavigate).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Custom engine' })).toBeTruthy();
+    const custom = frameHeader();
+    expect(custom.heading.textContent).toBe('Custom engine');
+    custom.unmount();
     expect(screen.getByLabelText('Command')).toBeTruthy();
   });
 
-  test('reports Add catalog save failures in place', async () => {
+  // The server saves the connection before it probes the engine, so a failed
+  // probe leaves a saved record. The catalogue is refreshed (the SDK's own
+  // invalidation, tested there) and then shows exactly one repair for it.
+  test('a one-click add that failed after the server saved it leaves one repair path: the saved item, and no second Add, without a reload', async () => {
+    acpRegistryEntries = [
+      {
+        id: 'kiro',
+        name: 'Kiro CLI',
+        command: 'kiro',
+        installed: false,
+        detected: true,
+      },
+    ];
+    const view = await render(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: 'Add Kiro CLI' })).toBeTruthy();
+
+    connectFailure = new Error('Kiro did not connect');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Kiro CLI couldn't be added.",
+    );
+
+    // The refreshed reads: the saved, never-connected record is now listed.
+    unregisteredConnections = [
+      {
+        id: 'kiro',
+        name: 'Kiro CLI',
+        command: 'kiro',
+        args: ['--acp'],
+        enabled: true,
+        status: 'unavailable',
+        modes: [],
+        sessionId: null,
+        mcpServers: [],
+        currentModel: null,
+        lastError: { phase: 'initialize', message: 'Timed out after 10000ms' },
+      },
+    ];
+    view.rerender(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    const saved = screen
+      .getByRole('heading', { name: /^Not connected yet/ })
+      .closest('section') as HTMLElement;
+    expect(
+      within(saved).getByRole('button', { name: 'Retry check Kiro CLI' }),
+    ).toBeTruthy();
+    // One repair for the id: no second Add anywhere, and no second Retry.
+    expect(screen.queryByRole('button', { name: 'Add Kiro CLI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    const found = screen
+      .getByRole('heading', { name: /^Found on this computer/ })
+      .closest('section') as HTMLElement;
+    expect(within(found).queryByText('Kiro CLI')).toBeNull();
+  });
+
+  test('reports a one-click add that failed in place, and Retry adds it again', async () => {
     saveFailure = new Error('Could not add Claude Code');
     await render(
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
 
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Claude Code couldn't be added.",
+    );
     expect(screen.getByRole('alert').textContent).toContain(
       'Try again in a moment.',
     );
     expect(screen.getByRole('alert').textContent).not.toContain(
       'Could not add Claude Code',
     );
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    save.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(save).toHaveBeenCalledTimes(1);
   });
 
   test.each([
@@ -1294,6 +1528,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
 
       expect(screen.getAllByText(readiness)).not.toHaveLength(0);
       if (detail) {
@@ -1362,45 +1597,36 @@ describe('AgentConnectionView', () => {
     );
 
     // Branch 1: there is no second machine to name, so the page must not
-    // start talking about one.
-    expect(screen.queryByText(/desktop-win/)).toBeNull();
+    // start talking about one. (Details states where the sign-in lives, by the
+    // computer's own name; nothing else does.)
+    for (const named of screen.queryAllByText(/desktop-win/))
+      expect(named.closest('dd')).not.toBeNull();
     expect(screen.getAllByText('Setup required')).not.toHaveLength(0);
   });
 
   /*
-   * The rail used to be three static spans with the first hardcoded complete,
-   * so it rendered identically for a working engine and a broken one. These
-   * two cases differ ONLY in the engine's state, so they fail if the rail goes
-   * back to being decoration.
+   * An existing engine's page has no setup wizard (Choose, Connect, Ready):
+   * its state is one pill beside its name, the one its row on the Engines page
+   * shows. These two cases differ only in the engine's state.
    */
-  test('the setup rail stops at Connect while a prerequisite blocks the engine', async () => {
+  test('a blocked engine says so in one pill beside its name, with no setup steps', async () => {
     connectionQueryData = museMissingBinaryConnection();
 
     const { container } = await render(
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
-    const steps = [
-      ...container.querySelectorAll('.provider-detail__progress-step'),
-    ];
-    expect(steps.map((step) => step.textContent)).toEqual([
-      'Choose',
-      'Connect',
-      'Ready',
-    ]);
-    const complete = steps.map((step) =>
-      step.classList.contains('provider-detail__progress-step--complete'),
-    );
-    expect(complete).toEqual([true, false, false]);
-    // Exactly one step is announced as current, and it is the first incomplete.
-    const current = steps.filter(
-      (step) => step.getAttribute('aria-current') === 'step',
-    );
-    expect(current).toHaveLength(1);
-    expect(current[0]?.textContent).toBe('Connect');
+    expect(
+      screen.queryByRole('navigation', { name: 'Engine setup' }),
+    ).toBeNull();
+    expect(container.querySelector('.provider-detail__progress')).toBeNull();
+    // The one pill is in the title the page publishes to the frame's header.
+    const pills = publishedTitle().querySelectorAll('.status-pill');
+    expect(pills).toHaveLength(1);
+    expect(pills[0].textContent).toBe('Setup required');
   });
 
-  test('a ready engine completes every step and announces none as current', async () => {
+  test('a ready engine with no sign-in check is not called signed in', async () => {
     connectionQueryData = {
       ...museMissingBinaryConnection(),
       status: 'ready',
@@ -1416,52 +1642,32 @@ describe('AgentConnectionView', () => {
       setup: { state: 'ready', detected: true, configured: true },
     };
 
-    const { container } = await render(
+    await render(
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
-    const steps = [
-      ...container.querySelectorAll('.provider-detail__progress-step'),
-    ];
-    expect(
-      steps.map((step) =>
-        step.classList.contains('provider-detail__progress-step--complete'),
-      ),
-    ).toEqual([true, true, true]);
-    expect(
-      steps.filter((step) => step.getAttribute('aria-current') === 'step'),
-    ).toHaveLength(0);
+    expect(publishedTitle().querySelector('.status-pill')?.textContent).toBe(
+      'Not checked',
+    );
   });
 
-  // #3162: the public registry's listings are their own group, never mixed
-  // into Station's own engines, and an entry that cannot connect here stays
-  // listed with its reason.
-  test('lists public registry engines in their own group with publisher, version and availability', async () => {
-    publicRegistryStatus = {
-      enabled: true,
-      origin: 'cache',
-      fetchedAt: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
-      checkedAt: new Date(Date.now() - 60_000).toISOString(),
-      lastError: 'The registry could not be reached.',
-      refreshing: false,
-      refused: [],
-    };
+  // #3162, D2: the public registry's listings are behind "Show N more", in
+  // their own sub-group, never among the six; one that cannot run here counts
+  // toward "can't run here" and says why.
+  test('folds public registry engines behind Show more, counts those that cannot run here, and keeps them out of the six', async () => {
+    const listed = (id: string, name: string) => ({
+      id,
+      name,
+      command: id,
+      installed: false,
+      detected: false,
+      source: 'core' as const,
+    });
     acpRegistryEntries = [
-      {
-        id: 'goose',
-        name: 'Goose',
-        command: 'goose',
-        installed: false,
-        detected: true,
-        source: 'core',
-        publicRegistry: {
-          id: 'goose',
-          version: '1.55.0',
-          publishers: ['Block'],
-          distributions: ['binary'],
-          binaryPlatforms: ['darwin-aarch64'],
-        },
-      },
+      ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) =>
+        listed(`engine-${id}`, `Engine ${id.toUpperCase()}`),
+      ),
+      listed('engine-g', 'Engine G'),
       {
         id: 'stakpak',
         name: 'Stakpak',
@@ -1492,16 +1698,8 @@ describe('AgentConnectionView', () => {
           id: 'gemini',
           version: '0.65.0',
           publishers: ['Google'],
-          websiteUrl: 'https://geminicli.com/docs',
           distributions: ['npx'],
           binaryPlatforms: [],
-          packages: [
-            {
-              kind: 'npx',
-              package: '@google/gemini-cli@0.65.0',
-              args: ['--acp'],
-            },
-          ],
           unavailableReason:
             'Gemini CLI runs from the @google/gemini-cli@0.65.0 package, which Station would have to download and run (npx).',
         },
@@ -1513,50 +1711,42 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
     );
 
-    const group = screen.getByRole('region', {
-      name: 'From the public registry',
-    });
-    // Station's own catalogue keeps its built-in, with the listing's facts,
-    // and the registry's engines appear only in their group.
-    expect(within(group).queryByText('Goose')).toBeNull();
-    expect(screen.getAllByText('Stakpak')).toHaveLength(1);
-    expect(screen.getAllByText('Gemini CLI')).toHaveLength(1);
-    expect(screen.getByText('By Block · version 1.55.0')).toBeTruthy();
-
-    const stakpak = within(group).getByTestId('public-registry-entry-stakpak');
-    expect(within(stakpak).getByText('Found')).toBeTruthy();
+    const install = screen
+      .getByRole('heading', { name: /^Install one/ })
+      .closest('section') as HTMLElement;
+    // Six rows, and the registry's listings are not among them.
+    const rows = () =>
+      within(install).queryAllByRole('button', {
+        name: /^(Engine |Stakpak|Gemini)/,
+      });
+    expect(rows().map((row) => row.textContent)).toEqual(
+      ['A', 'B', 'C', 'D', 'E', 'F'].map((id) => `Engine ${id}`),
+    );
+    expect(screen.queryByText('Stakpak')).toBeNull();
+    expect(screen.queryByText('Gemini CLI')).toBeNull();
+    // One more built-in and two registry listings are folded; one cannot run.
+    expect(screen.getByRole('button', { name: 'Show 3 more' })).toBeTruthy();
     expect(
-      within(stakpak).getByText('By Stakpak Team · version 0.3.88'),
+      screen.getByText("· 1 can't run here, each with the reason"),
     ).toBeTruthy();
 
-    const gemini = within(group).getByTestId('public-registry-entry-gemini');
-    expect(within(gemini).getByText('Unavailable')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 3 more' }));
+    const group = screen
+      .getByRole('heading', { name: /^From the public registry/ })
+      .closest('section') as HTMLElement;
+    expect(within(group).getByText('Stakpak')).toBeTruthy();
+    expect(within(group).getByText('Gemini CLI')).toBeTruthy();
     expect(
-      within(gemini).getByText(
+      within(group).getByText(
         /runs from the @google\/gemini-cli@0.65.0 package/,
       ),
     ).toBeTruthy();
-    expect(within(gemini).queryByRole('button')).toBeNull();
-    // Still inspectable: the listing's details are there to open.
-    expect(within(gemini).getByText('About this listing')).toBeTruthy();
-    expect(within(gemini).getByText('@google/gemini-cli@0.65.0')).toBeTruthy();
-    // A link names the host it goes to.
+    // The unavailable listing cannot be chosen; the available one is reviewed
+    // first, and nothing is installed or saved.
     expect(
-      within(gemini).getByRole('link', {
-        name: 'Gemini CLI website (geminicli.com)',
-      }),
-    ).toBeTruthy();
-
-    expect(
-      within(group).getByText(
-        'Offline copy, downloaded 3h ago. Registry checked 1m ago: The registry could not be reached.',
-      ),
-    ).toBeTruthy();
-    // User copy names the engines and the registry, never the protocol.
-    expect(group.textContent).not.toMatch(/\bACP\b/);
-    fireEvent.click(
-      within(stakpak).getByRole('button', { name: 'Review Stakpak' }),
-    );
+      within(group).queryByRole('button', { name: 'Gemini CLI' }),
+    ).toBeNull();
+    fireEvent.click(within(group).getByRole('button', { name: 'Stakpak' }));
     expect(onNavigate).not.toHaveBeenCalled();
     expect(acpInstall).not.toHaveBeenCalled();
     const setup = screen.getByRole('region', { name: 'Engine setup' });
@@ -1569,6 +1759,135 @@ describe('AgentConnectionView', () => {
     expect(acpInstall).toHaveBeenCalledWith({
       id: 'stakpak',
       confirmCommand: { command: 'stakpak', args: ['acp'] },
+    });
+  });
+
+  // The registry's source line is one quiet line under its list, behind the
+  // same "Show N more" that opens the list, and its button is a link like it.
+  describe('the public registry source line', () => {
+    const builtIn = (letter: string) => ({
+      id: `engine-${letter}`,
+      name: `Engine ${letter.toUpperCase()}`,
+      command: `engine-${letter}`,
+      installed: false,
+      detected: false,
+      source: 'core' as const,
+    });
+    const sevenBuiltIns = () =>
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(builtIn);
+    const stakpakListing = {
+      id: 'stakpak',
+      name: 'Stakpak',
+      command: 'stakpak',
+      args: ['acp'],
+      installed: false,
+      detected: true,
+      source: 'registry',
+      sourceName: 'Public agent registry',
+      publicRegistry: {
+        id: 'stakpak',
+        version: '0.3.88',
+        publishers: ['Stakpak Team'],
+        distributions: ['binary'],
+        binaryPlatforms: [],
+        hostLaunch: { command: 'stakpak', args: ['acp'] },
+      },
+    };
+    const status = (over: Record<string, unknown> = {}) => ({
+      enabled: true,
+      origin: 'network',
+      fetchedAt: new Date().toISOString(),
+      checkedAt: new Date().toISOString(),
+      lastError: null,
+      refreshing: false,
+      refused: [],
+      ...over,
+    });
+
+    test('sits under the registry list, after its rows, as a quiet status line with a link-style Check registry', async () => {
+      acpRegistryEntries = [...sevenBuiltIns(), stakpakListing];
+      publicRegistryStatus = status();
+
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      // Nothing of the registry shows before "Show N more" opens it.
+      expect(screen.queryByText(/Registry checked/)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Check registry' }),
+      ).toBeNull();
+      const showMore = screen.getByRole('button', { name: 'Show 2 more' });
+      const showMoreClass = showMore.className;
+
+      fireEvent.click(showMore);
+      const group = screen
+        .getByRole('heading', { name: /^From the public registry/ })
+        .closest('section') as HTMLElement;
+      const line = within(group).getByRole('status');
+      expect(line.textContent).toContain('Registry checked');
+      expect(line.className).toContain('engine-catalog__quiet');
+      const list = group.querySelector('.page-group__list') as HTMLElement;
+      expect(list.contains(line)).toBe(false);
+      expect(
+        list.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const check = within(line).getByRole('button', {
+        name: 'Check registry',
+      });
+      expect(check.className).toBe(showMoreClass);
+
+      refreshPublicRegistry.mockClear();
+      fireEvent.click(check);
+      await waitFor(() =>
+        expect(refreshPublicRegistry).toHaveBeenCalledTimes(1),
+      );
+    });
+
+    test('keeps a failed registry read visible while Show more is open, with no listing to show', async () => {
+      acpRegistryEntries = sevenBuiltIns();
+      publicRegistryStatus = status({
+        origin: 'none',
+        fetchedAt: null,
+        lastError: 'getaddrinfo ENOTFOUND registry.example',
+      });
+
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      expect(
+        screen.queryByRole('heading', { name: /^From the public registry/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByText(/Could not read the public registry/),
+      ).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }));
+      const group = screen
+        .getByRole('heading', { name: /^From the public registry/ })
+        .closest('section') as HTMLElement;
+      expect(within(group).getByRole('status').textContent).toContain(
+        'Could not read the public registry: getaddrinfo ENOTFOUND registry.example',
+      );
+      expect(
+        within(group).getByRole('button', { name: 'Check registry' }),
+      ).toBeTruthy();
+    });
+
+    test('is not drawn at all when Station does not read the registry and lists none of it', async () => {
+      acpRegistryEntries = sevenBuiltIns();
+      publicRegistryStatus = status({ enabled: false, origin: 'none' });
+
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }));
+
+      expect(
+        screen.queryByRole('heading', { name: /^From the public registry/ }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Check registry' }),
+      ).toBeNull();
     });
   });
 
@@ -1609,8 +1928,15 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="stakpak" onNavigate={vi.fn()} />,
     );
 
-    expect(screen.getByRole('region', { name: 'Sign-in' })).toBeTruthy();
-    expect(screen.getByText('Not signed in')).toBeTruthy();
+    // The sign-in is a titled section of the page, its state a pill in the
+    // section's header, not a card of its own.
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Sign-in' }),
+    ).toBeTruthy();
+    expect(document.querySelector('.engine-sign-in--section')).toBeTruthy();
+    expect(
+      screen.getByText('Not signed in').closest('.status-pill--neutral'),
+    ).toBeTruthy();
     const notice = screen.getByTestId('public-registry-update');
     expect(notice.textContent).toContain(
       'The public registry now lists Stakpak version 0.3.88, run as stakpak acp.',
@@ -1645,6 +1971,335 @@ describe('AgentConnectionView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
     expect(reconnectMutate).toHaveBeenCalledWith('opencode');
+  });
+
+  describe('a failing ACP engine whose sign-in options could not be read', () => {
+    const failing = () => ({
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: true,
+      status: 'degraded',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'configured', detected: true, configured: true },
+    });
+
+    async function open() {
+      signInMethodsError = true;
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = failing();
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+    }
+
+    test.each([
+      {
+        state: 'off',
+        engine: { enabled: false, status: 'disabled' },
+        shows: ['Check again'],
+        hides: ['Retry check', 'Check connection'],
+      },
+      {
+        state: 'ready',
+        engine: {
+          enabled: true,
+          status: 'ready',
+          setup: { state: 'ready', detected: true, configured: true },
+        },
+        shows: ['Check again', 'Check connection'],
+        hides: ['Retry check'],
+      },
+      {
+        state: 'failing',
+        engine: { enabled: true, status: 'degraded' },
+        shows: ['Retry check'],
+        hides: ['Check again', 'Check connection'],
+      },
+    ])(
+      'an $state engine offers one check, not two: $shows',
+      async ({ engine, shows, hides }) => {
+        acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+        connectionQueryData = { ...failing(), ...engine };
+        await render(
+          <AgentConnectionView
+            selectedRuntimeId="opencode"
+            onNavigate={vi.fn()}
+          />,
+        );
+        await screen.findByRole('button', { name: shows[0] });
+        for (const name of shows)
+          expect(screen.getByRole('button', { name })).toBeTruthy();
+        for (const name of hides)
+          expect(screen.queryByRole('button', { name })).toBeNull();
+      },
+    );
+
+    test('a failing engine page lists only Retry check among its checks, and not the message that Check connection sends', async () => {
+      await open();
+      await screen.findByRole('button', { name: 'Retry check' });
+      const checks = screen
+        .getAllByRole('button')
+        .map((button) => (button.textContent ?? '').trim())
+        .filter((label) => /check/i.test(label));
+      expect(checks).toEqual(['Retry check']);
+      expect(screen.queryByText(/Sends one short message/)).toBeNull();
+    });
+
+    test('points to Retry check, which is on the page, and offers no Check again beside it', async () => {
+      await open();
+      const line = await screen.findByText(/didn't list its sign-in options/);
+      expect(line.textContent).toContain(
+        'Choose Retry check to ask once more.',
+      );
+      expect(line.textContent).not.toContain('Check again');
+      expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+    });
+
+    test('Retry check asks for the sign-in options again, not only the reconnect', async () => {
+      await open();
+      await screen.findByText(/didn't list its sign-in options/);
+      const before = signInChecks.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+      expect(reconnectMutate).toHaveBeenCalledWith('opencode');
+      await waitFor(() => expect(signInChecks.length).toBeGreaterThan(before));
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/didn't list its sign-in options/),
+        ).toBeNull(),
+      );
+    });
+  });
+
+  /** A turned-off Codex whose models were not listed because it is off. */
+  const offCodex = (source: 'none' | 'live' = 'none') => ({
+    id: 'codex',
+    kind: 'agent',
+    type: 'codex',
+    name: 'Codex',
+    enabled: false,
+    status: 'disabled',
+    capabilities: ['agent-runtime'],
+    prerequisites: [],
+    config: { engineId: 'codex' },
+    setup: { state: 'configured', detected: true, configured: true },
+    runtimeCatalog: {
+      source,
+      fetchedAt: null,
+      reason:
+        source === 'none'
+          ? 'Station lists this engine’s models once it is turned on.'
+          : null,
+      models:
+        source === 'live' ? [{ id: 'm1', name: 'M1', originalId: 'm1' }] : [],
+      builtInModels: [],
+    },
+  });
+
+  test('Advanced says Off for a turned-off engine, as the pill does, not the raw Disabled', async () => {
+    agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = offCodex();
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    await openAdvanced();
+    const status = screen.getByText('Status').parentElement as HTMLElement;
+    expect(within(status).getByText('Off')).toBeTruthy();
+    expect(within(status).queryByText('Disabled')).toBeNull();
+  });
+
+  test('a turned-off engine says its models are listed when it is on, on its page, and Refresh models is disabled', async () => {
+    agentConnections = [offCodex(), ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = offCodex();
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+
+    // The Models tile.
+    expect(screen.getByText('Listed when on')).toBeTruthy();
+    // Refresh is disabled and says why.
+    await openAdvanced();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+        .disabled,
+    ).toBe(true);
+    expect(
+      screen.getByText('Turn this engine on to list its models.'),
+    ).toBeTruthy();
+    // Advanced: the catalogue value keeps the reason line, and the models help.
+    expect(screen.getByText('Not read while off')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Station lists this engine’s models once it is turned on.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Not listed while this engine is off.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('No models reported.')).toBeNull();
+  });
+
+  test('the optional sign-in row Station reports for an off engine shows a neutral "Not checked" chip, and real errors keep their label', async () => {
+    const off = {
+      ...offCodex(),
+      prerequisites: [
+        {
+          id: 'codex-cli',
+          name: 'Codex CLI',
+          description: 'Required to launch the Codex engine.',
+          status: 'installed',
+          category: 'required',
+        },
+        {
+          id: 'codex-auth',
+          name: 'Codex login',
+          description:
+            'Station checks the Codex sign-in once this engine is turned on.',
+          status: 'error',
+          category: 'optional',
+        },
+        {
+          id: 'codex-extra',
+          name: 'Codex extra',
+          description: 'A required check that really failed.',
+          status: 'error',
+          category: 'required',
+        },
+      ],
+    };
+    agentConnections = [off, ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = off;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    await openAdvanced();
+
+    // The Prerequisites list only: a blocking row also shows in the notice.
+    const list = screen.getByText('Prerequisites').closest('.editor-field');
+    const chipOf = (name: string) =>
+      Array.from(
+        list?.querySelectorAll<HTMLElement>('.plugins__registry-name') ?? [],
+      )
+        .find((row) => row.textContent?.startsWith(name))
+        ?.querySelectorAll<HTMLElement>('.plugins__cap');
+    const login = chipOf('Codex login');
+    expect(login?.[0]?.textContent).toBe('Optional');
+    expect(login?.[1]?.textContent).toBe('Not checked');
+    expect(login?.[1]?.className).not.toContain('plugins__cap--error');
+    expect(login?.[1]?.className).not.toContain('plugins__cap--ok');
+    // A required row in error keeps its label and the error style.
+    const extra = chipOf('Codex extra');
+    expect(extra?.[1]?.textContent).toBe('Check failed');
+    expect(extra?.[1]?.className).toContain('plugins__cap--error');
+    expect(list?.textContent).not.toMatch(/\berror\b/);
+  });
+
+  test('the same sign-in row on an engine that is on is a real error: Check failed, never the bare word error', async () => {
+    const on = {
+      ...offCodex(),
+      enabled: true,
+      status: 'error',
+      prerequisites: [
+        {
+          id: 'codex-auth',
+          name: 'Codex login',
+          description: 'Station could not read the Codex sign-in.',
+          status: 'error',
+          category: 'optional',
+        },
+      ],
+    };
+    agentConnections = [on, ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = on;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    await openAdvanced();
+    const list = screen.getByText('Prerequisites').closest('.editor-field');
+    expect(list?.textContent).toContain('Check failed');
+    expect(list?.textContent).not.toMatch(/\berror\b/);
+  });
+
+  test('an engine that is on keeps its plain catalogue words and a working Refresh models', async () => {
+    const on = { ...offCodex(), enabled: true, status: 'ready' };
+    agentConnections = [on, ...DEFAULT_AGENT_CONNECTIONS.slice(1)];
+    connectionQueryData = on;
+    await render(
+      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+    );
+    expect(
+      screen.queryByText('Turn this engine on to list its models.'),
+    ).toBeNull();
+    await openAdvanced();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh models' })
+        .disabled,
+    ).toBe(false);
+  });
+
+  // Opening a turned-off engine's page runs nothing: the sign-in panel there
+  // does not check on its own (a check starts the engine's program).
+  test('opening a turned-off, registered command engine posts no sign-in check', async () => {
+    const posted: string[] = [];
+    const reply = (data: unknown) =>
+      new Response(JSON.stringify({ success: true, data }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    setClientCredentialResolver(() => ({
+      origin: operatorScope.apiBase,
+      requestAuthority: operatorScope,
+      transport: async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        if ((init?.method ?? 'GET') === 'POST') posted.push(path);
+        if (path === '/api/feature-previews') return reply([]);
+        if (path.endsWith('/sign-in/attempt')) return reply(null);
+        if (path.endsWith('/sign-in'))
+          return reply({
+            connectionId: 'opencode',
+            engineName: 'OpenCode',
+            // What the server answers for a connection that is off: no
+            // methods and no error, because nothing was run.
+            status: { state: 'unknown', source: 'none', checkable: true },
+            credentials: [],
+            allowed: { signIn: true, terminal: false },
+          });
+        return reply([]);
+      },
+    }));
+    acpBridgeConnections = [
+      { id: 'opencode', name: 'OpenCode', enabled: false },
+    ];
+    connectionQueryData = {
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: false,
+      status: 'disabled',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'configured', detected: true, configured: true },
+    };
+
+    await render(
+      <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Check again' }),
+    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(posted.filter((path) => path.endsWith('/sign-in/check'))).toEqual(
+      [],
+    );
   });
 
   // A Ready engine has one check action. Retry check is the repair for a
@@ -1690,19 +2345,17 @@ describe('AgentConnectionView', () => {
     lastError: { phase: 'initialize', message: 'Timed out after 10000ms' },
   };
 
-  test('a saved engine that never connected is listed on the Engines page and opens its repairs', async () => {
+  test('a saved engine that never connected opens its repairs', async () => {
     unregisteredConnections = [failedAdd];
-    const { rerender } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-
-    expect(screen.getByText('Lab Engine')).toBeTruthy();
-    expect(screen.getByText('Not connected yet')).toBeTruthy();
-
-    rerender(
+    connectionQueryError = Object.assign(new Error('Connection not found'), {
+      status: 404,
+    });
+    await render(
       <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
     );
-    expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
+    const lab = frameHeader();
+    expect(lab.heading.textContent).toMatch(/Lab EngineNot connected$/);
+    lab.unmount();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('Timed out after 10000ms')).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
@@ -1710,20 +2363,146 @@ describe('AgentConnectionView', () => {
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
   });
 
-  test('a saved engine that never connected is not read as a registered engine', async () => {
+  test('a saved engine that never connected is shown from its saved row once the canonical lookup finds nothing', async () => {
     unregisteredConnections = [failedAdd];
+    connectionQueryData = null;
+    // The server's own answer: this engine is not registered.
+    connectionQueryError = Object.assign(new Error('Connection not found'), {
+      status: 404,
+    });
     await render(
       <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
     );
-    expect(screen.getByRole('heading', { name: 'Lab Engine' })).toBeTruthy();
-    expect(connectionReads.filter(([id]) => id === 'lab')).not.toEqual([]);
+    // The canonical detail is asked for first, and only its absence lets the
+    // saved row stand in.
     expect(
-      connectionReads.filter(([id, enabled]) => id === 'lab' && enabled),
-    ).toEqual([]);
+      connectionReads.some(([id, enabled]) => id === 'lab' && enabled),
+    ).toBe(true);
+    const lab = frameHeader();
+    expect(lab.heading.textContent).toMatch(/Lab EngineNot connected$/);
+    lab.unmount();
+    expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
+  });
+
+  test('a canonical read that failed is an error with Retry, never the saved row of a stale list', async () => {
+    unregisteredConnections = [{ ...failedAdd, name: 'Stale saved row' }];
+    connectionQueryData = null;
+    // A gateway timeout says nothing about whether the engine exists.
+    connectionQueryError = Object.assign(new Error('Gateway Timeout'), {
+      status: 504,
+    });
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Couldn't read this engine")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+    expect(screen.queryByText('Stale saved row')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchConnection).toHaveBeenCalledTimes(1);
+  });
+
+  test('an initial canonical read that has not happened yet is not read as absence', async () => {
+    unregisteredConnections = [{ ...failedAdd, name: 'Stale saved row' }];
+    // Paused before its fetch: no data, no error, and not loading.
+    connectionQueryData = null;
+    connectionQueryError = null;
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(screen.queryByText('Stale saved row')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+    expect(screen.getByLabelText('Loading this engine')).toBeTruthy();
+  });
+
+  test('a canonical read that failed without a status is not read as absence either', async () => {
+    unregisteredConnections = [{ ...failedAdd, name: 'Stale saved row' }];
+    connectionQueryError = new Error('Failed to fetch');
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Couldn't read this engine")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+  });
+
+  test('a registered inventory that omits the engine does not hide its canonical detail', async () => {
+    const registered = {
+      id: 'lab',
+      kind: 'agent',
+      type: 'acp',
+      name: 'Lab Engine (registered)',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+    };
+    // The registered list is stale: it was read before the engine registered,
+    // and the saved-unregistered list still names it. The canonical read
+    // answers for the id.
+    agentConnections = [];
+    unregisteredConnections = [{ ...failedAdd, name: 'Lab Engine (stale)' }];
+    connectionQueryData = registered;
+
+    await render(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    await waitFor(() =>
+      expect(publishedTitle().textContent).toContain('Lab Engine (registered)'),
+    );
+    expect(screen.queryByText('Lab Engine (stale)')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+  });
+
+  test('opening a row whose engine both inventories name shows the registered engine, not its stale setup page', async () => {
+    const registered = {
+      id: 'lab',
+      kind: 'agent',
+      type: 'acp',
+      name: 'Lab Engine (registered)',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+    };
+    // The registered inventory and the unregistered list are read separately:
+    // for a moment each names the engine that just registered.
+    agentConnections = [registered];
+    unregisteredConnections = [{ ...failedAdd, name: 'Lab Engine (stale)' }];
+    connectionQueryData = registered;
+    const { rerender } = await render(
+      <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+    );
+    connectionReads = [];
+
+    // The row link: the canonical engine route for the same id.
+    rerender(
+      <AgentConnectionView selectedRuntimeId="lab" onNavigate={vi.fn()} />,
+    );
+
+    await waitFor(() =>
+      expect(publishedTitle().textContent).toContain('Lab Engine (registered)'),
+    );
+    expect(screen.queryByText('Lab Engine (stale)')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+    // The registered record was read for it.
+    expect(
+      connectionReads.some(([id, enabled]) => id === 'lab' && enabled),
+    ).toBe(true);
   });
 
   test('a successful repair keeps its Ready result until Done despite runtime registration', async () => {
     unregisteredConnections = [failedAdd];
+    // Not registered yet: the canonical read's own answer is a 404.
+    connectionQueryError = Object.assign(new Error('Connection not found'), {
+      status: 404,
+    });
     const connected = {
       ...failedAdd,
       status: 'available',
@@ -1739,6 +2518,7 @@ describe('AgentConnectionView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
     await waitFor(() => expect(acpCheck).toHaveBeenCalledWith('lab'));
 
+    connectionQueryError = null;
     connectionQueryData = {
       id: 'lab',
       kind: 'agent',
@@ -1781,11 +2561,12 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
     );
 
-    const catalogue = screen.getByRole('list', { name: 'Engines to add' });
-    expect(within(catalogue).getByText('Lab Engine')).toBeTruthy();
-    expect(within(catalogue).getByText('Not connected yet')).toBeTruthy();
+    const saved = screen
+      .getByRole('heading', { name: /^Not connected yet/ })
+      .closest('section') as HTMLElement;
+    expect(within(saved).getByText('Lab Engine')).toBeTruthy();
     fireEvent.click(
-      within(catalogue).getByRole('button', { name: 'Retry check Lab Engine' }),
+      within(saved).getByRole('button', { name: 'Retry check Lab Engine' }),
     );
 
     await waitFor(() => expect(acpCheck).toHaveBeenCalledWith('lab'));
@@ -1858,6 +2639,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
+    await openAdvanced();
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
     expect(resetMutate).not.toHaveBeenCalled();
 
@@ -1878,13 +2660,13 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
+    await openAdvanced();
     const refresh = screen.getByRole<HTMLButtonElement>('button', {
       name: 'Refresh models',
     });
     expect(refresh.disabled).toBe(false);
     expect(screen.queryByText('Save changes before refreshing.')).toBeNull();
 
-    fireEvent.click(screen.getByText('Advanced'));
     const nameInput = screen.getByLabelText('Name') as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: 'My Muse' } });
     expect(nameInput.value).toBe('My Muse');
@@ -1919,32 +2701,1011 @@ describe('AgentConnectionView', () => {
     expect(screen.queryByText('Save changes before refreshing.')).toBeNull();
   });
 
-  test('selecting another engine while dirty asks before navigating', async () => {
-    const muse = {
-      ...museMissingBinaryConnection(),
+  describe('the ACP Enabled switch', () => {
+    const opencode = () => ({
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: { engineId: 'acp' },
       setup: { state: 'ready', detected: true, configured: true },
-    };
-    agentConnections = [...DEFAULT_AGENT_CONNECTIONS, muse];
-    connectionQueryData = muse;
-    const onNavigate = vi.fn();
+    });
 
-    await render(
-      <AgentConnectionView selectedRuntimeId="muse" onNavigate={onNavigate} />,
+    async function open() {
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = opencode();
+      agentConnections = [opencode()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+    }
+
+    /**
+     * A user ACP engine: the generic save refuses it before any write, exactly
+     * as the server does, so no change to it may be sent there.
+     */
+    const REGISTERED_REFUSAL = new Error(
+      "OpenCode's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'My Muse' },
+    async function toggle(from: boolean) {
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = { ...opencode(), enabled: from };
+      agentConnections = [{ ...opencode(), enabled: from }];
+      saveFailure = REGISTERED_REFUSAL;
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    }
+
+    function exposeSwitch() {
+      return screen.getByLabelText(/Expose this engine/) as HTMLInputElement;
+    }
+
+    test.each([
+      { from: true, to: false, word: 'off' },
+      { from: false, to: true, word: 'on' },
+    ])(
+      'turning a registered engine $word is saved by the ACP settings owner alone and settles from its answer',
+      async ({ from, to }) => {
+        updateAcpAnswer = { ...opencode(), enabled: to };
+        await toggle(from);
+        expect(updateAcp).toHaveBeenCalledWith({
+          id: 'opencode',
+          updates: { enabled: to },
+        });
+        // The generic save is refused for a user ACP engine, so a settled
+        // switch-only change never makes it and never reports its refusal.
+        expect(save).not.toHaveBeenCalled();
+        expect(screen.queryByText(/Nothing was saved/)).toBeNull();
+        expect(exposeSwitch().checked).toBe(to);
+      },
+    );
+
+    test('a change to the name and the switch goes to the ACP owner together, and the answer is what is shown', async () => {
+      updateAcpAnswer = {
+        ...opencode(),
+        enabled: false,
+        name: 'Work OpenCode',
+      };
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = opencode();
+      agentConnections = [opencode()];
+      saveFailure = REGISTERED_REFUSAL;
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Work OpenCode' },
+      });
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { enabled: false, name: 'Work OpenCode' },
+      });
+      expect(save).not.toHaveBeenCalled();
     });
-    fireEvent.click(screen.getByRole('button', { name: /Codex/ }));
 
-    expect(screen.getByText('Unsaved Changes')).toBeTruthy();
-    expect(onNavigate).not.toHaveBeenCalled();
+    test('a default model beside the switch goes to the ACP owner in the same request', async () => {
+      const withModels = () => ({
+        ...opencode(),
+        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
+      });
+      updateAcpAnswer = { ...opencode(), enabled: false };
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = withModels();
+      agentConnections = [withModels()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+      fireEvent.change(screen.getByLabelText('Default model'), {
+        target: { value: 'm1' },
+      });
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).toHaveBeenCalledTimes(1);
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { enabled: false, config: { defaultModel: 'm1' } },
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(onNavigate).toHaveBeenCalledWith({
-      type: 'connections-engine-edit',
-      id: 'codex',
+    test('a name, the switch and a default model are one request, and every field settles from it', async () => {
+      const withModels = () => ({
+        ...opencode(),
+        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
+      });
+      updateAcpAnswer = {
+        ...opencode(),
+        enabled: false,
+        name: 'Work OpenCode',
+      };
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = withModels();
+      agentConnections = [withModels()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+      fireEvent.change(screen.getByLabelText('Default model'), {
+        target: { value: 'm1' },
+      });
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Work OpenCode' },
+      });
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(updateAcp).toHaveBeenCalledTimes(1);
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: {
+          enabled: false,
+          name: 'Work OpenCode',
+          config: { defaultModel: 'm1' },
+        },
+      });
+      expect(save).not.toHaveBeenCalled();
+      expect(exposeSwitch().checked).toBe(false);
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Work OpenCode',
+      );
+      expect(
+        (screen.getByLabelText('Default model') as HTMLSelectElement).value,
+      ).toBe('m1');
+    });
+
+    test('an answer that is still on is reported, and the generic save is not made', async () => {
+      updateAcpAnswer = opencode();
+      await toggle(true);
+      expect(updateAcp).toHaveBeenCalledTimes(1);
+      expect(save).not.toHaveBeenCalled();
+      expect(
+        screen.getByText("Station couldn't turn OpenCode off. It is still on."),
+      ).toBeTruthy();
+      // The switch shows what Station really has, not what was asked.
+      expect(exposeSwitch().checked).toBe(true);
+    });
+
+    test('a registered engine whose ACP inventory comes back empty is still saved by the ACP owner', async () => {
+      updateAcpAnswer = { ...opencode(), enabled: false };
+      // The canonical detail is registered; the separate ACP inventory is
+      // empty (slow, failed or stale). The detail alone decides the route.
+      acpBridgeConnections = [];
+      connectionQueryData = opencode();
+      agentConnections = [opencode()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+      fireEvent.click(screen.getByLabelText(/Expose this engine/));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { enabled: false },
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    test('an engine the detail says is not a user ACP connection is saved by the generic save, whatever the ACP inventory lists', async () => {
+      connectionQueryData = museMissingBinaryConnection();
+      acpBridgeConnections = [{ id: 'muse', name: 'Muse Code' }];
+      saveResult = museMissingBinaryConnection();
+      await render(
+        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My Muse' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).not.toHaveBeenCalled();
+    });
+
+    test('Save is off, with its reason, while the detail that says where it saves could not be read', async () => {
+      connectionQueryData = opencode();
+      connectionQueryError = Object.assign(new Error('Gateway Timeout'), {
+        status: 504,
+      });
+      agentConnections = [opencode()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+      // Save appears once something under Advanced has changed.
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Renamed' },
+      });
+
+      const saveButton = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Save',
+      });
+      expect(saveButton.disabled).toBe(true);
+      expect(
+        screen.getByText(/Save is off because Station couldn't read where/),
+      ).toBeTruthy();
+      fireEvent.click(saveButton);
+      expect(save).not.toHaveBeenCalled();
+      expect(updateAcp).not.toHaveBeenCalled();
+    });
+
+    const engineRouteRefusal = () =>
+      Object.assign(
+        new Error(
+          "Muse Code's name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.",
+        ),
+        { status: 400, code: 'use_engine_route' },
+      );
+    const REFUSED_TEXT =
+      "Station saves this engine's settings another way. Reload the page and save again.";
+
+    test('a use_engine_route refusal sends nothing more: it says to reload, and Reload only re-reads the detail', async () => {
+      // A detail that does not say ACP, for a connection the server owns as
+      // one: the server refuses before it writes, and no request follows.
+      connectionQueryData = museMissingBinaryConnection();
+      saveFailure = engineRouteRefusal();
+      await render(
+        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My Muse' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(screen.getByText(REFUSED_TEXT)).toBeTruthy();
+      expect(screen.queryByText(/saved through its engine setup/)).toBeNull();
+      // Exactly the one refused request: no ACP save, no second generic save.
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).not.toHaveBeenCalled();
+
+      refetchConnection.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+      expect(refetchConnection).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).not.toHaveBeenCalled();
+      expect(screen.queryByText(REFUSED_TEXT)).toBeNull();
+    });
+
+    test('a refusal that arrives after another engine was opened is not shown there, and sends nothing', async () => {
+      connectionQueryData = museMissingBinaryConnection();
+      saveFailure = engineRouteRefusal();
+      holdSaveAnswer = true;
+      const { rerender } = await render(
+        <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My Muse' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(heldSaveAnswer).not.toBeNull();
+
+      connectionQueryData = {
+        ...museMissingBinaryConnection(),
+        id: 'codex',
+        name: 'Codex',
+      };
+      rerender(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Typed on the second engine' },
+      });
+      await act(async () => {
+        heldSaveAnswer?.();
+      });
+
+      expect(screen.queryByText(REFUSED_TEXT)).toBeNull();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(updateAcp).not.toHaveBeenCalled();
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Typed on the second engine',
+      );
+    });
+
+    test('a rename that leaves the switch alone is saved by the ACP owner without the switch', async () => {
+      updateAcpAnswer = { ...opencode(), name: 'My OpenCode' };
+      await open();
+      saveFailure = new Error(
+        'Connection is already bound to a different runtime',
+      );
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'My OpenCode' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { name: 'My OpenCode' },
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    test('a default model alone goes to the ACP owner, and the generic save is never made', async () => {
+      const withModels = () => ({
+        ...opencode(),
+        config: { engineId: 'acp', modelOptions: [{ id: 'm1', name: 'M1' }] },
+      });
+      acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+      connectionQueryData = withModels();
+      agentConnections = [withModels()];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="opencode"
+          onNavigate={vi.fn()}
+        />,
+      );
+      await openAdvanced();
+      fireEvent.change(screen.getByLabelText('Default model'), {
+        target: { value: 'm1' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateAcp).toHaveBeenCalledWith({
+        id: 'opencode',
+        updates: { config: { defaultModel: 'm1' } },
+      });
+      expect(save).not.toHaveBeenCalled();
+    });
+  });
+
+  /*
+   * The engine page, on the provider page's frame (B4–B12). jsdom proves the
+   * structure here; the layout at 390px and 1440px is measured in a real
+   * browser in `EnginePage.layout.chromium.test.tsx`.
+   */
+  describe('the engine page frame', () => {
+    const claude = (extra: Record<string, unknown> = {}) => ({
+      id: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      name: 'Claude Code',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+      ...extra,
+    });
+
+    async function openClaude(
+      extra: Record<string, unknown> = {},
+      recovery: { automatic?: boolean; capability?: string } = {},
+    ) {
+      connectionQueryData = claude(extra);
+      agentConnections = [claude(extra)];
+      accountsFixture = {
+        engine: 'claude',
+        activeProfileRef: 'personal',
+        accounts: [
+          {
+            ref: 'personal',
+            label: 'Personal Max',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+          {
+            ref: 'work',
+            label: 'Work',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+        ],
+      };
+      credentialRecoveryQueryData = {
+        profiles: [],
+        group: { profileRefs: [], enrolledProfileRefs: [] },
+        policy: { automatic: recovery.automatic ?? false },
+        application: { capability: recovery.capability ?? 'restart_resume' },
+      };
+      const mounted = await render(
+        <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+      );
+      await screen.findByRole('heading', { name: 'Runs through' });
+      return mounted;
+    }
+
+    test('B4: the engine name is the one title, in the frame header, with no second title or back link in the page', async () => {
+      const { container } = await openClaude();
+      // The title the page publishes carries the name and its pill.
+      const title = publishedTitle();
+      expect(title.textContent).toContain('Claude Code');
+      expect(title.querySelector('.status-pill')).toBeTruthy();
+      // Nothing in the page repeats it as a heading, and the eyebrow is the
+      // one way back: no "‹ Engines" link sits above the content.
+      const headings = screen.getAllByRole('heading').map((h) => h.textContent);
+      expect(headings).not.toContain('Claude Code');
+      expect(container.querySelector('.detail-header')).toBeNull();
+      expect(container.querySelector('.page-back-link')).toBeNull();
+      expect(screen.queryByRole('navigation', { name: 'Back' })).toBeNull();
+    });
+
+    test('B5: the page is the two shared columns, and the cards start at the header edge', async () => {
+      const { container } = await openClaude();
+      const main = container.querySelector(
+        '.page-columns > .page-columns__main',
+      );
+      const aside = container.querySelector(
+        '.page-columns > .page-columns__aside',
+      );
+      expect(main?.textContent).toContain('Runs through');
+      expect(main?.textContent).toContain('Activity');
+      expect(aside?.textContent).toContain('Details');
+      expect(aside?.textContent).toContain('When an account runs out');
+      expect(main?.textContent).not.toContain('When an account runs out');
+      // No inset wrapper from the old editor layout.
+      expect(container.querySelector('.editor-layout')).toBeNull();
+      expect(container.querySelector('.agent-editor__section')).toBeNull();
+    });
+
+    test('B6: Runs through, Details and About are PageSections under h2 headings', async () => {
+      const { container } = await openClaude();
+      for (const name of ['Runs through', 'Details', 'Activity']) {
+        const heading = screen.getByRole('heading', { name });
+        expect(heading.tagName).toBe('H2');
+        expect(heading.closest('section.page-section')).toBeTruthy();
+      }
+      // About is a PageSection with no title: its toggle is its h2.
+      const about = screen.getByRole('button', { name: /^About Claude Code/ });
+      expect(about.closest('h2')?.tagName).toBe('H2');
+      expect(about.closest('section.page-section')).toBeTruthy();
+      expect(container.querySelector('details')).toBeNull();
+      // No hand-built panel is left.
+      expect(container.querySelector('.engine-details')).toBeNull();
+      expect(
+        container.querySelector(
+          'section.engine-runs-through:not(.page-section)',
+        ),
+      ).toBeNull();
+    });
+
+    test('B7: Provider and Account are sentence-case labels, not the kit field label', async () => {
+      const { container } = await openClaude();
+      const card = runsThroughCard();
+      for (const word of ['Provider', 'Account']) {
+        const label = within(card).getByText(word);
+        expect(label.tagName).toBe('LABEL');
+        expect(label.className).toContain('editor-label');
+      }
+      expect(container.querySelector('.field__label')).toBeNull();
+    });
+
+    test('B8: Check connection is a header action that asks first, then says its answer once at the top', async () => {
+      await openClaude();
+      expect(screen.queryByText('Actions')).toBeNull();
+      const check = screen.getByRole('button', { name: /Check connection/ });
+      expect(checkConnection).not.toHaveBeenCalled();
+      fireEvent.click(check);
+      const dialog = screen.getByRole('dialog', {
+        name: "Check Claude Code's connection",
+      });
+      expect(dialog.textContent).toContain(
+        "Station sends Claude Code one short message. It uses a little of the account's allowance.",
+      );
+      expect(checkConnection).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Check' }));
+      expect(checkConnection).toHaveBeenCalledWith({
+        id: 'claude',
+        confirmed: true,
+      });
+    });
+
+    test.each([
+      ['passed', 'Connected. Claude Code answered.'],
+      [
+        'failed',
+        "Claude Code didn't answer. Check its settings under Advanced, then try again.",
+      ],
+    ] as const)(
+      'B8: a %s check says one status line at the top of the main column',
+      async (status, words) => {
+        const tested = '2026-12-01T10:00:00.000Z';
+        smokeData = { smoke: { status, testedAt: tested } };
+        const { container } = await openClaude({
+          readinessEvidence: {
+            evidenceVersion: 1,
+            level: 'catalog-ready',
+            observedAt: tested,
+            freshness: 'fresh',
+            summary: '',
+            smoke: {
+              status,
+              freshness: 'fresh',
+              testedAt: tested,
+              turnLimit: 1,
+            },
+          },
+        });
+        const line = screen.getByText(words);
+        expect(line.getAttribute('role')).toBe('status');
+        expect(
+          container.querySelector('.page-columns__main')?.firstElementChild,
+        ).toBe(line);
+      },
+    );
+
+    test('B8: Default model is the first field in Advanced, and Save appears only once a field changed', async () => {
+      await openClaude();
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+      // Closed by default, and the shared toggle, never a native summary.
+      const toggle = screen.getByRole('button', { name: 'Advanced' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.closest('.page-disclosure')).toBeTruthy();
+      expect(document.querySelector('summary')).toBeNull();
+      expect(screen.queryByLabelText('Default model')).toBeNull();
+      await openAdvanced();
+      const advanced = document.getElementById(
+        toggle.getAttribute('aria-controls') ?? '',
+      ) as HTMLElement;
+      const first = advanced.querySelector('.editor-field') as HTMLElement;
+      expect(first.textContent).toContain('Default model');
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Renamed' },
+      });
+      expect(
+        within(advanced).getByRole('button', { name: 'Save' }),
+      ).toBeTruthy();
+      // The check waits for the save, and says why.
+      expect(
+        screen.getByRole('button', { name: /Check connection/ }),
+      ).toHaveProperty('disabled', true);
+      expect(
+        screen.getByText('Save your changes under Advanced first.'),
+      ).toBeTruthy();
+    });
+
+    test('B10: with a proxy the route line comes first, then the warning for every chat; Details names the proxy key', async () => {
+      modelConnections = [
+        {
+          id: 'proxy-home',
+          kind: 'model',
+          type: 'openai-compat',
+          name: 'Team proxy',
+          enabled: true,
+          config: { apiKeyConfigured: true },
+          capabilities: ['llm'],
+          status: 'ready',
+          prerequisites: [],
+        },
+      ];
+      await openClaude({ config: { proxyConnectionId: 'proxy-home' } });
+      const card = runsThroughCard();
+      const notes = Array.from(
+        card.querySelectorAll('.engine-runs-through__note'),
+      ).map((note) => note.textContent);
+      expect(notes[0]).toContain(
+        'Uses the address and key saved for Team proxy',
+      );
+      expect(notes[1]).toBe(
+        'Changing this affects every Claude Code chat on this Station, including ones already open.',
+      );
+      const details = screen
+        .getByRole('heading', { name: 'Details' })
+        .closest('section') as HTMLElement;
+      expect(
+        within(details).getByText("Team proxy's key, saved in Station"),
+      ).toBeTruthy();
+      modelConnections = [];
+    });
+
+    test("B10: a proxy that is no longer listed reads A saved provider's key", async () => {
+      await openClaude({ config: { proxyConnectionId: 'gone' } });
+      const details = screen
+        .getByRole('heading', { name: 'Details' })
+        .closest('section') as HTMLElement;
+      expect(within(details).getByText("A saved provider's key")).toBeTruthy();
+    });
+
+    test('B11: there is one Account select on the page, under Runs through, and the account card has none', async () => {
+      await openClaude();
+      const selects = screen.getAllByRole('combobox', { name: 'Account' });
+      expect(selects).toHaveLength(1);
+      expect(runsThroughCard().contains(selects[0])).toBe(true);
+      // The card names the account in use as its title, with no select of its own.
+      const card = screen
+        .getByRole('heading', { name: 'Personal Max' })
+        .closest('section') as HTMLElement;
+      expect(within(card).queryByRole('combobox')).toBeNull();
+    });
+
+    test('B12: a failing engine reads as the filled error callout with the verdict as its title, and no Retry inside it', async () => {
+      const tested = '2026-12-01T10:00:00.000Z';
+      const { container } = await openClaude({
+        status: 'error',
+        readinessEvidence: {
+          evidenceVersion: 1,
+          level: 'catalog-ready',
+          observedAt: tested,
+          freshness: 'fresh',
+          summary: '',
+          smoke: {
+            status: 'failed',
+            freshness: 'fresh',
+            testedAt: tested,
+            turnLimit: 1,
+            reason: 'The engine exited when Station started it.',
+          },
+        },
+      });
+      const callout = container.querySelector(
+        '.page-callout--error.page-callout--filled',
+      ) as HTMLElement;
+      expect(callout).toBeTruthy();
+      expect(callout.querySelector('h2.page-callout__title')?.textContent).toBe(
+        'Check failed',
+      );
+      expect(callout.textContent).toContain(
+        'The engine exited when Station started it.',
+      );
+      expect(within(callout).queryByRole('button')).toBeNull();
+      // The old hand-built notice is gone from this page.
+      expect(container.querySelector('.provider-detail__notice')).toBeNull();
+    });
+
+    test('R1: the in-use card follows the account in use, not the first account listed', async () => {
+      connectionQueryData = claude();
+      agentConnections = [claude()];
+      accountsFixture = {
+        engine: 'claude',
+        activeProfileRef: 'work',
+        accounts: [
+          {
+            ref: 'personal',
+            label: 'Personal Max',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+          {
+            ref: 'work',
+            label: 'Work',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+        ],
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+      );
+      expect(await screen.findByRole('heading', { name: 'Work' })).toBeTruthy();
+      expect(
+        screen.queryByRole('heading', { name: 'Personal Max' }),
+      ).toBeNull();
+    });
+
+    test('R1: the card adds an account in place and opens every account on the subscription page', async () => {
+      await openClaude();
+      const card = screen
+        .getByRole('heading', { name: 'Personal Max' })
+        .closest('section') as HTMLElement;
+      const all = within(card).getByRole('link', { name: 'All accounts' });
+      expect(all.getAttribute('href')).toBe(
+        '/customize/providers/signed-in/claude',
+      );
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Add account' }),
+      );
+      expect(within(card).getByLabelText('Account name')).toBeTruthy();
+    });
+
+    test.each([
+      [false, 'Ask me · switching is off'],
+      [true, 'Switch to another account · switching is on'],
+    ] as const)(
+      'R1: When an account runs out says where the choice stands (automatic %s) and links to its one control',
+      async (automatic, words) => {
+        await openClaude({}, { automatic });
+        const aside = screen
+          .getByRole('heading', { name: 'When an account runs out' })
+          .closest('section') as HTMLElement;
+        expect(aside.textContent).toContain(words);
+        expect(
+          within(aside)
+            .getByRole('link', { name: 'Change' })
+            .getAttribute('href'),
+        ).toBe('/customize/providers/signed-in/claude');
+        // The control stays on the subscription page: no select here.
+        expect(within(aside).queryByRole('combobox')).toBeNull();
+      },
+    );
+
+    test('R1: an engine that cannot switch accounts shows no run-out section', async () => {
+      await openClaude({}, { capability: 'manual' });
+      expect(
+        screen.queryByRole('heading', { name: 'When an account runs out' }),
+      ).toBeNull();
+    });
+
+    test('R2: Details lists the version where one is known, then who owns the sign-in, models, last check and the default', async () => {
+      acpBridgeConnections = [{ id: 'kiro', name: 'Kiro CLI' }];
+      acpRegistryEntries = [
+        {
+          id: 'kiro',
+          name: 'Kiro CLI',
+          command: 'kiro',
+          installed: true,
+          publicRegistry: {
+            id: 'kiro',
+            version: '1.24.0',
+            publishers: ['Kiro'],
+            distributions: ['binary'],
+            binaryPlatforms: [],
+          },
+        },
+      ];
+      connectionQueryData = {
+        ...claude(),
+        id: 'kiro',
+        type: 'acp',
+        name: 'Kiro CLI',
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="kiro" onNavigate={vi.fn()} />,
+      );
+      const details = (
+        await screen.findByRole('heading', { name: 'Details' })
+      ).closest('section') as HTMLElement;
+      const terms = Array.from(details.querySelectorAll('dt')).map(
+        (term) => term.textContent,
+      );
+      expect(terms).toEqual(['Version', 'Sign-in', 'Models', 'Last check']);
+      expect(within(details).getByText('1.24.0')).toBeTruthy();
+      // No name and no presentation yet: never "this computer", which is true
+      // only on the host itself.
+      expect(
+        within(details).getByText(
+          "Kiro CLI's own, on the computer Station runs on",
+        ),
+      ).toBeTruthy();
+      expect(within(details).getByText('No connection check yet')).toBeTruthy();
+    });
+
+    test('R2: an engine that reports no version has no Version row', async () => {
+      await openClaude();
+      const details = screen
+        .getByRole('heading', { name: 'Details' })
+        .closest('section') as HTMLElement;
+      expect(within(details).queryByText('Version')).toBeNull();
+      expect(
+        within(details).getByText(
+          "Claude Code's own, on the computer Station runs on",
+        ),
+      ).toBeTruthy();
+    });
+
+    test('R2: Details names the computer by its own name, and a host without a name says this computer', async () => {
+      devicePresentation = { deviceClass: 'host', hostName: 'Test Host' };
+      await openClaude();
+      expect(screen.getByText("Claude Code's own, on Test Host")).toBeTruthy();
+      cleanup();
+      devicePresentation = { deviceClass: 'host', hostName: '' };
+      await openClaude();
+      expect(
+        screen.getByText("Claude Code's own, on this computer"),
+      ).toBeTruthy();
+    });
+
+    test('R3: a prerequisite that errored reads Check failed, and the optional sign-in row of an engine that is off reads Not checked', async () => {
+      const row = (status: string) => ({
+        id: 'claude-auth',
+        name: 'Claude Code login',
+        description: 'Sign in to Claude Code.',
+        status,
+        category: 'optional',
+      });
+      await openClaude({ prerequisites: [row('error')] });
+      await openAdvanced();
+      const prerequisites = screen
+        .getByText('Prerequisites')
+        .closest('.editor-field') as HTMLElement;
+      expect(within(prerequisites).getByText('Check failed')).toBeTruthy();
+      expect(within(prerequisites).queryByText('error')).toBeNull();
+      cleanup();
+      await openClaude({ enabled: false, prerequisites: [row('error')] });
+      await openAdvanced();
+      const off = screen
+        .getByText('Prerequisites')
+        .closest('.editor-field') as HTMLElement;
+      expect(within(off).getByText('Not checked')).toBeTruthy();
+      expect(within(off).queryByText('Check failed')).toBeNull();
+    });
+
+    test('R4: the footer names the engines already added and goes back to Engines', async () => {
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
+      );
+      const footer = screen.getByText(/^Already added:/);
+      expect(footer.textContent).toContain("Codex and Station's own engine");
+      // Navigation to another page is an underlined link, not a link-styled button.
+      const back = screen.getByRole('link', { name: 'Back to Engines' });
+      expect(back.getAttribute('href')).toBe('/customize/engines');
+      expect(back.className).toContain('inline-link');
+      expect(
+        screen.queryByRole('button', { name: 'Back to Engines' }),
+      ).toBeNull();
+    });
+
+    test('R4: one search filters every group, and a search with no match says so', async () => {
+      acpRegistryEntries = [
+        {
+          id: 'kiro',
+          name: 'Kiro CLI',
+          command: 'kiro',
+          installed: false,
+          detected: true,
+        },
+        {
+          id: 'goose',
+          name: 'Goose',
+          command: 'goose',
+          installed: false,
+          detected: false,
+        },
+      ];
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      const search = screen.getByRole('searchbox', { name: 'Find an engine' });
+      expect(search.getAttribute('placeholder')).toBe(
+        'Search, e.g. "Claude", "Kiro", "goose"',
+      );
+      fireEvent.change(search, { target: { value: 'goose' } });
+      expect(screen.getByText('Goose')).toBeTruthy();
+      expect(screen.queryByText('Kiro CLI')).toBeNull();
+      // A group with nothing in it is not drawn.
+      expect(
+        screen.queryByRole('heading', { name: /^Found on this computer/ }),
+      ).toBeNull();
+      fireEvent.change(search, { target: { value: 'zzz' } });
+      expect(screen.getByText(/zzz/)).toBeTruthy();
+    });
+
+    test('R4: nothing found on this computer draws no empty Found group', async () => {
+      agentCatalog = [];
+      acpRegistryEntries = [
+        {
+          id: 'goose',
+          name: 'Goose',
+          command: 'goose',
+          installed: false,
+          detected: false,
+        },
+      ];
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+      );
+      expect(
+        screen.queryByRole('heading', { name: /^Found on this computer/ }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('heading', { name: /^Install one/ }),
+      ).toBeTruthy();
+    });
+  });
+
+  describe('Runs through', () => {
+    const claude = () => ({
+      id: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      name: 'Claude Code',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+    });
+
+    async function open() {
+      connectionQueryData = claude();
+      agentConnections = [claude()];
+      accountsFixture = {
+        engine: 'claude',
+        activeProfileRef: 'personal',
+        accounts: [
+          {
+            ref: 'personal',
+            label: 'Personal Max',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+          {
+            ref: 'work',
+            label: 'Work',
+            authState: 'authenticated',
+            login: 'unavailable',
+          },
+        ],
+      };
+      credentialRecoveryQueryData = {
+        profiles: [],
+        group: { profileRefs: [], enrolledProfileRefs: [] },
+        policy: { automatic: false },
+        application: { capability: 'restart_resume' },
+      };
+      await render(
+        <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
+      );
+      await screen.findByRole('heading', { name: 'Runs through' });
+      return runsThroughCard();
+    }
+
+    test('says that a change affects every chat on the engine, before anything is changed', async () => {
+      const panel = await open();
+      expect(
+        within(panel).getByText(
+          'Changing this affects every Claude Code chat on this Station, including ones already open.',
+        ),
+      ).toBeTruthy();
+      // Nothing to save until something changes here.
+      expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
+    });
+
+    test('choosing another account asks first, then applies that account', async () => {
+      const panel = await open();
+      fireEvent.change(
+        await within(panel).findByRole('combobox', { name: 'Account' }),
+        { target: { value: 'work' } },
+      );
+      expect(applyMutate).not.toHaveBeenCalled();
+      fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+      expect(screen.getByText('Switch to this account')).toBeTruthy();
+      expect(applyMutate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+      expect(applyMutate).toHaveBeenCalledWith(
+        { id: 'claude', ref: 'work', confirmed: true },
+        expect.anything(),
+      );
+    });
+
+    test('names the way back to Providers as a link, not a button', async () => {
+      const panel = await open();
+      const link = within(panel).getByRole('link', {
+        name: 'Manage proxies in Providers',
+      });
+      expect(link.getAttribute('href')).toBe('/customize/providers');
+      expect(
+        within(panel).queryByRole('button', {
+          name: 'Manage proxies in Providers',
+        }),
+      ).toBeNull();
     });
   });
 
@@ -1955,7 +3716,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'My Muse' },
     });
@@ -1997,7 +3758,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     expect(screen.getByText('Skills materialization')).toBeTruthy();
     const pizzaCheckbox = screen.getByRole('checkbox', {
       name: /pizza-skill/,
@@ -2052,7 +3813,7 @@ describe('AgentConnectionView', () => {
         <AgentConnectionView selectedRuntimeId={id} onNavigate={vi.fn()} />,
       );
 
-      fireEvent.click(screen.getByText('Advanced'));
+      await openAdvanced();
       const appHomeCheckbox = screen.getByRole('checkbox', {
         name: /Run sessions in a Station-managed app home/,
       });
@@ -2099,7 +3860,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
 
     const appHomeCheckbox = screen.getByRole<HTMLInputElement>('checkbox', {
       name: /Run sessions in a Station-managed app home/,
@@ -2151,7 +3912,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     // Disabled while the toggle is on — must be turned off and saved first.
     const clearButton = screen.getByRole('button', {
       name: 'Clear this app home',
@@ -2249,7 +4010,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText('Advanced'));
+    await openAdvanced();
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeTruthy();
     expect(screen.getByText('Active: primary-profile')).toBeTruthy();
     const automatic = screen.getByRole('checkbox', {
@@ -2326,6 +4087,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeTruthy();
     expect(screen.getByText('None added yet.')).toBeTruthy();
@@ -2360,6 +4122,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     expect(screen.getByText("Couldn't load accounts")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
@@ -2419,6 +4182,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
 
       expect(
         (
@@ -2465,6 +4229,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Switch to this account' }),
@@ -2516,6 +4281,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
 
       expect(screen.getByRole('alert').textContent).toContain(message);
     },
@@ -2550,6 +4316,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
 
     const errorText = screen
       .getAllByRole('alert')
@@ -2600,6 +4367,7 @@ describe('AgentConnectionView', () => {
       await render(
         <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
       );
+      await openAdvanced();
       const field = screen.getByText('Continuity').parentElement!;
       const facts = Object.fromEntries(
         Array.from(field.querySelectorAll('dt')).map((term) => [
@@ -2611,55 +4379,9 @@ describe('AgentConnectionView', () => {
     },
   );
 
-  // The row's status is a badge from the one connection verdict; the
-  // subtitle carries facts. A configured engine the server reports as
-  // failing read "Setup required" in the subtitle before.
-  test('engine rows show the verdict as a badge, not subtitle text', async () => {
-    agentConnections = [
-      ...DEFAULT_AGENT_CONNECTIONS,
-      {
-        id: 'muse',
-        kind: 'agent',
-        type: 'muse',
-        name: 'Muse',
-        enabled: true,
-        status: 'error',
-        capabilities: ['agent-runtime'],
-        prerequisites: [],
-        config: {},
-        setup: { state: 'configured', detected: true, configured: true },
-      },
-    ];
-    const { container } = await render(
-      <AgentConnectionView onNavigate={vi.fn()} />,
-    );
-    const rowFor = (name: string) =>
-      [...container.querySelectorAll('.split-pane__item')].find(
-        (row) =>
-          row.querySelector('.split-pane__item-name-text')?.textContent ===
-          name,
-      )!;
-    const badge = (name: string) =>
-      rowFor(name).querySelector('.resource-status__badge');
-    expect(badge('Codex')?.textContent).toBe('Ready');
-    expect(badge('Muse')?.textContent).toBe('Unreachable');
-    expect(badge('Muse')?.classList.contains('tone-negative')).toBe(true);
-    for (const name of ['Codex', 'Muse']) {
-      const subtitle =
-        rowFor(name).querySelector('.split-pane__item-subtitle')?.textContent ??
-        '';
-      expect(subtitle).not.toMatch(/Ready|Unreachable|Setup required/);
-    }
-  });
-
-  /** The detail's Status tile and Ready step. */
-  const detailStatus = (container: HTMLElement) => ({
-    tile: [...container.querySelectorAll('.provider-detail__summary > div')]
-      .find((tile) => tile.textContent?.startsWith('Status'))
-      ?.querySelector('strong')?.textContent,
-    readyStep: [
-      ...container.querySelectorAll('.provider-detail__progress-step'),
-    ].find((step) => step.textContent === 'Ready'),
+  /** The pill beside the engine's name. */
+  const detailStatus = () => ({
+    tile: publishedTitle().querySelector('.status-pill')?.textContent,
   });
 
   // The detail read the resolver directly, which put "Ready" on a degraded
@@ -2682,17 +4404,36 @@ describe('AgentConnectionView', () => {
     const { container } = await render(
       <AgentConnectionView selectedRuntimeId="muse" onNavigate={vi.fn()} />,
     );
-    const { tile, readyStep } = detailStatus(container);
-    expect(tile).toBe('Limited');
+    expect(detailStatus().tile).toBe('Limited');
+    // The verdict is the readiness callout's title, as on a provider's page.
     expect(
-      readyStep?.classList.contains('provider-detail__progress-step--complete'),
-    ).toBe(false);
-    expect(
-      container.querySelector('.provider-detail__notice strong')?.textContent,
+      container.querySelector('.page-callout--filled .page-callout__title')
+        ?.textContent,
     ).toBe('Limited');
   });
 
-  test('a policy-refused engine reads Not allowed in its row and its detail', async () => {
+  test('a slow command engine shows Slow to answer on its page', async () => {
+    const opencode = {
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: true,
+      status: 'degraded',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: { acpProbeStatus: 'slow' },
+      setup: { state: 'configured', detected: false, configured: true },
+    };
+    agentConnections = [...DEFAULT_AGENT_CONNECTIONS, opencode];
+    connectionQueryData = opencode;
+    await render(
+      <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
+    );
+    expect(detailStatus().tile).toBe('Slow to answer');
+  });
+
+  test('a policy-refused engine reads Not allowed on its page', async () => {
     managedPolicy.summary = {
       organization: 'Acme',
       supportUrl: null,
@@ -2707,18 +4448,10 @@ describe('AgentConnectionView', () => {
     };
     agentConnections = [codex, DEFAULT_AGENT_CONNECTIONS[1]];
     connectionQueryData = codex;
-    const { container } = await render(
+    await render(
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
-    const row = [...container.querySelectorAll('.split-pane__item')].find(
-      (item) =>
-        item.querySelector('.split-pane__item-name-text')?.textContent ===
-        'Codex',
-    )!;
-    expect(row.querySelector('.resource-status__badge')?.textContent).toBe(
-      'Not allowed',
-    );
-    expect(detailStatus(container).tile).toBe('Not allowed');
+    expect(detailStatus().tile).toBe('Not allowed');
   });
 
   // Retry check repairs a failed check; it cannot lift a policy refusal.
@@ -2745,10 +4478,10 @@ describe('AgentConnectionView', () => {
     };
     agentConnections = [...DEFAULT_AGENT_CONNECTIONS, opencode];
     connectionQueryData = opencode;
-    const { container } = await render(
+    await render(
       <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
     );
-    expect(detailStatus(container).tile).toBe('Not allowed');
+    expect(detailStatus().tile).toBe('Not allowed');
     expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
   });
 
@@ -2768,6 +4501,7 @@ describe('AgentConnectionView', () => {
     await render(
       <AgentConnectionView selectedRuntimeId="claude" onNavigate={vi.fn()} />,
     );
+    await openAdvanced();
     expect(screen.getByText('Continuity').parentElement?.textContent).toContain(
       'Not reported',
     );
@@ -2808,10 +4542,17 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   await render(
     <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
   );
+  await openAdvanced();
   expect(screen.getByRole('combobox', { name: 'Default model' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Connect through' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-home' },
   });
+  // The scope warning is in view before this change can be saved.
+  expect(
+    within(runsThroughCard()).getByText(
+      'Changing this affects every Codex chat on this Station, including ones already open.',
+    ),
+  ).toBeTruthy();
   expect(
     (
       screen.getByRole('button', {
@@ -2819,7 +4560,9 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(
+    within(runsThroughCard()).getByRole('button', { name: 'Save' }),
+  );
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
       connection: expect.objectContaining({
@@ -2833,6 +4576,54 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   modelConnections = [];
 });
 
+test('the warning about existing chats stays in view on a saved proxy and when one proxy is swapped for another', async () => {
+  const proxy = (id: string, name: string) => ({
+    id,
+    kind: 'model',
+    type: 'openai-compat',
+    name,
+    enabled: true,
+    config: { apiKeyConfigured: true },
+    capabilities: ['llm'],
+    status: 'ready',
+    prerequisites: [],
+  });
+  modelConnections = [
+    proxy('proxy-home', 'home-media'),
+    proxy('proxy-work', 'work'),
+  ];
+  connectionQueryData = {
+    id: 'codex',
+    kind: 'agent',
+    type: 'codex',
+    name: 'Codex',
+    enabled: true,
+    capabilities: ['agent-runtime'],
+    status: 'ready',
+    prerequisites: [],
+    config: { proxyConnectionId: 'proxy-home' },
+  };
+  await render(
+    <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+  );
+  const panel = runsThroughCard();
+  const warning =
+    'Changing this affects every Codex chat on this Station, including ones already open.';
+  // Saved on a proxy, nothing changed yet: the route line and the warning.
+  expect(
+    within(panel).getByText(/Uses the address and key saved for home-media/),
+  ).toBeTruthy();
+  expect(within(panel).getByText(warning)).toBeTruthy();
+  expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
+  // Proxy to proxy: the warning is still there when Save appears.
+  fireEvent.change(within(panel).getByRole('combobox', { name: 'Provider' }), {
+    target: { value: 'proxy-work' },
+  });
+  expect(within(panel).getByText(warning)).toBeTruthy();
+  expect(within(panel).getByRole('button', { name: 'Save' })).toBeTruthy();
+  modelConnections = [];
+});
+
 // Hoisted by Vitest; kept at the end so recorded fixture line numbers hold.
 const managedPolicy = vi.hoisted(() => ({ summary: undefined as unknown }));
 vi.mock('../contexts/ManagedPolicyContext', async (importOriginal) => ({
@@ -2843,4 +4634,81 @@ vi.mock('../contexts/ManagedPolicyContext', async (importOriginal) => ({
 }));
 afterEach(() => {
   managedPolicy.summary = undefined;
+});
+
+// The engine page mounts the native installer; its own states are tested
+// where it lives, so here it is a marker that shows who it is mounted for.
+vi.mock('../components/engine-install/NativeEngineInstall', () => ({
+  NativeEngineInstall: ({
+    engineId,
+    addStep,
+    pageLevel,
+  }: {
+    engineId: string;
+    addStep?: boolean;
+    pageLevel?: boolean;
+  }) => (
+    <div
+      data-testid="native-engine-install"
+      data-add-step={addStep ? 'true' : undefined}
+      data-page-level={pageLevel ? 'true' : undefined}
+    >
+      {engineId}
+    </div>
+  ),
+}));
+
+const nativeEngine = (type: 'claude' | 'codex', proxy?: string) => ({
+  id: type,
+  kind: 'agent',
+  type,
+  name: type === 'claude' ? 'Claude Code' : 'Codex',
+  enabled: true,
+  capabilities: ['agent-runtime'],
+  status: 'ready',
+  prerequisites: [],
+  config: proxy ? { proxyConnectionId: proxy } : {},
+});
+
+test.each(['claude', 'codex'] as const)(
+  'the %s page mounts its own installer',
+  async (type) => {
+    connectionQueryData = nativeEngine(type);
+    await render(
+      <AgentConnectionView selectedRuntimeId={type} onNavigate={vi.fn()} />,
+    );
+    const installer = screen.getByTestId('native-engine-install');
+    expect(installer.textContent).toBe(type);
+    // Install sits under Sign-in: while the program is missing it holds the
+    // page's fix, so it comes before About, not after Activity.
+    expect(installer.getAttribute('data-page-level')).toBe('true');
+    const about = document.querySelector('.engine-about');
+    expect(about).not.toBeNull();
+    expect(
+      installer.compareDocumentPosition(about as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  },
+);
+
+test('an engine reached through a proxy connection is not offered an install on this computer', async () => {
+  modelConnections = [
+    {
+      id: 'proxy-home',
+      kind: 'model',
+      type: 'openai-compat',
+      name: 'home-media',
+      enabled: true,
+      config: { apiKeyConfigured: true },
+      capabilities: ['llm'],
+      status: 'ready',
+      prerequisites: [],
+    },
+  ];
+  connectionQueryData = nativeEngine('codex', 'proxy-home');
+  await render(
+    <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+  );
+  expect(screen.queryByTestId('native-engine-install')).toBeNull();
+  modelConnections = [];
 });

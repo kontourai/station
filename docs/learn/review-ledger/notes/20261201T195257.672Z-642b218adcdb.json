@@ -1,0 +1,7 @@
+{
+  "revision": "49f3f1a3899659ab557c064e289b8043085db449",
+
+  "notes": [
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The capture stays bound to its recorded revision (re-reviewing source does not recapture an image). The only shared stylesheet change in this slice adds rules for classes no existing markup used before (page-row--linked, page-row__link, page-row__facts, page-row__chevron, page-row__label--rich); a search of src-ui and tests finds them only in PageRow, the Providers page and their tests. This capture shows none of them, so it is unaffected; its historical-evidence wording in the manifest stands.","inputs":["docs/learn/media/repository-knowledge.png"]}
+  ]
+}

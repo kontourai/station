@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked for Customize landing, banner and default-line claims: none beyond a link to Customize › Providers, which is unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

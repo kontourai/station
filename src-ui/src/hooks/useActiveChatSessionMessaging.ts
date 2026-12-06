@@ -1,4 +1,10 @@
-import { EXECUTION_ENGINE_CHANGED_CODE } from '@kontourai/station-contracts/execution-target';
+import { ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES } from '@kontourai/station-contracts/account-preferences';
+import {
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
+  EXECUTION_ENGINE_CHANGED_CODE,
+  type ExpectedCredentialSelection,
+  type ResolvedExecutionEngine,
+} from '@kontourai/station-contracts/execution-target';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -53,6 +59,7 @@ import {
 } from '../contexts/active-chats-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useManagedApprovalCeiling } from '../contexts/ManagedPolicyContext';
+import { personalApprovalMode } from '../lib/account-preference-values';
 import {
   type ObservedAgentCatalog,
   observedEngine,
@@ -66,11 +73,14 @@ import type { SkillExperienceDraft } from '../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../lib/task-shaping';
 import type { ComposerAttachmentStageSnapshot, FileAttachment } from '../types';
 import {
+  acpApprovalFor,
   approvalModeChipLabel,
+  approvalModeKnobSupported,
   approvalPickReceived,
   FULL_ACCESS_REFUSAL_SUMMARY,
   fullAccessRefusalNotice,
   isFullAccessRefusal,
+  nonAcpApprovalEngine,
   sessionApprovalOverride,
   supersededPickNote,
 } from '../utils/approvalMode';
@@ -85,6 +95,7 @@ import { sessionAdapterSupportsSteering } from '../utils/execution';
 import { withDeliveryCheck } from '../utils/messageDeliveryState';
 import { describeStationFailure } from '../utils/stationFailure';
 import { isReplayThread } from './orchestration/replay/replay-registry';
+import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
 import { useStreamingMessage } from './useStreamingMessage';
 
@@ -179,7 +190,10 @@ function rejectedSendRollback(
       return undefined;
     }
     const index = messages.findIndex(
-      (message) => message.clientId === transaction.optimisticMessageClientId,
+      (message) =>
+        message.clientId === transaction.optimisticMessageClientId &&
+        !message.turnId &&
+        !message.sourceEventId,
     );
     // Not found: the optimistic entry was already replaced by a real backend
     // transcript (or removed some other way) — nothing to roll back.
@@ -344,13 +358,13 @@ export function useSendMessage(
   >,
 ) {
   const {
-    updateChat,
+    updateChat: updateChatState,
     clearInput,
     assignConversationId,
     addEphemeralMessage,
     clearEphemeralMessages,
   } = useActiveChatActions();
-  const { clearStreamingMessage } = useStreamingMessage();
+  const { clearStreamingMessage: clearStreamingState } = useStreamingMessage();
   const invalidate = useInvalidateQuery();
   const queryClient = useQueryClient();
   const accountPreferences = useAccountPreferences();
@@ -403,6 +417,7 @@ export function useSendMessage(
          * default send-while-busy path.
          */
         queueOnBusy?: boolean;
+        requireSteer?: boolean;
         /**
          * With `queueOnBusy`: the host holds a follow-up's files with it
          * (`followUpAttachments`), so a busy send with files is queued.
@@ -437,6 +452,9 @@ export function useSendMessage(
           executionAgentId?: string;
           executionOnCurrentStation?: boolean;
           expectedDefinitionFingerprint?: string;
+          /** What the replayed first send was shown, from its outbox row. */
+          expectedEngine?: ResolvedExecutionEngine;
+          expectedCredential?: ExpectedCredentialSelection;
           requestedModel?: string | null;
           requestedProviderOptions?: Record<string, unknown>;
           model?: string;
@@ -446,6 +464,27 @@ export function useSendMessage(
     ) => {
       if (isReplayThread(sessionId))
         throw new Error('Replay conversations are read-only.');
+      let queueBusyFollowUp = false;
+      const updateChat = (key: string, updates: Partial<ChatUIState>) => {
+        if (!queueBusyFollowUp || key !== sessionId) {
+          updateChatState(key, updates);
+          return;
+        }
+        const {
+          status: _status,
+          error: _error,
+          abortController: _abortController,
+          pendingClientTurnId: _pendingClientTurnId,
+          sendAwaitingTurnStart: _sendAwaitingTurnStart,
+          durableClientTurnId: _durableClientTurnId,
+          ...nonLifecycleUpdates
+        } = updates;
+        if (Object.keys(nonLifecycleUpdates).length)
+          updateChatState(key, nonLifecycleUpdates);
+      };
+      const clearStreamingMessage = (key: string) => {
+        if (!queueBusyFollowUp || key !== sessionId) clearStreamingState(key);
+      };
       const allChats = activeChatsStore.getSnapshot();
       let currentState = allChats[sessionId];
       const connection = options?.connection;
@@ -551,9 +590,10 @@ export function useSendMessage(
       // A Continue key marks the message composed on every send of it that
       // comes through here (a Retry, an outbox replay), not only the first.
       // The queue drain sends without touching the composer anyway.
-      const preserveComposer =
-        options?.preserveComposer === true ||
+      const interruptedContinuation =
         turnInterruptedContinueBoundaryId(turnId) !== undefined;
+      const preserveComposer =
+        options?.preserveComposer === true || interruptedContinuation;
       // An outbox replay is not the composer's message either: its row holds
       // the text, and the composer holds whatever the person has typed and
       // staged since. It sends and clears none of that, and its failure puts
@@ -625,7 +665,6 @@ export function useSendMessage(
       // Durable outbound replay stays durable either way — it must not
       // collapse into either the in-memory queue or a live steer.
       let steerOpenTurn = false;
-      let queueBusyFollowUp = false;
       // #2309: "is a turn busy" is the server's open turn (on any device, in
       // any lineage child) or this composer's own unacknowledged send. A
       // server that sends no activity record keeps the legacy local status.
@@ -656,7 +695,10 @@ export function useSendMessage(
           return false;
         }
         // Composed continuations must never be steered or queued.
-        if (preserveComposer) {
+        if (
+          preserveComposer &&
+          (!options?.queueOnBusy || interruptedContinuation)
+        ) {
           return options?.dispatch
             ? ({
                 kind: 'deferred',
@@ -685,6 +727,16 @@ export function useSendMessage(
         } else {
           steerOpenTurn = true;
         }
+      }
+
+      if (options?.requireSteer && !steerOpenTurn) {
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          sendFailure: true,
+          content:
+            'The running turn can no longer be steered. Your draft is still in the composer.',
+        });
+        return false;
       }
 
       let mcpPromptOrigin:
@@ -759,6 +811,8 @@ export function useSendMessage(
         }
         updateChat(sessionId, { queueSendNowPending: true });
         let liveSteer: LiveOutboundDispatch | undefined;
+        let failureMessage =
+          'Check your Station connection, then try steering again.';
         try {
           const usableInboxScope =
             inboxRequestScope?.isCurrent() &&
@@ -802,6 +856,8 @@ export function useSendMessage(
           }
           if (!authorityIsCurrent())
             throw new Error('Station authority changed.');
+          failureMessage =
+            'Station could not save the steer on this device. Try again.';
           const { outboundDispatch } = await import('../lib/outboundQueue');
           const durable = outboundDispatch.beginLive({
             clientTurnId: clientInputId,
@@ -830,6 +886,8 @@ export function useSendMessage(
             throw new Error('Could not save this steer before sending.');
           }
           if (!authorityIsCurrent()) {
+            failureMessage =
+              'The Station connection changed. Try steering again.';
             await liveSteer.refused();
             liveSteer = undefined;
             throw new Error('Station authority changed.');
@@ -868,11 +926,15 @@ export function useSendMessage(
           return true;
         } catch (error) {
           if (liveSteer) {
+            const code = errorCodeOf(error);
             if (
-              (errorCodeOf(error) === 'inbox_stale_head' ||
-                isSteerConflictCode(errorCodeOf(error))) &&
+              (code === 'inbox_stale_head' || isSteerConflictCode(code)) &&
               stationAnswered(error)
             ) {
+              failureMessage =
+                code === 'inbox_stale_head'
+                  ? 'The conversation changed before Station could accept the steer. Try again.'
+                  : 'This steer conflicted with an earlier message. Review the conversation.';
               await liveSteer.refused();
               if (
                 (activeChatsStore.getSnapshot()[sessionId]?.input ?? '') === ''
@@ -892,8 +954,7 @@ export function useSendMessage(
           addEphemeralMessage(sessionId, {
             role: 'system',
             sendFailure: true,
-            content:
-              'The steer was not sent. Review the conversation and try again.',
+            content: failureMessage,
           });
           options?.onAdmission?.('not-invoked');
           return false;
@@ -912,6 +973,8 @@ export function useSendMessage(
         firstInteractiveSend &&
         !options?.skipPersonalApprovalDefault &&
         !remote &&
+        (!connection ||
+          connection.capabilities.personalDefaults.state === 'allowed') &&
         currentState.queuedApprovalMode === undefined &&
         (options?.executionSnapshot
           ? options.executionSnapshot.executionOnCurrentStation
@@ -931,15 +994,21 @@ export function useSendMessage(
         const agentDefault = catalog?.agents?.find(
           (agent) => agent.slug === selectedAgent,
         )?.execution?.approvalMode;
+        const acp = acpApprovalFor(
+          queryClient
+            .getQueryData<ACPConnectionInfo[]>(['acp-connections'])
+            ?.find((entry) => entry.id === engineId),
+        );
+        const approvalEngine = acp
+          ? acp.engineId
+          : nonAcpApprovalEngine(engineId);
         const personalDefault =
           (!agentDefault || agentDefault === 'connection-default') &&
-          (engineId === 'codex' || engineId === 'claude' || engineId === 'muse')
-            ? engineId === 'codex'
-              ? accountPreferences.data?.values.interactiveApprovalModes?.codex
-              : engineId === 'claude'
-                ? accountPreferences.data?.values.interactiveApprovalModes
-                    ?.claude
-                : accountPreferences.data?.values.interactiveApprovalModes?.muse
+          approvalModeKnobSupported(approvalEngine, acp?.control)
+            ? personalApprovalMode(
+                accountPreferences.data?.values,
+                approvalEngine,
+              )
             : undefined;
         if (personalDefault) {
           currentState = {
@@ -954,6 +1023,27 @@ export function useSendMessage(
         }
       }
       const resolvedTurnId = turnId ?? randomCorrelationId();
+      const latestBeforeSend = activeChatsStore.getSnapshot()[sessionId];
+      if (!queueBusyFollowUp && isTurnInFlight(latestBeforeSend)) {
+        if (
+          sourceStart ||
+          mcpPromptOrigin ||
+          interruptedContinuation ||
+          (preserveComposer && !options?.queueOnBusy) ||
+          (attachments?.length &&
+            !(options?.queueOnBusy && options.queueFilesOnBusy))
+        ) {
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            content:
+              'A turn started while preparing this message. Send it after that turn finishes.',
+          });
+          options?.onAdmission?.('not-invoked');
+          return false;
+        }
+        queueBusyFollowUp = true;
+      }
+      currentState = latestBeforeSend;
       const transaction = prepareSendTransaction({
         state: currentState,
         submittedDraft,
@@ -970,6 +1060,35 @@ export function useSendMessage(
         currentState?.conversationId ??
         conversationId ??
         sessionId;
+
+      // What this chat's first send was shown, stated only for a chat's first
+      // send: a conversation already bound to an engine continues there. A
+      // replay states what its own row recorded, unchanged, never what the
+      // snapshot shows now: the row is the first send's own record, and the
+      // server refuses it if the engine or account has moved on since.
+      const isFirstSend =
+        currentState?.conversationId === undefined &&
+        conversationId === undefined &&
+        !options?.dispatch;
+      const firstSendEngine = options?.dispatch
+        ? options.executionSnapshot?.expectedEngine
+        : isFirstSend
+          ? observedEngine(
+              queryClient.getQueryData<ObservedAgentCatalog>(
+                connection
+                  ? ['agents', apiBase, connection.requestScope.authorityKey]
+                  : ['agents'],
+              ),
+              (options?.executionSnapshot
+                ? options.executionSnapshot.executionAgentId
+                : currentState?.executionAgentId) ?? agentSlug,
+            )
+          : undefined;
+      const firstSendCredential = options?.dispatch
+        ? options.executionSnapshot?.expectedCredential
+        : isFirstSend
+          ? currentState?.expectedCredential
+          : undefined;
 
       const abortController = new AbortController();
       // Set once the request is about to go out. A failure before that
@@ -1027,6 +1146,10 @@ export function useSendMessage(
             executionOnCurrentStation: currentState?.executionOnCurrentStation,
             expectedDefinitionFingerprint:
               currentState?.expectedDefinitionFingerprint,
+            ...(firstSendEngine ? { expectedEngine: firstSendEngine } : {}),
+            ...(firstSendCredential
+              ? { expectedCredential: firstSendCredential }
+              : {}),
             conversationId: sentConversationId,
             projectSlug: currentState?.projectSlug,
             content,
@@ -1167,39 +1290,32 @@ export function useSendMessage(
         // recorded on receipt, before the turn. A replayed turn carries the
         // chat's CURRENT queued pick, never one captured when it was queued.
         const carriedApprovalPick = currentState?.queuedApprovalMode;
-        // An inherited personal default (queued with its account namespace,
-        // not picked) in a Project chat goes as a hint, not a pick: the
-        // server applies it only below the Agent's default and the Project's
-        // layer (`recordPersonalApprovalDefault`), so nothing here waits for
-        // the Project's answer. Outside a Project, or to a Station whose
-        // chat-defaults read answered 404 (it may predate the hint), there is
-        // no Project layer and it goes as the pick it always was.
-        // #4518: except under a managed approval ceiling. As a pick, a saved
-        // default above the ceiling would be refused, and one within it
-        // recorded as a choice the next, tighter policy refuses. A Station
-        // that reports a ceiling postdates the hint, so the hint goes
-        // everywhere and the server lowers it as the default it is.
-        const asHintUnderCeiling =
-          managedCeiling !== undefined &&
+        // Use a hint on hosts that support the personal layer. Keep the
+        // carried-pick fallback for the original engine overrides on older hosts.
+        const values = accountPreferences.data?.values;
+        const hasExpandedApprovalDefaults =
+          values?.interactiveApprovalDefault !== undefined ||
+          ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES.some(
+            (engine) =>
+              values?.interactiveApprovalModes?.[engine] !== undefined,
+          );
+        const carriedAsHint =
           carriedApprovalPick !== undefined &&
           carriedApprovalPick !== 'connection-default' &&
-          currentState?.queuedApprovalDefaultNamespace !== undefined;
-        const carriedAsHint =
-          asHintUnderCeiling ||
-          (carriedApprovalPick !== undefined &&
-            carriedApprovalPick !== 'connection-default' &&
-            currentState?.queuedApprovalDefaultNamespace !== undefined &&
-            !!currentState.projectSlug &&
-            !(
-              requestScope &&
-              queryClient.getQueryData(
-                projectChatDefaultsQueryKey(
-                  requestScope,
-                  experienceNamespace ?? undefined,
-                  currentState.projectSlug,
-                ),
-              ) === null
-            ));
+          currentState?.queuedApprovalDefaultNamespace !== undefined &&
+          (managedCeiling !== undefined ||
+            hasExpandedApprovalDefaults ||
+            (!!currentState.projectSlug &&
+              !(
+                requestScope &&
+                queryClient.getQueryData(
+                  projectChatDefaultsQueryKey(
+                    requestScope,
+                    experienceNamespace ?? undefined,
+                    currentState.projectSlug,
+                  ),
+                ) === null
+              )));
         const dispatchInput = {
           apiBase,
           sessionId,
@@ -1213,29 +1329,12 @@ export function useSendMessage(
           expectedDefinitionFingerprint: options?.executionSnapshot
             ? options.executionSnapshot.expectedDefinitionFingerprint
             : currentState?.expectedDefinitionFingerprint,
-          // What the composer's snapshot showed this Agent running on, stated
-          // only for a chat's first send: a conversation already bound to an
-          // engine continues there, and a replayed (offline/queued) send may be
-          // arbitrarily older than the snapshot it would be judged against.
-          expectedEngine:
-            currentState?.conversationId === undefined &&
-            conversationId === undefined &&
-            !options?.dispatch
-              ? observedEngine(
-                  queryClient.getQueryData<ObservedAgentCatalog>(
-                    connection
-                      ? [
-                          'agents',
-                          apiBase,
-                          connection.requestScope.authorityKey,
-                        ]
-                      : ['agents'],
-                  ),
-                  (options?.executionSnapshot
-                    ? options.executionSnapshot.executionAgentId
-                    : currentState?.executionAgentId) ?? agentSlug,
-                )
-              : undefined,
+          // What the composer's snapshot showed this Agent running on, and what
+          // the person signed in to: stated for a chat's first send (above), and
+          // for its replay exactly as its outbox row recorded them. The server
+          // refuses a send whose engine or account is not this one.
+          expectedEngine: firstSendEngine,
+          expectedCredential: firstSendCredential,
           projectSlug: options?.executionSnapshot
             ? options.executionSnapshot.projectSlug
             : currentState?.projectSlug,
@@ -1285,7 +1384,8 @@ export function useSendMessage(
         const offerInbox = Boolean(
           !queueBusyFollowUp &&
             currentState?.conversationId &&
-            !preserveComposer &&
+            (!preserveComposer ||
+              (options?.queueOnBusy && !interruptedContinuation)) &&
             !dispatchInput.setApprovalMode &&
             !dispatchInput.expectedDefinitionFingerprint &&
             !dispatchInput.attachments?.length &&
@@ -1312,6 +1412,17 @@ export function useSendMessage(
           await live?.accepted();
           if (requestScope && !requestScope.isCurrent()) return true;
           const latest = activeChatsStore.getSnapshot()[sessionId];
+          const ownsPendingSend =
+            latest?.pendingClientTurnId === resolvedTurnId &&
+            latest.abortController === abortController;
+          const restorePreviousSend =
+            ownsPendingSend &&
+            latest.status === 'sending' &&
+            latest.openTurnId === currentState?.openTurnId &&
+            latest.orchestrationTurnOpen ===
+              currentState?.orchestrationTurnOpen &&
+            (latest.orchestrationHistoryRevision ?? 0) ===
+              (currentState?.orchestrationHistoryRevision ?? 0);
           // Queued, not refused: the held entry owns the text and any files,
           // so neither returns to the composer; only the optimistic bubble goes.
           const {
@@ -1322,13 +1433,25 @@ export function useSendMessage(
           } = rejectedSendRollback(transaction, latest);
           updateChat(sessionId, {
             ...rollback,
-            ...(latest?.pendingClientTurnId === resolvedTurnId
+            ...(latest?.abortController === abortController
               ? {
-                  status: currentState?.status ?? 'idle',
-                  abortController: currentState?.abortController,
-                  pendingClientTurnId: currentState?.pendingClientTurnId,
-                  sendAwaitingTurnStart: currentState?.sendAwaitingTurnStart,
+                  abortController: restorePreviousSend
+                    ? currentState?.abortController
+                    : undefined,
                 }
+              : {}),
+            ...(ownsPendingSend
+              ? {
+                  pendingClientTurnId: restorePreviousSend
+                    ? currentState?.pendingClientTurnId
+                    : undefined,
+                  sendAwaitingTurnStart: restorePreviousSend
+                    ? currentState?.sendAwaitingTurnStart
+                    : undefined,
+                }
+              : {}),
+            ...(restorePreviousSend
+              ? { status: currentState?.status ?? 'idle' }
               : {}),
           });
           options?.onAdmission?.('accepted');
@@ -1589,7 +1712,7 @@ export function useSendMessage(
             sendAwaitingTurnStart: undefined,
           });
           clearStreamingMessage(sessionId);
-          clearEphemeralMessages(sessionId);
+          if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
           const standing = sessionApprovalOverride(
             activeChatsStore.getSnapshot()[sessionId],
           );
@@ -1754,6 +1877,12 @@ export function useSendMessage(
                     currentState?.executionOnCurrentStation,
                   expectedDefinitionFingerprint:
                     currentState?.expectedDefinitionFingerprint,
+                  ...(firstSendEngine
+                    ? { expectedEngine: firstSendEngine }
+                    : {}),
+                  ...(firstSendCredential
+                    ? { expectedCredential: firstSendCredential }
+                    : {}),
                   conversationId: sentConversationId,
                   projectSlug: currentState?.projectSlug,
                   content,
@@ -1997,7 +2126,7 @@ export function useSendMessage(
             connection,
           ),
         );
-        clearEphemeralMessages(sessionId);
+        if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
         const failureMessage = {
           role: 'system' as const,
           sendFailure: true,
@@ -2065,6 +2194,9 @@ export function useSendMessage(
                   // The chips changed under the user; a blind resend would run
                   // on the new engine without them having looked.
                   err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+                  // The account is not the one signed in to: a blind resend
+                  // would run on whichever it is now.
+                  err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE
@@ -2138,7 +2270,8 @@ export function useSendMessage(
         // actually resolved to.
         if (
           err.code === MODEL_NOT_ADVERTISED_CODE ||
-          err.code === EXECUTION_ENGINE_CHANGED_CODE
+          err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+          err.code === EXECUTION_CREDENTIAL_CHANGED_CODE
         ) {
           invalidate(['agents']);
           invalidate(['acp-connections']);
@@ -2183,13 +2316,13 @@ export function useSendMessage(
       assignConversationId,
       clearEphemeralMessages,
       clearInput,
-      clearStreamingMessage,
+      clearStreamingState,
       handleSlashCommand,
       invalidate,
       queryClient,
       onActiveSessionChange,
       onError,
-      updateChat,
+      updateChatState,
       stationEnvironmentId,
     ],
   );

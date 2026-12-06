@@ -199,7 +199,7 @@ async function answerMarkup(mobile: boolean) {
 }
 
 function stylesheet(): string {
-  const css = `${resolveCssImports(resolve(HERE, '../index.css'))}\n${resolveCssImports(resolve(HERE, '../components/chat/chat.css'))}`;
+  const css = `${resolveCssImports(resolve(HERE, '../index.css'))}\n${resolveCssImports(resolve(HERE, '../components/control-surfaces.css'))}\n${resolveCssImports(resolve(HERE, '../components/chat/chat.css'))}`;
   assertNoImportsSurvive(css);
   return css;
 }

@@ -1,6 +1,22 @@
 import { modelProviderDisplayLabel } from '../../utils/modelProviderDisplay';
 import type { ProviderConnection } from './types';
 
+/**
+ * Whether a saved API key is what this connection's check uses. A Bedrock
+ * connection uses a key only in API-key mode (chain and profile modes use AWS
+ * credentials, and a key left in its record is not read), and a local Ollama
+ * server needs none. Every other connection authenticates with its key.
+ */
+export function savedKeyIsUsed(
+  provider: Pick<ProviderConnection, 'type' | 'config'>,
+): boolean {
+  if (provider.config.apiKeyConfigured !== true) return false;
+  if (provider.type === 'ollama') return false;
+  if (provider.type === 'bedrock')
+    return provider.config.authMode === 'api-key';
+  return true;
+}
+
 export function capabilitiesForType(
   type: string,
 ): Array<'llm' | 'embedding' | 'vectordb'> {

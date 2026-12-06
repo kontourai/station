@@ -130,6 +130,15 @@ export function accentHoverFill(accent: string): string | null {
   return `#${toHex(shift(r))}${toHex(shift(g))}${toHex(shift(b))}`;
 }
 
+const ACCENT_PROPERTIES = [
+  '--accent-primary',
+  '--text-on-accent',
+  '--accent-hover-fill',
+  '--st-accent',
+  '--st-on-accent',
+  '--st-accent-hover',
+] as const;
+
 /**
  * Apply (or clear) the accent override, its contrast partner, and the hover
  * fill that partner has to survive — together. Used by the boot fast path in
@@ -148,16 +157,19 @@ export function applyAccentColor(
     console.warn('[accent-color] ignored an accent that is not a hex colour');
   }
   if (!accent || !valid) {
-    root.style.removeProperty('--accent-primary');
-    root.style.removeProperty('--text-on-accent');
-    root.style.removeProperty('--accent-hover-fill');
+    for (const property of ACCENT_PROPERTIES)
+      root.style.removeProperty(property);
     return;
   }
-  root.style.setProperty('--accent-primary', accent.trim());
   const contrast = accentContrastColor(accent);
   const hover = accentHoverFill(accent);
-  if (contrast) root.style.setProperty('--text-on-accent', contrast);
-  else root.style.removeProperty('--text-on-accent');
-  if (hover) root.style.setProperty('--accent-hover-fill', hover);
-  else root.style.removeProperty('--accent-hover-fill');
+  const set = (properties: readonly string[], value: string | null) => {
+    for (const property of properties)
+      if (value) root.style.setProperty(property, value);
+      else root.style.removeProperty(property);
+  };
+  // The legacy names stay while their readers move to the roles.
+  set(['--accent-primary', '--st-accent'], accent.trim());
+  set(['--text-on-accent', '--st-on-accent'], contrast);
+  set(['--accent-hover-fill', '--st-accent-hover'], hover);
 }

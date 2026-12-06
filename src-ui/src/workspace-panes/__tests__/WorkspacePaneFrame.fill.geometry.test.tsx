@@ -32,6 +32,7 @@ const REPO_ROOT = resolve(HERE, '../../../../');
 const SHEETS = [
   resolve(HERE, '../../components/coding-layout/CodingWorkbench.css'),
   resolve(HERE, '../../components/coding-layout/CodingLayout.css'),
+  resolve(HERE, '../../components/coding-layout/TerminalPanel.css'),
   resolve(HERE, '../WorkspacePaneFrame.css'),
   resolve(REPO_ROOT, 'packages/sdk/src/terminal-view/TerminalView.css'),
 ];

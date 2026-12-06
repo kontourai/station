@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Read the two places it links to the Connections guide (ownership of setup steps, and the fresh/separate readiness). The guide's edits are the Providers section and noun changes; the relay, saved-Station and readiness claims the links point at are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

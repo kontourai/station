@@ -14,23 +14,271 @@ const ROOTS = [
 // Pre-`--k-*` token families. This is the growth-only guard for the token
 // burn-down (#1225, folding #27; #4690 for font and radius): a file may not
 // gain a reference to one. The status and shadow families map to
-// `--k-negative`, `--k-caution`, `--k-positive` and `--k-shadow`. Station's
+// `--k-negative`, `--k-caution`, `--k-positive` and `--k-shadow`, and now to
+// the role layer's five state tones and two elevations (`--st-success`,
+// `--st-warning`, `--st-danger`, `--st-info`, `--st-neutral`, `--st-elev-1`,
+// `--st-elev-2`; `--health-*` and `--status-*` are state aliases too). Station's
 // own role families (`--layer-*`, `--motion-*`, `--ease-*`) and
 // component-scoped custom properties are not legacy and stay out.
 export const LEGACY_TOKEN =
-  /var\(\s*(--(?:space|text|radius|font|bg|border|accent|color|error|warning|success|shadow)-[\w-]+)/g;
+  /var\(\s*(--(?:space|text|radius|font|bg|border|accent|color|error|warning|success|shadow|health|status)-[\w-]+)/g;
 const STANDARD_ACTION =
   /(?:__action\b|__confirm\b|--(?:primary|secondary|danger)\b)/;
 const ACTION_TAG = /^(?:button|Button|ActionControl|NoticeAction)$/;
+// The kit's Badge and StatusBadge are uppercase mono tags with a 128px floor.
+// A state is a StatusChip, a kind or scope a Tag, a number a Count. Panes
+// import published packages only, so the rule covers the shell.
+const KIT_STATE_BADGE = /^(?:Badge|StatusBadge)$/;
+// Button has four variants and two sizes. The retired ones still render (as
+// secondary, danger and ghost with tone="link"), so a caller that has not
+// moved keeps working, but a new one is refused.
+const BUTTON_TAG = /^(?:Button|ActionControl)$/;
+const RETIRED_BUTTON_PROPS = Object.freeze({
+  variant: new Set(['link', 'danger-outline', 'success']),
+  size: new Set(['lg', 'large']),
+});
 // One fix per finding kind, so a message never suggests the element that
 // triggered it.
 const REMEDIES = Object.freeze({
   'legacy-token': 'use the canonical --k-* token.',
   'bespoke-action': 'use Button (ActionControl in packages) or NoticeAction.',
   'bespoke-dialog': 'use Dialog or ConfirmModal (host.confirm in a pane).',
+  'state-badge':
+    'use StatusChip for a state, Tag for a kind or scope, Count for a number.',
+  'retired-button':
+    'use primary, secondary, ghost (tone="link" for a link) or danger, at size sm or md.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
 });
+
+const KIT_MODULE = /^@kontourai\/ui(?:\/|$)/;
+// The modules that own a Button: the shell's re-export, the SDK's control, the
+// SDK package and the components barrel. A namespace import of one of these
+// supplies `NS.Button`; any other module's `Button` is not this component.
+const BUTTON_MODULE =
+  /(?:^|\/)(?:Button|ActionControl|components)$|^@kontourai\/station-sdk(?:\/|$)/;
+
+/** An expression without the parentheses and type assertions around it. */
+function unwrapExpression(node) {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current)
+  )
+    current = current.expression;
+  return current;
+}
+
+const OTHER_DECLARATION = Object.freeze({ other: true });
+
+/** The identifiers a binding name (a name or a destructuring pattern) declares. */
+function boundNames(name, out = []) {
+  if (ts.isIdentifier(name)) out.push(name.text);
+  else
+    for (const element of name.elements)
+      if (ts.isBindingElement(element)) boundNames(element.name, out);
+  return out;
+}
+
+/**
+ * The declaration of `name` that `scope` itself introduces: an import, a
+ * variable, a function or class, or a parameter. Anything that is not an
+ * import or a plain `const X = ...` is `OTHER_DECLARATION`, which still hides
+ * an outer binding of the same name.
+ */
+function declarationIn(scope, name) {
+  const fromList = (list) => {
+    for (const declaration of list.declarations) {
+      if (ts.isIdentifier(declaration.name)) {
+        if (declaration.name.text === name) return declaration;
+      } else if (boundNames(declaration.name).includes(name))
+        return OTHER_DECLARATION;
+    }
+    return undefined;
+  };
+  const fromStatements = (statements) => {
+    for (const statement of statements) {
+      if (ts.isVariableStatement(statement)) {
+        const found = fromList(statement.declarationList);
+        if (found) return found;
+      } else if (
+        (ts.isFunctionDeclaration(statement) ||
+          ts.isClassDeclaration(statement)) &&
+        statement.name?.text === name
+      )
+        return OTHER_DECLARATION;
+      else if (ts.isImportDeclaration(statement)) {
+        const clause = statement.importClause;
+        if (clause?.name?.text === name) return OTHER_DECLARATION;
+        const bindings = clause?.namedBindings;
+        if (!bindings) continue;
+        if (ts.isNamespaceImport(bindings)) {
+          if (bindings.name.text === name) return bindings;
+        } else
+          for (const element of bindings.elements)
+            if (element.name.text === name) return element;
+      }
+    }
+    return undefined;
+  };
+  if (
+    ts.isSourceFile(scope) ||
+    ts.isBlock(scope) ||
+    ts.isModuleBlock(scope) ||
+    ts.isCaseClause(scope) ||
+    ts.isDefaultClause(scope)
+  )
+    return fromStatements(scope.statements);
+  if (ts.isFunctionLike(scope))
+    return scope.parameters.some((parameter) =>
+      boundNames(parameter.name).includes(name),
+    )
+      ? OTHER_DECLARATION
+      : undefined;
+  if (
+    (ts.isForStatement(scope) ||
+      ts.isForInStatement(scope) ||
+      ts.isForOfStatement(scope)) &&
+    scope.initializer &&
+    ts.isVariableDeclarationList(scope.initializer)
+  )
+    return fromList(scope.initializer);
+  if (ts.isCatchClause(scope) && scope.variableDeclaration)
+    return fromList({ declarations: [scope.variableDeclaration] });
+  return undefined;
+}
+
+/**
+ * Reads what a JSX tag is, in the scope it is written in, so a renamed import
+ * (`import { Badge as Marker }`), a namespace import (`Kit.Badge`, `UI.Button`)
+ * and an alias (`const Action = Button`, `const Action = UI . Button`, at the
+ * top level or inside a function) are read as what they are. A name resolves
+ * through the nearest enclosing declaration of it, so an alias in one function
+ * does not reach a same-named parameter or variable in another, and an inner
+ * declaration hides an outer one. A name the file does not declare is still
+ * matched by its own spelling, as before. Namespace and member names come from
+ * the syntax tree, so spacing never matters.
+ */
+function createResolver() {
+  const spelled = (name) => ({
+    badge: KIT_STATE_BADGE.test(name) ? name : undefined,
+    button: BUTTON_TAG.test(name),
+    namespace: undefined,
+  });
+  const resolveName = (name, from, seen = new Set()) => {
+    for (let scope = from; scope; scope = scope.parent) {
+      const found = declarationIn(scope, name);
+      if (!found) continue;
+      if (ts.isNamespaceImport(found)) {
+        const module = found.parent.parent.moduleSpecifier.text;
+        return {
+          ...spelled(name),
+          namespace: {
+            button: BUTTON_MODULE.test(module),
+            kit: KIT_MODULE.test(module),
+          },
+        };
+      }
+      if (ts.isImportSpecifier(found)) {
+        const imported = (found.propertyName ?? found.name).text;
+        const kit = KIT_MODULE.test(
+          found.parent.parent.parent.moduleSpecifier.text,
+        );
+        const own = spelled(name);
+        return {
+          badge: kit && KIT_STATE_BADGE.test(imported) ? imported : own.badge,
+          button: BUTTON_TAG.test(imported) || own.button,
+          namespace: undefined,
+        };
+      }
+      if (ts.isVariableDeclaration(found) && found.initializer) {
+        if (seen.has(found)) return spelled(name);
+        seen.add(found);
+        const target = unwrapExpression(found.initializer);
+        if (ts.isIdentifier(target))
+          return resolveName(target.text, found, seen);
+        if (
+          ts.isPropertyAccessExpression(target) &&
+          ts.isIdentifier(target.expression) &&
+          ts.isIdentifier(target.name)
+        )
+          return resolveMember(
+            target.expression.text,
+            target.name.text,
+            found,
+            seen,
+          );
+      }
+      return spelled(name);
+    }
+    return spelled(name);
+  };
+  const resolveMember = (namespace, member, from, seen = new Set()) => {
+    const owner = resolveName(namespace, from, seen).namespace;
+    return {
+      badge: owner?.kit && KIT_STATE_BADGE.test(member) ? member : undefined,
+      button: Boolean(owner?.button && BUTTON_TAG.test(member)),
+      namespace: undefined,
+    };
+  };
+  /** What the tag of a JSX element names, resolved where the element is. */
+  return (opening) => {
+    const tag = opening.tagName;
+    if (ts.isIdentifier(tag)) return resolveName(tag.text, opening);
+    if (
+      ts.isPropertyAccessExpression(tag) &&
+      ts.isIdentifier(tag.expression) &&
+      ts.isIdentifier(tag.name)
+    )
+      return resolveMember(tag.expression.text, tag.name.text, opening);
+    return { badge: undefined, button: false, namespace: undefined };
+  };
+}
+
+/**
+ * Every string a JSX attribute value can evaluate to. Only operands that can
+ * supply the value are read: both branches of a conditional, both sides of
+ * `||` and `??`, the right side of `&&` and of a comma. A comparison, the
+ * condition of a conditional and the left side of `&&` (a guard, or a truthy
+ * literal that the right side replaces) never become the prop's value, so
+ * `mode === "link" && "primary"` is `primary`.
+ */
+function literalAttributeValues(initializer) {
+  const values = [];
+  const walk = (node) => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+      values.push(node.text);
+    else if (ts.isJsxExpression(node) && node.expression) walk(node.expression);
+    else if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node)
+    )
+      walk(node.expression);
+    else if (ts.isConditionalExpression(node)) {
+      walk(node.whenTrue);
+      walk(node.whenFalse);
+    } else if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.kind;
+      if (
+        operator === ts.SyntaxKind.BarBarToken ||
+        operator === ts.SyntaxKind.QuestionQuestionToken
+      ) {
+        walk(node.left);
+        walk(node.right);
+      } else if (
+        operator === ts.SyntaxKind.AmpersandAmpersandToken ||
+        operator === ts.SyntaxKind.CommaToken
+      )
+        walk(node.right);
+    }
+  };
+  walk(initializer);
+  return values;
+}
 
 /** The literal text of a string-valued JSX attribute initializer, if any. */
 function literalAttributeText(initializer) {
@@ -74,6 +322,7 @@ export function inspectComponentStyle(file, source) {
     true,
     ts.ScriptKind.TSX,
   );
+  const resolveTag = createResolver();
   // `alert` is the nearest enclosing role="alert" element, if any.
   function visit(node, alert = undefined) {
     // A hand-rolled error surface with its own retry/recovery action is the
@@ -106,6 +355,25 @@ export function inspectComponentStyle(file, source) {
       const tag = node.tagName.getText(ast);
       if (tag === 'dialog') {
         findings.push({ kind: 'bespoke-dialog', key: tag });
+      }
+      const resolved = resolveTag(node);
+      const badgeName = resolved.badge;
+      if (badgeName && file.startsWith('src-ui/')) {
+        // The key names the kit component, not the local alias.
+        findings.push({ kind: 'state-badge', key: badgeName });
+      }
+      if (resolved.button) {
+        for (const attribute of node.attributes.properties) {
+          if (!ts.isJsxAttribute(attribute) || !attribute.initializer) continue;
+          const name = attribute.name.getText(ast);
+          if (!RETIRED_BUTTON_PROPS[name]) continue;
+          for (const value of literalAttributeValues(attribute.initializer))
+            if (RETIRED_BUTTON_PROPS[name].has(value))
+              findings.push({
+                kind: 'retired-button',
+                key: `${name}="${value}"`,
+              });
+        }
       }
       if (/^[a-z]/.test(tag) && !tag.includes('.')) {
         for (const attribute of node.attributes.properties) {
@@ -217,7 +485,7 @@ if (invokedDirectly(import.meta.url)) {
     );
   }
   console.log(
-    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog or alert-with-action finding(s).`,
+    `Component/style hygiene: ${added.length} new legacy-token, bespoke-action, bespoke-dialog, state-badge, retired-button or alert-with-action finding(s).`,
   );
   if (added.length) process.exitCode = 1;
   try {

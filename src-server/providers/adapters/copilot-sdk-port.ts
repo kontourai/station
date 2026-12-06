@@ -16,6 +16,7 @@
  * experimental in-process (FFI) transport, the only code path that loads
  * `koffi`, is never used.
  */
+
 import type {
   CopilotClient,
   CopilotSession,
@@ -25,6 +26,7 @@ import type {
   SessionConfig,
   SessionEvent,
 } from '@github/copilot-sdk';
+import { copilotClientIdentity } from '../../provider-handshakes.js';
 
 export type CopilotHistoryRewindRequest = Parameters<
   CopilotSession['rpc']['history']['rewind']
@@ -206,7 +208,7 @@ export const createCopilotSdkClient: CopilotSdkClientFactory = async (
     }),
     workingDirectory: launch.cwd,
     useLoggedInUser: true,
-    clientInfo: { applicationName: 'station' },
+    ...copilotClientIdentity(),
   });
   try {
     await client.start();

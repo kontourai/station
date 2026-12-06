@@ -1,0 +1,61 @@
+{
+  "revision": "0e3db0374c1f0dd9b885e498c0ba85f33202f9ea",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked after the follow-up: delegated worktree starts recheck the source Project directory before spawn, crash adoption keeps baseCommit, and provisioning failures return worktree_unavailable without starting an engine. Nothing else this document says is affected by this source change.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

@@ -147,6 +147,12 @@ export interface ProjectRepositoryReadOptions {
   timeoutMs?: number;
   /** See `GitDirectoryCheckOptions.storage`. */
   storage?: GitDirectoryCheckOptions['storage'];
+  /**
+   * The environment of the discovery calls. A caller that already owns the
+   * checkout and needs no account configuration passes
+   * `NO_GLOBAL_GIT_CONFIG_ENV`.
+   */
+  env?: NodeJS.ProcessEnv;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -184,7 +190,11 @@ type Discovery =
  * anything but exactly three lines (a path holding a line break) is
  * `unparseable` and is never guessed at.
  */
-async function discover(cwd: string, timeoutMs: number): Promise<Discovery> {
+async function discover(
+  cwd: string,
+  timeoutMs: number,
+  env?: NodeJS.ProcessEnv,
+): Promise<Discovery> {
   let stdout: string;
   try {
     ({ stdout } = await execGit(
@@ -195,7 +205,7 @@ async function discover(cwd: string, timeoutMs: number): Promise<Discovery> {
         '--git-dir',
         '--git-common-dir',
       ],
-      { cwd, encoding: 'utf-8', timeout: timeoutMs },
+      { cwd, encoding: 'utf-8', timeout: timeoutMs, ...(env ? { env } : {}) },
     ));
   } catch (error) {
     if (timedOut(error)) throw error;
@@ -275,7 +285,7 @@ export async function resolveProjectRepositoryForRead(
   options: ProjectRepositoryReadOptions = {},
 ): Promise<ProjectRepositoryForRead> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const found = await discover(folder, timeoutMs);
+  const found = await discover(folder, timeoutMs, options.env);
   if (!found.found) {
     return found.unparseable ? refused(UNPARSEABLE) : NOT_A_REPOSITORY;
   }
@@ -291,7 +301,7 @@ export async function resolveProjectRepositoryForRead(
   if (within(projectRoot, top)) {
     const confirmed = within(found.gitDir, projectRoot)
       ? null
-      : await discover(top, timeoutMs);
+      : await discover(top, timeoutMs, options.env);
     if (
       !confirmed?.found ||
       confirmed.top !== top ||
@@ -330,7 +340,7 @@ export async function resolveProjectRepositoryForRead(
 export async function requireProjectRepository(
   folder: string,
   projectRoot: string,
-  options: Pick<ProjectRepositoryReadOptions, 'storage'> = {},
+  options: Pick<ProjectRepositoryReadOptions, 'storage' | 'env'> = {},
 ): Promise<Extract<ProjectRepositoryForRead, { ok: true }>> {
   let root: string;
   let target: string;

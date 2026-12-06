@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Fix round 2: added how a graduated preview stays listed for older clients (a transitional entry with no bind and no toggle), as feature-previews.ts does for Guided engine setup. The promote and remove steps are unchanged.","inputs":["docs/guides/feature-previews.md","src-server/routes/system/__tests__/feature-previews.routes.test.ts","src-server/routes/system/feature-previews.ts"]}
+  ]
+}

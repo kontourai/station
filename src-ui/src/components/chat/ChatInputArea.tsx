@@ -1,3 +1,4 @@
+import type { ChatSendMode } from '@kontourai/station-contracts/account-preferences';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type {
   AcpApprovalControl,
@@ -12,12 +13,14 @@ import {
 import type { STTState as VoiceState } from '@kontourai/station-sdk';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { setShortcutContext } from '../../contexts/KeyboardShortcutsContext';
 import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
 import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
+import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import type {
   ComposerAttachmentStageSnapshot,
@@ -58,7 +61,13 @@ import type { StartComposerVoice } from '../chat-start/StartComposer';
 import { ConversationStopControl } from '../conversation/ConversationStopControl';
 import { AgentIcon } from '../icons/AgentIcon';
 import { BrandIcon } from '../icons/BrandIcon';
-import { AgentGlyph, ArrowDownGlyph, EngineGlyph } from '../icons/Glyph';
+import {
+  AgentGlyph,
+  EngineGlyph,
+  SendGlyph,
+  SendModeGlyph,
+  TrashGlyph,
+} from '../icons/Glyph';
 import { ModelIcon } from '../icons/ModelIcon';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { VoiceOrb } from '../voice/VoiceOrb';
@@ -85,6 +94,7 @@ import {
   useUnconfirmedDiscardDisclosure,
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
+import '../control-surfaces.css';
 import { SkeletonBlock, SkeletonList } from '../state';
 
 const SessionModelPicker = React.lazy(() =>
@@ -157,6 +167,7 @@ function isPortableDraftShortcut(event: {
 interface ChatInputAreaProps {
   activity?: React.ReactNode;
   activityRef?: React.Ref<HTMLDivElement>;
+  layoutReservationRef?: React.RefObject<(() => void) | null>;
   /**
    * The context-window meter for the chat on screen, shown beside the model
    * picker it measures. It moved here from the dock header, which is for the
@@ -175,6 +186,9 @@ interface ChatInputAreaProps {
   // Input state
   hasQuotedContext?: boolean;
   draftText?: string;
+  editingQueue?: boolean;
+  queueEditSaving?: boolean;
+  queueEditTargetRef?: (node: HTMLDivElement | null) => void;
   quoteContext?: readonly DraftQuote[];
   input: string;
   workingDirectory?: string | null;
@@ -219,6 +233,11 @@ interface ChatInputAreaProps {
   busySteeringUnavailableReason?: string;
   /** Hold the draft as a follow-up instead of steering the open turn. */
   onQueueFollowUp?: () => Promise<void>;
+  queueToolbarRef?: (element: HTMLDivElement | null) => void;
+  followUpPresentation?: {
+    effect?: string;
+    showEffect?: boolean;
+  };
   /**
    * a Stop request is in flight. The control stays visible (the
    * turn is still the thing on screen) but is disabled and labelled with what
@@ -511,6 +530,8 @@ function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
     body.toggleAttribute('data-status-floats', floats);
 }
 
+const draftMeasurementMirrors = new WeakSet<Node>();
+
 /**
  * The textarea's auto-height, clamped to the viewport, and the draft's floor:
  * two lines (or its whole content, when shorter). In a short dock the draft
@@ -527,6 +548,7 @@ function sizeDraft(
   // Measure out of flow: collapsing the live draft lets the browser clamp
   // the pinned transcript while the composer is temporarily shorter (#3661).
   const mirror = textarea.cloneNode(false) as HTMLTextAreaElement;
+  draftMeasurementMirrors.add(mirror);
   mirror.removeAttribute('id');
   mirror.removeAttribute('name');
   mirror.setAttribute('aria-hidden', 'true');
@@ -624,6 +646,7 @@ export function ChatInputArea({
   childReply,
   activity,
   activityRef,
+  layoutReservationRef,
   contextMeter,
   sessionId,
   activeConversationId,
@@ -634,6 +657,9 @@ export function ChatInputArea({
   mentionAuthority,
   hasQuotedContext = false,
   draftText,
+  editingQueue = false,
+  queueEditSaving = false,
+  queueEditTargetRef,
   quoteContext,
   attachments = [],
   textareaRef,
@@ -647,6 +673,8 @@ export function ChatInputArea({
   busySteeringUnavailableReason,
   busyFollowUp = 'queue',
   onQueueFollowUp,
+  followUpPresentation,
+  queueToolbarRef,
   stopPending = false,
   modelSupportsAttachments = false,
   fileAttachmentsSupported = modelSupportsAttachments,
@@ -755,19 +783,38 @@ export function ChatInputArea({
   // On a phone an engine switch opens the handoff picker, which replaces Run
   // setup rather than stacking over it (as choosing another Agent does).
   const runSetupClose = useRef<(() => void) | null>(null);
+  const modelReturnDraft = useRef<HTMLTextAreaElement | null>(null);
+  const restoreModelDraft = () => {
+    modelReturnDraft.current?.focus({ preventScroll: true });
+    modelReturnDraft.current = null;
+  };
+  const closeModel = () => {
+    restoreModelDraft();
+    onModelClose?.();
+  };
   const selectModel = (model: SelectableModel) => {
     if (isMobile && model.executionAgentId !== currentExecutionAgentId)
       runSetupClose.current?.();
+    restoreModelDraft();
     onModelSelect?.(model);
   };
   const resetModel = () => {
     if (isMobile && currentExecutionAgentId) runSetupClose.current?.();
+    restoreModelDraft();
     onModelReset?.();
   };
   const hasSendableDraft = Boolean(
     input.trim() || hasQuotedContext || attachments.length,
   );
-  const hideMobileSubmit = isMobile && !hasSendableDraft;
+  const compactSendMode =
+    turnInFlight &&
+    onQueueFollowUp &&
+    followUpPresentation &&
+    !submitAction &&
+    !workspaceRefused;
+  const showSendMode =
+    turnInFlight && onQueueFollowUp && (hasSendableDraft || compactSendMode);
+  const hideMobileSubmit = isMobile && !hasSendableDraft && !compactSendMode;
   // #3290: while Station governs OpenCode (it reports running a Station
   // mode), only build and plan are offered: the server refuses the user's own
   // agents then. On OpenCode's own settings the full list stays.
@@ -798,11 +845,29 @@ export function ChatInputArea({
   const removalUnblocksSend =
     removalUnblocksSendProp ||
     (sendBlockedReasonProp === undefined && busyAttachmentReason !== undefined);
-  const [sendMode, setSendMode] = useState<'queue' | 'steer'>('queue');
+  const account = useAccountPreferences();
+  const accountSendMode =
+    (account.status === 'account'
+      ? account.data?.values.chatDefaultSendMode
+      : undefined) ?? DEFAULT_CHAT_SEND_MODE;
+  const [sendModeOverride, setSendModeOverride] = useState<ChatSendMode>();
   const [sendModeOpen, setSendModeOpen] = useState(false);
+  const sendMode = sendModeOverride ?? accountSendMode;
+  const queuesFiles =
+    turnInFlight &&
+    busyQueueTakesFiles &&
+    (attachments.length > 0 || attachmentStages.length > 0);
+  const canSteer = busyFollowUp === 'steer' && !queuesFiles;
+  const steeringSelected = sendMode === 'steer' && canSteer;
+  const modeLabel = `Send mode: ${steeringSelected ? 'Steer' : 'Queue'}`;
+  const sendLabel = compactSendMode
+    ? steeringSelected
+      ? 'Steer current turn'
+      : 'Queue for next turn'
+    : (submitAction?.label ?? 'Send');
   useEffect(() => {
     void sessionId;
-    setSendMode('queue');
+    setSendModeOverride(undefined);
     setSendModeOpen(false);
     setSendAfterUploads(false);
   }, [sessionId]);
@@ -812,7 +877,24 @@ export function ChatInputArea({
     chatReturnBehavior === 'send' ||
     (chatReturnBehavior === 'auto' && !coarsePointer);
   const submitPending = useRef(false);
-  const [submitting, setSubmitting] = useState(false);
+  const sendPointerDraft = useRef<HTMLTextAreaElement | null>(null);
+  const [submission, setSubmission] = useState<{
+    sessionId: typeof sessionId;
+    mode: 'send' | 'queue' | 'steer';
+  } | null>(null);
+  const pendingFollowUp =
+    submission && submission.sessionId === sessionId
+      ? submission.mode
+      : undefined;
+  const activeSubmission = pendingFollowUp ? submission : null;
+  const [slowSubmission, setSlowSubmission] = useState<typeof submission>(null);
+  useEffect(() => {
+    if (!activeSubmission) return;
+    const timer = setTimeout(() => setSlowSubmission(activeSubmission), 15_000);
+    return () => clearTimeout(timer);
+  }, [activeSubmission]);
+  const submissionIsSlow =
+    activeSubmission !== null && activeSubmission === slowSubmission;
   // Send while a file is still uploading: the send waits for the upload and
   // goes by itself once every file is staged, never without its files. An
   // upload that fails (or is stopped or removed) drops the wait; its chip
@@ -821,24 +903,29 @@ export function ChatInputArea({
   const [sendAfterUploads, setSendAfterUploads] = useState(false);
   const waitingForUploads = sendQueuedForUploads || sendAfterUploads;
   const submit = async () => {
-    if (submitPending.current || sendQueuedForUploads) return;
+    if (editingQueue || submitPending.current || sendQueuedForUploads) return;
     if (uploadsInFlight) {
       setSendAfterUploads(true);
       return;
     }
+    const steer = turnInFlight && steeringSelected;
+    const queue = turnInFlight && onQueueFollowUp;
     submitPending.current = true;
-    setSubmitting(true);
+    setSubmission({
+      sessionId,
+      mode: steer ? 'steer' : queue ? 'queue' : 'send',
+    });
     try {
-      if (turnInFlight && sendMode === 'steer' && busyFollowUp === 'steer') {
+      if (steer) {
         await onSend('steer');
-      } else if (turnInFlight && onQueueFollowUp) {
-        await onQueueFollowUp();
+      } else if (queue) {
+        await queue();
       } else {
         await onSend();
       }
     } finally {
       submitPending.current = false;
-      setSubmitting(false);
+      setSubmission(null);
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `submit` is this render's closure over the settled draft; the wait's own state is the trigger.
@@ -1024,11 +1111,13 @@ export function ChatInputArea({
               ? 'Draft a follow-up while this turn finishes…'
               : 'Waiting on this chat — check again above to send…'
             : turnInFlight
-              ? sendMode === 'steer' && busyFollowUp === 'steer'
-                ? busySteeringKind === 'native'
-                  ? 'Steer this turn…'
-                  : 'Send at a safe boundary…'
-                : 'Queue a follow-up…'
+              ? followUpPresentation
+                ? 'Write a message…'
+                : steeringSelected
+                  ? busySteeringKind === 'native'
+                    ? 'Steer this turn…'
+                    : 'Send at a safe boundary…'
+                  : 'Queue a follow-up…'
               : mentionLocation && mentionRequestScope
                 ? 'Type a message — @ files, / for commands…'
                 : 'Type a message — / for commands…');
@@ -1083,6 +1172,10 @@ export function ChatInputArea({
   // The draft's two-line floor, written by the per-keystroke sizing below and
   // read by the reservation.
   const draftFloorRef = useRef(0);
+  const visualViewportHeightRef = useRef(visualViewport.height);
+  useLayoutEffect(() => {
+    visualViewportHeightRef.current = visualViewport.height;
+  }, [visualViewport.height]);
   const scheduleReserveRef = useRef<(() => void) | null>(null);
   // The draft could not be measured yet (the composer was hidden).
   const draftUnsizedRef = useRef(false);
@@ -1095,11 +1188,15 @@ export function ChatInputArea({
     const root = composerRootRef.current;
     if (!textarea || !root) return;
     const sizeIfShown = () => {
-      const floor = sizeDraft(textarea, visualViewport.height || dockHeight);
+      const floor = sizeDraft(
+        textarea,
+        visualViewportHeightRef.current || dockHeight,
+      );
       draftUnsizedRef.current = floor === null;
       if (floor !== null) draftFloorRef.current = floor;
     };
     sizeIfShown();
+    let draftWidth = textarea.clientWidth;
     const body = root.parentElement;
     // The composer reserves room for that floor plus every row that does not
     // shrink (chips, messages, controls). Without this the dock squeezed the
@@ -1107,7 +1204,11 @@ export function ChatInputArea({
     // the banner and the transcript give way instead.
     const reserve = () => {
       // Sized while hidden: measure the draft now that a resize says it shows.
-      if (draftUnsizedRef.current) sizeIfShown();
+      const width = textarea.clientWidth;
+      if (draftUnsizedRef.current || width !== draftWidth) {
+        sizeIfShown();
+        draftWidth = width;
+      }
       const floor = draftFloorRef.current;
       // The composer's natural height with the draft at its floor: unsqueezed
       // (no shrink, no cap) so overlapping rows cannot hide height.
@@ -1223,6 +1324,17 @@ export function ChatInputArea({
     // A burst of observer callbacks (and the keystroke) measures once a frame.
     let frame = 0;
     let disposed = false;
+    const placeNow = () => {
+      if (body?.classList.contains('chat-dock__body'))
+        placeStatusRow(body, root);
+    };
+    const flushReserve = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      placeNow();
+      reserve();
+    };
+    if (layoutReservationRef) layoutReservationRef.current = flushReserve;
     const scheduleReserve = () => {
       if (frame || disposed) return;
       frame = requestAnimationFrame(() => {
@@ -1236,6 +1348,8 @@ export function ChatInputArea({
       if (frame) cancelAnimationFrame(frame);
       if (scheduleReserveRef.current === scheduleReserve)
         scheduleReserveRef.current = null;
+      if (layoutReservationRef?.current === flushReserve)
+        layoutReservationRef.current = null;
       // The attribute restyles the transcript and banner through
       // `.chat-dock__body`, which outlives this composer (replay mounts
       // none): do not leave it behind.
@@ -1253,16 +1367,13 @@ export function ChatInputArea({
     // A card that appears, or grows from nothing, above the composer takes
     // the status row back into the composer before that frame paints (the
     // reservation waits a frame).
-    const placeNow = () => {
-      if (body?.classList.contains('chat-dock__body'))
-        placeStatusRow(body, root);
-    };
     const observer = new ResizeObserver(() => {
       placeNow();
       scheduleReserve();
     });
     const observeRows = () => {
       observer.disconnect();
+      observer.observe(textarea);
       if (body) {
         observer.observe(body);
         // The reservation depends on every sibling's size (a loading
@@ -1281,7 +1392,20 @@ export function ChatInputArea({
       for (const row of root.querySelectorAll(observed)) observer.observe(row);
     };
     observeRows();
-    const mutations = new MutationObserver(() => {
+    const mutations = new MutationObserver((records) => {
+      if (
+        records.length > 0 &&
+        records.every((record) => {
+          if (record.type !== 'childList') return false;
+          if (record.target === textarea) return true;
+          const changedNodes = [...record.addedNodes, ...record.removedNodes];
+          return (
+            changedNodes.length > 0 &&
+            changedNodes.every((node) => draftMeasurementMirrors.has(node))
+          );
+        })
+      )
+        return;
       observeRows();
       placeNow();
       scheduleReserve();
@@ -1293,7 +1417,7 @@ export function ChatInputArea({
       mutations.disconnect();
       cleanup();
     };
-  }, [dockHeight, textareaRef, visualViewport.height]);
+  }, [dockHeight, layoutReservationRef, textareaRef]);
 
   // Per keystroke (and per row that changes what the composer needs): the
   // textarea's own auto-height, then one coalesced reservation.
@@ -1310,10 +1434,19 @@ export function ChatInputArea({
     void queuedRetryText;
     const textarea = textareaRef.current;
     if (!textarea) return;
+    const { style } = textarea;
+    const { height, minHeight, overflowY } = style;
+    const previousFloor = draftFloorRef.current;
     const floor = sizeDraft(textarea, visualViewport.height || dockHeight);
     draftUnsizedRef.current = floor === null;
     if (floor !== null) draftFloorRef.current = floor;
-    scheduleReserveRef.current?.();
+    if (
+      style.height !== height ||
+      style.minHeight !== minHeight ||
+      style.overflowY !== overflowY ||
+      draftFloorRef.current !== previousFloor
+    )
+      scheduleReserveRef.current?.();
   }, [
     attachmentError,
     attachmentNotice,
@@ -1328,26 +1461,67 @@ export function ChatInputArea({
     visualViewport.height,
   ]);
 
+  useLayoutEffect(() => {
+    void attachmentError;
+    void attachmentNotice;
+    void attachmentStages.length;
+    void attachments.length;
+    void dockHeight;
+    void queuedRetryText;
+    void sendBlockedReason;
+    void sendFailureNotice;
+    void visualViewport.height;
+    scheduleReserveRef.current?.();
+  }, [
+    attachmentError,
+    attachmentNotice,
+    attachmentStages.length,
+    attachments.length,
+    dockHeight,
+    queuedRetryText,
+    sendBlockedReason,
+    sendFailureNotice,
+    visualViewport.height,
+  ]);
+
   // A producer that unmounts while focused never fires blur; without this
   // the context stays true globally and every {not:'composerFocused'}
   // shortcut stays dead.
   useEffect(() => () => setShortcutContext('composerFocused', false), []);
 
+  const keepDraftFocus = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (
+      event.button === 0 &&
+      document.activeElement === textareaRef.current &&
+      target instanceof Element &&
+      event.currentTarget.contains(target) &&
+      target.closest(
+        '.chat-input__send-btn, .chat-input__send-mode, .chat-input__clear, .chat-input__blocked-action, .composer-attachments button, .composer-run-control',
+      )
+    )
+      event.preventDefault();
+  };
+
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: delegates pointer focus protection for composer buttons.
     <div
       className="chat-input"
       data-surface="composer"
       // Composer popovers stay inside this column (ResponsiveDialogSurface).
       data-popover-boundary=""
       ref={composerRootRef}
+      onMouseDown={keepDraftFocus}
+      onPointerDown={keepDraftFocus}
     >
       {!childReply && modelPickerOpen && (
         <ResponsiveDialogSurface
           layer="popover"
           ariaLabel="Model"
           ariaLabelledBy={modelPickerTitleId}
-          onClose={onModelClose}
+          onClose={closeModel}
           historyMode="entry"
+          returnFocusTarget={modelReturnDraft.current ?? undefined}
           anchorRef={modelButtonRef}
           overlayClassName="composer-popover-overlay composer-popover-overlay--start"
           panelClassName="composer-popover-panel chat-input__model-popover-panel"
@@ -1408,7 +1582,7 @@ export function ChatInputArea({
                 onReset={resetModel}
                 resetDisabledReason={modelResetDisabledReason}
                 onRuntimeOptionChange={onModelRuntimeOptionChange}
-                onClose={onModelClose}
+                onClose={closeModel}
               />
             </React.Suspense>
           )}
@@ -1521,6 +1695,17 @@ export function ChatInputArea({
                 {attachmentNotice}
               </div>
             )}
+          {(submissionIsSlow ||
+            pendingFollowUp === 'queue' ||
+            pendingFollowUp === 'steer') && (
+            <div className="chat-input__attachment-notice" role="status">
+              {submissionIsSlow
+                ? 'Still submitting…'
+                : pendingFollowUp === 'steer'
+                  ? 'Sending steer…'
+                  : 'Queueing…'}
+            </div>
+          )}
           {sendFailureNotice && (
             <div className="chat-input__send-failure" role="status">
               {sendFailureNotice}
@@ -1615,8 +1800,16 @@ export function ChatInputArea({
               />
             </React.Suspense>
           )}
+          {queueEditTargetRef && (
+            <div
+              ref={queueEditTargetRef}
+              className="chat-input__queue-edit-slot"
+            />
+          )}
           <textarea
-            maxLength={childReply ? CHAT_INPUT_MAX_CHARS : undefined}
+            maxLength={
+              childReply || editingQueue ? CHAT_INPUT_MAX_CHARS : undefined
+            }
             ref={textareaRef}
             data-native-image-paste={
               selectAttachmentFiles && modelSupportsAttachments
@@ -1643,6 +1836,7 @@ export function ChatInputArea({
             placeholder={placeholder}
             value={displayInput}
             disabled={textareaDisabled}
+            readOnly={queueEditSaving}
             tabIndex={0}
             onFocus={(e) => {
               setShortcutContext('composerFocused', true);
@@ -1666,7 +1860,7 @@ export function ChatInputArea({
             }}
             onBlur={() => {
               setShortcutContext('composerFocused', false);
-              closeAll?.();
+              if (!modelPickerOpen) closeAll?.();
               // The file picker is portaled out of the composer, so it no
               // longer hides with it; close it like the other pickers.
               setMentionQuery(null);
@@ -1683,6 +1877,7 @@ export function ChatInputArea({
               );
             }}
             onPaste={(event) => {
+              if (editingQueue) return;
               const files = filesFromDataTransfer(event.clipboardData);
               if (files.length === 0) return;
               if (childReply && !selectAttachmentFiles) {
@@ -1764,6 +1959,7 @@ export function ChatInputArea({
               textareaRef.current?.focus();
             }}
             onKeyDown={async (e) => {
+              if (editingQueue) return;
               if (isComposing.current || isComposingKeyEvent(e)) return;
               if (e.defaultPrevented) return;
 
@@ -1998,17 +2194,7 @@ export function ChatInputArea({
               className="chat-input__clear"
               onClick={onClearInput}
             >
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
-              </svg>
+              <TrashGlyph className="chat-input__send-glyph" />
             </ComposerIconAction>
           )}
           {queuedRetryNotice && (
@@ -2040,6 +2226,7 @@ export function ChatInputArea({
           <div className="composer-choices chat-input__settings">
             <ComposerRunControl
               closeHandle={runSetupClose}
+              textareaRef={textareaRef}
               label={[
                 agentLabel ?? 'Current Agent',
                 modelLabel !== 'Model' ? modelLabel : undefined,
@@ -2182,7 +2369,19 @@ export function ChatInputArea({
                 changedForConversation={Boolean(
                   currentExecutionAgentId || isOverride,
                 )}
-                onClick={canModelSelect ? onModelOpen : undefined}
+                onClick={
+                  canModelSelect
+                    ? (event) => {
+                        const textarea = textareaRef.current;
+                        modelReturnDraft.current =
+                          event.detail > 0 &&
+                          textarea === document.activeElement
+                            ? textarea
+                            : null;
+                        onModelOpen();
+                      }
+                    : undefined
+                }
                 aria-disabled={!canModelSelect}
                 className={`chat-input__model-btn ${isOverride ? 'chat-input__model-btn--override' : 'chat-input__model-btn--default'}`}
                 aria-haspopup="dialog"
@@ -2307,10 +2506,10 @@ export function ChatInputArea({
               )}
             </ComposerRunControl>
           </div>
-          {/* On a phone Send/Queue hide (keeping their width) until there is
-              something to send, so typing never moves Stop. Stop therefore
-              sits after them, at the row's edge: before them it floated
-              beside an empty reserved gap. Desktop keeps Stop first. */}
+          {/* On a phone Send and the mode picker take no room until there is
+              something to send, so Stop sits after them, at the row's edge,
+              and typing never moves it. Desktop keeps Stop first; its mode
+              picker also waits for a draft. */}
           <div
             className="chat-input__send-group"
             data-stop-placement={isMobile ? 'trailing' : undefined}
@@ -2321,14 +2520,77 @@ export function ChatInputArea({
                 stopPending={stopPending}
               />
             )}
+            {queueToolbarRef && (
+              <div className="chat-input__queue-slot" ref={queueToolbarRef} />
+            )}
             <div
               className="chat-input__submit-controls"
+              data-follow-up-mode={
+                compactSendMode
+                  ? steeringSelected
+                    ? 'steer'
+                    : 'queue'
+                  : undefined
+              }
               aria-hidden={hideMobileSubmit || undefined}
               data-concealed={hideMobileSubmit || undefined}
             >
+              {showSendMode && (
+                <button
+                  type="button"
+                  className={`chat-input__send-mode ${
+                    sendReady ? 'chat-input__send-mode--active' : ''
+                  }`}
+                  aria-label={modeLabel}
+                  title={
+                    canSteer
+                      ? steeringSelected
+                        ? 'Switch to Queue'
+                        : busySteeringKind === 'safe-stop'
+                          ? 'Steer when safe'
+                          : 'Switch to Steer'
+                      : queuesFiles
+                        ? 'Messages with attachments are queued.'
+                        : (busySteeringUnavailableReason ?? modeLabel)
+                  }
+                  aria-pressed={canSteer ? steeringSelected : undefined}
+                  tabIndex={hideMobileSubmit ? -1 : 0}
+                  aria-haspopup={canSteer ? undefined : 'dialog'}
+                  aria-expanded={canSteer ? undefined : sendModeOpen}
+                  onClick={() => {
+                    if (canSteer)
+                      setSendModeOverride(steeringSelected ? 'queue' : 'steer');
+                    else setSendModeOpen(true);
+                  }}
+                >
+                  {!compactSendMode && (
+                    <span className="chat-input__mode-label">
+                      {steeringSelected ? 'Steer' : 'Queue'}
+                    </span>
+                  )}
+                  <SendModeGlyph />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={async () => {
+                onPointerDown={(event) => {
+                  const textarea = textareaRef.current;
+                  sendPointerDraft.current =
+                    event.button === 0 && textarea === document.activeElement
+                      ? textarea
+                      : null;
+                }}
+                onClick={async (event) => {
+                  const draft = sendPointerDraft.current;
+                  sendPointerDraft.current = null;
+                  if (
+                    event.detail > 0 &&
+                    draft &&
+                    draft === textareaRef.current &&
+                    draft !== document.activeElement
+                  ) {
+                    draft.focus({ preventScroll: true });
+                  }
                   if (workspaceRefused && !isOverLimit) {
                     await onStartNewChat?.(input, attachments);
                   } else if (
@@ -2359,8 +2621,9 @@ export function ChatInputArea({
                   }
                 }}
                 disabled={
+                  editingQueue ||
                   disabled ||
-                  submitting ||
+                  !!submission ||
                   waitingForUploads ||
                   isOverLimit ||
                   !!sendBlockedReason ||
@@ -2371,11 +2634,7 @@ export function ChatInputArea({
                       attachments.length === 0)
                 }
                 tabIndex={hideMobileSubmit ? -1 : 0}
-                aria-label={
-                  workspaceRefused
-                    ? 'Start new chat'
-                    : (submitAction?.label ?? 'Send')
-                }
+                aria-label={workspaceRefused ? 'Start new chat' : sendLabel}
                 data-submit-action={submitAction ? 'continuation' : undefined}
                 aria-describedby={
                   sendBlockedReason
@@ -2385,7 +2644,7 @@ export function ChatInputArea({
                 title={
                   workspaceRefused
                     ? 'Start new chat'
-                    : (sendBlockedReason ?? submitAction?.label ?? 'Send')
+                    : (sendBlockedReason ?? sendLabel)
                 }
                 className={`send-button chat-input__send-btn ${
                   sendReady
@@ -2393,45 +2652,11 @@ export function ChatInputArea({
                     : 'chat-input__send-btn--inactive'
                 }`}
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M12 19V5M5 12l7-7 7 7" />
-                </svg>
-                <span className="chat-input__send-label">
-                  {submitAction?.label ?? 'Send'}
-                </span>
+                <SendGlyph className="chat-input__send-glyph" />
+                {!compactSendMode && (
+                  <span className="chat-input__send-label">{sendLabel}</span>
+                )}
               </button>
-              {turnInFlight && onQueueFollowUp && (
-                <button
-                  type="button"
-                  className={`chat-input__send-mode ${
-                    sendReady ? 'chat-input__send-mode--active' : ''
-                  }`}
-                  aria-label={`Send mode: ${sendMode === 'steer' && busyFollowUp === 'steer' ? 'Steer' : 'Queue'}`}
-                  title={`Send mode: ${sendMode === 'steer' && busyFollowUp === 'steer' ? 'Steer' : 'Queue'}`}
-                  tabIndex={hideMobileSubmit ? -1 : 0}
-                  aria-haspopup="dialog"
-                  aria-expanded={sendModeOpen}
-                  onClick={() => setSendModeOpen(true)}
-                >
-                  <span className="chat-input__mode-label">
-                    {sendMode === 'steer' && busyFollowUp === 'steer'
-                      ? 'Steer'
-                      : 'Queue'}
-                  </span>
-                  <ArrowDownGlyph />
-                </button>
-              )}
             </div>
             {turnInFlight && onCancel && !stopInActivity && isMobile && (
               <ConversationStopControl
@@ -2440,9 +2665,11 @@ export function ChatInputArea({
               />
             )}
           </div>
-          {sendModeOpen && (
+          {sendModeOpen && !canSteer && showSendMode && (
             <ResponsiveDialogSurface
               layer="popover"
+              preserveComposerFocus
+              composerTextareaRef={textareaRef}
               ariaLabel="Send mode"
               onClose={() => setSendModeOpen(false)}
               overlayClassName="composer-popover-overlay composer-popover-overlay--end"
@@ -2451,36 +2678,31 @@ export function ChatInputArea({
               <Button
                 variant="ghost"
                 className="chat-input__mode-option"
-                type="button"
-                onClick={() => {
-                  setSendMode('queue');
-                  setSendModeOpen(false);
-                }}
+                disabled
               >
-                Queue for next turn
+                Steer this turn
               </Button>
-              <Button
-                variant="ghost"
-                className="chat-input__mode-option"
-                type="button"
-                disabled={busyFollowUp !== 'steer'}
-                onClick={() => {
-                  setSendMode('steer');
-                  setSendModeOpen(false);
-                }}
-              >
-                {busySteeringKind === 'native'
-                  ? 'Steer this turn'
-                  : 'Steer when safe'}
-              </Button>
-              {busySteeringUnavailableReason && (
-                <p role="status" className="chat-input__mode-note">
-                  {busySteeringUnavailableReason}
-                </p>
-              )}
+              <p role="status" className="chat-input__mode-note">
+                {queuesFiles
+                  ? 'Messages with attachments are queued.'
+                  : (busySteeringUnavailableReason ??
+                    'Steering unavailable for this draft')}
+              </p>
             </ResponsiveDialogSurface>
           )}
         </div>
+        {turnInFlight &&
+          followUpPresentation?.effect &&
+          hasSendableDraft &&
+          ((followUpPresentation.showEffect && steeringSelected) ||
+            (busyFollowUp !== 'steer' && sendMode === 'steer')) && (
+            <small className="chat-follow-up-effect" role="status">
+              {busyFollowUp === 'steer'
+                ? followUpPresentation.effect
+                : (busySteeringUnavailableReason ??
+                  'Steering unavailable for this draft')}
+            </small>
+          )}
         {/* The composer clips what overflows it in a short dock, which is
             the only dock that shows this Discard…. Its question opens as the
             composer's own popover (a sheet on a phone): above everything,

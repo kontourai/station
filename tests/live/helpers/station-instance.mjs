@@ -394,7 +394,7 @@ export async function countVisibleLoadingMarkers(page) {
  */
 export async function settlePageReason(page, timeoutMs) {
   const landmarkVisible = await page
-    .locator('main, [data-testid="setup-launcher"]')
+    .locator('main')
     .first()
     .waitFor({ state: 'visible', timeout: timeoutMs })
     .then(
@@ -402,7 +402,7 @@ export async function settlePageReason(page, timeoutMs) {
       () => false,
     );
   if (!landmarkVisible) {
-    return 'no <main> or setup launcher became visible';
+    return 'no <main> became visible';
   }
   // A transient empty shell between route mounts is not settled content.
   let clearObservations = 0;

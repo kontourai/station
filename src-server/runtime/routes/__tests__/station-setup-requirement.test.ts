@@ -70,7 +70,7 @@ function contextWith(input: {
 }
 
 describe('readStationSetupRequirement (#1536 D8)', () => {
-  test('reports the real resolver sentence when no model connection is configured', async () => {
+  test('reports the real resolver sentence when no provider is configured', async () => {
     const requirement = await readStationSetupRequirement(
       contextWith({
         agents: [{ slug: 'researcher', name: 'Researcher' }],
@@ -522,8 +522,8 @@ describe('createStationEngineAvailabilityReader (#1536 D8 review H2)', () => {
         } as never),
       )({ name: 'Station', model: 'anthropic/opus' } as never),
     ).toBe(
-      "Model connection 'anthropic-main' was refused by its provider at its " +
-        'last check. Fix its settings and test it again in Connections.',
+      "Provider 'anthropic-main' was refused by its service at its " +
+        'last check. Fix its settings and test it again in Customize › Providers.',
     );
   });
 
@@ -563,8 +563,8 @@ describe('createStationEngineAvailabilityReader (#1536 D8 review H2)', () => {
         model: 'anthropic/opus',
       } as never),
     ).toBe(
-      "Model connection 'anthropic-main' was refused by its provider at its " +
-        'last check. Fix its settings and test it again in Connections.',
+      "Provider 'anthropic-main' was refused by its service at its " +
+        'last check. Fix its settings and test it again in Customize › Providers.',
     );
   });
 });

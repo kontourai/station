@@ -1,0 +1,78 @@
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { PageSection } from '../../components/PageSection';
+import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
+import {
+  runtimeCatalogSourceLabel,
+  runtimeCatalogVisibleModels,
+} from '../../utils/execution';
+import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
+
+/**
+ * "Passed 2m ago": the last check Station recorded for this engine, if any.
+ * An engine's own checks (a connection check, a provider check) come first.
+ * An ACP engine has neither until one is run, but Station observes its
+ * handshake every time it connects: that observation, and whether the engine
+ * reads ready after it, is its check.
+ */
+function lastCheck(connection: AgentConnectionView): string {
+  const smoke = connection.readinessEvidence?.smoke;
+  const check = connection.readinessEvidence?.check;
+  const recorded = smoke?.testedAt ?? check?.checkedAt;
+  const at = recorded ?? connection.lastCheckedAt;
+  if (!at) return 'No connection check yet';
+  const failed = smoke?.testedAt
+    ? smoke.status === 'failed'
+    : check?.checkedAt
+      ? check.status === 'failed'
+      : connection.status !== 'ready';
+  return `${failed ? 'Failed' : 'Passed'} ${relativeTimeAgoFromIso(at)}`;
+}
+
+/**
+ * What is true of the engine, in one list: its version where it reports one,
+ * who owns its sign-in, its models, its last check and whether new chats start
+ * on it. Facts only; the status is the pill beside the name.
+ */
+export function EngineDetails({
+  connection,
+  engineOn,
+  signInOwner,
+  version,
+}: {
+  connection: AgentConnectionView;
+  engineOn: boolean;
+  /** Where the sign-in lives: the engine's own, or the provider it goes through. */
+  signInOwner: string;
+  /** The version the engine reports; absent when it reports none. */
+  version?: string | undefined;
+}) {
+  const defaultId = useNewChatDefaultEngineId();
+  const models = runtimeCatalogVisibleModels(connection).length;
+  const source = connection.runtimeCatalog?.source ?? 'none';
+  const rows: Array<[string, string]> = [
+    ...(version ? ([['Version', version]] as Array<[string, string]>) : []),
+    ['Sign-in', signInOwner],
+    [
+      'Models',
+      models > 0
+        ? `${models} · ${runtimeCatalogSourceLabel(source).toLowerCase()}`
+        : engineOn
+          ? 'Not reported'
+          : 'Listed when on',
+    ],
+    ['Last check', lastCheck(connection)],
+    ...(defaultId === connection.id
+      ? ([['Default for', 'New chats']] as Array<[string, string]>)
+      : []),
+  ];
+  return (
+    <PageSection title="Details" headingAs="h2">
+      <dl className="page-facts">
+        {rows.flatMap(([term, description]) => [
+          <dt key={`${term}-term`}>{term}</dt>,
+          <dd key={`${term}-value`}>{description}</dd>,
+        ])}
+      </dl>
+    </PageSection>
+  );
+}

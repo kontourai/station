@@ -120,6 +120,17 @@ export function resolveTelemetryConfiguration(
         ? { reason: 'environment' as const }
         : {}),
       source,
+      ...(userChoice !== undefined
+        ? { confirmationTier: userChoice }
+        : tierEnvironment.value !== undefined &&
+            !publisher.startsWith('publisher:')
+          ? {
+              confirmationTier:
+                tierEnvironment.value === 'full'
+                  ? ('lite' as const)
+                  : tierEnvironment.value,
+            }
+          : {}),
       ...(userChoice !== undefined ? { userChoice } : {}),
       ...(managedDenial !== undefined ? { managedDenial } : {}),
     };
@@ -152,7 +163,8 @@ export function resolveTelemetryConfiguration(
  * The tier each destination's usage-sharing write is compared against when it
  * has no saved choice: its default with Do Not Track ignored, because DNT
  * blocks sending without changing the choice. `PUT /config/app` decides
- * whether a write RAISES a tier against this, and the disclosure read reports
+ * whether a write RAISES a tier against this. An outstanding confirmation
+ * compares against Off. The disclosure read reports
  * it so a client offers the same direction. One function, so the two cannot
  * disagree.
  */
@@ -172,7 +184,7 @@ export function telemetryChoiceDefaults(
   return Object.fromEntries(
     publisherIds.map((id) => [
       id,
-      resolved[id]?.tier ?? (id.startsWith('publisher:') ? 'off' : 'lite'),
+      resolved[id]?.confirmationTier ? resolved[id].tier : 'off',
     ]),
   );
 }

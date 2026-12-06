@@ -1,0 +1,355 @@
+{
+  "revision": "be19eb3b012cdeef4647a7fe70a79bf932f40395",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Edited by this lane: the Providers and Add provider sections. Searched the citing pages; none is contradicted.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Edited by this lane: the capture caveat. Checked the citing page.","inputs":["docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Edited by this lane: Check a Provider Before Saving and the key-to-address binding were added. Searched the citing pages; none is contradicted.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Edited by this lane: Check a Provider Before Saving and the key-to-address binding were added. Searched the citing pages; none is contradicted.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Edited by this lane: the check hook was added. Searched the citing pages; none is contradicted.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Edited by this lane: the check hook was added. Searched the citing pages; none is contradicted.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"One row for the add pane's sticky action. Checked the citing pages.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"One row for the add pane's sticky action. Checked the citing pages.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"One row for the add pane's sticky action. Checked the citing pages.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"One row for the add pane's sticky action. Checked the citing pages.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/architecture.md","note":"This lane adds ConnectionPreSaveCheck and optional ModelOption.sizeBytes, both additive. contracts.md describes ModelOption.catalogRoute only, and nothing contradicts the additions.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/glossary.md","note":"This lane adds ConnectionPreSaveCheck and optional ModelOption.sizeBytes, both additive. contracts.md describes ModelOption.catalogRoute only, and nothing contradicts the additions.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"This lane adds ConnectionPreSaveCheck and optional ModelOption.sizeBytes, both additive. contracts.md describes ModelOption.catalogRoute only, and nothing contradicts the additions.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/api.md","note":"This lane adds ConnectionPreSaveCheck and optional ModelOption.sizeBytes, both additive. contracts.md describes ModelOption.catalogRoute only, and nothing contradicts the additions.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"This lane adds ConnectionPreSaveCheck and optional ModelOption.sizeBytes, both additive. contracts.md describes ModelOption.catalogRoute only, and nothing contradicts the additions.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"This lane adds ConnectionPreSaveCheck and optional ModelOption.sizeBytes, both additive. contracts.md describes ModelOption.catalogRoute only, and nothing contradicts the additions.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"This lane adds ConnectionPreSaveCheck and optional ModelOption.sizeBytes, both additive. contracts.md describes ModelOption.catalogRoute only, and nothing contradicts the additions.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"This lane adds useCheckModelConnectionMutation and ConnectionCheckUnsupportedError to the barrel. Searched the citing pages for lists of provider mutations; none enumerates them, and sdk.md now documents the hook.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"This lane adds the same two exports. Searched the citing pages; none enumerates provider mutations.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"This lane adds the same two exports. Searched the citing pages; none enumerates provider mutations.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"This lane adds the same two exports. Searched the citing pages; none enumerates provider mutations.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"This lane adds the same two exports. Searched the citing pages; none enumerates provider mutations.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"This lane adds the same two exports. Searched the citing pages; none enumerates provider mutations.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"This lane adds the check hook, the older-host error and an AbortSignal input. Documented in sdk.md and api.md; no other citing page describes these hooks.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"This lane adds the check hook, the older-host error and an AbortSignal input. Documented in sdk.md and api.md; no other citing page describes these hooks.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"This lane adds the check hook, the older-host error and an AbortSignal input. Documented in sdk.md and api.md; no other citing page describes these hooks.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The LLM factory takes an optional fetch for a provider check; presets and registered types are unchanged. The connections-onboarding page's add-flow paragraph was updated.","inputs":["src-server/providers/connection-factories.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Injected fetch only; saved-provider behaviour is unchanged.","inputs":["src-server/providers/llm/anthropic-llm-provider.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Injected fetch only; saved-provider behaviour is unchanged.","inputs":["src-server/providers/llm/google-llm-provider.ts"]},
+
+    {"path":"docs/design/local-model-tool-calling.md","note":"This lane lets the provider take an injected fetch and reports each model's size; saved-provider behaviour is unchanged. Searched the citing pages for claims about Ollama requests; none changes.","inputs":["src-server/providers/llm/ollama-provider.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"This lane lets the provider take an injected fetch and reports each model's size; saved-provider behaviour is unchanged. Searched the citing pages for claims about Ollama requests; none changes.","inputs":["src-server/providers/llm/ollama-provider.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"This lane lets the provider take an injected fetch and reports each model's size; saved-provider behaviour is unchanged. Searched the citing pages for claims about Ollama requests; none changes.","inputs":["src-server/providers/llm/ollama-provider.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"This lane lets the provider take an injected fetch and reports each model's size; saved-provider behaviour is unchanged. Searched the citing pages for claims about Ollama requests; none changes.","inputs":["src-server/providers/llm/ollama-provider.ts"]},
+
+    {"path":"docs/reference/config.md","note":"This lane lets the provider take an injected fetch and reports each model's size; saved-provider behaviour is unchanged. Searched the citing pages for claims about Ollama requests; none changes.","inputs":["src-server/providers/llm/ollama-provider.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"This lane lets the provider take an injected fetch and reports each model's size; saved-provider behaviour is unchanged. Searched the citing pages for claims about Ollama requests; none changes.","inputs":["src-server/providers/llm/ollama-provider.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"This lane lets the provider take an injected fetch; saved-provider behaviour is unchanged. No citing claim changes.","inputs":["src-server/providers/llm/openai-compat-provider.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"This lane lets the provider take an injected fetch; saved-provider behaviour is unchanged. No citing claim changes.","inputs":["src-server/providers/llm/openai-compat-provider.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"This lane lets the provider take an injected fetch; saved-provider behaviour is unchanged. No citing claim changes.","inputs":["src-server/providers/llm/openai-compat-provider.ts"]},
+
+    {"path":"docs/reference/config.md","note":"This lane lets the provider take an injected fetch; saved-provider behaviour is unchanged. No citing claim changes.","inputs":["src-server/providers/llm/openai-compat-provider.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"This lane lets the provider take an injected fetch; saved-provider behaviour is unchanged. No citing claim changes.","inputs":["src-server/providers/llm/openai-compat-provider.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"This lane adds the operator-only check route and binds a saved key to its address on save. Documented in api.md.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"This lane adds the operator-only check route and binds a saved key to its address on save. Documented in api.md.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The model factory takes an optional fetch that wraps with the request-body defaults; no sampling or token claim changes.","inputs":["src-server/runtime/frameworks/framework-model-factory.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"This lane changes one line here: the /api/connections mount passes requestCurrent so the check route can re-read that the request principal is still current. The rest of this file differs from these pages' last reviews because of the Phase 1 base, not this lane. Searched every citing page for claims about the /api/connections mount and connection route authority; none changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"This lane adds one explicit rule for POST /api/connections/check at the existing orchestration:operate tier (the handler adds the operator-in-person requirement) and removes its family-inherited entry. Searched the citing pages for claims that list connection leaf scopes or the operate tier; none is contradicted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"This lane adds checkBeforeSave (bounded, redacted, destination-checked, fail-closed) and a stricter chat probe; testConnection behaviour for saved providers is otherwise unchanged. Documented in api.md and connections.md.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"This lane adds checkBeforeSave (bounded, redacted, destination-checked, fail-closed) and a stricter chat probe; testConnection behaviour for saved providers is otherwise unchanged. Documented in api.md and connections.md.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"This lane adds checkBeforeSave (bounded, redacted, destination-checked, fail-closed) and a stricter chat probe; testConnection behaviour for saved providers is otherwise unchanged. Documented in api.md and connections.md.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"This lane adds checkBeforeSave (bounded, redacted, destination-checked, fail-closed) and a stricter chat probe; testConnection behaviour for saved providers is otherwise unchanged. Documented in api.md and connections.md.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"This lane mounts the provider and subscription pages. No citing page describes that mount.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"This lane registers the provider and subscription pages as flow pages. Searched the citing pages; none lists them.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"This lane registers the provider and subscription pages as flow pages. Searched the citing pages; none lists them.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"This lane registers the provider and subscription pages as flow pages. Searched the citing pages; none lists them.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"This lane registers the provider and subscription pages as flow pages. Searched the citing pages; none lists them.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"This lane registers the provider and subscription pages as flow pages. Searched the citing pages; none lists them.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"This lane registers the provider and subscription pages as flow pages. Searched the citing pages; none lists them.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"This lane registers the provider pages as flow pages; the shell-skeletons page was corrected to say Providers is a flow page.","inputs":["src-ui/src/app-shell/page-frame-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"This lane adds the provider page and subscription page routes. Searched the citing pages for the Providers route list; none enumerates them.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The add pane replaces the header Add provider action while it is open. Checked the citing pages.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The add pane replaces the header Add provider action while it is open. Checked the citing pages.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The add pane replaces the header Add provider action while it is open. Checked the citing pages.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The add pane replaces the header Add provider action while it is open. Checked the citing pages.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The add pane replaces the header Add provider action while it is open. Checked the citing pages.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Styles for the retired split pane were removed. No citing page describes them.","inputs":["src-ui/src/views/ProviderSettingsView.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Providers is a flow page; a key replaced under Advanced is checked first. Corrected shell-skeletons.md, which still called it a split pane.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Providers is a flow page; a key replaced under Advanced is checked first. Corrected shell-skeletons.md, which still called it a split pane.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Providers is a flow page; a key replaced under Advanced is checked first. Corrected shell-skeletons.md, which still called it a split pane.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Providers is a flow page; a key replaced under Advanced is checked first. Corrected shell-skeletons.md, which still called it a split pane.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Providers is a flow page; a key replaced under Advanced is checked first. Corrected shell-skeletons.md, which still called it a split pane.","inputs":["src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The form is unchanged by this lane except that it now lives under the provider page's Advanced; a key replaced there is checked first. Checked what the citing pages say about it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Presets are unchanged; the add flow moved to its own page. The connections-onboarding page was updated.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Presets are unchanged; the add flow moved to its own page. The connections-onboarding page was updated.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Presets are unchanged; the add flow moved to its own page. The connections-onboarding page was updated.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Presets are unchanged; the add flow moved to its own page. The connections-onboarding page was updated.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Presets are unchanged; the add flow moved to its own page. The connections-onboarding page was updated.","inputs":["src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The accounts outage is the shared error state again and the row line is muted; documented in connections.md.","inputs":["src-ui/src/views/providers/ProvidersPage.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Browser journey updated for the new catalogue; no citing page describes it.","inputs":["tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Browser journeys updated for the new catalogue; no citing page describes them.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Browser journeys updated for the new catalogue; no citing page describes them.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Browser journeys updated for the new catalogue; no citing page describes them.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Browser journeys updated for the new catalogue; no citing page describes them.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Browser journeys updated for the new catalogue; no citing page describes them.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Browser journeys updated for the new catalogue; no citing page describes them.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Browser journey updated for the new catalogue; no citing page describes it.","inputs":["tests/first-run-live.spec.ts"]}
+  ]
+}

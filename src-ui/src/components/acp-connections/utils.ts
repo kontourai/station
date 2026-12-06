@@ -1,7 +1,11 @@
 import type { ACPConnectionInfo } from '../../hooks/useACPConnections';
 
+export const ACP_SLOW_LABEL = 'Slow to answer';
+export const ACP_SLOW_DETAIL = 'Station will check again automatically.';
+
 type ACPConnectionReadiness =
   | 'Checking'
+  | typeof ACP_SLOW_LABEL
   | 'Ready'
   | 'Setup required'
   | 'Unavailable'
@@ -19,6 +23,7 @@ type RecommendedAction = 'Enable' | 'Reconnect' | 'Retry check' | null;
 export function getACPConnectionStatusView(conn: ACPConnectionInfo) {
   const isConnected = conn.status === 'available';
   const isConnecting = conn.status === 'probing';
+  const isSlow = conn.status === 'slow';
   const isUnavailable = conn.status === 'unavailable';
   const isError = conn.status === 'error';
   const isDisconnected = conn.status === 'disconnected';
@@ -29,17 +34,17 @@ export function getACPConnectionStatusView(conn: ACPConnectionInfo) {
       ? 'Checking'
       : isConnected
         ? 'Ready'
-        : isUnavailable
-          ? 'Setup required'
-          : 'Unavailable';
+        : isSlow
+          ? ACP_SLOW_LABEL
+          : isUnavailable
+            ? 'Setup required'
+            : 'Unavailable';
   const recommendedAction: RecommendedAction = isPlugin
     ? null
     : !conn.enabled
       ? 'Enable'
-      : isUnavailable
-        ? // Setup required: the engine ran its check and failed; re-running
-          // it after fixing the cause is the next step.
-          'Retry check'
+      : isUnavailable || isSlow
+        ? 'Retry check'
         : isError || isDisconnected || (!isConnected && !isConnecting)
           ? 'Reconnect'
           : null;
@@ -48,7 +53,7 @@ export function getACPConnectionStatusView(conn: ACPConnectionInfo) {
       ? 'ready'
       : statusLabel === 'Checking'
         ? 'checking'
-        : statusLabel === 'Setup required'
+        : statusLabel === 'Setup required' || statusLabel === ACP_SLOW_LABEL
           ? 'setup-needed'
           : statusLabel === 'Unavailable'
             ? 'unavailable'
@@ -58,6 +63,7 @@ export function getACPConnectionStatusView(conn: ACPConnectionInfo) {
     isConnected,
     isConnecting,
     isUnavailable,
+    isSlow,
     isError,
     isDisconnected,
     isPlugin,

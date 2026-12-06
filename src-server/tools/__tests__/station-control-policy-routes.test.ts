@@ -74,6 +74,32 @@ beforeAll(async () => {
     // environment is "current".
     if (c.req.path === '/.well-known/station/v1')
       return c.json({ environmentId: 'environment-current' });
+    if (c.req.path === '/agents/inbox-test/conversations') {
+      if (c.req.query('source') === 'runtime') {
+        const data =
+          c.req.query('cursor') === 'older'
+            ? { items: [{ id: 'kept' }], hasMore: false }
+            : {
+                items: [{ id: 'finished' }],
+                hasMore: true,
+                nextCursor: 'older',
+              };
+        return c.json({ success: true, data });
+      }
+      return c.json({
+        success: true,
+        data: { items: [{ id: 'kept' }, { id: 'finished' }], hasMore: true },
+      });
+    }
+    if (c.req.path === '/api/conversations/work-state') {
+      return c.json({
+        success: true,
+        data: {
+          settled: { finished: '2026-11-29T00:00:00Z' },
+          hidden: {},
+        },
+      });
+    }
     if (c.req.path === '/acp/setup')
       return c.json({
         success: true,
@@ -231,7 +257,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   create_agent: { name: 'A', slug: 'a' },
   update_agent: { slug: 'a', name: 'A' },
   delete_agent: { slug: 'a' },
-  list_conversations: { agent: 'a' },
+  list_conversations: { agent: 'inbox-test', inboxState: 'open' },
   get_conversation_messages: { agent: 'a', conversationId: 'c' },
   read_conversation: { conversationId: 'c', limit: 5 },
   delete_conversation: { agent: 'a', conversationId: 'c' },
@@ -366,6 +392,8 @@ const ARGS: Record<string, Record<string, unknown>> = {
     text: 'hello',
     requestKey: 'key-0000001',
   },
+  watch_pull_request_status: { sessionId: 'session-1', ref: '72' },
+  cancel_coordination_subscription: { subscriptionId: 'watch-1' },
   interrupt_session: { sessionId: 'session-1', requestKey: 'key-0000002' },
   wait_session: { sessionId: 'session-1', until: 'idle' },
   list_project_activity: {},
@@ -441,6 +469,64 @@ function policyServerIds(name: string): readonly PolicyServerId[] {
 }
 
 describe('the authority table routes are the routes the tools call', () => {
+  test('conversation inbox filters use person work state and preserve partial coverage', async () => {
+    const options = claudeInProcessStationControlOptions(() => resolveRecord);
+    const instance = options.createInProcessStationControl('inbox-filter');
+    const { transport, request } = memoryTransport();
+    await instance.connect(transport);
+    try {
+      await request(1, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'engine', version: '1' },
+      });
+      for (const [index, inboxState, id] of [
+        [2, 'open', 'kept'],
+        [3, 'settled', 'finished'],
+      ] as const) {
+        const response = await request(index, 'tools/call', {
+          name: 'list_conversations',
+          arguments: { agent: 'inbox-test', inboxState },
+        });
+        // More exists but no cursor reaches it: the result says so rather
+        // than letting the filtered page pass for the whole inbox.
+        expect(JSON.parse(response.result.content[0].text)).toEqual({
+          success: true,
+          data: [{ id }],
+          hasMore: true,
+          notice: expect.stringContaining('listing is incomplete'),
+        });
+      }
+
+      const filters = {
+        agent: 'inbox-test',
+        inboxState: 'open',
+        source: 'runtime',
+      };
+      const first = await request(4, 'tools/call', {
+        name: 'list_conversations',
+        arguments: filters,
+      });
+      expect(JSON.parse(first.result.content[0].text)).toEqual({
+        success: true,
+        data: [],
+        hasMore: true,
+        nextCursor: 'older',
+      });
+      const second = await request(5, 'tools/call', {
+        name: 'list_conversations',
+        arguments: { ...filters, cursor: 'older' },
+      });
+      expect(JSON.parse(second.result.content[0].text)).toEqual({
+        success: true,
+        data: [{ id: 'kept' }],
+        hasMore: false,
+      });
+    } finally {
+      await instance.close();
+    }
+  });
+
   test('assessment producer tools carry exact CAS input and refuse oversized publication before owner I/O', async () => {
     const options = claudeInProcessStationControlOptions(() => resolveRecord);
     const instance = options.createInProcessStationControl(

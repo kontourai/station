@@ -1,0 +1,61 @@
+{
+  "revision": "83f4ff5cb0849aaa08212d003fed9c2a82412429",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Attention list reads now name the events their folds consume (#5739); no documented behavior changes.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

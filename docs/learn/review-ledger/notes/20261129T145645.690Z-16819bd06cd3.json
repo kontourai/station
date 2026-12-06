@@ -1,0 +1,11 @@
+{
+  "revision": "60619c62abe7cddd258bd4bad5d5ed82b239e6db",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked for event loop stall, monitoring and workload monitor claims after #5739: stall warnings name up to five contributors, and the workload monitor batches scopes, reads asynchronously, and samples quiet scopes every five seconds after 60 quiet seconds while checking OOM counters every pass. Nothing else this document says is affected.","inputs":["src-server/routes/orchestration/events.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked for event loop stall, monitoring and workload monitor claims after #5739: stall warnings name up to five contributors, and the workload monitor batches scopes, reads asynchronously, and samples quiet scopes every five seconds after 60 quiet seconds while checking OOM counters every pass. Nothing else this document says is affected.","inputs":["src-server/routes/orchestration/events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked for event loop stall, monitoring and workload monitor claims after #5739: stall warnings name up to five contributors, and the workload monitor batches scopes, reads asynchronously, and samples quiet scopes every five seconds after 60 quiet seconds while checking OOM counters every pass. Nothing else this document says is affected.","inputs":["src-server/routes/orchestration/events.ts"]}
+  ]
+}

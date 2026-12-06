@@ -1,0 +1,13 @@
+{
+  "revision": "ffa47186f695884feb892fe2b0ab1f5dd394fa18",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Slice 1.7 round 2b: the first-run Home sentence now lists the links in order (change the default for new chats once one is recorded, add a Project, connect something else). Read the surrounding first-run, location-line and found-engines passages again; the picker position, the hidden location line and the list description still match the components.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Slice 1.7 round 2b: section 4.1 said two plain links go on from the found-engines list. Home now has Change default (once a default is recorded, opening the shared chooser Customize's New chats start on line uses) ahead of Add a project and Connect something else, so the paragraph names all three. The principle that a detected engine is a suggestion and nothing is written until the person adds it is unchanged: a pick in the chooser is the person's own explicit choice of default, and nothing is written before it.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Slice 1.7 round 2b: the source map row for what Station found on a new Home cites FoundEngines.tsx, which now also offers Change default through the shared NewChatDefaultChooser. The row still names the right component and tests. Starter Work itself does not depend on the new link; no Starter claim changed.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Slice 1.7 round 2b: the found-engines paragraph now names Change default, says it appears once Station has recorded a default for new chats, opens the same New chats start on choice as Customize right under the links, and moves the Default for new chats tag on a pick. Matches FoundEngines and the shared chooser (selection, chosen reason, failure message).","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}

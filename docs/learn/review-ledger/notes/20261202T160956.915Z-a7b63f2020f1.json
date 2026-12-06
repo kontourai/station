@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked against the connections-crud spec change; locators renamed to the current controls, no smoke journey or inventory entry it lists was added or removed.","inputs":["docs/reference/agent-smoke-confidence.md","tests/connections-crud.spec.ts"]}
+  ]
+}
