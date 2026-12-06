@@ -9,7 +9,7 @@ import type { TaskRecord } from '@kontourai/station-sdk';
  * true of it, so that reason is named first; a finished Task is next, then one
  * another actor holds. `pending` is not a reason to explain, only to wait.
  */
-export type TaskDispatchBlock =
+type TaskDispatchBlock =
   | 'no-agent'
   | 'finished'
   | 'claimed-by-other'

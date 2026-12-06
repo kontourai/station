@@ -1,8 +1,9 @@
-import type { resolveWorkflowTaskMatch } from '@kontourai/station-contracts/workflow';
+import type { WorkflowTaskJoinResult } from '@kontourai/station-contracts/workflow';
 import type {
   ProviderWorkItem,
   RelationGraphLink,
   TaskRecord,
+  WorkflowTaskSummaryVM,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
@@ -18,7 +19,7 @@ import { selectTaskDispatch, type TaskDispatchClaim } from './taskDispatch';
 
 /** Human-readable label for a claim actor (roadmap archive#584, part of epic
  * archive#580, S4) — used by both the local-task guard and the provider-item badge. */
-export function actorLabel(actor: {
+function actorLabel(actor: {
   runtime: string;
   sessionId: string;
   human?: string | null;
@@ -153,7 +154,7 @@ export function LocalTaskDetail({
   projectId?: string;
   claim: (TaskDispatchClaim & { actor?: ClaimActor | null }) | undefined;
   claimActor: ClaimActor | undefined;
-  workflowMatch: ReturnType<typeof resolveWorkflowTaskMatch>;
+  workflowMatch: WorkflowTaskJoinResult<WorkflowTaskSummaryVM> | undefined;
   links: RelationGraphLink[];
   dispatchPending: boolean;
   onDispatch: () => void;

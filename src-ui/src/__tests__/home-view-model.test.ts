@@ -1199,9 +1199,6 @@ describe('orchestration display identity', () => {
 
     expect(item.title).toBe('Ship the Home history fix');
     expect(item.cwdLabel).toBe('ui-chat-project-affordances');
-    expect(item.cwdPath).toContain(
-      'station-worktrees/ui-chat-project-affordances',
-    );
   });
 
   test('a folder Station made for the chat reads "Chat workspace", never its hash path', () => {

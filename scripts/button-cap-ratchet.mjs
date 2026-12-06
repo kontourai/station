@@ -841,7 +841,7 @@ export function scanSource(file, content) {
  * own surface and is not counted. Like the row cap this proves a structural
  * rule, not what renders.
  */
-export const PRIMARY_PER_VIEW_CAP = 1;
+const PRIMARY_PER_VIEW_CAP = 1;
 
 const OWN_SURFACE_TAGS = new Set([
   'Dialog',
@@ -944,7 +944,7 @@ export function scanPrimarySource(file, content) {
   return count > PRIMARY_PER_VIEW_CAP ? [{ file, count }] : [];
 }
 
-export function scanPrimaryFiles(files, readFile) {
+function scanPrimaryFiles(files, readFile) {
   return files
     .filter((file) => !isTestFile(file))
     .flatMap((file) => scanPrimarySource(file, readFile(file)));

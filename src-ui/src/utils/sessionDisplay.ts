@@ -221,8 +221,7 @@ export function sessionProjectLabel(
 /**
  * The folder a session runs in, by name: the folder's own name, or "Chat
  * workspace" for one Station made for the chat (the server says which, so no
- * hash path is ever shown). The full path is `sessionCwdPath`, for hover text.
- * It does not establish Project membership.
+ * hash path is ever shown). It does not establish Project membership.
  */
 export function sessionCwdLabel(
   session: Pick<OrchestrationSessionSummary, 'cwd' | 'cwdManagedWorkspace'>,
@@ -235,13 +234,6 @@ export function sessionCwdLabel(
     .split(/[/\\]+/)
     .filter(Boolean)
     .pop();
-}
-
-/** The full folder path, for the hover text beside `sessionCwdLabel`. */
-export function sessionCwdPath(
-  session: Pick<OrchestrationSessionSummary, 'cwd'>,
-): string | undefined {
-  return session.cwd?.trim() || undefined;
 }
 
 /*
