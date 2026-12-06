@@ -404,4 +404,36 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
       });
     }
   });
+
+  it('a launch through a route loaded from the stored config goes through the connection service’s launch check, for both engines', {
+    timeout: 120_000,
+  }, async () => {
+    const homeDir = makeTempDir('station-runtime-route-launch-check-');
+    ensureStationHomeSchemaSync(homeDir);
+    mkdirSync(join(homeDir, 'config'), { recursive: true });
+    writeFileSync(
+      join(homeDir, 'config', 'app.json'),
+      JSON.stringify({
+        defaultModel: 'model-a',
+        agentConnections: {
+          claude: { config: { proxyConnectionId: 'proxy' } },
+          codex: { config: { proxyConnectionId: 'proxy' } },
+        },
+      }),
+    );
+    const { StationRuntime } = await import('../station-runtime.js');
+    expect(() => new StationRuntime({ projectHomeDir: homeDir })).toThrow(
+      'runtime construction stopped at the Discord gateway',
+    );
+
+    // The runtime stops half built, so its connection service is not there to
+    // answer. What the launch reaches for first is what is asserted: the
+    // service's checked launch, and not the unchecked projection that reads the
+    // stored route and the provider list itself.
+    for (const options of [hoisted.claude, hoisted.codex]) {
+      await expect(options?.getConnectionLaunch?.()).rejects.toThrow(
+        /checkedEngineProxyLaunch/,
+      );
+    }
+  });
 });
