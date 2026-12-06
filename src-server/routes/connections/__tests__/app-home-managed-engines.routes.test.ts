@@ -1,11 +1,3 @@
-/**
- * #4515 fix round 3: a disallowed engine's account credentials are not used.
- * Under `allowed: []` the engine page's usage read reported live usage: it
- * read the Claude OAuth token through `/usr/bin/security` and called the
- * vendor. The usage seam now answers unavailable with the organization's
- * sentence before any credential is read or any request is sent, and writes
- * that would set the engine up are refused.
- */
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -70,13 +62,7 @@ describe('a disallowed engine account at the app-home routes', () => {
       JSON.stringify({ claudeAiOauth: { accessToken: 'live-token' } }),
     );
     execFile.mockClear();
-    fetchSpy = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({ five_hour: { utilization: 74, resets_at: null } }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-    );
+    fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as never;
     const connection = agentConnectionFixture({
       id: 'claude',
@@ -134,32 +120,25 @@ describe('a disallowed engine account at the app-home routes', () => {
     expect(keychainReads()).toEqual([]);
   });
 
-  test('control: with claude allowed, the same read uses the credential and calls the vendor', async () => {
+  test('an allowed Claude account reports unknown without a Keychain lookup or vendor request', async () => {
     install(['claude']);
     const response = await app.request('/agent/claude/account-usage');
     expect(response.status).toBe(200);
-    expect(fetchSpy).toHaveBeenCalledWith(
-      'https://api.anthropic.com/api/oauth/usage',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer live-token',
-        }),
-      }),
-    );
-    // On macOS the Keychain is asked first, so the refusal case above
-    // reaches a seam that would otherwise run it.
-    if (process.platform === 'darwin')
-      expect(keychainReads().length).toBeGreaterThan(0);
+    expect(await readJson(response)).toMatchObject({
+      data: {
+        status: 'unknown',
+        reason: expect.stringContaining('no official reading'),
+      },
+    });
+    expect(keychainReads()).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 
 describe('the credential seams every caller reaches', () => {
   afterEach(() => install(null));
 
-  test('Codex usage and both sign-in detectors read nothing for a disallowed engine', async () => {
-    const { readCodexUsage } = await import(
-      '../../../services/connections/credential-usage.js'
-    );
+  test('both sign-in detectors read nothing for a disallowed engine', async () => {
     const { detectCodexAuthState } = await import(
       '../../../providers/auth/codex-auth.js'
     );
@@ -172,20 +151,7 @@ describe('the credential seams every caller reaches', () => {
         join(dir, 'auth.json'),
         JSON.stringify({ tokens: { access_token: 'live-token' } }),
       );
-      const deps = {
-        fetch: vi.fn(),
-        now: () => new Date('2026-11-05T00:00:00Z'),
-        readTextFile: vi.fn(),
-        readClaudeSecureCredentials: vi.fn(),
-      };
       install([]);
-      const usage = await readCodexUsage(dir, deps as never);
-      expect(usage).toMatchObject({
-        status: 'unknown',
-        reason: expect.stringContaining('codex is not allowed'),
-      });
-      expect(deps.fetch).not.toHaveBeenCalled();
-      expect(deps.readTextFile).not.toHaveBeenCalled();
       expect(await detectCodexAuthState(dir)).toBe('unknown');
       execFile.mockClear();
       expect(await detectClaudeAuthState({ CLAUDE_CONFIG_DIR: dir }, dir)).toBe(

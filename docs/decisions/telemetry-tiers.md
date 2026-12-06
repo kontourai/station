@@ -35,12 +35,14 @@ same item bound. All publisher choices are stored in `telemetryTier` in Station 
 installations; distribution manifest loading remains future work. Sinks are independent: an operator endpoint never
 replaces, disables or grants consent to an author endpoint.
 
-Off stops telemetry for that publisher, including plugin uninstall feedback. Built-in publishers retain the explicit lowering-feedback exception described below. Kontour and operator default to Lite: one identifier-free
-daily aggregate per publisher, after clear notice and with an always-available
-Off switch. It requires no acknowledgement. Headless/CLI/portable/Docker startup
-must print a one-time notice and record its inventory revision before Lite sends.
-An updated Lite inventory requires showing the updated notice. The daily sender implements that notice and startup behavior; desktop sidecars
-retain the UI receipt gate.
+Off stops telemetry for that publisher, including plugin uninstall feedback.
+Built-in publishers retain the explicit lowering-feedback exception described
+below. Kontour and operator preselect Lite. Before sending daily aggregates,
+Station requires an explicit choice and a confirmation receipt with the
+publisher, tier, Lite inventory revision, confirmation time and source.
+Saved explicit tiers migrate as confirmed. A shown-notice receipt alone leaves
+sharing paused. Headless starts explain the inventory and how to confirm with
+the CLI, saved configuration or the explicit tier environment variable.
 
 Third-party plugin publishers default **Off**. A notice is an opt-in prompt: choose Lite, Full, or keep Off. Recording a notice does not enable sending. Station adds no identifier to plugin Lite, but plugin-chosen counts within the declared inventory can encode a stable identifier; plugin Lite is not identifier-free. Operator policy cannot raise this default.
 
@@ -137,8 +139,9 @@ lock. These are retained observations, not complete billing totals.
 The optional wire field preserves old-sender admission. Senders omit it when
 empty or unavailable. **Upgrade Lite receivers before senders emit nonempty
 `engine_tokens_today`**: older strict receivers reject the new key. Empty-field
-omission preserves idle pings but does not negotiate receiver support. The
-changed catalog re-shows the Lite notice. Token buckets remain in exact
+omission keeps active pings compatible when throughput is unavailable. A day
+with no observed activity sends nothing, so idle-but-running installs are no
+longer counted as active. Token buckets remain in exact
 operator marginals, outside the fixed public domain and its sensitivity bound.
 
 Full keeps the classified startup, recovery, and engine-turn events and defines
@@ -312,9 +315,9 @@ both built-in destinations Off without acknowledging Detailed. The legacy
 disclosure path retains its write-Off-before-acknowledge repair; acknowledging
 alone must not turn a pending saved Full choice into consent after an Off decision.
 
-Environment and baked defaults are policy, never explicit consent. Even
-`STATION_TELEMETRY_TIER=full` and legacy environment `true` resolve to at most
-Lite, with reason `environment`. A saved choice wins over defaults; DNT still
+Baked defaults and legacy environment aliases leave Lite unconfirmed. An explicit
+`STATION_TELEMETRY_TIER` confirms the environment choice. A value of `full`
+enables at most Lite, with reason `environment`. A saved choice wins over defaults; DNT still
 forces Off. Status includes each publisher's source and saved `userChoice`.
 The top-level source remains the operator compatibility projection.
 
@@ -358,7 +361,7 @@ is admitted until the person allows it. Every successful Save closes the dialog
 and records a local, host-bound decision for the current disclosure revision,
 without acknowledging it. It stays closed across reloads while DNT is active.
 After DNT is removed, only saved Full re-prompts for confirmation; saved Off or
-Lite does not, since neither requires acknowledgement. A new disclosure revision
+Lite does not, since the choice is already saved. A new disclosure revision
 re-prompts. This decision record is separate from the timed “Not now” snooze;
 the service and acknowledgement route also refuse acknowledgement under DNT.
 
@@ -368,11 +371,9 @@ publishers, but a stale full-map write can replace another caller's intervening
 choice. This foundation does not add conflict detection for those callers.
 
 
-The Lite sender reports only yesterday's completed UTC snapshot, with no backlog.
-Non-desktop starts use a first-start log notice even when a UI port is configured;
-the CLI mirrors new notices to its launching terminal. Desktop starts retain the
-UI notice gate. Unknown channel, distribution and layout-customization facts are
-explicit `unknown` values, and the changed Lite inventory invalidates old notices.
+The Lite sender reports only yesterday's completed UTC snapshot when activity
+was observed, with no backlog. Unknown channel, distribution and
+layout-customization facts are explicit `unknown` values.
 
 Full IDs now hash `install_secret || publisherId || YYYY-MM`, separating Kontour
 and operator within the month. This disclosed envelope change also resets Full
@@ -384,14 +385,10 @@ tier-lowering reasons. DNT permits neither path.
 
 ### Usage sharing presentation
 
-One first-run dialog presents Don't share, Anonymous usage counts (the default),
-and Detailed usage to help improve Station. It covers Kontour and a configured
-additional endpoint together; plugin destinations remain outside first-run.
-Closing or Not now keeps the current choice and records the shown notice, so
-anonymous counts remain suppressed until a visibly presented prompt is explicitly
-acted on. Merely viewing it or Privacy & sharing records nothing. Save persists
-the choice first, then records the notice; Off stays blocked throughout. Printed
-CLI/headless notices retain their existing shown semantics.
+A card under the Home composer presents Anonymous usage counts (the default), Don't share, and Detailed usage to help improve Station, with the setting now in force selected (nothing is selected while the two destinations differ). It covers Kontour and a configured additional endpoint together; plugin destinations remain outside first-run. It is the first card of Home's one slot, ahead of the offer to import Codex prompts and the tip about apps. On a Home with nothing in it yet it is shown once per browser for each Station, even when a notice was already printed to the log. On any other Home it is shown only while a choice for the current wording is outstanding. A caller that cannot confirm a choice, such as a QR-paired phone, is not shown it.
+
+Nothing is sent until the person confirms a choice (#5702): a shown notice, closing a prompt and a headless start no longer authorize a send, and a day with no observed activity sends nothing. Anonymous counts need a per-publisher confirmation receipt for the saved choice. Save choice is that act: on Home's card the host, under one per-home lock, writes a journal that records the tier and every receipt before and after, stages the receipts under it with every send closed, writes the preference (which writes the confirmation), and only then completes the choice; if the preference cannot be written the receipts and the preference are put back from the journal, and an interrupted choice is undone on the next start. The journal holds the daily count and Full product usage; built-in feedback and plugin telemetry are governed by their own consent. Off stays blocked throughout. Closing the card with its × is not consent: it records no notice, writes no choice and sends nothing. It stores only, in that browser, that the card was closed for that wording, and it reveals the next card. While the choice is unconfirmed the card comes back once, on the first Home visit at least seven days after it was closed; closed again, it stays closed until the wording changes. Home keeps no other reminder; Privacy & sharing shows that it is waiting for a choice. Until a choice is confirmed for a destination, no anonymous counts are sent to it, whether the choice is saved here, in Privacy & sharing or with `station telemetry confirm`. Detailed usage already confirmed for a destination does not wait for that confirmation. The card says what is true for each destination, and one with no address is ignored. The choice and its receipts are one result on the host: if the preference cannot be saved, the receipts are put back and nothing changes. If they cannot be put back, nothing is sent until they are, on the next choice or the next start, and the card says so. Merely viewing the card or Privacy & sharing records nothing. A Station started from a terminal prints how to confirm and does not confirm: the card does not claim otherwise. The two-action dialog component, which no screen opens on this tree, preselects anonymous usage counts beside the Lite inventory; **Share anonymous counts** and **Turn off** are equal actions, Detailed has its own disclosure and confirmation, and closing or selecting **Not now** defers the question without saving a choice or enabling traffic. Amended while building: the first-run dialog's close and Not now recorded the shown notice, so a dismissal let the default start sending; a dismissal is no longer consent.
+
 DNT explains that nothing is shared and that the choice applies if it is disabled;
 existing notice-write and acknowledgement restrictions still apply.
 

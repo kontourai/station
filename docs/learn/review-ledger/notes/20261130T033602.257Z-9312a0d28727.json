@@ -1,0 +1,7 @@
+{
+  "revision": "4fecdd45b56005ad87e0b6883cfe3528ba7be78a",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Verified the generated device-scope entry and its canonical developer-tools deep link. The conditional reveal still depends on Developer tools. The settings registry gate passed with 114 entries.","inputs":["src-server/generated/settings-registry.json"]}
+  ]
+}

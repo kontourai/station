@@ -138,7 +138,7 @@ function longTitleMarkup(): string {
  */
 function shortIdentityWideActionsMarkup(): string {
   const { container, unmount } = render(
-    <DetailHeader title="Add model connection">
+    <DetailHeader title="Add provider">
       <div className="monitoring-summary">
         <span className="stat-item">
           <span className="stat-label">Active sessions:</span>
@@ -548,7 +548,7 @@ describe.skipIf(!chromiumAvailable)(
 
       // They do not fit: the actions take their own row rather than starving
       // the identity, which pre-fix measured 76px here.
-      const wraps = await measure(600, 1440, { markup });
+      const wraps = await measure(540, 1440, { markup });
       expect(wraps.identityWidth).toBeGreaterThan(450);
       expect(wraps.titleClipped).toBe(false);
       expect(wraps.overflow).toBe(0);

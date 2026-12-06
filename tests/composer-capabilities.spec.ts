@@ -7,7 +7,6 @@ import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   installMockOrchestrationSse,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
@@ -416,7 +415,6 @@ async function openDockStartComposer(page: Page) {
     localStorage.removeItem('recentAgents');
   });
   await page.goto('/?dock=open&maximize=true');
-  await dismissSetupLauncher(page);
   const add = page
     .locator('#chat-dock')
     .getByRole('button', { name: 'New chat', exact: true })
@@ -445,7 +443,6 @@ async function openHomeStartComposer(page: Page) {
     localStorage.removeItem('recentAgents');
   });
   await page.goto('/');
-  await dismissSetupLauncher(page);
   const composer = page.getByRole('form', { name: 'Start work' });
   await expect(
     await runSetupControl(composer, (panel) =>

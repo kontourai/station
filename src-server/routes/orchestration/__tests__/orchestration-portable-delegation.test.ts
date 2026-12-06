@@ -832,7 +832,9 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
         } as never,
         orchestrationStub({ startSessionInternal, dispatchWithReceipt }),
       ),
-    ).rejects.toMatchObject({ code: 'receiver_execution_unavailable' });
+    ).rejects.toMatchObject({
+      code: 'receiver_worktree_provisioning_unsupported',
+    });
     expect(startSessionInternal).not.toHaveBeenCalled();
     expect(dispatchWithReceipt).not.toHaveBeenCalled();
   });

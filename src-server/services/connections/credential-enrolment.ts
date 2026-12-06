@@ -34,6 +34,8 @@
  * authority.
  */
 import { execFile } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import {
   claudeAppHomeEnv,
@@ -45,6 +47,10 @@ import {
   withoutAmbientMuseApiKey,
 } from '../../providers/auth/muse-auth.js';
 import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
+import {
+  layerEnvironment,
+  scrubBootInternalSecrets,
+} from '../../utils/child-process-environment.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -112,6 +118,52 @@ export function enrolmentHomeEnv(
 }
 
 /**
+ * A directory as the credential store sees it: absolute, with links resolved
+ * where it exists, and folded to lower case where the filesystem is
+ * case-insensitive (Windows and macOS defaults), so two spellings of one
+ * directory are one.
+ */
+function canonicalCredentialPath(path: string): string {
+  let canonical = resolve(path);
+  try {
+    canonical = realpathSync.native(canonical);
+  } catch {
+    // Not created yet: the absolute spelling stands.
+  }
+  return process.platform === 'win32' || process.platform === 'darwin'
+    ? canonical.toLowerCase()
+    : canonical;
+}
+
+/**
+ * The identity of a sign-in attempt: the engine and the credential namespace
+ * it writes. A saved profile's namespace is its own directory. The default
+ * account's is the directory plus the config-home variables its sessions run
+ * with: Claude's secure store is selected by that variable, so the same
+ * directory reached with and without it is two namespaces. Spelling (case,
+ * links, relative parts) never makes two attempts of one.
+ */
+export function credentialNamespaceKey(
+  engine: EnrolmentEngine,
+  dir: string,
+  homeEnv?: Record<string, string>,
+): string {
+  const selector =
+    homeEnv === undefined
+      ? 'profile'
+      : Object.entries(homeEnv)
+          .map(
+            ([name, value]) =>
+              `${name.toUpperCase()}=${canonicalCredentialPath(value)}`,
+          )
+          .sort()
+          .join(';') || 'ambient';
+  return `${engine}
+${canonicalCredentialPath(dir)}
+${selector}`;
+}
+
+/**
  * Switches that keep an engine's own launcher from prompting or downloading
  * while Station runs it unattended: never credentials, never a config home.
  * Only Muse has any ({@link MUSE_UNATTENDED_LAUNCHER_ENV} says why).
@@ -132,8 +184,22 @@ export function enrolmentChildEnv(
   engine: EnrolmentEngine,
   base: NodeJS.ProcessEnv,
   homeEnv: Record<string, string>,
+  platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
-  const env = { ...base, ...enrolmentLauncherEnv(engine), ...homeEnv };
+  // The shared child-environment scrub, after every overlay: Station's own boot
+  // secrets and supervisor markers never reach an engine's status or login
+  // process, whichever environment the caller built.
+  const env = scrubBootInternalSecrets(
+    layerEnvironment(
+      base,
+      {
+        ...enrolmentLauncherEnv(engine),
+        ...homeEnv,
+      },
+      platform,
+    ),
+    platform,
+  );
   return engine === 'muse' ? withoutAmbientMuseApiKey(env) : env;
 }
 

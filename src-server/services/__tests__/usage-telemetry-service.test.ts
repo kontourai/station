@@ -3,6 +3,7 @@ import {
   access,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   writeFile,
@@ -672,6 +673,22 @@ describe('UsageTelemetryService', () => {
       fetch,
       setInterval: vi.fn() as typeof setInterval,
     });
+    // Every reconfigure that changes the choice refreshes the daily state
+    // beneath the home in the background. Hold each write open so the test can
+    // tell "shutdown joined it" from "shutdown returned while it was in flight".
+    const local = (subject as any).publishers.local;
+    const realDaily = local.daily.bind(local);
+    let dailyStarted = 0;
+    let dailySettled = 0;
+    local.daily = async (...args: unknown[]) => {
+      dailyStarted++;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return await realDaily(...args);
+      } finally {
+        dailySettled++;
+      }
+    };
     try {
       await subject.stationStarted();
       const flushing = subject.flush();
@@ -696,6 +713,27 @@ describe('UsageTelemetryService', () => {
       subject.reconfigure(configuredApp({ telemetryEnabled: false }));
       await subject.shutdown();
     }
+    // Nothing the service started may still be writing once shutdown returns,
+    // and nothing may start afterwards: a late write would recreate state under
+    // the home that the withdrawal just removed.
+    const configDir = join((subject as any).options.homeDir, 'config');
+    const snapshot = async () =>
+      Promise.all(
+        (await readdir(configDir))
+          .sort()
+          .map(async (name) => [
+            name,
+            await readFile(join(configDir, name), 'utf8').catch(() => null),
+          ]),
+      );
+    expect(dailyStarted).toBeGreaterThan(0);
+    expect(dailySettled).toBe(dailyStarted);
+    const settledSnapshot = await snapshot();
+    subject.reconfigure(configuredApp({ telemetryEnabled: true }));
+    subject.reconfigure(configuredApp({ telemetryEnabled: false }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(dailyStarted).toBe(dailySettled);
+    expect(await snapshot()).toEqual(settledSnapshot);
   });
 
   test('non-full checkout hashes remain missing on terminal events', async () => {
@@ -947,36 +985,47 @@ describe('UsageTelemetryService', () => {
     });
   });
 
-  test('DISCLOSURE GATE DEFECT: configured telemetry does not buffer, timer, or request before acknowledgement', async () => {
-    const fetch = vi.fn();
-    const setInterval = vi.fn();
-    const subject = new UsageTelemetryService({
-      homeDir: await home(),
-      appConfig: { telemetryTier: { operator: 'full' } } as any,
-      version: '1.2.3',
-      logger: logger(),
-      env: {
-        STATION_TELEMETRY_ENDPOINT: 'https://ingest.test',
-        STATION_STDOUT_HANDSHAKE: '1',
-      },
-      fetch,
-      setInterval: setInterval as any,
-    });
-    await subject.stationStarted();
-    await subject.shutdown();
-    expect(
-      fetch,
-      'telemetry request attempted before disclosure acknowledgement',
-    ).not.toHaveBeenCalled();
-    expect(
-      setInterval,
-      'telemetry timer started before disclosure acknowledgement',
-    ).not.toHaveBeenCalled();
-    expect(
-      subject.bufferedCount,
-      'telemetry buffered data before disclosure acknowledgement',
-    ).toBe(0);
-  });
+  test.each([
+    ['no saved choice', undefined, 0],
+    ['saved Full awaiting acknowledgement', { operator: 'full' } as const, 1],
+  ] as const)(
+    'configured telemetry keeps Full paused with %s',
+    async (_case, telemetryTier, timerCount) => {
+      const fetch = vi.fn();
+      const setInterval = vi.fn();
+      const subject = new UsageTelemetryService({
+        homeDir: await home(),
+        appConfig: {
+          defaultModel: '',
+          invokeModel: '',
+          structureModel: '',
+          telemetryTier,
+        },
+        version: '1.2.3',
+        logger: logger(),
+        env: {
+          STATION_TELEMETRY_ENDPOINT: 'https://ingest.test',
+          STATION_STDOUT_HANDSHAKE: '1',
+        },
+        fetch,
+        setInterval,
+      });
+      await subject.stationStarted();
+      expect(
+        subject.bufferedCount,
+        'telemetry buffered data before disclosure acknowledgement',
+      ).toBe(0);
+      await subject.shutdown();
+      expect(
+        fetch,
+        'telemetry request attempted before disclosure acknowledgement',
+      ).not.toHaveBeenCalled();
+      expect(
+        setInterval,
+        'only a saved choice should schedule Lite delivery',
+      ).toHaveBeenCalledTimes(timerCount);
+    },
+  );
   test('DISCLOSURE RECEIPT DEFECT: acknowledgement persists and permits emission', async () => {
     const fetch = vi.fn().mockImplementation(acceptProductBatch);
     const subject = new UsageTelemetryService({

@@ -136,7 +136,7 @@ const ALIAS_SERVER_REASON =
   "Agent 'codex' has no authored Agent definition, so Station cannot start new sessions or continue existing conversations with it. Enable this engine by creating an Agent for it — new chats will run as that Agent; existing conversations stay readable.";
 
 const MODEL_PROBLEM_REASON =
-  'Model connection "bedrock-prod" is in error, so this agent cannot start.';
+  'Provider "bedrock-prod" is in error, so this agent cannot start.';
 
 const MODEL_LEAD_IN = 'This agent is unavailable.';
 const NOT_SET_UP_LEAD_IN = "This agent isn't set up yet.";
@@ -333,7 +333,7 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
       screen.getByRole('button', { name: 'Open engine settings' }),
     );
     expect(navigateSpy).toHaveBeenCalledWith(
-      '/connections/engines/engine%2Fcodex',
+      '/customize/engines/engine%2Fcodex',
     );
   });
 
@@ -355,7 +355,7 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
   test('the `enable` signal wins even when the reason talks about models', () => {
     renderDock({
       agent: aliasAgent({
-        unavailableReason: 'No model connection is configured for this agent.',
+        unavailableReason: 'No provider is configured for this agent.',
       }),
       onNewChat: vi.fn(),
     });
@@ -363,7 +363,7 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
     expect(screen.getByText(NOT_SET_UP_LEAD_IN)).toBeTruthy();
     expect(screen.queryByText(MODEL_LEAD_IN)).toBeNull();
     expect(document.body.textContent).not.toContain(
-      'No model connection is configured for this agent.',
+      'No provider is configured for this agent.',
     );
   });
 

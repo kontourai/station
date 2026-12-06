@@ -164,8 +164,10 @@ local refusal naming the configured R, never a redirect or metadata alias.
 An origin/issuer change revokes existing grants and requires new registration
 and approval. Do not silently retarget tokens or redirect bearer requests.
 
-`C` is the existing `STATION_TRUSTED_CONSENT_ORIGIN`, a separate HTTPS origin
-that reaches only the consent listener. It may share O's DNS name on a different
+`C` is the trusted approval HTTPS origin, provided by the legacy
+`STATION_TRUSTED_CONSENT_ORIGIN` setting or the enabled
+[dynamic publication preview](station-routes.md#dynamic-https-publications-preview).
+It reaches only the consent listener. It may share O's DNS name on a different
 port, as in S3/S4; it must remain a different origin. Operator cookies reaching
 both ports do not authorize ceremonies on O. Browser approval on C requires
 the already paired Device and operator session used by S3. The OAuth client
@@ -1372,9 +1374,13 @@ SSE response ends without further content. Both paths release the request's
 call reservation. Revoke, in-place narrowing, CORS removal and same-grant
 DELETE all end the old session. The 30-minute inactivity clock is refreshed by
 HTTP requests, not by an open GET channel; clients must reconnect before this
-cap, still subject to token/grant expiry. Token admission and the one-second
-session recheck are read-only; lifecycle mutation/pruning remains with its
-existing owners, and outward emission still rechecks under the decision lock.
+cap, still subject to token/grant expiry. The token lookup and one-second
+session recheck are read-only. The request charges durable ingress budgets
+before authentication, and outward emission rechecks under the decision lock.
+The budget check returns HTTP 503 immediately when the database has another
+writer. If revocation is observed before a POST response is returned, the client
+receives the session error. Once the router has returned a response, revocation
+or an unavailable decision lock closes the stream before any further data.
 
 The negative audience middleware ships live even while the outside router is
 compiled off. It recognizes the full outside-artifact shape: `oat_`, `ort_` or

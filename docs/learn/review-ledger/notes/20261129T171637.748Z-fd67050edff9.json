@@ -1,0 +1,9 @@
+{
+  "revision": "381ee7ebd3299da4d43621320889b6ecc95811ff",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -59,6 +59,9 @@ async function addCascade(page: Page) {
     content:
       resolveCssImports(resolve(import.meta.dirname, '../index.css')) +
       resolveCssImports(
+        resolve(import.meta.dirname, '../components/control-surfaces.css'),
+      ) +
+      resolveCssImports(
         resolve(import.meta.dirname, '../components/chat/chat.css'),
       ) +
       resolveCssImports(

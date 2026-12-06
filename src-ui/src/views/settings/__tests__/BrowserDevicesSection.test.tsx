@@ -37,6 +37,7 @@ vi.mock('../../../contexts/ProjectsContext', () => ({
   }),
 }));
 
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { BrowserDevicesSection } from '../BrowserDevicesSection';
 
 const ok = (data: unknown, status = 200) =>
@@ -362,6 +363,28 @@ describe('Browser shared local servers (D7, operator only)', () => {
 });
 
 describe('Device setup', () => {
+  // Device setup is hidden for the first release: its row shows only with
+  // Developer tools on. The tests below turn it on the way a person does, in
+  // the device settings, and turn it off again so no other test sees it.
+  beforeEach(() => deviceSettingsStore.set('developerToolsEnabled', true));
+  afterEach(() => deviceSettingsStore.reset('developerToolsEnabled'));
+
+  test('offers no device setup while Developer tools are off', async () => {
+    deviceSettingsStore.set('developerToolsEnabled', false);
+    stub({
+      'GET /api/browser/projects/alpha/access': () => ok(ADMIN_ACCESS),
+      'GET /api/browser/projects/alpha/settings': () =>
+        ok({ browserEvaluate: false }),
+    });
+    mount();
+    await screen.findByRole('switch', {
+      name: "Let agents run JavaScript in this Project's pages",
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Open device setup' }),
+    ).toBeNull();
+  });
+
   test('opens the device setup wizard (hub, sharing, agent device access) after setup is done', async () => {
     stub({
       'GET /api/browser/projects/alpha/access': () => ok(ADMIN_ACCESS),

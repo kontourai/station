@@ -62,15 +62,16 @@ function baseApproval(
     createdAt: now,
     updatedAt: now,
     source: { notificationId: 'notif-1', notificationSource: 'approval-inbox' },
-    actions: [{ id: 'accept', label: 'Allow Once', variant: 'primary' }],
+    actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
     ...overrides,
   };
 }
 
 describe('AttentionHistoryItem — approval kind', () => {
-  test('renders an "Open session" link when the item resolves a session target', () => {
+  test('links the approval title to its session', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -80,15 +81,16 @@ describe('AttentionHistoryItem — approval kind', () => {
       />,
     );
 
-    const link = screen.getByRole('link', { name: 'Open session' });
+    const link = screen.getByRole('link', { name: 'Approval needed' });
     expect(link.getAttribute('href')).toBe(
       '/?surface=activity&session=thread-1',
     );
   });
 
-  test('renders no "Open session" link when the item has no resolvable target', () => {
+  test('leaves the title as text when the item has no target', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval()}
         isPending={false}
         isDismissPending={false}
@@ -98,7 +100,7 @@ describe('AttentionHistoryItem — approval kind', () => {
       />,
     );
 
-    expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Approval needed' })).toBeNull();
     expect(screen.getByText('Approval needed')).toBeTruthy();
   });
 });
@@ -125,6 +127,7 @@ function renderRow(
 ) {
   return render(
     <AttentionHistoryItem
+      onMarkDone={vi.fn()}
       item={item}
       isPending={false}
       isDismissPending={false}
@@ -140,22 +143,27 @@ describe('AttentionHistoryItem — session-failed kind', () => {
   // archive#1914: the popover's own Dismiss for a derived kind, wired
   // independently of the notification-delete `onDismiss` prop — there is no
   // notification id for a session-failed item to route through it.
-  test('Dismiss acknowledges the item by its own id, not via onDismiss', () => {
+  test('Mark done hands the failed Session to the host, not to onDismiss', () => {
     const onDismiss = vi.fn();
+    const onMarkDone = vi.fn();
+    const item = baseFailure();
     render(
       <AttentionHistoryItem
-        item={baseFailure()}
+        item={item}
         isPending={false}
         isDismissPending={false}
         onAction={vi.fn()}
         onClose={vi.fn()}
         onDismiss={onDismiss}
+        onMarkDone={onMarkDone}
       />,
     );
 
-    chooseRowAction('Dismiss');
+    screen.getByRole('button', { name: 'Mark done' }).click();
 
-    expect(acknowledge).toHaveBeenCalledWith('session-failed:thread-boom');
+    // The write is the host's to hold behind an Undo; the row sends nothing.
+    expect(onMarkDone).toHaveBeenCalledWith(item);
+    expect(acknowledge).not.toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
@@ -228,17 +236,18 @@ describe('AttentionHistoryItem — session-failed kind', () => {
   });
 
   // archive#3203 defect 2: the count stayed at 4 after acting on a row.
-  test('opening the row navigates in the app and acknowledges it', () => {
+  test('opening a failure navigates without marking it done', () => {
     const onClose = vi.fn();
     renderRow(baseFailure(), { onClose });
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Fix the login redirect' }).click();
 
     expect(onClose).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(
       '/?surface=activity&session=thread-boom',
     );
-    expect(acknowledgeAsync).toHaveBeenCalledWith('session-failed:thread-boom');
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(acknowledgeAsync).not.toHaveBeenCalled();
   });
 
   test('opening an approval row acknowledges nothing', () => {
@@ -249,10 +258,12 @@ describe('AttentionHistoryItem — session-failed kind', () => {
       baseApproval({ openHref: '/?surface=activity&session=thread-1' }),
     );
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Approval needed' }).click();
 
     expect(acknowledgeAsync).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(
+      '/?surface=activity&session=thread-1',
+    );
   });
 });
 
@@ -261,6 +272,7 @@ describe('AttentionHistoryItem — dismiss affordance', () => {
     const onDismiss = vi.fn();
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -270,14 +282,15 @@ describe('AttentionHistoryItem — dismiss affordance', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
-    chooseRowAction('Dismiss');
+    expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
+    chooseRowAction('Mark done');
     expect(onDismiss).toHaveBeenCalledWith('notif-1');
   });
 
   test('disables the dismiss item while a dismiss mutation is pending', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval()}
         isPending={false}
         isDismissPending={true}
@@ -287,7 +300,7 @@ describe('AttentionHistoryItem — dismiss affordance', () => {
       />,
     );
 
-    expect(openRowAction('Dismiss').disabled).toBe(true);
+    expect(openRowAction('Mark done').disabled).toBe(true);
   });
 });
 
@@ -304,6 +317,7 @@ describe('AttentionHistoryItem — decision kinds', () => {
   test('an acknowledged proposed change opens in Review, not in a session', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={
           {
             id: 'proposed-change:change-1',
@@ -330,7 +344,7 @@ describe('AttentionHistoryItem — decision kinds', () => {
       />,
     );
 
-    const link = screen.getByRole('link', { name: 'Open in Review' });
+    const link = screen.getByRole('link', { name: 'src/index.ts' });
     expect(link.getAttribute('href')).toBe(
       '/projects/campfit/layouts/review?change=change-1',
     );
@@ -340,6 +354,7 @@ describe('AttentionHistoryItem — decision kinds', () => {
   test('an acknowledged gate review opens the review', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={
           {
             id: 'gate-review:review-session-1',
@@ -367,7 +382,9 @@ describe('AttentionHistoryItem — decision kinds', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Open review' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Survey gate review' })
+        .getAttribute('href'),
     ).toBe('/projects/campfit/layouts/review?review=review-session-1');
     expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
   });
@@ -411,6 +428,7 @@ describe('AttentionHistoryItem Flow gate rows', () => {
   const renderRow = (item: (typeof rows)[number]['item']) =>
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={item}
         isPending={false}
         isDismissPending={false}
@@ -448,9 +466,7 @@ describe('AttentionHistoryItem Flow gate rows', () => {
       renderRow(item);
 
       expect(
-        screen
-          .getByRole('link', { name: 'Open flow console' })
-          .getAttribute('href'),
+        screen.getByRole('link', { name: item.title }).getAttribute('href'),
       ).toBe(FLOW_HREF);
     },
   );
@@ -460,6 +476,7 @@ describe('AttentionHistoryItem Flow gate rows', () => {
     deviceSettingsStore.set('experimentalFlowEnabled', false);
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -470,7 +487,9 @@ describe('AttentionHistoryItem Flow gate rows', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Open session' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Approval needed' })
+        .getAttribute('href'),
     ).toBe('/?surface=activity&session=thread-1');
   });
 });
@@ -492,7 +511,7 @@ describe.each(AMBIGUITY_CASES)(
       renderRow(baseFailure({ body: RAW }));
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = screen.getByTestId('attention-raw');
       // Closed until asked for.
@@ -502,14 +521,9 @@ describe.each(AMBIGUITY_CASES)(
       outside.querySelector('[data-testid="attention-raw"]')?.remove();
       expect(outside.textContent).not.toContain(message);
 
-      fireEvent.click(
-        screen.getByRole('link', { name: 'Open model connections' }),
-      );
-      expect(navigate).toHaveBeenCalledWith('/connections/models');
-      // Opening the fix's target acknowledges the row, as "Open session" does.
-      expect(acknowledgeAsync).toHaveBeenCalledWith(
-        'session-failed:thread-boom',
-      );
+      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/providers');
+      expect(acknowledgeAsync).not.toHaveBeenCalled();
     });
   },
 );

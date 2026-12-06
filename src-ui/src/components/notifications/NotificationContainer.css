@@ -283,11 +283,21 @@
   color: var(--text-primary);
 }
 
+/* A danger action (an approval's Deny) is the secondary shape in the danger
+   ink, the same as `Button variant="danger"`. */
 .toast-card__action--danger {
-  /* --error is defined nowhere, so this only ever rendered its literal
-     fallback. --error-fill is the theme-aware white-carrying danger fill. */
-  background: var(--error-fill);
-  color: white;
+  border-color: var(--st-line-strong);
+  background: var(--st-surface);
+  color: var(--st-danger-ink);
+}
+
+/* The approval's session-grant menu takes its buttons' height, as it does
+   beside an `ActionRow` (ActionOverflowMenu.css). */
+.toast-card__actions > .action-overflow__trigger {
+  width: auto;
+  min-width: 44px;
+  height: auto;
+  align-self: stretch;
 }
 
 .notification-container__dismiss-all {

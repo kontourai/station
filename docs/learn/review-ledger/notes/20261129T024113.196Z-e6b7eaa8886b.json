@@ -1,0 +1,11 @@
+{
+  "revision": "b2262c80ac5b7c2c4bbd0b2d270fb8aefdc1244c",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed b2262c80: internal End now explicitly releases reader/history hold, retires pending indexed navigation and message reveal hash, and resumes tail follow through the existing owner. chat-composer already names End as return-to-tail; placement widths/navigation and AI form sender/draft contracts remain unchanged. Focused 66 tests and clean production 16-browser audit passed. Inspected 390/1440 light/dark captures. No physical-phone or native-shell claim.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed b2262c80: internal End now explicitly releases reader/history hold, retires pending indexed navigation and message reveal hash, and resumes tail follow through the existing owner. chat-composer already names End as return-to-tail; placement widths/navigation and AI form sender/draft contracts remain unchanged. Focused 66 tests and clean production 16-browser audit passed. Inspected 390/1440 light/dark captures. No physical-phone or native-shell claim.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed b2262c80: internal End now explicitly releases reader/history hold, retires pending indexed navigation and message reveal hash, and resumes tail follow through the existing owner. chat-composer already names End as return-to-tail; placement widths/navigation and AI form sender/draft contracts remain unchanged. Focused 66 tests and clean production 16-browser audit passed. Inspected 390/1440 light/dark captures. No physical-phone or native-shell claim.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

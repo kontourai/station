@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Slice 1.10b edited the not-installed paragraph. The citing page (machine-relationships.md) describes machine relationships and makes no claim about installers.","inputs":["docs/guides/connections.md"]}
+  ]
+}

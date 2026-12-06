@@ -81,7 +81,7 @@ the authoritative lock graph rather than guessing from installed layout.
 `@cyclonedx/cyclonedx-npm` remains pinned to `6.0.1`; `src-desktop/Cargo.toml`
 records the matching `cargo-cyclonedx` tool pin `0.5.9`. The container producer
 also pins `anchore/sbom-action` at
-`66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c` and Syft `1.51.0`: after push it
+`dfcb83b97731532d72be422cbc51ee64adb6fd56` and Syft `1.51.0`: after push it
 scans `ghcr.io/kontourai/station@sha256:...` (never a mutable tag) as
 CycloneDX 1.6 JSON, the version the release validator requires. Its nonempty
 package inventory is bound to the recorded image
@@ -140,8 +140,14 @@ signatures.
 
 Release Stage invokes the same `npm run build:desktop` wrapper as Windows
 Nightly. It supplies the Stable signing and version overlays. The wrapper
-appends the generated WiX resource overlay, which uses shallow source paths
-while preserving the installed Node dependency layout.
+appends the generated WiX resource overlay, which uses shallow source paths.
+The runtime planner separately shortens installed dependency paths without
+changing Node's required versions, and refuses Windows dependency paths that
+cannot fit beneath a 45-character installation root. The generated installer
+path budget covers all resource destinations and is consumed by the NSIS preinstall
+hook, which rejects a longer root before its runtime cleanup. This hook does not
+govern MSI custom installation roots. See [desktop staging](desktop-build.md)
+for the runtime layout and pruning contract.
 
 The release tag is also the native application version authority. The root
 `package.json` records one stable release-train base (`X.Y.Z`); preflight
@@ -774,6 +780,63 @@ Never publish artifacts signed by that disposable key. The protected tag
 workflow and its signing secrets remain `NOT_VERIFIED` until GitHub Actions can
 run that exact release lane; local test signing proves neither protected
 signing nor draft-release publication.
+
+## Rehearse the Mac App Store sandbox locally
+
+Build with the rehearsal overlay, then stage a separate ad-hoc signed copy.
+Use a fresh output directory. The stage command checks the rehearsal bundle
+identity and signs its private Node executable and process birth helper to
+inherit the app's sandbox.
+
+```sh
+npm run dependencies:ci
+npm run build:sdk && npm run build:connect
+npm run build:desktop -- --no-sign --bundles app \
+  --config "$PWD/src-desktop/tauri.macos-store-rehearsal.conf.json"
+node ops/release/macos-store-stage.mjs \
+  "src-desktop/target/release/bundle/macos/Station Store Rehearsal.app" \
+  "$PWD/dist-macos-store-rehearsal"
+```
+
+The rehearsal uses a separate bundle identifier and pairing scheme. It has
+no direct-download updater configuration. The bundled process birth probe
+uses a PID-specific macOS query and emits the same UTC start-time fingerprint
+as normal desktop Station. An unavailable birth still stops lock admission.
+
+Verify the packaged app's startup with an isolated home in its app container.
+Store delivery also needs the production bundle identity, Apple installer
+signing, and acceptance of agent tools, workspace access, credential storage
+and pairing in the sandbox. The rehearsal's ad-hoc signature is for local
+testing.
+
+## Stage the Mac App Store candidate
+
+Set the repository variable `STATION_MAC_APP_STORE_STAGE=enabled` when the
+protected `native-release` environment contains the Mac installer certificate
+and provisioning profile. **Release: Stage** runs the Mac TestFlight job after
+the advisory gate and exact-source qualification for an immutable RC tag. The
+job builds for Apple Silicon on macOS 12 or later with the Stable bundle ID
+and pairing scheme. The Mac App Store owns updates for this package. The bundled
+host uses the [official release telemetry endpoint](release-rings.md#author-telemetry-in-official-builds)
+and the Station operator’s sharing choice.
+
+The job reuses the Apple Distribution identity and App Store Connect key from
+Stable iOS. Add these inputs to `native-release`:
+
+- `APPLE_MAC_STORE_INSTALLER_CERTIFICATE_BASE64` for the Mac Installer Distribution PKCS#12.
+- `APPLE_MAC_STORE_INSTALLER_CERTIFICATE_PASSWORD` for that PKCS#12.
+- `APPLE_MAC_STORE_PROVISIONING_PROFILE_BASE64` for the macOS App Store profile for `io.kontourai.station`.
+
+The workflow signs the bundled executables, verifies the sandboxed app and
+installer, and retains the attested package before upload. Apple build lookups
+use `MAC_OS`, so macOS and iOS can share a candidate number. Keep the Mac
+package digest, upload response, and processed build and group receipts together
+when verifying tester availability. If the build number is already occupied,
+inspect its original delivery evidence before sending new bytes.
+
+The GitHub draft and the Mac TestFlight job have independent outcomes. App Store
+review and public release use the App Store Connect macOS version after
+acceptance testing.
 
 ## Required protected environments and secrets
 

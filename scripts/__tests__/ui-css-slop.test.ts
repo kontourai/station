@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { cssDeclarations, inspectCssSlop } from '../ui-css-slop.mjs';
 
 const kinds = (css: string) => inspectCssSlop(css).map(({ kind }) => kind);
+// The decoration kinds, without the role-layer literals counted below.
+const decoration = (css: string) =>
+  kinds(css).filter(
+    (kind) =>
+      ![
+        'font-size-literal',
+        'heavy-weight',
+        'radius-literal',
+        'shadow-literal',
+      ].includes(kind),
+  );
 
 describe('UI CSS slop policy', () => {
   it('reads declarations, never selectors, comments or strings', () => {
@@ -22,42 +33,44 @@ describe('UI CSS slop policy', () => {
   });
 
   it('catches each kind', () => {
-    expect(kinds('.a { background: linear-gradient(red, blue); }')).toEqual([
-      'gradient',
-    ]);
     expect(
-      kinds(
+      decoration('.a { background: linear-gradient(red, blue); }'),
+    ).toEqual(['gradient']);
+    expect(
+      decoration(
         '.a { background-image: repeating-radial-gradient(circle, var(--k-bg), transparent); }',
       ),
     ).toEqual(['gradient']);
     expect(
-      kinds('.a { background: conic-gradient(from 0deg, black, white) }'),
+      decoration('.a { background: conic-gradient(from 0deg, black, white) }'),
     ).toEqual(['gradient']);
-    expect(kinds('.a { backdrop-filter: blur(8px); }')).toEqual([
+    expect(decoration('.a { backdrop-filter: blur(8px); }')).toEqual([
       'backdrop-blur',
     ]);
     expect(
-      kinds('.a { -webkit-backdrop-filter: saturate(1.2) blur(6px) }'),
+      decoration('.a { -webkit-backdrop-filter: saturate(1.2) blur(6px) }'),
     ).toEqual(['backdrop-blur']);
     expect(
-      kinds('.a { animation: spin var(--motion-slow) linear infinite; }'),
+      decoration('.a { animation: spin var(--motion-slow) linear infinite; }'),
     ).toEqual(['infinite-animation']);
-    expect(kinds('.a { animation-iteration-count: infinite; }')).toEqual([
+    expect(decoration('.a { animation-iteration-count: infinite; }')).toEqual([
       'infinite-animation',
     ]);
-    expect(kinds('.a { z-index: 40; }')).toEqual(['numeric-z-index']);
-    expect(kinds('.a { z-index: 9999 !important; }')).toEqual([
+    expect(decoration('.a { z-index: 40; }')).toEqual(['numeric-z-index']);
+    expect(decoration('.a { z-index: 9999 !important; }')).toEqual([
       'numeric-z-index',
     ]);
-    expect(kinds('.a { z-index: -2; }')).toEqual(['numeric-z-index']);
-    expect(kinds('.a { color: #fff; }')).toEqual(['hex-color']);
-    expect(kinds('.a { border: 1px solid #5B8CFFcc; }')).toEqual(['hex-color']);
+    expect(decoration('.a { z-index: -2; }')).toEqual(['numeric-z-index']);
+    expect(decoration('.a { color: #fff; }')).toEqual(['hex-color']);
+    expect(decoration('.a { border: 1px solid #5B8CFFcc; }')).toEqual([
+      'hex-color',
+    ]);
     // A hex outside the var() call still counts.
     expect(
-      kinds('.a { border: 1px solid var(--k-line); color: #5b8cff; }'),
+      decoration('.a { border: 1px solid var(--k-line); color: #5b8cff; }'),
     ).toEqual(['hex-color']);
     expect(
-      kinds('.a { box-shadow: 0 0 0 1px var(--k-line), 0 0 2px #000; }'),
+      decoration('.a { box-shadow: 0 0 0 1px var(--k-line), 0 0 2px #000; }'),
     ).toEqual(['hex-color']);
   });
 
@@ -74,7 +87,7 @@ describe('UI CSS slop policy', () => {
       '.a { mask: radial-gradient(circle, #000 60%, transparent) }',
       '.a { -webkit-mask: conic-gradient(#000, transparent) }',
     ]) {
-      expect(kinds(css), css).toEqual([]);
+      expect(decoration(css), css).toEqual([]);
     }
     // A non-legacy fallback hex is a hard-coded color nothing else counts.
     for (const css of [
@@ -82,11 +95,13 @@ describe('UI CSS slop policy', () => {
       '.a { border-color: var(--my-local, #5b8cff); }',
       '.a { color: var(--k-text, var(--k-text-muted, #777)); }',
     ]) {
-      expect(kinds(css), css).toEqual(['hex-color']);
+      expect(decoration(css), css).toEqual(['hex-color']);
     }
     // The mask exemption is for masks only.
     expect(
-      kinds('.a { background-image: linear-gradient(#000, transparent); }'),
+      decoration(
+        '.a { background-image: linear-gradient(#000, transparent); }',
+      ),
     ).toEqual(['gradient', 'hex-color']);
   });
 
@@ -106,13 +121,154 @@ describe('UI CSS slop policy', () => {
       '/* z-index: 9999; color: #fff; */ .a { color: inherit; }',
       '.a { grid-area: header; }',
     ]) {
-      expect(kinds(css), css).toEqual([]);
+      expect(decoration(css), css).toEqual([]);
     }
+  });
+
+  it('counts the type, weight, radius and shadow literals the role layer replaces', () => {
+    expect(kinds('.a { font-size: 13px; } .b { font-size: 0.875rem }')).toEqual(
+      ['font-size-literal', 'font-size-literal'],
+    );
+    expect(kinds('.a { font-size: clamp(1rem, 2vw, 2rem); }')).toEqual([
+      'font-size-literal',
+    ]);
+    expect(kinds('.a { font-weight: 700; } .b { font-weight: bold }')).toEqual([
+      'heavy-weight',
+      'heavy-weight',
+    ]);
+    expect(kinds('.a { font-weight: 650 !important; }')).toEqual([
+      'heavy-weight',
+    ]);
+    expect(kinds('.a { border-radius: 8px; }')).toEqual(['radius-literal']);
+    expect(
+      kinds('.a { border-top-left-radius: 4px; border-radius: 0 0 6px 6px }'),
+    ).toEqual(['radius-literal', 'radius-literal']);
+    expect(kinds('.a { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }')).toEqual([
+      'shadow-literal',
+    ]);
+    expect(kinds('.a { box-shadow: 0 0 0 3px var(--k-focus); }')).toEqual([
+      'shadow-literal',
+    ]);
+  });
+
+  it('does not count roles, tokens, keywords, circles or the system weights', () => {
+    for (const css of [
+      '.a { font-size: var(--st-meta); }',
+      '.a { font-size: var(--k-text-sm); }',
+      '.a { font-size: inherit; } .d { font-size: smaller }',
+      '.a { font-weight: 400; } .b { font-weight: 500 } .c { font-weight: 600 } .d { font-weight: inherit }',
+      '.a { border-radius: var(--st-radius-card); }',
+      '.a { border-radius: 0; } .b { border-radius: 50%; } .c { border-radius: inherit }',
+      '.a { box-shadow: none; } .b { box-shadow: var(--st-elev-2); }',
+      '.a { --size: 13px; --w: 700; --r: 8px; --s: 0 1px 2px #000; }',
+    ]) {
+      expect(
+        kinds(css).filter((kind) => kind !== 'hex-color'),
+        css,
+      ).toEqual([]);
+    }
+  });
+
+  it('counts the valid CSS forms that carry the same literals', () => {
+    // A relative size, a heavier weight, a literal beside a token and a literal
+    // in a var() fallback are each a value the role layer does not own.
+    const cases: Array<[string, string[]]> = [
+      [
+        '.a { font-size: 1em; } .b { font-size: 120% }',
+        ['font-size-literal', 'font-size-literal'],
+      ],
+      [
+        '.a { font-size: .875REM; } .b { font-size: +12px }',
+        ['font-size-literal', 'font-size-literal'],
+      ],
+      ['.a { font-size: var(--st-body, 17px); }', ['font-size-literal']],
+      [
+        '.a { font-size: var(--k-text-sm, var(--k-text-md, 1.1em)); }',
+        ['font-size-literal'],
+      ],
+      [
+        '.a { font-weight: 800; } .b { font-weight: 650.5 } .c { font-weight: BOLD }',
+        ['heavy-weight', 'heavy-weight', 'heavy-weight'],
+      ],
+      ['.a { font-weight: var(--st-w-strong, 700); }', ['heavy-weight']],
+      [
+        '.a { font: bold 12px/1.4 Inter, sans-serif; }',
+        ['font-size-literal', 'heavy-weight'],
+      ],
+      [
+        '.a { font: 400 var(--st-body)/1.5 var(--k-font-ui); } .b { font: 600 13px x }',
+        ['font-size-literal'],
+      ],
+      [
+        '.a { border-radius: var(--st-radius-control) 17px; }',
+        ['radius-literal'],
+      ],
+      [
+        '.a { border-radius: 4px / 8px; } .b { border-radius: calc(var(--st-radius-card) - 2px) }',
+        ['radius-literal', 'radius-literal'],
+      ],
+      [
+        '.a { border-radius: var(--st-radius-card, 12px); }',
+        ['radius-literal'],
+      ],
+      [
+        '.a { box-shadow: var(--st-elev-1, 0 2px 5px black); }',
+        ['shadow-literal'],
+      ],
+      [
+        '.a { box-shadow: var(--st-elev-1), 0 0 0 1px var(--k-line); }',
+        ['shadow-literal'],
+      ],
+    ];
+    for (const [css, expected] of cases)
+      expect(kinds(css), css).toEqual(expected);
+    // CSS number syntax allows an exponent: Chromium reads `1e2%` as a size of
+    // 100% and `7e2` as a weight of 700, so both are literals.
+    const exponents: Array<[string, string[]]> = [
+      [
+        '.a { font-size: 1e2%; } .b { font-size: .5E1rem } .c { font-size: 1.5e+1px }',
+        ['font-size-literal', 'font-size-literal', 'font-size-literal'],
+      ],
+      [
+        '.a { font-weight: 7e2; } .b { font-weight: 6.6E2 } .c { font-weight: 1e3 }',
+        ['heavy-weight', 'heavy-weight', 'heavy-weight'],
+      ],
+      [
+        '.a { font: 7e2 1e1px Inter; } .b { font: 1e1px Inter }',
+        ['font-size-literal', 'heavy-weight', 'font-size-literal'],
+      ],
+      [
+        '.a { font-size: var(--st-body, 1e2%); font-weight: var(--st-w-strong, 7e2); }',
+        ['font-size-literal', 'heavy-weight'],
+      ],
+    ];
+    for (const [css, expected] of exponents)
+      expect(kinds(css), css).toEqual(expected);
+    // An exponent that is not a heavy weight, a unitless size (not a valid
+    // font-size) and an `e` that starts a unit are not the exponent forms
+    // above, and tokens stay clean.
+    for (const css of [
+      '.a { font-weight: 6e2; } .b { font-weight: 5e1 } .c { font-weight: 4.5E2 }',
+      '.a { font-size: 1e2; }',
+      '.a { font-size: var(--st-body, var(--k-text-sm)); font-weight: var(--st-w-strong); }',
+    ])
+      expect(kinds(css), css).toEqual([]);
+    // Tokens, with or without a token fallback, stay clean, and a legacy call
+    // leaves its fallback to component-style-hygiene.
+    for (const css of [
+      '.a { font-size: var(--st-body, var(--k-text-sm)); }',
+      '.a { font-weight: var(--st-w-strong, 600); }',
+      '.a { font: 400 var(--st-body)/1.5 var(--k-font-ui); } .b { font: inherit }',
+      '.a { border-radius: var(--st-radius-card, var(--k-radius-md)); }',
+      '.a { box-shadow: var(--st-elev-1, none); } .b { box-shadow: var(--st-elev-1), var(--st-elev-2) }',
+      '.a { font-size: var(--text-lg, 14px); border-radius: var(--radius-md, 6px); }',
+    ])
+      expect(kinds(css), css).toEqual([]);
   });
 
   it('counts one finding per kind per declaration', () => {
     expect(
-      kinds(
+      decoration(
         '.a { background: linear-gradient(#fff, #000); } .b { z-index: 10; color: #222 }',
       ),
     ).toEqual(['gradient', 'hex-color', 'numeric-z-index', 'hex-color']);

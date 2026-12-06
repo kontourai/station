@@ -9,7 +9,6 @@ import { buildLongSessionTurns } from './fixtures/long-session';
 import { contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
   seedActiveChats,
@@ -220,6 +219,134 @@ async function seed(
           : rejectUnexpectedFixtureRequest(route),
     );
 }
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`a service-worker notification-message handoff opens a child over the mounted mobile Inbox with motion ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => {
+      const worker = navigator.serviceWorker;
+      const startMessages = worker.startMessages;
+      worker.startMessages = function () {
+        performance.mark('push-listener-ready');
+        return startMessages.call(this);
+      };
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        const animation = animate.call(this, keyframes, options);
+        const reader = this.querySelector(
+          '.child-chat-pane__reader:not([hidden])',
+        );
+        if (
+          reader?.querySelector(
+            '[role="status"][aria-label="Reading subagent"], [data-message-role="assistant"]',
+          ) &&
+          reader.getBoundingClientRect().width > 0
+        ) {
+          const initialLeft = reader.getBoundingClientRect().left;
+          performance.mark('child-reader-transition');
+          void animation.finished.then(
+            () =>
+              performance.mark('child-reader-transition-complete', {
+                detail: initialLeft - reader.getBoundingClientRect().left,
+              }),
+            () => performance.mark('child-reader-transition-cancelled'),
+          );
+        }
+        return animation;
+      };
+    });
+    await seed(page);
+    await page.goto(
+      `/?dock=open&maximize=true&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`,
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Child review' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Back to parent chat' }).click();
+    const composer = page.locator('textarea[placeholder*="Type a message"]');
+    await expect(composer).toBeVisible();
+    await composer.fill('Keep the parent draft');
+    const retainedComposer = await composer.elementHandle();
+    await page.getByRole('button', { name: 'Chats', exact: true }).click();
+    const inbox = page.getByRole('region', { name: 'Chats', exact: true });
+    await expect(inbox).toBeVisible();
+    await inbox.evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+    await page.waitForFunction(
+      () => performance.getEntriesByName('push-listener-ready').length > 0,
+    );
+    const acknowledged = await page.evaluate(async (threadId) => {
+      performance.clearMarks('child-reader-transition');
+      performance.clearMarks('child-reader-transition-complete');
+      performance.clearMarks('child-reader-transition-cancelled');
+      const channel = new MessageChannel();
+      try {
+        return await new Promise((resolve, reject) => {
+          const timeout = setTimeout(
+            () => reject(new Error('The app did not acknowledge the push tap')),
+            15_000,
+          );
+          channel.port1.onmessage = (event) => {
+            clearTimeout(timeout);
+            resolve(event.data);
+          };
+          navigator.serviceWorker.dispatchEvent(
+            new MessageEvent('message', {
+              data: {
+                type: 'station-notification-open',
+                url: new URL(
+                  `/?dock=open&maximize=true&chat=${threadId}&surface=chat&session=${threadId}&child=child-review&childTitle=Review+files`,
+                  location.origin,
+                ).href,
+              },
+              ports: [channel.port2],
+            }),
+          );
+        });
+      } finally {
+        channel.port1.close();
+        channel.port2.close();
+      }
+    }, parent);
+    expect(acknowledged).toEqual({ handled: true });
+    await expect(inbox).toBeHidden({ timeout: 15_000 });
+    await expect(
+      page.getByRole('heading', { name: 'Child review' }),
+    ).toBeVisible();
+    if (reducedMotion === 'reduce') {
+      expect(
+        await page.evaluate(
+          () => performance.getEntriesByName('child-reader-transition').length,
+        ),
+      ).toBe(0);
+    } else {
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const completed = performance
+              .getEntriesByName('child-reader-transition-complete')
+              .at(-1);
+            return completed instanceof PerformanceMark
+              ? completed.detail
+              : null;
+          }),
+        )
+        .toBeGreaterThan(1);
+    }
+    await page.goBack();
+    await expect(composer).toBeVisible();
+    await expect(composer).toHaveValue('Keep the parent draft');
+    expect(
+      await retainedComposer!.evaluate((element) => element.isConnected),
+    ).toBe(true);
+  });
+}
+
 for (const viewport of [
   { width: 1440, height: 1000 },
   // A Coding-layout chat column of about 620px.
@@ -253,11 +380,11 @@ for (const viewport of [
       );
       const childUrl = `/?dock=open&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`;
       await page.goto(childUrl);
-      await dismissSetupLauncher(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const log = page.getByRole('log', { name: 'Conversation transcript' });
       const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
-      await expect(trail).toContainText('Review files');
+      // A cold first load mounts the dock's chunks before the child opens.
+      await expect(trail).toContainText('Review files', { timeout: 15_000 });
       const childLog = page.getByRole('log', {
         name: 'Conversation transcript',
       });
@@ -265,10 +392,10 @@ for (const viewport of [
         childLog.getByRole('heading', { name: 'Child review' }),
       ).toBeVisible();
       await expect(childLog).toContainText('Read the child files');
-      // A result with no call on hand is a tool row, not the agent's prose
-      // (a phone folds the turn's tool rows into one summary).
+      // A result with no call on hand is a tool row, not the agent's prose:
+      // the turn's tool rows fold into one summary that counts it.
       await expect(childLog).toContainText(
-        viewport.width < 600 ? 'used 1 tool' : 'Tool result',
+        'Read 1 file, ran 1 search, used 1 tool',
       );
       await expect(childLog.getByText('Text output unavailable.')).toBeHidden();
       // One reply row, not one card per tool call, and no paging buttons
@@ -276,12 +403,12 @@ for (const viewport of [
       await expect(
         childLog.locator('[data-message-role="assistant"]'),
       ).toHaveCount(1);
-      await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(
-        0,
-      );
-      await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(
-        0,
-      );
+      await expect(
+        childLog.getByRole('button', { name: 'Load more' }),
+      ).toHaveCount(0);
+      await expect(
+        childLog.getByRole('button', { name: 'Refresh' }),
+      ).toHaveCount(0);
       await expect(trail).not.toContainText('›');
       await page.screenshot({
         path: testInfo.outputPath(`child-chat-${viewport.width}-${theme}.png`),
@@ -354,31 +481,49 @@ test('tool success has readable contrast in active, parent and child chat cards'
       JSON.stringify({ version: 2, values: { theme: 'light' } }),
     ),
   );
-  const successContrast = async () => {
+  /**
+   * The parent's one call is a card in the transcript ("Read guide.md"); the
+   * child's several calls fold into one summary line ("Read 1 file, ran 1
+   * search, …") that opens their cards in a sheet.
+   */
+  const successContrast = async ({ batched = false } = {}) => {
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });
-    const call = transcript.locator('.tool-call').first();
-    await expect(call).toBeVisible();
+    let cards = transcript;
+    if (batched) {
+      const summary = transcript.locator('.tool-call-batch__summary').first();
+      await expect(summary).toBeVisible();
+      await summary.click();
+      cards = page.locator('.tool-call-batch-sheet__panel');
+    }
+    const call = cards.locator('.tool-call').first();
+    // A cold first load mounts the transcript's chunks before the card.
+    await expect(call).toBeVisible({ timeout: 15_000 });
     const toggle = call.getByRole('button').first();
     if ((await toggle.getAttribute('aria-expanded')) === 'false')
       await toggle.click();
     const footer = call.locator('.tool-call__status-footer');
     await expect(footer).toContainText('Success');
-    return contrastRatio(footer);
+    const ratio = await contrastRatio(footer);
+    if (batched) {
+      await page
+        .getByRole('button', { name: 'Close tool call details' })
+        .click();
+      await expect(cards).toBeHidden();
+    }
+    return ratio;
   };
   await page.goto(`/?dock=open&chat=${parent}`);
-  await dismissSetupLauncher(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const activeContrast = await successContrast();
 
   await page.goto(
     `/?dock=open&chat=${parent}&surface=chat&session=${parent}&child=child-review&childTitle=Review+files`,
   );
-  await dismissSetupLauncher(page);
   const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
   await expect(trail).toContainText('Review files');
-  const childContrast = await successContrast();
+  const childContrast = await successContrast({ batched: true });
   await trail.getByRole('button', { name: parentTitle, exact: true }).click();
   await expect(trail).toBeHidden();
   const parentContrast = await successContrast();
@@ -402,7 +547,6 @@ test('a child an earlier session of the working conversation reported opens over
   await page.goto(
     `/?dock=open&chat=${parent}&surface=chat&session=${earlier}&child=child-review&childTitle=Review+files`,
   );
-  await dismissSetupLauncher(page);
   const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
   await expect(
     page

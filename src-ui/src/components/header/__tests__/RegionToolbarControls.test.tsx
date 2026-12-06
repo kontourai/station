@@ -27,7 +27,7 @@ import {
 } from '../../../../../tests/helpers/css-cascade-fixture';
 
 const INDEX_CSS_PATH = resolve('src-ui/src/index.css');
-const CHAT_CSS_PATH = resolve('src-ui/src/components/chat/chat.css');
+const CONTROL_CSS_PATH = resolve('src-ui/src/components/control-surfaces.css');
 const chromiumAvailable = chromiumIsInstalled(process.cwd());
 const harness = vi.hoisted(() => ({
   regions: {
@@ -1162,7 +1162,7 @@ describe('RegionToolbarControls', () => {
 
   /**
    * #917, measured in real Chromium over the cascade-resolved `index.css` and
-   * `chat.css` (jsdom does no layout). A phone-width toolbar is over-full: the
+   * `control-surfaces.css` (jsdom does no layout). A phone-width toolbar is over-full: the
    * lockup, action cluster and region fieldset compete for the same row.
    * Use the shell's shrinkable lockup and connection chip with a 150px
    * preferred connection width. The other actions and the fieldset keep
@@ -1184,7 +1184,7 @@ describe('RegionToolbarControls', () => {
       const { container, unmount } = render(<RegionToolbarControls />);
       const regions = container.innerHTML;
       unmount();
-      const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}`;
+      const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}`;
       assertNoImportsSurvive(css);
 
       const page = await browser.newPage({
@@ -1275,7 +1275,7 @@ describe('RegionToolbarControls', () => {
       const { container, unmount } = render(<RegionToolbarControls />);
       const regions = container.innerHTML;
       unmount();
-      const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}`;
+      const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}`;
       assertNoImportsSurvive(css);
       const page = await browser.newPage({
         viewport: { width: 1280, height: 200 },
@@ -1415,7 +1415,7 @@ describe('RegionToolbarControls', () => {
   test('a coarse device too wide to be mobile keeps the folded Regions menu in the toolbar', () => {
     // A tablet in landscape is bottom-only (`availablePlacements` says so for
     // ANY coarse pointer) but does NOT match the mobile media query, so
-    // chat.css never displays the `⋯` button. Moving its region commands there
+    // control-surfaces.css never displays the `⋯` button. Moving its region commands there
     // would leave it with no route to them at all, so the toolbar keeps them.
     harness.bottomOnly = true;
     harness.isMobile = false;

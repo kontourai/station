@@ -1,0 +1,67 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The runtime now hands the usage telemetry service the config loader as its preference store, so an unfinished sharing choice can put its preference back. No other startup behavior changed; the page's claims were read against that.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

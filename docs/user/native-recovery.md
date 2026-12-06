@@ -18,7 +18,9 @@ cannot reveal a newer sidecar.
 
 If an installed service owns the home, or Desktop owns no sidecar, the host can
 instead reveal the mounted connection/recovery surface. That does not establish
-that a backend is reachable or ready. On macOS, an activation request can make
+that a backend is reachable or ready. If Desktop cannot find its local service
+profile, it can still reconnect to the remote Station you previously selected.
+On macOS, an activation request can make
 a native startup cover visible while readiness is pending. It looks like
 Station's own startup screen, with the Station wordmark and **Starting
 Station**, and it does not expose application content.
@@ -118,6 +120,12 @@ If Station's built-in Node component cannot start, its dialog asks you to
 reinstall the app. A helper timeout has a separate message: exit and try again,
 then collect desktop logs if it continues. A timeout alone does not establish
 that the installed component is damaged.
+
+If Station says it could not verify its desktop process, keep your Station
+folder intact and relaunch the app. This check happens before the desktop
+connects to a local backend; an already running service can still be healthy.
+If it happens again, collect the desktop logs below. Resetting your data folder
+does not repair a process identity check.
 
 ## Missing saved connections
 

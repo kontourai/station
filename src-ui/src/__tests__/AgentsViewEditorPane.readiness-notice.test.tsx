@@ -29,6 +29,7 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { DetailFooterSlot } from '../components/DetailFooterSlot';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AgentsViewEditorPane } from '../views/agent-editor/AgentsViewEditorPane';
 import { createEmptyAgentForm } from '../views/agent-editor/agentsViewUtils';
@@ -237,13 +238,13 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
       .getByText(/^Not set up:/)
       .closest('.editor__lock-banner') as HTMLElement;
     const button = within(banner).getByRole('button', {
-      name: 'Add model connection',
+      name: 'Add provider',
     });
     fireEvent.click(button);
     expect(onFixAgent).toHaveBeenCalledWith(agent, 'models');
   });
 
-  test('a connection-scoped agent keeps routing to Configure in Connections, unaffected', () => {
+  test('a connection-scoped agent keeps routing to Configure in Customize, unaffected', () => {
     const onConfigureConnection = vi.fn();
     const onFixAgent = vi.fn();
     const agent: AgentData = {
@@ -276,14 +277,12 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
       />,
     );
     const button = screen.getByRole('button', {
-      name: 'Configure in Connections',
+      name: 'Configure in Customize',
     });
     fireEvent.click(button);
     expect(onConfigureConnection).toHaveBeenCalled();
     expect(onFixAgent).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('button', { name: 'Add model connection' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add provider' })).toBeNull();
   });
 });
 
@@ -353,7 +352,13 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
 
   test('mobile renders exactly one save affordance, not a header row plus a footer row', () => {
     isMobile = true;
-    render(<AgentsViewEditorPane {...(baseProps() as any)} />);
+    // The shell mounts the slot the mobile bar portals into (DetailFooterSlot).
+    render(
+      <>
+        <AgentsViewEditorPane {...(baseProps() as any)} />
+        <DetailFooterSlot />
+      </>,
+    );
     const saveButtons = screen.getAllByRole('button', {
       name: /^Save changes$|^Saving…$|^Save$/,
     });
@@ -363,12 +368,15 @@ describe('AgentsViewEditorPane — one save affordance on mobile (station#4521 i
   test('mobile’s one save affordance carries the same Create agent wording the header used to', () => {
     isMobile = true;
     render(
-      <AgentsViewEditorPane
-        {...(baseProps({
-          isCreating: true,
-          startingPointChosen: true,
-        }) as any)}
-      />,
+      <>
+        <AgentsViewEditorPane
+          {...(baseProps({
+            isCreating: true,
+            startingPointChosen: true,
+          }) as any)}
+        />
+        <DetailFooterSlot />
+      </>,
     );
     const saveButtons = screen.getAllByRole('button', {
       name: /Create agent|Save changes/,

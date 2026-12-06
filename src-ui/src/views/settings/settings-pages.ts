@@ -22,7 +22,7 @@ export const SETTINGS_PAGES = [
   {
     id: 'devices',
     title: 'Devices',
-    sections: ['pairing', 'station-routes', 'people'],
+    sections: ['pairing', 'station-routes'],
   },
   {
     id: 'privacy',

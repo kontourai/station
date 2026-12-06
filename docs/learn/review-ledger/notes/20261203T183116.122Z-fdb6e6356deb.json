@@ -1,0 +1,9 @@
+{
+  "revision": "36f2b9f5ef267142a11ee5393b1b13a3acca2eab",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Changed source: proof-repo-guardrails-fail-closed.test.ts. The AgentConnectionView raw-fetch case now anchors its mutation on the engine page's Retry call (it was a single-line Retry callback; the retry now also re-reads the engine's canonical record). The page's claims about the guardrail proof failing closed on a missing or mutated source are unchanged. Nothing to change.","inputs":["docs/guides/testing.md","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Changed source: the regenerated station-docs-content.ts, rebuilt with npm run docs:mcp:generate after the API, module-map and SDK reference edits; npm run docs:mcp:check validates it at 139 topics. The page's description of the shipped bundle and its generator is unchanged. Nothing to change.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

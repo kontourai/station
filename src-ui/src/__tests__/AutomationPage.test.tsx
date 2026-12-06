@@ -1,0 +1,1582 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * One automation's own page (first-release automations-inbox-03, -05, -07):
+ * When, What it does, Runs with their way into the chat, Who runs it and the
+ * two real limits; the notice and its one step when Station paused it; and
+ * the delete confirmation that offers Pause instead.
+ */
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  jobs: [] as Array<Record<string, unknown>>,
+  runs: [] as Array<Record<string, unknown>>,
+  jobsError: false,
+  preview: undefined as string[] | undefined,
+  agents: [] as Array<Record<string, unknown>>,
+  scope: null as { apiBase: string; authorityKey: string } | null,
+  fetched: true,
+  accounts: undefined as unknown,
+  signIn: undefined as unknown,
+  readFailed: false,
+}));
+const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const remove = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const fetchOutput = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  mutateAsync: vi.fn(),
+  isPending: false,
+}));
+const startup = vi.hoisted(() => ({
+  active: false,
+  listeners: new Set<() => void>(),
+}));
+const navigate = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
+const openConversation = vi.hoisted(() => vi.fn());
+
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (listener: () => void) => {
+    startup.listeners.add(listener);
+    return () => startup.listeners.delete(listener);
+  },
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => state.scope,
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  useEngineAccountsQuery: () => ({
+    data: state.accounts,
+    isError: state.readFailed,
+  }),
+}));
+vi.mock('@kontourai/station-sdk/engine-sign-in', () => ({
+  useEngineSignInQuery: () => ({
+    data: state.signIn,
+    isError: state.readFailed,
+  }),
+}));
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => state.agents }));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({
+    projects: [{ id: 'project-1', slug: 'notes', name: 'Notes API' }],
+  }),
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate, updateParams: vi.fn() }),
+}));
+vi.mock('../contexts/ToastContext', () => ({ useToast: () => toast }));
+vi.mock('../contexts/open-chats-store', () => ({
+  openChatsStore: { openConversation },
+}));
+vi.mock('../hooks/useScheduler', () => ({
+  useSchedulerJobs: () => ({
+    data: state.jobs,
+    isLoading: false,
+    isError: state.jobsError,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useRunsQuery: () => ({
+    data: state.runs,
+    isLoading: false,
+    isPending: false,
+    isError: false,
+    error: null,
+    errorUpdatedAt: 0,
+    fetchStatus: 'idle',
+    isFetchedAfterMount: state.fetched,
+    refetch: vi.fn(),
+  }),
+  usePreviewSchedule: () => ({ data: state.preview }),
+  useSchedulerEvents: () => ({
+    isRunning: () => false,
+    markErrorShown: vi.fn(),
+    getMissedCount: () => 0,
+  }),
+  useRunJob: () => run,
+  useToggleJob: () => toggle,
+  useDeleteJob: () => remove,
+  useFetchRunOutputRef: () => fetchOutput,
+  useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+  useResolveIndeterminateJobMonitor: () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}));
+
+import { navigationStore } from '../contexts/navigation-store';
+import { noteLocationCommitted } from '../lib/page-presses';
+import { AutomationPage } from '../views/schedule/AutomationPage';
+import { AutomationStatusPill } from '../views/schedule/AutomationStatusPill';
+
+const NOW = Date.parse('2026-11-21T12:00:00.000Z');
+
+function job(overrides: Record<string, unknown> = {}) {
+  return {
+    name: 'digest',
+    displayName: 'Daily repo digest',
+    provider: 'built-in',
+    enabled: true,
+    prompt: 'Summarize what changed since the last run.',
+    agent: 'helper',
+    schedule: { kind: 'cron', expr: '0 8 * * 1-5', timezone: 'America/Denver' },
+    target: { kind: 'dedicated', agent: 'helper', conversationId: 'chat-1' },
+    createdAt: '2026-11-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function logRun(
+  id: string,
+  startedAt: string,
+  overrides: Record<string, unknown> = {},
+  metadata: Record<string, unknown> = {},
+) {
+  return {
+    runId: `schedule:built-in:digest:${id}`,
+    providerId: 'built-in',
+    source: 'schedule',
+    sourceId: 'digest',
+    status: 'completed',
+    startedAt,
+    updatedAt: startedAt,
+    retryEligible: false,
+    attempt: 1,
+    metadata: {
+      job: 'digest',
+      durationSecs: 120,
+      legacyLogId: `${id}-1`,
+      runTarget: {
+        kind: 'dedicated',
+        agent: 'helper',
+        conversationId: 'chat-1',
+      },
+      ...metadata,
+    },
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  window.history.replaceState({}, '', '/automations/digest');
+  noteLocationCommitted();
+  state.jobs = [job()];
+  state.runs = [];
+  state.jobsError = false;
+  state.scope = null;
+  state.fetched = true;
+  state.accounts = undefined;
+  state.signIn = undefined;
+  state.readFailed = false;
+  startup.active = false;
+  startup.listeners.clear();
+  state.preview = [
+    '2026-11-23T15:00:00.000Z',
+    '2026-11-24T15:00:00.000Z',
+    '2026-11-25T15:00:00.000Z',
+    '2026-11-26T15:00:00.000Z',
+    '2026-11-27T15:00:00.000Z',
+    '2026-11-30T15:00:00.000Z',
+  ];
+  state.agents = [
+    {
+      slug: 'helper',
+      name: 'Release helper',
+      engineDisplayName: 'Example Engine',
+      model: 'large',
+    },
+  ];
+  window.history.replaceState({}, '', '/automations/digest');
+  for (const mutation of [run, toggle, remove]) {
+    mutation.mutate.mockReset();
+    mutation.isPending = false;
+  }
+  navigate.mockReset();
+  toast.showToast.mockReset();
+  openConversation.mockReset().mockResolvedValue(true);
+  fetchOutput.mutateAsync.mockReset();
+});
+
+describe('what the page says about the automation', () => {
+  test('says when, the next five runs, the prompt verbatim and who runs it', () => {
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText(/^Weekdays at 8:00 AM, Denver time$/)).toBeTruthy();
+    const next = within(screen.getByRole('list', { name: 'Next runs' }));
+    expect(next.getAllByRole('listitem')).toHaveLength(5);
+    expect(
+      screen.getByText('Summarize what changed since the last run.'),
+    ).toBeTruthy();
+    const who = within(
+      screen.getByRole('heading', { name: 'Who runs it' }).closest('section')!,
+    );
+    expect(who.getByText('Release helper')).toBeTruthy();
+    expect(who.getByText('Example Engine · large')).toBeTruthy();
+    expect(who.getByText('Its own chat')).toBeTruthy();
+    expect(who.getByText('Asks first, like any chat')).toBeTruthy();
+  });
+
+  test('states the two limits from the scheduler policy', () => {
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText("Pauses itself after 5 runs in a row that didn't work."),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Skips a run that would start more than 6 hours late.'),
+    ).toBeTruthy();
+  });
+
+  test('a job that runs no chat states only the limit that applies to it', () => {
+    state.jobs = [job({ target: undefined })];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText('An output file')).toBeTruthy();
+    expect(screen.queryByText(/Asks first/)).toBeNull();
+    expect(screen.queryByText(/6 hours late/)).toBeNull();
+  });
+
+  test('says an automation is not there rather than showing a blank page', () => {
+    state.jobs = [];
+    render(<AutomationPage name="gone" />);
+    expect(screen.getByText("That automation isn't here")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Back to Automations' }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/automations');
+  });
+});
+
+describe('Runs', () => {
+  function sixteenAndFailures() {
+    const rows = [
+      logRun('r1', '2026-11-20T15:00:00.000Z'),
+      logRun('r2', '2026-11-19T15:00:00.000Z', {
+        status: 'failed',
+        failureMessage: 'Codex isn’t signed in',
+      }),
+      logRun(
+        'r3',
+        '2026-11-18T15:00:00.000Z',
+        {
+          status: 'failed',
+          failureMessage:
+            'Missed: Station was not running when this was due (420 minutes late), so it did not run late.',
+        },
+        { skipped: 'late', runTarget: undefined },
+      ),
+      logRun('r4', '2026-11-17T15:00:00.000Z', {
+        status: 'failed',
+        failureMessage: 'Invocation outcome is indeterminate.',
+        metadata: {
+          legacyLogId: 'r4-1',
+          schedulerState: 'indeterminate',
+          runTarget: {
+            kind: 'dedicated',
+            agent: 'helper',
+            conversationId: 'chat-1',
+          },
+        },
+      }),
+    ];
+    state.runs = rows;
+  }
+
+  test('shows each outcome in words, with the reason on one line, and says why a run was skipped', () => {
+    sixteenAndFailures();
+    render(<AutomationPage name="digest" />);
+    const log = within(screen.getByRole('list', { name: 'Runs' }));
+    const items = log.getAllByRole('listitem');
+    expect(items).toHaveLength(4);
+    expect(within(items[0]!).getByText('Worked')).toBeTruthy();
+    expect(within(items[1]!).getByText('Failed')).toBeTruthy();
+    expect(within(items[1]!).getByText('Codex isn’t signed in')).toBeTruthy();
+    // Station records the lateness, not its cause: it does not say it was off.
+    expect(items[2]!.textContent).toContain('It was more than 6 hours late.');
+    expect(items[2]!.textContent).not.toMatch(/was off/i);
+    // The reason is its own muted line, with no colon after the outcome, and
+    // a routine skip wears the strip's muted cell, not the warning mark.
+    expect(
+      within(items[2]!).getByText('It was more than 6 hours late.').className,
+    ).toContain('automation-page__muted');
+    expect(
+      items[2]!.querySelector('.automation-page__run-what')!.textContent,
+    ).toBe('SkippedIt was more than 6 hours late.');
+    expect(
+      items[2]!.querySelector('.automations-strip__cell--skipped'),
+    ).toBeTruthy();
+    expect(items[2]!.querySelector('svg')).toBeNull();
+    expect(items[3]!.querySelector('svg')).toBeTruthy();
+    // The length and the link are one group, so they never part.
+    for (const item of items) {
+      const end = item.querySelector('.automation-page__run-end')!;
+      expect(end.querySelector('.automation-page__run-length')).toBeTruthy();
+    }
+    expect(
+      items[0]!.querySelector('.automation-page__run-end button'),
+    ).toBeTruthy();
+    // Not known to have failed: says so instead of calling it failed.
+    expect(within(items[3]!).getByText('Outcome unknown')).toBeTruthy();
+    expect(within(items[3]!).queryByText('Failed')).toBeNull();
+    expect(
+      screen.getByRole('img', { name: '1 of the last 4 worked' }),
+    ).toBeTruthy();
+  });
+
+  test('a skipped run has nowhere to open, and the others open their chat', async () => {
+    sixteenAndFailures();
+    render(<AutomationPage name="digest" />);
+    const items = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(within(items[2]!).queryByRole('button')).toBeNull();
+    fireEvent.click(
+      within(items[0]!).getByRole('button', { name: /open in chat/i }),
+    );
+    await waitFor(() =>
+      expect(openConversation).toHaveBeenCalledWith('chat-1', undefined, {
+        revealDock: true,
+      }),
+    );
+  });
+
+  test('says a chat that could not be opened', async () => {
+    sixteenAndFailures();
+    openConversation.mockResolvedValue(false);
+    render(<AutomationPage name="digest" />);
+    const first = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem')[0]!;
+    fireEvent.click(
+      within(first).getByRole('button', { name: /open in chat/i }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Chat could not be opened.',
+      ),
+    );
+  });
+
+  test('a run that retried is one run, decided by its newest attempt', () => {
+    state.runs = [
+      logRun('r1', '2026-11-20T15:00:00.000Z', {
+        status: 'failed',
+        attempt: 1,
+        failureMessage: 'first try',
+      }),
+      logRun(
+        'r1',
+        '2026-11-20T15:01:00.000Z',
+        { status: 'completed', attempt: 2 },
+        { legacyLogId: 'r1-2' },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    const items = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0]!).getByText('Worked')).toBeTruthy();
+  });
+
+  test('a project automation links a run that worked to the Task it started', async () => {
+    state.jobs = [job({ target: undefined, projectId: 'project-1' })];
+    state.runs = [
+      logRun(
+        'r1',
+        '2026-11-20T15:00:00.000Z',
+        {
+          outputRef: {
+            source: 'schedule',
+            providerId: 'built-in',
+            runId: 'x',
+            artifactId: 'r1-1',
+            kind: 'output',
+          },
+        },
+        { runTarget: undefined },
+      ),
+      logRun(
+        'r2',
+        '2026-11-19T15:00:00.000Z',
+        {
+          status: 'failed',
+          failureMessage: 'The run’s Task did not start',
+          // A failed run records its error as its output, so it has one too.
+          outputRef: {
+            source: 'schedule',
+            providerId: 'built-in',
+            runId: 'y',
+            artifactId: 'r2-1',
+            kind: 'output',
+          },
+        },
+        { runTarget: undefined },
+      ),
+    ];
+    fetchOutput.mutateAsync.mockResolvedValue({
+      content: JSON.stringify({ taskId: 'task/one', conversationId: 'c' }),
+    });
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText('A new task in Notes API')).toBeTruthy();
+    const items = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(within(items[1]!).queryByRole('button')).toBeNull();
+    fireEvent.click(
+      within(items[0]!).getByRole('button', { name: /open task/i }),
+    );
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/tasks/task%2Fone'),
+    );
+  });
+});
+
+describe('the log and the strip', () => {
+  const day = (n: number) =>
+    `2026-11-${String(n).padStart(2, '0')}T15:00:00.000Z`;
+  const manyRuns = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      logRun(`m${index}`, day(index + 1)),
+    );
+
+  test('shows the five newest runs and the rest behind Show more', () => {
+    state.runs = manyRuns(9);
+    render(<AutomationPage name="digest" />);
+    const log = () =>
+      within(screen.getByRole('list', { name: 'Runs' })).getAllByRole(
+        'listitem',
+      );
+    expect(log()).toHaveLength(5);
+    // Newest first: the ninth run is on top.
+    expect(log()[0]!.getAttribute('data-run-id')).toContain('m8');
+    fireEvent.click(screen.getByRole('button', { name: 'Show 4 more' }));
+    expect(log()).toHaveLength(9);
+    expect(screen.queryByRole('button', { name: /Show \d+ more/ })).toBeNull();
+    // The strip counts all of them, whatever the log shows.
+    expect(
+      screen.getByRole('img', { name: '9 of the last 9 worked' }),
+    ).toBeTruthy();
+  });
+
+  test('a run that is still going takes no place in the strip’s sixteen', () => {
+    state.runs = [
+      ...manyRuns(17),
+      logRun(
+        'live',
+        day(20),
+        { status: 'running' },
+        { schedulerState: 'running' },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByRole('img', { name: '16 of the last 16 worked' }),
+    ).toBeTruthy();
+    // It is listed, as running, above the finished ones.
+    const first = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem')[0]!;
+    expect(within(first).getByText('Running')).toBeTruthy();
+  });
+
+  test('a link to a run focuses its row, by its run id or by the log id a toast carries', async () => {
+    state.runs = manyRuns(3);
+    const canonical = 'schedule:built-in:digest:m1';
+    window.history.replaceState(
+      {},
+      '',
+      `/automations/digest?run=${encodeURIComponent(canonical)}`,
+    );
+    const first = render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        canonical,
+      ),
+    );
+    first.unmount();
+    window.history.replaceState({}, '', '/automations/digest?run=m2-1');
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:m2',
+      ),
+    );
+  });
+
+  test('an active run still shows when seventeen finished ones sort ahead of it', () => {
+    state.runs = [
+      logRun(
+        'active',
+        day(1),
+        { status: 'running' },
+        { schedulerState: 'running' },
+      ),
+      ...Array.from({ length: 17 }, (_, index) =>
+        logRun(`c${index}`, day(index + 5)),
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    // The strip keeps its sixteen finished runs, and the active one is listed.
+    expect(
+      screen.getByRole('img', { name: '16 of the last 16 worked' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Show \d+ more/ }));
+    expect(
+      within(screen.getByRole('list', { name: 'Runs' }))
+        .getAllByRole('listitem')
+        .some((item) => item.getAttribute('data-run-id')?.endsWith(':active')),
+    ).toBe(true);
+  });
+
+  // The scheduler writes every attempt of one occurrence with the same start
+  // time and its own log id (`<occurrence>-<attempt>`), so each attempt has
+  // its own canonical run id.
+  const attempt = (
+    occurrence: string,
+    number: number,
+    startedAt: string,
+    overrides: Record<string, unknown> = {},
+    metadata: Record<string, unknown> = {},
+  ) =>
+    logRun(
+      `${occurrence}-${number}`,
+      startedAt,
+      { attempt: number, ...overrides },
+      { legacyLogId: `${occurrence}-${number}`, ...metadata },
+    );
+
+  test('a link to an attempt a retry superseded lands on the newest attempt, whichever is listed first', async () => {
+    const start = day(5);
+    // The later attempt is listed first in one order and last in the other.
+    for (const order of ['older-first', 'newer-first']) {
+      const first = attempt('r1', 1, start, {
+        status: 'failed',
+        failureMessage: 'first try',
+      });
+      const second = attempt('r1', 2, start, { status: 'completed' });
+      state.runs = order === 'older-first' ? [first, second] : [second, first];
+      for (const link of [
+        // The first attempt's canonical id, then its log id.
+        encodeURIComponent('schedule:built-in:digest:r1-1'),
+        'r1-1',
+      ]) {
+        window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+        const { unmount } = render(<AutomationPage name="digest" />);
+        await waitFor(() =>
+          expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+            'schedule:built-in:digest:r1-2',
+          ),
+        );
+        const items = within(
+          screen.getByRole('list', { name: 'Runs' }),
+        ).getAllByRole('listitem');
+        expect(items).toHaveLength(1);
+        expect(within(items[0]!).getByText('Worked')).toBeTruthy();
+        unmount();
+      }
+    }
+  });
+
+  test('an active retry is shown as running, not hidden behind the earlier failure at the same start', () => {
+    const start = day(5);
+    state.runs = [
+      attempt('r1', 1, start, {
+        status: 'failed',
+        failureMessage: 'first try',
+      }),
+      attempt(
+        'r1',
+        2,
+        start,
+        { status: 'running' },
+        { schedulerState: 'running' },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    const items = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0]!).getByText('Running')).toBeTruthy();
+  });
+
+  test('the ids of an older occurrence’s attempts still find it when it falls past the window', async () => {
+    state.runs = [
+      ...Array.from({ length: 17 }, (_, index) =>
+        attempt(`new${index}`, 1, day(index + 10)),
+      ),
+      attempt('old', 1, day(2), { status: 'failed', failureMessage: 'x' }),
+      attempt(
+        'old',
+        2,
+        day(2),
+        { status: 'running' },
+        { schedulerState: 'running' },
+      ),
+    ];
+    window.history.replaceState({}, '', '/automations/digest?run=old-1');
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:old-2',
+      ),
+    );
+  });
+
+  test('a link to a run the short log hides opens the whole log at that run', async () => {
+    state.runs = manyRuns(9);
+    window.history.replaceState({}, '', '/automations/digest?run=m0-1');
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:m0',
+      ),
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Runs' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(9);
+  });
+
+  test('a file-output automation’s run link focuses the run in its table, by either id', async () => {
+    state.jobs = [job({ target: undefined })];
+    state.runs = [
+      logRun(
+        'f1',
+        day(5),
+        {
+          outputRef: {
+            source: 'schedule',
+            providerId: 'built-in',
+            runId: 'x',
+            artifactId: 'f1-1',
+            kind: 'output',
+          },
+        },
+        { runTarget: undefined },
+      ),
+      logRun('f2', day(6), {}, { runTarget: undefined }),
+    ];
+    window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+    const first = render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f1',
+      ),
+    );
+    first.unmount();
+    window.history.replaceState(
+      {},
+      '',
+      `/automations/digest?run=${encodeURIComponent('schedule:built-in:digest:f2')}`,
+    );
+    const second = render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f2',
+      ),
+    );
+    second.unmount();
+    // The log id alone, for a run that recorded no output of its own.
+    window.history.replaceState({}, '', '/automations/digest?run=f2-1');
+    render(<AutomationPage name="digest" />);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f2',
+      ),
+    );
+  });
+
+  test('a file-output automation’s link to a retried run focuses the newest attempt, by either id', async () => {
+    state.jobs = [job({ target: undefined })];
+    const outputOf = (id: string) => ({
+      source: 'schedule',
+      providerId: 'built-in',
+      runId: 'x',
+      artifactId: id,
+      kind: 'output',
+    });
+    // The same start for both attempts, as the scheduler writes them.
+    const start = day(5);
+    state.runs = [
+      attempt(
+        'f1',
+        1,
+        start,
+        {
+          status: 'failed',
+          failureMessage: 'first try',
+          outputRef: outputOf('f1-1'),
+        },
+        { runTarget: undefined },
+      ),
+      attempt(
+        'f1',
+        2,
+        start,
+        { status: 'completed', outputRef: outputOf('f1-2') },
+        { runTarget: undefined },
+      ),
+    ];
+    for (const link of [
+      encodeURIComponent('schedule:built-in:digest:f1-1'),
+      'f1-1',
+    ]) {
+      window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+      const { unmount } = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:f1-2',
+        ),
+      );
+      unmount();
+    }
+  });
+
+  describe('a link to a run the history does not list', () => {
+    const missing = 'schedule:built-in:digest:missing-run';
+    const gone = 'That run is no longer available.';
+    const fileOutput = () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = [
+        logRun(
+          'f1',
+          day(5),
+          {
+            outputRef: {
+              source: 'schedule',
+              providerId: 'built-in',
+              runId: 'x',
+              artifactId: 'f1-1',
+              kind: 'output',
+            },
+          },
+          { runTarget: undefined },
+        ),
+      ];
+    };
+
+    test('a chat automation says so beside its ordinary history', async () => {
+      state.runs = manyRuns(3);
+      window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
+      render(<AutomationPage name="digest" />);
+      expect((await screen.findByRole('status')).textContent).toBe(gone);
+      expect(screen.getByRole('list', { name: 'Runs' })).toBeTruthy();
+      expect(document.activeElement?.getAttribute('data-run-id') ?? '').toBe(
+        '',
+      );
+    });
+
+    test('a file-output automation says so beside its table', async () => {
+      fileOutput();
+      window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
+      render(<AutomationPage name="digest" />);
+      expect((await screen.findByRole('status')).textContent).toBe(gone);
+      expect(screen.getByRole('table')).toBeTruthy();
+    });
+
+    test('says nothing for a run that is listed, by either id, nor while the read is still out', async () => {
+      state.runs = manyRuns(3);
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      const first = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
+      expect(screen.queryByText(gone)).toBeNull();
+      first.unmount();
+      state.runs = [];
+      state.fetched = false;
+      window.history.replaceState({}, '', `/automations/digest?run=${missing}`);
+      render(<AutomationPage name="digest" />);
+      expect(screen.queryByText(gone)).toBeNull();
+    });
+  });
+
+  describe('a result that arrives after the person has moved on', () => {
+    const lateResult = async (
+      target: 'chat' | 'file',
+      interact?: (view: ReturnType<typeof render>) => unknown,
+    ) => {
+      state.runs = [];
+      state.fetched = false;
+      if (target === 'file') state.jobs = [job({ target: undefined })];
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      const view = render(<AutomationPage name="digest" />);
+      const elsewhere = screen.getByRole('button', { name: 'Run now' });
+      elsewhere.focus();
+      interact?.(view);
+      state.fetched = true;
+      state.runs =
+        target === 'file'
+          ? manyRuns(3).map((entry) => ({
+              ...entry,
+              metadata: { ...entry.metadata, runTarget: undefined },
+            }))
+          : manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-run-id="schedule:built-in:digest:m1"]'),
+        ).toBeTruthy(),
+      );
+      return elsewhere;
+    };
+
+    test('does not pull focus back to a chat automation’s row', async () => {
+      const elsewhere = await lateResult('chat');
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    test('does not pull focus back to a file-output table’s row', async () => {
+      const elsewhere = await lateResult('file');
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    // Clicking non-focusable content (the heading) sends focus to the page,
+    // where it reads as nobody's: the person's press is what says otherwise.
+    test.each([
+      ['chat', 'pointer'],
+      ['chat', 'key'],
+      ['file', 'pointer'],
+      ['file', 'key'],
+    ] as const)(
+      'does not take focus back in a %s layout after the person pressed (%s) and left focus on the page',
+      async (target, press) => {
+        const elsewhere = await lateResult(target, (view) => {
+          // Tab to a control, then click the page heading: focus lands on
+          // the body, which is what an untouched page looks like.
+          if (press === 'pointer') fireEvent.pointerDown(document.body);
+          else fireEvent.keyDown(document.body, { key: 'Tab' });
+          (document.activeElement as HTMLElement | null)?.blur();
+          expect(document.activeElement).toBe(document.body);
+          return view;
+        });
+        expect(elsewhere).toBeTruthy();
+        expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      },
+    );
+
+    test('a press from before the page arrived (the click that opened it) is not the person using it', async () => {
+      fireEvent.pointerDown(document.body);
+      fireEvent.keyDown(document.body, { key: 'Enter' });
+      state.runs = [];
+      state.fetched = false;
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      noteLocationCommitted();
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
+    });
+
+    // The page's arrival is when the router committed the link's URL, not
+    // when React rendered it: a lazy route can render long after, and a press
+    // in between is the person using the page.
+    test.each([
+      ['pointer', () => fireEvent.pointerDown(document.body)],
+      ['key', () => fireEvent.keyDown(document.body, { key: 'Shift' })],
+    ] as const)(
+      'a %s press after the link was committed but before the page rendered is the person using it',
+      async (_kind, press) => {
+        state.runs = [];
+        state.fetched = false;
+        window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+        noteLocationCommitted();
+        // The route is still loading; the person presses.
+        press();
+        const view = render(<AutomationPage name="digest" />);
+        state.fetched = true;
+        state.runs = manyRuns(3);
+        view.rerender(<AutomationPage name="digest" />);
+        await waitFor(() =>
+          expect(
+            document.querySelector(
+              '[data-run-id="schedule:built-in:digest:m1"]',
+            ),
+          ).toBeTruthy(),
+        );
+        expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      },
+    );
+
+    // The tests above hand the router's arrival to the hook themselves; this
+    // one enters through the real navigation store, so it fails if production
+    // navigation stops recording the arrival.
+    test('a press after the real store committed the link, before the page rendered, is the person using it', async () => {
+      state.runs = [];
+      state.fetched = false;
+      navigationStore.navigate('/automations/digest?run=m1-1');
+      fireEvent.keyDown(document.body, { key: 'Shift' });
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-run-id="schedule:built-in:digest:m1"]'),
+        ).toBeTruthy(),
+      );
+      expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+    });
+
+    test('a press just before the link was committed still lets the run take focus', async () => {
+      state.runs = [];
+      state.fetched = false;
+      fireEvent.pointerDown(document.body);
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      noteLocationCommitted();
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
+    });
+
+    test('still focuses the run when nobody has moved focus', async () => {
+      state.runs = [];
+      state.fetched = false;
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      const view = render(<AutomationPage name="digest" />);
+      state.fetched = true;
+      state.runs = manyRuns(3);
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+          'schedule:built-in:digest:m1',
+        ),
+      );
+    });
+  });
+
+  describe('a deep link opened while the launch intro covers the app', () => {
+    const finishIntro = () => {
+      startup.active = false;
+      act(() => {
+        for (const listener of [...startup.listeners]) listener();
+      });
+    };
+
+    test('focuses the run once the intro is over, not while the app is inert', async () => {
+      state.runs = manyRuns(3);
+      startup.active = true;
+      window.history.replaceState({}, '', '/automations/digest?run=m1-1');
+      render(<AutomationPage name="digest" />);
+      await screen.findByRole('list', { name: 'Runs' });
+      expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      expect(startup.listeners.size).toBeGreaterThan(0);
+      finishIntro();
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:m1',
+      );
+    });
+
+    test('a file-output automation’s table row waits for the intro too', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = [
+        logRun(
+          'f1',
+          day(5),
+          {
+            outputRef: {
+              source: 'schedule',
+              providerId: 'built-in',
+              runId: 'x',
+              artifactId: 'f1-1',
+              kind: 'output',
+            },
+          },
+          { runTarget: undefined },
+        ),
+      ];
+      startup.active = true;
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      render(<AutomationPage name="digest" />);
+      await screen.findByRole('table');
+      expect(document.activeElement?.getAttribute('data-run-id')).toBeFalsy();
+      finishIntro();
+      expect(document.activeElement?.getAttribute('data-run-id')).toBe(
+        'schedule:built-in:digest:f1',
+      );
+    });
+  });
+
+  describe('a file-output link whose newest attempt arrives in the fresh read', () => {
+    const outputOf = (id: string) => ({
+      source: 'schedule',
+      providerId: 'built-in',
+      runId: 'x',
+      artifactId: id,
+      kind: 'output',
+    });
+    const start = day(5);
+    const attempts = () => [
+      attempt(
+        'f1',
+        1,
+        start,
+        {
+          status: 'failed',
+          failureMessage: 'first try',
+          outputRef: outputOf('f1-1'),
+        },
+        { runTarget: undefined },
+      ),
+      attempt(
+        'f1',
+        2,
+        start,
+        { status: 'completed', outputRef: outputOf('f1-2') },
+        { runTarget: undefined },
+      ),
+    ];
+    const activeRun = () => document.activeElement?.getAttribute('data-run-id');
+
+    test('focus moves from the cached attempt to the newest one when it arrives', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = attempts().slice(0, 1);
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      const view = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
+      );
+      // The fresh read lands with the retry that superseded it.
+      state.runs = attempts();
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-2'),
+      );
+    });
+
+    test('focus the person has tabbed to inside the cached run row (its Output button) stays there', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = attempts().slice(0, 1);
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      const view = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
+      );
+      // Tab from the focused row lands on the Output button inside it.
+      const cached = document.querySelector(
+        '[data-run-id="schedule:built-in:digest:f1-1"]',
+      ) as HTMLElement;
+      const output = within(cached).getByRole('button', { name: 'Output' });
+      output.focus();
+      expect(document.activeElement).toBe(output);
+      // The fresh read brings the newer attempt.
+      state.runs = attempts();
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector(
+            '[data-run-id="schedule:built-in:digest:f1-2"]',
+          ),
+        ).toBeTruthy(),
+      );
+      expect(document.activeElement).toBe(output);
+    });
+
+    test('focus the person has already moved elsewhere is left alone', async () => {
+      state.jobs = [job({ target: undefined })];
+      state.runs = attempts().slice(0, 1);
+      window.history.replaceState({}, '', '/automations/digest?run=f1-1');
+      const view = render(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(activeRun()).toBe('schedule:built-in:digest:f1-1'),
+      );
+      const elsewhere = screen.getByRole('button', { name: 'Run now' });
+      elsewhere.focus();
+      state.runs = attempts();
+      view.rerender(<AutomationPage name="digest" />);
+      await waitFor(() =>
+        expect(
+          document.querySelector(
+            '[data-run-id="schedule:built-in:digest:f1-2"]',
+          ),
+        ).toBeTruthy(),
+      );
+      expect(document.activeElement).toBe(elsewhere);
+    });
+  });
+
+  test('does not say there are no runs until a fresh read has answered', () => {
+    state.runs = [];
+    state.fetched = false;
+    const first = render(<AutomationPage name="digest" />);
+    expect(screen.queryByText('Hasn’t run yet')).toBeNull();
+    expect(screen.getByLabelText('Loading run history')).toBeTruthy();
+    first.unmount();
+    state.fetched = true;
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText('Hasn’t run yet')).toBeTruthy();
+  });
+});
+
+describe('when Station paused the automation itself', () => {
+  function pausedItself(overrides: Record<string, unknown> = {}) {
+    state.jobs = [
+      job({
+        enabled: false,
+        pausedItself: {
+          failures: 5,
+          at: '2026-11-20T02:00:00.000Z',
+          reason: 'Codex isn’t signed in',
+        },
+        ...overrides,
+      }),
+    ];
+  }
+
+  test('says it, with the reason the runs shared, and Resume where Pause was', () => {
+    pausedItself();
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText("Paused itself after 5 runs in a row that didn't work"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('All 5 ended the same way: “Codex isn’t signed in”'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(toggle.mutate).toHaveBeenCalledWith(
+      { target: 'digest', enabled: true },
+      expect.any(Object),
+    );
+    expect(screen.getByText(/^No runs while paused\./)).toBeTruthy();
+  });
+
+  const at = '2026-11-20T02:00:00.000Z';
+  const recordedLine = 'Each run below says what Station recorded.';
+  const differentLine =
+    'They ended in different ways. Each run below says why.';
+
+  test('says they ended in different ways only when the scheduler stored that they did', () => {
+    pausedItself({ pausedItself: { failures: 5, at, reasonsDiffered: true } });
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText(differentLine)).toBeTruthy();
+  });
+
+  test('says what Station recorded when the pause stored no difference, however the runs read now', () => {
+    // Stored as agreeing-or-unrecorded, an older pause (field absent), and
+    // runs that read differently now: the page reads only what was stored.
+    state.runs = [
+      logRun('now1', '2026-11-22T15:00:00.000Z', {
+        status: 'failed',
+        failureMessage: 'a later manual failure',
+      }),
+      logRun('now2', '2026-11-23T15:00:00.000Z', {
+        status: 'failed',
+        failureMessage: 'another one',
+      }),
+    ];
+    for (const stored of [
+      { failures: 5, at, reasonsDiffered: false },
+      { failures: 5, at },
+    ]) {
+      pausedItself({ pausedItself: stored });
+      const { unmount } = render(<AutomationPage name="digest" />);
+      expect(screen.getByText(recordedLine)).toBeTruthy();
+      expect(screen.queryByText(/ended in different ways/)).toBeNull();
+      unmount();
+    }
+  });
+
+  test('puts a refusal Station knows in plain words, not quoted raw', () => {
+    pausedItself({
+      pausedItself: {
+        failures: 5,
+        at: '2026-11-20T02:00:00.000Z',
+        reason: AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+      },
+    });
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText(
+        /^All 5 ended the same way: Couldn’t start: more than one provider is turned on/,
+      ),
+    ).toBeTruthy();
+  });
+
+  test('offers the agent’s own repair as the one step, and flags the engine', () => {
+    pausedItself();
+    state.agents = [
+      {
+        slug: 'helper',
+        name: 'Codex',
+        engineDisplayName: 'Codex',
+        available: false,
+        unavailableReason: 'Codex isn’t signed in.',
+        unavailableFix: { kind: 'connection-broken', target: 'codex-conn' },
+      },
+    ];
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Set up Codex' }));
+    expect(navigate).toHaveBeenCalledWith('/customize/engines/codex-conn');
+    const who = within(
+      screen.getByRole('heading', { name: 'Who runs it' }).closest('section')!,
+    );
+    expect(who.getByText('Codex isn’t signed in.')).toBeTruthy();
+  });
+
+  test('an engine that was turned off offers to enable it, in Customize', () => {
+    pausedItself();
+    state.agents = [
+      {
+        slug: 'helper',
+        name: 'Codex',
+        engineDisplayName: 'Codex',
+        available: false,
+        unavailableReason: 'Codex is turned off.',
+        unavailableFix: { kind: 'engine-disabled', target: 'codex' },
+      },
+    ];
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Codex' }));
+    expect(navigate).toHaveBeenCalledWith('/customize/engines/codex');
+  });
+
+  describe('Station’s own record of a signed-out engine', () => {
+    function codexAgent(extra: Record<string, unknown> = {}) {
+      state.agents = [
+        {
+          slug: 'helper',
+          name: 'Codex',
+          engineDisplayName: 'Codex',
+          engineConnectionType: 'codex',
+          available: false,
+          unavailableReason: 'Codex needs attention.',
+          unavailableFix: { kind: 'connection-broken', target: 'codex' },
+          ...extra,
+        },
+      ];
+      state.scope = { apiBase: '', authorityKey: 'a' };
+    }
+    const who = () =>
+      within(
+        screen
+          .getByRole('heading', { name: 'Who runs it' })
+          .closest('section')!,
+      );
+    const accountsWith = (authState: string) => ({
+      engine: 'codex',
+      activeProfileRef: 'main',
+      accounts: [
+        { ref: 'main', label: 'Main', authState, login: 'device-code' },
+      ],
+    });
+
+    test('a credential-profile engine whose active account is signed out says so, and the step signs in', () => {
+      pausedItself();
+      codexAgent();
+      state.accounts = accountsWith('unauthenticated');
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Not signed in')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/engines/codex');
+    });
+
+    test('an engine with its own sign-in reads the sign-in view', () => {
+      pausedItself();
+      codexAgent({
+        engineConnectionType: 'acp',
+        unavailableFix: { kind: 'connection-broken', target: 'acp-1' },
+      });
+      state.signIn = {
+        connectionId: 'acp-1',
+        engineName: 'Codex',
+        status: {
+          state: 'unauthenticated',
+          source: 'refusal',
+          checkable: true,
+        },
+      };
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Not signed in')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/engines/acp-1');
+    });
+
+    test('never says Not signed in without the read: unread, signed in or unknown keep the agent’s own words', () => {
+      pausedItself();
+      codexAgent();
+      for (const accounts of [
+        undefined,
+        accountsWith('authenticated'),
+        accountsWith('unknown'),
+      ]) {
+        state.accounts = accounts;
+        const { unmount } = render(<AutomationPage name="digest" />);
+        expect(screen.queryByText('Not signed in')).toBeNull();
+        expect(
+          screen.getByRole('button', { name: 'Set up Codex' }),
+        ).toBeTruthy();
+        expect(who().getByText('Codex needs attention.')).toBeTruthy();
+        unmount();
+      }
+    });
+
+    test('a turned-off engine whose account is also signed out is Turned off first', () => {
+      pausedItself();
+      codexAgent({
+        unavailableReason: 'Codex is turned off.',
+        unavailableFix: { kind: 'engine-disabled', target: 'codex' },
+      });
+      state.accounts = accountsWith('unauthenticated');
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Turned off')).toBeTruthy();
+      expect(screen.queryByText('Not signed in')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Sign in/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Enable Codex' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/engines/codex');
+    });
+
+    test('a read that failed says nothing, even when it kept an earlier answer', () => {
+      pausedItself();
+      codexAgent();
+      state.accounts = accountsWith('unauthenticated');
+      state.readFailed = true;
+      render(<AutomationPage name="digest" />);
+      expect(screen.queryByText('Not signed in')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Set up Codex' })).toBeTruthy();
+    });
+
+    test('a turned-off engine is flagged Turned off, not signed out', () => {
+      pausedItself();
+      codexAgent({
+        unavailableReason: 'Codex is turned off.',
+        unavailableFix: { kind: 'engine-disabled', target: 'codex' },
+      });
+      render(<AutomationPage name="digest" />);
+      expect(who().getByText('Turned off')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Enable Codex' })).toBeTruthy();
+    });
+  });
+
+  test('offers no step when the agent can run, only Resume', () => {
+    pausedItself();
+    render(<AutomationPage name="digest" />);
+    expect(screen.queryByRole('button', { name: /^Set up/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+  });
+
+  test('a person’s own pause carries no notice', () => {
+    state.jobs = [job({ enabled: false })];
+    render(<AutomationPage name="digest" />);
+    expect(screen.queryByText(/Paused itself/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+  });
+});
+
+describe('Delete', () => {
+  function openDelete() {
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'More actions for Daily repo digest',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  }
+
+  test('says what happens and offers Pause instead, which pauses and deletes nothing', () => {
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    expect(
+      screen.getByRole('alertdialog', { name: 'Delete “Daily repo digest”?' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'It won’t run again. Its chat and past results stay where they are.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause instead' }));
+    expect(toggle.mutate).toHaveBeenCalledWith(
+      { target: 'digest', enabled: false },
+      expect.any(Object),
+    );
+    expect(remove.mutate).not.toHaveBeenCalled();
+  });
+
+  test('the footer holds Cancel and Delete, Cancel has focus, and Pause instead is a link under the hint', () => {
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    const dialog = screen.getByRole('alertdialog');
+    const footer = dialog.querySelector('.station-dialog__footer')!;
+    expect(
+      within(footer as HTMLElement)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Delete']);
+    expect(document.activeElement).toBe(
+      within(footer as HTMLElement).getByRole('button', { name: 'Cancel' }),
+    );
+    const pause = within(dialog).getByRole('button', { name: 'Pause instead' });
+    expect(footer.contains(pause)).toBe(false);
+    expect(pause.className).toContain('button--link');
+    // It follows the hint it completes, and comes before the footer.
+    const hint = within(dialog).getByText(
+      'To stop it for a while, pause it instead.',
+    );
+    expect(
+      hint.compareDocumentPosition(pause) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      pause.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test('Pause instead cannot be pressed while the delete is in flight', () => {
+    remove.isPending = true;
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Pause instead',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  test('an automation that is already paused is not offered Pause instead', () => {
+    state.jobs = [job({ enabled: false })];
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    expect(screen.queryByRole('button', { name: 'Pause instead' })).toBeNull();
+  });
+
+  test('deleting goes back to the list, and a failure stays in the dialog', async () => {
+    render(<AutomationPage name="digest" />);
+    openDelete();
+    remove.mutate.mockImplementationOnce(
+      (_: string, options: { onError: (error: Error) => void }) =>
+        options.onError(new Error('Scheduler storage is unavailable.')),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /^Couldn't delete 'Daily repo digest': /,
+    );
+    remove.mutate.mockImplementationOnce(
+      (_: string, options: { onSuccess: () => void }) => options.onSuccess(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/automations'));
+    expect(toast.showToast).toHaveBeenCalledWith(
+      "Deleted 'Daily repo digest'.",
+    );
+  });
+});
+
+describe('the header actions', () => {
+  const menuLabels = () => {
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'More actions for Daily repo digest',
+      }),
+    );
+    return screen.getAllByRole('menuitem').map((item) => item.textContent);
+  };
+
+  test('an active automation shows Run now and Pause, with Edit first behind the menu', () => {
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(menuLabels()).toEqual(['Edit', 'Duplicate', 'Delete']);
+  });
+
+  test('a paused automation shows Run now and Resume', () => {
+    state.jobs = [job({ enabled: false })];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+    expect(menuLabels()).toEqual(['Edit', 'Duplicate', 'Delete']);
+  });
+
+  test('a one-time automation that has had its run shows Run now alone', () => {
+    state.jobs = [
+      job({
+        enabled: false,
+        schedule: {
+          kind: 'at',
+          timeMs: Date.parse('2026-11-10T15:00:00.000Z'),
+        },
+        cron: undefined,
+        lastRun: '2026-11-10T15:00:05.000Z',
+        recentOutcomes: { outcomes: ['worked'], more: false },
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /^(Pause|Resume)$/ }),
+    ).toBeNull();
+    expect(menuLabels()).toEqual(['Edit', 'Duplicate', 'Delete']);
+  });
+});
+
+describe('the page’s status pill and next runs', () => {
+  const pageCss = readFileSync(
+    join(import.meta.dirname, '..', 'views', 'schedule', 'automation-page.css'),
+    'utf8',
+  );
+
+  test('the status pill wears the list’s dot, so a status looks the same on both pages', () => {
+    for (const status of ['Active', 'Paused', 'Missed'] as const) {
+      const view = render(<AutomationStatusPill status={status} />);
+      const pill = view.container.querySelector(
+        '.automation-pill',
+      ) as HTMLElement;
+      const tone = status.toLowerCase();
+      // The list's modifier carries the dot; the pill's own modifier carries
+      // its colour (Active is green).
+      expect(pill.classList.contains(`automations-row__status--${tone}`)).toBe(
+        true,
+      );
+      expect(pill.classList.contains(`automation-pill--${tone}`)).toBe(true);
+      // Not the list's row class: its phone padding and grid area are the
+      // row's, not the pill's.
+      expect(pill.classList.contains('automations-row__status')).toBe(false);
+      expect(pill.querySelector('.automations-row__status-dot')).toBeTruthy();
+      view.unmount();
+    }
+    // What the browser draws for these classes (layout, the Active green, the
+    // even padding, the dashed and solid dots) is measured in
+    // AutomationStatusPill.geometry.test.tsx.
+  });
+
+  test('the next runs lay out as one row of equal columns, with no breakpoint', () => {
+    const rule = /\.automation-page__next\s*\{([^}]*)\}/.exec(pageCss)![1]!;
+    expect(rule).toMatch(/grid-auto-flow:\s*column/);
+    expect(rule).toMatch(/grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(rule).not.toMatch(/auto-fit|auto-fill|repeat\(/);
+    expect(pageCss).not.toMatch(/@media|@container/);
+  });
+});

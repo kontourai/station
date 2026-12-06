@@ -1,0 +1,9 @@
+{
+  "revision": "d39061c5fabb331776a58e0c997e6ad15fdc8a73",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"Checked this page against the glossary change (the Mark done entry now says the bell closes so the page's notice and Undo can be pressed). The page points at the glossary for vocabulary and states no Mark done, bell or Undo behaviour of its own, so the text stands.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked this page against the glossary change (the Mark done entry now says the bell closes so the page's notice and Undo can be pressed). The page links the glossary for vocabulary and lists contexts with their owners; it states no Mark done, bell or Undo behaviour, so the text stands.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]}
+  ]
+}

@@ -342,7 +342,7 @@ export async function listCliSessionGroups(
     .refine((page) =>
       page.hasMore
         ? page.nextGroupId !== null &&
-          page.nextGroupId === page.groups.at(-1)?.groupId
+          page.nextGroupId === page.groups[page.groups.length - 1]?.groupId
         : page.nextGroupId === null,
     )
     .parse(await readEnvelopeOrThrow<unknown>(response));

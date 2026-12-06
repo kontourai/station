@@ -54,6 +54,7 @@ export function PairedDevicesPanel({
   onPairDevice,
   onBack,
   pairingRefusal,
+  presentation = 'dialog',
 }: {
   apiBase: string;
   getCredential: () => string | undefined;
@@ -64,6 +65,11 @@ export function PairedDevicesPanel({
   hostAppName?: string;
   onPairDevice: () => void;
   onBack: () => void;
+  /**
+   * `page` (the Station page): the page owns the heading and its Connect a
+   * device action, so the panel drops its intro and its footer.
+   */
+  presentation?: 'dialog' | 'page';
   /** #4519: why this Station cannot pair other devices; disables pairing. */
   pairingRefusal?: ReactNode;
 }) {
@@ -464,10 +470,12 @@ export function PairedDevicesPanel({
 
   return (
     <div className="station-connect-panel">
-      <p className="station-connect-panel__intro">
-        Devices that have been granted access to this Station. Revoking one ends
-        its access immediately; it can pair again later.
-      </p>
+      {presentation === 'dialog' && (
+        <p className="station-connect-panel__intro">
+          Devices that have been granted access to this Station. Revoking one
+          ends its access immediately; it can pair again later.
+        </p>
+      )}
 
       {allowManualCredentials && signInUrl && (
         <p className="station-connect-edit__hint">
@@ -553,28 +561,30 @@ export function PairedDevicesPanel({
           {pairingRefusal}
         </div>
       )}
-      <div className="station-connect-footer">
-        <button
-          type="button"
-          onClick={onPairDevice}
-          disabled={pairingRefusal != null}
-          aria-describedby={
-            pairingRefusal != null
-              ? 'paired-devices-pairing-refusal'
-              : undefined
-          }
-          className="station-connect-btn station-connect-btn--primary"
-        >
-          Approve another device
-        </button>
-        <button
-          type="button"
-          onClick={onBack}
-          className="station-connect-btn station-connect-btn--secondary"
-        >
-          Back
-        </button>
-      </div>
+      {presentation === 'dialog' && (
+        <div className="station-connect-footer">
+          <button
+            type="button"
+            onClick={onPairDevice}
+            disabled={pairingRefusal != null}
+            aria-describedby={
+              pairingRefusal != null
+                ? 'paired-devices-pairing-refusal'
+                : undefined
+            }
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            Connect a device
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="station-connect-btn station-connect-btn--secondary"
+          >
+            Back
+          </button>
+        </div>
+      )}
     </div>
   );
 }

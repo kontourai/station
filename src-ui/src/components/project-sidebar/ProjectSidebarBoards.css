@@ -27,34 +27,6 @@
   line-height: 1.6;
 }
 
-.sidebar__boards-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 44px;
-  margin-top: var(--k-space-4);
-  border: 0;
-  border-top: 1px solid var(--k-line);
-  padding: var(--k-space-2);
-  background: transparent;
-  color: var(--k-text-muted);
-  cursor: pointer;
-}
-
-.sidebar__boards-trigger:hover {
-  color: var(--k-text);
-  background: var(--k-panel-raised);
-}
-
-.sidebar__boards-popover .sidebar__section-label {
-  margin: var(--k-space-1) var(--k-space-2) var(--k-space-3);
-}
-
-.sidebar__boards-popover .sidebar__project-btn {
-  min-height: 44px;
-}
-
 /* The rename input replaces the row in place, so it has to carry the row's
    own box metrics: a differently-sized control would make the list jump on
    every rename. */

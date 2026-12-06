@@ -1,4 +1,5 @@
 import {
+  type AttentionItem,
   LIVE_NOTIFICATION_STATUSES,
   useAttentionQuery,
   useDismissNotificationMutation,
@@ -6,7 +7,7 @@ import {
   useNotificationsQuery,
 } from '@kontourai/station-sdk';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { nextTabIndex } from '../../utils/tab-navigation';
+import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
 /** How long a dismissed row stays undoable before it commits. */
 const UNDO_WINDOW_MS = 4000;
@@ -29,9 +30,19 @@ import {
 } from '../../utils/attention';
 import { sortNotifications } from '../../utils/notifications';
 import { AttentionHistoryItem } from '../attention/AttentionHistoryItem';
+import {
+  attentionDoneKey,
+  offerAttentionMarkedDone,
+} from '../attention/markAttentionDone';
 import { Button } from '../Button';
+import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
+import {
+  undoPendingAction,
+  usePendingUndoPhases,
+} from '../undo/undoable-actions';
 import { DecisionError } from './DecisionError';
+import { failedTurnPairs } from './failed-turn-pairs';
 import { useInboxContext } from './inboxContext';
 import { NotificationHistoryItem } from './NotificationHistoryItem';
 import {
@@ -115,6 +126,27 @@ export function NotificationHistory({
   }, [scope]);
 
   const actionMutation = useNotificationActionMutation();
+  // Mark done is the Notifications page's: held behind an Undo, and it takes
+  // the failed run's notification with its row.
+  const failedPairs = useMemo(
+    () => failedTurnPairs(attention?.items ?? [], notifications),
+    [attention?.items, notifications],
+  );
+  const markAttentionDone = (item: AttentionItem) => {
+    const base = apiBase;
+    offerAttentionMarkedDone({
+      item,
+      pairedIds: failedPairs.get(item.id) ?? [],
+      apiBase: base,
+      isCurrent: () => currentScope.current === scope,
+      refresh: () => Promise.all([refetchAttention(), refetchNotifications()]),
+    });
+    // The bell stays open: the row collapses in place into "Marked done · Undo"
+    // (below), so triaging the list goes on. The notice sits below the bell's
+    // own layer and may be covered, which is why the row carries its own Undo
+    // onto the same entry.
+    holdFocus();
+  };
   // archive#1780: the row the attention projection correctly dropped lands
   // in "Recent activity" below. It is annotated here, never filtered again.
   const answerabilityFor = useNotificationAnswerability();
@@ -166,14 +198,21 @@ export function NotificationHistory({
       item.kind !== 'approval' ||
       dismissals[item.source.notificationId] !== 'saved',
   );
+  // A row marked done whose write still waits behind its Undo stays where it
+  // is, collapsed to "Marked done · Undo", so the list does not jump under the
+  // person. It no longer counts as needing attention, as on the page.
+  const markingDone = usePendingUndoPhases();
+  const isMarkedDone = (item: AttentionItem) =>
+    markingDone.has(attentionDoneKey(item.id));
   const attentionItems = pendingItems.slice(0, SECTION_ROW_LIMIT);
-  const pendingTotal =
-    (attention?.pendingCount ?? 0) -
-    (observedPending.length - pendingItems.length);
+  const markedDoneTotal = pendingItems.filter(isMarkedDone).length;
+  const pendingTotal = (attention?.pendingCount ?? 0) - markedDoneTotal;
+  const pendingVisible =
+    attentionItems.length - attentionItems.filter(isMarkedDone).length;
   const attentionCount = attentionCountLabel({
-    narrowed: attentionItems.length !== pendingTotal,
+    narrowed: pendingVisible !== pendingTotal,
     pendingTotal,
-    pendingVisible: attentionItems.length,
+    pendingVisible,
   });
 
   /**
@@ -189,10 +228,10 @@ export function NotificationHistory({
   // #4404 (A43): a phone gets a bottom sheet over a dimmed page, exposed as
   // a dialog, instead of a cramped popover over the page's own controls.
   const isSheet = useIsMobile();
-  useClickOutside(isOpen, dropdownRef, onClose);
+  useClickOutside(isOpen && !isSheet, dropdownRef, onClose);
   // Portalled to the document, so the popover is no longer next to its trigger
   // in tab order; move focus in on open and hand it back on close.
-  useMenuFocus(isOpen, onClose, dropdownRef);
+  useMenuFocus(isOpen && !isSheet, onClose, dropdownRef);
   useEffect(() => {
     void dismissals;
     setDismissals((current) => {
@@ -330,6 +369,7 @@ export function NotificationHistory({
         <DismissedRow
           key={id}
           id={id}
+          activity={recentNotifications.some((row) => row.id === id)}
           onUndo={phase === 'undoable' ? () => undoDismiss(id) : undefined}
         />
       )
@@ -355,39 +395,59 @@ export function NotificationHistory({
         /* empty-state action: notifications require no user setup */
         <Empty variant="compact" label="Nothing needs you right now" />
       ) : (
-        attentionItems.map(
-          (item) =>
-            (item.kind === 'approval' &&
-              dismissalFor(item.source.notificationId)) || (
-              <AttentionHistoryItem
+        attentionItems.map((item) => {
+          const phase = markingDone.get(attentionDoneKey(item.id));
+          if (phase)
+            return (
+              <DismissedRow
                 key={item.id}
-                item={item}
-                isPending={actionMutation.isPending}
-                isDismissPending={false}
-                onAction={act}
-                onClose={onClose}
-                onDismiss={dismiss}
-                context={contextFor.forAttention(item)}
-                menuItems={
-                  snooze.enabled
-                    ? snoozeMenuItems(
-                        (until) => snooze.attention(item, until),
-                        snooze.pending,
-                      )
-                    : undefined
-                }
-                feedback={
-                  item.kind === 'approval'
-                    ? feedbackFor(item.source.notificationId)
+                id={item.id}
+                activity={false}
+                held
+                onUndo={
+                  phase === 'pending'
+                    ? () => {
+                        holdFocus();
+                        undoPendingAction(attentionDoneKey(item.id));
+                      }
                     : undefined
                 }
               />
-            ),
-        )
+            );
+          return (
+            <AttentionHistoryItem
+              key={item.id}
+              item={item}
+              isPending={actionMutation.isPending}
+              isDismissPending={false}
+              onAction={act}
+              onClose={onClose}
+              // An approval's Mark done is the same held, undoable write as
+              // every other row's, not a timer of the bell's own.
+              onDismiss={() => markAttentionDone(item)}
+              onMarkDone={markAttentionDone}
+              onManagementStart={holdFocus}
+              context={contextFor.forAttention(item)}
+              menuItems={
+                snooze.enabled
+                  ? snoozeMenuItems(
+                      (until) => snooze.attention(item, until),
+                      snooze.pending,
+                    )
+                  : undefined
+              }
+              feedback={
+                item.kind === 'approval'
+                  ? feedbackFor(item.source.notificationId)
+                  : undefined
+              }
+            />
+          );
+        })
       )}
       {/* archive#3222: the moment the row budget bites, say so — the reader
           arrived from the bell badge, which counts the whole pending set. */}
-      {attentionItems.length !== pendingTotal && attentionCount && (
+      {pendingVisible !== pendingTotal && attentionCount && (
         <p className="notification-history__more" role="status">
           Showing {attentionCount}.{' '}
           <button
@@ -411,6 +471,8 @@ export function NotificationHistory({
           dismissalFor(notification.id) || (
             <NotificationHistoryItem
               key={notification.id}
+              onOpen={onClose}
+              onManagementStart={holdFocus}
               notification={notification}
               answerability={answerabilityFor(notification)}
               isActionPending={actionMutation.isPending}
@@ -432,92 +494,111 @@ export function NotificationHistory({
       )
     );
 
-  // Portalled out of the header: the mobile toolbar is a stacking context at
-  // z-index 200, so this popover's z-index could never lift it above the fixed
-  // coding tabs and dock while it rendered inside.
-  return createPortal(
+  const content = (
     <>
-      {isSheet ? (
-        <div
-          className="notification-history-backdrop"
-          aria-hidden="true"
-          data-testid="notification-history-backdrop"
-        />
-      ) : null}
-      <div
-        ref={dropdownRef}
-        className={`notification-history${isSheet ? ' notification-history--sheet' : ''}`}
-        tabIndex={-1}
-        {...(isSheet
-          ? { role: 'dialog', 'aria-labelledby': 'notification-history-title' }
-          : {})}
-      >
-        <div className="notification-history__header">
-          <h2
-            id="notification-history-title"
-            className="notification-history__title"
+      <div className="notification-history__header">
+        <h2
+          id="notification-history-title"
+          className="notification-history__title"
+        >
+          Notifications
+        </h2>
+        <div className="notification-history__header-actions">
+          <button
+            type="button"
+            className="notification-history__link"
+            onClick={viewAll}
           >
-            Notifications
-          </h2>
-          <div className="notification-history__header-actions">
-            <button
-              type="button"
-              className="notification-history__link"
-              onClick={viewAll}
-            >
-              View all notifications
-            </button>
-          </div>
+            View all notifications
+          </button>
         </div>
-        {itemCount === 0 ? (
-          <div className="notification-history__content">
-            {listsLoading ? (
-              <SkeletonList count={3} label="Loading notifications" />
-            ) : listsError ? (
-              <ErrorState
-                variant="compact"
-                title="Unable to load notifications"
-                description={describeReadFailure(listsError)}
-                action={
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      void refetchNotifications();
-                      void refetchAttention();
-                    }}
-                  >
-                    Retry
-                  </Button>
-                }
-              />
-            ) : (
-              /* empty-state action: notifications require no user setup */
-              <Empty
-                variant="compact"
-                label="All caught up"
-                description="Approvals, failures, and finished work show up here."
-              />
-            )}
-          </div>
-        ) : (
-          <>
-            <InboxTabs
-              tab={tab}
-              onChange={setChosenTab}
-              attentionBadge={attentionCount}
-            />
-            <div
-              className="notification-history__content"
-              role="tabpanel"
-              id={`notification-history-panel-${tab}`}
-              aria-labelledby={`notification-history-tab-${tab}`}
-            >
-              {tab === 'attention' ? attentionPanel : activityPanel}
-            </div>
-          </>
-        )}
       </div>
-    </>,
+      {itemCount === 0 ? (
+        <div className="notification-history__content notification-history__content--state">
+          {listsLoading ? (
+            <SkeletonList count={3} label="Loading notifications" />
+          ) : listsError ? (
+            <ErrorState
+              variant="compact"
+              title="Unable to load notifications"
+              description={describeReadFailure(listsError)}
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    void refetchNotifications();
+                    void refetchAttention();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            />
+          ) : (
+            /* empty-state action: notifications require no user setup */
+            <Empty
+              variant="compact"
+              label="All caught up"
+              description="Approvals, failures, and finished work show up here."
+            />
+          )}
+        </div>
+      ) : (
+        <>
+          {/* The attention count is `attentionCountLabel`'s output: the
+              badge's own number, or "shown of total" when the row budget
+              bites (archive#3222). */}
+          <Tabs
+            id="notification-history"
+            className="notification-history__tabs"
+            aria-label="Notification lists"
+            fill
+            activation="automatic"
+            activeKey={tab}
+            onSelect={(key) => setChosenTab(key as InboxTab)}
+            items={INBOX_TABS.map(({ id, label }) => ({
+              key: id,
+              label,
+              ...(id === 'attention' && attentionCount
+                ? { count: attentionCount }
+                : {}),
+            }))}
+          />
+          <div
+            className="notification-history__content"
+            role="tabpanel"
+            id={tabPanelElementId('notification-history', tab)}
+            aria-labelledby={tabElementId('notification-history', tab)}
+          >
+            {tab === 'attention' ? attentionPanel : activityPanel}
+          </div>
+        </>
+      )}
+    </>
+  );
+  if (isSheet) {
+    return (
+      <ResponsiveDialogSurface
+        onClose={onClose}
+        ariaLabelledBy="notification-history-title"
+        layer="dialog"
+        overlayClassName="notification-history-overlay"
+        panelClassName="notification-history notification-history--sheet notification-history--with-handle"
+      >
+        <div
+          className="notification-history__sheet-content"
+          ref={dropdownRef}
+          tabIndex={-1}
+        >
+          {content}
+        </div>
+      </ResponsiveDialogSurface>
+    );
+  }
+  return createPortal(
+    <div ref={dropdownRef} className="notification-history" tabIndex={-1}>
+      {content}
+    </div>,
     document.body,
   );
 }
@@ -528,71 +609,6 @@ const INBOX_TABS: { id: InboxTab; label: string }[] = [
   { id: 'attention', label: 'Needs attention' },
   { id: 'activity', label: 'Activity' },
 ];
-
-/**
- * A two-tab strip with roving arrow-key focus (WAI-ARIA tabs pattern). The
- * attention tab's chip is `attentionCountLabel`'s output — the badge's own
- * number, or "shown of total" when the row budget bites (archive#3222) — so
- * the tab carries what the old section heading did.
- */
-function InboxTabs({
-  tab,
-  onChange,
-  attentionBadge,
-}: {
-  tab: InboxTab;
-  onChange: (tab: InboxTab) => void;
-  attentionBadge: string | null;
-}) {
-  return (
-    <div
-      className="notification-history__tabs"
-      role="tablist"
-      aria-label="Notification lists"
-    >
-      {INBOX_TABS.map(({ id, label }, index) => {
-        const selected = id === tab;
-        return (
-          <button
-            key={id}
-            id={`notification-history-tab-${id}`}
-            type="button"
-            role="tab"
-            className="notification-history__tab"
-            aria-selected={selected}
-            aria-controls={`notification-history-panel-${id}`}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(id)}
-            onKeyDown={(event) => {
-              const nextIndex = nextTabIndex(
-                index,
-                INBOX_TABS.length,
-                event.key,
-              );
-              if (nextIndex === null) return;
-              event.preventDefault();
-              const next = INBOX_TABS[nextIndex];
-              onChange(next.id);
-              document
-                .getElementById(`notification-history-tab-${next.id}`)
-                ?.focus();
-            }}
-          >
-            {label}
-            {id === 'attention' && attentionBadge && (
-              <>
-                {' '}
-                <span className="notification-history__tab-count">
-                  {attentionBadge}
-                </span>
-              </>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function useClickOutside(
   isOpen: boolean,
@@ -620,16 +636,32 @@ function useClickOutside(
  * rather than vanishing: the list must not jump under the user's finger while
  * they are still triaging it.
  */
-function DismissedRow({ id, onUndo }: { id: string; onUndo?: () => void }) {
+function DismissedRow({
+  id,
+  activity,
+  held = false,
+  onUndo,
+}: {
+  id: string;
+  activity: boolean;
+  /** Held behind the shared notice's window rather than the bell's own timer. */
+  held?: boolean;
+  onUndo?: () => void;
+}) {
+  const message = activity
+    ? onUndo
+      ? 'Notification dismissed'
+      : 'Dismissing notification…'
+    : onUndo
+      ? 'Marked done'
+      : 'Marking done…';
   return (
     <div
-      className="notification-history__dismissed"
+      className={`notification-history__dismissed${held ? ' notification-history__dismissed--held' : ''}`}
       role="status"
       data-dismissal-id={id}
     >
-      <span className="notification-history__dismissed-label">
-        {onUndo ? 'Dismissed' : 'Dismissing…'}
-      </span>
+      <span className="notification-history__dismissed-label">{message}</span>
       {onUndo && (
         <button
           type="button"

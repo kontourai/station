@@ -11,6 +11,7 @@ import {
 } from '@kontourai/station-shared/display-reveal';
 import { approvalDecisionBody } from '@kontourai/station-shared/input-request';
 import {
+  SESSION_ALL_GRANT_LABEL,
   STATION_BROWSER_SERVER_GRANT_LABEL,
   type ToolRequestRuleGrant,
   type ToolRequestServerGrant,
@@ -32,6 +33,7 @@ import {
   readApprovalAnswerState,
   subscribeApprovalAnswers,
 } from '../../hooks/orchestration/answerRequest';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
@@ -64,6 +66,11 @@ import {
 } from './bounded-tool-result';
 import { ClaudeArtifactCard } from './ClaudeArtifactCard';
 import { claudeArtifactLinkOf } from './claude-artifact-link';
+import { DeviceAccessProposalCard } from './DeviceAccessProposalCard';
+import {
+  deviceAccessProposalId,
+  isDeviceAccessProposalCall,
+} from './device-access-proposal-result';
 import { DecisionActionRow, DecisionButtons } from './InputRequestDecision';
 import { LoadFullContent } from './LoadFullContent';
 import { transcriptMcpToolRef } from './mcp-app-tool-ref';
@@ -148,6 +155,7 @@ export interface ToolCallData {
   approvalSessionGrant?: ToolRequestSessionGrant;
   approvalServerGrant?: ToolRequestServerGrant;
   approvalRuleGrant?: ToolRequestRuleGrant;
+  approvalAllGrant?: true;
   cancelled?: boolean;
   approvalStatus?:
     | 'auto-approved'
@@ -165,7 +173,13 @@ export interface ToolCallData {
 export type ToolApprovalOutcome = 'answered' | 'already-settled';
 
 type ToolApprovalHandler = (
-  action: 'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny',
+  action:
+    | 'once'
+    | 'trust'
+    | 'trust-server'
+    | 'trust-rule'
+    | 'trust-all'
+    | 'deny',
 ) => undefined | Promise<ToolApprovalOutcome | undefined>;
 
 interface ToolCallDisplayProps {
@@ -556,6 +570,9 @@ function ToolCallRow({
                 ? toolCall.approvalRuleGrant
                 : (contentGate.ruleGrant ?? undefined)
             }
+            allGrant={
+              contentGate.allGrant ?? toolCall.approvalAllGrant === true
+            }
             sessionGrant={
               // Grants derive from the resolved request once it is loaded.
               // A registry-route part (no request binding) is judged by its
@@ -619,11 +636,13 @@ function gatedDecisionBody(
   grantLabel: string | undefined,
   serverGrant: ToolRequestServerGrant,
   ruleGrant: ToolRequestRuleGrant | undefined,
+  allGrant: boolean,
 ) {
   const body = approvalDecisionBody(
     grantLabel,
     serverGrant === 'server' ? STATION_BROWSER_SERVER_GRANT_LABEL : undefined,
     ruleGrant?.label,
+    allGrant ? SESSION_ALL_GRANT_LABEL : undefined,
   );
   return !gate || gate.allowable
     ? body
@@ -672,6 +691,7 @@ function useApprovalDecision(
     ? { ...reference, authorityKey: target?.requestScope?.authorityKey }
     : undefined;
   const admission = useRef(false);
+  const checkingRef = useRef(false);
   const [checking, setChecking] = useState(false);
   const [localPhase, setPhase] = useState<ApprovalPhase>('idle');
   const shared = useSyncExternalStore(subscribeApprovalAnswers, () =>
@@ -709,7 +729,7 @@ function useApprovalDecision(
     detail?: string;
   } | null>(null);
   const [localChosen, setChosen] = useState<
-    'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny'
+    'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny'
   >();
   const chosen = shared
     ? shared.decision === 'decline'
@@ -719,7 +739,9 @@ function useApprovalDecision(
           ? 'trust-server'
           : shared.sessionGrantScope === 'rule'
             ? 'trust-rule'
-            : 'trust'
+            : shared.sessionGrantScope === 'all'
+              ? 'trust-all'
+              : 'trust'
         : 'once'
     : localChosen;
   const failure =
@@ -731,7 +753,13 @@ function useApprovalDecision(
         }
       : null);
   const decide = (
-    action: 'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny',
+    action:
+      | 'once'
+      | 'trust'
+      | 'trust-server'
+      | 'trust-rule'
+      | 'trust-all'
+      | 'deny',
   ) => {
     if (denied || phase !== 'idle' || admission.current) return;
     admission.current = true;
@@ -771,22 +799,38 @@ function useApprovalDecision(
       },
     );
   };
+  const runCheck = async (manual: boolean): Promise<'settled' | 'pending'> => {
+    if (!onCheck || checkingRef.current) return 'pending';
+    checkingRef.current = true;
+    if (manual) setChecking(true);
+    try {
+      const outcome = await onCheck();
+      setPhase(outcome === 'pending' ? 'idle' : 'already-settled');
+      admission.current = outcome !== 'pending';
+      setFailure(null);
+      return 'settled';
+    } catch (error) {
+      if (manual) {
+        setFailure({
+          summary: describeStationFailure(error, target?.station).body,
+        });
+      }
+      return 'pending';
+    } finally {
+      checkingRef.current = false;
+      if (manual) setChecking(false);
+    }
+  };
+  const backgroundCheck = useBackgroundStatusReconciliation({
+    active: Boolean(onCheck) && (phase === 'sent' || phase === 'unconfirmed'),
+    resetKey: `${reference?.apiBase ?? ''}:${reference?.authorityKey ?? ''}:${reference?.threadId ?? ''}:${reference?.requestId ?? ''}:${reference?.requestEventId ?? ''}:${phase}`,
+    initialDelayMs: phase === 'unconfirmed' ? 2_000 : 2_500,
+    intervalsMs: [2_000, 4_000, 8_000],
+    check: () => runCheck(false),
+  });
   const check = onCheck
     ? async () => {
-        if (checking) return;
-        setChecking(true);
-        try {
-          const outcome = await onCheck();
-          setPhase(outcome === 'pending' ? 'idle' : 'already-settled');
-          admission.current = outcome !== 'pending';
-          setFailure(null);
-        } catch (error) {
-          setFailure({
-            summary: describeStationFailure(error, target?.station).body,
-          });
-        } finally {
-          setChecking(false);
-        }
+        await runCheck(true);
       }
     : undefined;
   return {
@@ -796,6 +840,7 @@ function useApprovalDecision(
     chosen,
     checking,
     check,
+    showSentCheck: phase === 'sent' && backgroundCheck.exhausted,
     busy: denied || phase !== 'idle',
   };
 }
@@ -805,18 +850,21 @@ function ApprovalDecisionStatus({
   failure,
   check,
   checking,
+  showSentCheck,
 }: {
   phase: ApprovalPhase;
   failure: { summary: string; detail?: string } | null;
   check?: () => Promise<void>;
   checking?: boolean;
+  showSentCheck?: boolean;
 }) {
   // The chosen button already reads "Allowing…" / "Denying…" while a
-  // decision is in flight, so no sentence repeats it. A sent decision whose
-  // settlement has not arrived keeps only the way to check on it.
+  // decision is in flight, so no sentence or extra row interrupts the normal
+  // happy path. Accepted decisions reconcile quietly in the background and
+  // offer Check status only if background checks exhaust without settling.
   return (
     <>
-      {phase === 'sent' && check && (
+      {phase === 'sent' && showSentCheck && check && (
         <p className="tool-call__approve-status">
           <Button pending={checking} onClick={() => void check()}>
             Check status
@@ -862,6 +910,8 @@ interface ToolApprovalControlProps {
   serverGrant: ToolRequestServerGrant;
   /** The command-prefix choice, where the request offers one. */
   ruleGrant?: ToolRequestRuleGrant;
+  /** Whether the request offers the session-wide grant. */
+  allGrant?: boolean;
   reference?: ApprovalAnswerReference;
   onCheck?: () => Promise<'pending' | 'already-settled'>;
   /** The request's reported tool name — never the row's display name. */
@@ -929,6 +979,7 @@ function ToolApprovalControls({
 function ToolApprovalSheet({
   serverGrant,
   ruleGrant,
+  allGrant = false,
   contentGate,
   reference,
   onApprove,
@@ -945,8 +996,16 @@ function ToolApprovalSheet({
   openGrouped: () => boolean;
   grouped?: boolean;
 }) {
-  const { phase, failure, decide, chosen, busy, check, checking } =
-    useApprovalDecision(onApprove, onCheck, reference);
+  const {
+    phase,
+    failure,
+    decide,
+    chosen,
+    busy,
+    check,
+    checking,
+    showSentCheck,
+  } = useApprovalDecision(onApprove, onCheck, reference);
   const sheet = useRequestSheet(true);
   // Accepted but not yet settled reads as in progress, not as a frozen
   // sheet: the row stays until the durable `request.resolved` removes it.
@@ -958,11 +1017,18 @@ function ToolApprovalSheet({
       failure={failure}
       check={check}
       checking={checking}
+      showSentCheck={showSentCheck}
     />
   );
   const actions = (
     <DecisionActionRow
-      body={gatedDecisionBody(contentGate, grantLabel, serverGrant, ruleGrant)}
+      body={gatedDecisionBody(
+        contentGate,
+        grantLabel,
+        serverGrant,
+        ruleGrant,
+        allGrant,
+      )}
       busy={busy}
       inFlight={inFlight}
       chosen={chosen}
@@ -1012,10 +1078,19 @@ function ToolApprovalButtons({
   grantToolName,
   serverGrant,
   ruleGrant,
+  allGrant = false,
   sessionGrant,
 }: ToolApprovalControlProps) {
-  const { phase, failure, decide, chosen, check, checking, busy } =
-    useApprovalDecision(onApprove, onCheck, reference);
+  const {
+    phase,
+    failure,
+    decide,
+    chosen,
+    check,
+    checking,
+    showSentCheck,
+    busy,
+  } = useApprovalDecision(onApprove, onCheck, reference);
   // #2915/#2916: undefined where no session grant is offered.
   const grantLabel = toolRequestGrantLabel(grantToolName, sessionGrant);
   // #3390: the options come from the approval's decision body. #2316: the
@@ -1031,6 +1106,7 @@ function ToolApprovalButtons({
           grantLabel,
           serverGrant,
           ruleGrant,
+          allGrant,
         )}
         busy={busy}
         inFlight={phase === 'sending' || phase === 'sent'}
@@ -1042,6 +1118,7 @@ function ToolApprovalButtons({
         failure={failure}
         check={check}
         checking={checking}
+        showSentCheck={showSentCheck}
       />
     </>
   );
@@ -1357,6 +1434,26 @@ function ToolCallDisplayComponent(
                   componentProps={{ proposal, sessionId: props.sessionId }}
                 />
               )}
+            </>
+          );
+        }}
+      </LoadFullContent>
+    );
+  }
+  if (isDeviceAccessProposalCall(props.toolCall)) {
+    return (
+      <LoadFullContent
+        threadId={props.toolCall.contentThreadId}
+        value={{ output: props.toolCall.output ?? props.toolCall.result }}
+      >
+        {(full) => {
+          const id = deviceAccessProposalId(
+            full?.output ?? props.toolCall.output ?? props.toolCall.result,
+          );
+          return (
+            <>
+              <ToolCallRow {...props} />
+              {id && <DeviceAccessProposalCard key={id} id={id} />}
             </>
           );
         }}

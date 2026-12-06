@@ -205,12 +205,19 @@ export async function checkRepositoryConfig(
   cwd: string,
   purpose: RepositoryConfigPurpose,
   gitArgs: readonly string[] = [],
+  env?: NodeJS.ProcessEnv,
 ): Promise<RepositoryConfigVerdict> {
   let stdout: string;
   try {
     ({ stdout } = await execGit(
       [...gitArgs, 'config', '--show-scope', '--null', '--list'],
-      { cwd, encoding: 'utf-8', timeout: 10_000, maxBuffer: 4 * 1024 * 1024 },
+      {
+        cwd,
+        encoding: 'utf-8',
+        timeout: 10_000,
+        maxBuffer: 4 * 1024 * 1024,
+        ...(env ? { env } : {}),
+      },
     ));
   } catch {
     return { ok: false, code: 'repository-config-unreadable' };

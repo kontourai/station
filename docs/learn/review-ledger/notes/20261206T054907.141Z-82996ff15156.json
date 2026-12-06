@@ -1,0 +1,7 @@
+{
+  "revision": "c310678035b868afb642fbf482f2b7c29367b043",
+
+  "notes": [
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the Changesets dependency and snapshot changes as release tooling. App runtime dependencies, Android data collection declarations, and the documented transmission paths are unaffected.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

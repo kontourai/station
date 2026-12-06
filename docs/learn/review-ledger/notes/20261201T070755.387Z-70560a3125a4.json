@@ -1,0 +1,9 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Read the citing pages' pointers to the SDK reference. The edit renames the noun in the hook-group heading and sentence (Provider mutations); hook names, signatures and other anchors are unchanged, and no citing page links the renamed heading.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Read the citing pages' pointers to the SDK reference. The edit renames the noun in the hook-group heading and sentence (Provider mutations); hook names, signatures and other anchors are unchanged, and no citing page links the renamed heading.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

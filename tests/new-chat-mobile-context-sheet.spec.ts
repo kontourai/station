@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
@@ -159,7 +158,6 @@ async function seedRoutes(page: Page) {
 
 async function openNewChat(page: Page) {
   await page.goto('/?dock=open');
-  await dismissSetupLauncher(page);
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await expect(
     page.getByRole('menuitem', { name: 'New chat', exact: true }),

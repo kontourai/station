@@ -1,0 +1,7 @@
+{
+  "revision": "6be77891662f8ecdfab8c31074bee60894f7f7ad",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed against the connections.md edit (an engine address links to the engine's own page; the delete cut-off is the reply). This guide covers machine relationships and makes no claim about a provider's page, so nothing changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

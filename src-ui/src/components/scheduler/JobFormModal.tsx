@@ -335,7 +335,7 @@ export function JobFormModal({
     : undefined;
   const repairTarget = repairCandidate
     ? repairRoute === 'models'
-      ? '/connections/models'
+      ? '/customize/providers'
       : repairRoute === 'edit'
         ? `/agents/${encodeURIComponent(repairCandidate.slug)}`
         : undefined
@@ -766,7 +766,8 @@ export function JobFormModal({
               onSetupAgent && (
                 <Button
                   type="button"
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   onClick={() => onSetupAgent(repairTarget)}
                 >
                   {repairCandidate

@@ -5,6 +5,7 @@ import {
   FAST_CHECKS_PLAN_KIND,
   FAST_CHECKS_RECEIPT_KIND,
   FAST_CHECKS_SHARD_COUNT,
+  fastChecksShardCount,
   parseFastChecksShard,
   sliceFastChecksPlan,
   validateFastChecksPlan,
@@ -115,6 +116,49 @@ function verify({
     headSha: HEAD,
   });
 }
+
+describe('fast-checks adaptive shard count', () => {
+  // Small and medium plans keep exactly their pre-#5829 counts; only a plan
+  // above 1,600 files (four shards of 400) takes more than four.
+  test.each([
+    [0, 1],
+    [1, 1],
+    [100, 1],
+    [101, 2],
+    [200, 2],
+    [201, 3],
+    [300, 3],
+    [301, 4],
+    [1193, 4],
+    [1571, 4],
+    [1600, 4],
+    [1601, 5],
+    [2000, 5],
+    [2001, 6],
+    [2758, 7],
+    [3200, 8],
+    [6400, 16],
+    [6401, 16],
+    [100000, 16],
+  ])('%i files take %i shard(s)', (fileCount, expected) => {
+    expect(fastChecksShardCount(fileCount)).toBe(expected);
+  });
+
+  test('never exceeds the maximum and keeps every large shard at 400 files or fewer', () => {
+    for (let fileCount = 0; fileCount <= 6400; fileCount += 1) {
+      const count = fastChecksShardCount(fileCount);
+      expect(count).toBeGreaterThanOrEqual(1);
+      expect(count).toBeLessThanOrEqual(16);
+      if (fileCount > 1600) expect(fileCount / count).toBeLessThanOrEqual(400);
+    }
+  });
+
+  test.each([-1, 1.5, Number.NaN, '5'])('rejects %s', (value) => {
+    expect(() => fastChecksShardCount(value as number)).toThrow(
+      'non-negative integer',
+    );
+  });
+});
 
 describe('fast-checks shard slicing', () => {
   test('parses exactly k/n within bounds', () => {
@@ -442,6 +486,40 @@ describe('fast-checks aggregate verdict', () => {
       mutateReceipts: (receipts) => [...receipts, receipts[0]],
     });
     expect(findings).toContain('shard 1/4 has two receipts for attempt 1');
+  });
+
+  test.each([5, 7, 16])(
+    'passes a %i-way plan when every shard ran its slice',
+    (shardCount) => {
+      const groups = [
+        {
+          resourceGroup: 'ordinary',
+          files: Array.from({ length: 16 }, (_, i) => `a/f${i}.test.ts`),
+        },
+      ];
+      const { findings, notes } = verify({
+        subject: plan(groups, { shardCount }),
+      });
+      expect(findings).toEqual([]);
+      expect(notes).toHaveLength(shardCount);
+    },
+  );
+
+  test('fails a plan split more ways than the maximum', () => {
+    const subject = plan(SEVEN_FILES.groups, {
+      shardCount: 16,
+    });
+    const planText = `${JSON.stringify(subject, null, 2)}\n`;
+    expect(
+      verifyFastChecks({
+        needs: successNeeds,
+        planText,
+        receipts: receiptsFor(subject, planText),
+        shardCount: 17,
+        runId: RUN_ID,
+        headSha: HEAD,
+      }).findings,
+    ).toContain('plan exceeds the maximum 16 shards');
   });
 
   test('fails a plan split a different number of ways than required', () => {

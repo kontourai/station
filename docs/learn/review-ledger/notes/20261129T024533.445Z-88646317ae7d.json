@@ -1,0 +1,7 @@
+{
+  "revision": "23af4ddc41fc6c13a025e200cafa2aa2bdcfc576",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Device toolchain section does not describe the hub's environment allowlist or SDK discovery; adding the default SDK root to the hub environment changes no claim there.","inputs":["docs/architecture/module-map.md","src-server/services/devices/toolchain/device-hub-supervisor.ts"]}
+  ]
+}

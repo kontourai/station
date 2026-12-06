@@ -11,18 +11,27 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
+import { standardAdbDirs } from '../../device-host-tools.js';
 import type { HubHelper } from '../device-hub-helpers.js';
 import {
   DeviceHubSupervisor,
   deviceHubEnvironment,
   type SupervisedChild,
 } from '../device-hub-supervisor.js';
+import { setConfiguredJavaHomeReader } from '../device-java-runtime.js';
+import {
+  findAndroidSdkRoot,
+  setConfiguredAndroidSdkReader,
+} from '../device-platform-readiness.js';
 
 const runDirs: string[] = [];
 afterEach(() => {
+  setConfiguredAndroidSdkReader(undefined);
+  setConfiguredJavaHomeReader(undefined);
   for (const dir of runDirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -54,10 +63,17 @@ function harness(
   options: {
     print?: (index: number) => string | undefined;
     version?: string;
+    mayRestartForSdkChange?: () => boolean;
+    resolveFfmpeg?: () => Promise<string | null>;
   } = {},
 ) {
   const runDir = mkdtempSync(join(tmpdir(), 'station-hub-run-'));
   runDirs.push(runDir);
+  // Hermetic Java: a JAVA_HOME that has java, so the host's own JDKs (CI
+  // runners keep several) never change the hub's environment here.
+  const javaHome = join(runDir, 'jdk');
+  mkdirSync(join(javaHome, 'bin'), { recursive: true });
+  writeFileSync(join(javaHome, 'bin', 'java'), '');
   const killed: HubHelper[] = [];
   const killedRoots: string[] = [];
   const children: FakeChild[] = [];
@@ -116,6 +132,10 @@ function harness(
       rmSync(helper.stateFile, { force: true });
     },
     spawn,
+    ...(options.mayRestartForSdkChange
+      ? { mayRestartForSdkChange: options.mayRestartForSdkChange }
+      : {}),
+    ...(options.resolveFfmpeg ? { resolveFfmpeg: options.resolveFfmpeg } : {}),
     resolveRuntime: async () => ({ nodePath: '/usr/bin/node' }),
     probeReady: async () => true,
     now: () => clock,
@@ -130,6 +150,7 @@ function harness(
     env: {
       PATH: '/usr/bin',
       HOME: '/home/me',
+      JAVA_HOME: javaHome,
       STATION_API_KEY: 'secret',
       ANTHROPIC_API_KEY: 'k',
     },
@@ -221,6 +242,7 @@ describe('device hub supervisor', () => {
     expect(env).toEqual({
       PATH: '/usr/bin',
       HOME: '/home/me',
+      JAVA_HOME: join(h.runDir, 'jdk'),
       NODE_OPTIONS: `--require ${JSON.stringify(guardPath)}`,
       STATION_HUB_GUARD_SECRET: secret,
       TMPDIR: join(h.runDir, 'tmp'),
@@ -233,7 +255,43 @@ describe('device hub supervisor', () => {
     expect(readFileSync(guardPath, 'utf8')).toContain('x-station-hub-secret');
     // Station's own requests carry the same per-launch secret.
     expect(connection.headers).toEqual({ 'x-station-hub-secret': secret });
-    expect(deviceHubEnvironment({ STATION_TOKEN: 'x' })).toEqual({});
+    expect(
+      deviceHubEnvironment(
+        { STATION_TOKEN: 'x' },
+        { exists: () => false, listDir: () => [] },
+      ),
+    ).toEqual({});
+  });
+
+  test('the hub gets the Android SDK at its default location when no variable names it', () => {
+    const sdk = join('/home/me', 'Android', 'Sdk');
+    const env = deviceHubEnvironment(
+      { PATH: '/usr/bin', HOME: '/home/me' },
+      { platform: 'linux', exists: (path) => path === sdk },
+    );
+    expect(env.ANDROID_HOME).toBe(sdk);
+    expect(env.PATH).toBe(
+      [join(sdk, 'platform-tools'), join(sdk, 'emulator'), '/usr/bin'].join(
+        delimiter,
+      ),
+    );
+  });
+
+  test('an environment that names an SDK passes through unchanged, and nothing is added without one', () => {
+    const source = {
+      PATH: '/usr/bin',
+      HOME: '/home/me',
+      ANDROID_SDK_ROOT: '/opt/sdk',
+    };
+    expect(
+      deviceHubEnvironment(source, { platform: 'linux', exists: () => true }),
+    ).toEqual(source);
+    expect(
+      deviceHubEnvironment(
+        { PATH: '/usr/bin', HOME: '/home/me' },
+        { platform: 'linux', exists: () => false },
+      ),
+    ).toEqual({ PATH: '/usr/bin', HOME: '/home/me' });
   });
 
   test('each launch gets a fresh secret', async () => {
@@ -375,5 +433,287 @@ describe('device hub supervisor', () => {
     writeHelperState(h.runDir, 'UDID-1', 90_001, 3100);
     await h.supervisor.stop();
     expect(h.killedRoots).toEqual(['/home/devices/tools/expo-device-hub']);
+  });
+});
+
+describe('Android SDK location from Station settings', () => {
+  const tempDir = trackTempDirs();
+  // The SDK folders really exist: the lookup checks them on disk.
+  function sdks() {
+    const root = tempDir('station-android-sdks-');
+    const first = join(root, 'first');
+    const second = join(root, 'second');
+    mkdirSync(first);
+    mkdirSync(second);
+    return { first, second, missing: join(root, 'missing') };
+  }
+
+  test('the setting wins over the environment Station started with', () => {
+    const { first } = sdks();
+    const env = deviceHubEnvironment(
+      { PATH: '/usr/bin', HOME: '/home/me', ANDROID_HOME: '/opt/env-sdk' },
+      { platform: 'linux', configuredAndroidSdk: first },
+    );
+    expect(env.ANDROID_HOME).toBe(first);
+    expect(env.PATH?.split(delimiter)).toEqual([
+      join(first, 'platform-tools'),
+      join(first, 'emulator'),
+      '/usr/bin',
+    ]);
+    expect(
+      findAndroidSdkRoot({
+        platform: 'linux',
+        env: { ANDROID_HOME: '/opt/env-sdk' },
+        homeDir: '/home/me',
+        exists: () => true,
+        configured: first,
+      }),
+    ).toBe(first);
+    expect(standardAdbDirs({ ANDROID_HOME: '/opt/env-sdk' }, first)).toEqual([
+      join(first, 'platform-tools'),
+    ]);
+  });
+
+  test('a configured folder that does not exist is missing, not replaced by another SDK', () => {
+    const { missing } = sdks();
+    const source = { PATH: '/usr/bin', HOME: '/home/me' };
+    expect(
+      findAndroidSdkRoot({
+        platform: 'linux',
+        env: { ANDROID_HOME: '/opt/env-sdk' },
+        homeDir: '/home/me',
+        exists: (path) => path !== missing,
+        configured: missing,
+      }),
+    ).toBeUndefined();
+    expect(
+      deviceHubEnvironment(source, {
+        platform: 'linux',
+        // The default location exists, so only the configured choice stops it.
+        exists: (path) => path !== missing,
+        configuredAndroidSdk: missing,
+      }),
+    ).toEqual(source);
+  });
+
+  test('a change saved after startup reaches every lookup without a restart', () => {
+    const { first, second } = sdks();
+    let saved: string | undefined;
+    setConfiguredAndroidSdkReader(() => saved);
+    const lookup = () =>
+      findAndroidSdkRoot({
+        platform: 'linux',
+        env: {},
+        homeDir: '/home/me',
+        exists: (path) => path === first || path === second,
+      });
+    expect(lookup()).toBeUndefined();
+    saved = first;
+    expect(lookup()).toBe(first);
+    expect(standardAdbDirs({})).toEqual([join(first, 'platform-tools')]);
+    expect(deviceHubEnvironment({ PATH: '/usr/bin' }).ANDROID_HOME).toBe(first);
+    saved = `  ${second}  `;
+    expect(lookup()).toBe(second);
+    saved = '';
+    expect(lookup()).toBeUndefined();
+  });
+
+  test('an idle hub restarts with the changed SDK on its next use', async () => {
+    const { first, second } = sdks();
+    let saved = first;
+    setConfiguredAndroidSdkReader(() => saved);
+    const h = harness({ mayRestartForSdkChange: () => true });
+    await h.supervisor.ensureStarted();
+    expect(h.children[0]?.env.ANDROID_HOME).toBe(first);
+    // Unchanged: the running hub is reused.
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.ANDROID_HOME).toBe(second);
+    expect(h.children[1]?.env.PATH?.split(delimiter)[0]).toBe(
+      join(second, 'platform-tools'),
+    );
+  });
+
+  test('a hub serving an open device keeps its SDK until the device closes', async () => {
+    const { first, second } = sdks();
+    let saved = first;
+    let idle = false;
+    setConfiguredAndroidSdkReader(() => saved);
+    const h = harness({ mayRestartForSdkChange: () => idle });
+    await h.supervisor.ensureStarted();
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    expect(h.supervisor.state().state).toBe('running');
+    idle = true;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.ANDROID_HOME).toBe(second);
+  });
+
+  test('without an idle check a running hub is never restarted for the SDK', async () => {
+    const { first, second } = sdks();
+    let saved = first;
+    setConfiguredAndroidSdkReader(() => saved);
+    const h = harness();
+    await h.supervisor.ensureStarted();
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+  });
+});
+
+describe('Java for the Android SDK tools in the hub environment', () => {
+  const tempDir = trackTempDirs();
+  function jdk(name: string): string {
+    const home = join(tempDir('station-jdk-'), name);
+    mkdirSync(join(home, 'bin'), { recursive: true });
+    writeFileSync(join(home, 'bin', 'java'), '');
+    return home;
+  }
+
+  test("the hub gets Android Studio's Java when Station's environment has none", () => {
+    const studio = join('/home/me', 'android-studio', 'jbr');
+    const env = deviceHubEnvironment(
+      { PATH: '/usr/bin', HOME: '/home/me' },
+      {
+        platform: 'linux',
+        exists: (path) => path === join(studio, 'bin', 'java'),
+        listDir: () => [],
+        configuredAndroidSdk: undefined,
+      },
+    );
+    expect(env.JAVA_HOME).toBe(studio);
+    expect(env.PATH?.split(delimiter)).toEqual([
+      join(studio, 'bin'),
+      '/usr/bin',
+    ]);
+  });
+
+  test('an environment that already provides Java is passed through unchanged', () => {
+    const onPath = { PATH: '/usr/bin', HOME: '/home/me' };
+    expect(
+      deviceHubEnvironment(onPath, {
+        platform: 'linux',
+        exists: (path) => path === '/usr/bin/java',
+        listDir: () => [],
+        configuredAndroidSdk: undefined,
+      }),
+    ).toEqual(onPath);
+    const named = jdk('named');
+    const withHome = { PATH: '/usr/bin', HOME: '/home/me', JAVA_HOME: named };
+    expect(
+      deviceHubEnvironment(withHome, {
+        platform: 'linux',
+        configuredAndroidSdk: undefined,
+      }),
+    ).toEqual(withHome);
+  });
+
+  test('the Java setting wins and a change restarts an idle hub on its next use', async () => {
+    const first = jdk('first');
+    const second = jdk('second');
+    let saved = first;
+    setConfiguredJavaHomeReader(() => saved);
+    const h = harness({ mayRestartForSdkChange: () => true });
+    await h.supervisor.ensureStarted();
+    expect(h.children[0]?.env.JAVA_HOME).toBe(first);
+    expect(h.children[0]?.env.PATH?.split(delimiter)[0]).toBe(
+      join(first, 'bin'),
+    );
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    saved = second;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.JAVA_HOME).toBe(second);
+  });
+});
+
+describe('ffmpeg for Android screenshots and video', () => {
+  test("the hub gets Station's resolved ffmpeg as SERVE_EMU_FFMPEG", async () => {
+    const h = harness({ resolveFfmpeg: async () => '/opt/station/ffmpeg' });
+    await h.supervisor.ensureStarted();
+    expect(h.children[0]?.env.SERVE_EMU_FFMPEG).toBe('/opt/station/ffmpeg');
+  });
+
+  test('without an ffmpeg, or when the lookup fails, the hub still starts and is not told one', async () => {
+    const none = harness({ resolveFfmpeg: async () => null });
+    await none.supervisor.ensureStarted();
+    expect(none.children[0]?.env).not.toHaveProperty('SERVE_EMU_FFMPEG');
+    const failing = harness({
+      resolveFfmpeg: async () => {
+        throw new Error('locate failed');
+      },
+    });
+    await failing.supervisor.ensureStarted();
+    expect(failing.children).toHaveLength(1);
+    expect(failing.children[0]?.env).not.toHaveProperty('SERVE_EMU_FFMPEG');
+  });
+
+  test('an ffmpeg that appears later restarts an idle hub once, even with concurrent callers', async () => {
+    let ffmpeg: string | null = null;
+    const h = harness({
+      resolveFfmpeg: async () => ffmpeg,
+      mayRestartForSdkChange: () => true,
+    });
+    await h.supervisor.ensureStarted();
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    ffmpeg = '/usr/local/bin/ffmpeg';
+    await Promise.all([
+      h.supervisor.ensureStarted(),
+      h.supervisor.ensureStarted(),
+      h.supervisor.ensureStarted(),
+    ]);
+    expect(h.children).toHaveLength(2);
+    expect(h.children[1]?.env.SERVE_EMU_FFMPEG).toBe('/usr/local/bin/ffmpeg');
+  });
+
+  test('a hub restarted by someone else during the ffmpeg lookup is not restarted again', async () => {
+    let ffmpeg: string | null = null;
+    let release: () => void = () => {};
+    let holdNext = false;
+    const h = harness({
+      resolveFfmpeg: async () => {
+        if (holdNext) {
+          holdNext = false;
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        return ffmpeg;
+      },
+      mayRestartForSdkChange: () => true,
+    });
+    await h.supervisor.ensureStarted();
+    ffmpeg = '/usr/local/bin/ffmpeg';
+    holdNext = true;
+    // This caller is held in its lookup while an update restarts the hub.
+    const held = h.supervisor.ensureStarted();
+    await h.supervisor.restart();
+    expect(h.children).toHaveLength(2);
+    release();
+    await held;
+    expect(h.children).toHaveLength(2);
+  });
+
+  test('a hub serving an open device keeps its ffmpeg until the device closes', async () => {
+    let ffmpeg: string | null = null;
+    let idle = false;
+    const h = harness({
+      resolveFfmpeg: async () => ffmpeg,
+      mayRestartForSdkChange: () => idle,
+    });
+    await h.supervisor.ensureStarted();
+    ffmpeg = '/usr/local/bin/ffmpeg';
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(1);
+    idle = true;
+    await h.supervisor.ensureStarted();
+    expect(h.children).toHaveLength(2);
   });
 });

@@ -1,0 +1,17 @@
+{
+  "revision": "17fd2c4af3881b8d005a3af0697a322348794919",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Re-checked each page citing the Customize landing after fix round 1: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button or run-in-place fixes, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Re-checked each page citing the Customize landing after fix round 1: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button or run-in-place fixes, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Re-checked each page citing the Customize landing after fix round 1: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button or run-in-place fixes, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Re-checked each page citing the Customize landing after fix round 1: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button or run-in-place fixes, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Re-checked each page citing the Customize landing after fix round 1: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button or run-in-place fixes, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Re-checked each page citing the Customize landing after fix round 1: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button or run-in-place fixes, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

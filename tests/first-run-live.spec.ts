@@ -5,12 +5,9 @@ import { loadavg } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import {
-  type AuthenticatedE2ERequest,
-  expect,
-  test,
-} from './helpers/authenticated-request';
+import { expect, test } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
+import { assertFirstRunEngineChoice } from './helpers/first-run-engine-choice';
 import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import { waitForLazySurface } from './helpers/lazy-surface-readiness';
 import { waitForLocalUiAccessReadiness } from './helpers/local-ui-access-readiness';
@@ -49,8 +46,7 @@ const MODEL = 'station-dogfood:latest';
 const REPLY = 'First live Station chat works on mobile.';
 
 // Preserve the existing ceilings until repeated measurements cover the slow hosts.
-const SETUP_LAUNCHER_TIMEOUT_MS = 20_000;
-const SETUP_CHAPTER_TIMEOUT_MS = 20_000;
+const FIRST_HOME_TIMEOUT_MS = 20_000;
 const UNCONFIGURED_COMPOSER_TIMEOUT_MS = 20_000;
 const STATION_AGENT_PICKER_TIMEOUT_MS = 20_000;
 
@@ -151,7 +147,7 @@ async function recordSurfaceTiming(
                 (resource) => resource.startMs >= 0,
               ).length,
               resources: observed.resources.filter((resource) =>
-                /ConnectionsSectionFrame|ProviderSettings|ChatDockMobileOverflowSheet|MobileTaskSwitcher|ChatDockInbox|AgentPicker/.test(
+                /CustomizeSectionFrame|ProviderSettings|ChatDockMobileOverflowSheet|MobileTaskSwitcher|ChatDockInbox|AgentPicker/.test(
                   resource.asset,
                 ),
               ),
@@ -225,91 +221,11 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => performance.setResourceTimingBufferSize(1500));
 });
 
-async function openSetupWithoutTelemetryEndpoint(
-  page: Page,
-  request: AuthenticatedE2ERequest,
-) {
-  const [disclosure, status] = await Promise.all([
-    request.get('/api/usage-telemetry/disclosure'),
-    request.get('/api/usage-telemetry/status'),
-  ]);
-  await expect(disclosure).toBeOK();
-  await expect(status).toBeOK();
-  expect(await disclosure.json()).toMatchObject({
-    data: { endpointConfigured: false },
-  });
-  const { data: telemetry } = (await status.json()) as {
-    data: {
-      authorEndpoint?: string;
-      publishers: Record<
-        string,
-        { tier: string; reason?: string; userChoice?: string }
-      >;
-      liteInventoryRevision: string;
-      liteNotices?: Record<string, { inventoryRevision: string }>;
-    };
-  };
-  expect(telemetry.authorEndpoint ?? null).toBeNull();
-  const missingNotices: string[] = [];
-  for (const id of ['kontour', 'operator']) {
-    const publisher = telemetry.publishers[id];
-    expect(publisher).toBeDefined();
-    expect(['off', 'lite']).toContain(publisher?.tier);
-    expect(publisher?.reason).not.toBe('DNT');
-    expect(publisher?.userChoice).not.toBe('full');
-    if (
-      publisher?.tier === 'lite' &&
-      telemetry.liteNotices?.[id]?.inventoryRevision !==
-        telemetry.liteInventoryRevision
-    )
-      missingNotices.push(id);
-  }
-
-  await expect(
-    page.getByTestId('usage-telemetry-disclosure-modal'),
-  ).toHaveCount(0);
-  if (missingNotices.length) {
-    await page.getByRole('button', { name: 'Review choices' }).click();
-    const notice = page.getByTestId('usage-telemetry-disclosure-modal');
-    await notice.getByRole('button', { name: 'Not now' }).click();
-    await expect(notice).toHaveCount(0);
-    await expect
-      .poll(async () => {
-        const response = await request.get('/api/usage-telemetry/status');
-        const { data: current } = (await response.json()) as {
-          data: typeof telemetry;
-        };
-        return missingNotices.every(
-          (id) =>
-            current.liteNotices?.[id]?.inventoryRevision ===
-            current.liteInventoryRevision,
-        );
-      })
-      .toBe(true);
-  }
-
-  await expect(page.getByTestId('first-run-disclosure')).toHaveCount(0);
-  await page
-    .getByTestId('first-run-home-card')
-    .getByRole('button', { name: 'Open setup' })
-    .click();
-  await expect(page.getByTestId('first-run-engines')).toBeVisible({
-    timeout: SETUP_CHAPTER_TIMEOUT_MS,
-  });
-  await expect(page.getByTestId('first-run-disclosure')).toHaveCount(0);
-  await expect(
-    page.getByTestId('usage-telemetry-disclosure-modal'),
-  ).toHaveCount(0);
-}
-
-function newProjectAction(page: Page) {
-  return page
-    .getByRole('region', { name: 'Work actions' })
-    .getByRole('button', { name: /New Project/ });
-}
-
 // archive#1628: a short, dedicated desktop check that a fresh temp-home server
-// boots to Home's zero-project empty state with no dead end — deliberately
+// boots to Home's zero-project empty state with no dead end. This suite's
+// server discovers no engine and has no provider (`STATION_E2E_FIRST_RUN`), so
+// that state is Phase 2's engine choice (`first-run-05`): the cards come first
+// and the composer waits below them, with Start off and its reason beside it — deliberately
 // not a full chat round-trip (no ollama fixture) so the 'first-run' bucket's
 // weight budget is not meaningfully increased. Declared BEFORE the mobile
 // test below: both tests share one real temp-home server for the whole
@@ -341,66 +257,46 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
 
   if (!baseURL) throw new Error('First-run suite requires a UI base URL');
 
-  await recordSurfaceTiming(page, 'desktop-setup-launcher', async () => {
+  await recordSurfaceTiming(page, 'desktop-first-home', async () => {
     await page.goto(baseURL);
-    // The launcher is reachable on the FIRST click now. The usage-telemetry
-    // disclosure used to render over it — `OnboardingGate` mounts it after its
-    // children, so it lands on top of whatever else is up — and this spec had to
-    // find and answer it before it could touch anything. On a `pending` home
-    // that modal is not mounted at all; the disclosure is a step of the run,
-    // below.
-    await expect(page.getByTestId('setup-launcher')).toBeVisible({
-      timeout: SETUP_LAUNCHER_TIMEOUT_MS,
-    });
+    await assertFirstRunEngineChoice(page, { timeout: FIRST_HOME_TIMEOUT_MS });
   });
-  await expect(
-    page.getByTestId('usage-telemetry-disclosure-modal'),
-  ).toHaveCount(0);
   const initialProjects = (await (
     await authenticatedRequest.get('/api/projects')
   ).json()) as { success: boolean; data: unknown[] };
   expect(initialProjects.data).toEqual([]);
 
-  await page.getByRole('button', { name: 'Dismiss setup reminder' }).click();
-
-  await openSetupWithoutTelemetryEndpoint(page, authenticatedRequest);
-  const chapter = page.getByTestId('first-run-engines');
-  await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(page.getByText('Step 1 of 3')).toBeVisible();
-  await expect(page.getByRole('dialog').filter({ has: chapter })).toBeVisible();
-
-  // Deferring is a decision, and it is written down: the chapter closes, Home
-  // keeps the card that offers it, and a reload does not re-open it.
-  await chapter.getByRole('button', { name: 'Not now' }).click();
-  await expect(chapter).toHaveCount(0);
-  await expect(page.getByTestId('first-run-home-card')).toBeVisible();
-
-  // Polled: the write is deliberately fire-and-forget — closing the chapter is
-  // the user's decision and does not wait on the network — so an immediate read
-  // can beat it.
-  await expect
-    .poll(
-      async () => {
-        const payload = (await (
-          await authenticatedRequest.get('/config/app')
-        ).json()) as { data?: { firstRun?: { status?: string } } };
-        return payload.data?.firstRun?.status;
-      },
-      { timeout: 10_000 },
-    )
-    .toBe('skipped');
+  // Home is the whole first run: no wizard, launcher, setup card, tour or
+  // dialog, and nothing on it writes the home's first-run record.
+  const expectPlainFirstHome = async () => {
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
+    await expect(page.getByTestId('first-run-home-card')).toHaveCount(0);
+    await expect(page.getByTestId('first-run-coachmark')).toHaveCount(0);
+    await expect(page.getByTestId('home-found-engines')).toBeVisible();
+    await expect(page.getByText('Choose your AI')).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/');
+  };
+  await expectPlainFirstHome();
+  const firstRun = async () =>
+    (
+      (await (await authenticatedRequest.get('/config/app')).json()) as {
+        data?: { firstRun?: { status?: string } };
+      }
+    ).data?.firstRun?.status;
+  const recorded = await firstRun();
 
   await page.reload();
-  await expect(page.getByTestId('first-run-home-card')).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(chapter).toHaveCount(0);
-  // Deferring setup keeps both telemetry disclosure surfaces absent.
+  await assertFirstRunEngineChoice(page, { timeout: FIRST_HOME_TIMEOUT_MS });
+  await expectPlainFirstHome();
+  expect(await firstRun()).toBe(recorded);
+  // Deferring nothing keeps both telemetry disclosure surfaces as they were.
   await expect(
     page.getByTestId('usage-telemetry-disclosure-modal'),
   ).toHaveCount(0);
 
-  // An unfinished optional setup flow does not block entering a goal.
+  // No engine yet does not lock the page: a goal can still be typed, Start
+  // stays off with its reason beside it, and the way out is one click away.
   const goal = page.getByRole('textbox', { name: 'What would you like done?' });
   await expect(goal).toBeVisible();
   await expect(goal).toBeEditable();
@@ -409,9 +305,18 @@ test('desktop first run boots to a coherent zero-project Home view', async ({
     .getByRole('button', { name: 'Start', exact: true });
   await expect(startAgent).toBeDisabled();
   await goal.fill('Help me get started');
-  await expect(startAgent).toBeEnabled();
-  await expect(newProjectAction(page)).toBeVisible();
-  await expect(newProjectAction(page)).toBeEnabled();
+  await expect(goal).toHaveValue('Help me get started');
+  await expect(startAgent).toBeDisabled();
+  await expect(
+    page
+      .getByRole('form', { name: 'Start work' })
+      .getByText('Choose an engine above to start'),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByTestId('home-engine-choice')
+      .getByRole('button', { name: 'Connect a provider', exact: true }),
+  ).toBeEnabled();
 
   await expect(page.getByText(/^Error:/)).toHaveCount(0);
   browserHealth.assertHealthy();
@@ -496,15 +401,12 @@ test('phone first run recovers from no provider to a real streamed reply', async
     ollamaServer = ollama.server;
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await recordSurfaceTiming(page, 'phone-setup-launcher', async () => {
+    await recordSurfaceTiming(page, 'phone-first-home', async () => {
       await page.goto(baseURL);
-      await expect(page.getByTestId('setup-launcher')).toBeVisible({
-        timeout: SETUP_LAUNCHER_TIMEOUT_MS,
+      await assertFirstRunEngineChoice(page, {
+        timeout: FIRST_HOME_TIMEOUT_MS,
       });
     });
-    await expect(
-      page.getByText('Choose what powers Station', { exact: true }),
-    ).toBeVisible();
     const initialStatus = (await (
       await authenticatedRequest.get('/api/system/status')
     ).json()) as { providers?: { configuredChatReady?: boolean } };
@@ -516,37 +418,15 @@ test('phone first run recovers from no provider to a real streamed reply', async
       await authenticatedRequest.get('/api/projects')
     ).json()) as { success: boolean; data: unknown[] };
     expect(initialProjects.data).toEqual([]);
-    await page.getByRole('button', { name: 'Dismiss setup reminder' }).click();
-
-    const chapter = page.getByTestId('first-run-engines');
-    const firstRunStatus = (await (
-      await authenticatedRequest.get('/config/app')
-    ).json()) as { data?: { firstRun?: { status?: string } } };
-    if (firstRunStatus.data?.firstRun?.status === 'pending') {
-      await openSetupWithoutTelemetryEndpoint(page, authenticatedRequest);
-      await chapter.getByRole('button', { name: 'Not now' }).click();
-      await expect
-        .poll(
-          async () => {
-            const payload = (await (
-              await authenticatedRequest.get('/config/app')
-            ).json()) as { data?: { firstRun?: { status?: string } } };
-            return payload.data?.firstRun?.status;
-          },
-          { timeout: 10_000 },
-        )
-        .toBe('skipped');
-    } else {
-      expect(firstRunStatus.data?.firstRun?.status).toBe('skipped');
-      await expect(chapter).toHaveCount(0);
-    }
-    await newProjectAction(page).click();
-
+    // First-run Home offers no "Add a project" while the engine choice is open
+    // (the helper above asserts it is absent), so this journey opens New
+    // Project at its own route, as the sidebar's New Project does.
+    await page.goto(`${baseURL}/projects/new`);
+    await waitForLocalUiAccessReadiness(page);
     await expect(
       page.getByRole('heading', { name: 'New Project' }),
     ).toBeVisible();
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     const projectFolder = testInfo.outputPath('project-workspace');
     mkdirSync(projectFolder, { recursive: true, mode: 0o700 });
     execFileSync('git', ['init', '--initial-branch=main', projectFolder], {
@@ -556,17 +436,27 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await page
       .locator('input[placeholder="~/code/my-project"]')
       .fill(projectFolder);
+    await page.locator('#new-project-name').fill('Mobile Dogfood');
     await page
-      .locator('input[placeholder="My Project"]')
-      .fill('Mobile Dogfood');
-    await expect(page.getByRole('button', { name: /Coding/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(page).toHaveURL(
-      /\/projects\/mobile-dogfood\/layouts\/coding$/,
-    );
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
+    // New Project makes the project and opens its Overview; it chooses no
+    // layout. This journey works in the Coding layout, so it adds that the
+    // way Add layout does.
+    await expect(page).toHaveURL(/\/projects\/mobile-dogfood$/);
+    const applied = await page.evaluate(async () => {
+      const response = await fetch(
+        '/api/projects/mobile-dogfood/layouts/apply',
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ layoutId: 'builtin:coding' }),
+        },
+      );
+      return response.status;
+    });
+    expect(applied).toBeLessThan(300);
 
     await page.evaluate(() => {
       sessionStorage.setItem(
@@ -620,8 +510,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
       });
     });
     await expect(page.getByText(/^Error:/)).toHaveCount(0);
-    // Dismissing first-run is durable. Recovery remains available where it is
-    // relevant without covering the project workspace with the launcher again.
+    // Recovery stays where it is relevant, and nothing covers the workspace.
     await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
     // archive#3733 gave every Connections section ONE add action, named for what it
     // adds; the picker it opens is a route now, not a dialog (archive#3877 —
@@ -632,7 +521,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     // the same page — `heading "Connections"` beside `status "Loading view"` — for
     // the whole 15 s action timeout, twice with the shell header reading "Can't
     // connect". The view had not mounted. The route needs TWO lazy chunks under
-    // one Suspense boundary (`ConnectionsSectionFrame` and `ProviderSettingsView`,
+    // one Suspense boundary (`CustomizeSectionFrame` and `ProviderSettingsView`,
     // both in `AppViewContent`), so a slow second chunk withholds the first one's
     // action too — and the URL and the "Connections" heading both settle OUTSIDE
     // that boundary, which is why every signal this step had was already green.
@@ -640,14 +529,12 @@ test('phone first run recovers from no provider to a real streamed reply', async
     // The phone moves this page action out of the desktop header's slot.
     // The exact button name identifies the real action in either placement.
     const addModelConnection = page.getByRole('button', {
-      name: 'Add model connection',
+      name: 'Add provider',
       exact: true,
     });
     await recordSurfaceTiming(page, 'connections-models', async () => {
-      await emptyState
-        .getByRole('button', { name: 'Open Connections' })
-        .click();
-      await expect(page).toHaveURL(/\/connections\/models(?:\?|$)/);
+      await emptyState.getByRole('button', { name: 'Open Providers' }).click();
+      await expect(page).toHaveURL(/\/customize\/providers(?:\?|$)/);
 
       await waitForRouteViewTarget(
         {
@@ -669,20 +556,25 @@ test('phone first run recovers from no provider to a real streamed reply', async
       );
     });
     await addModelConnection.click();
-    await expect(page).toHaveURL(/\/connections\/models\/new(?:\?|$)/);
-    // Scope inside the picker — the background stack overview also renders an
-    // Ollama quickstart entry.
+    await expect(page).toHaveURL(/\/customize\/providers\/new(?:\?|$)/);
+    // The catalogue's Ollama row opens at its address; the check reaches the
+    // fixture Ollama before anything is saved, then the saved provider answers
+    // its own check.
     await page
-      .locator('.provider-picker-modal')
-      .getByRole('button', { name: /^Ollama/ })
-      .first()
+      .getByRole('region', { name: 'Run your own' })
+      .getByRole('button', { name: 'Ollama', exact: true })
       .click();
+    await page.getByLabel('Address').fill(ollama.origin);
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByLabel('Name').fill('First Run Ollama');
-    await page.getByLabel('Base URL').fill(ollama.origin);
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page).toHaveURL(/\/connections\/models\/[^/?]+(?:\?|$)/);
-    await page.getByRole('button', { name: 'Test connection' }).click();
-    await expect(page.getByText('Connection healthy')).toBeVisible();
+    await page.getByRole('button', { name: 'Check and add' }).click();
+    await expect(page.getByText(/Connected\. First Run Ollama/)).toBeVisible();
+    await page.getByRole('button', { name: 'Open provider page' }).click();
+    await expect(page).toHaveURL(/\/customize\/providers\/[^/?]+(?:\?|$)/);
+    await page.getByRole('button', { name: 'Retry check' }).click();
+    await expect(
+      page.getByText('Ready', { exact: true }).first(),
+    ).toBeVisible();
 
     await expect
       .poll(async () => {
@@ -723,7 +615,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     );
     // The mobile dock opens on Inbox without an active conversation.
     // Selecting the seeded chat reveals that conversation's actions.
-    const taskDialog = page.getByRole('region', { name: 'Inbox', exact: true });
+    const taskDialog = page.getByRole('region', { name: 'Chats', exact: true });
     await waitForLazySurface(
       page,
       {

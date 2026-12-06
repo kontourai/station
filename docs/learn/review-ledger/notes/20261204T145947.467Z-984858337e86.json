@@ -1,0 +1,27 @@
+{
+  "revision": "a894c0fee70b2d6cc85dd5a5c4e74d8a756bb42a",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited the Get One Connection section: a saved provider whose record could not be read answers 503 with the reason, and 404 is reserved for an id nothing saved holds. Checked against the by-id route, ConnectionService.readConnection and the route and service tests that persist an unreadable row beside a healthy one. The delete section's claim that a read by id settles an unknown outcome still holds.","inputs":["docs/reference/api.md","src-server/routes/connections/connections.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited the provider-delete paragraph: an address that names an engine or a connection that serves no model reads as not here with no provider action (a link to Engines for an engine), a failed read by id reads as could not read with the failure's own sentence and Retry only when asking again could help, settling a delete never reuses a read begun before the delete was sent, and a 404 after a refusal takes the provider out of the saved list. Checked each sentence against ProviderSettingsView.tsx, ProviderDetail.tsx and the inventory tests.","inputs":["docs/guides/connections.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed against the ConnectionService and by-id route change (a new readConnection that tells an unreadable saved row from an absent id). The module map's ConnectionService and inspector paragraphs describe observations, deadlines and publication, not the by-id read, so no claim changes.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/connections.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed against the api.md change (the Get One Connection section). The terminal transport this design cites is unchanged, so no claim in this design changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed against the ConnectionService change. The matrix lists scenarios and specs, none of which reads a connection by an unreadable id, so nothing here changes.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed against the api.md change. The guide makes no claim about GET /api/connections/:id or its status codes, so nothing here changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed against the connections.md change (provider page states for an address that is not a provider). This guide covers machine relationships and makes no claim about a provider's page, so nothing changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed against the ProviderSettingsView.tsx change, which alters only the missing-provider, unreadable-provider and delete-settling states of a saved provider's page. The walkthrough's claims about the Providers pages and the Models screenshot are unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed against the ConnectionService and ProviderSettingsView.tsx changes. The page's claims about admission, configuration matching and provider deletion in a disposable Station concern the smoke procedure, not the by-id read or the page's missing states, so nothing changes.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/connections/connection-service.ts","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The capture shows a provider's page in its ready state. This round changes only the missing, unreadable and delete-settling states of that page, so what the capture shows is unchanged.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The tour does not open a missing provider, an engine address or a delete. This round changes only those states of a provider's page, so what the recording shows is unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/ProviderSettingsView.tsx"]}
+  ]
+}

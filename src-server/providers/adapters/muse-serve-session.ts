@@ -36,6 +36,7 @@ import {
 } from '@kontourai/station-contracts/session-goal';
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { museInitialize } from '../../provider-handshakes.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
@@ -1531,14 +1532,9 @@ export class MuseServeSession {
     this.host = host;
     let result: unknown;
     try {
-      result = await host.connection.request(
-        'initialize',
-        {
-          clientInfo: { name: 'station', title: 'Station', version: '1' },
-          capabilities: { experimentalApi: false },
-        },
-        { timeoutMs: this.deps.handshakeTimeoutMs },
-      );
+      result = await host.connection.request('initialize', museInitialize(), {
+        timeoutMs: this.deps.handshakeTimeoutMs,
+      });
     } catch (error) {
       await this.closeHost();
       throw new MuseServeUnavailableError(

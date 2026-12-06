@@ -1,0 +1,7 @@
+{
+  "revision": "9e57a6dde7e168d2153c0345391acdc1a51c5b44",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Cites the e2e coverage matrix as the map of what browser specs cover. The matrix's one edit is the Automations row, now describing the automation page; the campaign's lane ownership, preview distinctions and evidence boundaries do not depend on how that row words the name disclosure.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

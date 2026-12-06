@@ -807,7 +807,8 @@ export function DelegationLauncher({
                   : 'Checking Project execution defaults before choosing a Station.'}
               {(projectFailed || portableProjectInvalid) && (
                 <Button
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   size="sm"
                   onClick={() => void retryProject()}
                 >

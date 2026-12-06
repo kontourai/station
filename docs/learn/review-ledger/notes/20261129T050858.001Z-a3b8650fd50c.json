@@ -1,0 +1,19 @@
+{
+  "revision": "9c1915baf4b59d9412c889b807d391bdfcf1dcd7",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked for storage, diagnostics and database-size claims after the Database storage report preview was added: an operator-only report in Settings › Diagnostics, station storage and storage_report measures every Station SQLite store, warns without refusing, never removes other products' stores, and stays out of telemetry. Nothing else this document says is affected by this source change.","inputs":["packages/sdk/package.json#/exports"]}
+  ]
+}

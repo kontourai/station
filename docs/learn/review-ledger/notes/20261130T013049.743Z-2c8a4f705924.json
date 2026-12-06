@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the only banner mention (the Customize list renders inside the left list pane); the sign-off fixes change the landing banners' implementation to PageCallout, not the skeleton or the list pane, so it holds.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

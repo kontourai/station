@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked: this page does not list GET /api/fs/browse entries or the repos answer; fs.ts and coding.ts only added optional fields, so no claim changed.","inputs":["docs/reference/api.md","src-server/routes/projects/fs.ts"]}
+  ]
+}

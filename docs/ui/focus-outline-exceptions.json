@@ -2,6 +2,11 @@
   "policy": "Legacy outline suppressions remain keyboard-visible through the global :focus-visible floor. New suppressions require explicit review and inventory.",
   "exceptions": [
     {
+      "path": "src-ui/src/components/acp-connections/ACPConnections.css",
+      "selector": ".engine-setup:focus",
+      "reason": "Programmatic section focus is not a visible control; the panel keeps its keyboard ring."
+    },
+    {
       "path": "src-ui/src/components/chat-start/StartComposer.css",
       "selector": ".start-composer__box .start-composer__input:focus-visible",
       "reason": "The rounded start-composer__box is the visible field and draws the 2px focus ring, as chat-input__capsule does, whenever its input matches :focus-visible, on any pointer. field-focus-ring.browser.test.tsx verifies the input has no second inner outline, the box is ringed, and a chip inside the box keeps its own outline."
@@ -47,7 +52,7 @@
       "reason": "The edit field restores a token-aligned focus-visible ring after its normal-state outline suppression."
     },
     {
-      "path": "src-ui/src/components/chat/chat.css",
+      "path": "src-ui/src/components/control-surfaces.css",
       "selector": ".message__rating-reason",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
@@ -152,11 +157,6 @@
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
     {
-      "path": "src-ui/src/views/ScheduleView.css",
-      "selector": ".schedule__filter-input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
       "path": "src-ui/src/views/SettingsView.css",
       "selector": ".settings__field input:focus, .settings__field textarea:focus, .settings__field select:focus, .voice-provider-section__select:focus",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
@@ -205,6 +205,11 @@
       "path": "src-ui/src/views/page-layout.css",
       "selector": ".page-section:focus",
       "reason": "Programmatic section focus is not a visible control."
+    },
+    {
+      "path": "src-ui/src/views/page-layout.css",
+      "selector": ".page-row .page-row__link:focus-visible",
+      "reason": "The ring moves, it is not removed: a linked row draws it around the whole row on the link's stretched ::after (.page-row .page-row__link:focus-visible::after), so the title words do not carry a second, smaller ring. Pinned by the Chromium test 'the linked row focus ring' in src-ui/src/__tests__/page-row-link.chromium.test.tsx, which measures that the ring is on the ::after and not on the link."
     },
     {
       "path": "src-ui/src/views/page-layout.css",

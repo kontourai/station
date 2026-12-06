@@ -25,7 +25,6 @@ import {
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -53,6 +52,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import { useShowSurface } from '../../contexts/useShowSurface';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isStationReadAccessRefusal } from '../../lib/queryDefaults';
 import { browserStarterWorkOperationStore } from '../../lib/starter-work-operation-store';
 import { requestTaskShaping } from '../../lib/task-shaping';
@@ -61,12 +61,17 @@ import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
 import { ProjectTaskSharingControl } from './ProjectTaskSharingControl';
 import {
+  ProjectPullRequestRollup,
+  TaskPullRequestRollup,
+} from './TaskPullRequestRollup';
+import {
   TASK_TONE,
   type TaskStatusPresentation,
 } from './taskStatusPresentation';
 import { useTaskBoardModel } from './useTaskBoardModel';
 import '../ProjectPage.css';
 import './ProjectTasksSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /** Human-readable label for a claim actor (roadmap archive#584, part of epic
  * archive#580, S4) — used by both the local-task guard and the provider-item badge. */
@@ -214,6 +219,9 @@ export function ProjectTasksSection({
       (!tasksData?.length || presentation === 'board' || tasksAccessRefused),
   );
   const sortedTasks = sortTasks(tasks);
+  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
+    'pull-request-agent-feedback',
+  );
   const board = useTaskBoardModel({
     projectSlug: slug,
     tasks,
@@ -665,6 +673,9 @@ export function ProjectTasksSection({
         </>
       }
     >
+      {presentation === 'board' && showPullRequestRollup && (
+        <ProjectPullRequestRollup entries={board.pullRequests.entries} />
+      )}
       {presentation === 'list' && (
         <nav
           className="project-tasks-section__collections"
@@ -946,6 +957,13 @@ export function ProjectTasksSection({
                           Open Task
                         </span>
                       </a>
+                      {board.pullRequests.entries?.[task.id]
+                        ?.linkedPullRequests !== undefined && (
+                        <TaskPullRequestRollup
+                          entry={board.pullRequests.entries[task.id]}
+                          projectId={projectId}
+                        />
+                      )}
                       <Button
                         size="sm"
                         aria-label={`Details for ${task.title}`}
@@ -1297,13 +1315,10 @@ function TaskDerivedBadge({
 }) {
   if (!presentation) return null;
   return (
-    <StatusBadge
-      tone={TASK_TONE[presentation.tone].badge}
-      status={
-        presentation.detail
-          ? `${presentation.word} · ${presentation.detail}`
-          : presentation.word
-      }
-    />
+    <StatusChip tone={TASK_TONE[presentation.tone].badge}>
+      {presentation.detail
+        ? `${presentation.word} · ${presentation.detail}`
+        : presentation.word}
+    </StatusChip>
   );
 }

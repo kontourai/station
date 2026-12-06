@@ -37,6 +37,7 @@ vi.mock('../hooks/useScheduler', () => ({
 }));
 
 import { CronPreview, cronToHuman } from '../components/scheduler/CronEditor';
+import { scheduleSentence } from '../views/schedule/automationRow';
 import { getScheduleStarterTemplates } from '../views/schedule/utils';
 
 const BRISBANE = 'Australia/Brisbane'; // UTC+10, no DST
@@ -120,43 +121,51 @@ describe("CronPreview asks the server in the schedule's zone", () => {
     expect(screen.getByText(/UTC/)).toBeTruthy();
   });
 
-  test("renders each occurrence as an INSTANT in the reader's zone, labelled", () => {
-    // #1536 R1: one convention for instants across the panel. An occurrence is a
-    // moment, so it reads where the reader is — the same as the jobs table's
-    // "Next Fire" column — and carries a short zone label so it can never be
-    // mistaken for the RULE above it, which is stated in the SCHEDULE's zone.
-    previewState.data = ['2026-09-06T22:00:00.000Z'];
-    render(
-      <CronPreview
-        schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone: BRISBANE }}
-      />,
-    );
+  test("renders each occurrence in the schedule's zone, the one the rule names", () => {
+    // One zone for the whole editor: the occurrences read in the schedule's
+    // zone like the rule above them, so the hour a person typed (8) is the hour
+    // the preview shows, wherever the reader is.
+    const previousTz = process.env.TZ;
+    process.env.TZ = DENVER;
+    try {
+      previewState.data = ['2026-09-06T22:00:00.000Z'];
+      render(
+        <CronPreview
+          schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone: BRISBANE }}
+        />,
+      );
 
-    const readerZoneLabel = new Intl.DateTimeFormat(undefined, {
-      timeZoneName: 'short',
-    })
-      .formatToParts(new Date('2026-09-06T22:00:00.000Z'))
-      .find((part) => part.type === 'timeZoneName')?.value;
-    const times = screen
-      .getAllByText(/2026|Mon|Sun|AM|PM|:/)
-      .map((node) => node.textContent ?? '')
-      .join(' | ');
-    expect(readerZoneLabel).toBeTruthy();
-    expect(times).toContain(readerZoneLabel as string);
-    // The RULE still speaks the schedule's zone, in IANA form (#1536 R6).
-    expect(screen.getByText(new RegExp(BRISBANE))).toBeTruthy();
+      const times = screen
+        .getAllByText(/2026|Mon|Sun|AM|PM|:/)
+        .map((node) => node.textContent ?? '')
+        .join(' | ');
+      // 22:00Z is 8:00 AM on Monday in Brisbane, and 4:00 PM Sunday in Denver.
+      expect(times).toContain('Mon');
+      expect(times).toContain('8:00');
+      expect(times).not.toContain('Sun');
+      expect(screen.getByText(new RegExp(BRISBANE))).toBeTruthy();
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
   });
 });
 
 /**
  * #1536 D6 — the verification the L1 commit claimed but did not run: the
  * starter's schedule, through the SAME projector the scheduler uses, landing on
- * the hour its own `meta` line advertises, on the weekdays it names.
+ * the hour the empty page reads back for it, on the weekdays it names.
  */
-describe('a starter schedule fires when its meta line says', () => {
+describe('a starter schedule fires when its read-back says', () => {
   test('the daily repo digest lands on 8:00 on weekdays in Australia/Brisbane', () => {
     const morning = getScheduleStarterTemplates()[0];
-    expect(morning.meta).toBe('Weekdays · 8:00 AM');
+    // What the empty page shows beside it, read back from the schedule.
+    expect(
+      scheduleSentence(
+        morning.schedule,
+        morning.schedule.kind === 'cron' ? morning.schedule.timezone : 'UTC',
+      ),
+    ).toBe('Weekdays at 8:00 AM');
     expect(morning.schedule.kind).toBe('cron');
     if (morning.schedule.kind !== 'cron') return;
 

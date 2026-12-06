@@ -34,6 +34,7 @@ import { activeTerminalWriter } from './activeTerminal';
 import { terminalLinkRelativePath } from './terminalLinkPath';
 import { selectionContainsCredential } from './terminalSelectionHandoff';
 import { useTerminalSessionStore } from './terminalSessionStore';
+import './TerminalPanel.css';
 
 /**
  * One terminal view on the shared SDK session store: the same-origin socket
@@ -53,6 +54,7 @@ export function TerminalPanel({
   isActive = false,
   attachOnly = false,
   readOnly = false,
+  quietEnd = false,
   command = false,
   ended,
   onRestarted,
@@ -75,6 +77,12 @@ export function TerminalPanel({
   attachOnly?: boolean;
   /** Watch without typing, pasting or resizing, whatever the session allows. */
   readOnly?: boolean;
+  /**
+   * The page around this pane already says how the session ended (the
+   * installer's notice and caption), so the pane shows no "shell has exited"
+   * strip of its own. A pane watched in Coding keeps it.
+   */
+  quietEnd?: boolean;
   /** A program without a terminal (a script), which writes bare line feeds. */
   command?: boolean;
   /** What to say once the program ends, instead of the shell's words. */
@@ -373,7 +381,7 @@ export function TerminalPanel({
         <p className="coding-terminal-connection" role="status">
           {ended?.message ?? 'Sign-in command ended.'}
         </p>
-      ) : exited ? (
+      ) : exited && quietEnd ? null : exited ? (
         <div className="coding-terminal-connection">
           <ErrorState
             variant="compact"
@@ -422,7 +430,7 @@ export function TerminalPanel({
         <TerminalView
           session={viewSession}
           label="Terminal"
-          touchKeys={isMobile}
+          touchKeys={isMobile && !readOnly}
           screenReaderMode={terminalScreenReader}
           notices={false}
           onAddToChat={(text) => void sendSelectionToChat(text)}

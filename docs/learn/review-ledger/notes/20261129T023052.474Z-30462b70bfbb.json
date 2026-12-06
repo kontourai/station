@@ -1,0 +1,7 @@
+{
+  "revision": "7309ec8c67d2b2d8eb1110e1add4a34cf765d2dc",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated with npm run docs:mcp:generate after the canonical inputs changed (the module map, the Automations user guide and the glossary, plus the API, contracts and shared references): a one-line change to the generated bundle only. The station-docs manual describes the bundle's topics and the generator, neither of which changed.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -1002,7 +1002,8 @@ id is not projected.
 
 `GET /api/tasks/pull-request-facts?projectId=` answers
 `{observedAt, tasks: {[taskId]: {taskCreatedAt, pullRequests, partial?}}}`
-for the Project's live Tasks (not done or canceled). Each entry lists the
+for the Project's live Tasks (not done or canceled). Pass `taskId` to
+restrict the read to one Task in that Project. Each entry lists the
 pull requests kept on that Task whose declaring session the requester may
 read, each read from its provider at its exact identity:
 `status: {state: "current", pullRequestState, title, draft?, reviewDecision?,
@@ -1735,6 +1736,39 @@ operate-tier viewer next refreshes that conversation, and nothing reconciles
 without one. A store carrying the flag is refused by older Station builds: clear
 it before a rollback.
 
+`GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), behind
+the default-off `task-resume` Feature Preview and only on a personal Station:
+hosted mode mounts neither, and its handshake withdraws the `taskResume` flag.
+With the preview off both answer `404` `task_resume_unavailable`. The caller must
+be the Station operator in person and not a request that may be an agent's
+(`isOperatorInPersonNotAgent`), on top of the task family's tier (read for the
+`GET`, operate for the `POST`), and must currently be able to read the Task,
+execute in its Project and reach `POST /api/tasks/:taskId/dispatch`; no Station
+Control tool names either route, so the authority guard refuses an agent's
+request. The `GET` answers what the confirmation shows: `endedAt`, the resume
+`deadline` (14 days after it), `refusal` when the Task itself rules resume out,
+the earlier lead (`previousLead`), and the GitHub follow-ups recorded since the
+end (`followUps.items`, newest first, at most 20, with `total` and
+`seenThrough`). Those observations may be stale or absent, and their text is
+quoted data. The `POST` takes exactly `{resumeId, expectedCreatedAt,
+expectedEndedAt, reason, followUpsSeenThrough?}` (`reason` 1–500 characters)
+and moves a `done` Task on a board-checked GitHub work item, not created by an
+automation, to `ready` within 14 days of `endedAt`: it clears `endedAt`,
+`closeOnMerge` and the lead attachment (`sessionId`, `dispatchedAt`), appends one
+immutable record to `TaskRecord.resumes`, and starts nothing; dispatch the Task
+separately. It answers `{task, resume, replayed}`, where `task` is the Task as it
+is now. A retry with the same `resumeId` and inputs by the same person answers
+the stored record with `replayed: true`; other inputs are `409`
+`task_resume_conflict`. Refusals write nothing: `403` `task_resume_not_permitted`;
+`409` `task_resume_not_supported`, `task_resume_not_ended`,
+`task_resume_canceled`, `task_resume_end_unknown` (ended before Station recorded
+end times), `task_resume_expired`, `task_resume_conflict`,
+`task_resume_work_item_taken` (with `details.existingTask`),
+`task_resume_dispatch_reserved`, `task_resume_turn_running` or
+`task_resume_limit` (20 per Task incarnation); `503` `task_resume_unavailable`
+when the Task store cannot be read. `PATCH /api/tasks/:taskId/status` still
+refuses every move out of `done` and `canceled`.
+
 New snapshots store their Task creation identity and, for admitted Session
 declarations, the declaration's Session/event/turn/tool identities privately.
 Public output records remain schema version 1 and omit those private fields.
@@ -1871,13 +1905,13 @@ DELETE /api/starter-work/:starterId/binding
 
 Starter Work links a bounded onboarding catalog to real Work owners. The catalog
 offers `start-task` and `continue-session`. The five accepted endpoint IDs remain `start-task`, `continue-session`, `inspect-approval`, `inspect-receipt`,
-and `run-scheduled-check`. Binding/launch and inspection candidates require the
-home's completed first-run decision. Catalog/status reads describe readiness
+and `run-scheduled-check`. Binding, launch and inspection candidates check only the
+Agent's readiness, and need no first-run decision. Catalog/status reads describe readiness
 and correlation; they do not make a browser checklist authoritative.
 
 The [routes](../../src-server/routes/starter-work.ts) return
 `{success: true, data}` for successful reads/actions. Unknown starters return 404;
-invalid targets, prerequisites, or conflicting correlation return 409; unavailable
+invalid targets, an unavailable inspection or scheduled-check owner, or conflicting correlation return 409; unavailable
 owner/storage paths return 503. Launch results with state `started`, `continued`,
 or `opened` use 201; other typed dispositions use 200. Always inspect the data:
 HTTP status alone does not prove useful-work completion.
@@ -2040,7 +2074,7 @@ Station-engine map key; use public identities returned by `/api/agents`.
 Its name reads **Station Assistant** (#4388); a home created earlier stores
 `Station`, which `/api/agents` reports as the new name without rewriting it.
 The built-in Agent can be bound to an external engine, or run on Station's own
-engine with a resolvable Model connection and model. A model-less Station still
+engine with a resolvable provider and model. A model-less Station still
 starts its configuration and connection surfaces; that does not prove the
 Station-engine Agent is launchable.
 
@@ -2354,6 +2388,42 @@ includes up to 200 `probe.tools` entries with raw `name`, optional `description`
 `probe.toolNames` remains available. Package-owned and personal-account probes
 can return this metadata without persisting it to a local integration definition.
 Discovery metadata is a browsing snapshot, not execution authority.
+
+### Check an integration’s event catalog
+
+`POST /integrations/:id/events/discover` checks the current saved Streamable
+HTTP integration as the Station operator. Station uses the shared connection
+or acquires a short-lived connection. The response carries
+`{success: true, data: {supported: false}}` when the server has no Events
+capability, or `{success: true, data: {supported: true, events}}` for a
+successful catalog read. Each entry has `name` and optional `title` and
+`description`. Entries may also carry `delivery` (`poll`, `push` or `webhook`),
+`inputSchema` and `payloadSchema`. `data.truncated` is true if Station reached
+its catalog limits. A catalog read failure returns HTTP 502 with a Station error.
+
+### Poll an integration’s events
+
+`POST /integrations/:id/events/poll` uses the same operator and shared-account
+checks. Send an event `name` and a `cursor`. Start with `null`, then pass the
+returned cursor when checking again. Optional fields are `arguments`,
+`maxEvents` (1–100, default 25) and `maxAgeMs`. Station returns the server’s
+`hasMore` and `truncated` flags and its `nextPollMs` hint when present. If the
+server advertises no Events support, `data.supported` is false. Station bounds
+the response while reading it and checks the event count before returning the
+page. Polls do not create subscriptions.
+
+`POST /integrations/:id/events/stream` opens a bounded SSE reader for a named
+event on the same shared Streamable HTTP connection. Send `name`, a nullable
+`cursor` and optional `arguments`, `maxAgeMs` or `heartbeatMs` (5,000–30,000).
+The response publishes `active`, `event`, `heartbeat`, `warning` and `ended`
+frames. A `warning` reports a transient upstream error while the reader continues.
+Station binds frames to the upstream request and rechecks operator access
+before each write. Disconnecting cancels the upstream fetch. The reader
+closes after 60 seconds or its byte budget. Open another stream with the
+latest cursor to continue. A Station accepts up to four readers at once and
+one per integration.
+
+Authorized programs can call these endpoints without opening Connections.
 
 ### Discover transcript App tools
 
@@ -2979,11 +3049,13 @@ GET /agents/:slug/conversations?limit=100
 { "success": true, "data": { "items": [], "hasMore": false } }
 ```
 
-`limit` is an integer from 1–100, default 100. Hosted reads may return
-`nextCursor`; the personal compatibility page rejects a supplied cursor.
-The route merges file-memory and orchestration rows by ID, sorts by recency,
-and returns a bounded page. `data` is a page object, not the old bare array.
-Respect `hasMore` rather than assuming one response contains the entire history.
+`limit` is an integer from 1–100, default 100. Hosted reads return indexed
+runtime history and may supply `nextCursor`. The default personal read merges
+file-memory and runtime rows by ID, sorts by recency, and supplies one bounded
+page. To page personal runtime history, pass `source=runtime` on the first
+request and every continuation. This source omits file-only conversations.
+Follow `nextCursor` with the same Agent and source. `hasMore` without a cursor
+means the listing is incomplete.
 
 ### Get Conversation Messages
 
@@ -3206,10 +3278,14 @@ sanitizer and serialized config mutation. The response contains the public
 updated `data`, optional `ignoredKeys`, and an activation receipt when relevant.
 Ordinary success is 200; persisted changes awaiting activation can return 202.
 A field being present in `AppConfig` does not mean this generic endpoint may
-write it: first-run decisions and revisioned log-level changes have separate
-routes, and contribution/full-access choices have additional checks. A
+write it: first-run decisions, the default for new chats and revisioned
+log-level changes have separate routes, and contribution/full-access choices have additional checks. A
 `confinedNetwork` whose shape or any `allowedHosts` entry the egress broker
 cannot read is refused with 400 and nothing is saved (#4769).
+Only the operator can write `projectParallelWriterPolicies`. An unauthorized
+write returns 403 `command-not-granted`. The value is a complete map of Project
+slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
+restore the isolation default for all Projects.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the
@@ -3227,6 +3303,31 @@ may lower tiers, including to Off. An internal-agent request cannot write these 
 addresses fail before persistence. Product destination changes fence the old
 queue and requests; saved collector changes require restart activation. See
 [telemetry settings](config.md#telemetry-destinations) for the exact fields.
+
+### Default for new chats
+
+```http
+POST /config/new-chat-default
+```
+
+```json
+{ "agent": "codex", "reason": "first-signed-in" }
+```
+
+The [route](../../src-server/routes/system/config.ts) records
+`AppConfig.newChatDefault`, the Agent new chats on this Station start with when
+nothing closer names one (`GET /config/app` reports it). The body has exactly
+`agent`, a clean Agent id, and `reason`: `first-signed-in` when Station picks
+the first engine whose sign-in it has verified, in the fixed order Claude Code,
+Codex, other engines by id (never Station's own engine); `chosen` when a
+person picks it. A
+`first-signed-in` record is written only while none exists, checked inside the
+serialized config write: a later one answers 409 with the default that stands
+in `data`, and nothing changes. `chosen` always replaces it. A malformed body
+answers 400. The Agent is not looked up, so a default whose Agent was later
+deleted stays recorded; the composer passes over an Agent that cannot start and
+keeps the record. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
+that serve the route advertise the `newChatDefault` capability flag.
 
 ### Broker restore publication policy
 
@@ -3312,12 +3413,40 @@ enum reason; `skip` and malformed payloads return 400. Feedback requires a recor
 lowering within 10 minutes, no prior reason for that change, and the shared inline
 and standalone budget of one reason per publisher per UTC day; unavailable feedback
 returns 409.
+`PUT /config/app` may also include request-only `telemetryConsent` with a
+`telemetryTier` choice: `{ "acknowledgements": [{ "publisher", "destination"?,
+"inventoryRevision" }], "notices": [{ "publisher", "inventoryRevision" }] }`, at
+most two of each. The host applies the receipts with delivery held, then writes
+the preference, and puts every receipt back if a receipt is refused (409 with a
+`code`, such as `telemetry_notice_changed`) or the preference is refused or cannot
+be written, so the choice and its receipts land together or not at all. The
+saved choice is confirmed as any saved choice is (the `telemetryConfirmation`
+query names `onboarding` or `cli`; otherwise it is recorded as `settings`),
+and a send rests on that confirmation, never on a recorded notice. It
+requires the operator in person or a credential holding `access:manage` (as raising
+a tier does) and refuses agent and plugin-pane principals, and it carries no other
+setting. While the choice is being applied, under one per-home lock, a journal that records the tier and every receipt before and after keeps the daily count and Full
+product usage closed, and a host that restarts mid-choice undoes both the
+receipts and the tier from it. A choice that arrives while an earlier one stands
+un-undone, or finds a journal it cannot read, is refused with 500
+`telemetry_consent_recovery_pending`; a lock a live process holds is refused with
+409 `telemetry_consent_busy`. Plugin telemetry started by Station's daily and Full flush waits while a
+journal stands; built-in and plugin feedback are not held. Every other write
+that can change a usage-sharing tier takes the same lock, and while an
+unfinished choice cannot be undone it is refused the same way if it changes a
+tier. Any other failure of a choice that carries `telemetryConsent` answers 400
+`telemetry_consent_failed` with a fixed sentence. `GET /api/usage-telemetry/status` reports
+`bundledConsent: true` on a host that takes it. The
+`operator` entry of `GET /api/usage-telemetry/status` reports
+`endpointConfigured` for the address in effect now.
 `POST /api/usage-telemetry/lite-notices` records publisher and the
 shown inventoryRevision after an explicit interaction with a visibly presented
 sharing surface. Save persists the preference before recording, so notices may
 also be recorded for Off or Full without enabling sending or granting Full
 consent. Stale inventory and DNT return 409 without recording a receipt. Both writes require `access:manage` and refuse agent
-principals. See the exact feedback enum and notice behavior in the usage reference.
+principals. A recorded notice never authorizes sending: built-in daily delivery
+requires a saved confirmation (`liteConfirmations` in the status response). See
+the exact feedback enum and notice behavior in the usage reference.
 Verified plugin publishers use the same map and endpoints. Each publisher entry
 also carries its destination, Lite inventory/revision, Full revision and notice
 status; use its own revision for a shown-notice receipt. Full acknowledgements
@@ -3414,7 +3543,7 @@ owns the protocol, saved authority and failure limits.
 
 The [connection routes](../../src-server/routes/connections/connections.ts)
 call [ConnectionService](../../src-server/services/connections/connection-service.ts).
-Model connections configure inference providers. Agent App connections identify
+Providers configure inference. Agent App connections identify
 engines that run Agent loops. A connection ID and its `config.engineId` are
 separate identities.
 
@@ -3426,40 +3555,54 @@ as a write-schema compatibility spelling, not the current row kind.
 
 ### Guided ACP engine setup
 
-On a personal Station with **Guided engine setup** enabled, `GET /acp/setup`
+On a personal Station, `GET /acp/setup`
 returns bounded engine identities, setup destinations, related saved connections
 and recorded handshake/HTTP-channel observations. It admits the owner in person
 or a verified Agent acting for the recorded owner. It returns no executable
 configuration or credential values. A handshake is not a successful chat turn
 or proof of Station-tool delivery.
 
-The following actions require the current owner in person; Agent callers cannot
-perform them. Installation additionally requires command and terminal-operate
-authority. Launch repair requires command authority.
+Only the Station operator can start, watch or stop an installer, from the
+Station computer or from one of the operator’s own paired devices. Station
+checks the credential each request carries, not who is at the keyboard, so a
+program holding the operator’s credential can do the same. Agents, Station
+Control and automations can read setup and open the setup page, but never start
+an installer. Anyone else, including an Agent, is refused with the code
+`operator_only`. Installation additionally requires command and
+terminal-operate authority, and the read reports `allowed` and `canStop` only
+for what the pairing tier of the start and stop routes would admit. The read
+accepts `failureKinds=<comma-separated kinds>`: a failure of a kind the caller
+does not name (other than the five every released client knows) is returned as
+`stopped` with its exit code. Guided engine setup was a Feature Preview; the
+feature-preview list still carries a `transitional` entry for it, marked on, so
+a client released before it graduated keeps its installer and Station-tool
+controls. The station-tools
+and launch-repair routes require the current owner in person; Agent callers
+cannot perform them, and launch repair requires command authority.
 
 | Route | Request and result |
 | --- | --- |
-| `GET /acp/registry/:id/install-terminal` | Read the reviewed built-in installer command and retained attempt. |
+| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. |
 | `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. Reusing the operation id returns the retained attempt. |
 | `DELETE /acp/registry/:id/install-terminal` | Stop the exact `{ terminalId, operationId }` attempt. |
 | `GET /acp/connections/:id/station-tools` | Read the canonical Agent's selection, observed HTTP support and any unambiguous recommended launch. |
 | `POST /acp/connections/:id/station-tools` | Explicitly add Station Control, Knowledge and Docs while preserving existing authored fields and restrictions. |
 | `POST /acp/connections/:id/recommended-setup` | Confirm `{ id, command, args }` from the reviewed recommendation; preserve the saved connection identity and check it again. |
 
-Installation uses only reviewed built-in recipes and a 15-minute lifetime
-enforced by the terminal host. A host without that capability refuses before
-launch. Preview disablement retains installer inspection and Stop while refusing
-new work. These routes have their own owner/permission refusals; they do not
+Installation uses only Station’s own reviewed recipes (built-in engines, Claude
+Code and Codex) and a 15-minute lifetime enforced by the terminal host. A host
+without that capability refuses before launch. Every installer starts with a clean
+environment, and npm installs run one at a time across engines. These routes have their own owner/permission refusals; they do not
 extend the earlier `command-not-granted` response contract. See the
 [setup guide](../guides/acp.md#set-up-an-engine-from-chat) and
-[SDK hooks](sdk.md#guided-engine-setup-queries) for the person-driven sequence,
+[SDK hooks](sdk.md#engine-setup-queries) for the person-driven sequence,
 authority-scoped clients and older-host behavior.
 
-### List Model Connections
+### List providers
 
 `GET /api/connections/models` returns `{success: true, data, failures}`. A row
 that fails discovery is represented in `failures`; an empty `data` array alone
-does not establish that no Model connections exist. Provider-reported
+does not establish that no providers exist. Provider-reported
 `config.modelOptions` is a discovery projection, not editable connection config.
 
 <a id="list-runtime-connections"></a>
@@ -3481,7 +3624,7 @@ An ACP row exposes its current `config.acpProbeStatus` when observed and
 
 Rows can include `runtimeCatalog` model observations and readiness evidence.
 Claude/Codex engine `config.proxyConnectionId` refers to an enabled saved
-OpenAI-compatible Model connection; its current address/key are resolved at
+OpenAI-compatible provider; its current address/key are resolved at
 launch. `config.modelRoute` is a secret-free discovery projection, not an
 editable credential. Selecting a missing/disabled proxy refuses launch.
 
@@ -3518,7 +3661,11 @@ not compatibility aliases.
 
 `GET /api/connections/:id` returns `{success: true, data: connection}` or 404 for
 an unknown connection. This read uses the same connection projection and
-secret-redaction path as the merged list.
+secret-redaction path as the merged list. A provider that is saved but whose
+record could not be read (the model inventory names it under `failures`) answers
+503 with the reason, never 404: 404 is reserved for an id nothing saved holds,
+so a client may treat it as proof the connection is gone and may not treat a 503
+that way.
 
 ### Save a Connection
 
@@ -3535,11 +3682,72 @@ not persisted as operator choices. For an Agent App, the service resolves an
 existing engine identity and saves supported overrides; posting an arbitrary
 kind/name does not invent a new engine adapter.
 
+A command-backed (ACP) engine connection the person added is not saved here.
+Its name, `enabled` switch and default model (`config.defaultModel`) are saved
+together, in one request, with `PUT /acp/connections/:id`, whose body takes
+`name`, `enabled` and `config: { defaultModel }` beside the connection's own
+fields. A PUT to `/api/connections/:id` for such a connection, registered or
+not, is refused with 400 and `code: "use_engine_route"` before anything is
+read for writing, so `app.json` and the registry keep their exact bytes, and
+nothing is registered. The ACP route writes the settings it was sent as a merge
+of only that connection's `config` keys into the stored settings, under the
+settings file's own mutation authority, so a commit a peer made since the
+request began is never overwritten; it writes nothing when the merge changes
+nothing. The default model is read back on `GET /api/connections/:id` as
+`config.defaultModel`. These settings live under the connection's own key in
+the stored settings (its id, or `acp-connection:acp` for a connection that is
+itself called `acp`), never under the global ACP adapter's `acp` entry, so
+saving a connection can never turn every ACP engine off. A default model an
+earlier version saved for a connection called `acp` under the global entry is
+still read as that connection's model until the connection has its own key. The
+first save through this route that changes anything, including a rename alone,
+moves the model: it is written to the new key and removed from the global
+entry's `config.defaultModel` in the same locked write, so no copy remains. Every
+later save through this route that changes anything, a rename or a settings-only
+save included, removes a model left on the global entry the same way, even when
+the connection already has its own key: the own value stays as it is, and the
+leftover one cannot return if a config write later removes the own key. The
+global entry keeps its `enabled` switch and every other field. No empty placeholder
+entry is kept for the connection: a key left with no settings is removed, so a
+cleared model stays cleared, including after a `PUT /api/config/app` that sends
+the settings map back as it was read, and a connection added later under the
+same ID starts with none. If the `acp.json` write then fails, both the new key
+and the global model go back as they were, and a peer's commit to any other key
+stands.
+
+What the ACP route does beyond the settings depends on what the request changes:
+
+- A request that changes only `config.defaultModel` writes settings alone. It
+  never rewrites `acp.json`, never connects the engine and never registers it,
+  whether or not the connection is registered, and a record on disk that the
+  loader accepts (an empty `cwd` or `icon`) stays byte for byte as it was. If
+  the settings write fails, the answer is 500 with nothing changed.
+- A request that also changes the connection's own record (`name`, `enabled`,
+  `command`, `args`, `cwd`, `icon` or `provideToolServers`) saves `acp.json`,
+  reconnects the engine and, once it connects, can register it, as
+  [#5833](https://github.com/kontourai/station/issues/5833) describes. Only the
+  fields the request sent are normalized (an empty `cwd` or `icon` the request
+  sent means none, or the default icon); the rest of the record is kept as it
+  is stored. The settings are written first; if the `acp.json` write then
+  fails, the settings write is taken back (only this connection's keys, so a
+  peer's commit stands) and the answer is 500, so a failed save leaves no model
+  committed.
+
+Registering a connection is otherwise a separate act: the ACP route's
+reconnect.
+
+For a native engine, a PUT whose identity cannot be registered (the retired
+`default` id, an Agent that owns the id, a registry conflict) is refused with
+400 before anything is written. The settings are written before the engine is
+registered, so an engine saved as turned off is never registered on its default
+(on) settings: a settings write that fails registers nothing, and a registration
+that is still refused at write time puts the settings back.
+
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
 `configurationActivation`, as with Agent writes. The returned definition is
 redacted. Invalid saves return a structured 400 response. An
-OpenAI-compatible (`openai-compat`) Model connection without a non-blank
+OpenAI-compatible (`openai-compat`) provider without a non-blank
 `config.baseUrl` is refused on both POST and PUT with 400 and
 `code: "connection_address_required"`, and nothing is stored. One exception:
 a PUT with `enabled: false` is accepted without an address, so a connection
@@ -3547,12 +3755,115 @@ saved before the rule can be turned off; turning it on, a create (even with
 `enabled: false`), and a `/api/providers` PUT that omits `enabled` still need
 the address. The `/api/providers` writes (used by the `create_provider`
 control tool) apply the same rule. A POST whose `id`
-names an existing Model connection returns 409 and changes nothing; replacing
+names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
+
+A save that fails says whether it wrote anything. Every refusal made before the
+write begins (schema validation, an unreadable or oversized body, an address
+that needs the key entered again, a duplicate `id`, a namespace or managed-policy
+refusal, a model the person must choose) is a 4xx whose body carries
+`persisted: false`: the stored settings are exactly as they were. The same holds
+on `/api/providers`. A status alone never says so, and a client must not infer
+it from one. An error after the write began (the write itself, the quota
+snapshot, reloading the saved row) is a 500 with
+`code: "connection_save_outcome_unknown"` and no `persisted` field: the record
+may be saved, so a client reads the saved list again before it says anything was
+or was not saved. It is never a 4xx.
+
+A delete (`DELETE /api/connections/:id` and `DELETE /api/providers/:id`) follows
+the same rule. A refusal before anything was removed (an unknown id, a provider
+the legacy route cannot find) is a 4xx whose body carries `persisted: false`: that
+request removed nothing, which says nothing about whether the id exists (an
+unknown id is such a refusal). An error once the delete began (the removal itself,
+the quota snapshot, the legacy route's post-delete fingerprint read) is a 500 with
+`code: "connection_delete_outcome_unknown"` and no `persisted` field: the
+connection may already be gone, so a client reads it by its id
+(`GET /api/connections/:id`: 404 is gone, 200 is still there) before it says
+anything. A model inventory that leaves the id out is not proof, because a partial
+read lists only the rows it could read. It is never a 400.
+
+The settings that hold an API key stay bound to the address they were saved
+for. A PUT that carries the page's `apiKeyConfigured` marker (rather than a new
+key) and changes the provider's `config.baseUrl`, or its `type`, is refused with
+400 and nothing is stored: enter the key again to use it at the new address. The
+scheme and host are compared without regard to case (and a default port or a
+trailing slash does not count as a change), but the path and query are
+case-sensitive, so a path that differs only in case is another address. The
+same holds on `PUT /api/providers/:id`.
+
+### Check a Provider Before Saving
+
+```http
+POST /api/connections/check
+```
+
+Checks a provider that is not saved yet, or a saved one with a key the person
+has not kept, and answers what the check saw. Nothing is saved or recorded: no
+connection, no check receipt. The caller keeps the settings with the create or
+update route after a `passed` answer, so a refused key never replaces a saved
+one and a refused new provider is never created.
+
+The body is a connection as the create route takes it (`kind: "model"`). The
+check uses only the key in the body: a saved provider's stored key is never
+read here, and an `apiKeyConfigured` marker is dropped. A saved provider is
+re-checked with `POST /api/connections/:id/test`, which reads its stored
+address too.
+
+The route sends the key it is given to the address it is given, so it is the
+operator's alone: the Station operator in person, as for the engine installer
+routes. An agent, an automation, Station's internal caller and a paired device
+that is not the operator's own are refused with 403 and `code: "operator_only"`.
+The pairing-scope floor stays `orchestration:operate`.
+
+The address is held to a destination policy. Link-local IPv4 and IPv6
+addresses and cloud metadata hosts are refused with 400 before any request is
+made. Loopback and private LAN addresses are allowed,
+because a local or LAN Ollama and a self-hosted gateway are real providers. A
+redirect is never followed; the check reports it as the provider's address
+moving.
+
+The `reason` is always one of a fixed set of sentences, chosen by the kind of the
+failure and never text taken from it: an HTTP status class (the key refused,
+requests limited, a problem on the provider's side, no model list route, a named
+model not found), a network failure named by its error code (the address not
+found, the connection refused or lost, no answer in time, the secure connection
+not set up), a reply Station could not read, a refused destination, or a generic
+"Check the address and the key, then try again." for a failure that names none
+of those. A sentence says what happened and one next step, and never carries an
+HTTP status code. A transport error's host, path or token,
+and a provider's own error text, are never part of the answer; they stay in the
+server log, redacted.
+
+The `200` answer is `{success: true, data}` with `status` (`passed`, `failed`,
+`unreachable` or `catalog-unavailable`), a `reason`, `checkedAt`, the
+first 50 `models` (each `id` and `name` at most 120 characters), `modelCount`,
+and `testMessage` (`sent`, `failed` or `not-sent`). A catalogue entry that
+carries the submitted key is dropped, and is not counted; the
+saved record, the create and update responses, a re-read, the inventory and
+`GET /api/providers/:id/models` drop it the same way. A key of 8 characters or
+more drops any entry that contains it. A shorter key (a local server's
+placeholder such as `x` or `none`) drops only an entry that equals it or holds it
+as a whole token, delimited by `-`, `_`, `/`, `.`, `:` or whitespace, so that
+one letter cannot empty a working catalogue. The status is decided after that
+filter. When the provider listed models and every one of them repeated the key,
+the answer is `catalog-unavailable` with `modelListHidden: true`, an empty
+`models` list and a `reason` saying Station hid the list; it is not `passed`
+and not the provider's empty catalogue. Naming a `defaultModel` sends the test
+message as for any provider, and a model that answers is a pass. The saved
+connection's own check receipt says the same thing after discovery.
+When the provider lists no models and the body names a `defaultModel`, one short
+test message is sent to it, which the provider may charge for. The message
+passes only when the model's answer has text in it: a test message that times
+out, is cut off, or finishes with no text is `unreachable`, never `passed` and
+never a request to add the model that was named. With no `defaultModel` the
+answer is `catalog-unavailable` and asks for one. The check stops when the caller disconnects, and
+after 30 seconds. An unexpected failure answers 500 with a generic message and
+nothing of its cause. A host without the route answers 404; the SDK reports it
+as `ConnectionCheckUnsupportedError`.
 
 ### Delete or Reset a Connection
 
-`DELETE /api/connections/:id` deletes a Model connection. For an Agent App it
+`DELETE /api/connections/:id` deletes a provider. For an Agent App it
 removes saved overrides and unregisters the engine connection from the Agent
 registry. This does not uninstall the engine executable. A pending runtime
 reconciliation can return 202 with `configurationActivation`.
@@ -5139,6 +5450,45 @@ level (Windows uses `This PC`). `selectable: false` identifies a navigation-only
 level. Entry paths use the server platform's separators. Non-dot directories
 sort before dot directories, alphabetically within each group.
 
+For the Station owner only (the authority New Project's own form needs), an
+entry also carries `isGitRepository`. The owner is the operator in person and,
+on a personal Station, one of the owner's own paired devices that qualifies for
+owner-device standing. A read-only device credential, a device tied to another
+person, a delegation, an agent's call (even on the owner's credential) and
+Station's internal principal are not the owner and get the listing exactly as
+above, with no Git fact about any folder.
+
+The flag is a structural screen, not a promise that Git will work in the folder:
+
+- It is `true` when the folder's `.git` is a real directory holding `HEAD`, or a
+  worktree's `.git` file that is exactly `gitdir: <path>` on one line followed
+  only by line endings (as Git reads it, at most 4 KiB) and the path names an
+  existing directory holding `HEAD`. It is `false` when it is not, and absent for
+  the folders past the first 500 of a wide listing (not known, which is not "not a
+  repository").
+- A worktree's gitdir legitimately lies outside the listed folder, so the path is
+  followed wherever it points, relative to the folder or absolute. The path is
+  screened as text before any lookup: a network or device path (UNC, `\\?\`,
+  `\\.\`, an automount root) is never looked up, and on Windows neither is a path
+  with a component ending in a space or dot, which Git rejects. The bytes are
+  decoded as UTF-8 and kept exactly, with no trimming.
+- Once the path passes, the operating system resolves it as Git would: symlinks
+  and Windows junctions along the path are followed, and nothing walks them to
+  check where they lead. A pointer through a link can report a gitdir reachable
+  only through that link.
+- The check reads the file it opened, not the one it first looked at. The handle
+  must be a regular file of at most 4 KiB and the same file `lstat` saw a moment
+  earlier, compared by device and file id (exact, not rounded to a JavaScript
+  number), so a file swapped in between reads as "not a repository". On POSIX the
+  marker is opened without following a symlink and without blocking, so a link or
+  a FIFO swapped in cannot be read or stall the listing. Windows has neither
+  open flag, so there the identity comparison is the guard: a link swapped in is
+  refused only because it resolves to a different file than the one `lstat` saw.
+- What it checks is structure, nothing more: a `.git` directory or pointer target
+  that holds a `HEAD` entry of regular-file type. It does not run Git, read
+  `HEAD`'s contents or look at the repository's configuration, so a folder it
+  marks can still be one Git refuses to use.
+
 | Status | Error | Cause |
 | --- | --- | --- |
 | 404 | `Folder not found` | Missing path |
@@ -5928,7 +6278,9 @@ inventory and source ownership aliases. Provider visibility and generation fence
 owned by the existing provider registry. Source status is `ready`, `stale`,
 `error`, `disabled` or `unknown`; it includes checked/last successful times and
 an explicit error when refresh fails. Cached data is discovery evidence;
-installation always revalidates the selected source.
+installation always revalidates the selected source. A cached row's `app`
+facts outside the contract's bounds are dropped when the file is read; they
+never make the file unreadable.
 
 A source added by a person has one row however many kinds it provides. Its
 `detection` has `state` (`detected`, `nothing-recognized`, `refused` past a
@@ -6025,6 +6377,16 @@ Skills after a successful removal.
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
 
+Each entry whose package is local carries `app`, derived from its
+`plugin.json` and the layout files it names when the catalog is listed:
+`{kind: 'none'}` for a plugin with no layout and no Workspace Pane, or
+`{kind: 'app', screens, panes, opensAs, worksWith, agents, promptActions,
+knowledge, toolServers, sandboxedToolView, inProcessScreen}`. A remote package is never fetched
+to list it, and a manifest or layout that is missing, malformed or over a
+bound leaves `app` absent for that entry only. Lists over their bound are
+refused, not cut short. See `RegistryAppFacts` in
+`@kontourai/station-contracts/catalog`.
+
 ### List Installed Plugins (Registry)
 
 `GET /api/registry/plugins/installed` retains the existing registered-provider
@@ -6096,8 +6458,15 @@ instruction to execute a job.
 `GET /scheduler/jobs` returns `{success: true, data: jobs}`. Rows use the
 [SchedulerJob contract](../../packages/contracts/src/scheduler.ts), including
 job `name`, provider-neutral schedule information, an automation's `target`
-and `createdBy.userId`, and the derived `consecutiveFailures` and
-`lastSuccessAt`. An agent sees jobs targeting its own conversation; a person
+and `createdBy.userId`, and the derived `consecutiveFailures`,
+`lastSuccessAt`, `recentOutcomes` (the last 12 finished runs, oldest first,
+each `worked`, `failed`, `skipped` or `unknown`, and `more` when older ones
+exist) and `pausedItself` (`{failures, at, reason?, reasonsDiffered?}` while Station keeps the
+job turned off for repeated failures and no person has turned it back on;
+`reason` is the one failure those runs shared, as each recorded it, and is
+absent when they differed). A run's `metadata` also says `skipped: "late"` for
+a late occurrence recorded missed. An
+agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
 The same gate applies to their run records, including SSE and RunService
@@ -6122,7 +6491,8 @@ fields. Each diagnostic contains only the stored job name, immutable job ID,
 and reason. Healthy jobs continue to appear and can still be run or edited.
 SQLite file integrity failures keep their separate recovery outcome.
 
-The Schedule calendar uses the same authorized job list. An optional
+The Automations page's "Next 7 days" uses the same authorized job list,
+reading the week that holds today and the week after. An optional
 `weekStart=YYYY-MM-DD` Monday and optional `displayZone` add a per-day bounded `weekOccurrences` forecast in UTC
 to each returned job. The display time zone only groups and formats these
 instants. The scheduler's stored time zone continues to govern execution.
@@ -6611,6 +6981,9 @@ under `/api/system/workload`:
   `unmeasured`. Without a verified caller it answers 403
   `station_control_caller_required`.
 
+Both reads include `slice` while Linux enforcement is active. It reports
+the systemd `unit` and the aggregate hard ceiling in `memoryMaxBytes`.
+
 `GET /api/system/workload` also lists running `scopes`, each with the limit
 it was launched with (a saved change reaches only later launches), its OOM
 kill count and `lastOomKillAt`, and for an engine scope `holder: placed | unplaced` with a short `holderReason`
@@ -6670,6 +7043,45 @@ absence. The broad top-level `ready` is an OR of detected or
 configured paths; it is not proof that the user's chosen Agent/model can finish
 a chat turn. Use the more specific readiness and model evidence.
 
+The status read never asks for a new discovery: it answers from the one the host
+keeps for up to 60 seconds, and starts a refresh only when that one is stale.
+It takes no query parameter that changes this, so a read-only device cannot make
+the host scan again by asking. A caller that has just changed what discovery
+would find (an installer ran) asks `POST /acp/registry/recheck`, which runs
+under `orchestration:operate`, reads the `PATH` again on every call (the ten-second
+minimum between captures does not apply to it), and reports what its own look saw.
+The look's two-second budget also ends its Ollama request, so a later look never
+starts one beside a running one. A check that arrives while another runs waits for
+it and then reads the `PATH` and looks for itself, so it is never answered from an
+earlier check's sample. A check waits its turn for at most the look's two-second
+budget and then works for at most that long before its look; one that runs out
+answers `detection: { status: 'unobserved', reason: 'timed_out' }` with an empty
+`data` list and releases its turn, even when a read it was waiting on is stuck.
+The saved engine configuration is read by one check at a time: a check that
+arrives while that read is still pending waits on it and never starts another, so
+repeated retries against a stalled disk leave one read pending. A check that stops
+waiting (its deadline passed or its caller left) holds nothing on the read. The
+read has a lifetime of its own, four times the check's two-second budget: a check
+that arrives after that, while the read is still pending, retires it and starts a
+fresh one, so a read that never settles does not end the recheck for the life of
+the process. Retiring aborts the read's signal, which reaches the home-schema wait,
+the configuration file read and the registry lookup. At most two retired reads may
+stay unsettled; with two outstanding, a check past the ceiling starts no new read
+and answers `detection: { status: 'unobserved', reason: 'failed', cause:
+'settings_unreadable' }` with an empty `data` list. A reader that does not know
+`cause` treats the reply as an ordinary `failed`; Home says Station couldn’t read
+its engine settings and to restart Station if this keeps happening. A retired read
+that settles makes room for the next check. A check whose
+configuration cannot be read (a malformed or unreadable file) answers `reason:
+'failed'`, not `timed_out`; `timed_out` means the deadline passed. A request
+whose caller has gone while it is still queued never reads the `PATH` or
+looks. When the `PATH` cannot be read again (the read fails or comes back empty or
+with no folder in it, or on Windows the machine `Path` is blank or only one of the
+machine and user `Path` could be read; a user `Path` that is simply not set is a
+real read) the reply carries
+`detection: { status: 'unobserved', reason: 'failed' }` rather than a look taken
+against the `PATH` Station held before the install or against half of the new one.
+
 Catalogue engines with no connection also appear in `externalEngines`, never
 ready: one whose command was found reads `reason: 'not_connected'` and carries
 its `registryEntryId`; one whose command was not found reads
@@ -6686,7 +7098,7 @@ a public Agent App connection. Do not derive one from the other. See the
 performs `ListFoundationModels` with an AWS SDK Bedrock client. Its optional
 body region wins over app-config region, then `us-east-1`. This legacy probe
 uses the SDK's default credential resolution; it does not reproduce every
-selected Model connection's auth mode.
+selected provider's auth mode.
 
 The response is plain `{verified: true, region}` or `{verified: false, error}`.
 A caught verification failure still returns 200. Successful listing proves that
@@ -6889,7 +7301,9 @@ external-engine approval.
 
 `GET /api/conversations/:id` returns `{success: true, data}` or 404 when not found.
 The [lookup handler](../../src-server/routes/chat/conversations.ts) first resolves runtime-owned conversations under the request authority, returning
-404 when that read is denied. Other personal conversations use Project storage,
+404 when that read is denied. A successor Session ID must also pass the exact
+Session read check before returning its conversation and current execution
+metadata. Other personal conversations use Project storage,
 then file-memory adapters, then the authorized orchestration reader. Hosted
 mode skips the two personal storage branches. File-memory Agent
 attribution comes from the stored resource ID, with the adapter key as fallback;
@@ -6911,7 +7325,7 @@ continuation starts the reserved Session and sends the new message with fresh
 engine context. The open result carries neither a current Session nor an
 execution binding.
 
-`GET /api/conversations/:id/read?limit=&cursor=&aroundMessageId=` returns one
+`GET /api/conversations/:id/read?limit=&cursor=&aroundMessageId=&from=` returns one
 page of a conversation's transcript: `{conversationId, access, notice,
 messageCount, messages, prevCursor, nextCursor}`. `limit` is 1 to 50 (default
 20); anything else is refused with `conversation_read_limit_out_of_range`, and a
@@ -6921,11 +7335,18 @@ ends); a cursor is checked only after the read is admitted. `aroundMessageId` (a
 `search_sessions` hit's `messageId`, at most 512 characters, not together with
 `cursor`) returns the page that contains that message: a message that is not in
 the conversation answers `conversation_read_anchor_not_found` (404), and nothing
-is read. User messages carry the stable id a search hit names
+is read. `from=end` (alone: beside `cursor` or `aroundMessageId` it answers
+`conversation_read_from_conflict`) returns the page that ends at the newest
+message, so a caller can see where a conversation stands without paging from
+the start; its `prevCursor` walks older. `from=start` is the default, and any
+other value answers `conversation_read_from_invalid`. User messages carry the stable id a search hit names
 (`<turn start event id>:user`). A station-control caller that is not a bound
 operator is further limited to its own conversation, its scope, or a
 conversation a person referenced in its conversation, and reads as the
-session's owner; a bound operator keeps the operator's reach. An id Station
+session's owner; a bound operator keeps the operator's reach. For the owner's
+own conversation outside that reach, `conversation_out_of_scope` (403) carries
+the scope rule's `reason` when it has one (for example `host`), and its
+explanation names that cause. An id Station
 has no record of answers `conversation_not_found`; see the
 [read route](../../src-server/routes/chat/conversation-reference-read.ts).
 
@@ -7132,6 +7553,57 @@ person's rename stays `PATCH /agents/:slug/conversations/:id`, which stamps
 `titleSource: 'user'`.
 
 ## Additional System Routes
+
+### Database storage report
+
+`GET /api/diagnostics/storage` returns `{ success: true, data: StorageReport }`
+for the operator or a current, bound Station Control caller acting for the
+operator on a personal Station. Station Control exposes the same read as
+`storage_report`. The **Database storage report** preview defaults to off.
+The disabled response is HTTP 404 with `code: "feature_preview_disabled"`,
+`previewId: "storage-report"` and the settings link. Callers without operator
+authority receive HTTP 403.
+
+The report includes `sampledAt` in Unix milliseconds, `inventoryComplete`,
+`stores` and `largestSessions`. Inventory walks the Station home for regular
+`.sqlite` and `.db` files without following symlinks. Paths are relative to
+the Station home. A file from another product within the home is a footprint
+observation. The report makes no reclaimability claim. It never deletes a
+database or WAL.
+
+Each store reports `fileBytes` and `walBytes` from the file system. Where
+available, `pages.count × pages.size` measures the committed SQLite page
+image, which can differ from the main file size when SQLite has uncheckpointed
+WAL frames. `pages.freelistCount` counts free pages within that image.
+`largestTables` gives the five largest ordinary or shadow tables by occupied
+pages including indexes, with exact row counts. The scan uses zero-wait
+read-only connections on WAL files with existing sidecars and a bounded
+subprocess. Busy stores, rollback-mode files, missing sidecars, and unfinished
+detail scans can leave SQLite fields null. WAL reads can delay checkpoint
+progress during inspection.
+
+`largestSessions` ranks up to ten orchestration Session IDs by stored event
+payload bytes plus their stored out-of-line event content. The estimate
+excludes SQLite overhead, attachments and external engine data. A null value
+means the estimate is unavailable.
+
+`growth1DayBytes` and `growth7DaysBytes` compare the current file plus WAL
+size with the sample on the UTC date one or seven days earlier. Growth is
+null when the matching sample is absent and can be negative after storage
+shrinks. The Station records up to eight daily samples under
+`data/storage-report/` while the preview is enabled. Station checks for a
+missing sample after startup and hourly thereafter. Turning the preview off
+skips future samples and keeps the existing history. The only warnings are
+`size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
+
+The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
+conversation retention has created it. The largest Sessions estimate covers the
+hot orchestration database. Archive settings and existing conversation actions
+use the [retention configuration](config.md#conversation-database-retention).
+
+The report and its sample history are excluded from Station telemetry and the
+downloadable diagnostics bundle.
+
 
 ### Get Runtime Info
 
@@ -7678,30 +8150,107 @@ observed login mechanism and the account in use. It requires `engine:login`,
 credential-management access or a verified operator. It returns no paths,
 commands, environment or CLI diagnostics.
 
-`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reads only the
-selected profile's provider quota. Omit the reference to inspect the connection's
-default account. This token-backed read requires `access:manage`; an engine-login
-grant alone does not admit it. The result is either normalized quota windows,
-plan, fetched time and provider exhaustion verdict, or an explicit unknown reason.
-Muse profiles always answer unknown: no Muse allowance shape has been observed
-to map.
-Both variants can include optional `metadata`: Codex identity/credits/model and
-reset-credit facts, Claude extra usage/spending/weekly breakdown/limit annotations, and bounded response-shape `capture`
-(source, credential storage kind, unmapped/excluded field paths, truncation). Windows optionally carry
-`durationSeconds`, `resetAfterSeconds`, `allowed`, `limitReached`, `model` and
-`meteredFeature`. Raw response values for unmapped fields are never returned;
-full quota metadata is not persisted; only bounded allowance observations are retained. See the [capture inventory](../guides/connections.md#sign-an-engine-profile-in-from-a-device)
-for scope and live-verification limits.
+`GET /api/connections/agent/:id/account-usage?profileRef=<ref>` reports allowance
+for the selected profile. Omit the reference for the connection's default
+account, even if a saved profile is active. The route requires `access:manage`.
+It returns quota windows reported by the selected account's Codex or Muse
+engine. When no official quota windows are available, it returns
+`status: unknown` with a reason and timestamp. A connection that is turned off is
+not asked at all, whatever receipt the account holds: the answer is `status: unknown`
+with the reason "Station reads this once the engine is turned on.", and neither the
+provider's endpoint nor the stored credential is touched. The credential-usage read
+follows the same rule.
+The optional `history` contains bounded hourly observations for the selected
+profile. Its `status: unavailable` reports a persistence failure.
 
-The optional `history` contains bounded hourly allowance observations for the
-selected profile. `status: unavailable` reports persistence failure without
-making the live limits unreadable. Full metadata and identity remain live only.
+Claude and Codex account rows can include a `providerAllowance` object with an
+opaque account key, provider, notice, notice revision, and enabled state. The
+operator can send `providerAllowanceReceipts: { "<account-key>": "<notice-revision>" }`
+to `PUT /config/app` after reading the notice. Send `null` as the entry value
+to withdraw it. An agent cannot change these receipts. Both allowance routes
+consult the selected account's receipt before using an undocumented provider
+endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
-an existing saved profile and `engine:login` or a verified operator. No default
-account login is admitted. POST `{}` starts the observed provider-owned login;
-POST `{code}` relays a Claude browser code to its CLI stdin. GET projects status;
-DELETE cancels. The server checks current authority before private work and
+`engine:login`, a verified operator, or, for the default account only, the person
+at the host (a saved profile is refused for the person at the host in the
+handler, on every method). A saved profile signs in under its own config home. Omit the reference to sign in the default
+account of Claude Code or Codex (Muse keeps its own sign-in): the login runs the
+program Station resolves for the engine, under Station's own scrubbed
+environment plus the credential namespace Station derives (the engine's own
+default home, or Station's app home when the connection uses it). A connection's
+saved environment overlay is never an input, and a connection that keeps a
+config home of its own, or that moves the credential store with
+`CLAUDE_SECURESTORAGE_CONFIG_DIR` (any letter case), is refused (409,
+`outcome: unsupported`); `GET .../accounts` marks it `login: unavailable`,
+`terminalSignIn: false`, `signInUnavailable: own-folder` and no namespace; a connection whose launch
+authenticates with something other than the engine's CLI login: a saved **Connect
+through** proxy, or an explicit credential in its environment (`ANTHROPIC_API_KEY`,
+`ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` for Claude Code,
+`CODEX_ACCESS_TOKEN` for Codex; an empty value is a mask, not a credential)
+is marked the same way but with `signInUnavailable: connect-through` (a saved proxy) or
+`connection-key` (an explicit credential). That launch credential is decided first:
+a connection that also keeps a config home of its own says `connect-through` or
+`connection-key`, because the launch would not use that home's login, and
+`own-folder` is only for a launch that would. The config home keeps its restriction
+either way: its login state is not read and no sign-in starts there.
+`OPENAI_API_KEY` and `CODEX_API_KEY` do not count for Codex: the `codex app-server`
+Station launches ignores both and still requires the stored login, so they leave
+the default account sign-in available. The default account's own login state is still read there. A default
+account that is already signed in is refused, as a profile is. `GET .../accounts` reads the default
+account's status with the same resolver (never the connection's saved
+environment overlay), so a connection with a config home of its own answers
+`unknown` with no status process run. The sign-in fields are opt-in: with `?fields=sign-in` the read also
+carries `allowed.signIn`, the answer the login routes themselves give this caller
+for the default account, and on each account `signInAllowed`, that account's own
+answer (the default account and a saved profile are admitted by different
+checks), `terminalSignIn`, on the default account that Station does not sign in from
+here `signInUnavailable` (`own-folder`, `connect-through` or `connection-key`: why,
+from the same derivation as the refused start's reason), and on the default account `namespace`, an opaque name
+for the credential namespace it signs in under, which changes when the connection
+is switched to another. Without the query the response is exactly the account
+shape that existed before these fields, so a client that parses it strictly is not
+broken by them. For a saved profile (`?profileRef=`), POST `{}` starts the
+observed provider-owned login and DELETE without an id cancels it. For the
+default account, POST `{attemptId, namespace}` starts it as one attempt
+(`attemptId`: 8 to 64 characters of `A-Za-z0-9_-`; `namespace`: the one the
+accounts read showed). The server compares that namespace with the current one,
+inside the connection's critical section and before it reserves the attempt or
+spawns anything, and refuses a different one with 409 and
+`code: "sign_in_namespace_changed"`. The attempt is pinned to the target it
+started on: connection, account, engine and credential namespace. Every later
+step that names the id (`GET ...?attemptId=`, POST `{code, attemptId}`,
+`DELETE ...?attemptId=`) goes to that pinned target and that attempt's own login,
+even if the connection was edited since, and answers `attempt: yours | other |
+none`: a login somebody else started on the same account is `other`, shown as
+running and never adopted. A cancel by id is effective even before the start has
+registered anything: a cancelled id never starts a process and never stops another
+attempt. The default account is only ever acted on as one named attempt: a start,
+a code or a cancel for it with no `attemptId` is a 400 (a saved profile keeps
+its own no-id flow, since its folder belongs to it alone). The caller's authority
+and the target are validated before a cancellation id is remembered, and a
+cancellation recorded before any pin exists is scoped to the namespace the caller
+was authorized for, so it never cancels the same id somewhere else, and cancelling
+one id in a second namespace keeps the first's record. A request that
+names a saved account (`profileRef`) does not reach the default account's
+attempt, and the pin is read again after the target is resolved. Every by-id
+lookup in a manager is constrained to the pinned namespace and connection, so an
+id never reaches a login elsewhere. A write that
+changes the credential namespace (`useAppHome`, `configHome`, or the same selector
+saved as `CLAUDE_CONFIG_DIR`, `CLAUDE_SECURESTORAGE_CONFIG_DIR` or `CODEX_HOME` in
+the env map) needs sign-in authority (403 otherwise) and is refused (409) while a
+login for that connection is running or still starting. It is the same guard for
+both write entries, `PUT /api/connections/:id` and `POST /api/connections` naming
+an existing engine registration, and both run in the connection's critical section
+with the sign-in start, so a write admitted before a start cannot commit during the
+start's capability probe. `POST /api/connections` is create-only: an engine
+connection is adapter-owned and cannot be created, so it is refused (409) rather
+than updated through that route.
+POST `{code, attemptId}` relays a Claude browser code to that attempt's CLI stdin;
+a default account's code with no live attempt of its own is refused (409). GET
+without an id projects the account's status; DELETE without an id cancels the
+account's login. A login is identified by its engine and canonical credential
+namespace. The server checks current authority before private work and
 publication. Credentials and private CLI output are never returned. Refused
 starts return a safe reason, with Codex outcomes when available.
 
@@ -7960,6 +8509,7 @@ exact method/path pairs:
 
 - `GET /api/pairing/devices`
 - `POST /api/pairing/devices/:deviceId/scope` with `{ scope: string[], expectedScope?: string, resetFullAccess?: boolean }`
+- `POST /api/pairing/devices/:deviceId/name` with `{ name: string }`: renames a live device. The name is 1 to 64 characters with no control or invisible formatting characters; a name another live device or open request holds is 409 `device_name_taken`. It changes the label only, never access or connections. An operator session confirms it with a passkey (a 202 `step_up_required` answer; nothing changes until the passkey check commits it), as it does a scope change. A caller admitted only by an explicit `access:devices` grant, the host browser session or an owner device may rename an ordinary device record and nothing else: never a delegation, the operator's own credentials (the host-issued browser or the desktop's local grant) or its own record (403).
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record` (already revoked only)
 
@@ -8001,6 +8551,26 @@ live device: its granted `scope` capped by its person's group, equal to `scope`
 for a device tied to no person. See the
 [threat model](../security/remote-access-threat-model.md#scope-model)
 for what each group allows.
+
+Each device in that list also carries `viewerCanRename`: whether the reader of
+the list could rename that device through `POST /api/pairing/devices/:deviceId/name`,
+by the route's own rules. The operator and an operator passkey session may name
+any live device. A device holding `access:devices`, a host-issued browser or an
+owner device may name an ordinary device only, and never its own record, a
+delegation, a host-issued browser or the desktop's local grant. The name is the
+caller's to choose, so a taken or malformed one is refused on its own.
+A Station that predates the field omits it: read that as `false`.
+
+Every response, list and approval that names a device gives its name exactly as
+the Station stores it. A browser an earlier release paired through a sign-in
+link may still be stored as `Station local UI` or `Station local UI (n)`; it
+is listed under that name until someone renames it. The SDK's list query
+returns the stored `name`, and exact-name selection is a CLI feature: the CLI
+selects the device by that same name. Starting the Station keeps every stored
+name unchanged. It can still clean obsolete fields out of the registry, so the
+file may be rewritten at startup without any name changing. A new browser is named at
+issuance from its system and browser (for example `Windows · Chrome`), and any
+name a person types is accepted or refused by the rules above alone.
 
 ## Personal access tokens
 
@@ -8102,7 +8672,7 @@ canonical HTTPS origins, or an empty list when no mapping can be established.
 The daemon resolver checks this node's own Serve configuration against the
 Station API/UI-proxy port. This is configuration evidence, not phone reachability
 or approval; it does not enumerate other tailnet nodes, use allowed origins as
-mapping evidence or change Tailscale settings. The **Pair phone** panel lists the
+mapping evidence or change Tailscale settings. The **Connect a device** step lists the
 HTTPS routes below and these Serve origins, and opens a pre-approved code on the
 first one. A pairing code carries a secret and the phone's decoder accepts only
 HTTPS, so cleartext LAN or Tailscale IP routes and loopback are never offered,
@@ -8175,7 +8745,10 @@ orchestration:operate terminal:operate` (Standard), plus optionally
 `invalid_request`. Omitted, the request still receives the historical default
 grant, `access:manage` included. Its 202 response carries `operatorCli`, the
 operator CLI command on this host (`npx @kontourai/station-cli@nightly` on a
-nightly build, otherwise `npx @kontourai/station-cli@latest`).
+nightly build, otherwise `npx @kontourai/station-cli@latest`), and `deviceName`,
+the name the request was accepted under. That differs from the requested name
+when it was taken (`Browser (2)`), and it is the name the approver sees. A
+Station that predates the field omits it.
 
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only
@@ -8187,8 +8760,19 @@ followed by per-action review; an `access:approve` Device or
 an unauthenticated approval is refused with 403
 `{ "error": "approval_requires_operator", "operatorCli": "…" }` and may approve
 the rest with them left out. Every such 403 carries `operatorCli`. A device
-pairing **Needs attention** item carries `requestedScope` for an ordinary,
-non-account-bound device request.
+pairing **Needs attention** item carries `requestKind` (`device` or
+`delegation`) for a non-account-bound request, to a reader who can decide it,
+and the scope in one of two fields: `requestedScope` for an ordinary device
+request, which a client may let the approver trim, and `delegationScope` for a
+delegation, which is approved as asked and only described. A delegation never
+carries `requestedScope`, so a client built before `delegationScope` offers no
+list to edit that `confirm` would refuse. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
+the two calls that reader could make with these routes' own caller and kind
+rules: a host-issued browser or owner device is refused a delegation in both
+directions, and a device holding only `access:approve` is refused a request
+that keeps `coding:exec` or `approval:full-access`. `viewerCanDecide` is true
+when either is. A reader who can do neither is told one is waiting, not whose or
+what.
 
 A live operator passkey session approving an ordinary Device request receives
 202 `step_up_required` and a transaction review URL. No pairing approval is
@@ -8260,6 +8844,7 @@ Each of these requests with a live operator session returns
 `202 { status: 'step_up_required', transaction: { id, reviewUrl, expiresAt } }`:
 
 - `POST /api/pairing/devices/:deviceId/scope`
+- `POST /api/pairing/devices/:deviceId/name`
 - `POST /api/pairing/requests/:requestId/account-consent`
 - `DELETE /api/pairing/devices/:deviceId`
 - `DELETE /api/pairing/devices/:deviceId/record`
@@ -8316,7 +8901,7 @@ step-up described above for an operator session. The enrollment confirmation
 routes still accept only the operator credential; a paired device holding
 `access:manage` is refused (401 `authentication_required`, pinned by a test that lets the device reach the handler). Errors: `invalid_code` (404), `device_mismatch` (409), `device_gone` (409, the requesting device was revoked or unpaired after it asked; pending requests also show its current scope and `active`), `rate_limited`
 (429, with `retryAfterMs`), `passkey_not_found` (404), `enrollment_unavailable`
-(503, `STATION_TRUSTED_CONSENT_ORIGIN` unset), `store_unavailable` (503, the passkey store cannot be opened privately). Each error carries one fixed message per code, and an unexpected failure returns `internal_error` (500) with a generic message and no cause text. The browser half is served on the
+(503, no trusted HTTPS approval origin is available from the legacy startup setting or the enabled dynamic publication preview), `store_unavailable` (503, the passkey store cannot be opened privately). Each error carries one fixed message per code, and an unexpected failure returns `internal_error` (500) with a generic message and no cause text. The browser half is served on the
 consent origin under `/operator/passkeys/enroll`; see the
 [enrollment guide](../guides/operator-passkeys.md). Owner:
 [host routes](../../src-server/routes/operator-passkeys/operator-passkey-host-routes.ts),

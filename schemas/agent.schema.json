@@ -178,6 +178,10 @@
           "type": "boolean",
           "description": "Include built-in browser tools. Defaults to true."
         },
+        "stationInstructions": {
+          "type": "boolean",
+          "description": "Include Station tool guidance when available. Defaults to true."
+        },
         "mcpMode": { "type": "string", "enum": ["add", "replace"] },
         "mcpLoading": {
           "type": "string",
@@ -209,10 +213,33 @@
         },
         "unattendedAutoApprove": {
           "type": "array",
-          "description": "Explicit opt-in: tools this agent may run with nobody present (scheduled jobs, /invoke, CLI, delegated children) on Station's engine. Same pattern syntax and name forms as autoApprove. The approval guardian is consulted before the opt-in: in enforce mode only a guardian allow lets the call run, and a deny or a defer (including its error fallback) blocks it; in review mode the guardian never blocks the opt-in.",
+          "description": "Explicit opt-in: tools this agent may run with nobody present (scheduled jobs, /invoke, CLI, delegated children whose delegating Agent sets delegation.denyApprovals) on Station's engine. Same pattern syntax and name forms as autoApprove. The approval guardian is consulted before the opt-in: in enforce mode only a guardian allow lets the call run, and a deny or a defer (including its error fallback) blocks it; in review mode the guardian never blocks the opt-in.",
           "items": {
             "type": "string"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "delegation": {
+      "type": "object",
+      "description": "Limits for the sessions this Agent delegates work to (delegate_task, send_message). Each field can only restrict them, and a delegate's own delegates keep them.",
+      "properties": {
+        "denyApprovals": {
+          "type": "boolean",
+          "description": "When true, this Agent's delegates never ask a person: a tool call that would need approval is denied (on Station's engine, tools.unattendedAutoApprove still applies). Absent or false: their approval requests reach a person in the Inbox and the delegate's Session."
+        },
+        "maxDepth": {
+          "type": "integer",
+          "description": "How many levels of delegation may start below this Agent's sessions (default 2). Only lowers the limit.",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "blockedTools": {
+          "type": "array",
+          "description": "Tool patterns refused to this Agent's delegates, in addition to the built-in delegation denials.",
+          "maxItems": 128,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
         }
       },
       "additionalProperties": false

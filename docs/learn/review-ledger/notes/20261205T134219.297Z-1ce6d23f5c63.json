@@ -1,0 +1,35 @@
+{
+  "revision": "71d3c8d25718fda34f4278dc456104f6c09c565a",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked against the ci.yml change: the fast-checks-shard run step and the plan step now set STATION_TYPECHECK_SLOTS to 2 (#5884), matching fast-checks-statics. Job graph, admission, and required checks are unchanged, so this page's claims hold.","inputs":[".github/workflows/ci.yml"]}
+  ]
+}

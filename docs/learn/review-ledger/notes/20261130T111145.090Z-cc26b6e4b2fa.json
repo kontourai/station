@@ -1,0 +1,7 @@
+{
+  "revision": "04ee6e4072cfecbbfe3b79f946e7cf0c39d6dacc",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the existing observer lifecycle case extended with real typing. It protects mounted observer retention; the added character stays inside an already-capped draft, while existing cases separately check growth, shrink, hidden recovery and viewport caps. Independent mutation changing observer effect lifetime failed the intended post-keystroke assertion; restored run passed. This browser fixture is not physical-IME/native proof and does not establish an overall application speedup. Composer interaction and status-row policy prose remains accurate.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

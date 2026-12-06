@@ -2,7 +2,7 @@ import {
   applyReturnFocus,
   captureReturnFocus,
 } from '@kontourai/station-shared/return-focus';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   useDeviceSettings,
@@ -12,7 +12,7 @@ import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { workStatus } from '../../views/home/work-status';
 import { Button } from '../Button';
-import { CloseGlyph } from '../icons/Glyph';
+import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import {
@@ -33,7 +33,7 @@ import {
 
 import './MobileInboxPanel.css';
 
-export function MobileInboxPanel({
+function MobileInboxPanelImpl({
   open,
   toolsHost,
   onNewChat,
@@ -45,8 +45,10 @@ export function MobileInboxPanel({
   onFocusChat,
   onOpenConversation,
   onOpenSession,
+  onOpenHistory,
   agentsLoaded,
   authority,
+  taskQuestionsEnabled,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -73,8 +75,10 @@ export function MobileInboxPanel({
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
+  taskQuestionsEnabled?: boolean;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
+  onOpenHistory?: () => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
   agentsLoaded?: boolean;
   /** A click that opened nothing reports why; the host owns the toast. */
@@ -129,6 +133,7 @@ export function MobileInboxPanel({
     items: tasks,
     open,
     authority,
+    taskQuestionsEnabled,
     panelRef,
     openChatSessionIds,
     workFacts,
@@ -142,14 +147,7 @@ export function MobileInboxPanel({
     onAcknowledgeConversation,
     onActivated: onClose,
   });
-  const {
-    now,
-    scope,
-    query,
-    setQuery,
-    groups: scopeGroups,
-    openChatIds: openMembership,
-  } = controller;
+  const { now, scope, query, setQuery, groups: scopeGroups } = controller;
 
   const selectionKey = JSON.stringify([
     controller.stateKey,
@@ -256,6 +254,10 @@ export function MobileInboxPanel({
       const previous = returnFocusRef.current;
       returnFocusRef.current = [];
       const panel = panelRef.current;
+      const committedTrigger = triggerRef.current;
+      if (committedTrigger && panel?.contains(document.activeElement)) {
+        applyReturnFocus([committedTrigger], panel);
+      }
       const frame = requestAnimationFrame(() => {
         const trigger = triggerRef.current;
         // Closing Inbox also removes its portalled menu trigger. Its own focus
@@ -316,7 +318,7 @@ export function MobileInboxPanel({
     <section
       ref={panelRef}
       className="mobile-inbox"
-      aria-label="Inbox"
+      aria-label="Chats"
       hidden={!open}
       tabIndex={-1}
       data-no-dock-drag=""
@@ -459,7 +461,6 @@ export function MobileInboxPanel({
             onConsumeDetails={() => setRequestedDetails(null)}
             idPrefix="mobile-task-switcher"
             activeChatSessionId={activeChatSessionId}
-            openChatIds={openMembership}
             now={now}
             agents={agents}
             workFacts={workFacts}
@@ -488,11 +489,17 @@ export function MobileInboxPanel({
             actionsInDetails
             {...controller.rowActions}
           />
+          {onOpenHistory && !selecting && (
+            <Button variant="ghost" onClick={onOpenHistory}>
+              <MessageGlyph />
+              Browse all conversations
+            </Button>
+          )}
         </ListRefreshPull>
       </div>
       {open && refresh && (
         <ListRefreshStatus
-          activity="Refreshing inbox…"
+          activity="Refreshing chats…"
           phase={refresh.phase}
           updating={updating && (hasVisibleItems || !pending)}
         />
@@ -509,6 +516,7 @@ export function MobileInboxPanel({
           }
           snooze={controller.rowActions.onSnoozeWake}
           dismiss={controller.dismissSelected}
+          restore={controller.restore}
           details={(item) => {
             setRequestedDetails(item.id);
             setSelected(null);
@@ -522,3 +530,5 @@ export function MobileInboxPanel({
     </section>
   );
 }
+
+export const MobileInboxPanel = memo(MobileInboxPanelImpl);
