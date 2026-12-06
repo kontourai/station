@@ -66,14 +66,16 @@ export function AutoSelectModal<T = any>({
     }
   }, [isOpen]);
 
-  const filteredItems = items.filter((item) => {
-    const searchLower = search.toLowerCase();
-    return (
-      item.title.toLowerCase().includes(searchLower) ||
-      item.subtitle?.toLowerCase().includes(searchLower) ||
-      item.description?.toLowerCase().includes(searchLower)
-    );
-  });
+  // One normalized query serves both matching and which empty state shows, so
+  // a search of only spaces is no search: every item matches and the source's
+  // own empty message can never stand in for "nothing matches".
+  const query = search.trim().toLowerCase();
+  const filteredItems = items.filter(
+    (item) =>
+      item.title.toLowerCase().includes(query) ||
+      item.subtitle?.toLowerCase().includes(query) ||
+      item.description?.toLowerCase().includes(query),
+  );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -160,7 +162,7 @@ export function AutoSelectModal<T = any>({
             // caller's own message; a search that matched nothing in a source
             // that has items says so and offers the way back.
             <div role="status">
-              {items.length > 0 && search.trim() ? (
+              {items.length > 0 && query ? (
                 <Empty
                   variant="compact"
                   label="Nothing matches this search"

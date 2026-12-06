@@ -230,4 +230,46 @@ describe('AutoSelectModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByText('First session')).toBeTruthy();
   });
+
+  test('a search of only spaces is no search: items stay, the source message never shows', () => {
+    installKeyboardViewport();
+    render(
+      <AutoSelectModal
+        isOpen
+        title="Open Conversation"
+        items={[{ id: 'one', title: 'First session' }]}
+        emptyMessage="No saved conversations"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText('Search...'), {
+      target: { value: '   ' },
+    });
+    expect(screen.getByText('First session')).toBeTruthy();
+    expect(screen.queryByText('No saved conversations')).toBeNull();
+    expect(screen.queryByText('Nothing matches this search')).toBeNull();
+  });
+
+  test('a padded search matches as its trimmed text and still clears back', () => {
+    installKeyboardViewport();
+    render(
+      <AutoSelectModal
+        isOpen
+        title="Open Conversation"
+        items={[{ id: 'one', title: 'First session' }]}
+        emptyMessage="No saved conversations"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText('Search...'), {
+      target: { value: '  first  ' },
+    });
+    expect(screen.getByText('First session')).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText('Search...'), {
+      target: { value: ' zzz ' },
+    });
+    expect(screen.getByText('Nothing matches this search')).toBeTruthy();
+  });
 });
