@@ -3640,7 +3640,10 @@ key of a provider an engine routes through asks the new configuration before the
 edit is written, and refuses it, with the same two codes and a sentence that
 says to change the engine's provider first, when the provider would no longer
 answer that engine's format. `config.modelRoute` is a secret-free discovery projection, not an
-editable credential. Selecting a missing/disabled proxy refuses launch.
+editable credential. Selecting a missing/disabled proxy refuses launch. A launch
+is built from the provider its check was asked of: a provider edited while that
+check ran is asked again as it is now, once, and the launch is refused if it
+changes again.
 
 A cached catalog, built-in selector, prerequisite check, and successful smoke
 are different facts. Preserve the returned source/freshness/completeness fields;
