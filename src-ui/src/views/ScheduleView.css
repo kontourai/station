@@ -107,6 +107,11 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* A field the Station refused, or that names its own error, is outlined in the
+   danger tone: the chip beside Create says what to do, the field says where. */
+.schedule__field input[aria-invalid="true"] {
+  border-color: var(--st-danger);
+}
 .schedule__field input,
 .schedule__field textarea,
 .schedule__field select {

@@ -1080,6 +1080,26 @@
     display: flex;
     align-self: center;
   }
+  /* A write's outcome chip goes on its own line under the description: the
+     switch stays where it was and the description keeps its width. */
+  .settings__section
+    .page-row:has(.page-row__control [role="switch"]):has(.page-row__outcome)
+    .page-row__aside {
+    display: contents;
+  }
+  .settings__section
+    .page-row:has(.page-row__control [role="switch"])
+    .page-row__outcome {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: flex-start;
+  }
+  .settings__section
+    .page-row:has(.page-row__control [role="switch"]):has(.page-row__outcome)
+    .page-row__control {
+    grid-column: 2;
+    grid-row: 2;
+  }
   .settings__range-row {
     flex-wrap: wrap;
   }
