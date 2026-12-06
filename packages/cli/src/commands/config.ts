@@ -146,33 +146,61 @@ export function writeConfigFileAtomically(
 }
 
 /**
- * Booleans and all-digit strings parse; a composite setting (an object the
- * registry holds opaquely, such as `agentConnections`) is JSON; everything else
- * stays a string. `"null"` is handled by the caller (an explicit clear, not a
- * stored string).
+ * Booleans and all-digit strings parse; a composite setting is JSON where its
+ * value is an object or an array, and keeps a bare string where its schema
+ * allows one; everything else stays a string. `"null"` is handled by the caller
+ * (an explicit clear, not a stored string).
  */
 function parseConfigValue(key: string, value: string): unknown {
   if (value === 'true') return true;
   if (value === 'false') return false;
   if (value === 'null') return null;
   if (/^\d+$/.test(value)) return parseInt(value, 10);
-  if (isCompositeSetting(key)) {
-    try {
-      return JSON.parse(value);
-    } catch {
-      throw new Error(
-        `${key} takes a JSON object, for example '{"claude":{"enabled":true}}'. That value is not valid JSON.`,
-      );
-    }
+  const shape = compositeShape(key);
+  if (!shape) return value;
+  // A setting with a string arm (`distributionProfile minimal`) takes its bare
+  // name as it always did; only a value written as an object is parsed.
+  if (shape === 'name-or-object' && !/^\s*[{"]/.test(value)) return value;
+  const sentence =
+    shape === 'name-or-object'
+      ? `${key} takes a built-in profile name (standard or minimal) or a JSON object`
+      : `${key} takes a JSON ${shape}`;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error(`${sentence}. That value is not valid JSON.`);
   }
-  return value;
+  const isArray = Array.isArray(parsed);
+  const isObject = typeof parsed === 'object' && parsed !== null && !isArray;
+  const fits =
+    shape === 'array'
+      ? isArray
+      : isObject || (shape === 'name-or-object' && typeof parsed === 'string');
+  if (!fits) throw new Error(`${sentence}. That value is not one.`);
+  return parsed;
 }
 
-function isCompositeSetting(key: string): boolean {
-  return (
+/**
+ * What a composite setting's value is written as. Everything the registry holds
+ * opaquely is a JSON object except the settings named here; a test checks this
+ * against the config schema for every composite setting.
+ */
+const COMPOSITE_SHAPE_EXCEPTIONS: Readonly<
+  Record<string, 'array' | 'name-or-object'>
+> = {
+  templateVariables: 'array',
+  publicTelemetryRegistries: 'array',
+  distributionProfile: 'name-or-object',
+};
+
+function compositeShape(
+  key: string,
+): 'object' | 'array' | 'name-or-object' | undefined {
+  const composite =
     APP_SETTINGS_REGISTRY.find((candidate) => candidate.key === key)?.descriptor
-      .kind === 'composite'
-  );
+      .kind === 'composite';
+  return composite ? (COMPOSITE_SHAPE_EXCEPTIONS[key] ?? 'object') : undefined;
 }
 
 /**

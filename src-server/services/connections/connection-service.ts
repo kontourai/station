@@ -366,6 +366,40 @@ function canonicalize(value: unknown): unknown {
   );
 }
 
+/**
+ * What a launch's check of an engine's route was asked of: the provider as the
+ * person set it. The first check may give a provider that had none its
+ * credential revision, which is not a change to it.
+ */
+function routeCheckKey(
+  engine: string,
+  connection: ProviderConnectionConfig,
+): string {
+  return `${engine}|${connection.id}|${connectionFingerprint({
+    ...connection,
+    config: withoutStationRecords(connection.config),
+  })}`;
+}
+
+/** Waits for `work`, but no longer than `signal` allows; `work` runs on. */
+async function settleWithin(
+  work: Promise<void>,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (!signal) return work;
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    onAbort = resolve;
+    signal.addEventListener('abort', resolve, { once: true });
+  });
+  try {
+    await Promise.race([work, aborted]);
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  }
+}
+
 function connectionFingerprint(connection: ProviderConnectionConfig): string {
   return createHash('sha256')
     .update(
@@ -628,6 +662,8 @@ const RECENT_ROUTE_ANSWER_MS = 10_000;
 const ROUTE_GUARD_DEADLINE_MS = 20_000;
 /** At most this many launch checks of routes are remembered at once. */
 const LAUNCH_CHECKS_LIMIT = 32;
+/** A launch asks again once when its provider changed under the first check. */
+const LAUNCH_CHECK_ATTEMPTS = 2;
 /** How long a check before a save is remembered for the save that follows it. */
 const PRE_SAVE_FORMATS_MS = 15 * 60_000;
 /** At most this many unsaved checks are remembered at once. */
@@ -3811,14 +3847,21 @@ export class ConnectionService {
    */
   async checkSavedFormats(
     id: string,
-    options: { signal?: AbortSignal; forEngineRoute?: boolean } = {},
+    options: {
+      signal?: AbortSignal;
+      forEngineRoute?: boolean;
+      /** The provider as a launch read it: asked as that, not as read again. */
+      asked?: ProviderConnectionConfig;
+    } = {},
   ): Promise<{
     formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
     checkedAt: string;
   }> {
-    const connection = this.providerService
-      .listProviderConnections()
-      .find((candidate) => candidate.id === id);
+    const connection =
+      options.asked ??
+      this.providerService
+        .listProviderConnections()
+        .find((candidate) => candidate.id === id);
     if (!connection) throw new Error(`Connection '${id}' not found`);
     const address =
       typeof connection.config.baseUrl === 'string'
@@ -3856,7 +3899,13 @@ export class ConnectionService {
       ]),
     );
     const checkedAt = new Date().toISOString();
-    await this.keepFormatEvidence(connection, formats, checkedAt);
+    // The write waits on the provider file's own lock, which another writer may
+    // hold. It is given only the time the caller has left, so a check made under
+    // the app-config queue never holds that queue past its deadline.
+    await settleWithin(
+      this.keepFormatEvidence(connection, formats, checkedAt),
+      options.signal,
+    );
     this.invalidateModelInventory();
     return { formats, checkedAt };
   }
@@ -4003,11 +4052,11 @@ export class ConnectionService {
   async assertEngineRouteChecked(
     engine: string,
     config: Record<string, unknown> | undefined,
+    connections: readonly ProviderConnectionConfig[] = this.providerService.listProviderConnections(),
   ): Promise<void> {
     if (!engineNeedsProxyFormat(engine)) return;
     const id = config?.proxyConnectionId;
     if (typeof id !== 'string' || !id) return;
-    const connections = this.providerService.listProviderConnections();
     // A route to a provider that cannot carry it (missing, disabled, keyless, no
     // valid address) is refused in the route's own fixed sentence, as a launch
     // would, before anything is asked: there is nothing to check.
@@ -4016,12 +4065,7 @@ export class ConnectionService {
     if (!proxy) return;
     const format = ENGINE_PROXY_FORMAT[engine];
     if (readFormatEvidence(proxy.config)?.formats[format] === 'answers') return;
-    // The configuration as the person set it: the first check may give a provider
-    // that had none its credential revision, which is not a change to it.
-    const key = `${engine}|${id}|${connectionFingerprint({
-      ...proxy,
-      config: withoutStationRecords(proxy.config),
-    })}`;
+    const key = routeCheckKey(engine, proxy);
     // Asked once for this configuration: a proxy that did not answer stays
     // refused until the person checks it under Providers (which stores a
     // passing answer, read above) or changes it (which changes the key).
@@ -4029,7 +4073,11 @@ export class ConnectionService {
     if (!asking) {
       if (this.launchChecks.size >= LAUNCH_CHECKS_LIMIT)
         this.launchChecks.clear();
-      asking = this.checkSavedFormats(id, { forEngineRoute: true })
+      asking = this.checkSavedFormats(id, {
+        forEngineRoute: true,
+        // The check reads the provider in this same turn, as the snapshot was.
+        asked: proxy,
+      })
         .then((checked) => checked.formats[format])
         .catch((): ProviderFormatAnswer => 'unknown');
       this.launchChecks.set(key, asking);
@@ -4052,13 +4100,39 @@ export class ConnectionService {
     config: Record<string, unknown> | undefined,
   ): Promise<ReturnType<typeof engineProxyLaunch>> {
     // Under a locked managed environment no route is applied, so none is asked.
-    if (!managedEngineEnvironmentLocked(engine))
-      await this.assertEngineRouteChecked(engine, config);
-    return engineProxyLaunch(
-      engine,
-      config,
-      this.providerService.listProviderConnections(),
-    );
+    if (managedEngineEnvironmentLocked(engine))
+      return engineProxyLaunch(
+        engine,
+        config,
+        this.providerService.listProviderConnections(),
+      );
+    // The launch is built from the providers the check was asked of, never from
+    // a later read: an answer belongs to the configuration it was asked about.
+    // A provider that changed while the check ran is asked again as it is now,
+    // once; if it changes again, the launch is refused.
+    for (let attempt = 0; attempt < LAUNCH_CHECK_ATTEMPTS; attempt += 1) {
+      const asked = this.providerService.listProviderConnections();
+      await this.assertEngineRouteChecked(engine, config, asked);
+      if (this.routeUnchangedSince(engine, config, asked))
+        return engineProxyLaunch(engine, config, asked);
+    }
+    throw proxyLaunchRefusal(engine);
+  }
+
+  /** Whether the route's provider is, now, exactly what a check was asked of. */
+  private routeUnchangedSince(
+    engine: string,
+    config: Record<string, unknown> | undefined,
+    asked: readonly ProviderConnectionConfig[],
+  ): boolean {
+    const id = config?.proxyConnectionId;
+    if (typeof id !== 'string' || !id) return true;
+    const before = asked.find((candidate) => candidate.id === id);
+    const now = this.providerService
+      .listProviderConnections()
+      .find((candidate) => candidate.id === id);
+    if (!before || !now) return before === now;
+    return routeCheckKey(engine, before) === routeCheckKey(engine, now);
   }
 
   /**

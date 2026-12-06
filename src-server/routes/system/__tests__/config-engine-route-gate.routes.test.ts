@@ -11,16 +11,18 @@
  * path) the real station-control `update_config` tool forwarding into those
  * routes. The server answers as the test says and records what it was asked.
  */
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { McpServer } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { asStationControlCaller } from '../../../__test-utils__/station-control-caller-fixture.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { createConfigRoutes } from '../config.js';
 
@@ -35,7 +37,9 @@ const logger = {
 } as never;
 
 /** A proxy that answers Chat Completions and Responses, and not Messages. */
-async function startProxy(answers: 'responses-only' | 'messages-only') {
+async function startProxy(
+  answers: 'responses-only' | 'messages-only' | 'both',
+) {
   const seen: string[] = [];
   const server: Server = createServer((request, response) => {
     const path = (request.url ?? '').split('?')[0] ?? '';
@@ -43,7 +47,9 @@ async function startProxy(answers: 'responses-only' | 'messages-only') {
     const serves =
       answers === 'responses-only'
         ? ['/v1/chat/completions', '/v1/responses']
-        : ['/v1/chat/completions', '/v1/messages'];
+        : answers === 'both'
+          ? ['/v1/chat/completions', '/v1/responses', '/v1/messages']
+          : ['/v1/chat/completions', '/v1/messages'];
     response.writeHead(serves.includes(path) ? 400 : 404, {
       'content-type': 'application/json',
     });
@@ -69,6 +75,7 @@ async function station(
   provider: { apiKey?: string | undefined; enabled?: boolean } = {
     apiKey: KEY,
   },
+  { realProviderFile = false }: { realProviderFile?: boolean } = {},
 ) {
   const dir = makeTempDir('station-engine-route-gate-');
   const loader = new ConfigLoader({ projectHomeDir: dir });
@@ -85,13 +92,27 @@ async function station(
       isProxy: true,
     } as Record<string, unknown>,
   };
-  const providerService = {
-    listProviderConnections: vi.fn(() => [proxy]),
-    saveProviderConnection: vi.fn(async (saved: typeof proxy) => {
-      proxy.config = saved.config;
-    }),
-    checkHealth: vi.fn().mockResolvedValue(true),
-  };
+  // The real provider file, so its own mutation lock can be held by a test.
+  const providersPath = join(dir, 'config', 'providers.json');
+  const adapter = new FileStorageAdapter(dir);
+  if (realProviderFile) {
+    mkdirSync(join(dir, 'config'), { recursive: true });
+    writeFileSync(providersPath, JSON.stringify([proxy]));
+  }
+  const providerService = realProviderFile
+    ? {
+        listProviderConnections: () => adapter.listProviderConnections(),
+        saveProviderConnection: (saved: typeof proxy) =>
+          adapter.saveProviderConnection(saved as never),
+        checkHealth: vi.fn().mockResolvedValue(true),
+      }
+    : {
+        listProviderConnections: vi.fn(() => [proxy]),
+        saveProviderConnection: vi.fn(async (saved: typeof proxy) => {
+          proxy.config = saved.config;
+        }),
+        checkHealth: vi.fn().mockResolvedValue(true),
+      };
   const service = createConnectionServiceForTest(
     providerService as never,
     () => [],
@@ -111,9 +132,12 @@ async function station(
   routes.route('/config', createConfigRoutes(loader, logger));
   const path = join(dir, 'config', 'app.json');
   return {
+    dir,
     routes,
     service,
     loader,
+    holdProviderFile: () =>
+      acquireFileMutationLockAsync(`${providersPath}.mutation`),
     stored: () =>
       (JSON.parse(readFileSync(path, 'utf8')).agentConnections ?? {}) as Record<
         string,
@@ -359,6 +383,54 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
       vi.useRealTimers();
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => stalled.close(() => resolve()));
+    }
+  }, 30_000);
+
+  test('the config queue is released within the deadline even when the provider file is locked, so an unrelated write behind it settles', async () => {
+    // The first engine's answer is ready at once; keeping it waits on the
+    // provider file's own lock, which another writer holds. The second engine's
+    // question and the unrelated write queued behind both must not wait on it.
+    proxy = await startProxy('both');
+    const s = await station(
+      proxy.baseUrl,
+      { apiKey: KEY },
+      { realProviderFile: true },
+    );
+    const release = await s.holdProviderFile();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const started = Date.now();
+      const twoEngines = s.routes.request(
+        '/config/app',
+        put({
+          agentConnections: {
+            claude: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+            codex: { enabled: true, config: { proxyConnectionId: 'proxy-1' } },
+          },
+        }),
+      );
+      const unrelated = s.routes.request(
+        '/config/app',
+        put({ defaultMaxTurns: 11 }),
+      );
+      // Real time: let the first engine's checks finish and reach the lock.
+      const until = Date.now() + 20_000;
+      while (proxy.asked() < 6 && Date.now() < until)
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(proxy.asked()).toBeGreaterThanOrEqual(6);
+      await vi.advanceTimersByTimeAsync(20_000);
+      const [refused, written] = await Promise.all([twoEngines, unrelated]);
+
+      expect(refused.status).toBe(400);
+      expect(written.status).toBe(200);
+      expect(Date.now() - started).toBeLessThan(10_000);
+      expect(
+        JSON.parse(readFileSync(join(s.dir, 'config', 'app.json'), 'utf8'))
+          .defaultMaxTurns,
+      ).toBe(11);
+    } finally {
+      vi.useRealTimers();
+      await release();
     }
   }, 30_000);
 

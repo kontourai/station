@@ -19,11 +19,13 @@ const ANTHROPIC_ERROR = {
 };
 
 /** A proxy whose routes answer as the test says, recording what it was asked. */
-async function startProxy(routes: Routes) {
+async function startProxy(routes: Routes, hold?: Promise<void>) {
   const seen: string[] = [];
-  const server: Server = createServer((request, response) => {
+  const server: Server = createServer(async (request, response) => {
     const path = (request.url ?? '').split('?')[0] ?? '';
     seen.push(`${request.method} ${path}`);
+    // A check held open: the request is seen, and answered once released.
+    await hold;
     const route = routes[path] ?? 404;
     const status = typeof route === 'number' ? route : 400;
     response.writeHead(status, { 'content-type': 'application/json' });
@@ -72,7 +74,8 @@ function build(
     config: { baseUrl, apiKey: KEY, isProxy: true },
   };
   const providerService = {
-    listProviderConnections: vi.fn(() => [proxy]),
+    // Each read is a fresh copy, as the file-backed store gives one.
+    listProviderConnections: vi.fn(() => [structuredClone(proxy)]),
     // What is saved is what is read back, as the real store does.
     saveProviderConnection: vi.fn(async (saved: typeof proxy) => {
       proxy.config = saved.config;
@@ -346,6 +349,76 @@ describe('a route loaded from the stored config is checked once, before its firs
 
     expect(launch.route).toBeUndefined();
     expect(posts()).toBe(0);
+  });
+
+  describe('a launch uses only the configuration its check was asked of', () => {
+    let replacement: Awaited<ReturnType<typeof startProxy>> | undefined;
+    afterEach(async () => {
+      await replacement?.close();
+      replacement = undefined;
+    });
+
+    /** A launch whose first check is held open while the provider is edited. */
+    async function launchWithProviderEditedDuringCheck(
+      replacementRoutes: Routes,
+    ) {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      proxy = await startProxy(ANTHROPIC_ONLY, held);
+      replacement = await startProxy(replacementRoutes);
+      const { service, proxy: saved } = build('claude', proxy.baseUrl, {
+        routedTo: 'proxy-1',
+      });
+      const launching = launchOf(service).then(
+        (launch) => ({ launch }),
+        (error: Error) => ({ error }),
+      );
+      // The first check has reached the old address and waits there.
+      for (let i = 0; i < 200 && posts() === 0; i += 1)
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(posts()).toBeGreaterThan(0);
+      // The address and key are replaced while the check is open.
+      saved.config = {
+        baseUrl: replacement.baseUrl,
+        apiKey: 'sk-replacement-key',
+        isProxy: true,
+      };
+      release();
+      return {
+        outcome: await launching,
+        replacementPosts: () =>
+          replacement?.seen.filter((entry) => entry.startsWith('POST'))
+            .length ?? 0,
+      };
+    }
+
+    test('a replacement that does not answer is refused, not launched on the old answer', async () => {
+      const { outcome, replacementPosts } =
+        await launchWithProviderEditedDuringCheck(RESPONSES_ONLY);
+
+      expect('launch' in outcome).toBe(false);
+      expect((outcome as { error: Error }).error.message).toMatch(
+        /has not confirmed that this proxy answers/,
+      );
+      // The replacement was asked for itself, and said no.
+      expect(replacementPosts()).toBeGreaterThan(0);
+    });
+
+    test('a replacement that answers is launched through only after it was asked, with its own address and key', async () => {
+      const { outcome, replacementPosts } =
+        await launchWithProviderEditedDuringCheck(ANTHROPIC_ONLY);
+
+      const launch = (
+        outcome as { launch: Awaited<ReturnType<typeof launchOf>> }
+      ).launch;
+      expect(replacementPosts()).toBe(6);
+      expect(launch.env?.ANTHROPIC_BASE_URL).toBe(
+        replacement?.baseUrl.replace('/v1', ''),
+      );
+      expect(launch.env?.ANTHROPIC_AUTH_TOKEN).toBe('sk-replacement-key');
+    });
   });
 
   test('a proxy whose key changed since it was checked is asked again before launch', async () => {
