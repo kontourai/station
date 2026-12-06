@@ -1587,7 +1587,10 @@ the same operation ID conflicts. `GET /api/orchestration/session-groups/:groupId
 reads the group projection for the creating credential. A disabled preview or
 unavailable group returns 404. A credential that becomes stale during creation
 cannot authorize the durable write. The projection contains group and member
-state without exposing the captured Task prompts.
+state without exposing the captured Task prompts. `GET /api/orchestration/session-groups`
+lists only groups created by the current credential. Results are ordered by
+group ID and capped at 16 groups and 256 KiB per response. If `hasMore` is true,
+pass `nextGroupId` as `afterGroupId` to read the next page.
 
 `POST /api/orchestration/session-groups/:groupId/run` runs ready members
 through local Task dispatch. Station checks the creating credential, the
@@ -1605,6 +1608,20 @@ current. Exact group stops require the current provider Session.
 Deferred interrupts and owned cascades use their separate Session owners.
 Missing acceptance or stop evidence remains unconfirmed. Paired callers need
 `orchestration:read` for inspection and `orchestration:operate` for mutations.
+
+`POST /api/orchestration/session-groups/:groupId/sync` requires the group's
+owning credential and the `orchestration:operate` pairing scope. Supply
+`operationId`, `runId`, `content`, and `deadlineAt`. The folded content must
+fit within 128 KiB of UTF-8 inside the 256 KiB request. For a new operation,
+the deadline must be within 30 minutes and every member must have completed
+its exact initial turn. Station checks each retained Session and runtime
+before reserving an attempt. Replaying a matching operation observes its
+receipt without another send.
+
+The sync response includes `contextSync`. On group GET and list requests,
+pass `includeContextSync=1` to inspect a receipt. Older clients can continue
+reading the original group view. A receipt identifies observed completion
+and does not grant native, portable, or financial authority.
 
 ## Personal Task room agent requests
 
@@ -3032,11 +3049,13 @@ GET /agents/:slug/conversations?limit=100
 { "success": true, "data": { "items": [], "hasMore": false } }
 ```
 
-`limit` is an integer from 1–100, default 100. Hosted reads may return
-`nextCursor`; the personal compatibility page rejects a supplied cursor.
-The route merges file-memory and orchestration rows by ID, sorts by recency,
-and returns a bounded page. `data` is a page object, not the old bare array.
-Respect `hasMore` rather than assuming one response contains the entire history.
+`limit` is an integer from 1–100, default 100. Hosted reads return indexed
+runtime history and may supply `nextCursor`. The default personal read merges
+file-memory and runtime rows by ID, sorts by recency, and supplies one bounded
+page. To page personal runtime history, pass `source=runtime` on the first
+request and every continuation. This source omits file-only conversations.
+Follow `nextCursor` with the same Agent and source. `hasMore` without a cursor
+means the listing is incomplete.
 
 ### Get Conversation Messages
 
