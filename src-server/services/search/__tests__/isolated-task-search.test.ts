@@ -246,9 +246,9 @@ describe('owned isolated Task search', () => {
     const path = join(directory, 'task-graph.json');
     const data = JSON.parse(readFileSync(path, 'utf8'));
     data.tasks = [
-      ...Array.from({ length: 1_001 }, (_, index) => ({
+      ...Array.from({ length: 1_001 }, () => ({
         ...data.tasks[0],
-        id: `newer-${index}`,
+        id: randomUUID(),
         projectId: 'beta',
         title: `${task.id} duplicate title`,
         description: 'cobalt elsewhere',
