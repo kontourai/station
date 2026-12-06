@@ -185,7 +185,7 @@ describe.skipIf(!chromiumAvailable)(
           const html = classesOf
             .map(
               ({ classes }, index) =>
-                `<div class="responsive-surface-overlay"><div class="responsive-surface-panel ${classes}" data-index="${index}"></div></div>`,
+                `<div class="responsive-surface-overlay"><div class="responsive-surface-panel ${classes}" data-index="${index}"><div class="new-project-modal__actions"></div></div></div>`,
             )
             .join('');
           await page.setContent(
@@ -212,6 +212,15 @@ describe.skipIf(!chromiumAvailable)(
                 wrong.push('line');
               if (s.borderTopLeftRadius !== '10px') wrong.push('radius');
               if (s.boxShadow !== shadow) wrong.push('shadow');
+              // The New Project footer sits inside the panel: it is the panel's
+              // surface (or clear), never a darker strip of the page canvas.
+              if (/new-project-modal/.test(panel.className)) {
+                const footer = style(
+                  panel.querySelector('.new-project-modal__actions') as Element,
+                ).backgroundColor;
+                if (footer !== overlay && footer !== 'rgba(0, 0, 0, 0)')
+                  wrong.push('footer strip');
+              }
               return { classes: panel.className, wrong };
             });
           });

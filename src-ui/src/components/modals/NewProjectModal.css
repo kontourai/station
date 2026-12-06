@@ -199,8 +199,10 @@
   gap: var(--k-space-3);
   margin-top: var(--k-space-1);
   padding-top: var(--k-space-3);
-  border-top: 1px solid var(--border-primary);
-  background: var(--bg-primary);
+  border-top: 1px solid var(--st-line);
+  /* The footer is part of the panel: it takes the panel's surface instead of
+     painting the page canvas as a darker strip across the bottom. */
+  background: var(--st-overlay);
 }
 
 .new-project-modal__error {
