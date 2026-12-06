@@ -68,6 +68,8 @@ test('repo-free Tasks keep human review available without showing code-specific 
   ).toHaveCount(0);
 });
 
+const fixtureGoal = 'Verify the committed feature against the Task plan.';
+
 async function fixture(page: Page, info: TestInfo) {
   const directory = info.outputPath('repository');
   await createRepository(directory, 'main');
@@ -98,6 +100,7 @@ async function fixture(page: Page, info: TestInfo) {
     body: JSON.stringify({
       projectId: slug,
       title: 'Review the committed feature',
+      description: fixtureGoal,
       agentId: 'station',
       createdBy: 'user',
       workspaceBinding: {
@@ -204,9 +207,7 @@ async function capture(
       ? page.getByText('Code review unavailable', { exact: true })
       : page.getByRole('region', { name: 'Code review', exact: true });
     await expect(panel).toBeVisible();
-    await expect(
-      page.getByText('Add the goal to the plan.', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await panel.scrollIntoViewIfNeeded();
@@ -374,8 +375,12 @@ test('controlled review transport loss never automatically starts another review
   await expect(request).toBeEnabled();
   await request.press('Enter');
   await expect(
-    f.panel.getByText('Request outcome unknown', { exact: true }),
+    f.panel.getByText('Confirming review request…', { exact: true }),
   ).toBeVisible();
+  // The unknown-outcome message follows three status reads scheduled over 10.5 seconds.
+  await expect(
+    f.panel.getByText('Request outcome unknown', { exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
   await page.reload();
   await expect(
     f.panel.getByRole('button', { name: 'Retry request', exact: true }),
@@ -525,7 +530,7 @@ test('controlled denied refresh removes cached findings and recovers through the
     .getByRole('button', { name: 'Refresh code review', exact: true })
     .click();
   await f.panel
-    .getByRole('button', { name: '1 finding · Details', exact: true })
+    .getByRole('button', { name: '1 finding Â· Details', exact: true })
     .press('Enter');
   await expect(f.panel.getByText(summary, { exact: true })).toBeVisible();
   denied = true;
