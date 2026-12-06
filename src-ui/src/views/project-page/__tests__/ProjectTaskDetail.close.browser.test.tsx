@@ -67,8 +67,13 @@ async function closeSize(width: number, height: number, touch: boolean) {
         ),
     );
     const box = await button.boundingBox();
+    // The size comes from the pane's own `--icon-button-size`, not from a global
+    // control rule that happens to reach the same number: read the token.
+    const token = await button.evaluate((element) =>
+      getComputedStyle(element).getPropertyValue('--icon-button-size').trim(),
+    );
     expect(errors).toEqual([]);
-    return { width: box?.width ?? 0, height: box?.height ?? 0 };
+    return { width: box?.width ?? 0, height: box?.height ?? 0, token };
   } finally {
     await browser.close();
   }
@@ -78,10 +83,12 @@ test('Close details measures at least 44 by 44 on a phone', async () => {
   const size = await closeSize(390, 844, true);
   expect(size.width).toBeGreaterThanOrEqual(44);
   expect(size.height).toBeGreaterThanOrEqual(44);
+  expect(size.token).toMatch(/^max\(30px,\s*44px\)$/);
 }, 60_000);
 
 test('Close details measures 30 by 30 on a computer', async () => {
   const size = await closeSize(1440, 900, false);
   expect(size.width).toBe(30);
   expect(size.height).toBe(30);
+  expect(size.token).toMatch(/^max\(30px,\s*0px\)$/);
 }, 60_000);

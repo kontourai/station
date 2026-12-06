@@ -55,11 +55,13 @@ const fixture = (suspendFirstRender: boolean) => `
   import {createRoot} from 'react-dom/client';
   import {LazyBoundary} from './src-ui/src/components/LazyBoundary';
   import {HelpMenuController} from './src-ui/src/components/header/HelpMenuController';
+  import {HelpMenuSurface} from './src-ui/src/components/header/HelpMenuSurface';
   import {useHeaderViewModel} from './src-ui/src/components/header/useHeaderViewModel';
   import {requestHelpMenu} from './src-ui/src/components/header/helpMenuRequest';
 
-  // A sibling that suspends once, so the menu's first render is thrown away and
-  // retried: the case a render-time read of the opener cannot survive.
+  // A child of the menu's own surface that suspends once, so the surface's first
+  // render is thrown away and retried: the case a render-time read of the opener
+  // cannot survive.
   let settled = !${suspendFirstRender};
   const gate = new Promise((done) => setTimeout(() => { settled = true; done(); }, 40));
   function SuspendOnce() {
@@ -69,7 +71,14 @@ const fixture = (suspendFirstRender: boolean) => `
   const params = new URLSearchParams(location.search);
   const delay = Number(params.get('delay') ?? 0);
   const load = () => new Promise((done) => setTimeout(() => done({
-    default: (props) => (<><HelpMenuController {...props} /><SuspendOnce /></>),
+    default: (props) => ${suspendFirstRender}
+      ? !props.isOpen ? null : (
+        <HelpMenuSurface onClose={props.onClose} returnFocusTarget={props.returnFocusTarget}>
+          <SuspendOnce />
+          <button type="button" className="menu-row">Ask Station</button>
+        </HelpMenuSurface>
+      )
+      : <HelpMenuController {...props} />,
   }), delay));
 
   function Drawer({onClose}) {
