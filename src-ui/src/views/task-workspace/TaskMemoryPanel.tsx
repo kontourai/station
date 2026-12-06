@@ -463,7 +463,7 @@ function AnswerForm({
         </label>
       )}
       {questionChanged ? (
-        <div>
+        <div className="task-memory__conflict">
           <p role="alert">
             The question above changed. Review it before sending your draft.
           </p>
