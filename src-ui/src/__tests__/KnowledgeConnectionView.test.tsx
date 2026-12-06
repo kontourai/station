@@ -361,11 +361,30 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     ).toBe('/data/lancedb');
   });
 
+  // The summary is cut off at 390px when it carries the store's name, so the
+  // first row inside names the store and the summary does not.
+  it('keeps the store’s name out of the closed Advanced summary and shows it once Advanced is open', () => {
+    connectionsQueryData = [ollamaEmbedding, builtInStore];
+    knowledgeStatusQueryState = searchOnStatus();
+
+    render(<KnowledgeConnectionView />);
+
+    const toggle = screen.getByRole('button', { name: /^Advanced/ });
+    expect(toggle.textContent).toBe('Advanced · where the index is stored');
+    expect(screen.queryByText('Built-in Vector Store')).toBeNull();
+    expect(screen.queryByText('Station built-in')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.textContent).toBe('Advanced · where the index is stored');
+    expect(screen.getByText('Built-in Vector Store')).toBeTruthy();
+  });
+
   it('reads the built-in store from the status payload when no connection record backs it', () => {
     connectionsQueryData = [ollamaEmbedding];
     knowledgeStatusQueryState = searchOnStatus();
 
     render(<KnowledgeConnectionView />);
+    expect(screen.queryByText('Station built-in')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
 
     expect(screen.getByText('Station built-in')).toBeTruthy();

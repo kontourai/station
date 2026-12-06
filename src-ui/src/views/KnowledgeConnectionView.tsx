@@ -296,9 +296,6 @@ export function KnowledgeConnectionView() {
               Advanced
               <span className="knowledge-status__quiet">
                 {' · where the index is stored'}
-                {vectorDb || status?.vectorDb
-                  ? ` (${vectorDb?.name ?? status?.vectorDb?.name})`
-                  : ''}
               </span>
             </DisclosureToggle>
             {advancedOpen && (

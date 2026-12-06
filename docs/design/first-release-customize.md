@@ -170,7 +170,7 @@ Amended while building: the found, install and custom groups are lists in the sa
 3. **"What gets searched" links to each project's knowledge and to Settings › your knowledge. There is no "Add knowledge source" button.** Today the button sends you to Settings. _(layout; slice 2.17)_
 4. **The vector database sits behind Advanced.** Station's built-in store is the default nobody changes. _(layout; slice 2.17)_
 
-Amended while building: the knowledge status reports how many projects hold at least one indexed file and the last change to any indexed file with its project, so "From 3 projects" never counts a project that indexes nothing and "Last updated" names the project. The search model, indexed count and last update are the page's facts rows, as on the provider and engine pages, not a three-cell box. "Your knowledge" is the name in both Customize and Settings (it was "My knowledge store" in Settings), and Developer › Memory has no entry in Developer's list for the first release.
+Amended while building: the knowledge status reports how many projects hold at least one indexed file and the last change to any indexed file with its project, so "From 3 projects" never counts a project that indexes nothing and "Last updated" names the project. The search model, indexed count and last update are the page's facts rows, as on the provider and engine pages, not a three-cell box. "Your knowledge" is the name in both Customize and Settings (it was "My knowledge store" in Settings), and Developer › Memory has no entry in Developer's list for the first release. The Advanced summary reads "where the index is stored" without the store's name, which the first row inside names; the name cut the summary off on a phone.
 
 ### `customize-17` Chat: add a provider
 
