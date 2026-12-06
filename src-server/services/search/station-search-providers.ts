@@ -96,14 +96,23 @@ function current(now: () => string) {
 
 function taskSnippet(description: string, query: string): string {
   const text = description.replace(/\s+/gu, ' ').trim();
-  const index = text.toLowerCase().indexOf(query.toLowerCase());
-  if (index < 0) return truncateUtf8(text, UNIFIED_SEARCH_LIMITS.snippetBytes);
+  const foldedIndex = text.toLowerCase().indexOf(query.toLowerCase());
+  let index = 0;
+  let foldedOffset = 0;
+  if (foldedIndex >= 0) {
+    for (const character of text) {
+      const width = character.toLowerCase().length;
+      if (foldedOffset + width > foldedIndex) break;
+      foldedOffset += width;
+      index += character.length;
+    }
+  }
   const before = Array.from(text.slice(0, index));
   const prefix = before.slice(-40).join('');
-  const start = before.length > 40 ? '…' : '';
-  const excerpt = start + prefix + text.slice(index);
-  const bounded = truncateUtf8(excerpt, UNIFIED_SEARCH_LIMITS.snippetBytes - 3);
-  return bounded.length < excerpt.length ? `${bounded}…` : bounded;
+  const excerpt = `${before.length > 40 ? '…' : ''}${prefix}${text.slice(index)}`;
+  if (Buffer.byteLength(excerpt, 'utf8') <= UNIFIED_SEARCH_LIMITS.snippetBytes)
+    return excerpt;
+  return `${truncateUtf8(excerpt, UNIFIED_SEARCH_LIMITS.snippetBytes - 3)}…`;
 }
 
 function taskCandidate(

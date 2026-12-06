@@ -157,7 +157,7 @@ export class SessionAuthorization {
   /** C7 `trackSession` and C12's start hook bind a validated context. */
   bindTenantContext(threadId: string, context: TenantExecutionContext): void {
     this.readGeneration = {};
-    this.tenantContexts.set(threadId, context);
+    this.tenantContexts.set(threadId, Object.freeze({ ...context }));
   }
 
   /** The slice-2 teardown seam's unconditional core delete. */
@@ -518,7 +518,7 @@ export class SessionAuthorization {
       if (session.tenantExecutionContext) {
         this.tenantContexts.set(
           session.threadId,
-          session.tenantExecutionContext,
+          Object.freeze({ ...session.tenantExecutionContext }),
         );
       } else {
         this.tenantContexts.delete(session.threadId);

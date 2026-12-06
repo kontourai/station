@@ -273,6 +273,33 @@ describe('Station unified-search providers', () => {
     });
   });
 
+  test.each([
+    ['needle', `${'İ'.repeat(300)} needle ${'tail '.repeat(200)}`, true],
+    ['parser', 'unmatched description '.repeat(100), false],
+    ['parser', 'short description', false],
+  ])(
+    'keeps Unicode snippet offsets and truncation truthful for %s',
+    async (query, description, matched) => {
+      const service = new UnifiedSearchService([
+        createPersonalTaskSearchProvider({
+          stationId: 's',
+          source: {
+            listAuthorizedTasks: () => [task({ title: query, description })],
+          },
+        }),
+      ]);
+      const outcome = await service.search({
+        version: UNIFIED_SEARCH_V1,
+        query,
+      });
+      if (outcome.state === 'invalid') throw new Error('invalid query');
+      const snippet = outcome.results[0].snippet!;
+      if (matched) expect(snippet).toContain('needle');
+      expect(Buffer.byteLength(snippet, 'utf8')).toBeLessThanOrEqual(512);
+      expect(snippet.endsWith('…')).toBe(description.length > 512);
+    },
+  );
+
   test('searches the personal Task authority with exact Project and Task filters', async () => {
     const listAuthorizedTasks = vi.fn(() => [
       task(),

@@ -292,3 +292,48 @@ describe('SessionAuthorization.sessionActingPrincipal (Station #90 lane D)', () 
     });
   });
 });
+
+test.each(['bind', 'hydrate'] as const)(
+  'tenant %s keeps a stable authority snapshot until the next explicit update',
+  (mode) => {
+    const context = { tenantId: tenantId('alpha'), source: 'session' as const };
+    const session = {
+      threadId: 'thread',
+      provider: 'claude' as const,
+      status: 'ready' as const,
+      createdAt: '2026-12-06T00:00:00.000Z',
+      updatedAt: '2026-12-06T00:00:00.000Z',
+      tenantExecutionContext: context,
+    };
+    const authz = new SessionAuthorization({
+      eventStore: { findSessionOwnerUserId: () => 'reader' } as never,
+      requireTenantExecutionContext: () => true,
+      validateRecoveredTenantExecutionContext: (value) => value,
+    });
+    const registry = parseHostedTenantRegistry({
+      schemaVersion: 1,
+      tenants: [
+        { id: tenantId('alpha'), authority: 'alpha.example.test' },
+        { id: tenantId('beta'), authority: 'beta.example.test' },
+      ],
+    });
+    const authority = sessionReadAuthorityFromRequest(
+      'reader',
+      { tenantId: tenantId('alpha') },
+      registry,
+    );
+    const update = () =>
+      mode === 'bind'
+        ? authz.bindTenantContext('thread', context)
+        : authz.hydratePersistedTenantContexts([session]);
+    update();
+    const current = authz.captureReadCurrentness();
+    context.tenantId = tenantId('beta');
+    expect(authz.canReadSession('thread', authority)).toBe(true);
+    authz.hydratePersistedTenantContexts([]);
+    expect(current()).toBe(true);
+    update();
+    expect(current()).toBe(false);
+    expect(authz.canReadSession('thread', authority)).toBe(false);
+  },
+);
