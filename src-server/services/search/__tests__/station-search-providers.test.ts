@@ -36,6 +36,7 @@ describe('Station unified-search providers', () => {
           matchedEventId: 'exact',
           role: 'user' as const,
           excerpt: 'parser',
+          title: 'Parser investigation',
         },
       ];
     });
@@ -49,7 +50,7 @@ describe('Station unified-search providers', () => {
       await service.search({ version: UNIFIED_SEARCH_V1, query: 'parser' }),
     ).toMatchObject({
       state: 'complete',
-      results: [{ id: '["session","exact"]' }],
+      results: [{ id: '["session","exact"]', title: 'Parser investigation' }],
     });
     source.mockRejectedValueOnce(new Error('unavailable'));
     expect(
@@ -167,6 +168,7 @@ describe('Station unified-search providers', () => {
         id: JSON.stringify(['session-1', 'message-1']),
         kind: 'message',
         owner: { kind: 'station', stationId: 'station-home-a' },
+        title: 'Agent response',
         scope: { projectId: 'alpha', sessionId: 'session-1' },
         openIntent: {
           kind: 'session-message',

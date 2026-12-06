@@ -357,6 +357,12 @@ describe('runtime search HTTP composition', () => {
       f.message(`other-${index}`, 'other');
     f.message('prefixed', 'alpha-site');
     f.message('wanted', 'alpha');
+    expect(
+      f.store.recordGeneratedConversationTitle(
+        'wanted',
+        'Receipt investigation',
+      ),
+    ).toBe(true);
     const response = await f.request({
       ...query,
       filters: { projectId: 'alpha' },
@@ -365,6 +371,12 @@ describe('runtime search HTTP composition', () => {
     const body = (await response.json()) as any;
     expect(body.data.state).toBe('complete');
     expect(body.data.results).toHaveLength(2);
+    expect(
+      body.data.results.find((row: any) => row.kind === 'message'),
+    ).toMatchObject({
+      title: 'Receipt investigation',
+      scope: { sessionId: 'wanted' },
+    });
     expect(
       body.data.results.every((row: any) => row.scope.projectId === 'alpha'),
     ).toBe(true);
