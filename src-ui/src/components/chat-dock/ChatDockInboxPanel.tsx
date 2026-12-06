@@ -228,8 +228,9 @@ function ChatDockInboxPanelImpl({
           sync && (
             // Offline takes precedence over an earlier failure: the list is the
             // one this browser last saw, and the note says so ("Offline · from
-            // 4:52 PM"). Back online, a failure that is still there shows again.
-            <HeldReadNote since={sync.heldSince ?? 0} />
+            // 4:52 PM"), or just "Offline" when no rows are held. Back online,
+            // a failure that is still there shows again.
+            <HeldReadNote since={hasAnyItems ? (sync.heldSince ?? 0) : 0} />
           )
         )}
         <ReadStatusNote items={items} />

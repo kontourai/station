@@ -892,8 +892,10 @@ Retry refreshes the capability observation before reloading. The desktop
 inbox overflow offers Refresh, which reconnects the same stream and re-reads the
 session list and conversation inventory; a failed read shows a direct retry
 beside the rows already held, only when trying again can help (a refusal such
-as a denied or missing authority offers none). While the device is offline the
-list says **Offline** instead of a failure.
+as a denied or missing authority offers none, and the overflow's Refresh and the
+phone's pull to refresh follow the same rule). While the device is offline the
+list says **Offline** instead of a failure, with **from {time}** only when rows
+are held.
 
 A conversation's pane offers only what this caller can do there, as the
 server's open read for that conversation reports it. When it says this caller

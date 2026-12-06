@@ -257,7 +257,9 @@ function MobileInboxPanelImpl({
         setSelected(null);
         setArranging(!arranging);
       }}
-      onRefresh={refresh ? () => void refresh.run(true) : undefined}
+      onRefresh={
+        refresh && retryable ? () => void refresh.run(true) : undefined
+      }
       onBack={activeChatSessionId ? onClose : undefined}
       activity={
         open &&
@@ -408,7 +410,11 @@ function MobileInboxPanelImpl({
         />
       )}
       <div className="mobile-inbox__list" ref={listRef}>
-        <ListRefreshPull surfaceRef={listRef} refresh={refresh} enabled={open}>
+        <ListRefreshPull
+          surfaceRef={listRef}
+          refresh={retryable ? refresh : undefined}
+          enabled={open}
+        >
           {online && showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
@@ -452,7 +458,8 @@ function MobileInboxPanelImpl({
             // the connection is down. With no rows, a failure is the error
             // row above, so only the offline form shows here.
             <HeldReadNote
-              since={heldSince ?? 0}
+              // A time is for rows on screen; an empty answer has none to date.
+              since={hasVisibleItems ? (heldSince ?? 0) : 0}
               failed={hasVisibleItems && Boolean(showLoadError)}
               retrying={refresh?.phase === 'refreshing'}
               onRefresh={
