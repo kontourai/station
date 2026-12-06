@@ -4877,7 +4877,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               type="button"
                               ref={switcherTriggerRef}
                               className="chat-dock__title-switch"
-                              aria-haspopup="dialog"
+                              aria-haspopup="true"
                               aria-expanded={isSwitcherOpen}
                               aria-label={`Switch chat — ${activeSession.title}`}
                               data-no-dock-drag=""

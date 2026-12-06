@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -43,6 +44,7 @@ export function ChatSwitcher({
     top: 0,
   });
   const openShortcut = useShortcutDisplay('dock.openConversation');
+  const id = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -64,11 +66,12 @@ export function ChatSwitcher({
       });
     };
     place();
-    const observer = new ResizeObserver(place);
-    if (popupRef.current) observer.observe(popupRef.current);
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    if (popupRef.current) observer?.observe(popupRef.current);
     window.addEventListener('resize', place);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('resize', place);
     };
   }, [open, anchor, popupRef]);
@@ -91,10 +94,10 @@ export function ChatSwitcher({
   if (!open) return null;
 
   return createPortal(
-    <div
+    <section
       ref={popupRef}
       className="chat-switcher"
-      role="dialog"
+      id={id}
       aria-label="Switch chat"
       tabIndex={-1}
       style={position}
@@ -136,7 +139,7 @@ export function ChatSwitcher({
           </Button>
         )}
       </div>
-    </div>,
+    </section>,
     document.body,
   );
 }
