@@ -2442,7 +2442,7 @@ intentionally API-only.
 station automation deliveries [--limit=<1-200>]
 station automation episodes [--limit=<1-200>]
 station automation retry-episode <rule-id> <episode-id>
-station automation answer-step <run-id> <choice-id>
+station automation answer-step <run-id> <wait-id> <choice-id>
 station automation sources
 station automation source-create --data=<json>|--file=<path>
 station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
@@ -2505,9 +2505,12 @@ act now.
 
 `answer-step` records your choice at a stepped run's open question (the
 **Automation steps** Feature Preview): the run then continues with its next
-step or stops, as the choice says. The run id and the choice ids are on the
-Task (`automation.steps` in `GET /api/tasks/<task-id>`). Like every
-automation change it needs the operator in person.
+step or stops, as the choice says. The run id, the open question's wait id
+and the choice ids are on the Task (`automation.steps` in
+`GET /api/tasks/<task-id>`: `runId`, `question.waitId`,
+`question.choices`). The wait id names the question being answered, so an
+answer meant for an earlier question is refused instead of answering the
+next one. Like every automation change it needs the operator in person.
 
 ### `runs`
 

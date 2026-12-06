@@ -306,8 +306,9 @@ steps. An agent can also propose a rule with steps; its card shows them.
 When a step ends, the Task shows in **Needs you** with the question. Open
 the Task and choose an answer under **Plan → Open questions** or
 **Details → Started by automation**. The Station operator answers, in
-person. `station automation answer-step <run-id> <choice-id>` does the same;
-the run id and choice ids are `automation.steps` in the Task's API read.
+person. `station automation answer-step <run-id> <wait-id> <choice-id>`
+does the same; the run id, the question's wait id and the choice ids are
+`automation.steps` in the Task's API read.
 
 - All steps run in the same Task and chat, under the rule's one budget and
   approval setting. Waiting for your answer does not use the time budget.
@@ -315,6 +316,15 @@ the run id and choice ids are `automation.steps` in the Task's API read.
 - A question nobody answers in 7 days stops the run.
 - Sending your own message in the Task's chat while it waits stops the run:
   the chat is yours from then on.
+- Changing the chat's approval setting while it waits stops the run when you
+  answer **continue**: a step never runs under a different setting than the
+  run started with. The Task says so.
+- If the chat's Session ended while it waited, the next step is not sent and
+  the run stops. Station does not start a new Session for a step.
+- One rule can have 5 runs in steps open at once, and the Station 20. A run
+  past that does not start; **Settings → Automations** says so on its
+  episode, and you can retry it after answering or ending one.
+- The Task keeps each answer: what was chosen, by whom and when.
 - Changing the rule's steps, turning the rule off, or turning the preview
   off stops a run that is waiting. Changing only its instructions or budget
   does not.

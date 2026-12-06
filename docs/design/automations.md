@@ -305,6 +305,9 @@ Two rules shape it: no new authority and no new engine.
   null. The turn and token budgets count from the action's first turn
   (`firstTurnId`, written once), so they span steps, amendment notices and
   restarts. A rule may not declare more steps than `budget.maxTurns`.
+- **One Session, one posture.** Every turn of a stepped run is a
+  same-Session continuation, under the approval posture and confinement its
+  first turn was placed under (see "The posture between steps").
 - **A fixed list.** No branches beyond continue or stop, no loops, no
   expressions. A step's output is never passed on as data: a later step's
   prompt is the rule's own text (the step's instructions, and the question
@@ -320,19 +323,20 @@ How a run moves:
    then the quoted event data. A step that asks also says to do only that
    step.
 2. When a step's turn completes and the step asks, the intent moves to
-   `waiting` in the ledger first. Then the runtime writes a Task question
-   under the key `automation-step-<n>`, authored as the run's Session. That
-   open question raises the Task's `openQuestionCount`, which is what Home
-   and the Inbox read for Needs you; the `inbox-task-questions` preview only
-   adds a shortcut to the Plan. While the run waits nothing is armed and no
-   turn is sent, and every turn into the Session except a person's own is
-   refused.
-3. A person answers through `POST /automations/runs/:runId/answer`
-   (`station automation answer-step`, or the choice buttons on the Task).
-   The route takes the operator in person, like every Automation mutation.
-   It records the choice on the intent's `wait`, then applies it: the Task
-   question is answered with the choice's label, and the run continues or
-   ends.
+   `waiting` in the ledger first, and the wait gets an opaque id
+   (`wait.id`, 32 hex characters, minted then). Then the runtime writes a
+   Task question, authored as the run's Session and marked as the run's own
+   (see "The question on the Task"). That open question raises the Task's
+   `openQuestionCount`, which is what Home and the Inbox read for Needs you;
+   the `inbox-task-questions` preview only adds a shortcut to the Plan.
+   While the run waits nothing is armed and no turn is sent, and every turn
+   into the Session except a person's own is refused.
+3. A person answers through `POST /automations/runs/:runId/answer` with
+   `{ waitId, choiceId }` (`station automation answer-step <run-id>
+   <wait-id> <choice-id>`, or the choice buttons on the Task). The route
+   takes the operator in person, like every Automation mutation. It records
+   the choice on the intent's `wait`, then applies it: the Task question is
+   answered with the choice's label, and the run continues or ends.
 4. A `continue` choice resumes the run: the intent moves to `queued` at the
    next step, under the same global and per-rule concurrency limits a start
    takes, and the step is submitted to the inbox under its own key,
@@ -341,20 +345,97 @@ How a run moves:
    for the step before it. A `stop` choice ends the run as `completed`
    (`step_stop_chosen`).
 
-Task memory never admits a step. A Session can write Task records itself, and
-an answer to a Task question normally wakes the Task's lead Session, so both
-are closed for these keys. The `automation-step-` key prefix is reserved
-(`TASK_RECORD_RESERVED_KEY_PREFIX`): an ordinary Session or person record
-write to it is refused (`key-reserved`), and the lead wake skips it. The
-question and its answer on the Task are for people to read; only the
+**An answer names its wait.** Choice ids are unique only within one
+question, so a rule may use `yes` at two of them. Every answer therefore
+carries the id of the wait it answers. The Task read gives it
+(`automation.steps.question.waitId`), the route body requires it, and the
+ledger compares it with the open wait inside the transaction that records
+the answer. An answer for any other wait (a delayed retry or a stale click
+for an earlier question) is refused with 409 `automation_step_wait_stale`;
+one that names no wait is refused with 400
+`automation_step_wait_required`. Neither changes anything.
+
+**The question on the Task.** Task memory never admits a step. A Session can
+write Task records itself, and an answer to a Task question normally wakes
+the Task's lead Session, so both are closed for the run's question. What
+makes a question the run's own is a mark, not its key:
+
+- The runtime writes it through `TaskMemoryStore.writeAutomationQuestion`,
+  which records the run and the wait beside the record
+  (`TaskMemoryRecord.automation`). No route, tool or import calls that
+  write, and no field of an ordinary write is read as the mark.
+- A marked question takes no ordinary record write from a Session or a
+  person (`automation-question`), the lead wake skips it, and the Plan shows
+  the choice buttons only on the question of the wait that is open now.
+- Every other question behaves as before, whatever its key, with the
+  preview on or off. The key is only a name:
+  `automation-step-<n>-<first 12 characters of the wait id>`.
+- The run's question has its own slot: it is neither blocked by nor counted
+  against the cap on a Task's open questions, so a Task whose open-question
+  slots are full still shows it. A run has one such slot; an earlier wait's
+  question that is still open is closed before the next is asked.
+
+The question and its answer on the Task are for people to read; only the
 ledger's answer continues a run. An intent body that claims a later step
 without a recorded `continue` for each step before it does not decode.
+
+**The posture between steps.** When a stepped run's first turn is placed,
+the run records what its Session is allowed (`posture`, written once): the
+approval level (the conversation's recorded decision when there is one,
+otherwise the mode the rule's action states) and the confinement. Before a
+later turn of the run is placed, and again at turn admission immediately
+before the provider is asked, the Session's standing is read from durable
+state (`OrchestrationService.sessionApprovalStanding`) and compared:
+
+- the confinement must be the captured one; and
+- the recorded approval decision must be the one that stood at the capture,
+  or a later one that names exactly the captured level.
+
+A person can record an approval decision on the run's Session while it waits
+without sending a turn, which is not a takeover. If that changes the
+posture (Ask to Auto, or a Full Access decision, which also changes the
+confinement), the next step is not placed. The run fails with
+`step_posture_changed`, its question is retired, and its Session says
+"Stopped: this chat's approval setting changed while the automation
+waited." Nothing is restored: the decision the person recorded stands.
+
+**One Session.** A step's turn is placed only as a continuation of the
+Session the run started in. The placement asks the continuation resolver for
+`sameSessionOnly`, and the resolver refuses
+(`conversation_same_session_required`) wherever it would otherwise start a
+Session, before it reserves a successor, retires anything or starts an
+engine. A run whose Session ended while it waited (it is still the
+conversation's current Session, so no id comparison shows it) therefore
+fails with `step_session_ended`; one whose conversation already moved to a
+successor fails with `step_session_replaced`.
+
+**What a settled run keeps.** A recorded choice lives on the `wait` until it
+is applied. When the run leaves the wait, the answer is moved to
+`stepAnswers` in the same ledger transaction: on a `continue`, with the move
+to the next step; when the run ends at the wait (a `stop`, or a `continue`
+the run never acted on), with the settlement. Each entry holds the step, the
+wait id, the choice, the principal and the time, and the Task read lists
+them (`automation.steps.answers`, with each choice's label). It does not
+depend on the Task's copy of the answer having been written.
 
 Waiting and the budget:
 
 - A waiting run holds its episode but no concurrency slot
   (`maxConcurrentActions`, `maxActivePerRule`). It takes one again to
   resume, and stays waiting, answered, while none is free.
+- Open stepped runs are capped: `maxWaitingRunsPerRule` (5) for one rule and
+  `maxWaitingRuns` (20) for the Station. A stepped run counts from its start
+  until it settles (running a step, or waiting), so the number waiting can
+  never pass the cap. A stepped run that would pass either is refused at
+  start: its intent is `refused` with `step-wait-limit`, its delivery reads
+  `suppressed · step-wait-limit`, and its open episode reports
+  `startFailure: step-wait-limit` and accepts `retry-episode` once a wait
+  has ended. Actions without steps are neither counted nor refused.
+- A tick reads work in flight, waiting runs and pending intents in three
+  scans, each bounded on its own (200 rows, oldest first), so unanswered
+  waits can never keep pending work from being read, or the reverse.
+- The turn limit holds whether or not turns report token usage. Missing
+  token telemetry only means the token limit cannot be judged.
 - Waiting is not working time: on resume the wall deadline moves later by
   the time waited.
 - A wait may last `stepWaitCeilingMs` (7 days). After it the run fails with
@@ -369,10 +450,12 @@ What ends a waiting run: a `stop` choice; the wait ceiling; any revocation
 (steps are authority, so editing a rule's steps is `rule-changed`, and
 turning the `automation-steps` preview off is `steps-preview-disabled`); a
 closed or superseded episode, or a Task that is done or canceled; a person
-taking over the chat (`person_takeover`); and a replaced Session, because a
+taking over the chat (`person_takeover`); a changed approval posture or
+confinement (`step_posture_changed`); and a replaced Session, because a
 step never continues in a successor (`step_session_replaced`). In each case
-the question is retired before the run ends, and a later answer is refused
-with 409. An instructions or budget edit is still an amendment: the wait
+an open question is retired before the run ends, and a later answer is
+refused with 409. A run whose Session can no longer take a turn fails when
+its next step is placed (`step_session_ended`). An instructions or budget edit is still an amendment: the wait
 stands, and no notice turn is sent for an amendment adopted while a run
 waits.
 
@@ -384,7 +467,7 @@ Restart behaviour. Every write involved is idempotent:
 | Waiting | Nothing is armed or sent. Turns other than a person's are refused. |
 | Answer recorded, Task memory not updated | The next tick answers the question and continues. |
 | Resumed, step not submitted | The step is submitted once, under its own inbox key. |
-| Placement in flight | The intent is `indeterminate` and is never replayed, as for a first turn. |
+| Step turn handed to the engine, outcome unknown | The inbox entry reads `unconfirmed` (the turn key's owner is dead). The intent becomes `indeterminate` (`turn_start_unconfirmed`) and the step is never sent again. |
 
 With the preview off, the rule routes and `propose_automation_rule` refuse
 `steps` as they refuse any unknown field. A stored stepped rule still loads;
@@ -406,6 +489,13 @@ Limits and gaps:
   its refusal otherwise.
 - A waiting run whose rule changes is ended by the next tick, or by an
   answer that arrives first; not at the moment of the edit.
+- The posture comparison reads recorded decisions and the confinement. A
+  rule whose action leaves approval to the Agent's own settings
+  (`connection-default`) captures no level, so an edit to that Agent's or
+  the Station's default is not seen by it; it reaches the Session at its
+  next engine start, as it does for any Session.
+- Every turn of a stepped run asks for a same-Session continuation, its
+  first turn included. Actions without steps are placed as before.
 - Continuing after a long wait needs the engine to take a new turn in the
   same Session. That has been exercised with the fixture engine only.
 

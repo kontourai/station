@@ -7528,9 +7528,10 @@ for expiry, source/Device revalidation and remaining qualification limits.
 `@kontourai/station-sdk/client` has one function per
 `AUTOMATION_OPERATOR_SURFACE` verb (#4513): `listAutomationDeliveries(apiBase,
 { limit? })`, `listAutomationEpisodes`, `retryAutomationEpisode(apiBase,
-{ ruleId, episodeId })`, `answerAutomationStep(apiBase, { runId, choiceId })`
-(#5869; `useAnswerAutomationStep()` is its mutation hook and refreshes the
-Automation lists and Task reads), `listAutomationSources`, `createAutomationSource`,
+{ ruleId, episodeId })`, `answerAutomationStep(apiBase, { runId, waitId, choiceId })`
+(#5869; `waitId` is the open question's, from the Task read's
+`automation.steps.question.waitId`; `useAnswerAutomationStep()` is its
+mutation hook and refreshes the Automation lists and Task reads), `listAutomationSources`, `createAutomationSource`,
 `enableAutomationSource(apiBase, id, expectedFingerprint)`,
 `disableAutomationSource`, `deleteAutomationSource`, `listAutomationRules`,
 `createAutomationRule`, `updateAutomationRule(apiBase, id, { ...rule,

@@ -191,15 +191,19 @@ what is risky.
 - A `question` is open until `answer`, which stores the answer beside the
   question. `retire` withdraws any record with a required reason and keeps it
   in the history. `set` on an answered or retired key brings it back.
-- Keys that start `automation-step-` are reserved for a stepped
-  automation's own questions
-  ([Steps](automations.md#steps)). `task_record` and a person's ordinary
-  record write to one are refused (`key-reserved`), and the lead wake skips
-  it. With the `automation-steps` preview on, the Task workspace shows such
-  an open question with the rule's choices as buttons instead of the
-  free-text answer.
+- A question a stepped automation run wrote is marked as the run's own
+  (`TaskMemoryRecord.automation`: the run and the wait;
+  [Steps](automations.md#steps)). The mark is written only by the automation
+  runtime's own write, never read from a `task_record` or a person's write.
+  A marked question takes no ordinary write (`automation-question`), the
+  lead wake skips it, and the Task workspace shows the rule's choices as
+  buttons on it instead of the free-text answer. A question's key decides
+  none of this: one whose key merely looks like a step question's is an
+  ordinary question.
 - Live records are capped per kind: 40 active decisions, 20 open questions
-  and 30 active dead ends. A new key past the cap is refused with "supersede
+  and 30 active dead ends. A stepped automation run's own question has its
+  own slot (one per run) and is neither blocked by nor counted against the
+  20. A new key past the cap is refused with "supersede
   or retire one". Superseding a live key takes no new slot.
 - `importance` is `standing` (shown in every Task brief) or `on_topic`
   (counted in the brief, listed on request). Every kind defaults to
@@ -453,8 +457,8 @@ in Needs you and in the lead's next `get_task_brief`.
   one, and nothing stops it. The answer's version records who answered, and
   the Task workspace shows it as "answered by Session X" (or the person).
   The lead wake names the answering Session too. The one exception is a
-  stepped automation's own question (a reserved `automation-step-` key):
-  no Session and no ordinary person write can answer or retire it.
+  stepped automation's own question (one the automation runtime wrote and
+  marked): no Session and no ordinary person write can answer or retire it.
 - **A candidate's id taken by another record is a dead end.** If a record
   not written by Task Learning already uses a version's knowledge-record
   id in its store, promote answers `409 task_learning_id_taken`, naming the
