@@ -64,8 +64,6 @@
 .global-find__action {
   flex-shrink: 0;
 }
-@media (pointer: coarse) {
-  .global-find__filters button {
-    min-height: 44px;
-  }
+.global-find__filters button {
+  min-height: 44px;
 }
