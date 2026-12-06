@@ -1,0 +1,7 @@
+{
+  "revision": "2a797e6d45aec31d1e2009e1cee236779398ac95",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed the doc against KnowledgeConnectionView.tsx on the Phase 2 part 2 integration branch. The doc's rows for this view are historical port records, and its Later amendment (slice 2.17) already says the view is one status page. This integration commit only adds the not-ready search model state to that page (Off chip kept, description and Search model fact name the connection that cannot be used, header action Fix search model). It touches no wrapper, header or skeleton claim, so no prose changed. I did not re-review the other lane G/H changes to this file; they carry their own notes.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/KnowledgeConnectionView.tsx"]}
+  ]
+}
