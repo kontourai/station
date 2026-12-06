@@ -33,6 +33,7 @@ import { REGION_SURFACE_REGISTRY } from '../regions/region-model';
 
 // --- SDK + navigation mocks ------------------------------------------------
 
+let enableGlobalFind = false;
 let agentsMock: any[] = [];
 let projectsMock: any[] = [];
 let skillsMock: any[] = [];
@@ -103,7 +104,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // archive#3313: surface visibility flags read the previews query; keep it
   // inert (no previews enabled) rather than letting the real hook fetch.
   useFeaturePreviewsQuery: () => ({
-    data: [],
+    data: enableGlobalFind ? [{ id: 'global-find', enabled: true }] : [],
     isLoading: false,
     error: null,
   }),
@@ -228,6 +229,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 import { CommandPalette } from '../components/CommandPalette';
 
 afterEach(() => {
+  enableGlobalFind = false;
   indexRebuilds.count = 0;
   navigateMock.mockReset();
   showSurfaceMock.mockReset();
@@ -2033,4 +2035,28 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       });
     }
   });
+});
+
+test('Mod+K opens global find and a command prefix runs the registered shortcut without a Project result', async () => {
+  enableGlobalFind = true;
+  projectsMock = [{ slug: 'registered', name: 'Run registered Project' }];
+  await renderCommandPalette();
+  open();
+  const field = await screen.findByRole('combobox', { name: 'Search' });
+  fireEvent.change(field, { target: { value: '>registered' } });
+  const command = await screen.findByRole('option', {
+    name: /Run registered command/i,
+  });
+  expect(
+    screen
+      .getByRole('button', { name: 'Commands' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  expect(
+    screen.queryByRole('option', { name: /Run registered Project/ }),
+  ).toBeNull();
+  expect(field.getAttribute('aria-activedescendant')).toBe(command.id);
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(registeredCommand).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
