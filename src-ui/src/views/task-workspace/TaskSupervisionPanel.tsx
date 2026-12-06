@@ -64,23 +64,25 @@ function WakeDelivery({
   return (
     <fieldset>
       <legend>Wake at {absoluteTime(wake.createdAt)}</legend>
-      <p>{wake.reason ?? 'Outcome uncertain'}</p>
-      <Button
-        disabled={delivery.isFetching}
-        onClick={() => void delivery.refetch()}
-      >
-        Check original delivery
-      </Button>
-      <Button
-        onClick={() =>
-          navigationStore.navigate('/', {
-            chat: wake.conversationId,
-            dock: 'open',
-          })
-        }
-      >
-        Open original chat
-      </Button>
+      {!delivery.data && <p>{wake.reason ?? 'Outcome uncertain'}</p>}
+      <div className="task-supervision-actions">
+        <Button
+          disabled={delivery.isFetching}
+          onClick={() => void delivery.refetch()}
+        >
+          Check original delivery
+        </Button>
+        <Button
+          onClick={() =>
+            navigationStore.navigate('/', {
+              chat: wake.conversationId,
+              dock: 'open',
+            })
+          }
+        >
+          Open original chat
+        </Button>
+      </div>
       {delivery.isError ? (
         <p role="alert">
           Station could not read the original delivery. You can check again.
@@ -221,27 +223,29 @@ function SupervisionControls({
                 Choose a chat as Houston before enabling supervision. In the
                 chat’s More menu, select Make this Houston.
               </p>
-              <Button
-                onClick={() =>
-                  navigationStore.updateParams({ taskView: 'work-chats' })
-                }
-              >
-                Open work chats
-              </Button>
-              <Button
-                onClick={async () => {
-                  const opened = await openNewChatDraft(
-                    { selection: { context: projectSlug } },
-                    () =>
-                      showChatPageOrDock(() =>
-                        navigationStore.setDockState(true),
-                      ),
-                  );
-                  setChatUnavailable(!opened);
-                }}
-              >
-                Start a project chat
-              </Button>
+              <div className="task-supervision-actions">
+                <Button
+                  onClick={() =>
+                    navigationStore.updateParams({ taskView: 'work-chats' })
+                  }
+                >
+                  Open work chats
+                </Button>
+                <Button
+                  onClick={async () => {
+                    const opened = await openNewChatDraft(
+                      { selection: { context: projectSlug } },
+                      () =>
+                        showChatPageOrDock(() =>
+                          navigationStore.setDockState(true),
+                        ),
+                    );
+                    setChatUnavailable(!opened);
+                  }}
+                >
+                  Start a project chat
+                </Button>
+              </div>
               {chatUnavailable && (
                 <p role="alert">Could not open the chat composer. Try again.</p>
               )}
