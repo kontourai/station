@@ -7484,120 +7484,74 @@ and the [wait route](../../src-server/routes/orchestration/session-agent-control
 
 ### Milestone Feed
 
-`GET /api/orchestration/milestones?after=&limit=&waitMs=&projectSlug=` is the
-feed behind `station milestones` and the SDK's `readMilestones` and
-`pollMilestones` (#5868). It has one reader, the Station's operator. No agent
-reads it: there is no Station Control tool for it and no stream. It is not
-offered on a hosted Station.
+`GET /api/orchestration/milestones/:projectSlug?after=&limit=` is the read
+behind `station milestones` and the SDK's `listMilestones` and
+`followMilestones` (#5868). It is a read you repeat: Station answers at once
+from its durable event record and holds nothing between two requests (no
+long poll, no buffer, no slot, no timer). A follower is a client that asks
+again after a pause.
 
-The feed is a bounded, in-memory list of the moments the operator waits for
-across their own chats. It is not a log: nothing is written to disk, a restart
-empties it, and turning its preview off empties it at once. A milestone is
-`{kind, sessionId, conversationId?, projectId?, requestId?, pullRequest?: {ref}, occurredAt}`
-with `kind` one of `turn.finished`, `turn.stopped` (a person stopped the turn,
-or it was interrupted), `turn.failed`, `person.needed` and
-`pull-request.feedback-waiting`. It never carries message text, a title, a
-description, tool output, a file path, a person's name or a turn id. A turn
-milestone is published when the turn's ending is recorded, not after the short
-hold notifications wait out. Scheduled runs publish no milestone.
+It has one reader, the Station's operator. No agent reads it: there is no
+Station Control tool for it and no stream. It is not offered on a hosted
+Station.
 
-Every id meets one rule before it is kept or returned: at most 128 characters,
-a letter or digit first, then letters, digits, `.`, `_`, `:` and `-` only. A
-value that fails is left out, and a milestone whose Session id fails is not
-published.
+**What a row is.** One stored Session event of a Session the operator owns, in
+the Project named in the path:
 
-**One reader.** The route admits a request that has the Station owner's
-standing and resolves to the operator: the operator's own credential, a
-credential minted by home possession, or one of the owner's own devices (tied
-to no person, with a host shell and the right to drive work). The standing is
-read from the pairing owner when the request arrives and again when its
-response is assembled, so a revoke, a rebind or a narrowed grant applies to
-the next check. Station has no credential scope that names Projects: a
-person's reach into Projects follows who they are, and the operator views
-every Project. Every other credential (a device with a narrower grant, a
-device tied to a person, a deployment account, another Station's delegation)
-is answered exactly as a credential without the scope is: `403`
-`insufficient_scope`, in the boundary's own body `{error: {code}}`.
+| Kind | The stored event |
+| --- | --- |
+| `turn.finished` | `turn.completed` that the engine did not report as cancelled |
+| `turn.stopped` | `turn.aborted`, or `turn.completed` the engine reported as cancelled |
+| `turn.failed` | `runtime.error` on a turn (an error the engine will retry is not one) |
+| `person.needed` | `request.opened`: an approval or a question opened |
 
-**One buffer.** Only a Session whose recorded owner is the operator is ever
-published. Anyone else's Session never enters the buffer, never wakes a held
-poll and never changes a response. The buffer holds its newest 500
-milestones, about 150 kB. So `missed: behind` only ever reflects milestones
-the reader could have read.
+A row is `{kind, sessionId, conversationId?, at}`. `at` is when Station
+recorded the event. `conversationId` is there only when the operator may read
+the whole of that conversation when the page is read; a row may come without
+it, and is still a row. A row carries no message text, title, name, turn id or
+request id. Rows are never dropped and nothing is counted. Pull request
+feedback is not in the feed: it belongs to a conversation, not to one stored
+Session event.
 
-**Order.** A page is in publication order, oldest first. `occurredAt` is the
-wall-clock time the moment was published, for display: it is not a position,
-and a clock that moves cannot reorder a page or make a reader skip a
-milestone.
+**One reader.** The first thing the route does, before it reads the query or
+looks up the Project, is admit the request. It must be a person's own request
+(no Station Control caller), it must resolve, through the one resolver every
+orchestration route uses, to the Station's operator, and it must have the
+owner's standing as the pairing records stand when it arrives: the operator's
+own credential, a credential minted by home possession, or one of the owner's
+own devices. Standing from one credential never admits a request that
+resolves to someone else (a device credential presented together with a
+deployment account's session is that account). Everyone else gets `403`
+`insufficient_scope` with the same body whatever Project or cursor they asked
+for, so the refusal says nothing about either.
 
-**What a milestone names.** The feed keeps the Session id, the kind, a
-request id or a pull request number, and the time. `conversationId` and
-`projectId` are resolved when the response is assembled, from the same records
-that authorize the row: the conversation the Session belongs to now (left out
-unless the reader may read every Session of it) and the Project the Session is
-in now (left out in the global space, or when it cannot be read).
-`projectSlug` narrows the page by that same resolution; a slug that names no
-Project is `404` `project_not_found`.
+**Cursor and bounds.** `after` is an opaque cursor, and nothing else. Without
+it the page is empty and its `cursor` is the head of the record: read from
+now. A cursor is a place in this Station's event record, tagged with the
+record's identity. One that this Station did not give (not a cursor, a place
+past the head, one from another record or from before a restore) is `400`
+`invalid_cursor`. `limit` is 1–100 (default 50). Any other query parameter is
+`400` `milestone_query_unknown`.
 
-A page is `{milestones, cursor, missed?}`; pass `cursor` back as `after`.
-`limit` defaults to 100 (1–500). `waitMs` (0–50,000, default 0) holds the
-request open until a milestone arrives.
+One request examines at most 2,000 events after its cursor, through the index
+on the record's own position (`idx_events_global_sequence`, a range seek), so
+no request scans the whole record. The page's `cursor` is the place of the
+last event examined (or, when `limit` stopped it, of the last row returned),
+and `more` is `true` while the record has events past it: ask again at once.
+`more: false` means the page reached the end, so a follower pauses before it
+asks again.
 
-**Cursors.** A cursor is opaque and always 51 characters. Its content is not
-an interface and two cursors are not comparable. It is good only for the
-`projectSlug` it was returned for, on this Station, until the feed starts
-over. Anything else passed as `after` is answered, not refused: a value that
-is not a cursor, one issued for another `projectSlug`, or one from before a
-restart reads `missed: restarted` with everything still held and a fresh
-cursor.
-
-`missed` is `{reason: 'restarted' | 'behind'}`. `restarted`: the feed cannot
-continue from the cursor, as above. `behind`: the reader's cursor is older
-than what the buffer holds; the page is what is still held.
-
-**When it is decided.** What a request's authority rests on is captured when
-it arrives: the credential and its scope, a paired device's person binding,
-and a deployment account's signed-in session. A response is assembled in one
-step immediately before its body is written, for a poll that answers at once
-and one that held open alike. That step asks all of it again, the owner's
-standing included, asks the preview again, and resolves every milestone. If
-the authority changed, the response is a refusal and never a page: `401`
-`authentication_required` when the credential is no longer accepted or an
-account session ended, `403` `authority_changed` when the scope or the
-device's person changed, `403` `insufficient_scope` when the owner's standing
-went, `503` `authentication_unavailable` when the account provider cannot be
-asked. A revocation does not end a poll that is holding open: the poll is
-refused when it next answers, which is when a milestone arrives or its wait
-runs out, and it delivers nothing in between.
-
-Each milestone is still checked as it is resolved (the owner read on its
-Session, and for pull request feedback the read on its whole conversation).
-The operator passes that check for every row, so a row that fails it is a
-defect: it is left out and counted on the server, with no id logged. To the
-client it is as if that milestone had never been published, except that it
-still takes one of the 500 places until it ages out.
-
-**Limits.** A request takes a poll slot the moment it arrives, before
-anything it waits for, and gives it back when its response is decided,
-however that happens. One credential holds four at once and Station sixteen
-in all; past either the answer is an immediate `429`
-`milestone_readers_capacity`. One deadline covers everything a request waits
-for: `waitMs` plus ten seconds. If it passes, the request stops waiting and
-is answered an empty page with the cursor it stands at, or the refusal above
-if it may no longer read.
-
-The leaf inherits `orchestration:read`. It refuses every internal request with
-`403` `person_credential_required`. Other refusals are `400`
-`milestone_limit_out_of_range` and `milestone_wait_out_of_range`.
+**Every answer** of this route, refusals included, is `Cache-Control:
+no-store`. Other refusals are `404` `project_not_found` and `400`
+`milestone_limit_out_of_range`. The leaf inherits `orchestration:read`.
 
 While the `milestone-feed` Feature Preview is off, and always on a hosted
-Station, the leaf answers `404` `feature_preview_disabled` with `previewId`
-and `settingsPath`. Turning it off takes effect at the change: the feed drops
-everything, every open poll ends with that same answer, and the feed
-unsubscribes from its sources, so nothing runs for it while it is off. Turned
-on again it starts empty. The handshake advertises no capability flag for the
-feed: every refusal of this route carries a `code`, so a client reads a `404`
-with none as a Station that predates it.
+Station, the route answers `404` `feature_preview_disabled` with `previewId`
+and `settingsPath`, before it reads the caller, the Project or the query.
+Nothing else changes with the preview off or on: no route, tool list, stream
+or stored byte differs from a Station without the feed. The handshake
+advertises no capability flag for it: every refusal of this route carries a
+`code`, so a client reads a `404` with none as a Station that predates it.
 
 ### Station Control Work Claims
 

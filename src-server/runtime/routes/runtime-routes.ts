@@ -592,11 +592,7 @@ import {
 } from '../../routes/orchestration/events.js';
 import { createLiveActivityRoutes } from '../../routes/orchestration/live-activity.js';
 import { createMilestoneFeedPersonRoutes } from '../../routes/orchestration/milestone-feed.js';
-import {
-  createMilestoneReaderAuthority,
-  createOperatorStanding,
-  milestoneCredentialKey,
-} from '../../routes/orchestration/milestone-feed-authority.js';
+import { createOperatorStanding } from '../../routes/orchestration/milestone-feed-authority.js';
 import { createOperatingStateRoutes } from '../../routes/orchestration/operating-state.js';
 import {
   createOrchestrationRoutes,
@@ -929,11 +925,6 @@ import {
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
-import {
-  MilestoneFeed,
-  runMilestoneFeed,
-  runtimeEventMilestones,
-} from '../../services/orchestration/milestone-feed.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import { ProjectTaskRoomRevisionEvidenceBridge } from '../../services/orchestration/project-task-room-revision-evidence-bridge.js';
@@ -8758,34 +8749,6 @@ export function configureRuntimeRoutes(
     description:
       'Lets a person wait on, digest and list their own Sessions from the station CLI (station sessions wait, station sessions digest, station activity). Read-only.',
   });
-  // #5868: the milestone feed, for the Station's operator on a personal
-  // host. A hosted Station does not run it: the preview is not bound there,
-  // nothing subscribes and the route answers as it does with the preview off.
-  const milestoneFeedPreview = isPersonalHost
-    ? context.featurePreviews.bind({
-        id: 'milestone-feed',
-        label: 'Milestone feed',
-        description:
-          'Lets the Station’s operator follow one feed of milestones across their own chats from the station CLI and the SDK (a turn ended, a chat needs a person, pull request feedback is waiting) instead of polling each chat. Ids and times only. Read-only.',
-      })
-    : undefined;
-  const milestoneFeedEnabled = () =>
-    milestoneFeedPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) ?? false;
-  const milestoneFeed = new MilestoneFeed({
-    // One buffer: only the operator's own Sessions are ever published.
-    isOperatorSession: (sessionId) =>
-      context.orchestrationService.sessionRecordedOwnerId(sessionId) ===
-      LOCAL_OPERATOR_PRINCIPAL_ID,
-  });
-  // The feed follows the preview: on, it subscribes to its sources from
-  // empty; off, it unsubscribes, drops everything and ends every reader.
-  const milestones = runMilestoneFeed(milestoneFeed, milestoneFeedEnabled);
-  milestones.addSource(runtimeEventMilestones(context.eventBus));
-  context.featurePreviews.onChange?.('milestone-feed', () => milestones.sync());
-  milestones.sync();
   // One Session wait per Station: the agent leaf and the person leaf share
   // its caps.
   const sessionTurnWaiter = context.orchestrationEventStore
@@ -8884,55 +8847,68 @@ export function configureRuntimeRoutes(
         preview: sessionPersonReadsPreview,
       }),
     );
-    const personScope = personSessionScope({
+    // #5868: the milestone feed, an ordinary read for the Station's operator
+    // on a personal host. It holds nothing between requests; a hosted Station
+    // does not bind the preview and answers as with the preview off.
+    const milestoneFeedPreview = isPersonalHost
+      ? context.featurePreviews.bind({
+          id: 'milestone-feed',
+          label: 'Milestone feed',
+          description:
+            'Lets the Station’s operator read which of their own chats ended a turn or need a person, from the station CLI and the SDK, instead of asking each chat. A read you repeat; ids and times only. Read-only.',
+        })
+      : undefined;
+    const milestoneScope = personSessionScope({
       stationControlDispatchScope,
       personMayView,
       personViewsEveryProject,
     });
-    // #5868: the milestone feed's one leaf, for the Station's operator.
     context.app.route(
       '/api/orchestration/milestones',
       createMilestoneFeedPersonRoutes({
-        feed: milestoneFeed,
-        sync: milestones.sync,
         preview: milestoneFeedPreview ?? {
           select: (branches) => branches.disabled(),
         },
         hosted: !isPersonalHost,
-        orchestrationService: context.orchestrationService,
-        hostedTenantRegistry,
         operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
-        // The owner's standing, re-read from the pairing owner on every call.
+        resolvePrincipal: resolveOrchestrationRequestPrincipal,
         operatorStanding: createOperatorStanding(
           context.environmentSecurityService,
         ),
-        credentialKey: milestoneCredentialKey,
-        // Everything the request rests on, the account session included.
-        captureAuthority: createMilestoneReaderAuthority({
-          security: context.environmentSecurityService,
-          ...(context.deploymentAuthentication
-            ? { deploymentAuthentication: context.deploymentAuthentication }
-            : {}),
-          runtimePrincipal: getRuntimeAuthenticatedRequestPrincipal,
-          resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
-        }),
-        personScope,
-        // Resolved when a response is assembled, never kept with a row.
-        conversationOf: (sessionId) =>
-          context.orchestrationEventStore?.conversationForSession(sessionId)
-            ?.conversationId,
+        readAuthority: (principal, request) =>
+          sessionReadAuthorityFromRequest(
+            principal.id,
+            getTenantRequestContext(request),
+            hostedTenantRegistry,
+            principalHasOwnerAuthority(
+              getRuntimeAuthenticatedRequestPrincipal(request),
+            )
+              ? { localHomePossession: true }
+              : undefined,
+          ),
+        canReadConversation: (conversationId, authority) =>
+          context.orchestrationService.canUserReadConversation(
+            conversationId,
+            authority,
+          ),
         projectIdForSlug,
-        // The operator reads every row, so this is a defect. No ids.
-        onGuardedRow: (count) => {
-          if (count === 1 || count % 100 === 0)
-            context.logger.warn(
-              'Milestone feed left out a row its reader could not read',
-              { count },
-            );
+        reads: {
+          eventStore: context.orchestrationEventStore,
+          sessionOwnerId: (sessionId) =>
+            context.orchestrationService.sessionRecordedOwnerId(sessionId),
+          projectIdOf: (sessionId) => {
+            const scope = milestoneScope.ofThread(sessionId);
+            return scope?.kind === 'project' ? scope.id : undefined;
+          },
         },
       }),
     );
     if (sessionTurnWaiter) {
+      const personScope = personSessionScope({
+        stationControlDispatchScope,
+        personMayView,
+        personViewsEveryProject,
+      });
       context.app.route(
         '/api/orchestration/session-reads',
         createSessionPersonWaitRoutes({
@@ -11947,20 +11923,6 @@ export function configureRuntimeRoutes(
     orchestration: context.orchestrationService,
     eventBus: context.eventBus,
     logger: context.logger,
-    // The feedback belongs to the conversation, so only a reader of the
-    // whole conversation receives it.
-    // Asked for only while the feed is on: off, nothing is resolved. The
-    // conversation is not kept: a response resolves it from the Session.
-    onFeedbackWaiting: (conversationId, ref) =>
-      milestones.record(() => ({
-        kind: 'pull-request.feedback-waiting',
-        scope: 'conversation',
-        sessionId:
-          context.orchestrationService.currentConversationSessionId(
-            conversationId,
-          ),
-        pullRequestRef: ref,
-      })),
     links: conversationPullRequestLinks,
     refreshWorkspaceFacts: (now, enabled) =>
       sessionDiffStatSnapshots.refresh(now, enabled),

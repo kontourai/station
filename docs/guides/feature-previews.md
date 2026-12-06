@@ -117,13 +117,7 @@ bypass the UI. Complete the applicable items before shipping:
   subscriptions, pane contributions, tool registrations, and startup side
   effects as well as the destination. Long-lived registrations must either
   reconcile changes or select again before each operation; explain which
-  behavior the feature implements. A consumer that holds state while its
-  preview is on (subscriptions, a buffer, open connections) registers
-  `onChange(id, listener)` on the registry and drops that state at the change,
-  rather than at its next operation; the listener is told only that the choice
-  changed, so the consumer still selects. The
-  [milestone feed](../../src-server/services/orchestration/milestone-feed.ts)
-  does this.
+  behavior the feature implements.
 - **Background jobs and schedulers:** gate scheduling and the actual execution
   branch. A job queued while enabled must recheck before work begins. Document
   whether disabling cancels in-flight work or prevents the next operation,

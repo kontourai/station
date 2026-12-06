@@ -606,7 +606,7 @@
     },
     "milestones": {
       "exempt": "person-only",
-      "reason": "The feed answers a person's own credential and decides every milestone by that person's read rules; no Station Control tool reads it (#5868)."
+      "reason": "The feed answers the Station operator's own credential only; no Station Control tool reads it (#5868)."
     },
     "monitoring events": {
       "tools": ["read_monitoring_events"]

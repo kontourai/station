@@ -157,13 +157,6 @@ const REDELIVER_METHODS = new Set([
 export interface PullRequestFeedbackRuntimeDeps {
   homeDir: string;
   hosted: boolean;
-  /**
-   * #5868: feedback on a chat's pull request is waiting on a person (delivery
-   * paused, or the agent has stopped). Called with the chat and the pull
-   * request's number, once per pause and once per stop, whether or not a
-   * notification is sent for it.
-   */
-  onFeedbackWaiting?(conversationId: string, ref: string): void;
   coordination?: Pick<
     DelegationResultDelivery,
     'watchPullRequest' | 'watchedPullRequests' | 'observePullRequest'
@@ -726,15 +719,6 @@ export function composePullRequestFeedbackRuntime(
       );
     },
     notify: (notice) => {
-      try {
-        deps.onFeedbackWaiting?.(notice.conversationId, notice.identity.ref);
-      } catch (error) {
-        // The feed's failure never costs the person their notice.
-        deps.logger.warn('Pull request feedback milestone not recorded', {
-          conversationId: notice.conversationId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
       const service = notifier;
       if (!service) return;
       schedulePullRequestFeedbackNotice(

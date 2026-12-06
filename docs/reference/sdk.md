@@ -2474,40 +2474,39 @@ with that status rather than reporting an older host. The answers that mean
 `STATION_NOT_ANSWERING` (`station_not_answering`). The fetchers send the configured credential as a
 person and never send a station-control caller.
 
-### `readMilestones` and `pollMilestones`
+### `listMilestones` and `followMilestones`
 
 `@kontourai/station-sdk/client` reads the
 [milestone feed](api.md#milestone-feed) (#5868) as the Station's operator, the
-feed behind `station milestones`:
+feed behind `station milestones`. It is a read you repeat: Station answers
+each read at once and holds nothing between them.
 
-- `readMilestones(apiBase, { after?, limit?, waitMs?, projectSlug? }, options?)`
-  returns one `MilestonePage` (`{ milestones, cursor, missed? }`). `waitMs`
-  holds the request open for at most 50 seconds; give the request a longer
-  deadline (`options.timeoutMs`).
-- `pollMilestones(apiBase, { after?, projectSlug? }, { signal?, waitMs?, onRetry? })`
-  is an async iterator that follows the feed by polling. Each poll is held
-  open by Station and the next continues from the cursor the last returned. It
-  yields a page only when the page has milestones or says `missed`. It
-  returns after yielding a page that says `missed` (call it again with that
-  page's `cursor` to carry on), and it returns when `signal` aborts. It throws
-  when Station refuses, and on every answer about who may read
-  (`authentication_required`, `authority_changed`, `insufficient_scope`, and
-  the `503` `authentication_unavailable`): asking again does not make the
-  caller someone else. A poll that fails in transit (the network, a timeout,
-  `429`, any other `5xx`) is tried again after a pause; `onRetry` reports it.
-  `waitMs` must be more than 0 (a `RangeError` at the call otherwise: use
-  `readMilestones` for one page without waiting). A Station that answers
-  empty at once is asked at most once a second. There is no stream.
+- `listMilestones(apiBase, { projectSlug, after?, limit? }, options?)` returns
+  one `MilestonePage` (`{ milestones, cursor, more }`). Without `after` the
+  page is empty and its `cursor` is where the record stands now. `more` says
+  the read stopped at its limit (1–100, default 50) or at the most events one
+  read examines, so asking again at once may find more.
+- `followMilestones(apiBase, { projectSlug, after?, limit? }, { intervalMs, signal?, onRetry? })`
+  is an async iterator over `listMilestones`. When a page comes back without
+  `more` it waits `intervalMs` (at least 1000; a smaller or non-positive value
+  is a `RangeError` at the call) and asks again from the cursor it was given;
+  after a page with `more` it asks again at once. It yields each page that
+  carries milestones. It throws when Station refuses and would refuse again:
+  any answer about who may read (`401`, `403`, and the `503`
+  `authentication_unavailable`), the preview being off (`404`), a Project not
+  found, a cursor Station did not give (`400`). It returns when `signal`
+  aborts. A read that fails in transit (the network, a timeout, `429`, any
+  other `5xx`) is tried again after the interval; `onRetry` reports it. There
+  is no stream.
 
-Both parse each milestone with `parseMilestone` from
-`@kontourai/station-contracts/milestone-feed`, so a field that contract does
-not name is dropped, as is an id that fails the contract's id rule. A milestone
-has no position and no turn id: a page is in publication order, `occurredAt`
-is a wall-clock time for display, and a cursor is opaque and good only for the
-`projectSlug` it was returned for. A route refusal is a `StationHttpError`
-with its status and `code`, plus `previewId` and `settingsPath` for
-`feature_preview_disabled`. A `404` with no code is a Station that predates
-the feed and throws `MilestoneFeedUnsupportedError`.
+Both parse each page with `parseMilestonePage` from
+`@kontourai/station-contracts/milestone-feed`: a field that contract does not
+name is dropped, and a row that is not a milestone makes the page an error
+rather than a gap. A row is `{ kind, sessionId, conversationId?, at }`. A
+route refusal is a `StationHttpError` with its status and `code`, plus
+`previewId` and `settingsPath` for `feature_preview_disabled`. A `404` with no
+code is a Station that predates the feed and throws
+`MilestoneFeedUnsupportedError`.
 
 ### `useDelegateOrchestrationTaskMutation(apiBase?, options?)`
 

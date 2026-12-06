@@ -40,7 +40,7 @@ The optional [Durable Station Agent](#durable-station-agent) owner sits above th
 | [StationOrchestrationInstructions](#stationorchestrationinstructions) | Compose the Station tool guidance an Agent receives from the tools its session is actually offered. | `src-server/runtime/agents/station-orchestration-instructions.ts` |
 | [SessionMessageDelivery](#sessionmessagedelivery) | Put one message into another Session once: start a turn, steer the running one, or answer busy. | `packages/monument/src/session-message-delivery.ts` |
 | [SessionDigest](#sessiondigest) | Account for a Session's turns from recorded events alone, in pages that never exceed a byte cap. | `src-server/services/orchestration/session-digest.ts` |
-| [MilestoneFeed](#milestonefeed) | Hold a bounded, in-memory list of the moments the Station's operator waits for across their own chats, for that one reader. | `src-server/services/orchestration/milestone-feed.ts` |
+| [MilestoneFeed](#milestonefeed) | Answer, at once from the durable event record, which of the Station's operator's own chats ended a turn or need a person, for that one reader. | `src-server/services/orchestration/milestone-feed.ts` |
 | [DestinationRegistry](#destinationregistry) | Project one immutable destination inventory into routing, navigation, commands, and badges. | `src-ui/src/app-shell/destination-registry.ts` |
 | [Keyboard shortcuts](#keyboard-shortcuts) | Register actions, resolve local bindings, and dispatch only under current input and modal conditions. | `src-ui/src/contexts/KeyboardShortcutsContext.tsx` |
 | [ColorThemes](#colorthemes) | Resolve a stored named palette and put it in force before first paint without changing Station's default. | `src-ui/src/lib/color-theme-catalog.ts` |
@@ -2112,90 +2112,68 @@ for the tool-level behavior.
 ## MilestoneFeed
 
 The Station's operator, following several of their own chats from a script or
-a terminal, should not have to poll each one to learn that a turn ended or
-that a chat needs a person.
-[MilestoneFeed](../../src-server/services/orchestration/milestone-feed.ts)
-holds such moments in memory and nothing on disk. A milestone is ids and times
-only, as the [contract](../../packages/contracts/src/milestone-feed.ts) states
-it, and every id meets one bound and character rule.
+a terminal, should not have to ask each one to learn that a turn ended or that
+a chat needs a person.
+[MilestoneFeed](../../src-server/services/orchestration/milestone-feed.ts) is
+a read, not a subscription: each request is answered at once from the durable
+event record, and nothing is held between requests. There is no buffer, no
+waiter, no slot, no timer, no hook into the code that writes events and no
+state to lose in a restart. A follower is a client that asks again after a
+pause.
 
-**One reader, one buffer.** Readers with different read rights must not share
-a buffer: anything about a shared buffer (what it lost, when it woke someone,
-how long an answer took, an id it kept) can tell one reader about rows meant
-for another. So the feed has one kind of reader, the operator, who may read
-every row in it. Only a Session whose recorded owner is the operator is
-published; anyone else's never enters the buffer, never wakes a poll and
-never changes a response. There is one ring of 500 rows (about 150 kB) and
-one set of waiters. No agent reads the feed, there is no stream, a hosted
-Station does not run it, and scheduled runs publish nothing.
+**What a milestone is.** One stored Session event of a Session whose recorded
+owner is the operator, in the Project the request names: `turn.completed`
+(`turn.finished`, or `turn.stopped` when the engine reports it cancelled),
+`turn.aborted` (`turn.stopped`), `runtime.error` on a turn (`turn.failed`) and
+`request.opened` (`person.needed`). The turn kinds are the server's own
+terminal classification (`canonicalTerminalOutcome`) read as the Session
+digest reads it (`digestTurnOutcome`). Pull request feedback belongs to a
+conversation, not to one stored Session event, so it is not a milestone. A row
+is the kind, the Session, the time Station recorded the event and, when the
+operator may read the whole conversation at that moment, its id: a row without
+it is still a row. Rows are never dropped and nothing is counted. The
+[contract](../../packages/contracts/src/milestone-feed.ts) states the shape.
 
-**Order and cursors.** Every kept moment takes the next publication position.
-Rows are read in that order and a reader's place is a position, so a clock
-that moves cannot reorder or skip a row; a milestone's time is for display. A
-cursor is that position encrypted with a key that lives for one run of the
-feed and bound to the reader and filter it was issued to. It has one width.
-Anything else handed in as a cursor reads as `missed`, never as a refusal and
-never as a place to continue from.
+**Cursor and bounded work.** A cursor is the event record's own position
+(`global_sequence`) of the last event examined, tagged with the record's
+identity; one that this record cannot have produced is refused. One read
+examines at most 2,000 events after its cursor, through
+`idx_events_global_sequence` (`EventStore.scanMilestoneEvents`: an index-only
+range seek that stops after the bound, then a range seek bounded by the last
+event it saw) and reads a payload only for a turn's end, for the two fields
+that tell how it ended (`readMilestoneEndFacts`). `more` is true while the
+record has events past the returned cursor.
 
-**Admission and delivery.** The
-[route](../../src-server/routes/orchestration/milestone-feed.ts) admits a
-request that has the Station owner's standing, read from the pairing owner
-now ([authority](../../src-server/routes/orchestration/milestone-feed-authority.ts)),
-and that resolves to the operator; everyone else is answered as a credential
-without the scope is. It takes a poll slot before it waits for anything (four
-per credential, sixteen in all) and puts one deadline over everything it
-waits for. It captures what the request's authority rests on as it arrives
-(the authority observation other delayed reads use, plus a deployment
-account's session witness) and assembles the response in one synchronous
-step, immediately before the body is serialized, for an immediate poll and a
-held one alike. That step asks the authority and the owner's standing again,
-asks the preview again, and resolves every row. A changed authority is
-answered with the boundary's refusal, never a page.
-
-**What a row holds.** The Session id, the kind, a request id or a pull request
-number, and the time. The conversation and the Project a milestone names are
-resolved at assembly, from the same records that authorize the row, and left
-out where those give none. Each row is still checked as it is resolved; the
-operator passes for every row, so a row that fails is a defect, left out and
-counted on the server, and to the client never published.
-
-**Lifecycle.** `runMilestoneFeed` keeps the feed in line with the
-`milestone-feed` Feature Preview. It is told when the preview changes
-(`FeaturePreviewRegistry.onChange`) and asks again before every read and at
-every published moment. On: the feed starts empty and subscribes to the
-orchestration event channel. Off: it unsubscribes, drops everything and ends
-every open poll. While it is off no source does any work for it: a source
-that calls in is not even asked for its moment. A generation fences work
-begun in one run from publishing into, or answering from, the next. Nothing
-the feed throws reaches a publisher.
-
-**Sources.** A turn's end is classified with the server's own
-`canonicalTerminalOutcome` and the Session digest's reading of how it ended.
-Pull request feedback calls in from its runtime, isolated so a failure in the
-feed never costs the person their notice.
+**Admission.** The [route](../../src-server/routes/orchestration/milestone-feed.ts)
+decides first and synchronously, before it reads the query or looks up the
+Project: the preview is on, the Station is self-hosted, the request is a
+person's own, it resolves (once, through the resolver every orchestration
+route uses) to the operator, and it has the owner's standing as the pairing
+records stand
+([standing](../../src-server/routes/orchestration/milestone-feed-authority.ts)).
+Everyone else is one `403` `insufficient_scope`, whatever they asked for, and
+every answer is `no-store`. Nothing the route decides outlives the request, so
+a revoked device, a turned-off preview or a lost standing ends a follower at
+its next read.
 
 Evidence: the
-[feed tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
-pin the one buffer and who enters it, publication order, cursors, `missed`,
-the id rule, the slots and the lifecycle; the
+[read tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
+write real events to a real `EventStore` and pin the kinds, who and which
+Project, the cursor, the limit, the examined-events bound, a restart and the
+query plan; the
 [route tests](../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
-drive admission (with the real standing check), authority that changes before
-the response (with the real capture), ids resolved at assembly, the row
-guard, the slots and the deadline, the hosted refusal and the SDK over HTTP;
-the
+drive admission (with the real principal resolver and the real standing
+check), the headers of every status, the preview and hosted refusals and the
+SDK over HTTP; the
 [mounted matrix](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
 drives the operator and the CLI over real session records; a
 [tool-list test](../../src-server/tools/__tests__/station-control-no-milestone-feed.test.ts)
 pins that no Station Control tool reaches the feed. None of them is an
-executed receipt against a real engine. What remains: a row the guard leaves
-out still takes a place in the buffer until it ages out.
+executed receipt against a real engine.
 
-Not built, each waiting on something that does not exist yet: other readers
-(loss and wake-ups scoped to each read boundary), scheduled-run milestones
-(job visibility that cannot go stale between the scheduler's answer and the
-response), a Station Control tool for agents in Station (preview-gated tool
-discovery), a stream (a demand-driven response that authorizes each frame as
-it is pulled), and hosted Stations (capacity reserved per tenant).
+Not built: holding a request open until something happens, pull request
+feedback, scheduled runs, readers other than the operator, a Station Control
+tool for agents in Station, a stream, and hosted Stations.
 
 ## CoordinatorWakeDelivery
 

@@ -1,33 +1,28 @@
 /**
- * #5868: the milestone feed. One bounded, in-memory list of the moments the
- * Station's operator waits for across their own chats, read by poll instead
- * of polling each chat.
+ * #5868: the milestone feed. A read the Station's operator repeats to learn
+ * which of their own chats ended a turn or need a person, without asking each
+ * chat. Station holds nothing between two reads: each is answered at once from
+ * the durable event record, and a follower is a client that asks again after
+ * a pause.
  *
- * A milestone carries ids and times only. It never carries message text, a
- * title, a description, tool output, a file path or a person's name: a
- * reader that needs any of those reads the chat with its own authority.
+ * A milestone carries ids and a time only. It never carries message text, a
+ * title, a description, tool output, a file path, a turn id, a request id or a
+ * person's name: a reader that needs any of those reads the chat with its own
+ * authority.
  */
 
 /**
  * - `turn.finished`: a turn completed.
  * - `turn.stopped`: a turn was stopped before it finished: a person stopped
- *   it, or it was interrupted (a restart, an engine that cancelled it).
+ *   it, or an engine cancelled it.
  * - `turn.failed`: an engine error ended the turn.
- * - `person.needed`: the chat opened an approval or a question.
- * - `pull-request.feedback-waiting`: feedback on the chat's linked pull
- *   request is waiting on a person, because delivery paused or the agent has
- *   stopped. Station publishes no other pull request moment today.
- *
- * A turn milestone is published when the turn's ending is recorded, not after
- * the short hold notifications wait out, so a turn an engine at once follows
- * with another is reported as each ends.
+ * - `person.needed`: the Session opened an approval or a question.
  */
 export const MILESTONE_KINDS = [
   'turn.finished',
   'turn.stopped',
   'turn.failed',
   'person.needed',
-  'pull-request.feedback-waiting',
 ] as const;
 export type MilestoneKind = (typeof MILESTONE_KINDS)[number];
 
@@ -36,38 +31,13 @@ export interface Milestone {
   /** The Session (one engine run of a chat) the moment happened in. */
   sessionId: string;
   /**
-   * The conversation the Session belongs to when the page is read. Present
-   * only when the reader may read the whole conversation.
+   * The conversation the Session belongs to. Present only when the reader may
+   * read that whole conversation when the page is read; a row without it is
+   * still a row.
    */
   conversationId?: string;
-  /**
-   * The id, on this Station, of the Project the Session is in when the page
-   * is read; absent in the global space or when it cannot be read.
-   */
-  projectId?: string;
-  requestId?: string;
-  /** The pull request's number on its forge, as the chat's link records it. */
-  pullRequest?: { ref: string };
-  /**
-   * Wall-clock time the moment was published, for display. It is not a
-   * position and does not order a page: a page is in publication order.
-   */
-  occurredAt: string;
-}
-
-/**
- * Why a reader may have missed milestones.
- *
- * - `restarted`: the feed cannot continue from the cursor it was given. The
- *   feed started over (Station restarted, or the feed was turned off and
- *   on), or the value is not a cursor this feed issued to this reader for
- *   this read. The page is everything still held that the reader may read.
- * - `behind`: the reader fell further behind than the feed holds, or the
- *   feed is holding as many owners as it can and none of this reader's
- *   milestones are kept. The page is what is still held after the cursor.
- */
-export interface MilestonesMissed {
-  reason: 'restarted' | 'behind';
+  /** When Station recorded the moment, as an ISO 8601 time. */
+  at: string;
 }
 
 export interface MilestonePage {
@@ -75,29 +45,47 @@ export interface MilestonePage {
   milestones: Milestone[];
   /**
    * Pass back as `after` to read what comes next. Opaque: its content is not
-   * an interface, it is not comparable, and it is good only for the person
-   * and the Project filter it was returned to, on this Station, until the
-   * feed starts over.
+   * an interface and it is not comparable. It is a place in this Station's
+   * event record, good on this Station only.
    */
   cursor: string;
-  missed?: MilestonesMissed;
+  /**
+   * `true` when the read stopped at its limit or at the most events one read
+   * examines, so asking again at once may find more. `false`: this page
+   * reached the end of the record, so a follower pauses before it asks again.
+   */
+  more: boolean;
 }
 
 /** The most milestones one page returns, and the default. */
-export const MILESTONE_PAGE_MAX_LIMIT = 500;
-export const MILESTONE_PAGE_DEFAULT_LIMIT = 100;
-/** The longest one poll holds open waiting for a milestone. */
-export const MILESTONE_WAIT_MAX_MS = 50_000;
+export const MILESTONE_PAGE_MAX_LIMIT = 100;
+export const MILESTONE_PAGE_DEFAULT_LIMIT = 50;
 
-const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 /**
- * The one rule every id on a milestone meets: at most 128 characters, a
- * letter or digit first, then letters, digits, `.`, `_`, `:` and `-` only.
- * No space, slash or backslash, so an id is never a sentence or a path. A
- * value that fails is not an id and is left out.
+ * The shortest pause a follower may take between two reads that reached the
+ * end of the record. The server does not enforce it: it is the least a client
+ * agrees to, so no follower spins.
+ */
+export const MILESTONE_FOLLOW_MIN_INTERVAL_MS = 1_000;
+
+/** Control characters, built by code point so no invisible byte is typed. */
+const CONTROL_CHARACTER = new RegExp(
+  `[${String.fromCodePoint(0)}-${String.fromCodePoint(0x1f)}${String.fromCodePoint(0x7f)}-${String.fromCodePoint(0x9f)}]`,
+  'u',
+);
+
+/**
+ * The one rule every id on a milestone meets: a non-empty string of at most
+ * 256 characters with no control character, so an id is never a line break
+ * or an escape sequence. A value that fails is not an id.
  */
 export function milestoneId(value: unknown): string | undefined {
-  return typeof value === 'string' && ID.test(value) ? value : undefined;
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    !CONTROL_CHARACTER.test(value)
+    ? value
+    : undefined;
 }
 
 /**
@@ -111,40 +99,27 @@ export function parseMilestone(value: unknown): Milestone | undefined {
   const raw = value as Record<string, unknown>;
   const kind = MILESTONE_KINDS.find((known) => known === raw.kind);
   const sessionId = milestoneId(raw.sessionId);
-  const occurredAt =
-    typeof raw.occurredAt === 'string' &&
-    raw.occurredAt.length <= 40 &&
-    !Number.isNaN(Date.parse(raw.occurredAt))
-      ? raw.occurredAt
+  const at =
+    typeof raw.at === 'string' &&
+    raw.at.length <= 40 &&
+    !Number.isNaN(Date.parse(raw.at))
+      ? raw.at
       : undefined;
-  if (!kind || !sessionId || !occurredAt) return undefined;
+  if (!kind || !sessionId || !at) return undefined;
   const conversationId = milestoneId(raw.conversationId);
-  const projectId = milestoneId(raw.projectId);
-  const requestId = milestoneId(raw.requestId);
-  const ref = milestoneId(
-    (raw.pullRequest as { ref?: unknown } | null | undefined)?.ref,
-  );
   return {
     kind,
     sessionId,
     ...(conversationId ? { conversationId } : {}),
-    ...(projectId ? { projectId } : {}),
-    ...(requestId ? { requestId } : {}),
-    ...(ref ? { pullRequest: { ref } } : {}),
-    occurredAt,
+    at,
   };
 }
 
-/** The `missed` notice as this contract documents it, or `undefined`. */
-export function parseMilestonesMissed(
-  value: unknown,
-): MilestonesMissed | undefined {
-  if (value === null || typeof value !== 'object') return undefined;
-  const reason = (value as { reason?: unknown }).reason;
-  return reason === 'restarted' || reason === 'behind' ? { reason } : undefined;
-}
-
-/** One page as this contract documents it, or `undefined` when it is not one. */
+/**
+ * One page as this contract documents it, or `undefined` when it is not one.
+ * A row that is not a milestone makes the page not a page: a client never
+ * continues past a row it could not read.
+ */
 export function parseMilestonePage(value: unknown): MilestonePage | undefined {
   if (value === null || typeof value !== 'object') return undefined;
   const raw = value as Record<string, unknown>;
@@ -152,16 +127,15 @@ export function parseMilestonePage(value: unknown): MilestonePage | undefined {
     typeof raw.cursor !== 'string' ||
     raw.cursor.length === 0 ||
     raw.cursor.length > 256 ||
+    typeof raw.more !== 'boolean' ||
     !Array.isArray(raw.milestones)
   )
     return undefined;
-  const missed = parseMilestonesMissed(raw.missed);
-  return {
-    milestones: raw.milestones.flatMap((entry) => {
-      const milestone = parseMilestone(entry);
-      return milestone ? [milestone] : [];
-    }),
-    cursor: raw.cursor,
-    ...(missed ? { missed } : {}),
-  };
+  const milestones: Milestone[] = [];
+  for (const entry of raw.milestones) {
+    const milestone = parseMilestone(entry);
+    if (!milestone) return undefined;
+    milestones.push(milestone);
+  }
+  return { milestones, cursor: raw.cursor, more: raw.more };
 }

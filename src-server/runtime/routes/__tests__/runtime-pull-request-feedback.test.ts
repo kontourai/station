@@ -38,7 +38,6 @@ function setup(
     addressReviewComments: boolean;
   },
   preview: { on: boolean } = { on: true },
-  onFeedbackWaiting?: (conversationId: string, ref: string) => void,
 ) {
   const world = station();
   const homeDir = tempDir('pr-feedback-runtime-');
@@ -79,7 +78,6 @@ function setup(
       readerOf: () => () => true,
     },
     logger: { warn: vi.fn() },
-    ...(onFeedbackWaiting ? { onFeedbackWaiting } : {}),
   })!;
   closers.push(() => runtime.close());
   closers.push(() => store.close());
@@ -266,77 +264,5 @@ describe('pull request feedback that needs a person', () => {
     );
     expect((await delivery.deliver('chat-a')).kind).toBe('none');
     expect(scheduleEnveloped).toHaveBeenCalledTimes(1);
-  });
-
-  it('tells the milestone feed of the pause, and still sends the notice when the feed fails (#5868)', async () => {
-    const told: Array<[string, string]> = [];
-    const { runtime, store } = setup(
-      { fixFailingChecks: true, addressReviewComments: false },
-      { on: true },
-      (conversationId, ref) => {
-        told.push([conversationId, ref]);
-        throw new Error('the feed failed');
-      },
-    );
-    const prKey = pullRequestFeedbackKey(PR);
-    const at = '2026-11-16T08:00:00.000Z';
-    store.writeObservation(prKey, {
-      observation: {
-        identity: PR,
-        url: 'https://github.com/acme/widgets/pull/42',
-        state: 'OPEN',
-        draft: false,
-        headSha: HEAD,
-        baseSha: 'b'.repeat(40),
-        headRefName: 'feature',
-        baseRefName: 'main',
-        mergeable: 'mergeable',
-        checks: [
-          {
-            name: 'ci / unit-tests',
-            conclusion: 'FAILURE',
-            completed: true,
-            required: true,
-          },
-        ],
-        checksTruncated: false,
-        threads: [],
-        threadsTotal: 0,
-        reviews: [],
-        observedAt: at,
-      },
-      observedAt: at,
-      unchangedSince: at,
-      digest: 'd',
-    });
-    // Three rounds already placed on this head.
-    for (const n of [1, 2, 3]) {
-      store.beginBatch(
-        {
-          key: `prf-round-${n}`,
-          conversationId: 'chat-a',
-          generation: 1,
-          state: 'submitting',
-          message: 'm',
-          actor: { userId: 'owner' },
-          createdAt: at,
-          summary: [{ prKey, headSha: HEAD, generation: 1, categories: [] }],
-        },
-        [],
-      );
-      store.settleBatch(`prf-round-${n}`, 'sent', at);
-    }
-    const scheduleEnveloped = vi.fn(async () => ({}) as never);
-    runtime.bindNotifier({
-      scheduleEnveloped,
-      list: async () => [],
-      markStatus: vi.fn(async () => undefined),
-    });
-    const delivery = runtime.routeArgs[1]()!;
-    await delivery.deliver('chat-a');
-    expect(store.claim(prKey)?.condition).toMatchObject({ state: 'paused' });
-    // The chat and the pull request's number, nothing else.
-    expect(told).toEqual([['chat-a', '42']]);
-    await vi.waitFor(() => expect(scheduleEnveloped).toHaveBeenCalledTimes(1));
   });
 });

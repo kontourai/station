@@ -1472,48 +1472,38 @@ same `session-cli-reads` Feature Preview as `sessions wait`.
 
 ### `milestones`
 
-Follow your own chats without waiting on each one (#5868): one line per
-milestone. For the Station's operator.
+Learn which of your own chats ended a turn or need you, without asking each
+one (#5868): one line per milestone. For the Station's operator.
 
 ```
-station milestones [--follow] [--project=<slug>] [--after=<cursor>] [--limit=<n>] [--json]
+station milestones --project=<slug> [--after=<cursor>] [--limit=<n>] [--json]
+station milestones --project=<slug> --follow [--interval=<seconds>] [--after=<cursor>] [--json]
 ```
 
-A milestone is one of: a turn finished (`turn.finished`), a turn was stopped
-or interrupted (`turn.stopped`), an engine error ended a turn (`turn.failed`),
-a chat opened an approval or a question (`person.needed`), or feedback on a
-chat's linked pull request is waiting on a person
-(`pull-request.feedback-waiting`). Each carries ids and times only: the
-Session, the conversation and Project it is in now, and the request or pull
-request number it is about. `station sessions digest` says what happened.
+It is a read you repeat. Station answers each read at once and holds nothing
+open. A line is a kind (`turn.finished`, `turn.stopped`, `turn.failed` or
+`person.needed`), the Session and the time. A line may come without a
+conversation (it is left out when you cannot read the whole conversation).
+Lines carry ids and times only: no text, title or name. `station sessions
+digest` says what happened. Pull request feedback is not in it.
 
-- Without `--follow`, it prints what the feed holds after `--after` (at most
-  `--limit`, default 100, maximum 500) and the cursor to continue from.
-- `--follow` keeps polling and prints each milestone as it happens, until
-  Ctrl-C (exit 130) or until Station refuses. Each poll is held open by
-  Station until there is something to print, so nothing is asked in between.
-- `--project` narrows to the chats that are in one Project now. A slug that
-  names no Project reads as not found.
+- Without `--follow`, it prints one page after `--after` (at most `--limit`,
+  default 50, maximum 100) and the cursor to continue from. Without `--after`
+  it reads from now: no lines, and the cursor to start from.
+- `--follow` asks again after `--interval` seconds (default 5, at least 1)
+  whenever it has reached the end of the record, and at once while there is
+  more, printing each milestone once. It ends with Ctrl-C (exit 130), or with
+  one short line and a non-zero exit when Station refuses: the preview is off,
+  the credential no longer reads, it is no longer the operator's, or the
+  Project is not found.
+- `--project` is required: the Project whose chats are read.
 
-The feed holds the operator's own chats and nobody else's, and only the
-operator may read it: the operator's own credential, or one of their own
-devices. Any other credential is refused (`insufficient_scope`).
-
-The feed is short and kept in memory. `Missed milestones` (in `--json`, a
-`missed` object with `reason` `restarted` or `behind`) means the feed cannot
-continue from your cursor (Station restarted, the feed was turned off and on,
-or the cursor is not one it gave you for this read) or moved past it; the
-command then shows what the feed holds now, and `--follow` carries on from
-there. A cursor is opaque: do not read or compare it. It is good only for the
-`--project` it was printed for. The command needs the `milestone-feed` Feature
-Preview (Settings → Advanced → Feature previews), which a hosted Station does
-not offer; while it is off the command fails and says so, and a `--follow`
-already running ends. A `--follow` also ends, with the refusal and a non-zero
-exit, on any answer about who may read: the credential was revoked, it is no
-longer the operator's, its account signed out, or Station cannot ask its
-account provider. That happens at the next milestone, or when the poll it is
-holding runs out (at most 50 seconds), and it prints nothing in between.
-Agents in Station do not read the feed.
+Only the operator may read it: the operator's own credential, or one of their
+own devices. Any other credential is refused (`insufficient_scope`). A cursor
+is opaque and good on this Station only; one it did not give is refused
+(`invalid_cursor`). The command needs the `milestone-feed` Feature Preview
+(Settings → Advanced → Feature previews), which a hosted Station does not
+offer. Agents in Station do not read the feed.
 
 ### `board` and `boards`
 

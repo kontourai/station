@@ -1,24 +1,29 @@
 /**
  * #5868: `station milestones` — the milestone feed, for the Station
- * operator's saved credential: one line per moment across their own chats
- * (a turn ended, a chat needs a person, pull request feedback is waiting),
+ * operator's saved credential: one line per moment in one Project's chats of
+ * their own (a turn finished, was stopped or failed, a chat needs a person),
  * instead of a wait on each chat. Ids and times only; `station sessions
  * digest` says what happened.
  *
- * Without `--follow` it prints what the feed holds after `--after` and the
- * cursor to continue from. With `--follow` it keeps polling (each poll is
- * held open by Station until something happens) and prints each milestone
- * as it arrives, until Ctrl-C (exit 130) or a refusal.
+ * Without `--follow` it prints one page after `--after` and the cursor to
+ * continue from. With `--follow` it asks again after `--interval` seconds,
+ * printing each milestone as it is found, until Ctrl-C (exit 130) or until
+ * Station refuses: the preview is off, the credential no longer reads, the
+ * Project is not found. Each of those is one short line and a non-zero exit.
+ * Station holds nothing between the reads.
  *
  * `--json` prints this command's own projection: one object for a page, one
- * line per milestone or notice when following.
+ * line per milestone when following.
  */
 
-import type {
-  Milestone,
-  MilestonesMissed,
+import {
+  MILESTONE_FOLLOW_MIN_INTERVAL_MS,
+  type Milestone,
 } from '@kontourai/station-contracts/milestone-feed';
-import { pollMilestones, readMilestones } from '@kontourai/station-sdk/client';
+import {
+  followMilestones,
+  listMilestones,
+} from '@kontourai/station-sdk/client';
 import { optionalValueFlag, type ParsedCoreArgs } from './core-api.js';
 
 /** One milestone as this command documents it. */
@@ -29,28 +34,13 @@ function project(milestone: Milestone) {
     ...(milestone.conversationId
       ? { conversationId: milestone.conversationId }
       : {}),
-    ...(milestone.projectId ? { projectId: milestone.projectId } : {}),
-    ...(milestone.requestId ? { requestId: milestone.requestId } : {}),
-    ...(milestone.pullRequest
-      ? { pullRequest: { ref: milestone.pullRequest.ref } }
-      : {}),
-    occurredAt: milestone.occurredAt,
+    at: milestone.at,
   };
 }
 
 function line(milestone: Milestone): string {
-  const detail = [
-    milestone.requestId ? `request ${milestone.requestId}` : '',
-    milestone.pullRequest ? `pull request ${milestone.pullRequest.ref}` : '',
-    milestone.projectId ? `Project ${milestone.projectId}` : '',
-  ].filter(Boolean);
-  return `${milestone.occurredAt}  ${milestone.kind.padEnd(29)}  ${milestone.sessionId}${detail.length ? `  ${detail.join(', ')}` : ''}`;
+  return `${milestone.at}  ${milestone.kind.padEnd(13)}  ${milestone.sessionId}`;
 }
-
-const missedLine = (missed: MilestonesMissed): string =>
-  missed.reason === 'restarted'
-    ? 'Missed milestones: the feed cannot continue from that cursor (Station restarted, the feed was turned off, or the cursor is not one it gave you for this read). Showing what it holds now.'
-    : 'Missed milestones: the feed no longer holds everything since that cursor. Showing what it holds now.';
 
 function parseLimit(parsed: ParsedCoreArgs): number | undefined {
   const raw = optionalValueFlag(parsed, 'limit');
@@ -58,6 +48,21 @@ function parseLimit(parsed: ParsedCoreArgs): number | undefined {
   if (!/^\d+$/.test(raw.trim()) || Number(raw) < 1)
     throw new Error('--limit must be a whole number of at least 1.');
   return Number(raw);
+}
+
+/** `--interval` is in seconds, so the least is one. */
+function parseIntervalMs(parsed: ParsedCoreArgs): number {
+  const raw = optionalValueFlag(parsed, 'interval');
+  if (raw === undefined) return 5_000;
+  const seconds = Number(raw);
+  if (
+    !/^\d+(\.\d+)?$/.test(raw.trim()) ||
+    seconds * 1000 < MILESTONE_FOLLOW_MIN_INTERVAL_MS
+  )
+    throw new Error(
+      `--interval is a number of seconds, at least ${MILESTONE_FOLLOW_MIN_INTERVAL_MS / 1000}.`,
+    );
+  return seconds * 1000;
 }
 
 export async function runMilestonesCommand(
@@ -70,72 +75,59 @@ export async function runMilestonesCommand(
     );
   if (parsed.positionals.length > 0)
     throw new Error(
-      `Unexpected argument: ${parsed.positionals[0]}. Use --project=<slug> to narrow to one Project.`,
+      `Unexpected argument: ${parsed.positionals[0]}. Name the Project with --project=<slug>.`,
     );
   const projectSlug = optionalValueFlag(parsed, 'project');
+  if (!projectSlug) throw new Error('Name the Project with --project=<slug>.');
   const after = optionalValueFlag(parsed, 'after');
   const limit = parseLimit(parsed);
   const jsonMode = parsed.flags.json === true;
+  const follow = parsed.flags.follow === true;
+  if (!follow && parsed.flags.interval !== undefined)
+    throw new Error('--interval applies to --follow.');
 
-  if (parsed.flags.follow !== true) {
-    const page = await readMilestones(apiBase, {
-      ...(after ? { after } : {}),
-      ...(projectSlug ? { projectSlug } : {}),
-      ...(limit !== undefined ? { limit } : {}),
-    });
+  const request = {
+    projectSlug,
+    ...(after ? { after } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  };
+
+  if (!follow) {
+    const page = await listMilestones(apiBase, request);
     if (jsonMode) {
       console.log(
         JSON.stringify({
           milestones: page.milestones.map(project),
           cursor: page.cursor,
-          ...(page.missed ? { missed: { reason: page.missed.reason } } : {}),
+          more: page.more,
         }),
       );
       return;
     }
-    if (page.missed) console.error(missedLine(page.missed));
     for (const milestone of page.milestones) console.log(line(milestone));
     if (page.milestones.length === 0) console.log('No milestones.');
     console.log(`Next: --after=${page.cursor}`);
+    if (page.more) console.log('More: read again at once.');
     return;
   }
 
   if (limit !== undefined)
     throw new Error('--limit applies to one page; --follow prints every one.');
+  const intervalMs = parseIntervalMs(parsed);
   const controller = new AbortController();
   const onSigint = () => controller.abort();
   process.on('SIGINT', onSigint);
-  let cursor = after;
   try {
-    // One run of the poll loop ends when milestones were missed; carry on
-    // from the cursor that page gave, having said so.
-    for (let missed = true; missed && !controller.signal.aborted; ) {
-      missed = false;
-      for await (const page of pollMilestones(
-        apiBase,
-        {
-          ...(cursor ? { after: cursor } : {}),
-          ...(projectSlug ? { projectSlug } : {}),
-        },
-        { signal: controller.signal },
-      )) {
-        cursor = page.cursor;
-        if (page.missed) {
-          missed = true;
-          if (jsonMode)
-            console.log(
-              JSON.stringify({ frame: 'missed', reason: page.missed.reason }),
-            );
-          else console.error(missedLine(page.missed));
-        }
-        for (const milestone of page.milestones)
-          console.log(
-            jsonMode
-              ? JSON.stringify({ frame: 'milestone', ...project(milestone) })
-              : line(milestone),
-          );
-      }
-    }
+    // Ending on a refusal is the iterator throwing: the command fails, which
+    // is how the CLI exits non-zero with one line.
+    for await (const page of followMilestones(apiBase, request, {
+      intervalMs,
+      signal: controller.signal,
+    }))
+      for (const milestone of page.milestones)
+        console.log(
+          jsonMode ? JSON.stringify(project(milestone)) : line(milestone),
+        );
   } finally {
     process.removeListener('SIGINT', onSigint);
   }

@@ -12604,6 +12604,104 @@ export class EventStore {
   }
 
   /**
+   * #5868: what one milestone read examines. It looks at the next `examine`
+   * events after `after`, in `global_sequence` order, and returns the ones
+   * that can be a milestone: a turn's end (`turn.completed`, `turn.aborted`,
+   * `runtime.error`) or an opened request (`request.opened`). No payload is
+   * read here.
+   *
+   * Both statements are pinned to `idx_events_global_sequence`: the first is
+   * an index-only range seek that stops after `examine` entries, and the
+   * second a range seek bounded by the last of them, so no read reaches past
+   * the window whatever the rest of the store holds. `last` is the position
+   * of the last event examined (`after` when there was none).
+   */
+  scanMilestoneEvents(
+    after: number,
+    examine: number,
+  ): {
+    last: number;
+    examined: number;
+    events: Array<{
+      globalSequence: number;
+      threadId: string;
+      turnId?: string;
+      provider: string;
+      method: string;
+      at: string;
+    }>;
+  } {
+    if (!Number.isSafeInteger(after) || after < 0)
+      throw new Error('A milestone read position must be a non-negative integer');
+    if (!Number.isSafeInteger(examine) || examine < 1 || examine > 10_000)
+      throw new Error('A milestone read examines from 1 to 10000 events');
+    const window = this.readStatement(
+      `SELECT COUNT(*) AS examined, MAX(global_sequence) AS last FROM (
+         SELECT global_sequence FROM orchestration_events
+           INDEXED BY idx_events_global_sequence
+          WHERE global_sequence > ? ORDER BY global_sequence LIMIT ?)`,
+    ).get(after, examine) as { examined: number; last: number | null };
+    const examined = Number(window.examined);
+    if (examined === 0 || window.last === null)
+      return { last: after, examined: 0, events: [] };
+    const last = Number(window.last);
+    const rows = this.readStatement(
+      `SELECT global_sequence, thread_id, turn_id, provider, method, created_at, observed_at
+         FROM orchestration_events INDEXED BY idx_events_global_sequence
+        WHERE global_sequence > ? AND global_sequence <= ?
+          AND method IN ('turn.completed', 'turn.aborted', 'runtime.error', 'request.opened')
+        ORDER BY global_sequence`,
+    ).all(after, last) as Array<{
+      global_sequence: number;
+      thread_id: string;
+      turn_id: string | null;
+      provider: string;
+      method: string;
+      created_at: string;
+      observed_at: string | null;
+    }>;
+    return {
+      last,
+      examined,
+      events: rows.map((row) => ({
+        globalSequence: Number(row.global_sequence),
+        threadId: row.thread_id,
+        ...(row.turn_id ? { turnId: row.turn_id } : {}),
+        provider: row.provider,
+        method: row.method,
+        at: row.observed_at ?? row.created_at,
+      })),
+    };
+  }
+
+  /**
+   * #5868: the two payload facts that tell how a turn's end ended, read for
+   * one event by its position (`idx_events_global_sequence`), and nothing
+   * else of its payload.
+   */
+  readMilestoneEndFacts(globalSequence: number): {
+    finishReason?: string;
+    retriable?: boolean;
+  } {
+    const row = this.readStatement(
+      `SELECT json_extract(payload, '$.finishReason') AS finish_reason,
+              json_extract(payload, '$.retriable') AS retriable
+         FROM orchestration_events INDEXED BY idx_events_global_sequence
+        WHERE global_sequence = ? AND json_valid(payload)`,
+    ).get(globalSequence) as
+      | { finish_reason: unknown; retriable: unknown }
+      | undefined;
+    return {
+      ...(typeof row?.finish_reason === 'string'
+        ? { finishReason: row.finish_reason }
+        : {}),
+      ...(row?.retriable === 1 || row?.retriable === true
+        ? { retriable: true }
+        : {}),
+    };
+  }
+
+  /**
    * #3075: bumps the Session's content version in the same write that
    * appends readable transcript content, monotonically.
    */

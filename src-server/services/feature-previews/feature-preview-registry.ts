@@ -74,7 +74,6 @@ function stateProblems(value: unknown): string[] {
 export class FeaturePreviewRegistry {
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
-  private readonly watchers = new Map<string, Set<() => void>>();
   private readonly state: GrantsFileStore<FeaturePreviewState>;
 
   constructor(
@@ -213,32 +212,7 @@ export class FeaturePreviewRegistry {
     });
     this.generations.set(id, this.generation(id) + 1);
     this.logger.info('Feature preview updated', { id, enabled });
-    for (const listener of [...(this.watchers.get(id) ?? [])]) {
-      try {
-        listener();
-      } catch (error) {
-        // A consumer that fails to follow a change never fails the change.
-        this.logger.error('Feature preview change listener failed', {
-          id,
-          error,
-        });
-      }
-    }
     return { ...definition, enabled };
-  }
-
-  /**
-   * Call `listener` after this preview's choice changes here, for a consumer
-   * that holds state while it is on (subscriptions, a buffer) and must drop
-   * it at the change rather than at its next operation. It is told that the
-   * choice changed, not what it is: the consumer still selects. Returns the
-   * unsubscribe.
-   */
-  onChange(id: string, listener: () => void): () => void {
-    const listeners = this.watchers.get(id) ?? new Set<() => void>();
-    this.watchers.set(id, listeners);
-    listeners.add(listener);
-    return () => listeners.delete(listener);
   }
 
   /** In-process generation fences consumers across a choice change. */

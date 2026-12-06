@@ -1,875 +1,467 @@
+/**
+ * #5868: the milestone feed's read, against a real `EventStore` on a real
+ * SQLite file. Every event is written through `EventStore.appendEvent`, the
+ * writer the runtime uses. What is faked is only what lives outside the
+ * store: who owns a Session, which Project it is in, and whether the reader
+ * may read a conversation.
+ */
+import { join } from 'node:path';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { EventStore } from '../event-store.js';
 import {
-  MILESTONE_KINDS,
-  type Milestone,
-} from '@kontourai/station-contracts/milestone-feed';
-import {
-  type CanonicalRuntimeEvent,
-  SERVER_EVENTS,
-} from '@kontourai/station-contracts/runtime-events';
-import { describe, expect, test, vi } from 'vitest';
-import { EventBus } from '../event-bus.js';
-import {
-  type MilestoneFact,
-  MilestoneFeed,
-  type MilestoneRow,
-  runMilestoneFeed,
-  runtimeEventMilestones,
+  MILESTONE_EXAMINE_MAX,
+  type MilestoneFeedReads,
+  readMilestonePage,
 } from '../milestone-feed.js';
 
-/** The numbers the API reference states. */
-const CAPACITY = 500;
-const POLLS_PER_CREDENTIAL = 4;
-const POLLS_IN_ALL = 16;
-const CURSOR_WIDTH = 51;
+const makeTempDir = trackTempDirs();
+const OPERATOR = 'human:local:operator';
+const OTHER = 'human:deployment:someone-else';
 
-/** A Session id names its owner before the colon; `op:` is the operator. */
-const isOperatorSession = (sessionId: string) => sessionId.startsWith('op:');
-
-/** A feed on a clock the test owns, already turned on. */
-function feedAt(options: { capacity?: number } = {}) {
-  const clock = { now: 1_800_000_000_000 };
-  const feed = new MilestoneFeed({
-    now: () => clock.now,
-    ...options,
-    isOperatorSession,
-  });
-  feed.start();
-  return {
-    feed,
-    clock,
-    tick: (ms = 1) => {
-      clock.now += ms;
-    },
-  };
-}
-
-const TURN = (n: number) => `turn:${String(n).padStart(64, '0')}`;
-/** A moment that is told apart by its request id: `r1`, `r2`, … */
-const needed = (sessionId: string, n: number): MilestoneFact => ({
-  kind: 'person.needed',
-  sessionId,
-  requestId: `r${n}`,
+const stores: EventStore[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const store of stores.splice(0))
+    await expect.poll(() => store.close().kind, { timeout: 15_000 }).toBe(
+      'closed',
+    );
 });
 
-/** What a row is to a reader, with nothing resolved beside it. */
-const asMilestone = (row: MilestoneRow): Milestone => ({
-  kind: row.kind,
-  sessionId: row.sessionId,
-  ...(row.requestId ? { requestId: row.requestId } : {}),
-  ...(row.pullRequestRef ? { pullRequest: { ref: row.pullRequestRef } } : {}),
-  occurredAt: row.occurredAt,
-});
-
-/** One read as the operator; `sees` is the read check on each row. */
-const read = (
-  feed: MilestoneFeed,
-  options: {
-    after?: string;
-    limit?: number;
-    binding?: string;
-    sees?: (row: MilestoneRow) => boolean;
-  } = {},
-) =>
-  feed.read({
-    limit: options.limit ?? 50,
-    binding: options.binding ?? 'operator\n',
-    project: (row) =>
-      (options.sees ?? (() => true))(row) ? asMilestone(row) : undefined,
-    ...(options.after !== undefined ? { after: options.after } : {}),
-  });
-const requestsOf = (page: { milestones: readonly Milestone[] }) =>
-  page.milestones.map((milestone) => milestone.requestId);
-
-/** A runtime event as the engines publish it. */
-const runtimeEvent = (
-  fields: Record<string, unknown> & { method: string },
-): CanonicalRuntimeEvent =>
-  ({
-    eventId: 'event-1',
-    provider: 'codex',
-    threadId: 'op:chat-1',
-    createdAt: '2026-11-01T10:00:00.000Z',
-    ...fields,
-  }) as unknown as CanonicalRuntimeEvent;
-
-/** A feed filled from a real bus by the real source, with the preview on. */
-function fromBus() {
-  const bus = new EventBus();
-  const { feed, tick } = feedAt();
-  feed.stop();
-  const state = { on: true };
-  const running = runMilestoneFeed(feed, () => state.on);
-  running.addSource(runtimeEventMilestones(bus));
-  running.sync();
-  const emit = (event: CanonicalRuntimeEvent) =>
-    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event, globalSequence: 1 });
-  return { bus, feed, tick, state, running, emit };
-}
-
-/** What the feed makes of one runtime event published on the bus. */
-function milestoneOf(event: CanonicalRuntimeEvent) {
-  const { feed, emit } = fromBus();
-  emit(event);
-  const [milestone, ...rest] = read(feed).milestones;
-  expect(rest).toEqual([]);
-  if (!milestone) return undefined;
-  const { occurredAt: _occurredAt, ...fact } = milestone;
-  return fact;
-}
-
-describe('what counts as a milestone', () => {
-  const base = { sessionId: 'op:chat-1' };
-
-  test('the kinds are a turn that finished, stopped or failed, a chat that needs a person, and pull request feedback: no scheduled run', () => {
-    expect([...MILESTONE_KINDS]).toEqual([
-      'turn.finished',
-      'turn.stopped',
-      'turn.failed',
-      'person.needed',
-      'pull-request.feedback-waiting',
-    ]);
-  });
-
-  test('a completed turn finished; an error that names its turn failed', () => {
-    expect(
-      milestoneOf(runtimeEvent({ method: 'turn.completed', turnId: TURN(1) })),
-    ).toEqual({ ...base, kind: 'turn.finished' });
-    expect(
-      milestoneOf(runtimeEvent({ method: 'runtime.error', turnId: TURN(1) })),
-    ).toEqual({ ...base, kind: 'turn.failed' });
-  });
-
-  test.each([
-    ['turn.aborted', {}],
-    ['turn.completed', { finishReason: 'cancelled' }],
-  ])(
-    'a stopped turn (%s %o) is turn.stopped, as the Session digest reads it',
-    (method, extra) => {
-      expect(
-        milestoneOf(runtimeEvent({ method, turnId: TURN(1), ...extra })),
-      ).toEqual({ ...base, kind: 'turn.stopped' });
-    },
+function world(options: { examineMax?: number; dir?: string } = {}) {
+  const store = new EventStore(
+    join(options.dir ?? makeTempDir('milestone-feed-'), 'orchestration.sqlite'),
   );
+  stores.push(store);
+  let tick = 0;
+  const at = () => new Date(Date.UTC(2027, 0, 15, 8, 0, tick++)).toISOString();
+  const owners: Record<string, string | undefined> = {};
+  const projects: Record<string, string | undefined> = {};
+  const closed = new Set<string>();
 
-  test('an error that names no turn, and one the engine will retry, are not ends', () => {
-    expect(
-      milestoneOf(runtimeEvent({ method: 'runtime.error' })),
-    ).toBeUndefined();
-    expect(
-      milestoneOf(
-        runtimeEvent({
-          method: 'runtime.error',
-          turnId: TURN(1),
-          retriable: true,
-        }),
-      ),
-    ).toBeUndefined();
-  });
-
-  test.each(['approval', 'permission', 'confirmation', 'input'])(
-    'an opened %s request needs a person',
-    (requestType) => {
-      expect(
-        milestoneOf(
-          runtimeEvent({
-            method: 'request.opened',
-            requestId: 'request-1',
-            requestType,
-            title: 'Run a command',
-          }),
-        ),
-      ).toEqual({ ...base, kind: 'person.needed', requestId: 'request-1' });
-    },
-  );
-
-  test.each([
-    'turn.started',
-    'content.text-delta',
-    'request.resolved',
-    'tool.completed',
-    'session.exited',
-  ])('%s is not a milestone', (method) => {
-    expect(
-      milestoneOf(
-        runtimeEvent({ method, turnId: TURN(1), requestId: 'request-1' }),
-      ),
-    ).toBeUndefined();
-  });
-
-  test('an error and the abort that follows it are one end of one turn', () => {
-    const { feed, emit, tick } = fromBus();
-    emit(runtimeEvent({ method: 'runtime.error', turnId: TURN(1) }));
-    tick();
-    emit(runtimeEvent({ method: 'turn.aborted', turnId: TURN(1) }));
-    emit(runtimeEvent({ method: 'turn.completed', turnId: TURN(2) }));
-    expect(read(feed).milestones.map((milestone) => milestone.kind)).toEqual([
-      'turn.failed',
-      'turn.finished',
-    ]);
-  });
-});
-
-describe('a row holds ids and a time only, and no conversation or Project', () => {
-  const SECRETS = {
-    outputText: 'The answer is forty-two and here is the plan',
-    title: 'Delete the production database',
-    description: 'rm -rf of the customer folder',
-    toolOutput: 'stdout: password=hunter2',
-    path: 'fixture-folder/secret/notes.md',
-    person: 'Fixture Person Name',
-    login: 'fixture-person-login',
+  const session = (
+    threadId: string,
+    owner: string | undefined,
+    project: string | undefined,
+  ) => {
+    owners[threadId] = owner;
+    projects[threadId] = project;
+    store.appendEvent({
+      eventId: `${threadId}:start`,
+      threadId,
+      sessionId: threadId,
+      provider: 'codex',
+      method: 'session.started',
+      createdAt: at(),
+      metadata: { ...(owner ? { userId: owner } : {}) },
+    } as never);
+    store.upsertSession({
+      threadId,
+      provider: 'codex',
+      status: 'ready',
+      createdAt: at(),
+      updatedAt: at(),
+    } as never);
   };
-
-  test('nothing an event says in words is kept', () => {
-    const { feed, emit } = fromBus();
-    const noisy = {
-      outputText: SECRETS.outputText,
-      title: SECRETS.title,
-      description: SECRETS.description,
-      message: SECRETS.toolOutput,
-      reason: SECRETS.toolOutput,
-      payload: { command: SECRETS.description, cwd: SECRETS.path },
-      details: { output: SECRETS.toolOutput, path: SECRETS.path },
-      metadata: {
-        cwd: SECRETS.path,
-        userName: SECRETS.person,
-        login: SECRETS.login,
-        projectId: 'project-from-the-event',
-        conversationId: 'conversation-from-the-event',
-      },
-      principal: { id: 'human:local', kind: 'human', display: SECRETS.person },
-      clientOrigin: { device: SECRETS.person },
-      guardianReason: SECRETS.description,
-      stopReason: SECRETS.outputText,
-    };
-    for (const event of [
-      runtimeEvent({ ...noisy, method: 'turn.completed', turnId: TURN(1) }),
-      runtimeEvent({ ...noisy, method: 'turn.aborted', turnId: TURN(2) }),
-      runtimeEvent({ ...noisy, method: 'runtime.error', turnId: TURN(3) }),
-      runtimeEvent({
-        ...noisy,
-        method: 'request.opened',
-        requestId: 'request-1',
-        requestType: 'approval',
-      }),
-    ])
-      emit(event);
-    const rows: MilestoneRow[] = [];
-    read(feed, { sees: (row) => rows.push(row) > 0 });
-    expect(rows.map((row) => row.kind)).toEqual([
-      'turn.finished',
-      'turn.stopped',
-      'turn.failed',
-      'person.needed',
-    ]);
-    const kept = JSON.stringify(rows);
-    for (const [name, secret] of Object.entries(SECRETS))
-      expect([name, kept.includes(secret)]).toEqual([name, false]);
-    // Every field of a row is one of these: nothing names a conversation, a
-    // Project, a turn or a position.
-    const allowed = new Set([
-      'kind',
-      'sessionId',
-      'scope',
-      'requestId',
-      'pullRequestRef',
-      'occurredAt',
-    ]);
-    for (const row of rows) {
-      expect(Object.keys(row).filter((key) => !allowed.has(key))).toEqual([]);
-      expect(MILESTONE_KINDS).toContain(row.kind);
-    }
-    for (const text of ['project-from', 'conversation-from', 'turn:'])
-      expect([text, kept.includes(text)]).toEqual([text, false]);
-  });
-
-  test('an id past the bound, shaped like a path, or written as a sentence is left out; a turn id is never kept', () => {
-    const { feed, emit } = fromBus();
-    for (const requestId of [
-      'r'.repeat(513),
-      '../../home/someone/notes.md',
-      'please approve this now',
-    ])
-      emit(
-        runtimeEvent({
-          method: 'request.opened',
-          requestId,
-          requestType: 'approval',
-        }),
-      );
-    for (const turnId of [
-      'Please-read-etc-passwd',
-      '3b9f0c1e-7a52-4d1b-9c0e-2f6a8b7d4e11',
-      TURN(7),
-    ])
-      emit(runtimeEvent({ method: 'turn.completed', turnId }));
-    // A Session id that is not an id names nothing: no milestone at all.
-    emit(
-      runtimeEvent({
+  const turn = (
+    threadId: string,
+    n: number,
+    end:
+      | 'completed'
+      | 'cancelled'
+      | 'aborted'
+      | 'failed'
+      | 'retriable-failed'
+      | 'open',
+  ) => {
+    const turnId = `${threadId}-turn-${n}`;
+    const base = { threadId, turnId, provider: 'codex' } as const;
+    store.appendEvent({
+      ...base,
+      eventId: `${turnId}:start`,
+      method: 'turn.started',
+      createdAt: at(),
+      prompt: 'SECRET-PROMPT',
+    } as never);
+    if (end === 'open') return;
+    if (end === 'aborted')
+      store.appendEvent({
+        ...base,
+        eventId: `${turnId}:end`,
+        method: 'turn.aborted',
+        createdAt: at(),
+        reason: 'user-stop',
+      } as never);
+    else if (end === 'failed' || end === 'retriable-failed')
+      store.appendEvent({
+        ...base,
+        eventId: `${turnId}:end`,
+        method: 'runtime.error',
+        createdAt: at(),
+        severity: 'error',
+        message: 'SECRET-ERROR',
+        ...(end === 'retriable-failed' ? { retriable: true } : {}),
+      } as never);
+    else
+      store.appendEvent({
+        ...base,
+        eventId: `${turnId}:end`,
         method: 'turn.completed',
-        threadId: 'op:../../etc',
-        turnId: TURN(9),
-      }),
-    );
-    const { milestones } = read(feed);
-    expect(milestones.map(({ kind, requestId }) => [kind, requestId])).toEqual([
-      ['person.needed', undefined],
-      ['person.needed', undefined],
-      ['person.needed', undefined],
-      ['turn.finished', undefined],
-      ['turn.finished', undefined],
-      ['turn.finished', undefined],
-    ]);
-    const serialized = JSON.stringify(milestones);
-    for (const text of [
-      'rrrrrrrr',
-      'notes.md',
-      'approve',
-      'passwd',
-      'etc',
-      '3b9f0c1e',
-      'turn:',
-      'turnId',
-    ])
-      expect([text, serialized.includes(text)]).toEqual([text, false]);
-  });
+        createdAt: at(),
+        finishReason: end === 'cancelled' ? 'cancelled' : 'stop',
+        outputText: 'SECRET-ANSWER',
+      } as never);
+  };
+  const need = (threadId: string) =>
+    store.appendEvent({
+      eventId: `${threadId}:request:${tick}`,
+      threadId,
+      provider: 'codex',
+      method: 'request.opened',
+      requestId: `request-${tick}`,
+      requestType: 'approval',
+      title: 'SECRET-TITLE',
+      createdAt: at(),
+    } as never);
+  /** Events that are none of a turn's end or an opened request. */
+  const noise = (threadId: string, count: number) => {
+    for (let n = 0; n < count; n += 1)
+      store.appendEvent({
+        eventId: `${threadId}:noise:${tick}`,
+        threadId,
+        turnId: `${threadId}-noise`,
+        provider: 'codex',
+        method: 'tool.started',
+        createdAt: at(),
+        toolCallId: `${threadId}:noise:${tick}`,
+        toolName: 'Bash',
+      } as never);
+  };
 
-  test('a pull request moment keeps its number, and that it belongs to the conversation', () => {
-    const { feed } = feedAt();
-    expect(
-      feed.publish({
-        kind: 'pull-request.feedback-waiting',
-        scope: 'conversation',
-        sessionId: 'op:chat-1',
-        pullRequestRef: '5868',
-      }),
-    ).toEqual({
-      kind: 'pull-request.feedback-waiting',
-      scope: 'conversation',
-      sessionId: 'op:chat-1',
-      pullRequestRef: '5868',
-      occurredAt: expect.any(String),
+  /** Everything the store was asked to examine, in order. */
+  const scans: Array<{ after: number; examined: number; last: number }> = [];
+  const scanning = new Proxy(store, {
+    get(target, property) {
+      if (property === 'scanMilestoneEvents')
+        return (after: number, examine: number) => {
+          const scan = target.scanMilestoneEvents(after, examine);
+          scans.push({ after, examined: scan.examined, last: scan.last });
+          return scan;
+        };
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const reads = (
+    overrides: Partial<MilestoneFeedReads> = {},
+  ): MilestoneFeedReads => ({
+    eventStore: scanning,
+    sessionOwnerId: (id) => owners[id],
+    projectIdOf: (id) => projects[id],
+    readsConversation: (id) => !closed.has(id),
+    operatorId: OPERATOR,
+    ...(options.examineMax ? { examineMax: options.examineMax } : {}),
+    ...overrides,
+  });
+  /** The cursor of "from now". */
+  const head = (r = reads()) =>
+    readMilestonePage(r, { projectId: 'p1', limit: 50 })!.cursor;
+  const read = (
+    cursor: string | undefined,
+    limit = 50,
+    r: MilestoneFeedReads = reads(),
+    projectId = 'p1',
+  ) =>
+    readMilestonePage(r, {
+      projectId,
+      limit,
+      ...(cursor !== undefined ? { after: cursor } : {}),
     });
-  });
+  return {
+    store,
+    session,
+    turn,
+    need,
+    noise,
+    reads,
+    head,
+    read,
+    scans,
+    closed,
+  };
+}
 
-  test('a milestone’s time is the clock when it was published', () => {
-    const { feed, tick } = feedAt();
-    feed.publish(needed('op:chat-1', 1));
-    feed.publish(needed('op:chat-1', 2));
-    tick(250);
-    feed.publish(needed('op:chat-1', 3));
-    expect(
-      read(feed).milestones.map((milestone) => milestone.occurredAt),
-    ).toEqual([
-      '2027-01-15T08:00:00.000Z',
-      '2027-01-15T08:00:00.000Z',
-      '2027-01-15T08:00:00.250Z',
+describe('what a milestone is, from the stored events', () => {
+  test('a finished, a cancelled, an aborted and a failed turn and an opened request are each one milestone of their kind', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.turn('s1', 1, 'completed');
+    w.turn('s1', 2, 'cancelled');
+    w.turn('s1', 3, 'aborted');
+    w.turn('s1', 4, 'failed');
+    w.need('s1');
+    const page = w.read(start)!;
+    expect(page.milestones.map(({ kind }) => kind)).toEqual([
+      'turn.finished',
+      'turn.stopped',
+      'turn.stopped',
+      'turn.failed',
+      'person.needed',
     ]);
+    expect(page.more).toBe(false);
   });
-});
 
-describe('one buffer, of the operator’s own Sessions', () => {
-  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  test('a turn that has not ended, a retried engine error and every other event are not milestones', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.turn('s1', 1, 'open');
+    w.turn('s1', 2, 'retriable-failed');
+    w.noise('s1', 5);
+    expect(w.read(start)).toMatchObject({ milestones: [], more: false });
+  });
 
-  test('a Session owned by anyone else never enters the buffer, never wakes a poll and never changes any response', async () => {
-    const { feed } = feedAt({ capacity: 3 });
-    feed.publish(needed('op:chat-1', 1));
-    const before = read(feed);
-    const firstRead = JSON.stringify(read(feed).milestones);
-    let woken: string | undefined;
-    void feed.nextChange({ timeoutMs: 60_000 }).then((outcome) => {
-      woken = outcome;
-    });
-
-    // Far more than the buffer holds, from other owners and from none.
-    for (let n = 0; n < 200; n += 1) {
-      expect(feed.publish(needed('ben:chat-1', n))).toBeUndefined();
-      expect(
-        feed.publish({
-          kind: 'turn.finished',
-          sessionId: `cy:chat-${n}`,
-          turnId: TURN(n),
-        }),
-      ).toBeUndefined();
+  test('a row is the kind, the Session, the conversation and the time, and nothing the events said', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    const before = Date.now();
+    w.turn('s1', 1, 'failed');
+    w.need('s1');
+    const page = w.read(start)!;
+    // The time is when Station recorded the moment.
+    for (const row of page.milestones) {
+      expect(Date.parse(row.at)).toBeGreaterThanOrEqual(before);
+      expect(Date.parse(row.at)).toBeLessThanOrEqual(Date.now());
     }
-    await settle();
-    expect(woken).toBeUndefined();
-    expect([feed.size, feed.waiters]).toEqual([1, 1]);
-    // Nothing a reader can see moved: not the rows, not `missed`, not where
-    // the next page starts.
-    expect(JSON.stringify(read(feed).milestones)).toBe(firstRead);
-    const next = read(feed, { after: before.cursor });
-    expect([next.milestones, next.missed]).toEqual([[], undefined]);
-    // The reader's own next moment still arrives, and is the next one.
-    feed.publish(needed('op:chat-1', 2));
-    await settle();
-    expect(woken).toBe('changed');
-    expect(requestsOf(read(feed, { after: before.cursor }))).toEqual(['r2']);
-  });
-
-  test('a Session whose owner cannot be read is not published', () => {
-    const feed = new MilestoneFeed({
-      isOperatorSession: () => {
-        throw new Error('records unavailable');
+    expect(page.milestones).toEqual([
+      {
+        kind: 'turn.failed',
+        sessionId: 's1',
+        conversationId: 's1',
+        at: expect.any(String),
       },
-    });
-    feed.start();
-    expect(feed.publish(needed('op:chat-1', 1))).toBeUndefined();
-    expect(feed.size).toBe(0);
-  });
-
-  test('it holds its newest rows, five hundred by default', () => {
-    const small = feedAt({ capacity: 2 });
-    for (let n = 1; n <= 5; n += 1) small.feed.publish(needed('op:chat-1', n));
-    expect(requestsOf(read(small.feed))).toEqual(['r4', 'r5']);
-    const { feed } = feedAt();
-    for (let n = 0; n < CAPACITY + 7; n += 1)
-      feed.publish(needed('op:chat-1', n));
-    expect(feed.size).toBe(CAPACITY);
-  });
-});
-
-describe('rows are read in the order they were published', () => {
-  test('a clock that moves backward cannot make a poll with limit one skip or reorder a row', () => {
-    const { feed, clock } = feedAt();
-    feed.publish(needed('op:one', 1));
-    clock.now -= 60_000;
-    feed.publish(needed('op:two', 2));
-    clock.now += 120_000;
-    feed.publish(needed('op:three', 3));
-    clock.now -= 300_000;
-    feed.publish(needed('op:four', 4));
-    const seen: (string | undefined)[] = [];
-    let after: string | undefined;
-    for (let n = 0; n < 6; n += 1) {
-      const page = read(feed, { limit: 1, ...(after ? { after } : {}) });
-      seen.push(...requestsOf(page));
-      expect(page.missed).toBeUndefined();
-      after = page.cursor;
-    }
-    expect(seen).toEqual(['r1', 'r2', 'r3', 'r4']);
-  });
-
-  test('a page that fills resumes after its last milestone and loses none', () => {
-    const { feed } = feedAt();
-    for (let n = 1; n <= 7; n += 1) feed.publish(needed('op:chat-1', n));
-    const seen: (string | undefined)[] = [];
-    let after: string | undefined;
-    for (let n = 0; n < 4; n += 1) {
-      const page = read(feed, { limit: 3, ...(after ? { after } : {}) });
-      seen.push(...requestsOf(page));
-      after = page.cursor;
-    }
-    expect(seen).toEqual(['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7']);
+      {
+        kind: 'person.needed',
+        sessionId: 's1',
+        conversationId: 's1',
+        at: expect.any(String),
+      },
+    ]);
+    const text = JSON.stringify(page);
+    for (const secret of [
+      'SECRET',
+      'turn-1',
+      'request-',
+      'codex',
+      'Bash',
+    ])
+      expect([secret, text.includes(secret)]).toEqual([secret, false]);
   });
 });
 
-describe('a cursor', () => {
-  test('has one width, however much the feed has published', () => {
-    const { feed } = feedAt();
-    const widths = new Set<number>();
-    for (let n = 1; n <= 1_200; n += 1) {
-      feed.publish(needed('op:chat', n));
-      if (n % 7 === 0) widths.add(read(feed, { limit: 1 }).cursor.length);
-    }
-    widths.add(read(feed).cursor.length);
-    widths.add(feed.startCursor('operator\n').length);
-    expect([...widths]).toEqual([CURSOR_WIDTH]);
+describe('whose Sessions, in which Project', () => {
+  test('only the operator’s own Sessions in the Project asked for appear', () => {
+    const w = world();
+    w.session('mine', OPERATOR, 'p1');
+    w.session('mine-elsewhere', OPERATOR, 'p2');
+    w.session('mine-global', OPERATOR, undefined);
+    w.session('theirs', OTHER, 'p1');
+    w.session('nobody', undefined, 'p1');
+    const start = w.head();
+    for (const id of ['mine', 'mine-elsewhere', 'mine-global', 'theirs', 'nobody'])
+      w.turn(id, 1, 'completed');
+    expect(w.read(start)!.milestones.map((m) => m.sessionId)).toEqual(['mine']);
+    expect(
+      w.read(start, 50, w.reads(), 'p2')!.milestones.map((m) => m.sessionId),
+    ).toEqual(['mine-elsewhere']);
   });
 
-  test('says nothing readable, and two for the same place differ', () => {
-    const { feed } = feedAt();
-    feed.publish(needed('op:chat-1', 1));
-    const one = read(feed).cursor;
-    const two = read(feed).cursor;
-    expect(one).toMatch(/^m3\.[A-Za-z0-9_-]{48}$/u);
-    expect(one).not.toBe(two);
-    const body = Buffer.from(one.slice(3), 'base64url').toString('latin1');
-    // Whole words only: single bytes of a random nonce prove nothing.
-    for (const text of ['op:chat', 'chat-1']) expect(body).not.toContain(text);
-    // Both continue from the same place.
-    expect(read(feed, { after: one }).milestones).toEqual([]);
-    expect(read(feed, { after: two }).missed).toBeUndefined();
+  test('a conversation the reader may not read is left out of its row, and the row stays', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.turn('s1', 1, 'completed');
+    w.closed.add('s1');
+    const page = w.read(start)!;
+    expect(page.milestones).toEqual([
+      { kind: 'turn.finished', sessionId: 's1', at: expect.any(String) },
+    ]);
+  });
+});
+
+describe('the cursor', () => {
+  test('without one the page is empty and its cursor is the head: only later events follow, each once and in order', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    w.turn('s1', 1, 'completed');
+    const first = w.read(undefined)!;
+    expect(first).toMatchObject({ milestones: [], more: false });
+    w.turn('s1', 2, 'failed');
+    w.turn('s1', 3, 'completed');
+    const second = w.read(first.cursor)!;
+    expect(second.milestones.map((m) => m.kind)).toEqual([
+      'turn.failed',
+      'turn.finished',
+    ]);
+    const third = w.read(second.cursor)!;
+    expect(third.milestones).toEqual([]);
+    w.turn('s1', 4, 'aborted');
+    expect(w.read(third.cursor)!.milestones.map((m) => m.kind)).toEqual([
+      'turn.stopped',
+    ]);
+  });
+
+  test('a page cut at its limit continues with nothing lost and nothing repeated', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    for (let n = 1; n <= 5; n += 1) w.turn('s1', n, 'completed');
+    const seen: string[] = [];
+    const mores: boolean[] = [];
+    let cursor = start;
+    for (let pages = 0; pages < 10; pages += 1) {
+      const page = w.read(cursor, 2)!;
+      seen.push(...page.milestones.map((m) => m.at));
+      mores.push(page.more);
+      cursor = page.cursor;
+      if (!page.more) break;
+    }
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen).size).toBe(5);
+    expect([...seen].sort()).toEqual(seen);
+    expect(mores).toEqual([true, true, false]);
   });
 
   test.each([
-    ['not a cursor', () => 'not-a-cursor'],
-    ['empty', () => ''],
-    ['the right shape, never issued', () => `m3.${'A'.repeat(48)}`],
-    ['an older format', () => `m2.${'0'.repeat(16)}.${'A'.repeat(40)}`],
-    ['a megabyte of text', () => 'm3.'.padEnd(1_000_000, 'A')],
-    [
-      'one of this feed’s with a character changed',
-      (good: string) =>
-        `${good.slice(0, 20)}${good[20] === 'A' ? 'B' : 'A'}${good.slice(21)}`,
-    ],
-  ])(
-    '%s is answered `missed: restarted` with what is held and a fresh cursor',
-    (_name, make) => {
-      const { feed } = feedAt();
-      feed.publish(needed('op:chat-1', 1));
-      feed.publish(needed('op:chat-1', 2));
-      const good = read(feed).cursor;
-      const page = read(feed, { after: make(good) });
-      expect(page.missed).toEqual({ reason: 'restarted' });
-      // Never a reseed and never a skip: everything held, said to be so.
-      expect(requestsOf(page)).toEqual(['r1', 'r2']);
-      const next = read(feed, { after: page.cursor });
-      expect([next.milestones, next.missed]).toEqual([[], undefined]);
-    },
-  );
-
-  test('issued for one filter is not another filter’s', () => {
-    const { feed } = feedAt();
-    feed.publish(needed('op:chat-1', 1));
-    const all = read(feed, { binding: 'operator\n' });
-    const narrowed = read(feed, {
-      binding: 'operator\nproject-1',
-      after: all.cursor,
-    });
-    expect([requestsOf(narrowed), narrowed.missed]).toEqual([
-      ['r1'],
-      { reason: 'restarted' },
-    ]);
-    expect(
-      read(feed, { binding: 'operator\n', after: all.cursor }).missed,
-    ).toBeUndefined();
+    ['text', 'not-a-cursor'],
+    ['empty', ''],
+    ['a bare number', '12'],
+    ['a negative position', 'abcdefabcdef--1'],
+    ['a position with a sign or a fraction', 'abcdefabcdef-1.5'],
+    ['a leading zero', 'abcdefabcdef-01'],
+    ['trailing text', 'abcdefabcdef-1x'],
+  ])('%s is not a cursor this store issued', (_name, cursor) => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    expect(w.read(cursor)).toBeUndefined();
   });
 
-  test('from another feed (another boot) reads `missed: restarted`', () => {
-    const earlier = feedAt();
-    earlier.feed.publish(needed('op:chat-1', 1));
-    const stale = read(earlier.feed).cursor;
-    const { feed } = feedAt();
-    feed.publish(needed('op:chat-1', 7));
-    const page = read(feed, { after: stale });
-    expect([requestsOf(page), page.missed]).toEqual([
-      ['r7'],
-      { reason: 'restarted' },
-    ]);
-  });
-
-  test('for a reader that has read nothing puts everything held after it, and reports nothing missed', () => {
-    const { feed } = feedAt({ capacity: 2 });
-    for (let n = 1; n <= 5; n += 1) feed.publish(needed('op:chat-1', n));
-    const start = feed.startCursor('operator\n');
-    const page = read(feed, { after: start });
-    expect([requestsOf(page), page.missed]).toEqual([['r4', 'r5'], undefined]);
-    // It is a place like any other: falling behind it is still reported.
-    for (let n = 6; n <= 9; n += 1) feed.publish(needed('op:chat-1', n));
-    expect(read(feed, { after: start }).missed).toEqual({ reason: 'behind' });
+  test('a position past the head, and a cursor of another store, are refused', () => {
+    const w = world();
+    const other = world();
+    w.session('s1', OPERATOR, 'p1');
+    other.session('s1', OPERATOR, 'p1');
+    const tag = w.head().split('-')[0];
+    expect(w.read(`${tag}-99999`)).toBeUndefined();
+    // The same position in another store's own identity.
+    expect(w.read(other.head())).toBeUndefined();
+    // The head itself is a position this store can have produced.
+    expect(w.read(w.head())).toMatchObject({ milestones: [] });
   });
 });
 
-describe('a reader that falls behind is told', () => {
-  test('a cursor older than what the buffer holds reads `missed: behind` and restarts from the earliest held', () => {
-    const { feed } = feedAt({ capacity: 3 });
-    feed.publish(needed('op:chat-1', 1));
-    const first = read(feed);
-    for (let n = 2; n <= 6; n += 1) feed.publish(needed('op:chat-1', n));
-    const page = read(feed, { after: first.cursor });
-    expect(page.missed).toEqual({ reason: 'behind' });
-    expect(requestsOf(page)).toEqual(['r4', 'r5', 'r6']);
-    expect(read(feed, { after: page.cursor }).missed).toBeUndefined();
+describe('across a restart', () => {
+  test('an old cursor continues from where it was after the store is opened again, with nothing lost and nothing repeated', async () => {
+    const dir = makeTempDir('milestone-restart-');
+    const first = world({ dir });
+    first.session('s1', OPERATOR, 'p1');
+    const start = first.head();
+    first.turn('s1', 1, 'completed');
+    const seen = first.read(start)!;
+    expect(seen.milestones.map((m) => m.kind)).toEqual(['turn.finished']);
+    first.turn('s1', 2, 'failed');
+    // Station stops, and starts again on the same record.
+    await expect
+      .poll(() => first.store.close().kind, { timeout: 15_000 })
+      .toBe('closed');
+    const second = world({ dir });
+    const again = second.read(seen.cursor, 50, second.reads({
+      sessionOwnerId: () => OPERATOR,
+      projectIdOf: () => 'p1',
+    }))!;
+    expect(again.milestones.map((m) => m.kind)).toEqual(['turn.failed']);
+    expect(
+      second.read(again.cursor, 50, second.reads({
+        sessionOwnerId: () => OPERATOR,
+        projectIdOf: () => 'p1',
+      }))!.milestones,
+    ).toEqual([]);
   });
+});
 
-  test('a reader that keeps up is never told it missed anything', () => {
-    const { feed } = feedAt({ capacity: 3 });
-    let after: string | undefined;
-    for (let n = 1; n <= 20; n += 1) {
-      feed.publish(needed('op:chat-1', n));
-      const page = read(feed, after ? { after } : {});
-      expect([n, page.missed]).toEqual([n, undefined]);
-      expect(requestsOf(page)).toEqual([`r${n}`]);
-      after = page.cursor;
+describe('bounded work', () => {
+  test('one read examines at most the bound after its cursor, however many unrelated events follow, and says there is more', () => {
+    const w = world({ examineMax: 25 });
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.noise('s1', 200);
+    w.turn('s1', 1, 'completed');
+    w.scans.length = 0;
+    const page = w.read(start)!;
+    expect(w.scans).toHaveLength(1);
+    expect(w.scans[0]!.examined).toBe(25);
+    expect(page).toMatchObject({ milestones: [], more: true });
+    // The cursor is the last event examined: the read resumes there.
+    expect(w.scans[0]!.last - w.scans[0]!.after).toBe(25);
+    // Following it reaches the milestone, 25 events at a time, none missed.
+    let cursor = page.cursor;
+    let found = page.milestones.length;
+    let reads = 1;
+    for (; reads < 20 && found === 0; reads += 1) {
+      w.scans.length = 0;
+      const next = w.read(cursor)!;
+      expect(w.scans[0]!.examined).toBeLessThanOrEqual(25);
+      found += next.milestones.length;
+      cursor = next.cursor;
     }
+    expect(found).toBe(1);
+    expect(reads).toBeLessThanOrEqual(10);
   });
 
-  test('a first read is not told about rows dropped before it', () => {
-    const { feed } = feedAt({ capacity: 2 });
-    for (let n = 1; n <= 5; n += 1) feed.publish(needed('op:chat-1', n));
-    const page = read(feed);
-    expect([requestsOf(page), page.missed]).toEqual([['r4', 'r5'], undefined]);
-  });
-});
-
-describe('a row the read check leaves out is as if it had never been published', () => {
-  const refused = (row: MilestoneRow) => !row.sessionId.includes('refused');
-
-  test('it is not returned, and the check is asked once per row when it reads', () => {
-    const { feed } = feedAt();
-    feed.publish(needed('op:chat-1', 1));
-    feed.publish(needed('op:refused', 2));
-    feed.publish(needed('op:chat-1', 3));
-    const asked: string[] = [];
-    const page = read(feed, {
-      sees: (row) => {
-        asked.push(row.requestId!);
-        return refused(row);
-      },
-    });
-    expect(requestsOf(page)).toEqual(['r1', 'r3']);
-    expect(asked).toEqual(['r1', 'r2', 'r3']);
-    expect(JSON.stringify(page.milestones)).not.toContain('refused');
+  test('the default bound is 2,000 events, and a read past the end of the record examines none', () => {
+    expect(MILESTONE_EXAMINE_MAX).toBe(2_000);
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.scans.length = 0;
+    expect(w.read(start)).toMatchObject({ milestones: [], more: false });
+    expect(w.scans).toEqual([{ after: expect.any(Number), examined: 0, last: expect.any(Number) }]);
   });
 
-  test('it changes neither the rows around it, nor `missed`, nor where a full page ends', () => {
-    const plain = feedAt();
-    const mixed = feedAt();
-    for (const n of [1, 2, 3]) plain.feed.publish(needed('op:chat-1', n));
-    mixed.feed.publish(needed('op:chat-1', 1));
-    for (let n = 0; n < 9; n += 1) mixed.feed.publish(needed('op:refused', n));
-    mixed.feed.publish(needed('op:chat-1', 2));
-    mixed.feed.publish(needed('op:refused', 99));
-    mixed.feed.publish(needed('op:chat-1', 3));
-    const walk = (feed: MilestoneFeed) => {
-      const pages: unknown[] = [];
-      let after: string | undefined;
-      for (let n = 0; n < 4; n += 1) {
-        const page = read(feed, {
-          sees: refused,
-          limit: 2,
-          ...(after ? { after } : {}),
-        });
-        pages.push([page.milestones, page.missed]);
-        after = page.cursor;
+  test('both statements are index range seeks on the store’s own position, never a scan of the table', () => {
+    const w = world();
+    w.session('s1', OPERATOR, 'p1');
+    const start = w.head();
+    w.turn('s1', 1, 'completed');
+    const database = (
+      w.store as unknown as {
+        db: {
+          prepare(sql: string): {
+            all(...values: unknown[]): Array<{ detail: string }>;
+          };
+        };
       }
-      return pages;
-    };
-    expect(walk(mixed.feed)).toEqual(walk(plain.feed));
-  });
-
-  test('a check that throws leaves the row out and nothing else', () => {
-    const { feed } = feedAt();
-    feed.publish(needed('op:chat-1', 1));
-    feed.publish(needed('op:chat-1', 2));
-    const page = read(feed, {
-      sees: (row) => {
-        if (row.requestId === 'r1') throw new Error('records unavailable');
-        return true;
-      },
-    });
-    expect(requestsOf(page)).toEqual(['r2']);
-  });
-
-  test('the server counts such rows, and the count is all it keeps of them', () => {
-    const { feed } = feedAt();
-    expect(feed.guardedRows).toBe(0);
-    expect([feed.noteGuardedRow(), feed.noteGuardedRow()]).toEqual([1, 2]);
-    expect(feed.guardedRows).toBe(2);
-  });
-});
-
-describe('waiting for the next change', () => {
-  test('settles when the operator’s Session publishes, and counts as waiting until then', async () => {
-    const { feed } = feedAt();
-    const change = feed.nextChange({ timeoutMs: 60_000 });
-    expect(feed.waiters).toBe(1);
-    feed.publish(needed('op:chat-1', 1));
-    expect(await change).toBe('changed');
-    expect(feed.waiters).toBe(0);
-  });
-
-  test('one publish wakes every waiting poll', async () => {
-    const { feed } = feedAt();
-    const first = feed.nextChange({ timeoutMs: 60_000 });
-    const second = feed.nextChange({ timeoutMs: 60_000 });
-    expect(() => feed.publish(needed('op:chat-1', 1))).not.toThrow();
-    expect(await Promise.all([first, second])).toEqual(['changed', 'changed']);
-  });
-
-  test('settles at once when the feed is turned off, and when it already is', async () => {
-    const { feed } = feedAt();
-    const change = feed.nextChange({ timeoutMs: 60_000 });
-    feed.stop();
-    expect(await change).toBe('changed');
-    expect(await feed.nextChange({ timeoutMs: 60_000 })).toBe('changed');
-    expect(feed.waiters).toBe(0);
-  });
-
-  test('gives up when its budget runs out or its request is cancelled, and stops waiting', async () => {
-    const { feed } = feedAt();
-    expect(await feed.nextChange({ timeoutMs: 5 })).toBe('timeout');
-    const controller = new AbortController();
-    const change = feed.nextChange({
-      timeoutMs: 60_000,
-      signal: controller.signal,
-    });
-    controller.abort();
-    expect(await change).toBe('aborted');
-    expect(
-      await feed.nextChange({ timeoutMs: 60_000, signal: controller.signal }),
-    ).toBe('aborted');
-    expect(feed.waiters).toBe(0);
-  });
-});
-
-describe('poll slots', () => {
-  test('one credential holds at most four, Station sixteen in all, and a released slot is free again', () => {
-    const { feed } = feedAt();
-    const slots = Array.from({ length: POLLS_PER_CREDENTIAL }, () =>
-      feed.acquire('credential-a'),
-    );
-    expect(slots.every((slot) => slot.kind === 'held')).toBe(true);
-    expect(feed.acquire('credential-a')).toEqual({
-      kind: 'capacity',
-      scope: 'credential',
-    });
-    // Other credentials fill the rest.
-    const others = Array.from(
-      { length: POLLS_IN_ALL - POLLS_PER_CREDENTIAL },
-      (_unused, n) => feed.acquire(`credential-${Math.floor(n / 4) + 1}`),
-    );
-    expect(others.every((slot) => slot.kind === 'held')).toBe(true);
-    expect(feed.activePolls).toBe(POLLS_IN_ALL);
-    expect(feed.acquire('credential-z')).toEqual({
-      kind: 'capacity',
-      scope: 'station',
-    });
-    for (const slot of [...slots, ...others])
-      if (slot.kind === 'held') {
-        slot.release();
-        // Releasing twice gives nothing back twice.
-        slot.release();
-      }
-    expect(feed.activePolls).toBe(0);
-    expect(feed.acquire('credential-a').kind).toBe('held');
-  });
-});
-
-describe('the feed follows its preview', () => {
-  const completed = (threadId: string, n: number) =>
-    runtimeEvent({ method: 'turn.completed', threadId, turnId: TURN(n) });
-
-  test('on, the orchestration event channel fills it; other channels do not', () => {
-    const { bus, feed, emit } = fromBus();
-    emit(completed('op:chat-1', 1));
-    bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, {
-      event: completed('op:chat-1', 2),
-    });
-    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {});
-    emit(completed('ben:chat-1', 3));
-    expect(read(feed).milestones).toEqual([
-      {
-        kind: 'turn.finished',
-        sessionId: 'op:chat-1',
-        occurredAt: expect.any(String),
-      },
-    ]);
-  });
-
-  test('turned off and on again while idle, nothing is left: not the rows, not a subscription', () => {
-    const subscribed = new Set<unknown>();
-    const bus = {
-      subscribe: (listener: unknown) => {
-        subscribed.add(listener);
-        return () => subscribed.delete(listener);
-      },
-    };
-    const { feed } = feedAt();
-    feed.stop();
-    const state = { on: true };
-    const running = runMilestoneFeed(feed, () => state.on);
-    running.addSource(runtimeEventMilestones(bus as never));
-    running.sync();
-    expect(subscribed.size).toBe(1);
-    running.record(() => needed('op:chat-1', 1));
-    const before = read(feed).cursor;
-    expect(feed.size).toBe(1);
-    const generation = feed.generation;
-
-    // The change itself, with no event and no request in between.
-    state.on = false;
-    running.sync();
-    expect([feed.active, feed.size, subscribed.size]).toEqual([false, 0, 0]);
-
-    state.on = true;
-    running.sync();
-    expect([feed.active, feed.size, subscribed.size]).toEqual([true, 0, 1]);
-    expect(feed.generation).not.toBe(generation);
-    const page = read(feed, { after: before });
-    expect(page.milestones).toEqual([]);
-    // The reader that was following is told the feed started over.
-    expect(page.missed).toEqual({ reason: 'restarted' });
-  });
-
-  test('off, a source that calls in is not asked for its moment: nothing is read or resolved', () => {
-    const { feed } = feedAt();
-    feed.stop();
-    const state = { on: false };
-    const enabled = vi.fn(() => state.on);
-    const running = runMilestoneFeed(feed, enabled);
-    running.sync();
-    enabled.mockClear();
-    const resolve = vi.fn(() => needed('op:chat-1', 1));
-    running.record(resolve);
-    expect(resolve).not.toHaveBeenCalled();
-    // Not even the preview is asked.
-    expect(enabled).not.toHaveBeenCalled();
-    expect(feed.size).toBe(0);
-
-    state.on = true;
-    running.sync();
-    running.record(resolve);
-    expect(resolve).toHaveBeenCalledTimes(1);
-    expect(feed.size).toBe(1);
-    // A source that has nothing to say, or fails, publishes nothing.
-    running.record(() => undefined);
-    expect(() =>
-      running.record(() => {
-        throw new Error('records unavailable');
-      }),
-    ).not.toThrow();
-    expect(feed.size).toBe(1);
-  });
-
-  test('work begun before the feed was turned off cannot publish into the next run', async () => {
-    const { feed } = feedAt();
-    feed.stop();
-    const state = { on: true };
-    const running = runMilestoneFeed(feed, () => state.on);
-    let late!: (fact: MilestoneFact) => void;
-    let subscriptions = 0;
-    running.addSource((record) => {
-      subscriptions += 1;
-      // Keep the first run's way in, as a source with work in flight does.
-      late ??= record;
-      return () => {
-        subscriptions -= 1;
-      };
-    });
-    running.sync();
-    state.on = false;
-    running.sync();
-    expect(subscriptions).toBe(0);
-    state.on = true;
-    running.sync();
-    // The work begun in the earlier run completes now.
-    late(needed('op:chat-1', 1));
-    expect(feed.size).toBe(0);
-  });
-
-  test('nothing the feed or a source throws reaches the publisher', () => {
-    const bus = new EventBus();
-    const feed = new MilestoneFeed({
-      isOperatorSession: () => {
-        throw new Error('records unavailable');
-      },
-    });
-    const running = runMilestoneFeed(feed, () => true);
-    running.addSource(runtimeEventMilestones(bus));
-    running.addSource(() => {
-      throw new Error('cannot subscribe');
-    });
-    running.sync();
-    const others: string[] = [];
-    bus.subscribe((frame) => void others.push(frame.event));
-    expect(() =>
-      bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
-        event: completed('op:chat-1', 1),
-      }),
-    ).not.toThrow();
-    expect(others).toEqual([SERVER_EVENTS.ORCHESTRATION_EVENT]);
-    expect(() => running.record(() => needed('op:chat-1', 2))).not.toThrow();
+    ).db;
+    const prepare = vi.spyOn(database, 'prepare');
+    // A fresh statement cache: the milestone statements are prepared now.
+    (w.store as unknown as { readStatements: Map<string, unknown> }).readStatements.clear();
+    w.read(start);
+    const statements = prepare.mock.calls
+      .map(([sql]) => String(sql))
+      .filter((sql) => /global_sequence/u.test(sql) && /INDEXED BY/u.test(sql));
+    prepare.mockRestore();
+    expect(statements.length).toBeGreaterThanOrEqual(3);
+    for (const sql of statements) {
+      const values = (sql.match(/\?/gu) ?? []).map(() => 1);
+      const plan = database
+        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+        .all(...values)
+        .map((row) => row.detail)
+        .join(' | ');
+      expect(plan).toMatch(/USING (COVERING )?INDEX idx_events_global_sequence/u);
+      expect(plan).not.toMatch(/SCAN orchestration_events(?! USING)/u);
+    }
   });
 });

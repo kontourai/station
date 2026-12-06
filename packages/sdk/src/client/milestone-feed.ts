@@ -1,8 +1,11 @@
 /**
- * #5868: the milestone feed for the Station operator's own credential — one
- * bounded, in-memory list of the moments they wait for across their chats (a
- * turn ended, a chat needs a person, pull request feedback is waiting), read
- * by poll instead of polling each chat. Ids and times only.
+ * #5868: the milestone feed for the Station operator's own credential: a read
+ * you repeat to learn which of your chats ended a turn or need a person,
+ * instead of asking each chat. Ids and times only.
+ *
+ * `listMilestones` is one read, answered at once. `followMilestones` is a
+ * client loop over it: it asks, pauses when it has reached the end of the
+ * record, and asks again. Station holds nothing between the reads.
  *
  * The feed sits behind the `milestone-feed` Feature Preview. While it is off
  * the route answers `feature_preview_disabled` (a `StationHttpError` with
@@ -11,7 +14,7 @@
  */
 
 import {
-  MILESTONE_WAIT_MAX_MS,
+  MILESTONE_FOLLOW_MIN_INTERVAL_MS,
   type MilestonePage,
   parseMilestonePage,
 } from '@kontourai/station-contracts/milestone-feed';
@@ -38,47 +41,32 @@ const isUnsupported = (error: unknown): boolean =>
   error.code === undefined;
 
 export interface MilestoneQuery {
-  /** The cursor a previous page returned; omit to read what is held. */
+  /** The Project whose chats are read. A slug that names none is not found. */
+  projectSlug: string;
+  /** The cursor a previous page returned; omit to start from now. */
   after?: string;
-  /** Only this Project's chats; a slug that names no Project is not found. */
-  projectSlug?: string;
-}
-
-export interface MilestonePollQuery extends MilestoneQuery {
+  /** At most this many milestones: 1 to 100, 50 by default. */
   limit?: number;
-  /**
-   * Hold the request open this long for the next milestone (at most 50 000
-   * ms). Pass a longer request deadline in `opts.timeoutMs`.
-   */
-  waitMs?: number;
-}
-
-function query(values: Record<string, string | number | undefined>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(values))
-    if (value !== undefined) params.set(key, String(value));
-  return params.size ? `?${params}` : '';
 }
 
 /**
- * `GET /api/orchestration/milestones` — one page of the milestones the
- * person may read after `after`, oldest first. `missed` on the page means
- * the cursor is not one this feed can continue from, or the reader fell
- * behind what the feed holds.
+ * `GET /api/orchestration/milestones/:projectSlug` — one page of the
+ * milestones after `after`, oldest first, answered at once. Without `after`
+ * the page is empty and its `cursor` is where the record stands now. `more`
+ * says the read stopped at its limit or at the most events one read examines,
+ * so asking again at once may find more.
  */
-export async function readMilestones(
+export async function listMilestones(
   apiBase: string,
-  request: MilestonePollQuery = {},
+  request: MilestoneQuery,
   opts?: ClientRequestOptions,
 ): Promise<MilestonePage> {
   const fallback = 'Failed to read milestones';
+  const params = new URLSearchParams();
+  if (request.after !== undefined) params.set('after', request.after);
+  if (request.limit !== undefined) params.set('limit', String(request.limit));
   const response = await getJson(
-    `${apiBase}${MILESTONES_API}${query({
-      after: request.after,
-      limit: request.limit,
-      waitMs: request.waitMs,
-      projectSlug: request.projectSlug,
-    })}`,
+    `${apiBase}${MILESTONES_API}/${encodeURIComponent(request.projectSlug)}${params.size ? `?${params}` : ''}`,
     opts,
   );
   let body: { success?: boolean; data?: unknown } | undefined;
@@ -96,18 +84,6 @@ export async function readMilestones(
   const failure = envelopeError(response, body, fallback);
   throw isUnsupported(failure) ? new MilestoneFeedUnsupportedError() : failure;
 }
-
-/** How long one poll may take beyond the time it asks Station to hold it. */
-const POLL_GRACE_MS = 15_000;
-/** The pause before polling again after a poll that failed in transit. */
-const RETRY_FIRST_MS = 1_000;
-const RETRY_MAX_MS = 30_000;
-/**
- * The least time from the start of one poll to the start of the next when a
- * poll comes back empty. A Station that holds polls takes far longer than
- * this; one that answers at once is asked once a second, not in a spin.
- */
-const EMPTY_PACE_MS = 1_000;
 
 /**
  * Station's answers about who may read. Any of them ends a follow, whatever
@@ -127,6 +103,8 @@ const isRefusal = (error: unknown): boolean =>
   error instanceof MilestoneFeedUnsupportedError ||
   (error instanceof StationHttpError &&
     ((error.code !== undefined && AUTHORITY_CODES.has(error.code)) ||
+      error.status === 401 ||
+      error.status === 403 ||
       (error.status >= 400 &&
         error.status < 500 &&
         error.status !== 408 &&
@@ -144,95 +122,76 @@ const pause = (ms: number, signal: AbortSignal | undefined) =>
     signal?.addEventListener('abort', done, { once: true });
   });
 
-export interface MilestonePollOptions
-  extends Omit<ClientRequestOptions, 'timeoutMs'> {
+export interface MilestoneFollowOptions extends ClientRequestOptions {
   /**
-   * How long each poll asks Station to hold it: more than 0 and at most, and
-   * by default, 50 000 ms. Following is a held poll, so zero is refused; for
-   * one page without waiting, call `readMilestones`.
+   * How long to wait before asking again after a read that reached the end of
+   * the record, in milliseconds: at least 1000. Required: Station does not
+   * hold a request open, so how often to ask is the caller's choice.
    */
-  waitMs?: number;
-  /** Called when a poll failed in transit and will be tried again. */
+  intervalMs: number;
+  /** Called when a read failed in transit and will be tried again. */
   onRetry?(error: unknown): void;
 }
 
 /**
- * Follow the feed by polling: each poll is held open by Station until a
- * milestone arrives, and the next one continues from the cursor the last
- * returned. It is a loop of `readMilestones`, not a stream.
+ * Follow the feed: read, and when a page comes back without `more`, wait
+ * `intervalMs` and read again from the cursor it returned. A page with more
+ * is followed by the next read at once. It is a loop of `listMilestones`, not
+ * a stream, and Station holds nothing between its reads.
  *
- * It yields one page at a time, and only pages that carry something: one or
- * more milestones, or `missed`. It ends in one of three ways:
+ * It yields each page that carries milestones, oldest first, and ends in one
+ * of two ways:
  *
- * - it returns after yielding a page with `missed`: milestones were lost, so
- *   it does not carry on as though they were not. To carry on, call it again
- *   with that page's `cursor`;
- * - it throws when Station refuses (the preview is off, the Project is not
- *   found, the host predates the feed), and on any answer about who may
- *   read, a `503` `authentication_unavailable` included;
+ * - it throws when Station refuses and would refuse again: any answer about
+ *   who may read (401, 403, a 503 `authentication_unavailable`), the preview
+ *   being off (404), a Project that is not found, a cursor Station did not
+ *   give (400), or a host that predates the feed;
  * - it returns when `opts.signal` aborts.
  *
- * A poll that fails in transit (the network, a timeout, `429`, any other
- * `5xx`) is tried again after a pause that grows to thirty seconds. A poll
- * that comes back empty sooner than a second after it began waits out the
- * second, so a Station that does not hold polls is not asked in a spin.
+ * A read that fails in transit (the network, a timeout, `429`, any other
+ * `5xx`) is tried again after the interval.
  *
- * It throws a `RangeError`, at the call, for a `waitMs` that is not more
- * than zero.
+ * It throws a `RangeError`, at the call, for an `intervalMs` that is not a
+ * number of at least 1000.
  */
-export function pollMilestones(
+export function followMilestones(
   apiBase: string,
-  request: MilestoneQuery = {},
-  opts: MilestonePollOptions = {},
+  request: MilestoneQuery,
+  opts: MilestoneFollowOptions,
 ): AsyncGenerator<MilestonePage, void, void> {
-  const waitMs = opts.waitMs ?? MILESTONE_WAIT_MAX_MS;
-  if (!Number.isFinite(waitMs) || waitMs <= 0)
+  const { intervalMs } = opts;
+  if (!Number.isFinite(intervalMs) || intervalMs < MILESTONE_FOLLOW_MIN_INTERVAL_MS)
     throw new RangeError(
-      'pollMilestones holds each poll open, so waitMs must be more than 0. Use readMilestones to read one page without waiting.',
+      `followMilestones needs intervalMs of at least ${MILESTONE_FOLLOW_MIN_INTERVAL_MS}, because Station answers each read at once and holds nothing open.`,
     );
-  return follow(apiBase, request, { ...opts, waitMs });
+  return follow(apiBase, request, opts);
 }
 
 async function* follow(
   apiBase: string,
   request: MilestoneQuery,
-  opts: MilestonePollOptions & { waitMs: number },
+  opts: MilestoneFollowOptions,
 ): AsyncGenerator<MilestonePage, void, void> {
-  const { waitMs, onRetry, ...requestOptions } = opts;
+  const { intervalMs, onRetry, ...requestOptions } = opts;
   const { signal } = requestOptions;
   let after = request.after;
-  let retryMs = RETRY_FIRST_MS;
   while (!signal?.aborted) {
-    const began = Date.now();
     let page: MilestonePage;
     try {
-      page = await readMilestones(
+      page = await listMilestones(
         apiBase,
-        {
-          waitMs,
-          ...(after !== undefined ? { after } : {}),
-          ...(request.projectSlug !== undefined
-            ? { projectSlug: request.projectSlug }
-            : {}),
-        },
-        { ...requestOptions, timeoutMs: waitMs + POLL_GRACE_MS },
+        { ...request, ...(after !== undefined ? { after } : {}) },
+        requestOptions,
       );
     } catch (error) {
       if (signal?.aborted) return;
       if (isRefusal(error)) throw error;
       onRetry?.(error);
-      await pause(retryMs, signal);
-      retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+      await pause(intervalMs, signal);
       continue;
     }
-    retryMs = RETRY_FIRST_MS;
     after = page.cursor;
-    if (page.milestones.length === 0 && !page.missed) {
-      const left = EMPTY_PACE_MS - (Date.now() - began);
-      if (left > 0) await pause(left, signal);
-      continue;
-    }
-    yield page;
-    if (page.missed) return;
+    if (page.milestones.length > 0) yield page;
+    if (!page.more) await pause(intervalMs, signal);
   }
 }
