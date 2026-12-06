@@ -219,6 +219,17 @@ test.describe('error/danger token family contrast', () => {
             `${surface.name} must set its own colour — got the inherited one, so the rule no longer matches`,
           ).not.toBe(controlColor);
 
+          // A chip's soft fill must actually paint: an undefined token leaves
+          // it transparent, and the ratio alone would still read the text
+          // against the page and pass.
+          if (surface.name.startsWith('.status-pill')) {
+            const paint = await backgroundPaint(probe);
+            expect(
+              paint.alpha,
+              `${surface.name} must paint its soft fill in ${theme} theme — got ${paint.color}`,
+            ).toBeGreaterThan(0);
+          }
+
           expect(
             await contrastRatio(probe),
             `${surface.name} on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text)`,
@@ -410,7 +421,7 @@ test.describe('success token family contrast', () => {
     // family on the same backdrops in both themes, and the `--success` case
     // still proves a modifier that recolours.
   ]) {
-    test(`${surface.name} paints an opaque chip and meets 1.4.3 on every backdrop, both themes`, async ({
+    test(`${surface.name} paints its soft fill and meets 1.4.3 composited on every backdrop, both themes`, async ({
       page,
     }) => {
       for (const theme of THEMES) {
@@ -427,11 +438,17 @@ test.describe('success token family contrast', () => {
           // archive#1246 itself: an undefined token leaves the chip unpainted,
           // and an unpainted chip against body copy still measures ~16:1. The
           // ratio assertion below cannot see the defect; this one can.
+          //
+          // The chip's fill is the role layer's SOFT tone: translucent on
+          // purpose, so it takes the surface it sits on. "Painted" is
+          // therefore a visible fill (alpha above zero), and the ratio below is
+          // measured composited over each backdrop, which is where a soft fill
+          // can fail and a solid one cannot.
           const paint = await backgroundPaint(probe);
           expect(
             paint.alpha,
-            `${surface.name} must paint an opaque chip in ${theme} theme — got ${paint.color}, which is what an undefined token produces`,
-          ).toBe(1);
+            `${surface.name} must paint its soft fill in ${theme} theme — got ${paint.color}, which is what an undefined token produces`,
+          ).toBeGreaterThan(0);
 
           if (surface.recolours) {
             // Anti-inert guard: a renamed or deleted modifier leaves the probe
