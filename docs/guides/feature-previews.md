@@ -137,7 +137,8 @@ the discriminant `code: 'feature_preview_disabled'`, `previewId`, and
 [disabled S3 capability route](../../src-server/routes/projects/project-s3-source-routes.ts)
 uses 404 and this envelope when its capability is off; the
 [preview update route](../../src-server/routes/system/feature-previews.ts)
-also uses 404 for an ID that is not offered. The discriminant distinguishes an
+also uses 404 for an ID that is not offered, with `persisted: false` (no other
+answer of that route carries the marker). The discriminant distinguishes an
 off offered preview from an unknown route or a not-offered update.
 
 This is the convention for **new preview-only routes**; the current fleet

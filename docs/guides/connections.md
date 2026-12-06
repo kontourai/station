@@ -80,9 +80,9 @@ run, Station's own engine as "Station ready" among them once a provider passed i
 The banner is "N things need you", naming each problem and saying the sidebar
 dot clears when it is fixed (one problem) or when these are fixed (several); or "Ready to go. Nothing needs you." with
 **Start a chat**, naming the engines Station found signed in; or, when nothing needs you but nothing
-can start a chat either, "Nothing can start a chat yet." with **Open Engines** and **Add a provider**
-(once a provider is added it says Station's own engine runs once a provider passes its check, and the
-link is **Open Providers**).
+can start a chat either, "Nothing can start a chat yet." with one link, **Open Engines**
+(once a provider is added it says Station's own engine runs once a provider passes its check; the
+Providers card keeps its own **Add a provider** link, so the banner does not repeat it).
 Station's own engine counts as a place to chat only when it can run, by the same rule the card and the
 Engines list use, so a provider that was added but never checked does not turn the banner to "Ready to go".
 That last one is not a problem and raises no dot. If a read behind the dots failed, the banner shows

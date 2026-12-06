@@ -6436,8 +6436,16 @@ thrown failures 500.
 ### List Scheduler Providers
 
 `GET /scheduler/providers` returns `{success: true, data}` where each row has
-`id`, `displayName`, `capabilities`, and `formFields`. It is not an array of
-provider-name strings.
+`id`, `displayName`, `capabilities`, `formFields`, and, when the provider states
+one, `requestKeyReplayMs`. It is not an array of provider-name strings. A
+provider that answers a repeated create or manual run under the same
+`requestKey` with the first result lists `request-key-replay` in
+`capabilities`; the built-in scheduler does. `requestKeyReplayMs` is how long,
+in milliseconds, a **manual run's** key is answered with its first result (the
+built-in scheduler: 7 days, `604800000`). A create's key has no window: it
+lives as long as its job. A client sends a run key again only while the press
+is younger than `requestKeyReplayMs` less one hour, and never when the row
+states no window.
 
 ### Subscribe to Scheduler Events (SSE)
 
@@ -6584,6 +6592,33 @@ apply prompt limits and schedule validation. The response is
 output is the provider's result text and `name` is the slug the job was
 stored under, including one the scheduler picked; output is not proof that a
 future run completed. A host without `schedulerJobDisplayName` omits `name`.
+
+A body may carry `requestKey`, an opaque string of 8 to 100 characters that the
+caller makes once per submission. A create sent again under the same key by the
+same person, for the same request, is answered with the first job
+(`replayed: true` in `data`) and stores no second one, so a client that lost the
+answer to a timeout may send it again. "The same request" is read as what the
+job will do: a field left out and the same field sent at its default
+(`notifyStart: false`, `retryCount: 0`, `retryDelaySecs: 0`,
+`trustAllTools: false`) are one request, and the name and display name are
+compared trimmed. The same key with a different request is refused 409
+`code: "request_key_reused"` with `persisted: false`, and nothing is stored. The
+key is bound in the same transaction as the insert, with the creator as its
+scope, so two requests that arrive together make one job. The key is never
+returned by any read. It is removed when the job is deleted, by the route or by
+any older build that enforces foreign keys. A job made by an earlier build that
+stored its key inside the job's own data has that key moved into the table the
+first time this build opens the ledger, under a fingerprint that matches any
+request: that key answers its job whatever it is sent with, and creates no
+second one. A Station that does not know the field ignores it, so a client
+sends a key again only when `GET /scheduler/providers` lists the
+`request-key-replay` capability.
+
+A refusal this route makes before it stores anything carries
+`persisted: false`: `job_name_taken` (409), `request_key_reused` (409), and a
+body that fails validation (400, with `details`), is not JSON (400) or is too
+large (413). Without the marker a client must not conclude that nothing was
+stored.
 
 An optional `target` (`SchedulerAutomationTarget`) makes the job an
 automation that runs in a conversation: `{kind: "conversation",
@@ -6839,6 +6874,33 @@ Completed runs return 200. Deferred and indeterminate runs return 409 with their
 respective codes; failed/refused outcomes return 422. An indeterminate result
 means work may have started: inspect its run rather than automatically replaying
 the request.
+
+The body may be `{requestKey, jobId}`; no other field is read. `requestKey` is
+8 to 100 characters, and anything else is ignored. `jobId` is the job's
+immutable id (`unattendedPrincipal.jobId` in `GET /scheduler/jobs`).
+
+- A manual run's key is bound to its job and to the run it started. The same
+  key sent again within 7 days answers that run as it stands (completed, failed
+  with its receipt, or still going) and starts no second one. Retention is by
+  age, so any number of newer keys does not evict it.
+- Once the key is more than 7 days old, the same key is refused 409
+  `code: "request_key_expired"` (without `persisted`, because the first press
+  may have run) and starts nothing. The key is dropped, and sending it then
+  starts a new run, only once it is more than 14 days old **and** the same job
+  has bound another run key since: the drop happens at that bind, not on a
+  timer.
+- A key that is bound while an earlier run of the same job is being recovered is
+  bound to the recovered run before it is returned.
+- When `jobId` is sent with a key and the name now belongs to a different job
+  (the first was deleted and its name used again), the request is refused 409
+  `code: "request_key_job_mismatch"` with `persisted: false` before anything is
+  claimed.
+- This route has no `request_key_reused`: a key is not bound to what was asked,
+  only to the job.
+- A run whose turn started and ended in failure answers 422 with
+  `data.receipt` (`outcome: "failed"`, `runId`), the run to open. 409
+  `scheduler_run_indeterminate` is kept for a run whose outcome Station cannot
+  tell.
 
 ### Enable Job
 
