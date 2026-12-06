@@ -173,7 +173,13 @@ quiet **New channel**. Opening one navigates to the room's address.
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
 expanded views or an explicitly opened rail popup. Failed Layout reads show
-Retry rather than treating cached data as current. Escape, focus leaving,
+Retry rather than treating cached data as current. The Projects list itself
+follows the same rule: a failed first read is one compact row with Retry (none
+after a refusal retrying cannot change), a failed refresh keeps the held rows
+under a quiet note with Refresh, an offline device says **Offline** instead of
+a failure, and a confirmed empty answer says **Nothing here yet**. The rail
+shows a single mark for the failure, a Retry button only when Retry can help.
+Escape, focus leaving,
 outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
 mobile drawer. The header retains breadcrumbs, its Layout picker,

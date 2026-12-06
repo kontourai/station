@@ -49,6 +49,12 @@ watch asks you to choose an available Project first.
 If the Project list cannot load, choose **Retry Projects**. Retrying keeps your
 Board draft and its selected Project filters.
 
+In the sidebar, a failed **Apps** read shows one row with **Retry**. The row
+offers no Retry when the failure is a refusal that trying again cannot change
+(missing access, for example), and says **Offline** instead while the device has
+no connection. If a refresh fails after the Apps were already listed, the list
+stays and a quiet note offers **Refresh**.
+
 Use **Edit Board** to change its name and description, add or remove sections,
 move sections up or down, and choose half or full width. Live sections can show
 Tasks, items needing attention, recent Station work, or available Projects. Task,
