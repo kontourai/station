@@ -5001,20 +5001,25 @@ test('a step is placed only in its own Session: one that stopped while the run w
   );
   const engineStarts = w.adapter.starts.length;
   expect((await answer(w, intent, 'yes')).kind).toBe('answered');
-  // Long enough for a placement that does start a successor to finish, so
-  // the assertions below see it rather than a run still on its way.
+  // Until the run has settled, or a successor shows in the conversation's
+  // lineage: long enough for a placement that does start one to get there.
+  const lineage = () =>
+    w.eventStore
+      .conversationSessions(intent.conversationId!)
+      .map(({ sessionId }) => sessionId);
   await vi.waitFor(
     () =>
-      expect(w.ledger.readIntent(intent.intentId)?.state).not.toMatch(
-        /waiting|queued/,
-      ),
+      expect(
+        lineage().length > 1 ||
+          !/waiting|queued/.test(
+            w.ledger.readIntent(intent.intentId)?.state ?? '',
+          ),
+      ).toBe(true),
     { timeout: 15_000 },
   );
   // Decided before any successor was reserved or started.
   expect(w.successorStarts).toEqual([]);
-  expect(
-    w.eventStore.conversationSessions(intent.conversationId!),
-  ).toHaveLength(1);
+  expect(lineage()).toEqual([intent.sessionId]);
   // No engine was started: not a successor, and not this Session again.
   expect(w.adapter.starts).toHaveLength(engineStarts);
   expect(w.adapter.sends).toHaveLength(1);
