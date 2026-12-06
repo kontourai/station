@@ -115,9 +115,12 @@ export interface VoiceWebSocketAuthOptions {
   /**
    * Station's browser-origin policy (`stationOriginPolicy`). A browser
    * upgrade on the credential-free loopback path must carry an origin it
-   * admits; omitting it refuses every browser upgrade on that path.
+   * admits; omitting it refuses every browser upgrade on that path. An upgrade
+   * from a page on an address the operator only added is refused for a peer of
+   * either class, including an off-host peer that holds a valid credential.
    */
-  browserOrigins?: Pick<StationOriginPolicy, 'admits'>;
+  browserOrigins?: Pick<StationOriginPolicy, 'admits'> &
+    Partial<Pick<StationOriginPolicy, 'isAddedOnly'>>;
   now?: () => number;
   audit?: (record: {
     event: 'station.auth.failure' | 'station.auth.rate_limited';

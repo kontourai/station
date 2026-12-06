@@ -110,6 +110,13 @@ export interface StationOriginPolicy {
    * account session, and no WebSocket.
    */
   admitsForPairing(origin: string): Promise<boolean>;
+  /**
+   * Whether this origin is an address the operator added and nothing more: on
+   * the added list, and not one of Station's own. It is the one question the
+   * bearer-only boundary asks, of an `Origin` header, of the address a request
+   * with no `Origin` was sent to, and of a voice upgrade.
+   */
+  isAddedOnly(origin: string): Promise<boolean>;
 }
 
 export function createStationOriginPolicy(input: {
@@ -135,6 +142,12 @@ export function createStationOriginPolicy(input: {
     async admitsForPairing(origin) {
       if (input.pairingOnly?.().includes(origin)) return true;
       return admits(origin);
+    },
+    async isAddedOnly(origin) {
+      // The list is read first: it is a memory lookup, and the owned-origin
+      // check behind `admits` may ask the Tailscale daemon.
+      if (!input.pairingOnly?.().includes(origin)) return false;
+      return !(await admits(origin));
     },
   };
 }
@@ -194,11 +207,15 @@ const WEBSOCKET_ORIGIN_FORBIDDEN = {
  * native shell's Rust bridge, a local script); that caller is already a local
  * process with the operator's privileges, so it keeps today's loopback
  * admission. Peers that must present a credential are left to the
- * credential handshake: the origin check adds nothing there.
+ * credential handshake: the origin check adds nothing there, with one
+ * exception. A page on an address the operator only added holds its own
+ * bearer, so it would pass that handshake, and the voice socket is closed to
+ * such a page. Its upgrade is refused for a peer of either class.
  */
 export function createCredentialFreeOriginVerifier(options: {
   /** Absent refuses every browser-shaped upgrade on the credential-free path. */
-  origins?: Pick<StationOriginPolicy, 'admits'>;
+  origins?: Pick<StationOriginPolicy, 'admits'> &
+    Partial<Pick<StationOriginPolicy, 'isAddedOnly'>>;
   /** True when non-loopback peers must authenticate before admission. */
   credentialRequired: boolean;
   classifyPeer?: (address: string | undefined) => RuntimePeerClass;
@@ -219,28 +236,40 @@ export function createCredentialFreeOriginVerifier(options: {
     const address = req.socket.remoteAddress;
     const peerClass =
       options.classifyPeer?.(address) ?? classifyRuntimePeer(address).peerClass;
+    const policy = options.origins;
+    const refuse = () => {
+      options.onRejected?.(peerClass);
+      callback(
+        false,
+        WEBSOCKET_ORIGIN_FORBIDDEN.status,
+        WEBSOCKET_ORIGIN_FORBIDDEN.reason,
+      );
+    };
     if (options.credentialRequired && peerClass !== 'loopback') {
-      callback(true);
+      if (policy === undefined) {
+        callback(true);
+        return;
+      }
+      void Promise.all(
+        presented.map(
+          async (origin) => (await policy.isAddedOnly?.(origin)) === true,
+        ),
+      )
+        .then((added) => (added.some(Boolean) ? refuse() : callback(true)))
+        // A policy that cannot answer must not open the socket to a page it
+        // may be refusing: this path admitted on the handshake alone before.
+        .catch(() => refuse());
       return;
     }
     // The same policy, and so the same exact match, as the HTTP origin gate.
-    const policy = options.origins;
     void (async () =>
       policy !== undefined &&
       (
         await Promise.all(presented.map((origin) => policy.admits(origin)))
       ).every(Boolean))().then(
       (admitted) => {
-        if (admitted) {
-          callback(true);
-          return;
-        }
-        options.onRejected?.(peerClass);
-        callback(
-          false,
-          WEBSOCKET_ORIGIN_FORBIDDEN.status,
-          WEBSOCKET_ORIGIN_FORBIDDEN.reason,
-        );
+        if (admitted) callback(true);
+        else refuse();
       },
       () =>
         callback(

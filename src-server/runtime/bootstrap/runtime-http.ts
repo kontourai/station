@@ -68,6 +68,7 @@ import {
 import {
   attestedProxyPeerAddress,
   bindRuntimeLocalOperator,
+  browserVisibleHost,
   classifyAttestedProxyCaller,
   classifyMutationRoute,
   classifyRuntimeCallerPeerClass,
@@ -507,7 +508,7 @@ export function configureRuntimeRouteClassificationGate(
   >,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const judgeOrigin = runtimeOriginAdmission(security);
+  const { judge: judgeOrigin } = runtimeOriginAdmission(security);
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin');
     if (
@@ -983,11 +984,51 @@ type OriginVerdict = 'configured' | 'pairing-only' | 'bearer-only' | 'refused';
 
 function runtimeOriginAdmission(
   security: Pick<RuntimeHttpSecurityOptions, 'allowedOrigins' | 'originPolicy'>,
-): (c: Context, origin: string) => Promise<OriginVerdict> {
+): {
+  judge: (c: Context, origin: string) => Promise<OriginVerdict>;
+  judgeOriginless: (c: Context) => Promise<OriginVerdict | 'none'>;
+} {
   const policy =
     security.originPolicy ??
     createStationOriginPolicy({ configured: security.allowedOrigins ?? [] });
-  return async (c, origin) => {
+  /**
+   * A same-origin browser GET carries no `Origin`, so the page's own address
+   * has to come from where the request was sent. That is the `Host` the browser
+   * used: the one Station's own proxy attested, or the request's own `Host`
+   * when nothing sits in front. `x-forwarded-host` is never read; any direct
+   * caller can spell it. The scheme is not on the wire, so both are asked, and
+   * the address counts as added only when neither is one of Station's own: an
+   * address that is also configured keeps its ordinary credentials.
+   */
+  const reachedAtAddedAddress = async (c: Context): Promise<boolean> => {
+    const authority = browserVisibleHost({
+      environment: c.env,
+      header: (name) => c.req.header(name),
+    });
+    if (authority === undefined) return false;
+    const candidates = ['https', 'http'].flatMap((scheme) => {
+      try {
+        return [new URL(`${scheme}://${authority}`).origin];
+      } catch {
+        return [];
+      }
+    });
+    // The operator's list is asked first: for almost every request it is a
+    // memory lookup that ends here, and Station's own addresses are only
+    // looked at for one that is on it.
+    const isAddedOnly =
+      policy.isAddedOnly?.bind(policy) ??
+      (async (candidate: string) =>
+        !(await policy.admits(candidate)) &&
+        (await (policy.admitsForPairing ?? policy.admits)(candidate)));
+    const added = await Promise.all(candidates.map(isAddedOnly));
+    if (!added.some(Boolean)) return false;
+    const own = await Promise.all(
+      candidates.map((candidate) => policy.admits(candidate)),
+    );
+    return !own.some(Boolean);
+  };
+  const judge = async (c: Context, origin: string): Promise<OriginVerdict> => {
     if (await policy.admits(origin)) return 'configured';
     if (!(await (policy.admitsForPairing ?? policy.admits)(origin)))
       return 'refused';
@@ -1002,6 +1043,30 @@ function runtimeOriginAdmission(
       ? 'bearer-only'
       : 'refused';
   };
+  /**
+   * The same decision for a request that names no `Origin`, from the address it
+   * was sent to. Run once, before cookie admission, account admission and the
+   * voice-port answer, so a same-origin browser read on an added address is
+   * held to what a cross-origin one is: its own bearer, or nothing.
+   *
+   * - A configured address, or one that is not on the list: `none`, as before.
+   * - A bearer: `bearer-only`. The cookie beside it is dropped by the caller.
+   * - A cookie and no bearer, on a route that is not public: `refused`.
+   * - Neither: `bearer-only` too, so no ambient account credential is read for
+   *   it; the admission that follows answers it as unauthenticated.
+   */
+  const judgeOriginless = async (
+    c: Context,
+  ): Promise<OriginVerdict | 'none'> => {
+    if (!(await reachedAtAddedAddress(c))) return 'none';
+    if (parseStrictBearer(c.req.header('authorization')) !== undefined)
+      return 'bearer-only';
+    return c.req.raw.headers.has('cookie') &&
+      runtimeRouteCapability(c)?.capability !== 'public'
+      ? 'refused'
+      : 'bearer-only';
+  };
+  return { judge, judgeOriginless };
 }
 
 /**
@@ -1043,7 +1108,8 @@ function configureRuntimeSecurity(
   security: RuntimeHttpSecurityOptions,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const judgeOrigin = runtimeOriginAdmission(security);
+  const { judge: judgeOrigin, judgeOriginless } =
+    runtimeOriginAdmission(security);
   const limiter = new RuntimeAuthFailureLimiter(security);
   const protocolAuditLimiter = new RuntimeAuthFailureLimiter(security);
   const budget = new RuntimeMutationBudget(security);
@@ -1054,8 +1120,11 @@ function configureRuntimeSecurity(
     if (outsideProtocolOwnsAdmission(c)) return next();
     const origin = c.req.header('origin');
     const addressProbe = isAddressStatusProbe(c);
-    const verdict: OriginVerdict | 'none' =
-      origin && !addressProbe ? await judgeOrigin(c, origin) : 'none';
+    const verdict: OriginVerdict | 'none' = addressProbe
+      ? 'none'
+      : origin
+        ? await judgeOrigin(c, origin)
+        : await judgeOriginless(c);
     if (verdict === 'refused') {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }

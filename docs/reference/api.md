@@ -8532,11 +8532,22 @@ own bearer and nothing else:
   same-origin or cross-origin. Its `Cookie` header is removed before anything
   reads it, deployment-account authentication never runs for it, and a request
   with no bearer is refused (403 `origin_forbidden`, no CORS headers).
+- A same-origin browser read carries no `Origin`, so the address it was sent to
+  decides: the `Host` the browser used (the one Station's own proxy attested, or
+  the request's own `Host` when nothing sits in front; `X-Forwarded-Host` is
+  never read). When that address is on the stored list and is not one of
+  Station's own, the request is held to the same rule at the same boundary, ahead
+  of cookie admission, account authentication and the voice-port answer. A
+  protected request whose only credential is a cookie is refused (403
+  `origin_forbidden`), a request with a bearer is answered with the cookie
+  removed, and a public route is served as it always was. A request that names no
+  address of its own, and every address that is configured, is unchanged.
 - CORS for a stored address is credential-free: the exact `Origin` echoed, the
   SDK's headers allowed on a preflight, and never
   `Access-Control-Allow-Credentials`.
-- Never open to a stored address: the WebSocket listeners (voice included), the
-  cookie exchange (a page asking for cookie delivery is refused before the offer
+- Never open to a stored address: the WebSocket listeners (voice included; the
+  voice upgrade is refused for a loopback peer and for an off-host peer alike,
+  before its own bearer is tried), the cookie exchange (a page asking for cookie delivery is refused before the offer
   is spent, and takes the bearer instead), the access request, and any change to
   this list. `GET /api/system/voice-port` answers such a page
   `{ success: true, voice: false }`.

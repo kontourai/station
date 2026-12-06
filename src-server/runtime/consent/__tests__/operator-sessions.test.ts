@@ -369,6 +369,13 @@ async function build(
       authority: getRuntimeAuthenticatedRequestPrincipal(c.req.raw)?.authority,
     }),
   );
+  // Dictation uploads audio here: the gate decides who may, and the body is not read.
+  api.post('/api/transcription', (c) =>
+    c.json({
+      accepted: true,
+      contentType: c.req.header('content-type') ?? null,
+    }),
+  );
   const headers = (
     credential = first.credential,
     extra: Record<string, string> = {},
@@ -3635,6 +3642,166 @@ describe('allowed addresses (first-release 2.5)', () => {
         },
       });
       expect(await own.json()).toEqual({ success: true, port: 3143 });
+    });
+
+    // Dictation records in the page and uploads the audio with the device's own
+    // bearer; it never opens the voice socket, so an added address keeps it.
+    test('a device on an added address can upload audio for dictation with its own bearer, and only with the access to operate', async () => {
+      const h = await composed();
+      const upload = (credential: string | undefined, origin = NEW_APP) =>
+        h.api.request('/api/transcription', {
+          method: 'POST',
+          headers: {
+            origin,
+            'content-type': 'audio/webm;codecs=opus',
+            ...(credential ? { authorization: `Bearer ${credential}` } : {}),
+          },
+          body: new Uint8Array([1, 2, 3, 4]),
+        });
+      // The page's preflight for an audio upload is answered, without credentials.
+      const asked = await h.api.request('/api/transcription', {
+        method: 'OPTIONS',
+        headers: {
+          origin: NEW_APP,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'authorization,content-type',
+        },
+      });
+      expect(asked.status).toBe(204);
+      noCredentials(asked, NEW_APP);
+      expect(asked.headers.get('access-control-allow-headers')).toMatch(
+        /authorization/iu,
+      );
+      expect(asked.headers.get('access-control-allow-headers')).toMatch(
+        /content-type/iu,
+      );
+      expect(asked.headers.get('access-control-allow-methods')).toMatch(
+        /POST/u,
+      );
+
+      const operator = await connectFrom(
+        h,
+        NEW_APP,
+        pairingScopePresetString('standard'),
+      );
+      const accepted = await upload(operator.credential);
+      expect(accepted.status).toBe(200);
+      noCredentials(accepted, NEW_APP);
+      expect(await accepted.json()).toEqual({
+        accepted: true,
+        contentType: 'audio/webm;codecs=opus',
+      });
+
+      // A read-only device may not transcribe, and nothing without a bearer may.
+      const reader = await connectFrom(h, NEW_APP);
+      expect((await upload(reader.credential)).status).toBe(403);
+      expect((await upload(undefined)).status).toBe(403);
+    });
+
+    // A same-origin browser GET carries no Origin, so the address the request
+    // was sent to decides whether it is a page on an added address.
+    describe('a request that names no Origin, sent to an added address', () => {
+      const host = { host: new URL(NEW_APP).host };
+      const sentTo = (
+        h: StepUpHarness,
+        path: string,
+        headers: Record<string, string>,
+      ) => h.api.request(path, { headers: { ...host, ...headers } });
+
+      test('is refused when its only credential is a cookie, whoever the cookie belongs to', async () => {
+        const h = await composed();
+        const { credential } = await connectFrom(h, NEW_APP);
+        for (const path of [
+          '/api/auth/authority',
+          '/api/projects',
+          '/api/system/voice-port',
+        ]) {
+          for (const secret of [credential, h.operator.credential]) {
+            const refused = await sentTo(h, path, {
+              cookie: `__Host-station-device=${secret}`,
+            });
+            expect(refused.status, path).toBe(403);
+            expect(await refused.json()).toEqual({
+              error: { code: 'origin_forbidden' },
+            });
+          }
+        }
+        // The public handshake answers nobody's cookie either way: it is
+        // served without one, and the cookie is not read.
+        const handshake = await sentTo(h, PUBLIC_STATION_HANDSHAKE_PATH, {
+          cookie: `__Host-station-device=${h.operator.credential}`,
+        });
+        expect(handshake.status).toBe(200);
+      });
+
+      test('is accepted with the device’s own bearer, and a stray cookie beside it is never seen', async () => {
+        const h = await composed();
+        const { credential } = await connectFrom(h, NEW_APP);
+        const bearer = `Bearer ${credential}`;
+        for (const path of [
+          PUBLIC_STATION_HANDSHAKE_PATH,
+          '/api/auth/authority',
+          '/api/projects',
+        ]) {
+          const read = await sentTo(h, path, { authorization: bearer });
+          expect(read.status, path).toBe(200);
+        }
+        const stray = await sentTo(h, '/api/projects', {
+          authorization: bearer,
+          // A cookie that would admit the operator, were it read.
+          cookie: `__Host-station-device=${h.operator.credential}`,
+        });
+        expect(stray.status).toBe(200);
+        expect(await stray.json()).toMatchObject({ cookie: null });
+      });
+
+      test('is told voice is closed to it, where it asks', async () => {
+        const h = await composed();
+        const { credential } = await connectFrom(h, NEW_APP);
+        const answer = await sentTo(h, '/api/system/voice-port', {
+          authorization: `Bearer ${credential}`,
+        });
+        expect(await answer.json()).toEqual({ success: true, voice: false });
+      });
+
+      test('never reaches account authentication', async () => {
+        const h = await composed();
+        const { credential } = await connectFrom(h, NEW_APP);
+        const read = await sentTo(h, '/api/projects', {
+          authorization: `Bearer ${credential}`,
+          cookie: 'fixture_account=presented',
+        });
+        expect(read.status).toBe(200);
+        expect(h.account.authenticateCalls).toBe(0);
+      });
+
+      test('is unchanged for a configured address and for a client that names no address', async () => {
+        const h = await composed();
+        const { credential } = await connectFrom(h, NEW_APP);
+        // A configured address keeps its cookie and its voice port.
+        const configured = await h.api.request('/api/projects', {
+          headers: {
+            host: new URL(APP).host,
+            cookie: `__Host-station-device=${h.operator.credential}`,
+          },
+        });
+        expect(configured.status).toBe(200);
+        expect(await configured.json()).toMatchObject({
+          cookie: `__Host-station-device=${h.operator.credential}`,
+        });
+        const voice = await h.api.request('/api/system/voice-port', {
+          headers: {
+            host: new URL(APP).host,
+            authorization: `Bearer ${h.operator.credential}`,
+          },
+        });
+        expect(await voice.json()).toEqual({ success: true, port: 3143 });
+        // An ordinary authenticated client that sets no Host of its own.
+        const plain = await h.api.request('/api/projects', {
+          headers: { authorization: `Bearer ${credential}` },
+        });
+        expect(plain.status).toBe(200);
+      });
     });
 
     test('an added address is never honoured with a cookie: a cookie without a bearer is refused with no credentialed CORS, and one beside a bearer is never seen', async () => {

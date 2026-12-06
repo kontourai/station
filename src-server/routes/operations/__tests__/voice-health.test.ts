@@ -853,6 +853,90 @@ describe('voice websocket browser origin on the credential-free loopback path', 
     expect(voiceService.createSession).not.toHaveBeenCalled();
   });
 
+  describe('a page on an address the operator only added, from an off-host peer', () => {
+    const ADDED = 'https://laptop.example.test';
+    const withAdded = createStationOriginPolicy({
+      configured: resolveStationBrowserOrigins({
+        port: SERVER_PORT,
+        host: '127.0.0.1',
+        allowedOriginsEnv: UI_ORIGIN,
+      }),
+      pairingOnly: () => [ADDED],
+    });
+
+    it('is refused at the upgrade, so its own valid bearer is never tried', async () => {
+      const { voiceService, audit, auth, port, connection, close } =
+        await startVoice({
+          browserOrigins: withAdded,
+          classifyPeer: vi.fn(() => 'remote'),
+          verifyCredential: vi.fn(() => true),
+        });
+      const outcome = await refusedUpgradeOutcome(port, ADDED);
+      await close();
+      expect(outcome).toBe('Unexpected server response: 403');
+      expect(connection).not.toHaveBeenCalled();
+      expect(auth.verifyCredential).not.toHaveBeenCalled();
+      expect(voiceService.createSession).not.toHaveBeenCalled();
+      expect(audit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reason: 'origin_forbidden',
+          peerClass: 'remote',
+          transport: 'websocket',
+        }),
+      );
+    });
+
+    it('is refused on the loopback path as well', async () => {
+      const { voiceService, audit, port, close } = await startVoice({
+        browserOrigins: withAdded,
+      });
+      const outcome = await refusedUpgradeOutcome(port, ADDED);
+      await close();
+      expect(outcome).toBe('Unexpected server response: 403');
+      expect(voiceService.createSession).not.toHaveBeenCalled();
+      expect(audit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reason: 'origin_forbidden',
+          peerClass: 'loopback',
+        }),
+      );
+    });
+
+    it.each([
+      ['a configured browser origin', UI_ORIGIN],
+      ['a client that names no origin', undefined],
+    ])(
+      'still reaches the credential handshake from %s',
+      async (_name, origin) => {
+        const { voiceService, auth, port, close } = await startVoice({
+          browserOrigins: withAdded,
+          classifyPeer: vi.fn(() => 'remote'),
+          verifyCredential: vi.fn(() => true),
+        });
+        const ws = new WebSocket(
+          `ws://127.0.0.1:${port}/?agent=station-voice`,
+          origin ? { origin } : {},
+        );
+        await once(ws, 'open');
+        ws.send(
+          JSON.stringify({
+            type: 'auth',
+            protocolVersion: 1,
+            credential: 'a-valid-credential',
+          }),
+        );
+        await once(ws, 'message');
+        ws.close();
+        await once(ws, 'close');
+        await close();
+        expect(auth.verifyCredential).toHaveBeenCalledWith(
+          'a-valid-credential',
+        );
+        expect(voiceService.createSession).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
   it('refuses a foreign origin on a listener that runs without authentication', async () => {
     const voiceService = {
       createSession: vi.fn(),
