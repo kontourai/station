@@ -32,6 +32,7 @@ let sessions: OrchestrationSessionSummary[] = [];
 let personFeed: Notification[] = [];
 let personFeedPending = false;
 let personFeedFailed = false;
+let personFeedError: unknown = new TypeError('Failed to fetch');
 const refetchPersonFeed = vi.fn();
 let hostScope = true;
 const markPersonRead = vi.fn(async () => 'read');
@@ -137,6 +138,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
         ? {
             data: undefined,
             isError: true,
+            error: personFeedError,
             isSuccess: false,
             isFetching: false,
             refetch: refetchPersonFeed,
@@ -267,6 +269,7 @@ describe('NotificationsPage', () => {
     personFeed = [];
     personFeedPending = false;
     personFeedFailed = false;
+    personFeedError = new TypeError('Failed to fetch');
     refetchPersonFeed.mockClear();
     hostScope = true;
     markPersonRead.mockClear();
@@ -778,6 +781,22 @@ describe('NotificationsPage', () => {
       within(forYou as HTMLElement).getByRole('button', { name: 'Retry' }),
     );
     expect(refetchPersonFeed).toHaveBeenCalledOnce();
+  });
+
+  test('a For you feed Station refused (403) shows the failure and no Retry', () => {
+    personFeedFailed = true;
+    personFeedError = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+
+    renderPage();
+
+    const forYou = screen
+      .getByRole('heading', { name: 'For you' })
+      .closest('section') as HTMLElement;
+    expect(forYou.textContent).toContain("Couldn't load mentions");
+    expect(within(forYou).queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
   test('reports notification loading failures and retries both sources', () => {

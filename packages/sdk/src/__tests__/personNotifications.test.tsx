@@ -164,3 +164,32 @@ test('person mutations use their own encoded routes and old hosts are reported u
     dismissPersonNotification(scope, { id: 'missing' }),
   ).rejects.toThrow('not found, or this Station does not support');
 });
+
+test('a refused feed read keeps its status and says whether Station answered', async () => {
+  const scope = { apiBase: base, authorityKey: 'alice', isCurrent: () => true };
+  setClientCredentialResolver(() => ({
+    origin: base,
+    requestAuthority: scope,
+  }));
+  const refusal = new Response(
+    JSON.stringify({ success: false, error: 'Forbidden' }),
+    { status: 403 },
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce(
+        new Response('<html>bad gateway</html>', { status: 502 }),
+      ),
+  );
+  await expect(fetchPersonNotifications(scope)).rejects.toMatchObject({
+    status: 403,
+    stationEnvelope: true,
+  });
+  await expect(fetchPersonNotifications(scope)).rejects.toMatchObject({
+    status: 502,
+    stationEnvelope: false,
+  });
+});

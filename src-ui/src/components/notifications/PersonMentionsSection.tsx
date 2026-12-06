@@ -9,7 +9,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { CLIENT_DOCUMENT_SESSION_ID } from '../../hooks/clientDocumentSession';
 import { roomShortTime } from '../room/groupRows';
-import { ErrorState } from '../state';
+import { ErrorState, readFailureRetryable } from '../state';
 import './PersonMentionsSection.css';
 
 /** What a person mention record is stored under (#4799). */
@@ -61,7 +61,11 @@ export function PersonMentionsSection({
         <ErrorState
           variant="compact"
           title="Couldn't load mentions"
-          onRetry={() => void feed.refetch()}
+          onRetry={
+            readFailureRetryable(feed.error)
+              ? () => void feed.refetch()
+              : undefined
+          }
           retrying={feed.isFetching}
         />
       </section>
