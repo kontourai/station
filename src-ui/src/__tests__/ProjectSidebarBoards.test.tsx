@@ -606,9 +606,13 @@ describe('Apps offline with nothing held', () => {
     readState.status = 'pending';
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     await renderSidebar(<ProjectSidebar />);
-    const note = screen.getByText('Offline').closest('[role="status"]');
-    expect(note).not.toBeNull();
-    expect(within(note as HTMLElement).queryByRole('button')).toBeNull();
+    // The whole sidebar is mounted: Projects and Apps each say it once.
+    const notes = screen
+      .getAllByText('Offline')
+      .map((el) => el.closest('[role="status"]') as HTMLElement);
+    expect(notes).toHaveLength(2);
+    for (const note of notes)
+      expect(within(note).queryByRole('button')).toBeNull();
     expect(screen.queryByLabelText('Loading apps')).toBeNull();
   });
 
