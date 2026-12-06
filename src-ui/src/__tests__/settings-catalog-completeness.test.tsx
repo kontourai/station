@@ -3415,7 +3415,7 @@ describe('settings catalog completeness', () => {
         noData: true,
         disabled: [false, true, true],
         limit:
-          'Sharing options could not be loaded. You can try turning sharing off, or try again. Retry loading',
+          "Couldn't load the sharing options. You can try turning sharing off, or try again. Retry loading",
       },
       {
         // An older host already answered without capabilities; a failed

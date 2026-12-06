@@ -16,9 +16,6 @@
     "src-ui/src/components/TelemetryFeedbackPrompt.tsx": {
       "em-dash": 1
     },
-    "src-ui/src/components/UsageSharingChoices.tsx": {
-      "load-variant": 1
-    },
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
       "em-dash": 1
     },
