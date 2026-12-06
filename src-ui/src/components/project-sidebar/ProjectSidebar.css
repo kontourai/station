@@ -548,14 +548,25 @@
 }
 
 .sidebar__project-disclosure {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   width: var(--k-space-5);
   height: var(--k-space-6);
   border: 0;
   border-radius: var(--k-radius-control);
   background: transparent;
-  color: var(--k-text-muted);
+  /* The same faint ink and size as the pickers' caret (.choice-caret), drawn
+     as an icon, so it is centred on the row and not a text character. */
+  color: var(--st-text-faint);
   cursor: pointer;
+}
+
+.sidebar__project-disclosure-icon {
+  width: var(--st-icon-sm);
+  height: var(--st-icon-sm);
+  flex: none;
 }
 
 .sidebar--collapsed .sidebar__project-attention-count {

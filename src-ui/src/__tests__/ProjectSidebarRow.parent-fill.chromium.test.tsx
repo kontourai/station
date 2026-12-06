@@ -107,15 +107,33 @@ describe.skipIf(!chromiumAvailable)(
           ).newPage();
           const measure = async (html: string) => {
             await page.setContent(
-              `<!doctype html><html data-theme="light"><head><style>${CSS}</style></head><body><div id="h">${html}</div></body></html>`,
+              `<!doctype html><html data-theme="light"><head><style>${CSS}</style></head><body><span id="faint" style="color: var(--st-text-faint)">f</span><div id="h">${html}</div></body></html>`,
             );
             return page.evaluate(() => {
               const button = document.querySelector(
                 '.sidebar__project-btn',
               ) as HTMLElement;
+              const disclosure = document.querySelector(
+                '.sidebar__project-disclosure',
+              ) as HTMLElement | null;
+              const icon = disclosure?.querySelector('svg');
               return {
                 current: button.getAttribute('aria-current'),
                 background: getComputedStyle(button).backgroundColor,
+                disclosureText: disclosure?.textContent?.trim() ?? null,
+                iconWidth: icon?.getBoundingClientRect().width ?? null,
+                iconColour: icon ? getComputedStyle(icon).color : null,
+                faint: getComputedStyle(
+                  document.querySelector('#faint') as Element,
+                ).color,
+                // The icon sits on the row's centre line.
+                iconCentre: icon
+                  ? icon.getBoundingClientRect().top +
+                    icon.getBoundingClientRect().height / 2
+                  : null,
+                rowCentre:
+                  button.getBoundingClientRect().top +
+                  button.getBoundingClientRect().height / 2,
               };
             });
           };
@@ -127,6 +145,16 @@ describe.skipIf(!chromiumAvailable)(
           // Its own page: current, and filled.
           expect(self.current).toBe('page');
           expect(self.background).not.toBe('rgba(0, 0, 0, 0)');
+          // The expanded rail's disclosure is an icon, not a text character:
+          // 14px, the faint ink, centred on the row.
+          if (!collapsed) {
+            expect(nested.disclosureText).toBe('');
+            expect(nested.iconWidth).toBe(14);
+            expect(nested.iconColour).toBe(nested.faint);
+            expect(
+              Math.abs((nested.iconCentre ?? 0) - nested.rowCentre),
+            ).toBeLessThanOrEqual(2);
+          }
         } finally {
           await browser.close();
         }

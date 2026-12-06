@@ -11,6 +11,7 @@ import {
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { getInitials } from '../../utils/layout';
 import { Button } from '../Button';
+import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -351,7 +352,11 @@ export function ProjectSidebarRow({
             aria-expanded={!folded}
             onClick={() => setFolded((value) => !value)}
           >
-            <span aria-hidden="true">{folded ? '›' : '⌄'}</span>
+            {folded ? (
+              <ArrowRightGlyph className="sidebar__project-disclosure-icon" />
+            ) : (
+              <ArrowDownGlyph className="sidebar__project-disclosure-icon" />
+            )}
           </button>
         )}
         {showReorderHandle && (
