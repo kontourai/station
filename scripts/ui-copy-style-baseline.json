@@ -79,6 +79,9 @@
     "src-ui/src/components/chat/ComposerStopButton.tsx": {
       "em-dash": 2
     },
+    "src-ui/src/components/chat/ConversationHistory.tsx": {
+      "load-variant": 1
+    },
     "src-ui/src/components/chat/LoadFullContent.tsx": {
       "load-variant": 1
     },
@@ -143,6 +146,9 @@
     },
     "src-ui/src/components/modals/NewChatModal.tsx": {
       "em-dash": 2,
+      "load-variant": 1
+    },
+    "src-ui/src/components/modals/SessionPickerModal.tsx": {
       "load-variant": 1
     },
     "src-ui/src/components/monitoring/FleetRoutingReceipts.tsx": {
@@ -541,6 +547,9 @@
       "load-variant": 1
     },
     "src-ui/src/views/schedule/utils.ts": {
+      "load-variant": 1
+    },
+    "src-ui/src/views/settings/AccountPreferencesSection.tsx": {
       "load-variant": 1
     },
     "src-ui/src/views/settings/AgentDefaultsSection.tsx": {
