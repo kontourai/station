@@ -236,4 +236,26 @@ describe('UI copy style policy', () => {
       ).toEqual([]);
     }
   });
+
+  it('flags a two-part id on its own and a three-part id inside a sentence', () => {
+    expect(kinds('<span>built-in</span>')).toContain('slug');
+    expect(kinds('<p>Failure for built-in-coding</p>')).toContain('slug');
+    expect(
+      kinds('<p>Couldn’t load layouts for my-project-name.</p>'),
+    ).toContain('slug');
+  });
+
+  it('leaves two-part compounds, paths and addresses inside a sentence alone', () => {
+    for (const source of [
+      '<p>A built-in layout needs no setup.</p>',
+      '<p>Open the read-only view.</p>',
+      '<p>See docs/getting-started-guide-intro for more.</p>',
+      '<p>Write to owner@my-long-host-name.</p>',
+    ]) {
+      expect(
+        kinds(source).filter((kind) => kind === 'slug'),
+        source,
+      ).toEqual([]);
+    }
+  });
 });

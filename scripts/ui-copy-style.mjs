@@ -27,8 +27,9 @@
  * - `http-status`: "HTTP 503" in rendered text. Say what happened to the
  *   person's work; the code belongs in a details disclosure or a log.
  * - `slug`: visible text (an element's text, a `title` or `label`) that is
- *   nothing but a kebab-case id ("built-in-coding"). Show the name the person
- *   gave it, not the id behind it. Placeholders and other attribute values
+ *   nothing but a kebab-case id ("built-in", "built-in-coding"), or holds one
+ *   of three or more parts in a sentence ("Failure for built-in-coding"). Show
+ *   the name the person gave it, not the id behind it. Placeholders and other attribute values
  *   are examples or identifiers, not shown names, and are not read.
  * - `title-dup`: a JSX element whose literal `title` equals its own
  *   non-empty literal visible text. The tooltip repeats what is already on
@@ -119,7 +120,14 @@ const EMOJI = /(?![©®™←-⇿■-◿])\p{Extended_Pictographic}/u;
 const EM_DASH = / — /;
 const STATUS_PREFIX = /^(?:Error|Warning):(?:\s|$)/;
 const HTTP_STATUS = /\bHTTP \d{3}\b/;
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){2,}$/;
+// A whole string that is an id ("built-in", "built-in-coding"), or three or
+// more kebab parts inside a sentence ("Failure for built-in-coding"). Two parts
+// inside a sentence are ordinary compounds ("read-only"), so they pass.
+const SLUG_ALONE = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
+const SLUG_IN_TEXT = /(?<![\w./@:-])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![\w./@:-])/;
+const SLUG = {
+  test: (text) => SLUG_ALONE.test(text) || SLUG_IN_TEXT.test(text),
+};
 const VISIBLE_NAME_KEY =
   /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
 
