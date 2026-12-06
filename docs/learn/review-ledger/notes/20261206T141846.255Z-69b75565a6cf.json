@@ -1,0 +1,7 @@
+{
+  "revision": "4a977e2d54f9e5724e717d2963be5f13631295ed",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited the bound-Agent paragraph so the default-chain sentence covers relayed turns only, and says a direct chat naming a model without a binding must still name a configured provider connection (matches the unbound case in chat-direct-model-binding.routes.test.ts). Read the rest of the paragraph against the readiness reorder in runtime-provider-resolution.ts (binding judged before the model selector); still accurate.","inputs":["docs/guides/connections.md"]}
+  ]
+}

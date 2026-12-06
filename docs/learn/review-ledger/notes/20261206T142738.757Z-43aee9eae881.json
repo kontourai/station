@@ -1,0 +1,7 @@
+{
+  "revision": "4a977e2d54f9e5724e717d2963be5f13631295ed",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"machine-relationships.md cites connections.md only as the owner of setup steps and the fresh-vs-saved connection check; the one-sentence scope change to the bound-Agent paragraph does not touch those claims or links.","inputs":["docs/guides/connections.md"]}
+  ]
+}
