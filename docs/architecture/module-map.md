@@ -2490,6 +2490,13 @@ ownership, or an implicit change to completed-session behavior.
 
 ## SessionCommandModule
 
+The dormant [Ensemble preparation owner](../../src-server/services/orchestration/ensemble-presets.ts)
+reads the selected preset and holds its file identity and caller binding
+through local inventory resolution. It assembles member briefs with
+observed Agent, Engine, and model bindings. Catalog validation of authored
+model options, authentication in the selected context, and launch
+admission have separate owners.
+
 The [CLI Session group owner](../../src-server/services/orchestration/cli-session-group.ts)
 is reachable through the personal Station's **Session groups** preview. It
 captures the plan before acquiring the storage lock and reserves each member
