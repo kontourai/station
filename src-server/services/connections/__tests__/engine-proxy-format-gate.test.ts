@@ -312,6 +312,21 @@ describe('a route loaded from the stored config is checked once, before its firs
     expect(posts()).toBe(asked);
   });
 
+  test('a stored route to a proxy that cannot carry it is refused in the route’s own sentence, and nothing is asked', async () => {
+    proxy = await startProxy(ANTHROPIC_ONLY);
+    const { service, proxy: saved } = build('claude', proxy.baseUrl, {
+      routedTo: 'proxy-1',
+    });
+    saved.config = { baseUrl: saved.config.baseUrl, isProxy: true };
+
+    const refused = await launchOf(service).catch((error: Error) => error);
+
+    expect((refused as Error).message).toBe(
+      'Add a key to the selected proxy connection under Providers.',
+    );
+    expect(posts()).toBe(0);
+  });
+
   test('a route checked when it was saved needs no check at launch', async () => {
     proxy = await startProxy(ANTHROPIC_ONLY);
     const { service, route } = build('claude', proxy.baseUrl);

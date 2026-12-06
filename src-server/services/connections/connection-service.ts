@@ -4007,11 +4007,12 @@ export class ConnectionService {
     if (!engineNeedsProxyFormat(engine)) return;
     const id = config?.proxyConnectionId;
     if (typeof id !== 'string' || !id) return;
-    const proxy = this.providerService
-      .listProviderConnections()
-      .find((candidate) => candidate.id === id);
-    // A route to a provider that cannot carry it fails at launch in its own
-    // words (`resolveEngineProxy`), which is not this gate's to word again.
+    const connections = this.providerService.listProviderConnections();
+    // A route to a provider that cannot carry it (missing, disabled, keyless, no
+    // valid address) is refused in the route's own fixed sentence, as a launch
+    // would, before anything is asked: there is nothing to check.
+    resolveEngineProxy(config, connections);
+    const proxy = connections.find((candidate) => candidate.id === id);
     if (!proxy) return;
     const format = ENGINE_PROXY_FORMAT[engine];
     if (readFormatEvidence(proxy.config)?.formats[format] === 'answers') return;

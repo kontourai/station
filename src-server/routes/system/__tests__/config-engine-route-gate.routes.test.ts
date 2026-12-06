@@ -339,7 +339,9 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
       );
       // Let the first probes reach the server (the guard's clock is running by
       // then), then advance only that clock.
-      for (let turn = 0; sockets.size === 0 && turn < 2_000; turn++)
+      // (Real time, since the timer functions are the faked ones.)
+      const until = Date.now() + 20_000;
+      while (sockets.size === 0 && Date.now() < until)
         await new Promise<void>((resolve) => setImmediate(resolve));
       expect(sockets.size).toBeGreaterThan(0);
       await vi.advanceTimersByTimeAsync(20_000);
