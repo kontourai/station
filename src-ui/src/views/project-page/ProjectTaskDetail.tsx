@@ -5,37 +5,62 @@ import type {
   TaskRecord,
   WorkflowTaskSummaryVM,
 } from '@kontourai/station-sdk';
-import type { ReactNode } from 'react';
-import { useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { DetailPaneContext } from '../../components/detail-pane-context';
 import { WorkflowStatusLine } from '../../components/flow/WorkflowStatusLine';
+import { IconButton } from '../../components/IconButton';
+import { CloseGlyph } from '../../components/icons/Glyph';
+import { StatusChip } from '../../components/StatusChip';
 import { useNavigation } from '../../contexts/NavigationContext';
-import { isPlainLeftClick } from '../../utils/attentionOpen';
+import './ProjectTaskDetail.css';
 import { ProjectTaskSharingControl } from './ProjectTaskSharingControl';
 import { selectTaskDispatch, type TaskDispatchClaim } from './taskDispatch';
 
-/** Human-readable label for a claim actor (roadmap archive#584, part of epic
- * archive#580, S4) — used by both the local-task guard and the provider-item badge. */
-function actorLabel(actor: {
+type ClaimActor = {
   runtime: string;
   sessionId: string;
   human?: string | null;
-}): string {
-  if (actor.human) return actor.human;
-  return `${actor.runtime}:${actor.sessionId}`;
+};
+
+/**
+ * Who holds a claim, in words a person uses: their name, else "another run".
+ * Never the runtime and session ids the claim is stored under. A claim the
+ * server gave no details for reads "elsewhere".
+ */
+function claimedLabel(actor: ClaimActor | undefined): string {
+  if (!actor) return 'Claimed elsewhere';
+  return actor.human ? `Claimed by ${actor.human}` : 'Claimed by another run';
 }
 
-type ClaimActor = Parameters<typeof actorLabel>[0];
-
+/** One relation in words: what it is and what kind of thing it points at. */
 function relationLabel(link: RelationGraphLink): string {
-  const target =
-    link.targetType === 'session'
-      ? link.targetId.replace(/^task-/, '')
-      : link.targetId;
-  return `${link.relationType.replaceAll('_', ' ')} · ${link.targetType}:${target}`;
+  const kind = link.targetType === 'session' ? 'run' : link.targetType;
+  return `${link.relationType.replaceAll('_', ' ')} · ${kind}`;
+}
+
+/** A folded section: a toggle and a region that stays in the page, hidden. */
+function Fold({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const regionId = useId();
+  return (
+    <div className="task-detail__fold">
+      <DisclosureToggle
+        expanded={open}
+        onToggle={() => setOpen((current) => !current)}
+        controls={regionId}
+        className="task-detail__fold-toggle"
+      >
+        {label}
+      </DisclosureToggle>
+      <div id={regionId} hidden={!open} className="task-detail__fold-body">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 const KEPT_REASON_TEXT: Record<
@@ -57,7 +82,7 @@ const KEPT_REASON_TEXT: Record<
 export function TaskDetailPane({ children }: { children: ReactNode }) {
   return (
     <DetailPaneContext.Provider value={{ inDetailPane: true }}>
-      {children}
+      <div className="task-detail__body">{children}</div>
     </DetailPaneContext.Provider>
   );
 }
@@ -65,12 +90,15 @@ export function TaskDetailPane({ children }: { children: ReactNode }) {
 /** A tracker item: read-only, with Start Task as its one action. */
 export function ProviderItemDetail({
   item,
+  claimed,
   claimActor,
   startPending,
   startError,
   onStart,
 }: {
   item: ProviderWorkItem;
+  /** The item's claim is held, whether or not the actor's details came. */
+  claimed: boolean;
   claimActor: ClaimActor | undefined;
   startPending: boolean;
   startError: string;
@@ -79,6 +107,7 @@ export function ProviderItemDetail({
   return (
     <>
       <DetailHeader
+        variant="inset"
         title={item.title}
         titleAccessory={
           <span
@@ -114,12 +143,12 @@ export function ProviderItemDetail({
           </a>
         </div>
       )}
-      {claimActor && (
+      {claimed && (
         <div
           className="project-page__task-detail-meta"
           data-testid="provider-claim-badge"
         >
-          Claimed by {actorLabel(claimActor)}
+          {claimedLabel(claimActor)}
         </div>
       )}
       {startError ? (
@@ -148,6 +177,7 @@ export function LocalTaskDetail({
   links,
   dispatchPending,
   onDispatch,
+  onCloseDetails,
 }: {
   task: TaskRecord;
   slug: string;
@@ -158,6 +188,8 @@ export function LocalTaskDetail({
   links: RelationGraphLink[];
   dispatchPending: boolean;
   onDispatch: () => void;
+  /** Offered where the pane is a drill-in the reader can leave. */
+  onCloseDetails?: () => void;
 }) {
   const { navigate } = useNavigation();
   const dispatchReasonId = useId();
@@ -168,13 +200,18 @@ export function LocalTaskDetail({
     pending: dispatchPending,
   });
   const claimedByOther = claim?.state === 'claimed-by-other';
-  // Dispatch is always the action's name; what blocks it is said beside it.
-  const reasonIsShown = block === 'no-agent' || claimedByOther;
+  // One description, from the block that was chosen: the element it names is
+  // the one rendered below, so two elements can never share the id.
+  const reasonId =
+    block === 'no-agent' || block === 'claimed-by-other'
+      ? dispatchReasonId
+      : undefined;
   return (
     <>
       <DetailHeader
+        variant="inset"
         title={task.title}
-        subtitle={task.sessionId ? 'Run linked' : 'No session yet'}
+        subtitle={task.sessionId ? 'Has a run' : 'Not started'}
       >
         <ActionRow
           overflowLabel="More Task actions"
@@ -187,7 +224,7 @@ export function LocalTaskDetail({
           }
           primary={
             <Button
-              aria-describedby={reasonIsShown ? dispatchReasonId : undefined}
+              aria-describedby={reasonId}
               disabled={block !== null}
               onClick={onDispatch}
             >
@@ -195,6 +232,11 @@ export function LocalTaskDetail({
             </Button>
           }
         />
+        {onCloseDetails ? (
+          <IconButton aria-label="Close details" onClick={onCloseDetails}>
+            <CloseGlyph />
+          </IconButton>
+        ) : null}
       </DetailHeader>
       {claim?.state === 'claimed-by-me' && (
         <div
@@ -204,35 +246,35 @@ export function LocalTaskDetail({
           Claimed by you
         </div>
       )}
-      {claimedByOther && claimActor && (
+      {claimedByOther && (
         <div
-          className="project-page__task-detail-meta"
+          className="task-detail__reason"
           data-testid="task-claim-badge"
-          id={dispatchReasonId}
+          id={block === 'claimed-by-other' ? dispatchReasonId : undefined}
         >
-          Claimed by {actorLabel(claimActor)}
+          <StatusChip tone="caution">{claimedLabel(claimActor)}</StatusChip>
         </div>
       )}
       {block === 'no-agent' && (
         <div
-          className="project-page__task-detail-meta"
+          className="task-detail__reason"
           role="status"
           id={dispatchReasonId}
         >
-          Dispatch needs an agent, and this Task has none. See{' '}
-          <a
-            href={`/projects/${encodeURIComponent(slug)}/edit?section=agents`}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return;
-              event.preventDefault();
+          <StatusChip tone="caution">Needs an agent</StatusChip>
+          <span aria-hidden="true">·</span>
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            onClick={() =>
               navigate(`/projects/${encodeURIComponent(slug)}/edit`, {
                 section: 'agents',
-              });
-            }}
+              })
+            }
           >
-            Project settings › Agents
-          </a>
-          .
+            Choose agent
+          </Button>
         </div>
       )}
       {workflowMatch && (
@@ -247,8 +289,7 @@ export function LocalTaskDetail({
           }}
         />
       )}
-      <details className="project-page__task-record-details">
-        <summary>Details</summary>
+      <Fold label="Details">
         <dl className="project-page__task-binding">
           {task.sessionId && (
             <div>
@@ -298,14 +339,13 @@ export function LocalTaskDetail({
             <dd>{task.agentId ?? 'Unavailable'}</dd>
           </div>
         </dl>
-      </details>
+      </Fold>
       <ProjectTaskSharingControl
         slug={slug}
         projectId={projectId}
         task={{ id: task.id, createdAt: task.createdAt }}
       />
-      <details className="project-page__task-record-details">
-        <summary>References</summary>
+      <Fold label="References">
         <div className="project-page__relation-timeline">
           {links.length === 0 ? (
             <div className="project-page__task-empty">
@@ -320,7 +360,7 @@ export function LocalTaskDetail({
             ))
           )}
         </div>
-      </details>
+      </Fold>
     </>
   );
 }

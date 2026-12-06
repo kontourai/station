@@ -174,6 +174,40 @@ describe('TaskResumeSection (#4554)', () => {
     });
   });
 
+  test('a finished Task with an agent is dispatched on resume: eligibility is asked of the resumed Task, not the finished record', async () => {
+    expect(TASK.status).toBe('done');
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Why resume it?'), {
+      target: { value: 'Go again' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'More resume actions' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Resume and dispatch' }),
+    );
+    await waitFor(() => expect(fixture.dispatch).toHaveBeenCalledTimes(1));
+  });
+
+  test('Resume and dispatch on a Task with no agent resumes and dispatches nothing', async () => {
+    renderSection({ ...TASK, agentId: undefined });
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Why resume it?'), {
+      target: { value: 'Go again' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'More resume actions' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Resume and dispatch' }),
+    );
+    await waitFor(() => expect(fixture.resume).toHaveBeenCalledTimes(1));
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  });
+
   test('dispatch failure remains visible after the resumed Task removes the section', async () => {
     fixture.dispatch.mockRejectedValueOnce(new Error('Engine unavailable'));
     const { unmount } = renderSection();

@@ -849,24 +849,14 @@ describe('ProjectTasksSection', () => {
         name: 'Dispatch',
       });
       expect(button.disabled).toBe(true);
-      expect(screen.getByRole('status').textContent).toContain(
-        'Dispatch needs an agent, and this Task has none.',
-      );
+      // A short chip and one action, not a sentence.
       const reason = screen.getByRole('status');
+      expect(reason.textContent).toContain('Needs an agent');
       expect(button.getAttribute('aria-describedby')).toBe(reason.id);
-      expect(reason.textContent).toContain('See Project settings › Agents.');
       fireEvent.click(button);
       expect(dispatchTask).not.toHaveBeenCalled();
       expect(tasks[0].status).toBe('ready');
-      const settingsLink = screen.getByRole('link', {
-        name: 'Project settings › Agents',
-      });
-      expect(settingsLink.getAttribute('href')).toBe(
-        '/projects/project-alpha/edit?section=agents',
-      );
-      fireEvent.click(settingsLink, { metaKey: true });
-      expect(navigate).not.toHaveBeenCalled();
-      fireEvent.click(settingsLink);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose agent' }));
       expect(navigate).toHaveBeenCalledWith('/projects/project-alpha/edit', {
         section: 'agents',
       });
@@ -883,11 +873,14 @@ describe('ProjectTasksSection', () => {
     const identity = screen.getByText('session:fixture-linked-run', {
       exact: true,
     });
-    const details = identity.closest('details');
-    expect(details?.open).toBe(false);
-    fireEvent.click(details!.querySelector('summary')!);
-    expect(details?.open).toBe(true);
-    expect(details?.contains(identity)).toBe(true);
+    const toggle = screen.getByRole('button', { name: 'Details' });
+    const region = identity.closest('[hidden], .task-detail__fold-body');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(region?.hasAttribute('hidden')).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(region?.hasAttribute('hidden')).toBe(false);
+    expect(region?.contains(identity)).toBe(true);
   });
 
   test('opens an existing Task and preserves dispatch behavior', async () => {
@@ -1446,8 +1439,12 @@ describe('ProjectTasksSection', () => {
         screen.getByRole('button', { name: 'Details for Existing task' }),
       );
 
+      // Words, never the ids the claim is stored under.
       expect(screen.getByTestId('task-claim-badge').textContent).toContain(
-        'flow-agents-cli:cli-session-9',
+        'Claimed by another run',
+      );
+      expect(screen.getByTestId('task-claim-badge').textContent).not.toContain(
+        'cli-session-9',
       );
       // Dispatch keeps its name; the claim beside it is the reason.
       const dispatchButton = screen.getByRole('button', {
@@ -1459,6 +1456,58 @@ describe('ProjectTasksSection', () => {
       );
       fireEvent.click(dispatchButton);
       expect(dispatchTask).not.toHaveBeenCalled();
+    });
+
+    test('a claim by a named person reads Claimed by that person', () => {
+      tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
+      taskClaim = {
+        state: 'claimed-by-other',
+        actor: {
+          runtime: 'flow-agents-cli',
+          sessionId: 'cli-session-9',
+          host: 'other-host',
+          human: 'Sam',
+        },
+      };
+      render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      expect(screen.getByTestId('task-claim-badge').textContent).toContain(
+        'Claimed by Sam',
+      );
+    });
+
+    test('a claim with no actor details reads Claimed elsewhere and still describes the disabled button', () => {
+      tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
+      taskClaim = { state: 'claimed-by-other' };
+      render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      const badge = screen.getByTestId('task-claim-badge');
+      expect(badge.textContent).toContain('Claimed elsewhere');
+      const button = screen.getByRole('button', { name: 'Dispatch' });
+      expect(button.getAttribute('aria-describedby')).toBe(badge.id);
+      expect(badge.id).not.toBe('');
+    });
+
+    test('no agent and a claim by another: one element carries the reason id', () => {
+      tasks[0] = {
+        ...tasks[0],
+        agentId: undefined,
+        workItemRef: 'github:kontourai/station#584',
+      };
+      taskClaim = { state: 'claimed-by-other' };
+      render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      const button = screen.getByRole('button', { name: 'Dispatch' });
+      const describedBy = button.getAttribute('aria-describedby')!;
+      const carriers = document.querySelectorAll(`[id="${describedBy}"]`);
+      expect(carriers).toHaveLength(1);
+      expect(carriers[0].textContent).toContain('Needs an agent');
     });
 
     test('a claimed-by-me task shows a badge and leaves Dispatch enabled', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { selectTaskDispatch } from '../taskDispatch';
+import { dispatchTarget, selectTaskDispatch } from '../taskDispatch';
 
 const ready = { agentId: 'agent-a', status: 'ready' } as const;
 
@@ -39,5 +39,29 @@ describe('selectTaskDispatch', () => {
     expect(
       selectTaskDispatch({ task: ready, claim: undefined, pending: true }),
     ).toBe('pending');
+  });
+});
+
+describe('dispatchTarget', () => {
+  test('hands back the Task when Dispatch is available, and null for every block', () => {
+    expect(dispatchTarget(ready, undefined, false)).toBe(ready);
+    expect(
+      dispatchTarget({ ...ready, agentId: '' }, undefined, false),
+    ).toBeNull();
+    expect(
+      dispatchTarget({ ...ready, status: 'done' }, undefined, false),
+    ).toBeNull();
+    expect(
+      dispatchTarget(ready, { state: 'claimed-by-other' }, false),
+    ).toBeNull();
+    expect(dispatchTarget(ready, undefined, true)).toBeNull();
+  });
+
+  test('a finished Task is dispatchable once resumed to ready', () => {
+    const finished = { agentId: 'agent-a', status: 'done' } as const;
+    expect(dispatchTarget(finished, undefined, false)).toBeNull();
+    expect(
+      dispatchTarget({ ...finished, status: 'ready' }, undefined, false),
+    ).toEqual({ agentId: 'agent-a', status: 'ready' });
   });
 });
