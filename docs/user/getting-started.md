@@ -788,9 +788,19 @@ empty composer.
 A side chat is a fork of the chat at its last finished reply, so it knows what
 that chat said up to then. It does not see a reply still being written, and it
 needs one finished reply to start from: until then the menu row is disabled and
-says **No finished reply yet**. Its first message re-reads the whole chat, which
-costs about as much as that chat's history. The chat you asked from keeps
-running and gains nothing.
+says **No finished reply yet**. Its first message re-reads the chat's text,
+which costs about as much as that chat's history; a very long chat is read in
+part, so a side chat can miss its oldest messages. The chat you asked from keeps
+running and gains nothing: asking creates the side chat and leaves the chat you
+asked from exactly as it was.
+
+The question is sent as written, even when it begins with a slash. The line
+leaves your chat's composer only once the side chat is open and holds the
+question; if it cannot open, the line stays as you typed it. Files or quotes in
+the composer do not travel with a side chat's question, so **Ask in a side
+chat** and `/side` stay unavailable (**Remove attachments first**) while any are
+there. A side chat cannot have a side chat of its own, and `/side` is not
+offered inside one.
 
 The side chat takes the chat's place on screen. **Back to …** in its header
 returns to the chat it was asked from (on a phone, **Back to parent chat** in
@@ -801,7 +811,9 @@ read it and send, and the Agent there can then read the side chat.
 Side chats are listed under their chat: as its rows in Home and the Inbox, and
 under **Side chats** on its row in History. They are left out of the top level
 of History and **Open chat**. Closing a side chat you never sent a message in
-removes it. Going back from one with nothing typed removes it too.
+removes it. Going back from one with nothing typed removes it too. A side chat
+with a message still waiting to be sent, or one sent from another device, is
+kept.
 
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind

@@ -29,6 +29,14 @@ export interface ForkFollowUp {
   mode: 'regenerate' | 'edit';
   text: string;
   attachments: FileAttachment[];
+  /** The text is a message whatever it begins with: never read as a command. */
+  literal?: boolean;
+  /**
+   * Side chats: the chat whose draft held the submitted line. The line leaves
+   * that draft once the fork is open and holds the question, and only if the
+   * draft still is that line.
+   */
+  releaseDraftOf?: { chatId: string; line: string };
 }
 
 /**

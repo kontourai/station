@@ -36,11 +36,16 @@ Claude and Codex. An ACP connection still receives every slash command,
 
 With the `side-chats` Feature Preview on, `/side <question>` asks the question
 in a side chat ([Ask a side question](../user/getting-started.md#ask-a-side-question)).
-It is read before the parser below, and takes the rest of the line as typed, so
-`/side what's this` is a question and not an unclosed quote. It is offered only
-where the chat can start a side chat; elsewhere, and with the preview off,
-`/side` is not a Station command and follows the rules above. A side chat that
-cannot start says why and leaves the line in the composer. Its one definition is
+It is read as the line is submitted, before the parser below and before any
+engine's own handling of the line (an ACP connection included), and takes the
+rest of the line as typed, so `/side what's this` is a question and not an
+unclosed quote. It is offered only where the chat can start a side chat;
+elsewhere (inside a side chat, or with files or quotes in the composer), and
+with the preview off, `/side` is not a Station command and follows the rules
+above. The line leaves the composer only once the side chat is open and holds
+the question; a side chat that cannot start says why and leaves the line as
+typed. The question is then sent as written, never as a command. Its one
+definition is
 [`SIDE_CHAT_COMMAND`](../../src-ui/src/slashCommands/side-chat-command.ts).
 
 This guide describes Station's chat-client path. Sending a slash-prefixed

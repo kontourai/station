@@ -2323,8 +2323,10 @@ past the fork read bound is refused before any payload loads. The copy keeps mes
 2 MB bound and only their text past it.
 A fork request may mark the fork as a side chat of its source
 (`relation: 'side-chat'`, behind the `side-chats` Feature Preview): the saved
-context, the fork fact and the fork provenance carry the marker, and nothing
-else about the fork differs.
+context and the fork provenance carry the marker, and nothing is appended to
+the source's stream. `readConversationForkProvenanceBatch` reads a side chat
+from its saved context row (indexed by source), so the source's `forkedTo` list
+does not depend on any event of the source, and survives its archive.
 Opening it returns `fork-ready` without inventing a provider Session. First send
 creates the actual Session and carries the saved text projection; canonical
 refresh combines copied parent rows with subsequent runtime turns. Deletion

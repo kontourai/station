@@ -40,6 +40,7 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { ConversationsProvider } from '../../../contexts/ConversationsContext';
+import { chatDraftsStore } from '../../../contexts/chat-drafts-store';
 import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
 import {
   NavigationProvider,
@@ -94,6 +95,10 @@ const {
     transcript: undefined as Record<string, unknown>[] | undefined,
     /** What the dock asked Station to delete. */
     deleted: [] as { agentSlug: string; conversationId: string }[],
+    /** What the durable outbox holds, as `outboundDispatch.snapshot` lists it. */
+    outbox: [] as { sessionId: string; conversationId?: string }[],
+    /** The outbox cannot be read. */
+    outboxFails: false,
     authority: undefined as
       | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
       | undefined,
@@ -243,8 +248,28 @@ vi.mock('../../../contexts/ActiveChatsContext', async (importOriginal) => ({
     // What the real composer's send and slash dispatch write through.
     addEphemeralMessage: vi.fn(),
     addToInputHistory: vi.fn(),
+    // The composer's own draft owner, as the real context wires it.
+    clearInput: activeChatsStore.clearInput.bind(activeChatsStore),
+    setDraft: (id: string, text: string) => chatDraftsStore.set(id, text),
+    getDraft: (id: string) => chatDraftsStore.get(id),
+    clearDraft: (id: string) => chatDraftsStore.clear(id),
   }),
 }));
+// The durable outbox: the dock asks it whether a chat has anything waiting.
+vi.mock('../../../lib/outboundQueue', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../lib/outboundQueue')>();
+  return {
+    ...actual,
+    outboundDispatch: {
+      ...actual.outboundDispatch,
+      snapshot: async () => {
+        if (sideChats.outboxFails) throw new Error('outbox unavailable');
+        return sideChats.outbox;
+      },
+    },
+  };
+});
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -458,7 +483,11 @@ afterEach(async () => {
   sideChats.evidence = null;
   sideChats.fork.mockReset();
   sideChats.deleted.length = 0;
+  sideChats.outbox = [];
+  sideChats.outboxFails = false;
   sideChats.transcript = undefined;
+  chatDraftsStore.clear('chat-a');
+  chatDraftsStore.clear('chat-b');
   updateChat.mockReset();
   activeChatsStore.removeChat('side-tab');
   showSurface = undefined;
@@ -3535,6 +3564,328 @@ describe('side chats', () => {
       expect(navigationStore.getSnapshot().activeChat).toBe(PARENT),
     );
     expect(activeChatsStore.getSnapshot()['side-tab']).toBeDefined();
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  /** A second chat that has a finished turn, so a side chat could start there. */
+  function openOtherChat() {
+    activeChatsStore.initChat('chat-b', {
+      agentSlug: 'assistant',
+      agentName: 'Assistant',
+      title: 'Other chat',
+      projectSlug: 'pulse',
+      conversationId: 'conversation-other',
+    } as Parameters<typeof activeChatsStore.initChat>[1]);
+    dockProbe.sessions = [
+      ...dockProbe.sessions,
+      {
+        ...chatSession('chat-b'),
+        conversationId: 'conversation-other',
+        title: 'Other chat',
+        messages: [
+          { role: 'user', content: 'Other question', turnId: 'turn-b' },
+          {
+            role: 'assistant',
+            content: 'Other answer.',
+            turnId: 'turn-b',
+            answerEligible: true,
+            agentSlug: 'assistant',
+            sessionId: 'session-other',
+          },
+        ],
+      },
+    ];
+  }
+
+  const toasts = () => toastStore.getSnapshot().map((toast) => toast.message);
+
+  test('a /side submitted in one chat and run after another is on screen creates nothing and leaves both drafts as they were', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    await mountParent();
+    openOtherChat();
+    act(() => {
+      activeChatsStore.updateChat('chat-a', { input: `/side ${QUESTION}` });
+      activeChatsStore.updateChat('chat-b', { input: 'my other draft' });
+    });
+    await act(async () => {});
+    // The handler as the composer of chat A was given it at submission.
+    const submittedInA = sendAdmission.slashCommand!;
+    act(() => navigationStore.navigate('/', { dock: 'open', chat: 'chat-b' }));
+    await act(async () => {});
+
+    let handled: unknown;
+    await act(async () => {
+      handled = await submittedInA('chat-a', `/side ${QUESTION}`);
+    });
+    expect(handled).toBe(true);
+    expect(sideChats.fork).not.toHaveBeenCalled();
+    expect(openConversationAction).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(
+      `/side ${QUESTION}`,
+    );
+    expect(activeChatsStore.getSnapshot()['chat-b']?.input).toBe(
+      'my other draft',
+    );
+    expect(toasts().some((text) => text.includes('You switched chats'))).toBe(
+      true,
+    );
+
+    // The chat on screen is chat B: a side chat started now is of B.
+    fireEvent.click(screen.getByRole('button', { name: 'Ask in a side chat' }));
+    await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+    expect(sideChats.fork.mock.calls[0]?.[1]).toBe('conversation-other');
+  });
+
+  describe('on an ACP engine', () => {
+    const acpAgent = {
+      slug: 'assistant',
+      name: 'Assistant',
+      engineConnectionType: 'acp',
+    };
+
+    test('with the preview on, /side is Station’s: it makes a side chat and sends nothing to the parent', async () => {
+      sideChats.enabled = true;
+      dockProbe.agents = [acpAgent];
+      stationForksAndOpens();
+      await mountParent();
+      expect(await typeLine(`/side ${QUESTION}`)).toBe(true);
+      await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      // Sent in the side chat, never in the parent.
+      expect(sendMessage.mock.calls[0]?.[0]).toBe('side-tab');
+      expect(sendMessage.mock.calls[0]?.[3]).toBe(QUESTION);
+    });
+
+    test('with the preview off, the line is the engine’s, exactly as before', async () => {
+      dockProbe.agents = [acpAgent];
+      stationForksAndOpens();
+      await mountParent();
+      // Native passthrough: the whole line goes on as the chat's message.
+      expect(await typeLine(`/side ${QUESTION}`)).toBe(`/side ${QUESTION}`);
+      expect(sideChats.fork).not.toHaveBeenCalled();
+    });
+  });
+
+  test('inside a side chat /side is not Station’s command and no second side chat starts', async () => {
+    sideChats.enabled = true;
+    stationForksAndOpens();
+    await mountParent();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask in a side chat' }));
+    await screen.findByRole('button', { name: 'Back to Pulse chat' });
+    await act(async () => {
+      await sendAdmission.slashCommand!('side-tab', '/side again');
+    });
+    expect(sideChats.fork).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the question and the draft it came from', () => {
+    test('the line stays in the chat’s composer and saved draft until the side chat exists, then leaves both', async () => {
+      sideChats.enabled = true;
+      stationForksAndOpens();
+      const opens = openConversationAction.getMockImplementation()!;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      openConversationAction.mockImplementation(async (...args) => {
+        await gate;
+        return opens(...args);
+      });
+      await mountParent();
+      const line = `/side ${QUESTION}`;
+      act(() => {
+        activeChatsStore.updateChat('chat-a', { input: line });
+        chatDraftsStore.set('chat-a', line);
+      });
+      expect(await typeLine(line)).toBe(true);
+      await waitFor(() => expect(sideChats.fork).toHaveBeenCalledTimes(1));
+      // The fork exists in Station but is not open yet: the line is still here.
+      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
+      expect(chatDraftsStore.get('chat-a')).toBe(line);
+
+      await act(async () => release());
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe('');
+      expect(chatDraftsStore.get('chat-a')).toBe('');
+    });
+
+    test('a side chat that cannot be made leaves the line exactly as typed', async () => {
+      sideChats.enabled = true;
+      stationForksAndOpens();
+      sideChats.fork.mockRejectedValue(new Error('Station is unreachable'));
+      await mountParent();
+      const line = `/side ${QUESTION}`;
+      act(() => {
+        activeChatsStore.updateChat('chat-a', { input: line });
+        chatDraftsStore.set('chat-a', line);
+      });
+      expect(await typeLine(line)).toBe(true);
+      await waitFor(() =>
+        expect(toasts()).toContain('Could not open a side chat'),
+      );
+      expect(openConversationAction).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
+      expect(chatDraftsStore.get('chat-a')).toBe(line);
+    });
+
+    test('a reopened chat whose transcript has not loaded keeps the line when Station finds no finished turn', async () => {
+      sideChats.enabled = true;
+      stationForksAndOpens();
+      sideChats.fork.mockRejectedValue(
+        Object.assign(new Error('Fork from a completed assistant turn.'), {
+          code: 'conversation_fork_turn_incomplete',
+        }),
+      );
+      openParentChat();
+      dockProbe.sessions = [
+        { ...chatSession('chat-a'), conversationId: PARENT, messages: [] },
+      ];
+      const line = `/side ${QUESTION}`;
+      activeChatsStore.updateChat('chat-a', { input: line });
+      navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+      renderDockedPane();
+      await act(async () => {});
+      expect(await typeLine(line)).toBe(true);
+      await waitFor(() => expect(toasts()).toContain('No finished reply yet'));
+      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
+    });
+
+    test('a question that begins with a slash is sent as written in the side chat, never read as a command', async () => {
+      sideChats.enabled = true;
+      stationForksAndOpens();
+      await mountParent();
+      expect(await typeLine('/side /compact now, please')).toBe(true);
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      expect(sendMessage.mock.calls[0]?.[3]).toBe('/compact now, please');
+      expect(sendMessage.mock.calls[0]?.[7]).toMatchObject({
+        literalText: true,
+      });
+    });
+
+    test('with something attached in the composer /side and the menu row are unavailable, say why, and clear nothing', async () => {
+      sideChats.enabled = true;
+      stationForksAndOpens();
+      await mountParent();
+      const line = `/side ${QUESTION}`;
+      const attached = [
+        { id: 'file-1', name: 'notes.txt', type: 'text/plain', size: 4 },
+      ];
+      dockProbe.sessions = dockProbe.sessions.map((session) => ({
+        ...session,
+        attachments: attached,
+      }));
+      act(() =>
+        activeChatsStore.updateChat('chat-a', {
+          input: line,
+          attachments: attached,
+        } as never),
+      );
+      await act(async () => {});
+      const row = screen.getByRole('button', { name: 'Ask in a side chat' });
+      expect((row as HTMLButtonElement).disabled).toBe(true);
+      expect(row.getAttribute('title')).toBe('Remove attachments first');
+
+      expect(await typeLine(line)).toBe(true);
+      expect(sideChats.fork).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(line);
+      expect(
+        activeChatsStore.getSnapshot()['chat-a']?.attachments,
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('closing a side chat whose first message may still be waiting', () => {
+    async function openSideChat() {
+      sideChats.enabled = true;
+      stationForksAndOpens();
+      await mountParent();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Ask in a side chat' }),
+      );
+      await screen.findByRole('button', { name: 'Back to Pulse chat' });
+    }
+    const settle = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      });
+
+    test('a first message held in the durable outbox keeps the side chat: closing does not delete it', async () => {
+      await openSideChat();
+      // The first request did not reach Station: the outbox holds it while the
+      // tab reads queued, and neither of the tab's own lists shows it.
+      sideChats.outbox = [{ sessionId: 'side-tab', conversationId: SIDE }];
+      activeChatsStore.updateChat('side-tab', { status: 'queued' } as never);
+      fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+      await waitFor(() =>
+        expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined(),
+      );
+      await settle();
+      expect(sideChats.deleted).toEqual([]);
+    });
+
+    test('an outbox that cannot be read is treated as holding something', async () => {
+      await openSideChat();
+      sideChats.outboxFails = true;
+      fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+      await waitFor(() =>
+        expect(activeChatsStore.getSnapshot()['side-tab']).toBeUndefined(),
+      );
+      await settle();
+      expect(sideChats.deleted).toEqual([]);
+    });
+
+    test('a message held for another chat does not keep this one', async () => {
+      await openSideChat();
+      sideChats.outbox = [{ sessionId: 'chat-a', conversationId: PARENT }];
+      fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+      await waitFor(() =>
+        expect(sideChats.deleted).toEqual([
+          { agentSlug: 'assistant', conversationId: SIDE },
+        ]),
+      );
+    });
+  });
+
+  test('Add to chat keeps what the parent’s saved draft holds when its composer has not restored it, and saves the reference with it', async () => {
+    sideChats.enabled = true;
+    sideChats.authority = {
+      apiBase: 'http://station.test',
+      authorityKey: 'owner@station.test',
+      isCurrent: () => true,
+    };
+    sideChats.evidence = {
+      origin: 'http://station.test',
+      connectionId: 'connection-1',
+      authorityGeneration: 1,
+      credentialState: 'verified',
+    };
+    stationForksAndOpens();
+    await mountParent();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask in a side chat' }));
+    await screen.findByRole('button', { name: 'Back to Pulse chat' });
+    await markSideChatSent();
+    // After a reload the parent's text is in its saved draft, not yet in the
+    // composer.
+    act(() => {
+      activeChatsStore.updateChat('chat-a', { input: '' });
+      chatDraftsStore.set('chat-a', 'Saved before the reload:');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }));
+    await waitFor(() =>
+      expect(chatDraftsStore.get('chat-a')).toContain('@[r:'),
+    );
+    const { parseComposerSessionReferences } = await import(
+      '../../chat/composer-mentions'
+    );
+    // The saved draft is what a reload restores: the old text and the reference.
+    const saved = chatDraftsStore.get('chat-a');
+    expect(saved.startsWith('Saved before the reload: ')).toBe(true);
+    expect(parseComposerSessionReferences(saved)).toMatchObject([
+      { conversationId: SIDE },
+    ]);
+    expect(activeChatsStore.getSnapshot()['chat-a']?.input).toBe(saved);
     expect(sendMessage).not.toHaveBeenCalled();
   });
 

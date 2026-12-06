@@ -429,6 +429,12 @@ export function useSendMessage(
          * and a refusal puts nothing back in it.
          */
         preserveComposer?: boolean;
+        /**
+         * The text is a message, whatever it begins with: it is never read as
+         * a slash command. A side chat's question uses it, so a question that
+         * starts with `/` is sent as written.
+         */
+        literalText?: boolean;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
         onAdmission?: (status: SendAdmission) => void;
         /**
@@ -742,7 +748,15 @@ export function useSendMessage(
       let mcpPromptOrigin:
         | import('@kontourai/station-contracts/mcp-prompts').AgentMcpPromptOrigin
         | undefined;
-      if (!sourceStart && content.startsWith('/') && handleSlashCommand) {
+      // A replay from the outbox holds the text that was already read as a
+      // command or not, so it is sent as it stands; so is a literal message.
+      if (
+        !sourceStart &&
+        !options?.literalText &&
+        !options?.dispatch &&
+        content.startsWith('/') &&
+        handleSlashCommand
+      ) {
         const result = await handleSlashCommand(sessionId, content);
         if (result === true || result === 'CLEAR') {
           return options?.dispatch

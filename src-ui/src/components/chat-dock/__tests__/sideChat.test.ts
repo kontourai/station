@@ -1,12 +1,14 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { ChatMessage, ChatSession } from '../../../types';
 import { expandComposerMentions } from '../../chat/composer-mention-wire';
 import { parseComposerSessionReferences } from '../../chat/composer-mentions';
 import {
+  composerHoldsAttachments,
   isUnsentSideChat,
   latestSideChatSource,
   parentDraftWithSideChat,
   sideChatFollowUp,
+  sideChatHeldInOutbox,
 } from '../sideChat';
 
 const AUTHORITY = 'authority-1';
@@ -121,16 +123,25 @@ describe('where a side chat starts', () => {
   });
 
   test('a question is sent as the first message, and none leaves the composer empty', () => {
+    // Literal: whatever the question begins with, it is never read as a command.
     expect(sideChatFollowUp("  what's this flag?  ")).toEqual({
       mode: 'regenerate',
       text: "what's this flag?",
       attachments: [],
+      literal: true,
     });
     // `edit` only fills the composer, and with nothing.
     expect(sideChatFollowUp('   ')).toEqual({
       mode: 'edit',
       text: '',
       attachments: [],
+      literal: true,
+    });
+    // The chat and line it was typed in leave that draft once it is open.
+    expect(
+      sideChatFollowUp('why?', { chatId: 'tab-1', line: '/side why?' }),
+    ).toMatchObject({
+      releaseDraftOf: { chatId: 'tab-1', line: '/side why?' },
     });
   });
 });
@@ -221,5 +232,64 @@ describe('Add to chat', () => {
         isCurrent: () => false,
       }),
     ).toHaveProperty('refused');
+  });
+});
+
+describe('files or quotes in the composer', () => {
+  test('staged files, unstaged files and quotes each count; an empty composer does not', () => {
+    expect(composerHoldsAttachments(chat(), 0)).toBe(false);
+    expect(
+      composerHoldsAttachments(
+        chat({ attachments: [{ id: 'f' } as never] }),
+        0,
+      ),
+    ).toBe(true);
+    expect(
+      composerHoldsAttachments(
+        { attachments: [], attachmentStages: [{ clientAttachmentId: 'f' }] },
+        0,
+      ),
+    ).toBe(true);
+    expect(composerHoldsAttachments(chat(), 1)).toBe(true);
+  });
+});
+
+describe('a side chat whose first message may be waiting in the outbox', () => {
+  const outbox = vi.hoisted(() => ({
+    turns: [] as { sessionId: string; conversationId?: string }[],
+    fails: false,
+  }));
+  vi.mock('../../../lib/outboundQueue', () => ({
+    outboundDispatch: {
+      snapshot: async () => {
+        if (outbox.fails) throw new Error('unavailable');
+        return outbox.turns;
+      },
+    },
+  }));
+
+  const side = { id: 'tab-1', conversationId: 'conversation-1' };
+
+  test('a row for the tab or for the conversation holds it', async () => {
+    outbox.fails = false;
+    outbox.turns = [{ sessionId: 'tab-1' }];
+    await expect(sideChatHeldInOutbox(side)).resolves.toBe(true);
+    outbox.turns = [
+      { sessionId: 'elsewhere', conversationId: 'conversation-1' },
+    ];
+    await expect(sideChatHeldInOutbox(side)).resolves.toBe(true);
+  });
+
+  test('rows for other chats, or none, leave it free to discard', async () => {
+    outbox.fails = false;
+    outbox.turns = [];
+    await expect(sideChatHeldInOutbox(side)).resolves.toBe(false);
+    outbox.turns = [{ sessionId: 'tab-2', conversationId: 'conversation-2' }];
+    await expect(sideChatHeldInOutbox(side)).resolves.toBe(false);
+  });
+
+  test('an outbox that cannot be read counts as holding something', async () => {
+    outbox.fails = true;
+    await expect(sideChatHeldInOutbox(side)).resolves.toBe(true);
   });
 });

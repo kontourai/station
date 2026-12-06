@@ -1,4 +1,5 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { ConversationForkProvenance as ForkProvenance } from '@kontourai/station-contracts/orchestration';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import { getAgentDisplayName } from '@kontourai/station-sdk';
 import {
@@ -43,17 +44,6 @@ interface Conversation {
     forkedFrom?: ForkProvenance;
     forkedTo: ForkProvenance[];
   };
-}
-
-interface ForkProvenance {
-  sourceConversationId: string;
-  targetConversationId: string;
-  targetAgent: string;
-  forkedAt: string;
-  branchPointTurnId?: string;
-  sourceSessionId?: string;
-  continuation?: 'native' | 'replay-seed';
-  relation?: 'side-chat';
 }
 
 interface SessionConversationItemProps {

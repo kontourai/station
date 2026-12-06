@@ -181,6 +181,7 @@ function Harness({
     quotes: [],
     quotedDraftText: input,
     removeQuote: () => {},
+    writeDraft: () => {},
     prepareOutgoingText: async () => ({
       text: stored?.input ?? input,
       draft: stored?.input ?? input,

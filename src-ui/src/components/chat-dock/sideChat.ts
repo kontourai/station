@@ -11,6 +11,26 @@ import type { ForkFollowUp } from './useConversationBoundaryDialogs';
 export const SIDE_CHAT_NEEDS_REPLY = 'No finished reply yet';
 /** Shown on Add to chat while nothing was asked in the side chat. */
 export const SIDE_CHAT_ASK_FIRST = 'Ask something first';
+/**
+ * Shown where a side chat is offered while the composer holds files or quotes.
+ * The side chat's first message is the question alone, so nothing attached
+ * would travel with it; the person removes them or sends them in this chat.
+ */
+export const SIDE_CHAT_REMOVE_ATTACHMENTS = 'Remove attachments first';
+/** Said when the chat a side chat was asked from is no longer on screen. */
+export const SIDE_CHAT_SWITCHED = 'You switched chats';
+
+/** Whether the composer holds files (staged or not) or quotes. */
+export function composerHoldsAttachments(
+  chat: Pick<ChatSession, 'attachments'> & {
+    attachmentStages?: readonly unknown[];
+  },
+  quoteCount: number,
+): boolean {
+  return Boolean(
+    chat.attachments?.length || chat.attachmentStages?.length || quoteCount > 0,
+  );
+}
 
 /**
  * The newest reply a side chat may start from, or `null` when the chat has
@@ -57,11 +77,22 @@ export function latestSideChatSource(
 /**
  * What the opened side chat does with the question, on the path Regenerate
  * and Edit and resend use: a question is sent, and none leaves the composer
- * empty for the person to type one.
+ * empty for the person to type one. The question is sent as literal text,
+ * never read as a command in the side chat. `from` is the chat and line it was
+ * typed in, which leaves that chat's draft only once the side chat holds it.
  */
-export function sideChatFollowUp(question: string): ForkFollowUp {
+export function sideChatFollowUp(
+  question: string,
+  from?: { chatId: string; line: string },
+): ForkFollowUp {
   const text = question.trim();
-  return { mode: text ? 'regenerate' : 'edit', text, attachments: [] };
+  return {
+    mode: text ? 'regenerate' : 'edit',
+    text,
+    attachments: [],
+    literal: true,
+    ...(from ? { releaseDraftOf: from } : {}),
+  };
 }
 
 /**
@@ -76,6 +107,32 @@ export function isUnsentSideChat(chat: ChatSession): boolean {
   if (chat.queuedMessages?.length || chat.unsentMessages?.length) return false;
   const open = chat.conversationOpenState;
   return open === undefined || open.status === 'fork-ready';
+}
+
+/**
+ * Whether the durable outbox, the owner of every message that has not reached
+ * Station, holds anything for this chat. A first message that did not get
+ * through waits there while the tab reads `queued`, with neither of the tab's
+ * own message lists populated, and its retry would start the chat. Closing
+ * must not discard the side chat out from under it. An outbox that cannot be
+ * read counts as holding something: a chat is only discarded when nothing was
+ * ever submitted.
+ */
+export async function sideChatHeldInOutbox(
+  chat: Pick<ChatSession, 'id' | 'conversationId'>,
+): Promise<boolean> {
+  try {
+    const { outboundDispatch } = await import('../../lib/outboundQueue');
+    const turns = await outboundDispatch.snapshot();
+    return turns.some(
+      (turn) =>
+        turn.sessionId === chat.id ||
+        (chat.conversationId !== undefined &&
+          turn.conversationId === chat.conversationId),
+    );
+  } catch {
+    return true;
+  }
 }
 
 /**

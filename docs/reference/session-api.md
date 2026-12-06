@@ -140,7 +140,10 @@ provenance, rather than another child Session in the parent's lineage.
 
 A fork may be recorded as a side chat of its source (`relation: 'side-chat'`,
 behind the `side-chats` Feature Preview). The marker changes how clients list
-the fork; its saved context, first send and delivery are those of any fork.
+the fork; its saved context, first send and delivery are those of any fork. The
+fork is recorded on the side chat alone, so the source conversation gains no
+event and keeps its history time and archive state; a source that was archived
+stays archived, and still lists its side chats.
 
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;

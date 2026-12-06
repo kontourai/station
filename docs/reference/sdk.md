@@ -589,6 +589,8 @@ accepts `options.relation: 'side-chat'` to record the fork as a side chat of
 its source, and its result then carries `relation`. A host offers the marker
 only while its `side-chats` Feature Preview is on and refuses it otherwise (an
 older host refuses the unknown field), so gate on the preview before sending it.
+A side chat of a side chat is refused with
+`CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat`.
 
 `listWorkClaims(apiBase, options?)` reads the active work claims of the
 Sessions the requester may read (`GET /api/orchestration/work-claims`, a

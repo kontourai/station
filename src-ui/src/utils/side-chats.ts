@@ -32,3 +32,17 @@ export function withoutListedSideChats<T extends ForkedRow>(
     return parentId === undefined || !ids.has(parentId);
   });
 }
+
+/**
+ * The chat and authority a side chat was asked from, taken at submission. The
+ * action checks it again when it runs: if that chat is no longer the one on
+ * screen, nothing is created and both drafts stay as they were.
+ */
+export interface SideChatOrigin {
+  /** The chat the line was submitted in. */
+  chatId: string;
+  /** The line as submitted; the chat's draft is released only if it still is. */
+  line?: string;
+  /** The request authority of that chat's Station, read at submission. */
+  authority?: { isCurrent(): boolean };
+}

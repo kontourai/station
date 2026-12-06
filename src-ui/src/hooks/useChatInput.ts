@@ -56,6 +56,7 @@ import {
   updateModelRuntimeOption,
 } from '../utils/modelCapabilities';
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
+import type { SideChatOrigin } from '../utils/side-chats';
 import { describeStationFailure } from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
 import { readPendingEngineStart } from './orchestration/engineStartWaits';
@@ -165,9 +166,13 @@ interface UseChatInputOptions {
    * Side chats preview: the surface's action that opens a side chat of this
    * conversation, sending `question` when it has one, and answers why it
    * could not. Present only where a side chat can start; `/side` is offered
-   * and runs only with it.
+   * and runs only with it. `from` is the chat and authority of the submission,
+   * so a side chat is never started from whichever chat is on screen later.
    */
-  onStartSideChat?: (question: string) => string | undefined;
+  onStartSideChat?: (
+    question: string,
+    from: SideChatOrigin,
+  ) => string | undefined;
   /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
@@ -298,6 +303,10 @@ export function useChatInput({
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
       if (connection && connection.routeKind !== 'host') return false;
+      // What the chat's composer held when the line was submitted, taken now:
+      // a side chat releases that text once it holds the question, and only if
+      // the draft is still exactly it.
+      const submittedInput = activeChatsStore.getSnapshot()[sid]?.input ?? '';
       const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
@@ -316,7 +325,14 @@ export function useChatInput({
         autocomplete: {
           openModel,
           openNewChat: onOpenNewChat,
-          startSideChat: onStartSideChat,
+          startSideChat: onStartSideChat
+            ? (question) =>
+                onStartSideChat(question, {
+                  chatId: sid,
+                  line: submittedInput,
+                  authority: mentionRequestScope,
+                })
+            : undefined,
           closeCommand,
           closeAll,
         },
@@ -339,6 +355,7 @@ export function useChatInput({
       openModel,
       onOpenNewChat,
       onStartSideChat,
+      mentionRequestScope,
       closeCommand,
       closeAll,
       onInputCleared,
@@ -532,6 +549,23 @@ export function useChatInput({
     [sessionId, updateChat, flushDraft],
   );
 
+  /**
+   * Sets any chat's composer text and its saved draft together, the two writes
+   * a keystroke makes (without waiting out the save delay). A caller that adds
+   * to another chat's draft, such as Add to chat, goes through here so the
+   * text survives a reload before the person types.
+   */
+  const writeDraft = useCallback(
+    (targetId: string, text: string) => {
+      const cleanValue = sanitizeChatInput(text);
+      updateChat(targetId, { input: cleanValue });
+      if (pendingDraftRef.current?.sessionId === targetId)
+        pendingDraftRef.current = null;
+      setDraft(targetId, cleanValue);
+    },
+    [updateChat, setDraft],
+  );
+
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
     (files: readonly FileAttachment[]) => Promise<boolean>
@@ -623,6 +657,8 @@ export function useChatInput({
         queueFilesOnBusy?: boolean;
         /** Called once the send has settled: whether Station admitted it. */
         onSent?: (admitted: boolean) => void;
+        /** Send the text as a message, never as a slash command. */
+        literalText?: boolean;
         /** What became of this send at the server: see `useSendMessage`. */
         onAdmission?: (
           status: 'accepted' | 'not-invoked' | 'indeterminate',
@@ -744,6 +780,7 @@ export function useChatInput({
             : {}),
           ...(options?.queueOnBusy ? { queueOnBusy: true } : {}),
           ...(options?.requireSteer ? { requireSteer: true } : {}),
+          ...(options?.literalText ? { literalText: true } : {}),
           ...(options?.queueOnBusy && options.queueFilesOnBusy
             ? { queueFilesOnBusy: true }
             : {}),
@@ -1365,6 +1402,7 @@ export function useChatInput({
         connection && connection.routeKind !== 'host' ? [] : slashCommands,
       // Handlers
       handleInputChange,
+      writeDraft,
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,
@@ -1415,6 +1453,7 @@ export function useChatInput({
       commandQuery,
       slashCommands,
       handleInputChange,
+      writeDraft,
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,

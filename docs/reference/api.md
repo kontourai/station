@@ -3077,12 +3077,16 @@ for a JSON body within the size limit carries a `code` from
 saved fork context that needs reconciling. A body that is not JSON (400) or is
 too large (413) gets the shared validation envelope without a code. A fork
 body may carry `relation: "side-chat"` to record the fork as a side chat of its
-source: the saved context, the `conversation.forked` fact and the
-`forkProvenance` on inventory rows then carry it, and the answer repeats it.
-The marker is offered only while the `side-chats` Feature Preview is on; off,
-that request is refused 404 with `feature_preview_disabled` before anything is
-read or saved, and a fork without the marker is unaffected. One
-`idempotencyKey` names either an ordinary fork or a side chat, never both
+source: the saved context and the `forkProvenance` on inventory rows then carry
+it, and the answer repeats it. A side chat is recorded on the side chat itself:
+nothing is appended to the source's stream, so the source's events, history time
+and archive state stay as they were, and its `forkedTo` list is read from its
+side chats' records. The marker is offered only while the `side-chats` Feature
+Preview is on; off, that request is refused 404 with `feature_preview_disabled`
+before anything is read or saved, and a fork without the marker is unaffected.
+A source that is itself a side chat is refused 409
+`conversation_fork_side_chat_of_side_chat`. One `idempotencyKey` names either an
+ordinary fork or a side chat, never both
 (`conversation_fork_idempotency_conflict`). A
 successor's own record
 is never listed as a conversation of its own, and conversation message search
