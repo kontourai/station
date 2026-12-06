@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-06T19:21:19Z | nightly-desktop | 0.2.0-nightly.20261206.1 | `2f96f52` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47684197546) |
+| 2026-12-06T19:21:19Z | nightly-android | 0.2.0-nightly.20261206.1 | `2f96f52` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47684197546) |
+| 2026-12-06T18:23:27Z | nightly-npm | 0.13.0-nightly.20261206.47684197546 | `2f96f52` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47684197546) |
 | 2026-12-06T10:29:25Z | nightly-desktop | 0.2.0-nightly.20261206 | `36a74cb` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47633307944) |
 | 2026-12-06T10:29:25Z | nightly-android | 0.2.0-nightly.20261206 | `36a74cb` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/47633307944) |
 | 2026-12-06T09:37:04Z | nightly-npm | 0.13.0-nightly.20261206.47633307944 | `36a74cb` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/47633307944) |
@@ -618,6 +621,96 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-06T19:21:19Z · nightly-desktop · 0.2.0-nightly.20261206.1
+
+- Ship SHA: `2f96f52da5df639a8f850b77d12d0262d07298e0`
+- Artifact built at: `2026-12-06T18:22:29.975Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 47684197546)
+
+### Changelog
+
+Commits since `36a74cb` ([full sha](https://github.com/kontourai/station/commit/36a74cb71e1d83db5820e32db79ab58ec47faa0b)):
+
+**Features**
+
+- [#5534](https://github.com/kontourai/station/pull/5534) feat: compose retained Session-group sync in the personal preview
+- [#5531](https://github.com/kontourai/station/pull/5531) feat: list credential-owned Session groups in the preview
+
+**Fixes**
+
+- [#5925](https://github.com/kontourai/station/pull/5925) fix(ci): skip empty package version pull requests
+- [#5922](https://github.com/kontourai/station/pull/5922) fix(ui): keep Home Start steady while recent work loads
+
+**Other**
+
+- [#5927](https://github.com/kontourai/station/pull/5927) style(desktop): restore Rust formatting checks
+- [#5924](https://github.com/kontourai/station/pull/5924) build(deps): update Biome to 2.6.10
+- [#5921](https://github.com/kontourai/station/pull/5921) build(deps): update Oxlint to 1.96.0
+- [#5535](https://github.com/kontourai/station/pull/5535) test: compose the synthetic brokered native lab
+- [#5917](https://github.com/kontourai/station/pull/5917) test(ui): catch chat jumps during streaming and verify Inbox handoff
+- [#5918](https://github.com/kontourai/station/pull/5918) build(deps): update user-event to 14.6.14
+
+## 2026-12-06T19:21:19Z · nightly-android · 0.2.0-nightly.20261206.1
+
+- Ship SHA: `2f96f52da5df639a8f850b77d12d0262d07298e0`
+- Artifact built at: `2026-12-06T18:21:49.760Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 47684197546)
+
+### Changelog
+
+Commits since `36a74cb` ([full sha](https://github.com/kontourai/station/commit/36a74cb71e1d83db5820e32db79ab58ec47faa0b)):
+
+**Features**
+
+- [#5534](https://github.com/kontourai/station/pull/5534) feat: compose retained Session-group sync in the personal preview
+- [#5531](https://github.com/kontourai/station/pull/5531) feat: list credential-owned Session groups in the preview
+
+**Fixes**
+
+- [#5925](https://github.com/kontourai/station/pull/5925) fix(ci): skip empty package version pull requests
+- [#5922](https://github.com/kontourai/station/pull/5922) fix(ui): keep Home Start steady while recent work loads
+
+**Other**
+
+- [#5927](https://github.com/kontourai/station/pull/5927) style(desktop): restore Rust formatting checks
+- [#5924](https://github.com/kontourai/station/pull/5924) build(deps): update Biome to 2.6.10
+- [#5921](https://github.com/kontourai/station/pull/5921) build(deps): update Oxlint to 1.96.0
+- [#5535](https://github.com/kontourai/station/pull/5535) test: compose the synthetic brokered native lab
+- [#5917](https://github.com/kontourai/station/pull/5917) test(ui): catch chat jumps during streaming and verify Inbox handoff
+- [#5918](https://github.com/kontourai/station/pull/5918) build(deps): update user-event to 14.6.14
+
+## 2026-12-06T18:23:27Z · nightly-npm · 0.13.0-nightly.20261206.47684197546
+
+- Ship SHA: `2f96f52da5df639a8f850b77d12d0262d07298e0`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261206.47684197546 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `36a74cb` ([full sha](https://github.com/kontourai/station/commit/36a74cb71e1d83db5820e32db79ab58ec47faa0b)):
+
+**Features**
+
+- [#5534](https://github.com/kontourai/station/pull/5534) feat: compose retained Session-group sync in the personal preview
+- [#5531](https://github.com/kontourai/station/pull/5531) feat: list credential-owned Session groups in the preview
+
+**Fixes**
+
+- [#5925](https://github.com/kontourai/station/pull/5925) fix(ci): skip empty package version pull requests
+- [#5922](https://github.com/kontourai/station/pull/5922) fix(ui): keep Home Start steady while recent work loads
+
+**Other**
+
+- [#5927](https://github.com/kontourai/station/pull/5927) style(desktop): restore Rust formatting checks
+- [#5924](https://github.com/kontourai/station/pull/5924) build(deps): update Biome to 2.6.10
+- [#5921](https://github.com/kontourai/station/pull/5921) build(deps): update Oxlint to 1.96.0
+- [#5535](https://github.com/kontourai/station/pull/5535) test: compose the synthetic brokered native lab
+- [#5917](https://github.com/kontourai/station/pull/5917) test(ui): catch chat jumps during streaming and verify Inbox handoff
+- [#5918](https://github.com/kontourai/station/pull/5918) build(deps): update user-event to 14.6.14
 
 ## 2026-12-06T10:29:25Z · nightly-desktop · 0.2.0-nightly.20261206
 
