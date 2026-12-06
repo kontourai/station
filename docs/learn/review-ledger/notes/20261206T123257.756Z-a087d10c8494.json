@@ -1,0 +1,11 @@
+{
+  "revision": "abca77ca88b554d7a35208cd68759303bf6b9340",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the merged retained context sync through preview routing, group operation reservation, member completion and receipt replay. Existing dispatch and cancellation guarantees remain in place. Fixture-based service and runtime tests passed.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/cli-session-group.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the merged sync input, preview capability, operation and run IDs, receipt opt-in and replay against the SDK and focused tests. Listing retains the supported indexed cursor check.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/cli-session-groups.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the generated SessionCommandModule topic against the merged module map. The shipped Corpus bundle check passed. The retained sync claims concern the personal preview and do not extend to installed provider or device qualification.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
