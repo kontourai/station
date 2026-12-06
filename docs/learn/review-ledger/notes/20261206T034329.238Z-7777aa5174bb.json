@@ -1,0 +1,7 @@
+{
+  "revision": "8231788a6da704bc11cbc967b44021cde22a3a9d",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the saved-connection entry, managed Kiro install, provider selection, device approval controls, CLI sign-out and follow-up status verification against the UI and account routes. The reconciled UI typecheck and 83 focused cases passed. Live managed consent and the fresh Kiro turn remain pending.","inputs":["docs/guides/connections.md","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx","src-ui/src/views/NotConnectedEngineDetail.tsx","src-ui/src/components/acp-connections/ACPConnectionSetupPanel.tsx"]}
+  ]
+}
