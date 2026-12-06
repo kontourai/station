@@ -402,7 +402,7 @@ waited." Nothing is restored: the decision the person recorded stands.
 **One Session.** A step's turn is placed only as a continuation of the
 Session the run started in. The placement asks the continuation resolver for
 `sameSessionOnly`, and the resolver refuses
-(`conversation_same_session_required`) wherever it would otherwise start a
+(`ConversationSameSessionRequiredError`) wherever it would otherwise start a
 Session, before it reserves a successor, retires anything or starts an
 engine. A run whose Session ended while it waited (it is still the
 conversation's current Session, so no id comparison shows it) therefore

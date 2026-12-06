@@ -8,12 +8,7 @@
  * Session (a reserved child, or a successor it would reserve), before it
  * reserves, retires or launches anything. Nothing was sent.
  */
-export const CONVERSATION_SAME_SESSION_REQUIRED_CODE =
-  'conversation_same_session_required';
-
 export class ConversationSameSessionRequiredError extends Error {
-  readonly code = CONVERSATION_SAME_SESSION_REQUIRED_CODE;
-
   constructor() {
     super(
       'This turn may run only in the Session it belongs to, and that Session can no longer take a turn. Nothing was sent.',
@@ -22,12 +17,7 @@ export class ConversationSameSessionRequiredError extends Error {
   }
 }
 
-/** Whether `error` is that refusal, by its code (it may cross a module seam). */
+/** Whether `error` is that refusal. */
 export function isConversationSameSessionRequired(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: unknown }).code ===
-      CONVERSATION_SAME_SESSION_REQUIRED_CODE
-  );
+  return error instanceof ConversationSameSessionRequiredError;
 }
