@@ -62,10 +62,15 @@ const fixture = (suspendFirstRender: boolean) => `
   // A child of the menu's own surface that suspends once, so the surface's first
   // render is thrown away and retried: the case a render-time read of the opener
   // cannot survive.
+  // The wait starts when the first render suspends, not at page load, so it is
+  // always pending when the menu opens.
   let settled = !${suspendFirstRender};
-  const gate = new Promise((done) => setTimeout(() => { settled = true; done(); }, 40));
+  let gate = null;
   function SuspendOnce() {
-    if (!settled) use(gate);
+    if (!settled) {
+      gate ??= new Promise((done) => setTimeout(() => { settled = true; done(); }, 40));
+      use(gate);
+    }
     return null;
   }
   const params = new URLSearchParams(location.search);
