@@ -1,0 +1,9 @@
+{
+  "revision": "e8fcdb19ac667e0484cb2dae95605d952b6949c3",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Edited the usage-sharing presentation paragraph and re-read it against HomeCardSlot: the close stores only a local record for that wording, the card returns once on the first Home visit at least seven days later while the choice is unconfirmed and Do Not Track is off, a second close or a close when it cannot matter is final, and Home keeps no standing reminder. The two-action dialog sentence now says no screen opens it, which matches the tree.","inputs":["docs/decisions/telemetry-tiers.md"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Edited the Home card and dialog passages and re-read them against UsageSharingPrompt, UsageTelemetryDisclosure and HomeCardSlot: the browser keeps that the card was closed and when; the one return after seven days; the lede counts a confirmed choice (older hosts a notice) via the renamed mayCount; and the two-action dialog is described as a component no screen opens, which I checked by searching for mounts.","inputs":["docs/reference/usage-telemetry.md","docs/decisions/telemetry-tiers.md","src-ui/src/components/UsageSharingPrompt.tsx","src-ui/src/components/UsageTelemetryDisclosure.tsx"]}
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "revision": "fbef375dabae8dcc38309ebf730c30c110ce9024",
+
+  "notes": [
+    {"path":"README.md","note":"Read its CLI mentions against the connections update change (the CLI now reads the connection's owner before it sends); it makes no claim about how an ACP connection is saved, so nothing changes.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked its CLI references against the reworded connections update paragraph; it does not describe the ACP save route, so no edit is needed.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Edited the connection service entry: a model-only save never touches acp.json, a record save normalizes only the fields it sent, and the legacy acp model moves on the first save that changes anything, a rename included. Compared with acp.ts and the new route tests.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked its CLI action list against the connections update paragraph; the action name and arguments are unchanged, so no edit is needed.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Read the Default model sentence against the engine page: a refused save now sends nothing more and offers Reload, and Save is still how the model is saved. The sentence stays true.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Searched this page for the connection save routes, use_engine_route and the connections update action after the api.md edit; it makes no claim the edit contradicts.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Added the sentence that a refused save sends nothing again and offers Reload, which only reads the engine again; checked the Default model paragraph beside it against the page: it still saves with Save and reads back.","inputs":["docs/guides/connections.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked its API and CLI references against the edited reference pages; it makes no claim about the ACP save routes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked after the connections guide edit; the added sentence is about the engine page's refused save and does not touch machine relationships.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked its engine walkthrough steps against the page: the steps are unchanged, since the Reload notice appears only after a refused save.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the Save-changes-first sentence against the page; Save still precedes the check.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Rewrote the ACP save passage: a model-only request never rewrites acp.json or reconnects and keeps an empty cwd or icon byte for byte, a record save normalizes only the fields it sent, and the first changing save moves the legacy acp model, a rename included. Compared with acp.ts and its route tests.","inputs":["docs/reference/api.md","packages/cli/src/commands/surfaces.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reworded the connections update paragraph: the CLI reads the connection first (detail, or the unregistered list when there is none) and sends an ACP connection's full-record, model-only or name-and-switch update straight to its own route; a patch naming a command field is refused before anything is sent. Compared with surfaces.ts and the CLI tests that validate against the real route schemas.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/surface-http.test.ts","packages/cli/src/commands/surfaces.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped docs bundle was regenerated with npm run docs:mcp:generate after the api, cli, module-map and connections edits; npm run docs:mcp:check validates 139 topics.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked its command list against the connections update paragraph; the arguments are unchanged.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Viewed the capture: it shows a model connection's page, not an engine page; the change affects only an engine page's refused-save notice, so it stays accurate.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Did not replay the recording. The source change is confined to the notice a refused engine save shows and to a guard against a late answer for another engine; neither is reachable by a normal tour, so the claim rests on the diff, not on a replay.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

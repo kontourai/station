@@ -22,7 +22,8 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import { stationControlRefusalView } from '@kontourai/station-contracts/station-control-refusal';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
-import { agentMessageInput } from './agent-message-frame.js';
+import { PARALLEL_WRITER_WARNING_CODE } from '@kontourai/station-contracts/workspace-isolation';
+import { agentMessageInput, stationTurnOrigin } from './agent-message-frame.js';
 import {
   type ConversationMessage,
   isStationRestartContinuationTurn,
@@ -43,6 +44,7 @@ import {
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
 import {
+  toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
   toolRequestRuleGrantFromPayload,
@@ -736,6 +738,7 @@ function createRuntimeMessageProjection(
   let heldMarkers: Array<{
     ev: { eventId?: string; createdAt?: string };
     text: { betweenTurns: string; duringTurn: string };
+    extra?: Pick<MessagePart, 'modelReroute'>;
   }> = [];
 
   /**
@@ -832,8 +835,8 @@ function createRuntimeMessageProjection(
     heldMarkers = [];
     openTurnSessionExited = false;
     if (releaseMarkers)
-      for (const { ev, text } of held)
-        pushTranscriptMarker(ev, text, true, closedTurnTimestamp);
+      for (const { ev, text, extra } of held)
+        pushTranscriptMarker(ev, text, true, closedTurnTimestamp, extra);
   };
 
   const stamp = (createdAt?: string) => {
@@ -908,6 +911,7 @@ function createRuntimeMessageProjection(
      * rather than inside it.
      */
     turnRowTimestamp?: number,
+    extra?: Pick<MessagePart, 'modelReroute'>,
   ) => {
     const timestamp =
       turnRowTimestamp ??
@@ -922,6 +926,7 @@ function createRuntimeMessageProjection(
         {
           type: EXTENSION_TRANSCRIPT_MARKER_PART_TYPE,
           text: duringTurn ? text.duringTurn : text.betweenTurns,
+          ...extra,
         },
       ],
       ...(Number.isNaN(timestamp) ? {} : { metadata: { timestamp } }),
@@ -937,10 +942,11 @@ function createRuntimeMessageProjection(
   const holdOrPushMarker = (
     ev: { eventId?: string; createdAt?: string },
     text: { betweenTurns: string; duringTurn: string },
+    extra?: Pick<MessagePart, 'modelReroute'>,
   ) => {
     if (standingUnresolved) return;
-    if (turnOpen) heldMarkers.push({ ev, text });
-    else pushTranscriptMarker(ev, text, false);
+    if (turnOpen) heldMarkers.push({ ev, text, extra });
+    else pushTranscriptMarker(ev, text, false, undefined, extra);
   };
 
   /**
@@ -1045,13 +1051,12 @@ function createRuntimeMessageProjection(
           if (steerParts.length > 0) {
             pushMessage('user', steerParts, 'steer');
             userRowSender = undefined;
-            if (ev.steerInterruptedRun) {
-              const steerRow = messages[messages.length - 1]!;
-              steerRow.metadata = {
-                ...steerRow.metadata,
-                steerInterruptedRun: true,
-              };
-            }
+            const steerRow = messages[messages.length - 1]!;
+            steerRow.metadata = {
+              ...steerRow.metadata,
+              steer: true,
+              ...(ev.steerInterruptedRun ? { steerInterruptedRun: true } : {}),
+            };
           }
           break;
         }
@@ -1128,6 +1133,11 @@ function createRuntimeMessageProjection(
           if (isStationMemoryContinuationTurn(ev)) {
             const row = messages[messages.length - 1]!;
             row.metadata = { ...row.metadata, stationMemoryContinuation: true };
+          }
+          const origin = stationTurnOrigin(ev);
+          if (origin) {
+            const row = messages[messages.length - 1]!;
+            row.metadata = { ...row.metadata, stationOrigin: origin };
           }
           if (isStationRestartContinuationTurn(ev)) {
             const row = messages[messages.length - 1]!;
@@ -1596,6 +1606,9 @@ function createRuntimeMessageProjection(
           const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
           if (ruleGrant) target.approvalRuleGrant = ruleGrant;
           else delete target.approvalRuleGrant;
+          if (toolRequestAllGrantFromPayload(ev.payload))
+            target.approvalAllGrant = true;
+          else delete target.approvalAllGrant;
           // docs/design/event-content-spill.md: what a surface must load
           // whole before it offers Allow.
           if (!standingUnresolved) {
@@ -1807,7 +1820,19 @@ function createRuntimeMessageProjection(
       case 'model.rerouted':
         // A quiet marker line, placed like an extension marker: after the
         // turn it happened in.
-        holdOrPushMarker(ev, modelReroutedMarkerText(ev));
+        holdOrPushMarker(
+          ev,
+          modelReroutedMarkerText(ev),
+          ev.childWorkId
+            ? undefined
+            : {
+                modelReroute: {
+                  sessionId: ev.threadId,
+                  ...(ev.turnId ? { turnId: ev.turnId } : {}),
+                  scope: ev.scope,
+                },
+              },
+        );
         break;
       case 'runtime.warning': {
         // An in-place engine rewind: a marker where it happened. The turns it
@@ -1817,7 +1842,10 @@ function createRuntimeMessageProjection(
         // A late one names no turns it hid; its marker is all there is.
         const late = sessionRewoundLateMarker(ev);
         if (late) holdOrPushMarker(ev, late);
-        if (ev.code === TURN_COMPLETED_AFTER_INTERRUPTION_CODE)
+        if (
+          ev.code === TURN_COMPLETED_AFTER_INTERRUPTION_CODE ||
+          ev.code === PARALLEL_WRITER_WARNING_CODE
+        )
           holdOrPushMarker(ev, {
             betweenTurns: ev.message,
             duringTurn: ev.message,

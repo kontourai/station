@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the one table row that cites FoundEngines and AboutYouSettings: it only names them as the owners of what Home shows and the optional answers; the sign-off fixes change presentation and read-failure behaviour, not that ownership, so the row holds.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/settings/AboutYouSettings.tsx"]}
+  ]
+}

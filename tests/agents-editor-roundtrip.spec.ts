@@ -75,10 +75,10 @@ test.describe('Agent editor', () => {
       page.getByRole('heading', { name: 'Model', exact: true, level: 3 }),
     ).toHaveCount(0);
     await expect(page.locator('#ae-model-connection')).toHaveCount(0);
-    // archive#4521: canonical copy is CONNECTION_SECTIONS' own
-    // `addLabel` ("Add model connection").
+    // archive#4521: canonical copy is CustomizeSectionFrame's own
+    // `addLabel` ("Add provider").
     await expect(
-      page.getByRole('button', { name: 'Add model connection' }),
+      page.getByRole('button', { name: 'Add provider' }),
     ).toHaveCount(0);
 
     await expect(

@@ -42,8 +42,8 @@ vi.mock(
     resyncOrchestrationEventStream: resyncStream,
   }),
 );
-const transcriptStateMock = vi.hoisted(() => ({
-  current: {
+const transcriptStateMock = vi.hoisted(() => {
+  const create = () => ({
     enabled: false,
     messages: [] as any[],
     events: [] as any[],
@@ -53,8 +53,11 @@ const transcriptStateMock = vi.hoisted(() => ({
     error: null as Error | null,
     loadOlder: vi.fn(async () => {}),
     reload: vi.fn(async () => {}),
-  },
-}));
+    setReaderPlace: vi.fn(),
+    readerPositionKey: undefined,
+  });
+  return { create, current: create() };
+});
 
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
@@ -277,17 +280,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
       openTurnProjected: false,
     }));
     setStreamConnectionState('http://localhost:3242', 'caught-up');
-    transcriptStateMock.current = {
-      enabled: false,
-      messages: [],
-      events: [],
-      hasMore: false,
-      loading: false,
-      upgradeRequired: false,
-      error: null,
-      loadOlder: vi.fn(async () => {}),
-      reload: vi.fn(async () => {}),
-    };
+    transcriptStateMock.current = transcriptStateMock.create();
   });
 
   afterEach(() => {
@@ -813,12 +806,12 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     });
     const view = renderDock(session);
     await screen.findByText('Delegate the tests');
-    expect(screen.queryByRole('button', { name: 'Allow Once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
 
     revalidating = false;
     view.rerenderSession({ ...session });
     expect(
-      await screen.findByRole('button', { name: 'Allow Once' }),
+      await screen.findByRole('button', { name: 'Allow once' }),
     ).toBeTruthy();
   });
 });

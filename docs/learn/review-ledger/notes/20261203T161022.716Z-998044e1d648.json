@@ -1,0 +1,17 @@
+{
+  "revision": "a5ffaa642350a0ac428fee526d6bd906c994bb01",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added to the testing guide are reverted to main's, so the audit description is unchanged from main; the page's only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims against the code; this document's claims about the audit, the Gallery findings and the onboarding lane remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added to the testing guide are reverted to main's, so the audit description is unchanged from main; the page's only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims against the code; this document's claims about the audit, the Gallery findings and the onboarding lane remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added to the testing guide are reverted to main's, so the audit description is unchanged from main; the page's only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims against the code; this document's claims about the audit, the Gallery findings and the onboarding lane remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added to the testing guide are reverted to main's, so the audit description is unchanged from main; the page's only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims against the code; this document's claims about the audit, the Gallery findings and the onboarding lane remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added to the testing guide are reverted to main's, so the audit description is unchanged from main; the page's only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims against the code; this document's claims about the audit, the Gallery findings and the onboarding lane remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Phase 1 finish: the Gallery hit-target audit paragraphs this PR added to the testing guide are reverted to main's, so the audit description is unchanged from main; the page's only remaining change is the Onboarding e2e bullet naming the first-run Home. Checked the page's claims against the code; this document's claims about the audit, the Gallery findings and the onboarding lane remain accurate.","inputs":["docs/guides/testing.md"]}
+  ]
+}

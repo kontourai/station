@@ -1,4 +1,7 @@
-import { ChildChatPresentationContext } from '../components/chat-dock/ChildChatNavigationContext';
+import {
+  ChildChatPresentationContext,
+  type ChildChatTarget,
+} from '../components/chat-dock/ChildChatNavigationContext';
 /**
  * @vitest-environment jsdom
  */
@@ -139,6 +142,8 @@ function renderHeader(
     hasConversation?: boolean;
     inboxActive?: boolean;
     childTrail?: string;
+    /** The subagent on screen under the trail, as `ChildChatNavigation` sets it. */
+    childTitle?: string;
     reportedStart?: string;
   } = {},
 ) {
@@ -147,7 +152,16 @@ function renderHeader(
     <ChildChatPresentationContext.Provider
       value={
         overrides.childTrail
-          ? { trail: overrides.childTrail, pane: null }
+          ? {
+              trail: overrides.childTrail,
+              pane: null,
+              currentChild: overrides.childTitle
+                ? ({
+                    title: overrides.childTitle,
+                    threadId: 'child-thread',
+                  } as ChildChatTarget)
+                : undefined,
+            }
           : null
       }
     >
@@ -272,7 +286,7 @@ describe('mobile conversation focus', () => {
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
     expect(
-      screen.getByText(state.inboxActive ? 'Inbox' : 'New chat', {
+      screen.getByText(state.inboxActive ? 'Chats' : 'New chat', {
         selector: '.chat-dock__mobile-title-text',
       }),
     ).toBeTruthy();
@@ -291,7 +305,7 @@ describe('mobile conversation focus', () => {
     renderHeader({
       onToggleInbox,
     });
-    const inbox = screen.getByRole('button', { name: 'Inbox' });
+    const inbox = screen.getByRole('button', { name: 'Chats' });
     const identity = inbox
       .closest('.chat-dock__mobile-header')!
       .querySelector('.chat-dock__mobile-identity')!;
@@ -310,7 +324,7 @@ describe('mobile conversation focus', () => {
       screen.queryByRole('button', { name: /^Switch project/ }),
     ).toBeNull();
     expect(screen.getByRole('button', { name: 'Chat actions' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Chats' })).toBeTruthy();
   });
   test('the activity dot on chat actions says what it means', () => {
     renderHeader({ activeCount: 2, unreadCount: 1 });
@@ -401,7 +415,7 @@ describe('mobile conversation focus', () => {
   test('chat overflow is chats and dock chrome, not Profile or a second conversation list', async () => {
     renderHeader();
     await openActions();
-    expect(screen.getByRole('menuitem', { name: 'Inbox' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Chats' })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'New chat' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Profile' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull();
@@ -456,7 +470,7 @@ describe('mobile conversation focus', () => {
 describe('the mobile dock bar control set (#928 C2b)', () => {
   test('an open bar exposes navigation, primary context actions, and secondary actions', () => {
     renderHeader();
-    for (const name of ['Inbox', 'Chat actions']) {
+    for (const name of ['Chats', 'Chat actions']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
   });
@@ -755,7 +769,7 @@ describe('first-run bar without a chat (#4404 A44)', () => {
         agentIdentity: null,
       });
       expect(
-        screen.getByText('Inbox', { selector: '.chat-dock__mobile-title' }),
+        screen.getByText('Chats', { selector: '.chat-dock__mobile-title' }),
       ).toBeTruthy();
       expect(
         screen.getByRole('button', { name: 'Collapse chat' }),
@@ -771,7 +785,28 @@ describe('first-run bar without a chat (#4404 A44)', () => {
 test('Inbox title takes precedence over an open child breadcrumb', () => {
   renderHeader({ inboxActive: true, childTrail: 'Parent / Child' });
   expect(
-    screen.getByText('Inbox', { selector: '.chat-dock__mobile-title' }),
+    screen.getByText('Chats', { selector: '.chat-dock__mobile-title' }),
   ).toBeTruthy();
   expect(screen.queryByText('Parent / Child')).toBeNull();
+});
+
+test('a subagent on screen says whose it is under its title, in place of the agent line', () => {
+  renderHeader({
+    agentIdentity: { name: 'Codex', slug: 'codex' },
+    childTrail: 'Survey the repo',
+    childTitle: 'Survey the repo',
+  });
+  expect(
+    document.querySelector('.chat-dock__mobile-child-origin')?.textContent,
+  ).toBe('Subagent of New chat');
+  // The parent's agent line would name the wrong chat's agent here.
+  expect(document.querySelector('.chat-dock__mobile-eyebrow')).toBeNull();
+});
+
+test('without a subagent on screen there is no origin line', () => {
+  renderHeader({ agentIdentity: { name: 'Codex', slug: 'codex' } });
+  expect(document.querySelector('.chat-dock__mobile-child-origin')).toBeNull();
+  expect(
+    document.querySelector('.chat-dock__mobile-eyebrow')?.textContent,
+  ).toContain('Codex');
 });

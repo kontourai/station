@@ -309,7 +309,7 @@ describe('chat-host-images: a serve host', () => {
 
 describe('#1942: a serve host runs under the credential profile', () => {
   test("the selected profile's XDG config root reaches the host", async () => {
-    const getAppHomeEnv = vi.fn(async (ref?: string) => ({
+    const getAppHomeEnv = vi.fn(async (ref?: string | null) => ({
       profileRef: ref ?? null,
       env: { XDG_CONFIG_HOME: '/station/app-homes/credential-profile-x' },
     }));
@@ -4175,7 +4175,7 @@ describe('Muse parity: the subscription allowance through usage/read', () => {
 
   test('#1942: a profile connection reads its allowance under that profile, never the global account', async () => {
     const profileEnv = { XDG_CONFIG_HOME: '/profiles/muse/work' };
-    const getAppHomeEnv = vi.fn(async (ref?: string) =>
+    const getAppHomeEnv = vi.fn(async (ref?: string | null) =>
       ref === 'work'
         ? { env: profileEnv, profileRef: 'work' }
         : { profileRef: null },

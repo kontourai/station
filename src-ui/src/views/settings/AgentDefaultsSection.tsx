@@ -59,7 +59,7 @@ function ProjectModelDefaults({
         className="settings__field-label"
         htmlFor="project-model-connection"
       >
-        Model connection
+        Provider
       </label>
       <select
         id="project-model-connection"
@@ -106,7 +106,7 @@ function ProjectModelDefaults({
       />
       <span className="settings__field-hint">
         {connections.isError
-          ? 'Model connections could not be loaded.'
+          ? 'Providers could not be loaded.'
           : !readReady
             ? 'Loading this project’s defaults…'
             : providerId

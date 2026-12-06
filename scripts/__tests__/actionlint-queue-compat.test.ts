@@ -70,7 +70,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       String(value).endsWith(suffix);
     const groups = new Set<string>();
     for (let number = 10; number < 20; number++) {
-      for (let shard = 1; shard <= 4; shard++) {
+      for (let shard = 1; shard <= 16; shard++) {
         const github = {
           event_name: 'pull_request_target',
           event: {
@@ -132,7 +132,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       ref: 'ref',
       sha: 'sha',
     });
-    for (let shard = 1; shard <= 4; shard++) {
+    for (let shard = 1; shard <= 16; shard++) {
       expect(
         evaluate(
           releaseBot('station-automation[bot]', 'kontourai/station'),

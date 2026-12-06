@@ -1,8 +1,15 @@
 # Connections overhaul and the resource-hub kit
 
-> **Status: proposal, 2026-11-07; owner-directed.** Tracking issue
-> [#4710](https://github.com/kontourai/station/issues/4710). Nothing here is
-> implemented yet. The [Connections guide](../guides/connections.md) remains the
+> **Status: superseded, 2026-11-22.** The
+> [first-release design](first-release.md) replaces this proposal: Connections
+> is no longer a destination, and its parts are items on the Customize page
+> ([`first-release-customize.md`](first-release-customize.md)). Delivery is
+> tracked in [#5386](https://github.com/kontourai/station/issues/5386); this
+> record's epic, [#4710](https://github.com/kontourai/station/issues/4710),
+> continues there. The readiness rules below that the first-release design
+> keeps (one readiness derivation, finite labels, explicit Add) stay true.
+>
+> Earlier status: proposal, 2026-11-07; owner-directed. The [Connections guide](../guides/connections.md) remains the
 > current user journey until each slice lands and updates it. This record keeps
 > the finite readiness labels and explicit-Add rules in
 > [connections onboarding](connections-onboarding.md). It changes one recorded
@@ -37,7 +44,7 @@ Screenshots were not committed; they contain a real account's allowance.
 | Claude Code listed 64 models, including other vendors', while **Connect through** read **Your account**. | The server passes its own environment to engine children ([child-process environment](../../src-server/utils/child-process-environment.ts)). An inherited `ANTHROPIC_BASE_URL` with gateway model discovery made the CLI list that endpoint's catalog. The page does not disclose ambient routing. |
 | Cursor, Kiro CLI and OpenCode were detected but appeared only deep inside **Add engine**. | The Engines list shows connected engines and added-but-unconnected entries, not detected apps. |
 | Nothing told the user that semantic search was off with no embedding model. | [Section signals](../../src-ui/src/views/connections-hub/connection-section-signals.ts) check only the vector database, and the Knowledge page shows the gap as an empty card. |
-| `/connections` opened an empty Models tab. | [The resolver](../../src-ui/src/views/ConnectionsHub.tsx) navigates on first render, before its queries resolve, then falls back to Models. |
+| `/connections` opened an empty Models tab. | The resolver (`ConnectionsHub.tsx`, removed in first-release slice 1.2) navigated on first render, before its queries resolve, then falls back to Models. |
 | Engine usage appears only for Claude Code and Codex. | `/api/analytics/usage-rollup` allow-lists `provider` to `claude` and `codex` ([analytics routes](../../src-server/routes/operations/analytics.ts)). Receipts carry no connection id. ACP adapters record context occupancy and deliberately omit cost. |
 | Engine detail repeats status three times and ends in a long **Advanced** section. | [Engine detail](../../src-ui/src/views/AgentConnectionView.tsx) renders read-only facts as inputs, the catalog as chips and every option in one disclosure. |
 | Computers rows show the UI origin and **Authorized**, nothing about the machine. | [Computer rows](../../src-ui/src/views/connections-hub/computer-rows.ts) hold liveness only for SSH profiles. |
@@ -72,11 +79,14 @@ One client selector, `deriveConnectionHealth` in
 `src-ui/src/views/connections-hub/connection-health.ts`, feeds rail dots, the
 resolver, list rows and detail headers. It returns one of the recorded labels
 from `resolveProviderPresentation`, plus whether the connection needs attention.
-Anything dispatch would refuse for a reason the reader can fix needs attention,
-including `degraded`. Managed-policy refusals read **Not allowed**, offer no fix
-and carry no mark. Resting states do not need attention either: a model
-connection that is **Saved — not verified** or **Reachable — no model catalog**,
-and Knowledge without an embedding model. Their own pages state them.
+A failure Station recorded needs attention: a required prerequisite that is not
+met, a failed check, an endpoint it has stopped retrying, or an engine whose
+observed status is failing or `degraded`. Managed-policy refusals read **Not
+allowed**, offer no fix and carry no mark. Resting states do not need attention
+either: something turned off on purpose (**Disabled**), a model connection that
+is **Saved — not verified** or **Reachable — no model catalog**, an added engine
+nothing has checked, and Knowledge, which records no readiness. Their own pages
+state them.
 
 Allowance is not read for status in the first slices. Status later reflects
 allowance through **recorded evidence**: a fresh, provider-reported quota refusal

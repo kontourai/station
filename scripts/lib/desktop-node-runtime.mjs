@@ -6,6 +6,7 @@ import {
   resolvePortableServerTarget,
   stageNodeRuntime,
 } from './portable-server-archive.mjs';
+import { stageWindowsBirthHelper } from './windows-birth-helper.mjs';
 
 export async function stageDesktopNodeRuntime(projectRoot, outputRoot) {
   const target = resolvePortableServerTarget(
@@ -46,5 +47,10 @@ export async function stageDesktopNodeRuntime(projectRoot, outputRoot) {
   const license = join(outputRoot, 'dist-server/third-party/node/LICENSE');
   mkdirSync(dirname(license), { recursive: true });
   renameSync(join(runtime, 'LICENSE'), license);
+  if (process.platform === 'win32') {
+    const helpers = join(outputRoot, 'dist-server/third-party/windows');
+    mkdirSync(helpers, { recursive: true });
+    stageWindowsBirthHelper(helpers);
+  }
   rmSync(runtime, { recursive: true });
 }

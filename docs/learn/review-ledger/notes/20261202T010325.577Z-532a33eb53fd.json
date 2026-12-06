@@ -1,0 +1,7 @@
+{
+  "revision": "8deed9435a2818bfdb2edb236eb590046265d414",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Read the two places it links to the Connections guide. The guide's Providers section gained account-outage and who-reads-accounts sentences; the relay, saved-Station and readiness claims the links point at are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

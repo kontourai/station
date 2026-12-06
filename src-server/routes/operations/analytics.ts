@@ -248,7 +248,7 @@ export function createAnalyticsRoutes(
       !USAGE_MODEL_CONNECTION_ID_PATTERN.test(modelConnectionId)
     )
       return c.json(
-        { success: false, error: 'Invalid model connection usage filter.' },
+        { success: false, error: 'Invalid provider usage filter.' },
         400,
       );
     // #5068: a Project is this Station's own; its slug is the filter.

@@ -1,12 +1,8 @@
+/* The body of the account card and of Activity. Their cards are PageSections. */
 .engine-account-overview {
   display: grid;
   gap: var(--k-space-4);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  padding: clamp(0.75rem, 2vw, 1rem);
-  margin: 1rem 0;
   color: var(--k-text);
-  background: var(--k-panel);
   font-family: var(--k-font-ui);
   font-size: var(--k-text-md);
   line-height: 1.5;
@@ -16,15 +12,23 @@
   font-size: var(--k-text-md);
   font-weight: 600;
 }
+.engine-account-overview__history {
+  display: grid;
+  gap: var(--k-space-3);
+  padding-block-start: var(--k-space-3);
+}
+.engine-account-card__note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 .engine-account-overview small {
   display: block;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   line-height: 1.5;
 }
-.engine-account-overview__toolbar,
-.engine-account-overview__account,
-.engine-account-overview__activity-heading {
+.engine-account-overview__account {
   display: flex;
   gap: 0.75rem;
   align-items: center;
@@ -36,7 +40,13 @@
   gap: 0.3rem;
   font-size: var(--k-text-sm);
 }
-.engine-account-overview input,
+/* A checkbox keeps its own size and sits beside its words, not above them. */
+.engine-account-overview label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.engine-account-overview input:not([type="checkbox"]),
 .engine-account-overview select {
   min-height: 44px;
   max-width: 100%;
@@ -47,16 +57,11 @@
   padding: 0.4rem 0.65rem;
   font: inherit;
 }
-.engine-account-overview input:focus-visible,
+.engine-account-overview input:not([type="checkbox"]):focus-visible,
 .engine-account-overview select:focus-visible {
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
 }
-.engine-account-overview__toolbar label {
-  flex: 1 1 15rem;
-  min-width: 0;
-}
-.engine-account-overview__actions,
 .engine-account-overview__add,
 .engine-account-overview__login-actions,
 .engine-account-overview__login form {
@@ -64,33 +69,6 @@
   gap: 0.5rem;
   align-items: center;
   flex-wrap: wrap;
-}
-.engine-account-overview__plan {
-  margin-left: var(--k-space-2);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-.engine-account-overview__limits,
-.engine-account-overview__activity {
-  display: grid;
-  gap: 0.7rem;
-  border-top: 1px solid var(--k-line);
-  padding-top: 1rem;
-}
-.engine-account-overview__limit {
-  display: grid;
-  gap: 0.3rem;
-}
-.engine-account-overview__limit > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: var(--k-text-md);
-}
-.engine-account-overview meter {
-  width: 100%;
-  height: 12px;
-  accent-color: var(--k-action);
 }
 .engine-account-overview__metrics {
   display: grid;
@@ -142,7 +120,14 @@
   color: var(--k-text-muted);
   margin-top: 0.35rem;
 }
-.engine-account-overview__activity-heading [aria-pressed="true"] {
+.engine-account-card__period {
+  display: flex;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.engine-account-card__period [aria-pressed="true"] {
   border-color: var(--k-action);
   background: var(--k-action);
   color: var(--k-action-contrast);
@@ -196,24 +181,6 @@
   max-width: 100%;
 }
 
-.engine-account-overview__limit strong {
-  font-size: var(--k-text-xl);
-}
-.engine-account-overview__limit > div {
-  align-items: baseline;
-}
-
-.engine-account-overview meter::-webkit-meter-bar {
-  background: var(--k-line-strong);
-  border: 0;
-}
-.engine-account-overview meter::-webkit-meter-optimum-value {
-  background: var(--k-action);
-}
-.engine-account-overview meter::-moz-meter-bar {
-  background: var(--k-action);
-}
-
 .engine-account-overview__history-table {
   overflow-x: auto;
 }
@@ -249,4 +216,26 @@
 }
 .engine-account-overview__history-table {
   max-height: 24rem;
+}
+
+/* "All accounts" sits beside the small Add account button, at its size, and
+   owns its 44px of height on a phone. */
+.engine-account-card__all {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  font-size: var(--k-text-sm);
+}
+
+/* Allowance history is folded inside the Activity card: its toggle reads at
+   the body size, not the page's section-title size. */
+.engine-account-card__history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+}
+.engine-account-card__history > .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }

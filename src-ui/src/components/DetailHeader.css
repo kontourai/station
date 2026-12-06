@@ -117,6 +117,11 @@
   display: none;
 }
 
+/* The shell's slot for the bar takes no box of its own. */
+.detail-footer-slot {
+  display: contents;
+}
+
 /* Retain tablet target size and trailing alignment on either row. */
 @media (min-width: 769px) and (max-width: 1180px) {
   .detail-header__actions {
@@ -278,6 +283,37 @@
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--border-primary);
     background: var(--bg-primary);
+  }
+
+  /* End the route's scrollport at the bar, as the collapsed chat bar's rule in
+     index.css does, so a control scrolls clear of it instead of under it, where
+     its target would overlap Cancel and Save. The bar is not inside the outlet
+     (it mounts in the shell's `.detail-footer-slot`, DetailFooterSlot.tsx), so
+     the shell's own element says it is up. The second selector outranks that
+     rule's margin when the dock is collapsed too. */
+  .app__main:has(> .detail-footer-slot > .detail-header__mobile-footer)
+    > .main-content
+    > .content-view,
+  .app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden])):has(
+      > .detail-footer-slot > .detail-header__mobile-footer
+    )
+    > .main-content
+    > .content-view {
+    margin-bottom: calc(
+      var(--dock-bottom-clearance) +
+      var(--detail-header-mobile-footer-height)
+    );
+  }
+
+  /* The framed editor is portaled out of the route outlet into a
+     `position: fixed` pane (SplitPaneLayout.css), which `.content-view`'s
+     margin above does not shorten: a fixed box is laid out against the viewport
+     and its overflow clip does not reach it. The pane would run under the bar,
+     so its scroller would too. A margin is part of a fixed box's offsets, so
+     this ends the pane at the bar while the bar, also fixed, stays where it is. */
+  .app__main:has(> .detail-footer-slot > .detail-header__mobile-footer)
+    .split-pane__right--portaled {
+    margin-bottom: var(--detail-header-mobile-footer-height);
   }
 
   /* Standing mobile rule: every tap target on a touched surface is >= 44px. */

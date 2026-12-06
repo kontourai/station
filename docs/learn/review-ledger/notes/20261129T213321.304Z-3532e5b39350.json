@@ -1,0 +1,7 @@
+{
+  "revision": "1224954590d743042982cfec4cb2fa61f513219f",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Rewrote the card paragraph and the dismissal paragraph: closing the card records nothing, only Save choice records the notice, a terminal start's printed notice already allows counts; checked against UsageSharingPrompt, HomeCardSlot and the card tests, plus the dialog sentences that no longer apply.","inputs":["docs/reference/usage-telemetry.md","docs/decisions/telemetry-tiers.md","src-ui/src/components/UsageSharingChoices.tsx","src-ui/src/components/UsageSharingPrompt.tsx","src-ui/src/components/UsageTelemetryDisclosure.css","src-ui/src/components/UsageTelemetryDisclosure.tsx","tests/screenshots.spec.ts"]}
+  ]
+}

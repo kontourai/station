@@ -1,0 +1,15 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The Providers item's header says Add provider and has a new subtitle, and the add action can sit inline on a phone. Other items, routes and the left list are unchanged. Checked the citing pages' claims about the item header and the Add action.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The Providers item's header says Add provider and has a new subtitle, and the add action can sit inline on a phone. Other items, routes and the left list are unchanged. Checked the citing pages' claims about the item header and the Add action.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The Providers item's header says Add provider and has a new subtitle, and the add action can sit inline on a phone. Other items, routes and the left list are unchanged. Checked the citing pages' claims about the item header and the Add action.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Providers item's header says Add provider and has a new subtitle, and the add action can sit inline on a phone. Other items, routes and the left list are unchanged. Checked the citing pages' claims about the item header and the Add action.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The Providers item's header says Add provider and has a new subtitle, and the add action can sit inline on a phone. Other items, routes and the left list are unchanged. Checked the citing pages' claims about the item header and the Add action.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]}
+  ]
+}

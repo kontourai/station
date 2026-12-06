@@ -378,11 +378,11 @@ export class ConnectionHealthCoordinator {
 
   private retryDelay(): number {
     const base = this.options.baseRetryMs ?? 500;
-    const cap = this.options.maxRetryMs ?? 10_000;
+    const cap = this.options.maxRetryMs ?? 30_000;
     const jitter = this.options.jitterRatio ?? 0.2;
     const raw = Math.min(cap, base * 2 ** Math.max(0, this.failureCount - 1));
     const random = this.options.random?.() ?? Math.random();
-    return Math.round(raw * (1 - jitter + random * jitter * 2));
+    return Math.min(cap, Math.round(raw * (1 - jitter + random * jitter * 2)));
   }
 
   private schedule(delay: number): void {

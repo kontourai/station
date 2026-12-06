@@ -1,0 +1,7 @@
+{
+  "revision": "3df3edfbccda13e1a3dfce78c01330f8fcc21db0",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited in fix round 3: Ask keeps a draft with text or an attachment, fills an empty one, and the pane that takes the request decides from its own draft. Checked against AskStationButton.tsx and ChatDock.tsx.","inputs":["docs/guides/connections.md"]}
+  ]
+}

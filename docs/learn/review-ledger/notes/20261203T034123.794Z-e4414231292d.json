@@ -1,0 +1,15 @@
+{
+  "revision": "a0b5ad687ff57cd8ad6511a12fe3b02265b1eead",
+
+  "notes": [
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Only a dismissal of the setup launcher, which this branch deletes, was removed; the child transcript journey, its tool-text captures and the getting-started claims are unchanged.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Only a dismissal of the setup launcher, which this branch deletes, was removed; the child transcript journey, its tool-text captures and the getting-started claims are unchanged.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Only a dismissal of the setup launcher, which this branch deletes, was removed; the child transcript journey, its tool-text captures and the getting-started claims are unchanged.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Only a dismissal of the setup launcher, which this branch deletes, was removed; the child transcript journey, its tool-text captures and the getting-started claims are unchanged.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a dismissal of the setup launcher, which this branch deletes, was removed; the child transcript journey, its tool-text captures and the getting-started claims are unchanged.","inputs":["tests/child-transcript-chat.spec.ts"]}
+  ]
+}

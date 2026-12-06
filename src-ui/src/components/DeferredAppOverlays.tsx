@@ -4,23 +4,18 @@
  *
  * Members are unconditionally mounted global chrome that installs a window
  * listener/query at startup and renders nothing until asked: the command
- * palette (`open-command-palette` + ⌘K), the guided first run
- * (`station-start-first-run-tour`, plus its own chapter state), native tray
- * navigation, and the Android agent-activity registration refresh. The
- * palette and first-run flow already share a
- * module edge — the palette's "Take the tour" action calls
- * `requestFirstRunTour` from the first-run store — so they were resolving
- * together in practice anyway.
+ * palette (`open-command-palette` + ⌘K), native tray navigation, and the
+ * Android agent-activity registration refresh.
+ *
+ * Nothing here follows a person between pages on its own: the guided first run
+ * and its coachmark tour are gone, and a first-run Home is a plain page.
  *
  * WHY ONE BOUNDARY AND NOT MORE (archive#2652). Each `lazy( =>
  * import(...))` in the entry graph costs the entry chunk a chunk-registration
  * record — filename plus preload metadata — whether or not the chunk is ever
- * fetched. Measured on this tree: adding a second boundary for `FirstRunFlow`
- * cost **131 gzip bytes of the entry chunk**, roughly six times what all of the
- * feature's actual eager strings cost together (3 bytes), and pushed the entry
- * past its budget. Folding a member into this existing boundary keeps
- * the entry flat and keeps it out of the first-paint graph, which is what the
- * split was for. Do not re-split these without re-measuring `npm run build:ui`.
+ * fetched. Folding a member into this existing boundary keeps the entry flat
+ * and keeps it out of the first-paint graph, which is what the split was for.
+ * Do not re-split these without re-measuring `npm run build:ui`.
  */
 
 import { useEffect } from 'react';
@@ -36,7 +31,6 @@ import {
   AgentActivityRefresher,
 } from './AgentActivityRefresher';
 import { CommandPalette } from './CommandPalette';
-import { FirstRunFlow } from './first-run/FirstRunFlow';
 import { HomeRecoveryBannerSource } from './notifications/HomeRecoveryBannerSource';
 import { NotificationStationOpener } from './notifications/NotificationStationOpener';
 import { RemoteSessionReaderHost } from './remote-session/RemoteSessionReaderHost';
@@ -85,7 +79,6 @@ export default function DeferredAppOverlays() {
   return (
     <>
       <CommandPalette />
-      <FirstRunFlow />
       <ReportProblemHost />
       <TroubleshootHost />
       <SchedulerJobDialogHost />

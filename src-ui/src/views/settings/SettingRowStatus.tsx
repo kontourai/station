@@ -21,12 +21,12 @@ import type {
   SettingDefinition,
   SettingProvenanceEntry,
 } from '@kontourai/station-contracts/settings-registry';
-import { Badge } from '@kontourai/ui/react';
 import { type ReactNode, useRef, useState } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { InfoGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
+import { StatusChip } from '../../components/StatusChip';
 import { SkeletonBlock } from '../../components/state';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
 import type { SettingsCatalogEntry } from './settings-catalog';
@@ -94,15 +94,14 @@ export function ManagedSettingBadge({
   const locked = provenance.locked === true;
   return (
     <>
-      <Badge
-        value={
-          locked
-            ? `Managed by ${provenance.organization}`
-            : `${provenance.organization} default`
-        }
+      <StatusChip
         tone={locked ? 'active' : 'neutral'}
         className="setting-row-status__managed"
-      />
+      >
+        {locked
+          ? `Managed by ${provenance.organization}`
+          : `${provenance.organization} default`}
+      </StatusChip>
       {locked && provenance.supportUrl && (
         <a
           className="button button--link setting-row-status__support"
@@ -208,11 +207,9 @@ export function SettingRowStatus({
           by its own width, on the rare row that has an override, is the
           cheaper of the two. */}
       {scopeLabel && (
-        <Badge
-          value={scopeLabel}
-          tone="neutral"
-          className="setting-row-status__scope"
-        />
+        <StatusChip tone="neutral" className="setting-row-status__scope">
+          {scopeLabel}
+        </StatusChip>
       )}
       <ManagedSettingBadge provenance={provenance} />
       <ProvenanceBadge provenance={provenance} />

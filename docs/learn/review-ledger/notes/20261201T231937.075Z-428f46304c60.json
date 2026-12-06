@@ -1,0 +1,7 @@
+{
+  "revision": "d556d969981458ffe43844f9b18270cd4d5a4a16",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Read the usage filter passage around modelConnectionId. Only the error wording for a malformed filter changed (provider usage filter); the parameters and the 400 conditions the page states are unchanged.","inputs":["docs/reference/api.md"]}
+  ]
+}

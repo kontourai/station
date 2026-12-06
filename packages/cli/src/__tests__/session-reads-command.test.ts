@@ -873,6 +873,20 @@ describe('the session reads over HTTP', () => {
     ]);
   });
 
+  test('transcript --from=end asks the read route for the newest page', async () => {
+    await run(['sessions', 'transcript', 'c-1', '--from=end', '--json']);
+    expect(requests[0]!.pathname).toBe('/api/conversations/c-1/read');
+    expect(requests[0]!.search.get('from')).toBe('end');
+    expect(requests[0]!.search.has('cursor')).toBe(false);
+  });
+
+  test('transcript refuses --from=end beside --cursor before any request', async () => {
+    await expect(
+      run(['sessions', 'transcript', 'c-1', '--from=end', '--cursor=abc']),
+    ).rejects.toThrow('Use --from=end alone');
+    expect(requests).toHaveLength(0);
+  });
+
   test('search asks unified search for Session and message hits only', async () => {
     await run(['sessions', 'search', 'flaky', 'test', '--json']);
     expect(requests[0]).toMatchObject({

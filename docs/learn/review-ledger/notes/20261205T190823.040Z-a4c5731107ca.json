@@ -1,0 +1,9 @@
+{
+  "revision": "08d7606ea2b49216c867eba02db0988302080c99",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed reply draft sizing, constrained-dock clearance, transcript seam, and reservation before explicit scroll to bottom in the composer design, plus unchanged Start/Send and conversation stats in Getting started. Edits with unchanged geometry avoid scheduling another dock reservation; width, viewport, surrounding rows, overflow, and explicit flush retain their existing paths. 126 focused composer checks passed; four interleaved candidate no-gap captures, four candidate width/theme cases, and the short-dock draft and attachment-recovery geometry checks passed in production Chromium fixtures. Separate queued-retry scenarios stopped at their offline Station-menu setup and do not qualify retry behavior. No physical device, live provider, or field latency claim.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed reply draft sizing, constrained-dock clearance, transcript seam, and reservation before explicit scroll to bottom in the composer design, plus unchanged Start/Send and conversation stats in Getting started. Edits with unchanged geometry avoid scheduling another dock reservation; width, viewport, surrounding rows, overflow, and explicit flush retain their existing paths. 126 focused composer checks passed; four interleaved candidate no-gap captures, four candidate width/theme cases, and the short-dock draft and attachment-recovery geometry checks passed in production Chromium fixtures. Separate queued-retry scenarios stopped at their offline Station-menu setup and do not qualify retry behavior. No physical device, live provider, or field latency claim.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "revision": "157eb49d5f568d5c1fcceb4ad4382fa55e3eac68",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked for workspace isolation, parallel writer and Project policy claims after #5701: a second delegated writer in a busy shared folder gets its own pinned worktree by default, the operator can choose share-with-warning or refuse per Project, agents cannot change it, and the policy covers delegated Project Session starts only. Nothing else this document says is affected.","inputs":["src-server/services/orchestration/session-command-module.ts"]}
+  ]
+}

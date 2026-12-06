@@ -111,6 +111,8 @@ interface ACPProbeLike {
    */
   isProbeInFlight?(): boolean;
   lastProbeAt: number;
+  deadlineMissStreak?: number;
+  lastProbeDurationMs?: number;
   /** Why the most recent probe failed; `null`/absent when the last probe succeeded or never ran. */
   lastError?: { message: string; phase: string; code?: string } | null;
 }
@@ -161,11 +163,13 @@ export function getACPManagerStatus(
       catalogRoute?: CatalogModelRoute;
     }>;
     /**
-     * Why the connection is unavailable, from the probe's most recent
+     * Why the check failed, from the probe's most recent
      * failure. Absent whenever the connection is available or no probe has
      * failed.
      */
     lastError?: { message: string; phase: string; code?: string };
+    deadlineMissStreak?: number;
+    lastProbeDurationMs?: number;
   }>;
   activeSessions: number;
 } {
@@ -212,9 +216,11 @@ export function getACPManagerStatus(
           ? ACPStatus.AVAILABLE
           : firstHandshakeStillOutstanding
             ? ACPStatus.PROBING
-            : probe.lastProbeAt > 0
-              ? ACPStatus.UNAVAILABLE
-              : ACPStatus.PROBING,
+            : probe.deadlineMissStreak === 1
+              ? ACPStatus.SLOW
+              : probe.lastProbeAt > 0
+                ? ACPStatus.UNAVAILABLE
+                : ACPStatus.PROBING,
         modes: probe.getModes().map((mode) => mode.id),
         sessionId: null,
         mcpServers: [],
@@ -239,6 +245,8 @@ export function getACPManagerStatus(
         ...(declaredHandshake ? { declaredHandshake } : {}),
         ...(sessionModels ? { sessionModels } : {}),
         lastError: probe.lastError ?? undefined,
+        deadlineMissStreak: probe.deadlineMissStreak,
+        lastProbeDurationMs: probe.lastProbeDurationMs,
       };
     }),
     activeSessions,

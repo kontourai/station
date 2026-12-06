@@ -1,0 +1,21 @@
+{
+  "revision": "6143708a428b50349607f3a50de615b5c88ae4f5",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited the provider-delete paragraph: only the provider page says a refused read as \"Station refused this device access.\"; every other screen keeps the shared sentence. Checked against ProviderDetail.tsx and the inventory test for a refused and an unavailable read by id.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed against the connections.md edit. This guide covers machine relationships and makes no claim about a provider's page or a refused read's wording, so nothing changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the POST /api/connections/check section against connections.ts. A refused destination still answers 400 with a fixed sentence; the route now sends the reason's reviewed text instead of the exception message, so no documented claim changes.","inputs":["docs/reference/api.md","src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed against the connections.ts and stationFailure.ts changes. The module map names where the translator and the connections route live, not their fields or wording, so no claim changes.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/connections.ts","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed against the stationFailure.ts change. The shared translator is back to main's wording for sends and reads, so the composer's claims about refusals are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed against the stationFailure.ts change. The page's failure-translation paragraph is back to main's text: no refusedBy field and one shared sentence for a refused read or send.","inputs":["docs/design/station-connection.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed against the stationFailure.ts change. Its claims about a refused message concern sends, which keep their sentence; nothing here describes a refused read's wording.","inputs":["docs/user/getting-started.md","src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed against the stationFailure.ts change. The rule that every sink consumes describeStationFailure still holds: the Providers page reads only its status and falls back to describeReadFailure.","inputs":["src-ui/AGENTS.md","src-ui/src/utils/stationFailure.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "bb15f7edd05d81ff4a9685a8e0f390b5140ff4f9",
+
+  "notes": [
+    {"path":"src-server/AGENTS.md","note":"Reviewed request-local read batching and targeted profiling evidence route against the Home diagnostic documentation. Selected mocked browser response timings do not establish real-server cost or live-provider behavior. No server path, authorization, integrity-scan or capability contract changes.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

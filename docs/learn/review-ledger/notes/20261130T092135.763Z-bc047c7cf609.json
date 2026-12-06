@@ -1,0 +1,7 @@
+{
+  "revision": "b6bb5c2457bf57acae4ae67a2d62d50d794dcf65",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Two exports became module-private; no behavior, file, field or retention rule changed, and the page's claims about the lock, the journal and strict reading were read against the final file.","inputs":["src-server/services/telemetry-local-state.ts"]}
+  ]
+}

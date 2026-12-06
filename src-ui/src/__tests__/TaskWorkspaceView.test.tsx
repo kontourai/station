@@ -1083,6 +1083,50 @@ describe('TaskWorkspaceView', () => {
     ).toBeTruthy();
   });
 
+  test('the Task Overview links passing and failing workflow runs', () => {
+    const taskGraph = graph({ createdBy: 'automation-rule' });
+    queryResult.data = {
+      ...taskGraph,
+      links: [
+        ...taskGraph.links,
+        ...[
+          ['Workflow failed', '42'],
+          ['Recovered', '43'],
+        ].map(([label, id]) => ({
+          id: `run-${id}`,
+          source: 'system',
+          sourceType: 'task',
+          sourceId: 'task-alpha',
+          targetType: 'external',
+          targetId: `https://github.com/kontourai/station/actions/runs/${id}`,
+          relationType: 'references_external',
+          confidence: 1,
+          createdAt: '2026-11-06T00:00:00.000Z',
+          metadata: { label, automationRun: true },
+        })),
+      ],
+    };
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    const history = within(
+      screen.getByRole('region', { name: 'Workflow history' }),
+    );
+    expect(
+      history
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      [
+        'Recovered · 43',
+        'https://github.com/kontourai/station/actions/runs/43',
+      ],
+      [
+        'Workflow failed · 42',
+        'https://github.com/kontourai/station/actions/runs/42',
+      ],
+    ]);
+  });
+
   test('a Task no automation started shows no mandate block', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
     expect(
@@ -1909,7 +1953,7 @@ describe('TaskWorkspaceView', () => {
     ).toBeTruthy();
     expect(screen.getByText('Continue delivery in Builder Kit.')).toBeTruthy();
     expect(screen.queryByText(/isn't connected/)).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Manage plugins' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open Library' })).toBeNull();
   });
 
   test('a disabled producer is not a producer this page can open', () => {
@@ -1954,8 +1998,8 @@ describe('TaskWorkspaceView', () => {
       screen.getByRole('heading', { name: 'Task inspection' }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: 'Add plugins' }).getAttribute('href'),
-    ).toBe('/plugins');
+      screen.getByRole('link', { name: 'Find apps' }).getAttribute('href'),
+    ).toBe('/apps/discover');
     expect(screen.queryByRole('button', { name: /Deliver/i })).toBeNull();
   });
 
@@ -1963,7 +2007,7 @@ describe('TaskWorkspaceView', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
     expect(screen.getAllByText('Inspect the workspace')).toHaveLength(2);
     expect(screen.getByText('task-alpha')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Add plugins' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Find apps' })).toBeTruthy();
     expect(screen.queryByText('Task experiences')).toBeNull();
     expect(
       within(screen.getByRole('tabpanel', { name: 'Details' })).queryByText(
@@ -1992,7 +2036,7 @@ describe('TaskWorkspaceView', () => {
     });
     render(<TaskWorkspaceView taskId="task-alpha" />);
 
-    expect(screen.getByRole('link', { name: 'Add plugins' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Find apps' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /attacker\.example/i }),
     ).toBeTruthy();

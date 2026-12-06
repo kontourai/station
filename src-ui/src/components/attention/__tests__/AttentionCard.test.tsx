@@ -192,7 +192,7 @@ function baseApproval(
     createdAt: now,
     updatedAt: now,
     source: { notificationId: 'notif-1', notificationSource: 'approval-inbox' },
-    actions: [{ id: 'accept', label: 'Allow Once', variant: 'primary' }],
+    actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
     ...overrides,
   };
 }
@@ -211,7 +211,7 @@ describe('AttentionCard — approval kind', () => {
     expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
     // Title/body/actions still render normally.
     expect(screen.getByText('Approval needed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Allow Once' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
   });
 });
 
@@ -219,7 +219,7 @@ describe('AttentionCard — dismiss affordance', () => {
   test('a genuinely-pending approval (live actions + resolvable session) shows a visually secondary dismiss, not the plain ghost one', () => {
     renderCard(baseApproval({ openHref: '/projects/demo?chat=thread-1' }));
 
-    const dismissButton = screen.getByRole('button', { name: 'Dismiss' });
+    const dismissButton = screen.getByRole('button', { name: 'Mark done' });
     expect(dismissButton.className).toContain('attention-dismiss-link');
     expect(dismissButton.className).not.toContain('notice-action--ghost');
 
@@ -232,7 +232,7 @@ describe('AttentionCard — dismiss affordance', () => {
     // pending — live actions alone must trigger the guard (archive#750).
     renderCard(baseApproval());
 
-    const dismissButton = screen.getByRole('button', { name: 'Dismiss' });
+    const dismissButton = screen.getByRole('button', { name: 'Mark done' });
     expect(dismissButton.className).toContain('attention-dismiss-link');
     expect(dismissButton.className).not.toContain('notice-action--ghost');
 
@@ -245,7 +245,7 @@ describe('AttentionCard — dismiss affordance', () => {
       baseApproval({ actions: [], openHref: '/projects/demo?chat=thread-1' }),
     );
 
-    const dismissButton = screen.getByRole('button', { name: 'Dismiss' });
+    const dismissButton = screen.getByRole('button', { name: 'Mark done' });
     expect(dismissButton.className).toContain('notice-action--ghost');
   });
 
@@ -280,7 +280,7 @@ describe('AttentionCard — dismiss affordance', () => {
   test("a failed session's Dismiss acknowledges the item by id, not a notification", () => {
     renderCard(baseFailure());
 
-    const dismissButton = screen.getByRole('button', { name: 'Dismiss' });
+    const dismissButton = screen.getByRole('button', { name: 'Mark done' });
     dismissButton.click();
     expect(acknowledge).toHaveBeenCalledWith('session-failed:thread-boom');
     // The OTHER dismiss path (notification delete) must not fire for this kind.
@@ -457,6 +457,25 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
         requestId: 'pair-req-1',
         scope: 'orchestration:read orchestration:operate terminal:operate',
       },
+      expect.anything(),
+    );
+  });
+
+  test('a delegation is described from its own scope field, offers no boxes to untick, and is approved without a scope', () => {
+    renderCard(
+      basePairing({
+        requestKind: 'delegation',
+        requestedScope: undefined,
+        delegationScope: 'orchestration:read orchestration:operate',
+      }),
+    );
+    review();
+    expect(screen.getByText('Read, Operate')).toBeTruthy();
+    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    screen.getByRole('button', { name: 'Approve' }).click();
+    expect(pairingMocks.confirmPairing).toHaveBeenLastCalledWith(
+      'pair-req-1',
       expect.anything(),
     );
   });
@@ -681,7 +700,7 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
   test('keeps the acknowledge-dismiss affordance', () => {
     renderCard(basePairing());
 
-    screen.getByRole('button', { name: 'Dismiss' }).click();
+    screen.getByRole('button', { name: 'Mark done' }).click();
     expect(acknowledge).toHaveBeenCalledWith('device-pairing:pair-req-1');
     expect(acknowledgeApiBases).toContain('http://station.test');
     expect(dismiss).not.toHaveBeenCalled();
@@ -772,16 +791,14 @@ describe('AttentionCard — setup incomplete (#1536 D8)', () => {
       screen.getByText('No enabled LLM provider connection is configured.'),
     ).toBeTruthy();
     expect(
-      screen
-        .getByRole('link', { name: 'Open model connections' })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: 'Open providers' }).getAttribute('href'),
     ).toBe('/connections/models');
   });
 
   test('cannot be dismissed — it clears when the requirement is met, not when it is hidden', () => {
     renderCard(setupIncomplete());
 
-    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
   });
 });
 
@@ -814,15 +831,13 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
   test('links into Plugins, names who proposed it, and dismisses through the proposal route', async () => {
     render(<AttentionCard item={proposalItem()} />);
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Plugins' });
+    await screen.findByRole('link', { name: 'Open in Apps' });
     expect(screen.getByText('Plugin proposal')).toBeTruthy();
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe('Proposed by station in conversation c1');
     expect(
-      screen
-        .getByRole('link', { name: 'Open in Plugins' })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: 'Open in Apps' }).getAttribute('href'),
     ).toBe('/plugins?proposal=p1');
     // No approve-shaped control: the row decides nothing.
     expect(
@@ -844,7 +859,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       />,
     );
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Plugins' });
+    await screen.findByRole('link', { name: 'Open in Apps' });
     expect(
       screen.getByTestId('attention-plugin-proposal-host').textContent,
     ).toBe('evil.example');
@@ -870,7 +885,7 @@ describe('#2323 S5 plugin lifecycle proposal row', () => {
       />,
     );
     // The row's actions load on demand (off the first paint).
-    await screen.findByRole('link', { name: 'Open in Plugins' });
+    await screen.findByRole('link', { name: 'Open in Apps' });
     expect(
       screen.getByTestId('attention-plugin-proposal-author').textContent,
     ).toBe(
@@ -1129,7 +1144,7 @@ describe.each(AMBIGUITY_CASES)(
       renderCard(baseFailure({ body: RAW }));
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = screen.getByTestId('attention-raw');
       // Closed until asked for.
@@ -1142,14 +1157,12 @@ describe.each(AMBIGUITY_CASES)(
       expect(outside.textContent).not.toContain(message);
     });
 
-    test('offers "Open model connections", which opens that list and acknowledges the row', () => {
+    test('offers "Open providers", which opens that list and acknowledges the row', () => {
       renderCard(baseFailure({ body: RAW }));
 
-      fireEvent.click(
-        screen.getByRole('link', { name: 'Open model connections' }),
-      );
+      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
 
-      expect(navigate).toHaveBeenCalledWith('/connections/models');
+      expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).toHaveBeenCalledWith(
         'session-failed:thread-boom',
       );
@@ -1165,8 +1178,6 @@ describe('AttentionCard: any other failure cause (slice 0.17)', () => {
       'ECONNREFUSED api.example.com:443',
     );
     expect(screen.queryByTestId('attention-raw')).toBeNull();
-    expect(
-      screen.queryByRole('link', { name: 'Open model connections' }),
-    ).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
   });
 });

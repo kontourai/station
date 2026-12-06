@@ -1,0 +1,7 @@
+{
+  "revision": "31de887fcc5bef5463b405330d71640c565876eb",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md; the changed sentence is about how a refused provider save is worded and when a found row counts as added, which this page does not describe. No claim changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

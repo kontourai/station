@@ -1,0 +1,9 @@
+{
+  "revision": "50e6de86657a1c8faa50c5c01b3af4aec70cf5fc",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced Station Control inbox filtering and the explicit indexed source. An empty filtered page can still carry its cursor. The compatibility page can include file-only conversations. The focused MCP suite verifies the filter and continuation.","inputs":["docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the personal per-Agent route and verified the runtime-only source returns the scoped runtime cursor and accepts it on continuation. The route test reproduced the missing cursor on old code and passed with the fix. Hosted and global inventory rules are unaffected.","inputs":["docs/reference/api.md"]}
+  ]
+}

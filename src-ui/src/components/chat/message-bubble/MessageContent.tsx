@@ -82,7 +82,13 @@ interface MessageContentProps {
   foldWork?: boolean;
   onToolApproval?: (
     part: MessageContentPart,
-    action: 'once' | 'trust' | 'trust-server' | 'trust-rule' | 'deny',
+    action:
+      | 'once'
+      | 'trust'
+      | 'trust-server'
+      | 'trust-rule'
+      | 'trust-all'
+      | 'deny',
   ) => Promise<ToolApprovalOutcome>;
 }
 
@@ -119,8 +125,7 @@ function MessageContentComponent({
       ),
     [anchoredChildren],
   );
-  const shouldFold =
-    foldWork && !browserScope && (isMobile || cardCallIds.size > 0);
+  const shouldFold = foldWork && !browserScope;
   const baseBlocks = useMemo(() => {
     const parts: MessageContentPart[] = contentParts?.length
       ? contentParts

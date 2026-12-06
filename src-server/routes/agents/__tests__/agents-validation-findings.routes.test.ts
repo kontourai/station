@@ -75,7 +75,7 @@ describe('Agent Routes — station#975 D-3 validation findings', () => {
     ]);
   });
 
-  test('a Station-agent save using a Bedrock model connection omits validation', async () => {
+  test('a Station-agent save using a Bedrock provider omits validation', async () => {
     // Bedrock is a Model connection. Station owns this agent's prompt and
     // skills, so its runtime lookup contains external engines only.
     const getRuntimeConnections = vi.fn().mockResolvedValue([]);

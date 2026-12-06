@@ -1,3 +1,4 @@
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 /**
  * The registry-driven rows of the Station document, rendered under whichever
@@ -31,7 +32,7 @@ import type {
   SettingProvenanceEntry,
 } from '@kontourai/station-contracts/settings-registry';
 import { USER_FACING_APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import {
   type SharingCounts,
   type SharingDisclosure,
@@ -69,6 +70,8 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'surfaceTrustFromVeritasEvidence',
     'attachedSessionsOutsideProjects',
     'mobileDeviceHubUrl',
+    'androidSdkPath',
+    'javaHomePath',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [
@@ -190,8 +193,6 @@ export function StationConfigSection({
   showTelemetryOutbox,
   telemetryAdvanced,
   telemetryCounts,
-  telemetryNoticeRef,
-  telemetryNoticeError,
   onTelemetryDetailedIntent,
 }: {
   /** Which section's keys to render; see `STATION_SETTING_KEYS_BY_SECTION`. */
@@ -233,17 +234,19 @@ export function StationConfigSection({
   showTelemetryOutbox?: boolean;
   telemetryAdvanced?: ReactNode;
   telemetryCounts?: SharingCounts;
-  telemetryNoticeRef?: Ref<HTMLElement>;
-  telemetryNoticeError?: boolean;
   onTelemetryDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
 }) {
   const developerFeatures = useDeveloperFeatures();
+  const { developerToolsEnabled: developerTools } = useDeviceSettings();
   const rows = (
     STATION_SETTING_KEYS_BY_SECTION[section] as readonly (keyof AppConfig)[]
   ).map((key) => {
     if (key === 'surfaceTrustFromVeritasEvidence' && !developerFeatures.trust)
       return null;
     if (key === 'telemetryTier') return null;
+    // Hidden for the first release: the phone-under-test helper is shown only
+    // with Developer tools on.
+    if (key === 'mobileDeviceHubUrl' && !developerTools) return null;
     const definition = REGISTRY_BY_KEY.get(key);
     if (!definition) return null;
     // A project may override only the keys the contract lists, and only
@@ -322,8 +325,6 @@ export function StationConfigSection({
           choiceAuthority={telemetryChoiceAuthority}
           onChoiceRetry={onTelemetryChoiceRetry}
           counts={telemetryCounts}
-          noticeRef={telemetryNoticeRef}
-          noticeError={telemetryNoticeError}
           onDetailedIntent={onTelemetryDetailedIntent}
           savedChoices={savedTelemetryChoices}
           statusError={telemetryStatusError}

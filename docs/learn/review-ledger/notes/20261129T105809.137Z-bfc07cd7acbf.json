@@ -1,0 +1,15 @@
+{
+  "revision": "cb4eeb08bbe9e41752d6d62978d8081700f2ccb3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after hiding the macOS memory sample's console; no documented behavior changed.","inputs":["src-server/services/infra/workload-resources.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked after hiding the macOS memory sample's console; no documented behavior changed.","inputs":["src-server/services/infra/workload-resources.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked after hiding the macOS memory sample's console; no documented behavior changed.","inputs":["src-server/services/infra/workload-resources.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked after hiding the macOS memory sample's console; no documented behavior changed.","inputs":["src-server/services/infra/workload-resources.ts"]},
+
+    {"path":"packages/shared/README.md","note":"Checked after hiding the macOS memory sample's console; no documented behavior changed.","inputs":["src-server/services/infra/workload-resources.ts"]}
+  ]
+}

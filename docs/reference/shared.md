@@ -21,6 +21,7 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/strict-indexeddb` — one transaction against a single-store IndexedDB database that refuses a `readwrite` the browser would not commit with strict durability, closes on a version change and rejects with the caller's own errors; the browser relay authority and TURN credential custody and Connect's broker routing grants use it
 - `@kontourai/station-shared/git`
 - `@kontourai/station-shared/mcp` — also `setRemoteTransportFetchPolicy`, through which the server pins catalog-supplied remote servers to checked addresses
+- `@kontourai/station-shared/git-no-global-config` — `NO_GLOBAL_GIT_CONFIG_ENV`, the environment (`GIT_CONFIG_GLOBAL` set to the empty string, `GIT_CONFIG_NOSYSTEM=1`) that makes a git step skip the global and system configuration files, as every offline repository-acquisition step and the workspace-package runner's non-content-policy steps use it. The sources a step still reads are the repository's own configuration (`.git/config`, and its worktree and include files) and the command line (`-c`, `GIT_CONFIG_COUNT` pairs the caller set). The empty string, not the null device (which Git for Windows cannot open as config) and not a file (a mutable input). It exports `omitEnv`, `overlayEnv`, `readEnv` and `foldEnvName`, which compare environment names the way the host does (case-insensitively on Windows), so an override replaces every spelling of the name and the child sees exactly one; a single layer that spells a name twice keeps the last spelling, and `readEnv` reports that one
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
@@ -902,7 +903,7 @@ interface SchedulerJob {
   consecutiveFailures?: number;        // read-only, derived from runs
   lastSuccessAt?: string;              // read-only
   recentOutcomes?: { outcomes: SchedulerRunOutcome[]; more: boolean }; // read-only, last 12 runs
-  pausedItself?: { failures: number; at: string }; // read-only, set by repeated failures
+  pausedItself?: { failures: number; at: string; reason?: string; reasonsDiffered?: boolean }; // read-only, set by repeated failures
   enabled: boolean;
   retryCount?: number;
   retryDelaySecs?: number;

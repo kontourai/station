@@ -14,12 +14,80 @@ export interface EngineInstallTerminalView {
   exitCode: number | null;
 }
 
+/**
+ * Why an installer that ended badly stopped, read from what it printed.
+ * `stopped` is the fallback: Station recognised nothing, so it says only that
+ * the installer stopped.
+ */
+export const ENGINE_INSTALL_FAILURE_KINDS = [
+  'missing-node',
+  'missing-tool',
+  'network',
+  'permissions',
+  'script-blocked',
+  'stopped',
+] as const;
+export type EngineInstallFailureKind =
+  (typeof ENGINE_INSTALL_FAILURE_KINDS)[number];
+
+/**
+ * The programs an installer failure may name. A closed list: installer output
+ * is text Station does not control, so a name it prints is never repeated.
+ * Output naming any other program carries no name, and its detail stays in the
+ * terminal that holds the raw output.
+ */
+export const ENGINE_INSTALL_TOOLS = [
+  'npm',
+  'npx',
+  'node',
+  'curl',
+  'wget',
+  'git',
+  'python',
+  'python3',
+  'pip',
+  'pip3',
+  'bash',
+  'sh',
+  'tar',
+  'unzip',
+  'brew',
+] as const;
+export type EngineInstallTool = (typeof ENGINE_INSTALL_TOOLS)[number];
+
+export interface EngineInstallFailure {
+  kind: EngineInstallFailureKind;
+  /**
+   * The program the installer could not find, from {@link ENGINE_INSTALL_TOOLS}:
+   * `npm`, `npx` or `node` for `missing-node`, another listed program for
+   * `missing-tool`. Absent when the program is not on the list.
+   */
+  tool?: EngineInstallTool;
+  /** The installer's exit code; `null` when it never reported one. */
+  exitCode: number | null;
+}
+
+/**
+ * What Station still holds of the latest installer's output: all of it, only
+ * the end (the journal's early records were dropped), or none (unreadable).
+ */
+export type EngineInstallOutputState = 'complete' | 'truncated' | 'unavailable';
+
 export interface EngineInstallTerminalSetup {
   name: string;
   command: string;
+  /** The vendor's install guide, for a failure only a person can fix. */
+  docsUrl?: string;
   allowed: boolean;
   canStop: boolean;
   terminal: EngineInstallTerminalView | null;
+  /**
+   * Set when the latest installer ended badly. Absent on a host that does not
+   * classify installer output, and while the installer runs or succeeded.
+   */
+  failure?: EngineInstallFailure;
+  /** Set once the latest installer has ended. */
+  output?: EngineInstallOutputState;
 }
 
 export interface EngineStationToolsSetup {
@@ -874,6 +942,7 @@ export const ACPStatus = {
   AVAILABLE: 'available',
   UNAVAILABLE: 'unavailable',
   PROBING: 'probing',
+  SLOW: 'slow',
 } as const;
 
 export type ACPStatusValue = (typeof ACPStatus)[keyof typeof ACPStatus];

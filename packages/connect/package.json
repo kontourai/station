@@ -11,6 +11,7 @@
   "exports": {
     "./native-relay-link": "./src/core/nativeRelayLink.ts",
     "./relay-ice": "./src/core/relayIceConfiguration.ts",
+    "./device-label": "./src/core/deviceLabel.ts",
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
@@ -58,8 +59,8 @@
     "url": "https://github.com/kontourai/station/issues"
   },
   "dependencies": {
-    "@kontourai/station-contracts": "^0.14.0",
-    "@kontourai/station-shared": "^0.14.0",
+    "@kontourai/station-contracts": "^0.15.0",
+    "@kontourai/station-shared": "^0.15.0",
     "jsqr": "^1.4.0",
     "qrcode": "^1.5.4"
   },

@@ -489,7 +489,9 @@
 .inbox-row__action {
   position: relative;
   display: inline-flex;
-  width: var(--inbox-row-action-size);
+  /* The touch floor wide as well as tall: the hit area below reaches only 44px
+     down, so a narrow window's target is as wide as the drawn control. */
+  width: max(var(--inbox-row-action-size), var(--touch-target-min, 0px));
   height: var(--inbox-row-action-size);
   flex: 0 0 auto;
   align-items: center;
@@ -502,7 +504,11 @@
   cursor: pointer;
 }
 
-/* An always-on invisible hit area: the drawn control stays 26px while the
+.inbox-row--hover:not(.inbox-row--slim) .inbox-row__action {
+  min-width: var(--touch-target-min, 0px);
+}
+
+/* An always-on invisible hit area: the drawn control stays 26px tall while the
  * target is 44px tall on every pointer, with no media query deciding who
  * gets it. It starts at the row's top edge and extends downward, so it never reaches into the row above or
  * below. Horizontally it reaches only to the midpoint of the gap, so
@@ -608,9 +614,11 @@
   white-space: nowrap;
 }
 
+/* Centred by offset, not a transform: a transform would make this slot the
+ * containing block of the row menu's fixed-position list, placing it off
+ * screen. */
 .inbox-row--slim .inbox-row__actions {
-  top: 50%;
-  transform: translateY(-50%);
+  top: calc(50% - var(--inbox-row-action-size) / 2);
 }
 
 /* A slim row is 30px tall, so the hit area is the row's own height: staying
@@ -864,7 +872,7 @@
 .inbox-row__swipe-actions > button::after {
   content: none;
 }
-.inbox-row__swipe-actions > .inbox-row__swipe-dismiss {
+.inbox-row__swipe-actions > .inbox-row__swipe-done {
   color: var(--k-action);
   background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel-raised));
 }
@@ -982,6 +990,14 @@
   font-variant-numeric: tabular-nums;
   color: var(--k-text-muted);
 }
+/* The ⋯ cluster takes this column's place on hover and focus; reserve its
+   width so the title ellipsizes before it (the touch floor widens it). */
+.inbox-row--has-actions .inbox-row__status-column {
+  min-inline-size: calc(
+    max(var(--inbox-row-action-size), var(--touch-target-min, 0px)) -
+    var(--k-space-2)
+  );
+}
 .inbox-row
   .inbox-row__status-column
   :is(.inbox-row__time, .inbox-row__elapsed, .inbox-row__status) {
@@ -1056,4 +1072,8 @@
 }
 .mobile-inbox .inbox-row--touch:has(> .inbox-row__actions) {
   display: flex;
+}
+
+.inbox-row__question-link {
+  padding: 0 var(--k-space-3) var(--k-space-2);
 }

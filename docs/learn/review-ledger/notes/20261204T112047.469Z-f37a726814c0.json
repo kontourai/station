@@ -1,0 +1,7 @@
+{
+  "revision": "213db90fb53ad3ae92e33a2df9f0b512138730a5",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed PR_BROWSER_SMOKE_CONTRACT and the nine admitted smoke selections, runner worker/retry rules and browser-health policy against the Home-only execution-class exception. This repair does not change smoke membership, smoke runner or browser-health policy; it documents unique testInfo.outputPath JSON ownership for a separate product spec. Existing smoke admission/repeated-lane requirements remain unchanged; no new smoke qualification claimed.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]}
+  ]
+}

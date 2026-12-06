@@ -58,11 +58,10 @@ function universalReducedRule(source: string): string {
   );
 }
 
-test('universal reduced-motion primitive is exact', () => {
+test('universal reduced motion lets keyframe animations settle once', () => {
   const rule = universalReducedRule(tokensCss);
   expect(rule).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
   expect(rule).toMatch(/animation-iteration-count:\s*1\s*!important/);
-  expect(rule).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
 });
 
 /** The rule body a selector owns inside the reduced-motion context. */

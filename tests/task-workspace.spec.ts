@@ -26,6 +26,7 @@ import {
   startOllamaFixture,
 } from './helpers/ollama-fixture';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
 test.describe
@@ -266,8 +267,8 @@ test.describe
         page.getByRole('heading', { name: 'Task inspection' }),
       ).toBeVisible();
       await expect(
-        page.getByRole('link', { name: 'Add plugins' }),
-      ).toHaveAttribute('href', '/plugins');
+        page.getByRole('link', { name: 'Find apps' }),
+      ).toHaveAttribute('href', '/apps/discover');
       await expect(
         page.getByText('Files and references recorded for this Task.'),
       ).toBeVisible();
@@ -441,7 +442,7 @@ test.describe
       // explicitly for both the attachment and its cross-project refusal control.
       await page.goto(`${live.ui}/projects/${projectSlug}?dock=open`);
       await expect(
-        page.getByRole('button', { name: /^Choose Station — Connected/ }),
+        page.getByRole('button', { name: STATION_CHIP_NAME }),
       ).toBeVisible({ timeout: 30_000 });
       // #3369 replaced the agent-first picker with the dock's one "New chat"
       // start surface: choose the Project and Agent on its chips, then Start.

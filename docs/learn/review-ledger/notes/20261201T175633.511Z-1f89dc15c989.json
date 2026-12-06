@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Read the Home first-run passage that cites the found engines list. The Default for new chats tag keeps its words and moved to the shared Tag; page-layout.css gained rules for linked rows only.","inputs":["docs/guides/starter-work.md","docs/learn/media.json","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/page-layout.css"]}
+  ]
+}

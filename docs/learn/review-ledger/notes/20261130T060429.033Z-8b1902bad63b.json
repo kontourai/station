@@ -1,0 +1,7 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Said a failed save puts back what was recorded and that Station sends nothing until the next start if it cannot; checked against the journal and rollback tests.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

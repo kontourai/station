@@ -80,6 +80,39 @@ describe('connectAndMaterializeACPRegistryEngine', () => {
     ).rejects.toThrow('Kiro CLI did not connect. spawn: spawn kiro ENOENT');
   });
 
+  // The UI reads this error by name to say why, so its shape is a contract.
+  test('the probe failure carries the engine and the probe reason', async () => {
+    authenticatedFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            id: 'kiro',
+            name: 'Kiro CLI',
+            status: 'unavailable',
+            lastError: {
+              phase: 'initialize',
+              message: 'exited with code 1',
+              code: 'engine-update-required',
+            },
+          },
+        }),
+      ),
+    );
+
+    await expect(
+      connectAndMaterializeACPRegistryEngine('kiro'),
+    ).rejects.toMatchObject({
+      name: 'EngineDidNotConnectError',
+      engineName: 'Kiro CLI',
+      lastError: {
+        phase: 'initialize',
+        message: 'exited with code 1',
+        code: 'engine-update-required',
+      },
+    });
+  });
+
   // A cold engine's first add answers `probing` while its first start
   // continues on the server; the request-budget timeout is in lastError, but
   // the engine has not failed.
@@ -162,6 +195,41 @@ describe('recheckACPConnectionRegistry', () => {
       status: 'rechecked',
       entries: [{ id: 'kiro', name: 'Kiro CLI', command: 'kiro-cli' }],
     });
+  });
+
+  test('the host’s look comes back with the answer, observed or not; an older host’s answer carries none', async () => {
+    const observed = {
+      status: 'observed',
+      observedAt: '2026-12-03T10:00:00.000Z',
+      engines: [{ engineId: 'codex', name: 'Codex', detected: true }],
+    };
+    authenticatedFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ success: true, data: [], detection: observed }),
+      ),
+    );
+    await expect(recheckACPConnectionRegistry()).resolves.toEqual({
+      status: 'rechecked',
+      entries: [],
+      detection: observed,
+    });
+    const unobserved = { status: 'unobserved', reason: 'timed_out' };
+    authenticatedFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ success: true, data: [], detection: unobserved }),
+      ),
+    );
+    await expect(recheckACPConnectionRegistry()).resolves.toEqual({
+      status: 'rechecked',
+      entries: [],
+      detection: unobserved,
+    });
+    authenticatedFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, data: [] })),
+    );
+    const older = await recheckACPConnectionRegistry();
+    expect(older).toEqual({ status: 'rechecked', entries: [] });
+    expect('detection' in older).toBe(false);
   });
 });
 

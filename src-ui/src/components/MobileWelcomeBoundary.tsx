@@ -72,7 +72,7 @@ export function MobileWelcomeBoundary({ children }: { children: ReactNode }) {
           <h2>Start on your computer</h2>
           <ol>
             <li>Open Station and keep it running.</li>
-            <li>Open the Station menu and choose Pair phone.</li>
+            <li>Open the Station menu and choose Connect a device.</li>
             <li>Connect here using the invitation from your computer.</li>
           </ol>
         </section>

@@ -1,0 +1,7 @@
+{
+  "revision": "5e5a3737cfb36ff9478c6d1033bb8982b5ebce3c",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the claim that cites docs/guides/connections.md: this guide explains machine relationships (Computers, pairing, SSH) and points to Connections for setup steps. The change to connections.md adds a sentence about the Customize cards' pin; nothing here depends on it.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

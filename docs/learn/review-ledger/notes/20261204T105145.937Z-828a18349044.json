@@ -1,0 +1,7 @@
+{
+  "revision": "bb15f7edd05d81ff4a9685a8e0f390b5140ff4f9",
+
+  "notes": [
+    {"path":"scripts/AGENTS.md","note":"Reviewed scripted evidence rules and fixture/profile/mutation route against the new Home Profiling paragraph. Canonical npm profiler, process ownership, actual assertion failures and byte-identical restoration remain required. No new runner, policy, waiver or script interface introduced.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

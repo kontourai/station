@@ -1,6 +1,9 @@
+import type { InputRequestDecisionOption } from '@kontourai/station-contracts/input-request';
 import { requestBoundCallIds } from '@kontourai/station-contracts/runtime-event-content';
 import {
+  APPROVAL_SESSION_GRANTS_MENU_LABEL,
   approvalDecisionBody,
+  approvalDecisionLayout,
   decisionOptionResponse,
   inputRequestFromRequestEvent,
   inputRequestOutcome,
@@ -11,7 +14,9 @@ import {
 } from '@kontourai/station-shared/input-request';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
 import {
+  SESSION_ALL_GRANT_LABEL,
   STATION_BROWSER_SERVER_GRANT_LABEL,
+  toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
   toolRequestGrantLabel,
@@ -228,6 +233,9 @@ export function raiseRequestOpenedToast(
         ? { serverGrantLabel: STATION_BROWSER_SERVER_GRANT_LABEL }
         : {}),
       ...ruleGrantLabelView(event.payload),
+      ...(toolRequestAllGrantFromPayload(event.payload)
+        ? { allGrantLabel: SESSION_ALL_GRANT_LABEL }
+        : {}),
     },
     station,
   );
@@ -243,6 +251,8 @@ type ApprovalToastView = {
   serverGrantLabel?: string;
   /** Set only when the request offers the command-prefix grant. */
   ruleGrantLabel?: string;
+  /** Set only when the request offers the session-wide grant. */
+  allGrantLabel?: string;
 };
 
 function ruleGrantLabelView(payload: Record<string, unknown> | undefined): {
@@ -265,7 +275,7 @@ function showApprovalToast(
   const needsContentLoad = requestNeedsContentLoad(event, station);
   const answer = (
     decision: 'accept' | 'acceptForSession' | 'decline',
-    sessionGrantScope?: 'server' | 'rule',
+    sessionGrantScope?: 'server' | 'rule' | 'all',
   ) => {
     const chat = chatStore.getChatForExecutionSession(event.threadId);
     if (
@@ -289,6 +299,23 @@ function showApprovalToast(
       station,
     );
   };
+  const toastDecision = (
+    option: InputRequestDecisionOption,
+    variant: 'primary' | 'secondary' | 'danger',
+  ) => ({
+    label: option.label,
+    variant,
+    onClick: () =>
+      answer(decisionOptionResponse(option), option.sessionGrantScope),
+  });
+  const layout = approvalDecisionLayout(
+    approvalDecisionBody(
+      view.grantLabel,
+      view.serverGrantLabel,
+      view.ruleGrantLabel,
+      view.allGrantLabel,
+    ),
+  );
   const toastId = toastStore.showToolApproval({
     sessionId:
       chatStore.getChatKeyForExecutionSession(event.threadId) ?? event.threadId,
@@ -298,51 +325,45 @@ function showApprovalToast(
     agentName: view.agentName,
     conversationTitle: view.conversationTitle,
     // #3390: the approval's decision body, the same options the inline card
-    // and the sheet render. The session option's label says what the grant
-    // covers: "Allow for Session" reads as a grant for this one call, and it
-    // is a standing grant for every later call to the same tool.
+    // and the sheet render, placed the same way (chat-14,
+    // `approvalDecisionLayout`): Deny and Allow once are the two buttons, and
+    // every session grant the request offered sits in one menu. Each grant's
+    // label says what it covers: "Allow for Session" read as a grant for this
+    // one call, and it is a standing grant for every later call to the same
+    // tool until the session ends.
     // docs/design/event-content-spill.md: a request whose content was
     // stored out of line is allowed only from its card, after the card has
     // loaded all of it. The toast offers the way there, and Deny.
-    actions: [
-      ...(needsContentLoad
-        ? [
-            {
-              label: 'Review',
-              variant: 'primary' as const,
-              onClick: () => {
-                const chat = chatStore.getChatForExecutionSession(
-                  event.threadId,
-                );
-                navigationStore.navigate('/', {
-                  chat: chat?.conversationId ?? event.threadId,
-                  dock: 'open',
-                });
-              },
+    actionsMenuLabel: APPROVAL_SESSION_GRANTS_MENU_LABEL,
+    actions: needsContentLoad
+      ? [
+          // Secondary then primary, as on every approval row: Deny, then
+          // Review (open the card), which stands in for Allow once.
+          ...approvalDecisionBody(undefined)
+            .options.filter((option) => option.effect === 'deny')
+            .map((option) => toastDecision(option, 'danger')),
+          {
+            label: 'Review',
+            variant: 'primary' as const,
+            onClick: () => {
+              const chat = chatStore.getChatForExecutionSession(event.threadId);
+              navigationStore.navigate('/', {
+                chat: chat?.conversationId ?? event.threadId,
+                dock: 'open',
+              });
             },
-          ]
-        : []),
-      ...(needsContentLoad
-        ? approvalDecisionBody(undefined).options.filter(
-            (option) => option.effect === 'deny',
-          )
-        : approvalDecisionBody(
-            view.grantLabel,
-            view.serverGrantLabel,
-            view.ruleGrantLabel,
-          ).options
-      ).map((option) => ({
-        label: option.label,
-        variant:
-          option.effect === 'deny'
-            ? ('danger' as const)
-            : option.scope === 'session'
-              ? ('secondary' as const)
-              : ('primary' as const),
-        onClick: () =>
-          answer(decisionOptionResponse(option), option.sessionGrantScope),
-      })),
-    ],
+          },
+        ]
+      : [
+          // Deny, Allow once, then the menu: the order and tones of the
+          // card's and the sheet's ActionRow (secondary, primary, overflow).
+          ...(layout.deny ? [toastDecision(layout.deny, 'danger')] : []),
+          ...(layout.once ? [toastDecision(layout.once, 'primary')] : []),
+          ...layout.sessionGrants.map((option) => ({
+            ...toastDecision(option, 'secondary'),
+            inMenu: true,
+          })),
+        ],
   });
 
   const chat = chatStore.getChatForExecutionSession(event.threadId);
@@ -411,7 +432,7 @@ async function answerFromToast(
   event: Extract<OrchestrationEvent, { method: 'request.opened' }>,
   view: ApprovalToastView,
   decision: 'accept' | 'acceptForSession' | 'decline',
-  sessionGrantScope?: 'server' | 'rule',
+  sessionGrantScope?: 'server' | 'rule' | 'all',
   station?: StationStateScope,
 ) {
   const chatStore = activeChatsStore.forStation(station);
@@ -447,15 +468,18 @@ async function answerFromToast(
     }
   } catch (error) {
     const reason = describeStationFailure(error).body;
-    const unconfirmed =
-      error instanceof Error &&
-      'code' in error &&
-      error.code === 'approval_delivery_unconfirmed';
     setAnswered(event.threadId, event.requestId, false, station);
+    if (isDeliveryUnconfirmed(error)) {
+      // The decision may have landed. answerRequest keeps it locked so it is
+      // never sent twice, so fresh Allow/Deny buttons here would only replay
+      // the same uncertainty, each click re-raising this toast. Offer what the
+      // inline card offers instead: check the request, and decide again only
+      // once Station says it is still open and answerable.
+      showUnconfirmedAnswerToast(apiBase, event, view, reason, station);
+      return;
+    }
     toastStore.show(
-      unconfirmed
-        ? `Delivery of your decision on ${view.toolName} is not confirmed: ${reason}`
-        : `Your decision on ${view.toolName} was not delivered: ${reason}`,
+      `Your decision on ${view.toolName} was not delivered: ${reason}`,
       event.threadId,
       9000,
       undefined,
@@ -468,6 +492,103 @@ async function answerFromToast(
     if (chat?.pendingApprovals?.includes(event.requestId)) {
       showApprovalToast(apiBase, event, view, station);
     }
+  }
+}
+
+function isDeliveryUnconfirmed(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 'approval_delivery_unconfirmed'
+  );
+}
+
+/**
+ * The uncertain-delivery notice: its one action checks the request. A
+ * request with no opened-event id cannot be inspected (inspection is bound to
+ * the exact prompt), so its notice offers no action and the decision stays
+ * locked until the request resolves.
+ */
+function showUnconfirmedAnswerToast(
+  apiBase: string,
+  event: Extract<OrchestrationEvent, { method: 'request.opened' }>,
+  view: ApprovalToastView,
+  reason: string,
+  station?: StationStateScope,
+) {
+  const requestEventId = event.eventId;
+  toastStore.show(
+    `Delivery of your decision on ${view.toolName} is not confirmed: ${reason}`,
+    event.threadId,
+    15000,
+    requestEventId
+      ? [
+          {
+            label: 'Check status',
+            variant: 'primary',
+            onClick: () =>
+              void checkUnconfirmedAnswer(
+                apiBase,
+                event,
+                requestEventId,
+                view,
+                station,
+              ),
+          },
+        ]
+      : undefined,
+    undefined,
+    'error',
+  );
+}
+
+/**
+ * Reads the request's current state (read-only; it sends nothing). Resolved:
+ * the decision, or another, landed. Open and answerable: inspection releases
+ * the lock on the uncertain decision, so the request is offered again. Still
+ * unknown: the same notice, with Check status again.
+ */
+async function checkUnconfirmedAnswer(
+  apiBase: string,
+  event: Extract<OrchestrationEvent, { method: 'request.opened' }>,
+  requestEventId: string,
+  view: ApprovalToastView,
+  station?: StationStateScope,
+) {
+  try {
+    const { inspectApprovalAnswer } = await import('./answerRequest');
+    if (station && !station.isCurrent()) return;
+    const state = await inspectApprovalAnswer(
+      station?.targetApiBase ?? apiBase,
+      {
+        ...(station ? { requestScope: station.requestScope } : {}),
+        threadId: event.threadId,
+        requestId: event.requestId,
+        requestEventId,
+      },
+    );
+    if (state === 'already-settled') {
+      toastStore.show(
+        `${view.toolName}: this request is no longer open.`,
+        event.threadId,
+        5000,
+      );
+      return;
+    }
+    const chat = activeChatsStore
+      .forStation(station)
+      .getChatForExecutionSession(event.threadId);
+    if (chat?.pendingApprovals?.includes(event.requestId))
+      showApprovalToast(apiBase, event, view, station);
+  } catch (error) {
+    if (station && !station.isCurrent()) return;
+    showUnconfirmedAnswerToast(
+      apiBase,
+      event,
+      view,
+      describeStationFailure(error).body,
+      station,
+    );
   }
 }
 

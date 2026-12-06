@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Project picker's Create project entry: it opens the standard New Project form with Start empty selected (it said Blank workspace). The draft's selection and cancel behaviour are unchanged.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

@@ -85,7 +85,9 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
+      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
       expect.objectContaining({
@@ -98,6 +100,7 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
+      expect.objectContaining({ id: 'prompt-links', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
@@ -107,7 +110,9 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
+      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
       expect.objectContaining({
@@ -120,6 +125,7 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
+      expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
     expect(selectProbe(probe)).toBe('skipped');
@@ -147,6 +153,23 @@ describe('FeaturePreviewRegistry', () => {
     expect(selectProbe(bindProbe(restarted))).toBe('probed');
   });
 
+  test('the quiet sidebar is the only shell, so its graduated id is never offered, even when an operator had turned it on', async () => {
+    const directory = home();
+    mkdirSync(join(directory, 'config'), { recursive: true });
+    writeFileSync(
+      featurePreviewStatePath(directory),
+      JSON.stringify({ 'quiet-sidebar': { enabled: true } }),
+    );
+    const registry = new FeaturePreviewRegistry(directory, logger);
+
+    expect(registry.list().map((preview) => preview.id)).not.toContain(
+      'quiet-sidebar',
+    );
+    await expect(
+      registry.setEnabled('quiet-sidebar', false),
+    ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
+  });
+
   test('cannot toggle or list a persisted id that has no live consumer', async () => {
     const directory = home();
     const registry = new FeaturePreviewRegistry(directory, logger);
@@ -163,7 +186,9 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
+      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
       expect.objectContaining({
@@ -176,6 +201,7 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
+      expect.objectContaining({ id: 'prompt-links', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(
       FeaturePreviewNotOfferedError,

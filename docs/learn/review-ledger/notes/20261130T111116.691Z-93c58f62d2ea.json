@@ -1,0 +1,9 @@
+{
+  "revision": "04ee6e4072cfecbbfe3b79f946e7cf0c39d6dacc",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the live-textarea childList exclusion against ChatInputArea reservation and per-input sizing, status placement and structural row observations. Existing composer hierarchy, status-room and phone navigation/draft claims remain accurate; no prose change. Mounted browser regression fails on unchanged production then passes with repair; 138 focused tests passed. Independent narrow verification caught typing-driven observer recreation with the exclusion retained and restored source byte-identically. Component-fixture visuals at 390/1440 light/dark inspected. Matched timings show lower layout work but mixed scripting/elapsed; no whole-app speed or physical-device/native qualification claimed.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the live-textarea childList exclusion against ChatInputArea reservation and per-input sizing, status placement and structural row observations. Existing composer hierarchy, status-room and phone navigation/draft claims remain accurate; no prose change. Mounted browser regression fails on unchanged production then passes with repair; 138 focused tests passed. Independent narrow verification caught typing-driven observer recreation with the exclusion retained and restored source byte-identically. Component-fixture visuals at 390/1440 light/dark inspected. Matched timings show lower layout work but mixed scripting/elapsed; no whole-app speed or physical-device/native qualification claimed.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

@@ -1,7 +1,7 @@
 # Agent smoke confidence
 
 Station reports agent readiness as evidence, not as one ambiguous `Ready` flag.
-Opening New Chat or Connections never sends a prompt.
+Opening New Chat or Customize never sends a prompt.
 
 ## Evidence levels
 
@@ -34,7 +34,7 @@ phone/native behavior.
 
 ## Check a connection in the UI
 
-**Connections → Engines → Check connection** runs the same bounded turn, with a
+**Customize → Engines → Check connection** runs the same bounded turn, with a
 visible allowance disclosure. Save changes first. The check can retry retained
 authentication failures; missing binaries and other prerequisites still block it.
 When the catalog is temporarily empty, a previously selected model can be checked
@@ -581,13 +581,13 @@ outputs are **NOT_VERIFIED** by the deterministic fixture suite.
 
 ### Delivery API route audit
 
-The mounted route owners are `runtime-routes.ts:3219` (`/agents`), `:3251`
-(`/api/skills`) and `:3912` (`/integrations`). Setup requires an operator
+The mounted route owners are `runtime-routes.ts:4911` (`/agents`), `:4943`
+(`/api/skills`) and `:5922` (`/integrations`, the tool routes). Setup requires an operator
 credential with authority to author command-backed integrations; the integration
 management middleware and command-choice gate are not bypassed by a probe.
 `validate()` parses JSON and applies the named schema
-(`src-server/routes/schemas/schema-validation.ts:67`). GET/DELETE leaves use
-`param()` (`:114`) plus the named service's ownership/existence checks; they have
+(`src-server/routes/schemas/schema-validation.ts:76`). GET/DELETE leaves use
+`param()` (`:140`) plus the named service's ownership/existence checks; they have
 no body schema. The probe sends no PUT requests.
 
 | Probe request | Real route owner | Validation / submitted body |

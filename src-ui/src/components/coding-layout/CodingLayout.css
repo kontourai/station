@@ -85,14 +85,6 @@
   flex: none;
 }
 
-.coding-terminal {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--terminal-background);
-}
-
 /* Terminal tabs */
 .coding-layout__terminal-tabs {
   display: flex;
@@ -127,11 +119,6 @@
 }
 
 /* How a script tab's run is going or ended, inside the tab's height. */
-.coding-layout__terminal-tab-status {
-  padding: 0 var(--k-space-1);
-  line-height: 1.4;
-}
-
 .coding-layout__terminal-tab:hover {
   color: var(--text-primary);
 }
@@ -555,15 +542,13 @@
   line-height: 1.5;
 }
 
-.workflow-plan-panel__actions,
-.workflow-plan-panel__view-switcher {
+.workflow-plan-panel__actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.workflow-plan-panel__action,
-.workflow-plan-panel__view-tab {
+.workflow-plan-panel__action {
   border: 1px solid var(--border-primary);
   background: transparent;
   color: var(--text-secondary);
@@ -573,8 +558,7 @@
   cursor: pointer;
 }
 
-.workflow-plan-panel__action:disabled,
-.workflow-plan-panel__view-tab:disabled {
+.workflow-plan-panel__action:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -587,9 +571,7 @@
   color: var(--status-error);
 }
 
-.workflow-plan-panel__action:hover:not(:disabled),
-.workflow-plan-panel__view-tab:hover:not(:disabled),
-.workflow-plan-panel__view-tab.is-active {
+.workflow-plan-panel__action:hover:not(:disabled) {
   border-color: var(--accent-primary);
   color: var(--text-primary);
 }
@@ -633,13 +615,6 @@
   min-height: 0;
   overflow: auto;
   padding: 16px;
-}
-
-.workflow-plan-panel__view-tab {
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
 }
 
 .workflow-plan-panel__summary > div {
@@ -752,22 +727,4 @@
 
 .workflow-plan-panel__markdown > *:first-child {
   margin-top: 0;
-}
-.coding-terminal-shell {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.coding-terminal-connection {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-  padding: var(--k-space-2);
-  flex-shrink: 0;
-  border-bottom: var(--k-border-thin) solid var(--k-line);
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
 }

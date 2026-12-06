@@ -268,6 +268,7 @@ export function agentActivityRowFromSummary(
     isLoaded: summary.isLoaded,
     ...(summary.draft !== undefined ? { draft: summary.draft } : {}),
     ...(summary.lastEventAt ? { lastEventAt: summary.lastEventAt } : {}),
+    ...(summary.lastTurnCutOff ? { cutOff: true as const } : {}),
   };
 }
 
@@ -768,6 +769,9 @@ export function wireAgentActivityPublisher(
           row.finishQuiet === true ||
           (row.finishReleased === true && row.finishRelease?.key !== entryKey))
           ? { quietFinish: true as const }
+          : {}),
+        ...(phase === 'completed' && row.cutOff === true
+          ? { cutOff: true as const }
           : {}),
       });
     }

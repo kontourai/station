@@ -1,0 +1,9 @@
+{
+  "revision": "43622826da416608539c0fc06a0b7ddd529e7b22",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked: a failed automatic engine candidate now uses the setup failure formatter (a named cause, or the Customize > Engines pointer) instead of the generic retry line; the still-starting notice is kept. The pages describe the first-run flow and do not state the failure sentence.","inputs":["src-ui/src/components/modals/AutomaticEnginePreparation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: a failed automatic engine candidate now uses the setup failure formatter (a named cause, or the Customize > Engines pointer) instead of the generic retry line; the still-starting notice is kept. The pages describe the first-run flow and do not state the failure sentence.","inputs":["src-ui/src/components/modals/AutomaticEnginePreparation.tsx"]}
+  ]
+}
