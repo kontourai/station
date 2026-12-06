@@ -87,7 +87,18 @@ test('the CLI passes inherited and shrinking findings, refuses growth and new fi
   expect(grown.stderr).not.toContain('jargon:reconcile');
   expect(grown.stderr).not.toContain('Sync.test.tsx');
 
-  const updated = run('--update');
+  // A rewrite may tighten a baseline but not quietly accept new findings.
+  const refused = run('--update');
+  expect(refused.status, refused.stdout).toBe(1);
+  expect(refused.stderr).toContain('Refusing to write a baseline that grows');
+  expect(refused.stderr).toContain('src-ui/src/views/New.tsx: issue-ref (+1)');
+  expect(
+    JSON.parse(readFileSync(baseline, 'utf8')).files[
+      'src-ui/src/views/New.tsx'
+    ],
+  ).toBeUndefined();
+
+  const updated = run('--update', '--allow-growth');
   expect(updated.status, updated.stderr).toBe(0);
   expect(JSON.parse(readFileSync(baseline, 'utf8'))).toEqual({
     version: 1,
