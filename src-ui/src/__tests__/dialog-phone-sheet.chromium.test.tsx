@@ -41,6 +41,10 @@ function phoneMarkup(size?: 'sm' | 'md' | 'lg') {
   ) as HTMLElement;
   // `ResponsiveDialogSurface` sets this on a phone (`useIsMobile`).
   overlay.setAttribute('data-sheet', '');
+  // The surface's inline viewport sizes are jsdom's (768px tall); Chromium
+  // measures its own.
+  overlay.removeAttribute('style');
+  overlay.querySelector('.station-dialog')?.removeAttribute('style');
   return overlay.outerHTML;
 }
 

@@ -460,7 +460,7 @@ const row = <Button variant="link" />;`,
     expect(
       inspectComponentStyle(
         file,
-        `import Button from '../forms/Button';
+        `import Button from '../forms/Field';
 const row = <Button variant="link" />;`,
       ),
     ).toEqual([]);

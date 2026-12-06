@@ -30,9 +30,9 @@
 
 /* In the sidebar a failed chunk is the state family's compact row, not the
    card above: "Couldn't load {surface}", Retry, and Reload behind the row's
-   overflow. The two actions sit together at the row's end. */
-.lazy-boundary__row-actions {
-  display: inline-flex;
+   overflow. The family's action slot holds the two controls side by side. */
+.lazy-boundary__row .empty__action {
+  display: flex;
   align-items: center;
   gap: var(--st-space-label);
 }

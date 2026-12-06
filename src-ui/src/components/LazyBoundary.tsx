@@ -145,8 +145,10 @@ export function LazyBoundaryError({
           variant="compact"
           mark="glyph"
           title={`Couldn't load ${thing}`}
+          // The family's own action slot holds both: Retry, then the overflow
+          // with Reload behind it.
           action={
-            <span className="lazy-boundary__row-actions">
+            <>
               <Button variant="ghost" tone="link" size="sm" onClick={onRetry}>
                 Retry
               </Button>
@@ -160,7 +162,7 @@ export function LazyBoundaryError({
                   },
                 ]}
               />
-            </span>
+            </>
           }
         />
       </div>
