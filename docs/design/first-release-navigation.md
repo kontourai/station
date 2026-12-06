@@ -110,6 +110,8 @@ On a phone: A bottom sheet at 86% height, one column, with 44px rows. The footer
 5. **"Ask": "Ask Station about …" opens a new chat with the text.** Chat can do what screens do. No such fallthrough exists in the palette today. _(new screen state; slice 2.18)_
 6. **Footer hints: ↑↓ Move, ↵ Open, ⌘↵ Open beside, ">" for actions only.** _(layout; slice 2.18)_
 
+Amended while building (slice 2.18): the shortcuts shown are the app's own bindings, so New chat reads ⌘T (Ctrl+T), not ⌘N. The footer spells Enter as a word ("Enter", "⌘Enter"), because "↵" is outside the bundled fonts and would fall back to a host font. ⌘Enter opens an app beside the page; any other row opens as Enter does. Rows have no icons in the first release: the Customize item marks load with the Customize page, and the palette is in the first bundle. A row's keyboard chords are hidden wherever the footer is.
+
 ## Feature calls
 
 | Feature | Call | Reason |

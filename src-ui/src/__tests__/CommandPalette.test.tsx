@@ -254,6 +254,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 }));
 
 import { CommandPalette } from '../components/CommandPalette';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 
 afterEach(() => {
   indexRebuilds.count = 0;
@@ -2212,6 +2213,27 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(rowsOf('Actions')).not.toContain('Report a problem');
   });
 
+  // ">" leads with the same four Actions as the empty palette (navigation-22 6).
+  test('a ">" with nothing after it leads with the empty palette’s four Actions in the same order, then the rest once each', async () => {
+    await renderCommandPalette();
+    open();
+    const lead = rowsOf('Actions');
+    expect(lead).toEqual([
+      'New chat',
+      'New project',
+      'Connect a device',
+      'Add a provider',
+    ]);
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '>' } });
+    const listed = rowsOf('Actions');
+
+    expect(listed.slice(0, lead.length)).toEqual(lead);
+    expect(listed.length).toBeGreaterThan(lead.length);
+    expect(listed).toContain('Report a problem');
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
   test('more Actions appear as you type', async () => {
     await renderCommandPalette();
     open();
@@ -2349,6 +2371,50 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     });
     expect(navigateMock).toHaveBeenCalledWith('/automations');
     expect(openInRegionMock).not.toHaveBeenCalled();
+  });
+
+  // A row's chord is a keyboard hint like the footer, so both hide together.
+  describe.each([
+    ['a phone', (query: string) => query === MOBILE_MEDIA_QUERY],
+    ['a coarse pointer', (query: string) => query === '(pointer: coarse)'],
+  ])('on %s', (_label, matches) => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    test('rows draw no chord, there is no Esc key and no footer', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: matches(query),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      await renderCommandPalette();
+      open();
+
+      expect(rowsOf('Actions')).toContain('New chat');
+      expect(document.querySelectorAll('.command-palette__key')).toHaveLength(
+        0,
+      );
+      expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
+      // A row with no kind tag shows nothing on the right.
+      const row = screen.getByRole('option', { name: /^New chat/ });
+      expect(row.querySelector('kbd')).toBeNull();
+      expect(row.textContent).toBe('New chat');
+    });
+  });
+
+  test('on a desktop a row draws its chord, in the same keycap as the footer and Esc', async () => {
+    await renderCommandPalette();
+    open();
+
+    const row = screen.getByRole('option', { name: /^New chat/ });
+    const chord = row.querySelector('kbd');
+    expect(chord?.textContent).toMatch(/^(⌘T|Ctrl\+T)$/);
+    expect(chord?.className).toBe('command-palette__key');
+    const keycaps = Array.from(document.querySelectorAll('kbd'));
+    expect(keycaps.length).toBeGreaterThan(4);
+    for (const keycap of keycaps) {
+      expect(keycap.className).toBe('command-palette__key');
+    }
   });
 
   // Change 6: the footer's hints.

@@ -90,6 +90,7 @@ import {
   GO_TO_GROUP,
   groupRanked,
   isFrecencyEligible,
+  leadWithEmptyQueryActions,
   type PaletteCommand,
   type PaletteGroup,
   parsePaletteQuery,
@@ -1120,13 +1121,25 @@ export function CommandPalette() {
   const isEmptyQuery = query.trim().length === 0 && !actionsOnly;
   const isMobileLayout = useIsMobile();
   const coarsePointer = useCoarsePointer();
+  // Keyboard hints (the footer, the Esc key and a row's chord) mean nothing to
+  // a finger, so one condition hides them together.
+  const showKeyboardHints = !coarsePointer && !isMobileLayout;
+  // `>` with nothing after it lists the Actions in the order the empty palette
+  // leads with, then the rest as they were ranked.
+  const listed = useMemo(
+    () =>
+      actionsOnly && query.trim().length === 0
+        ? leadWithEmptyQueryActions(ranked)
+        : ranked,
+    [actionsOnly, query, ranked],
+  );
   // `navigation-22`: an empty palette is Go to, the common Actions and the
   // open Chats; a typed query ranks the whole index in its own groups and ends
   // with "Ask Station about …", which opens a new chat with the text.
   const askText = query.trim();
   const groups = useMemo<PaletteGroup[]>(() => {
     if (isEmptyQuery) return emptyQueryGroups(commands);
-    const grouped = groupRanked(ranked);
+    const grouped = groupRanked(listed);
     if (actionsOnly || askText.length === 0) return grouped;
     const ask: PaletteCommand = {
       id: ASK_COMMAND_ID,
@@ -1140,7 +1153,7 @@ export function CommandPalette() {
       },
     };
     return [...grouped, { label: ASK_GROUP, commands: [{ ...ask, score: 0 }] }];
-  }, [isEmptyQuery, commands, ranked, actionsOnly, askText, setDockState]);
+  }, [isEmptyQuery, commands, listed, actionsOnly, askText, setDockState]);
   // The rows in the order they are drawn. Arrow keys, Enter and the
   // announced option all index this list, so the highlighted row is the one
   // that runs even when grouping reorders the ranked results.
@@ -1300,8 +1313,8 @@ export function CommandPalette() {
                 setActiveIndex(0);
               }}
             />
-            {!isMobileLayout && !coarsePointer && (
-              <kbd className="command-palette__esc">esc</kbd>
+            {showKeyboardHints && (
+              <kbd className="command-palette__key">esc</kbd>
             )}
           </div>
         </div>
@@ -1447,8 +1460,8 @@ export function CommandPalette() {
                             </small>
                           )}
                         </span>
-                        {cmd.shortcut ? (
-                          <kbd className="command-palette__option-shortcut">
+                        {cmd.shortcut && showKeyboardHints ? (
+                          <kbd className="command-palette__key">
                             {cmd.shortcut}
                           </kbd>
                         ) : cmd.kind ? (
@@ -1464,7 +1477,7 @@ export function CommandPalette() {
             ))}
           </ul>
         )}
-        {!coarsePointer && !isMobileLayout && <PaletteKeyLegend />}
+        {showKeyboardHints && <PaletteKeyLegend />}
       </div>
     </div>
   );
@@ -1481,16 +1494,17 @@ function PaletteKeyLegend() {
   return (
     <ul className="command-palette__legend" aria-label="Palette keys">
       <li>
-        <kbd>↑↓</kbd> Move
+        <kbd className="command-palette__key">↑↓</kbd> Move
       </li>
       <li>
-        <kbd>Enter</kbd> Open
+        <kbd className="command-palette__key">Enter</kbd> Open
       </li>
       <li>
-        <kbd>{`${modifier}Enter`}</kbd> Open beside
+        <kbd className="command-palette__key">{`${modifier}Enter`}</kbd> Open
+        beside
       </li>
       <li className="command-palette__legend-end">
-        Type <kbd>&gt;</kbd> for actions only
+        Type <kbd className="command-palette__key">&gt;</kbd> for actions only
       </li>
     </ul>
   );

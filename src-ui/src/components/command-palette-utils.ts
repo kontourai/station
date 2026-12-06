@@ -246,6 +246,21 @@ const EMPTY_QUERY_ACTION_IDS: readonly string[] = [
   'action:add-provider',
 ];
 
+/**
+ * `>` with nothing after it (`navigation-22` 6): the Actions the empty palette
+ * leads with come first, in its order, then every other row as it was ranked. A
+ * lead Action that is disabled keeps its ranked place instead.
+ */
+export function leadWithEmptyQueryActions(
+  ranked: ScoredCommand[],
+): ScoredCommand[] {
+  const lead = EMPTY_QUERY_ACTION_IDS.flatMap((id) =>
+    ranked.filter((command) => command.id === id && !command.disabled),
+  );
+  const led = new Set(lead.map((command) => command.id));
+  return [...lead, ...ranked.filter((command) => !led.has(command.id))];
+}
+
 /** Open chats listed when the query is empty; typing reaches the rest. */
 const EMPTY_QUERY_CHAT_LIMIT = 6;
 

@@ -253,6 +253,8 @@ describe('CommandPaletteEntry (#4694)', () => {
     // palette is a one-column bottom sheet (navigation-22).
     expect(groupRows('Actions')).toContain('New chat');
     expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
+    // ...and no row shows a chord either: the keys are hidden together.
+    expect(document.querySelector('.command-palette__key')).toBeNull();
     expect(document.querySelector('.command-palette--sheet')).not.toBeNull();
     expect(
       document.querySelector('.command-palette__group-rows--columns'),
@@ -331,7 +333,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
     expect(legend.textContent).toContain('Open beside');
     expect(legend.textContent).toContain('for actions only');
     // Esc is named once, on the search field.
-    expect(document.querySelector('.command-palette__esc')?.textContent).toBe(
+    expect(document.querySelector('.command-palette__key')?.textContent).toBe(
       'esc',
     );
   });

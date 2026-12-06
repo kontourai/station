@@ -119,7 +119,10 @@
    room, left to right and then down (the order the arrow keys walk). */
 .command-palette__group-rows {
   margin: 0;
-  padding: 0;
+  /* Inset, so the active row's highlight is a rounded block that stops short of
+     the palette's edge and of the other column's. The option takes the same
+     amount off its own padding, so labels stay where the headings are. */
+  padding: 0 var(--k-space-2);
   list-style: none;
 }
 
@@ -132,14 +135,18 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
+  padding: 8px calc(14px - var(--k-space-2));
+  border-radius: var(--k-radius-sm);
   cursor: pointer;
   color: var(--text-primary);
   font-size: var(--text-md);
 }
 
+/* The palette rests on the panel, so the active row uses the panel's own hover
+   step: --bg-hover mixes into the page background and disappears on a dark
+   panel (station#3305). */
 .command-palette__option--active {
-  background: var(--bg-hover, var(--bg-tertiary));
+  background: var(--bg-hover-panel);
 }
 
 .command-palette__option-icon {
@@ -168,17 +175,6 @@
   color: var(--text-tertiary);
 }
 
-.command-palette__option-shortcut {
-  flex: 0 0 auto;
-  padding: 2px 6px;
-  border: 1px solid var(--k-line);
-  border-radius: 4px;
-  background: var(--k-panel-raised);
-  color: var(--k-text-muted);
-  font-family: var(--k-font-mono);
-  font-size: var(--k-text-sm);
-}
-
 .command-palette__pane-notice {
   display: grid;
   gap: 4px;
@@ -197,9 +193,12 @@
   font-size: var(--k-text-sm);
 }
 
-/* The Esc hint at the search field's end, a keycap like the footer's. */
-.command-palette__esc {
+/* The one keycap: a row's chord, the Esc hint at the search field's end and the
+   footer's keys. It is no taller than the text beside it, so a row with a chord
+   is the height of a row without one. */
+.command-palette__key {
   flex: 0 0 auto;
+  min-width: 1.5em;
   padding: 0 var(--k-space-1);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-sm);
@@ -207,6 +206,7 @@
   color: var(--k-text-muted);
   font-family: var(--k-font-mono);
   font-size: var(--k-text-sm);
+  text-align: center;
 }
 
 /* The palette's own keys, its footer (not rendered for a coarse pointer or on
@@ -231,15 +231,4 @@
 
 .command-palette__legend-end {
   margin-inline-start: auto;
-}
-
-.command-palette__legend kbd {
-  min-width: 1.5em;
-  padding: 0 var(--k-space-1);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-panel-raised);
-  font-family: var(--k-font-mono);
-  font-size: var(--k-text-sm);
-  text-align: center;
 }

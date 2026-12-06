@@ -270,6 +270,10 @@ test.describe('Command palette', () => {
       );
     const at = (texts: string[], prefix: string) =>
       texts.findIndex((text) => text.startsWith(prefix));
+    // Both rows are there, so the ordering below compares two real positions
+    // and not a missing row's -1.
+    expect(at(preferredOrder, 'Activity')).toBeGreaterThanOrEqual(0);
+    expect(at(preferredOrder, 'Agents')).toBeGreaterThanOrEqual(0);
     expect(at(preferredOrder, 'Activity')).toBeLessThan(
       at(preferredOrder, 'Agents'),
     );
@@ -290,6 +294,8 @@ test.describe('Command palette', () => {
             (text) => text.startsWith('Agents') || text.startsWith('Activity'),
           ),
       );
+    expect(at(resetOrder, 'Agents')).toBeGreaterThanOrEqual(0);
+    expect(at(resetOrder, 'Activity')).toBeGreaterThanOrEqual(0);
     expect(at(resetOrder, 'Agents')).toBeLessThan(at(resetOrder, 'Activity'));
   });
 });
@@ -375,5 +381,32 @@ test.describe('Command palette entry — desktop', () => {
       page.getByRole('dialog', { name: 'Command palette' }),
     ).toHaveCount(0);
     await expect(entry).toBeFocused();
+  });
+
+  test('a row with a chord is as tall as a row without one', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Search or jump to…' })
+      .click();
+    await expectGuidedEmptyState(page);
+
+    const heightOf = async (name: RegExp) => {
+      const row = page.getByRole('option', { name }).first();
+      await expect(row).toBeVisible();
+      const box = await row.boundingBox();
+      return box?.height ?? 0;
+    };
+    const plain = await heightOf(/^Home/);
+    expect(plain).toBeGreaterThan(0);
+    // Settings, New chat and New project each carry a chord.
+    for (const name of [/^Settings/, /^New chat/, /^New project/]) {
+      await expect(
+        page.getByRole('option', { name }).first().locator('kbd'),
+      ).toHaveCount(1);
+      expect(await heightOf(name)).toBe(plain);
+    }
   });
 });
