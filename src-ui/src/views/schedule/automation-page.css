@@ -287,9 +287,3 @@ p.automation-page__muted.automation-page__notice {
 .automation-page .automation-page__callout {
   margin-bottom: var(--k-space-4);
 }
-
-/* How Run now ended, on its own line under the header actions. */
-.automation-page .automation-page__outcome {
-  display: flex;
-  margin-bottom: var(--k-space-3);
-}

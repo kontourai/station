@@ -287,7 +287,3 @@ legend.discover__facet-title {
     min-height: var(--touch-target-min);
   }
 }
-
-.discover__outcome {
-  display: flex;
-}

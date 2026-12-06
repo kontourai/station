@@ -6,7 +6,7 @@ import {
   usePluginsQuery,
   useReloadPluginsMutation,
 } from '@kontourai/station-sdk';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import type { RegistryItem } from '../../components/registry/RegistryCatalog';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -69,6 +69,8 @@ export function usePluginCatalogInstall({
   const pluginMutation = usePluginRegistryInstallMutation();
   // Which installed plugins read Needs recovery, so an install of one offers
   // Recover instead of a second copy.
+  // The app the last install was for, so its chip sits on its own card.
+  const [installingId, setInstallingId] = useState<string | null>(null);
   const pluginsQuery = usePluginsQuery();
   const { data: installedPluginRows } = pluginsQuery;
   // An install whose answer never came is checked against the installed list
@@ -80,7 +82,12 @@ export function usePluginCatalogInstall({
     restart: () => void;
   } | null>(null);
   const install = useConfirmedWrite<
-    { variables: Parameters<typeof pluginMutation.mutate>[0]; name?: string },
+    {
+      variables: Parameters<typeof pluginMutation.mutate>[0];
+      name?: string;
+      /** It was installed before this press: its presence proves nothing. */
+      alreadyInstalled: boolean;
+    },
     unknown
   >({
     write: ({ variables }) =>
@@ -90,8 +97,8 @@ export function usePluginCatalogInstall({
           onError: reject,
         }),
       ),
-    readBack: async ({ name }) => {
-      if (!name) return 'unknown';
+    readBack: async ({ name, alreadyInstalled }) => {
+      if (!name || alreadyInstalled) return 'unknown';
       const answer = await pluginsQuery.refetch();
       if (answer.isError || !answer.data) return 'unknown';
       return answer.data.some(
@@ -99,16 +106,12 @@ export function usePluginCatalogInstall({
           row.name === name && !('status' in row && row.status === 'rejected'),
       )
         ? 'applied'
-        : 'not-applied';
+        : 'absent';
     },
     onSaved: (result) => {
       void finishInstall.current?.onSuccess(result);
     },
   });
-  // A refusal says why in words the caller already shows.
-  useEffect(() => {
-    if (install.state.kind === 'refused') setMessage(install.state.said);
-  }, [install.state, setMessage]);
 
   /**
    * Starts an install at the preview: the decision the server needs is about
@@ -370,7 +373,14 @@ export function usePluginCatalogInstall({
       restart: () => startInstall('plugins', item, itemId),
     };
     install.reset();
-    void install.run({ variables, name: installedPluginName });
+    setInstallingId(itemId);
+    void install.run({
+      variables,
+      name: installedPluginName,
+      alreadyInstalled: (installedPluginRows ?? []).some(
+        (row) => row.name === installedPluginName,
+      ),
+    });
   };
 
   const modal: ReactNode = pluginInstallPreview ? (
@@ -407,6 +417,7 @@ export function usePluginCatalogInstall({
      * install is said by its own toast, so it is not said twice.
      */
     installOutcome: {
+      itemId: installingId,
       state:
         install.state.kind === 'saved'
           ? ({ kind: 'idle' } as const)

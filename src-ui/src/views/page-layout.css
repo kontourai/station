@@ -224,6 +224,11 @@
   flex: 0 0 auto;
 }
 
+.page-row__outcome {
+  display: flex;
+  align-items: center;
+}
+
 .page-row__status {
   color: var(--text-muted);
   font-size: 0.75rem;
@@ -317,6 +322,15 @@
   .page-row__aside,
   .page-row__control {
     width: 100%;
+  }
+
+  /* A write's outcome chip takes its own line above the control, so the
+     description keeps the row's full width. */
+  .page-row__aside {
+    flex-wrap: wrap;
+  }
+  .page-row__outcome {
+    flex-basis: 100%;
   }
 
   .page-row__facts {

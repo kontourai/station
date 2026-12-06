@@ -44,6 +44,13 @@ export function DeleteAutomationDialog({
       historyMode="none"
       footer={
         <>
+          <WriteOutcome
+            lead
+            state={outcome}
+            words={DELETE_WORDS}
+            onCheck={onCheck}
+            onRetry={onDelete}
+          />
           <Button ref={cancelRef} variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
@@ -77,12 +84,6 @@ export function DeleteAutomationDialog({
           </Button>
         </>
       )}
-      <WriteOutcome
-        state={outcome}
-        words={DELETE_WORDS}
-        onCheck={onCheck}
-        onRetry={onDelete}
-      />
     </Dialog>
   );
 }

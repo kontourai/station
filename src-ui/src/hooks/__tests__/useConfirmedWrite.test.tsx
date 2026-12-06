@@ -17,28 +17,34 @@ const timeout = () => new StationHttpError(504, 'Gateway Timeout');
 const refusedBeforeWrite = () =>
   new StationHttpError(409, 'Name already used', { persisted: false });
 
-type Confirm = 'applied' | 'not-applied' | 'unknown';
+type Read = 'applied' | 'absent' | 'unknown';
 
 /** A control that saves a name and shows its outcome chip beside it. */
 function Harness({
   write,
   readBack,
   refusal,
-  idempotent,
+  replayable,
   onSaved,
+  readDeadlineMs,
+  clearSavedAfterMs,
 }: {
   write: (name: string) => Promise<string>;
-  readBack?: (name: string) => Promise<Confirm>;
+  readBack?: (name: string) => Promise<Read>;
   refusal?: Parameters<typeof useConfirmedWrite<string, string>>[0]['refusal'];
-  idempotent?: boolean;
+  replayable?: boolean;
   onSaved?: (result: string | undefined, name: string) => void;
+  readDeadlineMs?: number;
+  clearSavedAfterMs?: number;
 }) {
   const save = useConfirmedWrite<string, string>({
     write,
     readBack,
     refusal,
-    idempotent,
+    replayable,
     onSaved,
+    readDeadlineMs,
+    clearSavedAfterMs,
     rereadDelaysMs: [0, 0],
   });
   return (
@@ -72,131 +78,181 @@ describe('useConfirmedWrite', () => {
     expect(onSaved).toHaveBeenCalledWith('ok', 'Daily');
   });
 
-  it('checks a timed-out write before inviting anything, and ends Saved when it landed', async () => {
+  it('Saved is a moment: it goes after clearSavedAfterMs', async () => {
+    render(<Harness write={async () => 'ok'} clearSavedAfterMs={30} />);
+    await press('Save');
+    expect(screen.getByText('Saved')).toBeTruthy();
+    await vi.waitFor(() => expect(screen.queryByText('Saved')).toBeNull());
+  });
+
+  it('a timed-out write is read back, and a read that names its own effect ends Saved without a second write', async () => {
     const write = vi.fn().mockRejectedValue(timeout());
-    const confirm = vi.fn().mockResolvedValue('applied');
+    const readBack = vi.fn().mockResolvedValue('applied');
     const onSaved = vi.fn();
-    render(<Harness write={write} readBack={confirm} onSaved={onSaved} />);
+    render(<Harness write={write} readBack={readBack} onSaved={onSaved} />);
     await press('Save');
     expect(await screen.findByText('Saved')).toBeTruthy();
     expect(write).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith('Daily');
     expect(onSaved).toHaveBeenCalledWith(undefined, 'Daily');
-    expect(screen.queryByText('Retry')).toBeNull();
   });
 
-  it('reads Couldn’t confirm · Check when the re-reads cannot tell, never Retry', async () => {
+  it('shows Checking… while it reads, not Saving…', async () => {
+    let release!: (value: Read) => void;
+    const readBack = vi.fn(
+      () =>
+        new Promise<Read>((resolve) => {
+          release = resolve;
+        }),
+    );
+    render(
+      <Harness
+        write={vi.fn().mockRejectedValue(timeout())}
+        readBack={readBack}
+      />,
+    );
+    await press('Save');
+    expect(await screen.findByText('Checking…')).toBeTruthy();
+    expect(screen.queryByText('Saving…')).toBeNull();
+    await act(async () => release('applied'));
+    expect(await screen.findByText('Saved')).toBeTruthy();
+  });
+
+  it('a successful read that lacks the effect proves nothing: Couldn’t confirm · Check, never Not saved or Retry', async () => {
     const write = vi.fn().mockRejectedValue(timeout());
-    const confirm = vi
-      .fn()
-      .mockResolvedValueOnce('not-applied')
-      .mockResolvedValueOnce('unknown')
-      .mockResolvedValueOnce('not-applied');
-    render(<Harness write={write} readBack={confirm} />);
+    const readBack = vi.fn().mockResolvedValue('absent');
+    render(<Harness write={write} readBack={readBack} />);
     await press('Save');
     expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
-    expect(
-      screen.getByTitle("Station couldn't confirm whether it was saved."),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
+    expect(screen.queryByText('Not saved')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-    // The unknown outcome asked three times (the write, then two re-reads at
-    // most) and never wrote a second time.
-    expect(write).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
+    // The hover says what the read found, and is in the status region too.
+    expect(screen.getByTitle('Station found nothing saved.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(
+      'Station found nothing saved.',
+    );
   });
 
-  it('Check settles an unknown outcome from a fresh read', async () => {
+  it('Check reads again: a stale read after a landed write stays Couldn’t confirm, and a read that names the effect ends Saved', async () => {
     const write = vi.fn().mockRejectedValue(timeout());
-    const confirm = vi
-      .fn()
-      .mockResolvedValueOnce('unknown')
-      .mockResolvedValueOnce('unknown')
-      .mockResolvedValueOnce('unknown')
-      .mockResolvedValueOnce('applied');
-    render(<Harness write={write} readBack={confirm} />);
-    await press('Save');
-    expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
-    await press('Check');
-    expect(screen.getByText('Saved')).toBeTruthy();
-    expect(write).toHaveBeenCalledTimes(1);
-  });
-
-  it('Check that finds nothing says so and offers Retry', async () => {
-    const write = vi.fn().mockRejectedValue(timeout());
-    const confirm = vi
-      .fn()
-      .mockResolvedValueOnce('unknown')
-      .mockResolvedValueOnce('unknown')
-      .mockResolvedValueOnce('unknown')
-      .mockResolvedValueOnce('not-applied');
-    render(<Harness write={write} readBack={confirm} />);
+    const readBack = vi
+      .fn<(name: string) => Promise<Read>>()
+      .mockResolvedValue('absent');
+    render(<Harness write={write} readBack={readBack} />);
     await press('Save');
     await screen.findByText("Couldn't confirm");
     await press('Check');
-    expect(screen.getByText('Not saved')).toBeTruthy();
-    expect(
-      screen.getByTitle('It said: Station found nothing saved.'),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
+    expect(screen.queryByText('Not saved')).toBeNull();
+    readBack.mockResolvedValue('applied');
+    await press('Check');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(write).toHaveBeenCalledTimes(1);
   });
 
-  it('without a way to ask, an idempotent write is checked by sending it again', async () => {
+  it('a write Station promised to replay is sent again by Check when a read cannot settle it', async () => {
     const write = vi
       .fn()
       .mockRejectedValueOnce(timeout())
       .mockResolvedValueOnce('first one');
-    render(<Harness write={write} idempotent />);
+    render(<Harness write={write} replayable />);
     await press('Save');
     expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
     await press('Check');
-    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(await screen.findByText('Saved')).toBeTruthy();
     expect(write).toHaveBeenCalledTimes(2);
   });
 
-  it('a refusal the Station made before writing is Not saved · Retry, with what it said, and nothing is re-read', async () => {
-    const confirm = vi.fn();
+  it('a write that is not replayable is never sent again by Check', async () => {
+    const write = vi.fn().mockRejectedValue(timeout());
+    render(<Harness write={write} />);
+    await press('Save');
+    await screen.findByText("Couldn't confirm");
+    await press('Check');
+    expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('a read that hangs does not answer: it is held to its own deadline', async () => {
+    const readBack = vi.fn(() => new Promise<Read>(() => {}));
+    render(
+      <Harness
+        write={vi.fn().mockRejectedValue(timeout())}
+        readBack={readBack}
+        readDeadlineMs={20}
+      />,
+    );
+    await press('Save');
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 3000 }),
+    ).toBeTruthy();
+    expect(readBack).toHaveBeenCalled();
+  });
+
+  it('a refusal Station marked as made before writing is Not saved · Retry, with what it said, and nothing is re-read', async () => {
+    const readBack = vi.fn();
     const write = vi
       .fn()
       .mockRejectedValueOnce(refusedBeforeWrite())
       .mockResolvedValueOnce('ok');
-    render(<Harness write={write} readBack={confirm} />);
+    render(<Harness write={write} readBack={readBack} />);
     await press('Save');
     expect(screen.getByText('Not saved')).toBeTruthy();
-    expect(screen.getByTitle(/^It said: /)).toBeTruthy();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByTitle('It said: Name already used')).toBeTruthy();
+    expect(readBack).not.toHaveBeenCalled();
     await press('Retry');
     expect(screen.getByText('Saved')).toBeTruthy();
     expect(write).toHaveBeenCalledTimes(2);
   });
 
-  it('a 4xx without the Station’s own marker is not believed to have stored nothing', async () => {
-    const write = vi
-      .fn()
-      .mockRejectedValue(new StationHttpError(400, 'Bad request'));
-    const confirm = vi.fn().mockResolvedValue('unknown');
-    render(<Harness write={write} readBack={confirm} />);
+  it('a bare 4xx without the marker is not believed to have stored nothing', async () => {
+    render(
+      <Harness
+        write={vi
+          .fn()
+          .mockRejectedValue(new StationHttpError(404, 'Not found'))}
+        readBack={vi.fn().mockResolvedValue('unknown')}
+      />,
+    );
     await press('Save');
     expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
     expect(screen.queryByText('Not saved')).toBeNull();
   });
 
-  it('a refusal a retry cannot change shows its fix instead of Retry', async () => {
-    const onFix = vi.fn();
-    const write = vi.fn().mockRejectedValue(refusedBeforeWrite());
+  it('a refusal the caller names by its structured code shows its fix in danger, never Retry', async () => {
     render(
       <Harness
-        write={write}
+        write={vi.fn().mockRejectedValue(refusedBeforeWrite())}
         refusal={() => ({
           retryable: false,
           fix: { chip: 'Name taken', action: 'Rename' },
         })}
-        onSaved={onFix}
       />,
     );
     await press('Save');
-    expect(screen.getByText('Name taken')).toBeTruthy();
+    const chip = screen.getByText('Name taken');
+    expect(chip.className).toContain('status-pill--negative');
     expect(screen.getByRole('button', { name: 'Rename' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('the action follows the chip after a · and has the link tone, and the hover is read in the status region', async () => {
+    render(
+      <Harness
+        write={vi.fn().mockRejectedValue(timeout())}
+        readBack={vi.fn().mockResolvedValue('unknown')}
+      />,
+    );
+    await press('Save');
+    await screen.findByText("Couldn't confirm");
+    const status = screen.getByRole('status');
+    expect(status.querySelector('.write-outcome__sep')?.textContent).toBe('·');
+    expect(
+      status.querySelector('.write-outcome__sep + button')?.className,
+    ).toContain('button--link');
+    expect(status.textContent).toContain(
+      "Station couldn't confirm whether it was saved.",
+    );
   });
 
   it('ignores an answer that arrives after a newer attempt began', async () => {

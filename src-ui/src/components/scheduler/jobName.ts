@@ -23,3 +23,22 @@ export function slugForJobName(
     candidates.find((candidate) => !taken.has(candidate)) ?? candidates[0]!
   );
 }
+
+/**
+ * The first free "{name} 2", "{name} 3", … among the automations loaded,
+ * compared as a person compares names (case and spacing aside). Absent while
+ * the list is not loaded: nothing is suggested from a list nobody has read.
+ */
+export function freeAutomationName(
+  name: string,
+  jobs: readonly Pick<SchedulerJob, 'name' | 'displayName'>[] | undefined,
+): string | undefined {
+  if (!jobs) return undefined;
+  const taken = new Set(jobs.map((job) => jobLabel(job).trim().toLowerCase()));
+  const base = name.trim();
+  for (let n = 2; n < 1000; n += 1) {
+    const candidate = `${base} ${n}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return undefined;
+}

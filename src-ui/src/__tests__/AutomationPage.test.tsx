@@ -44,6 +44,10 @@ const startup = vi.hoisted(() => ({
   active: false,
   listeners: new Set<() => void>(),
 }));
+const providers = vi.hoisted(() => ({
+  /** What the Station says the built-in provider can do. */
+  capabilities: ['request-key-replay'] as string[],
+}));
 const refetchJobs = vi.hoisted(() => vi.fn());
 const refetchRuns = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
@@ -110,6 +114,9 @@ vi.mock('../hooks/useScheduler', () => ({
     isRunning: () => false,
     markErrorShown: vi.fn(),
     getMissedCount: () => 0,
+  }),
+  useSchedulerProviders: () => ({
+    data: [{ id: 'built-in', capabilities: providers.capabilities }],
   }),
   useRunJob: () => run,
   useToggleJob: () => toggle,
@@ -218,6 +225,7 @@ beforeEach(() => {
   }
   navigate.mockReset();
   refetchJobs.mockReset();
+  providers.capabilities = ['request-key-replay'];
   refetchRuns.mockReset();
   toast.showToast.mockReset();
   openConversation.mockReset().mockResolvedValue(true);
@@ -1549,6 +1557,42 @@ describe('Delete', () => {
   });
 });
 
+describe('the delete dialog’s outcome chip', () => {
+  test('sits at the start of the footer, with Cancel and Delete after it, never in the body beside Pause instead', async () => {
+    refetchJobs.mockResolvedValue({ isError: true, data: undefined });
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'More actions for Daily repo digest',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    remove.mutate.mockImplementationOnce(
+      (_: string, options: { onError: (error: Error) => void }) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const chip = await screen.findByText("Couldn't confirm", undefined, {
+      timeout: 4000,
+    });
+    const footer = chip.closest('.station-dialog__footer')!;
+    expect(footer).toBeTruthy();
+    expect(
+      footer.firstElementChild?.classList.contains('write-outcome--lead'),
+    ).toBe(true);
+    expect(
+      [...footer.querySelectorAll('button')].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(['Check', 'Cancel', 'Delete']);
+    expect(
+      screen
+        .getByRole('button', { name: 'Pause instead' })
+        .closest('.station-dialog__footer'),
+    ).toBeNull();
+  });
+});
+
 describe('a read that fails while the automation is held', () => {
   test('keeps the page and what it shows, and says nothing is unreadable', () => {
     state.jobsError = true;
@@ -1570,22 +1614,30 @@ describe('a read that fails while the automation is held', () => {
 });
 
 describe('Run now', () => {
+  const failedRun = () =>
+    new SchedulerRunFailedError(
+      new StationHttpError(422, 'Scheduler job failed.'),
+      {
+        outcome: 'failed',
+        message: 'Scheduler job failed.',
+        runId: 'schedule:built-in:digest:run-9',
+      },
+    );
+  type Callbacks = {
+    onSuccess: () => void;
+    onError: (error: Error) => void;
+  };
+  const press = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+  const runNowButton = () =>
+    screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement;
+
   test('a run that started and ended in failure reads Ran · didn’t work with its run, and offers no retry', async () => {
     render(<AutomationPage name="digest" />);
-    run.mutate.mockImplementationOnce(
-      (_: string, options: { onError: (error: Error) => void }) =>
-        options.onError(
-          new SchedulerRunFailedError(
-            new StationHttpError(422, 'Scheduler job failed.'),
-            {
-              outcome: 'failed',
-              message: 'Scheduler job failed.',
-              runId: 'schedule:built-in:digest:run-9',
-            },
-          ),
-        ),
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(failedRun()),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    press();
     expect(await screen.findByText("Ran · didn't work")).toBeTruthy();
     expect(screen.queryByText(/Try again in a moment/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
@@ -1595,18 +1647,85 @@ describe('Run now', () => {
       '/automations/digest?run=schedule%3Abuilt-in%3Adigest%3Arun-9',
     );
     expect(run.mutate).toHaveBeenCalledTimes(1);
+    expect(run.mutate.mock.calls[0]![0]).toMatchObject({
+      target: 'digest',
+      requestKey: expect.any(String),
+    });
   });
 
-  test('a Run now that timed out is checked against the run list before anything invites another press', async () => {
-    run.mutate.mockImplementationOnce(
-      (_: string, options: { onError: (error: Error) => void }) =>
+  test('the chip is the header action group’s first item, before Run now, and in no separate line of its own', async () => {
+    render(<AutomationPage name="digest" />);
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(failedRun()),
+    );
+    press();
+    const chip = (await screen.findByText("Ran · didn't work")).closest(
+      '.action-row__status',
+    )!;
+    const row = chip.closest('.action-row')!;
+    expect(row.firstElementChild).toBe(chip);
+    expect(
+      chip.compareDocumentPosition(runNowButton()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(row.contains(runNowButton())).toBe(true);
+    expect(document.querySelector('.automation-page__outcome')).toBeNull();
+  });
+
+  test('a lost 422 ends as Ran · didn’t work with See run when the same key asks again, never as a green Ran', async () => {
+    run.mutate
+      .mockImplementationOnce((_: unknown, options: Callbacks) =>
         options.onError(new StationHttpError(504, 'Gateway Timeout')),
+      )
+      .mockImplementationOnce((_: unknown, options: Callbacks) =>
+        options.onError(failedRun()),
+      );
+    render(<AutomationPage name="digest" />);
+    press();
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    // Unknown: Run now stays off, so nothing can start a second paid run.
+    expect(runNowButton().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText("Ran · didn't work")).toBeTruthy();
+    expect(screen.queryByText('Ran')).toBeNull();
+    expect(screen.getByRole('button', { name: 'See run' })).toBeTruthy();
+    // The same key both times: Station answers it with the first run.
+    const [first, second] = run.mutate.mock.calls.map((call) => call[0]);
+    expect(second.requestKey).toBe(first.requestKey);
+    expect(runNowButton().disabled).toBe(false);
+  });
+
+  test('a run that is still going when asked again stays Couldn’t confirm', async () => {
+    run.mutate
+      .mockImplementationOnce((_: unknown, options: Callbacks) =>
+        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+      )
+      .mockImplementationOnce((_: unknown, options: Callbacks) =>
+        options.onError(new StationHttpError(409, 'still going')),
+      );
+    render(<AutomationPage name="digest" />);
+    press();
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await waitFor(() => expect(run.mutate).toHaveBeenCalledTimes(2));
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(runNowButton().disabled).toBe(true);
+  });
+
+  test('a manual run in the list near the press is not taken for it: nothing confirms without its key', async () => {
+    providers.capabilities = [];
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
     );
     refetchRuns.mockResolvedValue({
       isError: false,
       data: [
         logRun(
-          'now-1',
+          'decoy-1',
           new Date(Date.now()).toISOString(),
           {},
           { manual: true },
@@ -1614,28 +1733,55 @@ describe('Run now', () => {
       ],
     });
     render(<AutomationPage name="digest" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
-    expect(await screen.findByText('Ran')).toBeTruthy();
-    expect(run.mutate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    press();
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Ran')).toBeNull();
   });
 
-  test('a Run now whose answer never came and whose run is not found says Couldn’t confirm · Check', async () => {
-    run.mutate.mockImplementationOnce(
-      (_: string, options: { onError: (error: Error) => void }) =>
-        options.onError(new StationHttpError(504, 'Gateway Timeout')),
+  test('on a Station that does not replay keys, Check only reads: nothing is sent again, and Run now stays off', async () => {
+    providers.capabilities = [];
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(new StationHttpError(504, 'Gateway Timeout')),
     );
     refetchRuns.mockResolvedValue({ isError: false, data: [] });
     render(<AutomationPage name="digest" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    press();
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 });
+    refetchRuns.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await waitFor(() => expect(refetchRuns).toHaveBeenCalled());
     expect(
-      await screen.findByText("Couldn't confirm", undefined, {
-        timeout: 4000,
-      }),
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(run.mutate).toHaveBeenCalledTimes(1);
+    expect(runNowButton().disabled).toBe(true);
+  });
+
+  test('a plain 404 without Station’s marker may be a proxy’s: it is Couldn’t confirm, not Not run', async () => {
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(new StationHttpError(404, 'Not found')),
+    );
+    render(<AutomationPage name="digest" />);
+    press();
+    expect(
+      await screen.findByText("Couldn't confirm", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Not run')).toBeNull();
+  });
+
+  test('a refusal Station marked as made before anything started reads Not run · Retry', async () => {
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(
+        new StationHttpError(409, 'Held for the project', { persisted: false }),
+      ),
+    );
+    render(<AutomationPage name="digest" />);
+    press();
+    expect(await screen.findByText('Not run')).toBeTruthy();
+    expect(screen.getByTitle('It said: Held for the project')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 });
 

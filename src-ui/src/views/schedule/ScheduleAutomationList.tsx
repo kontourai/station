@@ -22,7 +22,6 @@ import {
   lastOutcomeText,
   nextRunText,
   outcomesSummary,
-  repeatedAutomationLabels,
   scheduleSentence,
 } from './automationRow';
 import './automations-list.css';
@@ -166,8 +165,6 @@ export function ScheduleAutomationList({
   now?: number;
 }) {
   const readerZone = browserTimeZone();
-  // Automations that share a name are told apart by when they were created.
-  const repeated = repeatedAutomationLabels(jobs, jobLabel);
   return (
     <ul className="automations-list" aria-label="All automations">
       {jobs.map((job) => {
@@ -181,9 +178,8 @@ export function ScheduleAutomationList({
         const flag = automationFlag(job);
         const missed = getMissedCount(job.name);
         const lastOutcome = lastOutcomeText(job);
-        const createdOn = repeated.has(label.trim().toLowerCase())
-          ? automationCreatedOn(job)
-          : null;
+        // Automations that share a name are told apart by when they were made.
+        const createdOn = automationCreatedOn(job, jobs, jobLabel, now);
         return (
           <li
             key={key}

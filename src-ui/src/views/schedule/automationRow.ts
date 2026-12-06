@@ -234,32 +234,54 @@ export function duplicateAutomationPrefill(job: SchedulerJob) {
   };
 }
 
-/** The labels more than one automation answers to, as people compare them. */
-export function repeatedAutomationLabels(
-  jobs: readonly SchedulerJob[],
-  label: (job: SchedulerJob) => string,
-): Set<string> {
-  const seen = new Set<string>();
-  const repeated = new Set<string>();
-  for (const job of jobs) {
-    const key = label(job).trim().toLowerCase();
-    if (seen.has(key)) repeated.add(key);
-    seen.add(key);
-  }
-  return repeated;
+/** The same name, as people compare names: case and spacing aside. */
+const sameName = (label: string) => label.trim().toLowerCase();
+
+/** The day a job was created, in the reader's own calendar. */
+function createdDay(created: number): string {
+  return new Date(created).toLocaleDateString();
 }
 
 /**
- * "Created Dec 5": what tells apart automations that share a name. Absent when
+ * "Created Dec 5": what tells apart automations that share a name. A name
+ * nothing else shares carries none. Two with the same name on different days
+ * read by day; two made the same day add the time; one from an earlier year
+ * adds the year. Never relative, so a row reads the same tomorrow. Absent when
  * the Station recorded no usable creation time.
  */
-export function automationCreatedOn(job: SchedulerJob): string | null {
+export function automationCreatedOn(
+  job: SchedulerJob,
+  jobs: readonly SchedulerJob[],
+  label: (job: SchedulerJob) => string,
+  now = Date.now(),
+): string | null {
+  const name = sameName(label(job));
+  const siblings = jobs.filter(
+    (other) => other !== job && sameName(label(other)) === name,
+  );
+  if (siblings.length === 0) return null;
   const created = Date.parse(
     typeof job.createdAt === 'string' ? job.createdAt : '',
   );
   if (!Number.isFinite(created)) return null;
-  return `Created ${new Date(created).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  })}`;
+  const sameDay = siblings.some((other) => {
+    const at = Date.parse(
+      typeof other.createdAt === 'string' ? other.createdAt : '',
+    );
+    return Number.isFinite(at) && createdDay(at) === createdDay(created);
+  });
+  const date = new Date(created);
+  const parts = [
+    date.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      ...(date.getFullYear() === new Date(now).getFullYear()
+        ? {}
+        : { year: 'numeric' as const }),
+    }),
+    ...(sameDay
+      ? [date.toLocaleTimeString(undefined, { timeStyle: 'short' })]
+      : []),
+  ];
+  return `Created ${parts.join(', ')}`;
 }

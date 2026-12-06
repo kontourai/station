@@ -26,12 +26,15 @@ export function AutomationActionBar({
   finished,
   running,
   actions,
+  onSeeRun,
 }: {
   job: SchedulerJob;
   /** A one-time automation that has had its run has nothing to pause. */
   finished: boolean;
   running: boolean;
   actions: Actions;
+  /** Opens the run Run now answered with. */
+  onSeeRun: (runId: string) => void;
 }) {
   const authority = useHostRequestAuthorityScope();
   const label = jobLabel(job);
@@ -53,6 +56,11 @@ export function AutomationActionBar({
     <PageFrameActions>
       <ActionRow
         overflowLabel={`More actions for ${label}`}
+        status={
+          actions.runNow.ranFailed || actions.runNow.state.kind !== 'idle' ? (
+            <RunNowOutcome runNow={actions.runNow} onSeeRun={onSeeRun} />
+          ) : undefined
+        }
         secondary={finished ? undefined : runNow}
         primary={finished ? runNow : toggle}
         overflow={[
@@ -95,7 +103,7 @@ export function AutomationActionBar({
  * failure is not a request to try again (that would start a second paid run):
  * it reads "Ran · didn't work" with the run to open.
  */
-export function RunNowOutcome({
+function RunNowOutcome({
   runNow,
   onSeeRun,
 }: {
@@ -107,7 +115,6 @@ export function RunNowOutcome({
   if (ranFailed)
     return (
       <OutcomeChip
-        className="automation-page__outcome"
         tone="negative"
         chip="Ran · didn't work"
         hover="The run started and ended in failure."
@@ -120,7 +127,6 @@ export function RunNowOutcome({
     );
   return (
     <WriteOutcome
-      className="automation-page__outcome"
       state={runNow.state}
       words={RUN_WORDS}
       onCheck={runNow.check}

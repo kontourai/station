@@ -29,7 +29,7 @@ export function useDeleteAutomation(
       const answer = await jobs.refetch();
       if (answer.isError || !answer.data) return 'unknown';
       return answer.data.some((current) => current.name === job.name)
-        ? 'not-applied'
+        ? 'absent'
         : 'applied';
     },
     onSaved: () => {

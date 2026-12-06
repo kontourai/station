@@ -30,7 +30,7 @@ import { Toggle } from '../Toggle';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
 import { CronPreview } from './CronEditor';
-import { jobLabel, slugForJobName } from './jobName';
+import { freeAutomationName, jobLabel, slugForJobName } from './jobName';
 import { ScheduleModeEditor } from './ScheduleModeEditor';
 import {
   SCHEDULER_ENGINE_AGENT_NOTE,
@@ -136,58 +136,67 @@ export function JobFormModal({
   const displayNames = displayNameSupport === true;
   const existingJobs = useSchedulerJobs();
   // A create answers on one chip beside Create. Its request key makes a retry
-  // after a timeout return the first automation instead of storing a second;
-  // the key changes whenever the submitted values do, so an edited form is
+  // after a timeout return the first automation instead of storing a second,
+  // but only on a Station that says it replays keys: an older one strips the
+  // key, so there a create whose answer never came is never sent again.
+  // The key changes whenever the submitted values do, so an edited form is
   // never answered with the earlier one.
   const requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
-  const submittedAt = useRef(0);
+  const typedName = useRef('');
+  const [selectedProvider, setSelectedProvider] = useState(
+    job?.provider || providers[0]?.id || 'built-in',
+  );
+  const replays = Boolean(
+    providers
+      .find((provider) => provider.id === selectedProvider)
+      ?.capabilities?.includes('request-key-replay'),
+  );
   const create = useConfirmedWrite<Record<string, unknown>>({
-    write: (body) => {
-      submittedAt.current = Date.now();
-      return new Promise<unknown>((resolve, reject) =>
+    write: (body) =>
+      new Promise<unknown>((resolve, reject) =>
         addJob.mutate(body as Parameters<typeof addJob.mutate>[0], {
           onSuccess: resolve,
           onError: reject,
         }),
-      );
+      ),
+    // A Station that replays answers the same request again with the first
+    // result, so Check may send it. Any other Station is only read again; the
+    // list below it refreshes, and nothing is sent that could make a second.
+    replayable: replays,
+    readBack: async () => {
+      await existingJobs.refetch();
+      return 'unknown';
     },
-    readBack: async (body) => {
-      const answer = await existingJobs.refetch();
-      if (answer.isError || !answer.data) return 'unknown';
-      return answer.data.some(
-        (listed) =>
-          (listed.name === body.name ||
-            (typeof body.displayName === 'string' &&
-              listed.displayName === body.displayName)) &&
-          Date.parse(String(listed.createdAt)) >= submittedAt.current - 5_000,
-      )
-        ? 'applied'
-        : 'not-applied';
-    },
-    idempotent: true,
-    // A create the Station refused before storing anything. A taken name is
-    // fixed by renaming; a validation answer by editing the field it names.
+    // A refusal the Station made before storing anything, named by its own
+    // structured answer: a taken name (fixed by choosing another) or the
+    // shared validation answer (fixed by editing the field it names). A bare
+    // status is not one: a proxy answers 409 and 404 too.
     refusal: (error) => {
       if (!(error instanceof StationHttpError)) return undefined;
-      // A create's 409 is always a taken name: an older host refuses only a
-      // duplicate slug with it (and sends no code), and this form never sends
-      // a proposal, the route's other 409. A newer host says `job_name_taken`.
-      if (error.status === 409 || error.code === SCHEDULER_JOB_NAME_TAKEN)
+      if (
+        error.persisted === false &&
+        error.code === SCHEDULER_JOB_NAME_TAKEN
+      ) {
+        const suggestion = freeAutomationName(
+          typedName.current,
+          existingJobs.data,
+        );
         return {
           said: 'Another automation already uses this name.',
           retryable: false,
-          fix: { chip: 'Name taken', action: 'Rename' },
+          fix: {
+            chip: 'Name taken',
+            action: suggestion ? `Use ${suggestion}` : 'Rename',
+          },
         };
-      if ([400, 403, 404, 422].includes(error.status))
+      }
+      if (error.status === 400 && error.details !== undefined)
         return { said: userFacingErrorMessage(error), retryable: false };
       return undefined;
     },
     onSaved: () => onClose(),
   });
   const [nameTouched, setNameTouched] = useState(false);
-  const [selectedProvider, setSelectedProvider] = useState(
-    job?.provider || providers[0]?.id || 'built-in',
-  );
   const activeProvider = providers.find((p) => p.id === selectedProvider);
   const extraFields: SchedulerProviderInfo['formFields'] =
     activeProvider?.formFields || [];
@@ -584,7 +593,23 @@ export function JobFormModal({
     }
   };
 
+  typedName.current = form.name.trim();
   const pending = create.pending || editJob.isPending;
+  // A create whose answer never came is not sent again by Create, whatever
+  // the Station: only Check settles it (by a keyed replay where Station
+  // promises one), so an edited form can never become a second automation.
+  const unsettled =
+    create.state.kind === 'unconfirmed' || create.state.kind === 'checking';
+  const nameTaken =
+    create.state.kind === 'refused' && create.state.fix !== undefined;
+  const useSuggestedName = () => {
+    const suggestion = freeAutomationName(form.name.trim(), existingJobs.data);
+    create.reset();
+    if (suggestion) setForm((current) => ({ ...current, name: suggestion }));
+    const field = document.getElementById('schedule-name');
+    field?.focus();
+    if (field instanceof HTMLInputElement) field.select();
+  };
   const mutationError = editJob.error;
   // A refusal the person fixes by editing a field says which one, in words.
   const refusedWords =
@@ -635,16 +660,12 @@ export function JobFormModal({
       footer={
         <>
           <WriteOutcome
-            className="schedule__outcome"
+            lead
+            id="schedule-create-outcome"
             state={create.state}
             onCheck={() => void create.check()}
             onRetry={() => void create.retry()}
-            onFix={() => {
-              create.reset();
-              const field = document.getElementById('schedule-name');
-              field?.focus();
-              if (field instanceof HTMLInputElement) field.select();
-            }}
+            onFix={useSuggestedName}
           />
           <Button variant="secondary" onClick={onClose}>
             Cancel
@@ -653,9 +674,10 @@ export function JobFormModal({
             variant="primary"
             onClick={handleSubmit}
             pending={pending}
-            pendingLabel="Saving…"
+            pendingLabel={isEdit ? 'Saving…' : 'Creating…'}
             disabled={
               interactionDisabled ||
+              unsettled ||
               checkingSetup ||
               !nameValid ||
               !scheduleValid ||
@@ -710,18 +732,21 @@ export function JobFormModal({
             value={form.name}
             onChange={(event) => {
               setNameTouched(true);
+              if (nameTaken) create.reset();
               set('name')(event);
             }}
             maxLength={SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS}
             placeholder="Daily briefing"
             readOnly={renameLocked}
-            aria-invalid={nameError ? true : undefined}
+            aria-invalid={nameError || nameTaken ? true : undefined}
             aria-describedby={
-              nameError
-                ? 'schedule-name-error'
-                : renameUnsupported
-                  ? 'schedule-name-locked'
-                  : undefined
+              nameTaken
+                ? 'schedule-create-outcome'
+                : nameError
+                  ? 'schedule-name-error'
+                  : renameUnsupported
+                    ? 'schedule-name-locked'
+                    : undefined
             }
           />
           {nameError && (

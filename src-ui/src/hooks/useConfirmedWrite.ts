@@ -1,21 +1,27 @@
 /**
  * A write that tells the truth about how it ended.
  *
- * A save can end four ways, and a screen must not blur them: it was saved, the
- * Station said it saved nothing, the Station said "no" and a retry cannot
- * change that, or the answer never came (a timeout, a gateway error, a lost
- * connection), which leaves the outcome unknown. The unknown case is the one
- * that duplicates records and double-spends runs when a screen invites a blind
- * retry, so it is checked first: the hook asks the Station whether the write
- * landed (`readBack`) a few times, and only a person's own Check settles what
- * that cannot.
+ * A write may say **Saved** only when Station proves this write landed, and
+ * **Not saved** only when Station proves this write was refused. Anything else
+ * is **Couldn't confirm**: a timeout, a gateway error, a lost connection or an
+ * answer that cannot be read leaves the outcome unknown, and an unknown
+ * outcome is the one that duplicates records and double-spends runs when a
+ * screen invites a blind retry.
  *
- * - Only the Station's own refusal (`persisted: false` on a 4xx) is evidence
- *   that nothing was written. A status alone is not: the same 4xx can follow a
- *   write that landed. A caller that knows its route refuses before it writes
- *   says so in `refusal`, and may name a fix a retry cannot replace.
- * - An answer that arrives after the person left, or after a newer attempt
- *   began, changes nothing.
+ * - Proof it landed: the write answered, or a read named this write's own
+ *   effect (`readBack` answers `applied`). A read that merely lacks the effect
+ *   (`absent`) proves nothing: the write may still be finishing, or the read
+ *   may be stale.
+ * - Proof it was refused: a 4xx carrying the refusal marker (`persisted:
+ *   false`), or a structured refusal the caller names in `refusal`. A status
+ *   alone is never proof: the same 4xx can follow a write that landed, and a
+ *   proxy answers 404 for a route that exists.
+ * - **Check** reads again. It sends the write again only when the caller says
+ *   Station promised to answer a resend with the first result (`replayable`,
+ *   a request key on a Station that advertises replay). Otherwise it stays at
+ *   Couldn't confirm until a read settles it.
+ * - Every read has its own deadline, and an answer that arrives after the
+ *   person left, or after a newer attempt began, changes nothing.
  * - The words of a message are never read to decide an outcome.
  *
  * `WriteOutcome` is the chip that shows the state beside the control.
@@ -29,8 +35,14 @@ import { errorText } from '../utils/errorText';
 export type WriteState =
   | { kind: 'idle' }
   | { kind: 'saving' }
+  /** Reading the Station to learn whether the write landed. */
+  | { kind: 'checking' }
   | { kind: 'saved' }
-  | { kind: 'unconfirmed' }
+  | {
+      kind: 'unconfirmed';
+      /** The last read answered and showed no sign of the write. */
+      foundNothing?: boolean;
+    }
   | {
       kind: 'refused';
       said: string;
@@ -40,10 +52,14 @@ export type WriteState =
       fix?: { chip: string; action: string };
     };
 
-/** What asking the Station whether a write landed found. */
-type Confirmation = 'applied' | 'not-applied' | 'unknown';
+/**
+ * What a read of the Station found. `applied`: this write's own effect is
+ * there. `absent`: the read answered and the effect is not there (which may
+ * be too early or stale). `unknown`: the read did not answer.
+ */
+type ReadBack = 'applied' | 'absent' | 'unknown';
 
-/** A refusal the caller knows is final or fixable: nothing was stored. */
+/** A refusal the caller knows the Station made before storing anything. */
 interface Refusal {
   /** Replaces what the Station said in the hover, when it needs plain words. */
   said?: string;
@@ -53,24 +69,25 @@ interface Refusal {
 
 interface Options<I, R> {
   write: (input: I) => Promise<R>;
+  /** Ask the Station, with a fresh read, whether `input`'s own effect is there. */
+  readBack?: (input: I) => Promise<ReadBack>;
   /**
-   * Ask the Station, with a fresh read, whether `input` landed. Only
-   * `applied` is believed: a write may still be finishing when a read finds
-   * nothing.
+   * Station promised to answer this write sent again with the first result
+   * (a request key on a Station that advertises replay). Check then sends it
+   * again when a read has not settled it. Never set it for a write that could
+   * duplicate a paid or visible effect without that promise.
    */
-  readBack?: (input: I) => Promise<Confirmation>;
-  /**
-   * The write itself is safe to send again (a request key, or setting a value
-   * that is already set). Check then sends it again when there is no `readBack`
-   * or the read could not tell.
-   */
-  idempotent?: boolean;
+  replayable?: boolean;
   /** An error the route is known to raise before it stores anything. */
   refusal?: (error: unknown) => Refusal | undefined;
   /** Called once per attempt that ends saved, whether written or confirmed. */
   onSaved?: (result: R | undefined, input: I) => void;
-  /** Waits between the re-reads after an unknown outcome. */
+  /** Waits between the reads after an unknown outcome. */
   rereadDelaysMs?: readonly number[];
+  /** How long one read may take before it counts as unanswered. */
+  readDeadlineMs?: number;
+  /** How long Saved stays before the chip goes (0 keeps it). Default 3 s. */
+  clearSavedAfterMs?: number;
 }
 
 type WriteResult<R> =
@@ -79,7 +96,8 @@ type WriteResult<R> =
 
 const IDLE: WriteState = { kind: 'idle' };
 const REREAD_DELAYS_MS: readonly number[] = [300, 900];
-const NOT_FOUND = 'Station found nothing saved.';
+const READ_DEADLINE_MS = 8_000;
+const SAVED_SHOWN_MS = 3_000;
 
 /**
  * Whether the Station said, in its own answer, that it refused the write
@@ -109,6 +127,14 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
     };
   }, []);
 
+  // Saved is a moment, not a place: it goes after a few seconds.
+  const clearAfter = options.clearSavedAfterMs ?? SAVED_SHOWN_MS;
+  useEffect(() => {
+    if (state.kind !== 'saved' || clearAfter <= 0) return;
+    const timer = setTimeout(() => setState(IDLE), clearAfter);
+    return () => clearTimeout(timer);
+  }, [state.kind, clearAfter]);
+
   const current = useCallback(
     (generation: number) => mounted.current && attempt.current === generation,
     [],
@@ -119,12 +145,31 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
     latest.current.onSaved?.(result, input);
   }, []);
 
+  /** One read, held to its own deadline: a read that hangs did not answer. */
+  const read = useCallback(async (input: I): Promise<ReadBack> => {
+    const { readBack, readDeadlineMs = READ_DEADLINE_MS } = latest.current;
+    if (!readBack) return 'unknown';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const answer = await Promise.race([
+        readBack(input),
+        new Promise<ReadBack>((resolve) => {
+          timer = setTimeout(() => resolve('unknown'), readDeadlineMs);
+        }),
+      ]);
+      return answer === 'applied' || answer === 'absent' ? answer : 'unknown';
+    } catch {
+      return 'unknown';
+    } finally {
+      clearTimeout(timer);
+    }
+  }, []);
+
   /** Ask a few times, because the Station may still be finishing the write. */
   const reread = useCallback(
-    async (input: I, generation: number): Promise<Confirmation> => {
-      const { readBack, rereadDelaysMs = REREAD_DELAYS_MS } = latest.current;
-      if (!readBack) return 'unknown';
-      let found: Confirmation = 'unknown';
+    async (input: I, generation: number): Promise<ReadBack> => {
+      const { rereadDelaysMs = REREAD_DELAYS_MS } = latest.current;
+      let found: ReadBack = 'unknown';
       for (let index = 0; index <= rereadDelaysMs.length; index += 1) {
         if (index > 0) {
           await new Promise((resolve) =>
@@ -132,17 +177,21 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
           );
         }
         if (!current(generation)) return 'unknown';
-        try {
-          found = await readBack(input);
-        } catch {
-          found = 'unknown';
-        }
-        if (found === 'applied') return found;
+        const answer = await read(input);
+        // Having seen the effect once is final; a later failed read does not
+        // take it back, and an answered read is better than none.
+        if (answer === 'applied') return answer;
+        if (answer === 'absent') found = 'absent';
       }
       return found;
     },
-    [current],
+    [current, read],
   );
+
+  const unconfirmed = (found: ReadBack): WriteState =>
+    found === 'absent'
+      ? { kind: 'unconfirmed', foundNothing: true }
+      : { kind: 'unconfirmed' };
 
   const run = useCallback(
     async (input: I): Promise<WriteResult<R>> => {
@@ -180,13 +229,14 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
           return { ok: false, state: next };
         }
         // Anything else may have landed before the answer was lost.
-        if ((await reread(input, generation)) === 'applied') {
-          if (!current(generation)) return { ok: false, state: IDLE };
+        setState({ kind: 'checking' });
+        const found = await reread(input, generation);
+        if (!current(generation)) return { ok: false, state: IDLE };
+        if (found === 'applied') {
           finishSaved(undefined, input);
           return { ok: true, result: undefined };
         }
-        if (!current(generation)) return { ok: false, state: IDLE };
-        const next: WriteState = { kind: 'unconfirmed' };
+        const next = unconfirmed(found);
         setState(next);
         return { ok: false, state: next };
       }
@@ -195,37 +245,30 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
   );
 
   /**
-   * The person's own Check after an unknown outcome. A fresh read that finds
-   * the write ends it saved. One that finds nothing says so, and a retry is
-   * then offered; where the write is safe to send again, Check sends it.
+   * The person's own Check after an unknown outcome. A read that names the
+   * write's effect ends it saved. One that does not leaves it unconfirmed;
+   * only a write Station promised to replay is sent again.
    */
   const check = useCallback(async (): Promise<void> => {
     const last = lastInput.current;
     if (!last) return;
-    const { readBack, idempotent } = latest.current;
-    if (!readBack) {
-      if (idempotent) await run(last.value);
-      return;
-    }
     attempt.current += 1;
     const generation = attempt.current;
-    setState({ kind: 'saving' });
-    let found: Confirmation;
-    try {
-      found = await readBack(last.value);
-    } catch {
-      found = 'unknown';
-    }
+    setState({ kind: 'checking' });
+    const found = await read(last.value);
     if (!current(generation)) return;
-    if (found === 'applied') finishSaved(undefined, last.value);
-    else if (found === 'not-applied')
-      setState({ kind: 'refused', said: NOT_FOUND, retryable: true });
-    // The read could not tell. A write that is safe to send again is sent.
-    else if (idempotent) await run(last.value);
-    else setState({ kind: 'unconfirmed' });
-  }, [current, finishSaved, run]);
+    if (found === 'applied') {
+      finishSaved(undefined, last.value);
+      return;
+    }
+    if (latest.current.replayable) {
+      await run(last.value);
+      return;
+    }
+    setState(unconfirmed(found));
+  }, [current, finishSaved, read, run]);
 
-  /** Send the last input again (after a refusal a retry can change). */
+  /** Send the last input again (only after a refusal a retry can change). */
   const retry = useCallback(async (): Promise<void> => {
     const last = lastInput.current;
     if (last) await run(last.value);
@@ -239,7 +282,7 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
 
   return {
     state,
-    pending: state.kind === 'saving',
+    pending: state.kind === 'saving' || state.kind === 'checking',
     run,
     check,
     retry,

@@ -279,22 +279,74 @@ test('held import receipts cannot authorize continuation or an already open unce
   expect(confirm.hasAttribute('disabled')).toBe(true);
   fireEvent.click(confirm);
   expect(state.resume).not.toHaveBeenCalled();
-  expect(screen.queryByText('Import status: uncertain')).toBeNull();
+  expect(screen.queryByText("Couldn't confirm")).toBeNull();
   expect(screen.getByText(/Saved import:/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   state.data = { ...state.data!, phase: 'partial' };
   view.rerender(<ProjectDocumentImport {...props} />);
-  expect(
-    screen.queryByRole('button', { name: 'Continue saved import' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   state.placeholder = false;
   view.rerender(<ProjectDocumentImport {...props} />);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Continue saved import' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(state.resume).toHaveBeenCalledWith({
     expectedRoot: root,
     requestId: state.data.requestId,
     retryUncertain: false,
   });
+});
+
+test.each([
+  ['pending', 'Not finished', 'Continue'],
+  ['partial', 'Partly imported', 'Continue'],
+  ['imported', 'Imported', undefined],
+  ['uncertain', "Couldn't confirm", 'Check'],
+  ['unavailable', "Can't reach store", 'Check'],
+] as const)(
+  'a %s import reads as one chip, %s, and no raw phase word',
+  (phase, chip, action) => {
+    saved();
+    state.data = { ...state.data!, phase, documents: [] };
+    render(<ProjectDocumentImport {...props} />);
+    expect(screen.getByText(chip)).toBeTruthy();
+    if (action)
+      expect(screen.getByRole('button', { name: action })).toBeTruthy();
+    else
+      expect(
+        screen.queryByRole('button', { name: /Continue|Check/ }),
+      ).toBeNull();
+    expect(
+      screen.queryByText(new RegExp(`Import status|: ${phase}$`)),
+    ).toBeNull();
+    expect(document.body.textContent).not.toContain(`status: ${phase}`);
+  },
+);
+
+test('a receipt that cannot be read reads Couldn’t confirm · Check', () => {
+  saved();
+  state.error = true;
+  render(<ProjectDocumentImport {...props} />);
+  expect(screen.getByText("Couldn't confirm")).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
+});
+
+test('each file of an import takes the same chip, with no action of its own', () => {
+  saved();
+  render(<ProjectDocumentImport {...props} />);
+  const item = document.querySelector('li')!;
+  expect(item.textContent).toContain("Couldn't confirm");
+  expect(item.querySelector('button')).toBeNull();
+});
+
+test('the source registration is not called unavailable while the sources are still being read (PR-04)', () => {
+  saved();
+  const view = render(
+    <ProjectDocumentImport {...props} roots={[]} permissionPending />,
+  );
+  expect(
+    screen.queryByText(/original source registration is unavailable/i),
+  ).toBeNull();
+  view.rerender(<ProjectDocumentImport {...props} roots={[]} />);
+  expect(
+    screen.getByText(/original source registration is unavailable/i),
+  ).toBeTruthy();
 });

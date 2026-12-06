@@ -579,8 +579,3 @@
   color: var(--accent-primary);
   font-size: 0.8rem;
 }
-
-/* The create's outcome chip sits at the footer's start, the buttons at its end. */
-.schedule__outcome {
-  margin-right: auto;
-}

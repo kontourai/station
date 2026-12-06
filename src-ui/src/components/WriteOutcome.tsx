@@ -5,8 +5,11 @@ import './WriteOutcome.css';
 
 /**
  * One chip and, when a person can act on it, one action: the shape every
- * state beside a control takes. `hover` is the sentence that does not fit the
- * chip.
+ * state beside a control takes. The action sits after the pill, joined by a
+ * "·", as a link-tone ghost button, so it has its own focus ring and hit area
+ * and never changes the chip's width. `hover` is the sentence that does not fit
+ * the chip: it shows on hover and is also read in the status region, so
+ * keyboard and screen-reader users get it too.
  */
 export function OutcomeChip({
   tone,
@@ -14,6 +17,7 @@ export function OutcomeChip({
   chip,
   hover,
   action,
+  lead,
   className,
 }: {
   tone: 'positive' | 'caution' | 'negative' | 'active';
@@ -21,11 +25,15 @@ export function OutcomeChip({
   chip: string;
   hover?: string;
   action?: { label: string; onClick: () => void };
+  /** At the start of a footer: pushes the buttons to the end. */
+  lead?: boolean;
   className?: string;
 }) {
   return (
     <span
-      className={['write-outcome', className].filter(Boolean).join(' ')}
+      className={['write-outcome', lead && 'write-outcome--lead', className]
+        .filter(Boolean)
+        .join(' ')}
       role="status"
     >
       <span title={hover}>
@@ -33,10 +41,21 @@ export function OutcomeChip({
           {chip}
         </StatusChip>
       </span>
+      {hover && <span className="sr-only">{hover}</span>}
       {action && (
-        <Button variant="ghost" size="sm" onClick={action.onClick}>
-          {action.label}
-        </Button>
+        <>
+          <span className="write-outcome__sep" aria-hidden="true">
+            ·
+          </span>
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            onClick={action.onClick}
+          >
+            {action.label}
+          </Button>
+        </>
       )}
     </span>
   );
@@ -46,22 +65,31 @@ export function OutcomeChip({
 interface WriteWords {
   /** The chip of a finished write: Saved, Deleted, Installed. */
   done: string;
+  /** The chip while the write is on its way: Saving…, Deleting…. */
+  pending: string;
   /** The chip of a write the Station refused: Not saved, Not deleted. */
   notDone: string;
   /** Completes "Station couldn't confirm …" for an unknown outcome. */
   whether: string;
+  /** The hover after a read answered and showed no sign of the write. */
+  notFound: string;
 }
 
 const SAVE_WORDS: WriteWords = {
   done: 'Saved',
+  pending: 'Saving…',
   notDone: 'Not saved',
   whether: 'whether it was saved',
+  notFound: 'Station found nothing saved.',
 };
 
+/** Reading the Station to learn whether a write landed. */
+const CHECKING = 'Checking…';
+
 /**
- * How a write ended, beside its control: Saved, Saving…, Couldn't confirm ·
- * Check, Not saved · Retry, or the fix for a refusal a retry cannot change
- * (Name taken · Rename). Drive it with `useConfirmedWrite`.
+ * How a write ended, beside its control: Saved, Saving…, Checking…, Couldn't
+ * confirm · Check, Not saved · Retry, or the fix for a refusal a retry cannot
+ * change (Name taken · Use Audit 2). Drive it with `useConfirmedWrite`.
  *
  * Station never says "failed" for an answer it did not get: a timeout is
  * "Couldn't confirm", which asks the person to Check, not to send it again.
@@ -72,81 +100,98 @@ export function WriteOutcome({
   onRetry,
   onFix,
   words = SAVE_WORDS,
+  lead,
+  id,
   className,
 }: {
   state: WriteState;
   onCheck?: () => void;
   onRetry?: () => void;
-  /** The action a refusal's `fix` names (Rename, Choose another). */
+  /** The action a refusal's `fix` names (Use Audit 2, Rename). */
   onFix?: () => void;
   words?: WriteWords;
+  lead?: boolean;
+  /** Lets a field point to the chip with `aria-describedby`. */
+  id?: string;
   className?: string;
 }) {
-  switch (state.kind) {
-    case 'idle':
-      return null;
-    case 'saving':
-      return (
-        <OutcomeChip
-          tone="active"
-          running
-          chip="Saving…"
-          className={className}
-        />
-      );
-    case 'saved':
-      return (
-        <OutcomeChip tone="positive" chip={words.done} className={className} />
-      );
-    case 'unconfirmed':
-      return (
-        <OutcomeChip
-          tone="caution"
-          chip="Couldn't confirm"
-          hover={`Station couldn't confirm ${words.whether}.`}
-          action={onCheck && { label: 'Check', onClick: onCheck }}
-          className={className}
-        />
-      );
-    case 'refused':
-      return state.fix ? (
-        <OutcomeChip
-          tone="caution"
-          chip={state.fix.chip}
-          hover={`It said: ${state.said}`}
-          action={onFix && { label: state.fix.action, onClick: onFix }}
-          className={className}
-        />
-      ) : (
-        <OutcomeChip
-          tone="negative"
-          chip={words.notDone}
-          hover={`It said: ${state.said}`}
-          action={
-            state.retryable && onRetry
-              ? { label: 'Retry', onClick: onRetry }
-              : undefined
-          }
-          className={className}
-        />
-      );
-  }
+  const shared = { lead, className };
+  const chip = (() => {
+    switch (state.kind) {
+      case 'idle':
+        return null;
+      case 'saving':
+        return (
+          <OutcomeChip tone="active" running chip={words.pending} {...shared} />
+        );
+      case 'checking':
+        return (
+          <OutcomeChip tone="active" running chip={CHECKING} {...shared} />
+        );
+      case 'saved':
+        return <OutcomeChip tone="positive" chip={words.done} {...shared} />;
+      case 'unconfirmed':
+        return (
+          <OutcomeChip
+            tone="caution"
+            chip="Couldn't confirm"
+            hover={
+              state.foundNothing
+                ? words.notFound
+                : `Station couldn't confirm ${words.whether}.`
+            }
+            action={onCheck && { label: 'Check', onClick: onCheck }}
+            {...shared}
+          />
+        );
+      case 'refused':
+        return state.fix ? (
+          // A refusal the person fixes is blocking and fixable: danger.
+          <OutcomeChip
+            tone="negative"
+            chip={state.fix.chip}
+            hover={`It said: ${state.said}`}
+            action={onFix && { label: state.fix.action, onClick: onFix }}
+            {...shared}
+          />
+        ) : (
+          <OutcomeChip
+            tone="negative"
+            chip={words.notDone}
+            hover={`It said: ${state.said}`}
+            action={
+              state.retryable && onRetry
+                ? { label: 'Retry', onClick: onRetry }
+                : undefined
+            }
+            {...shared}
+          />
+        );
+    }
+  })();
+  return chip && id ? <span id={id}>{chip}</span> : chip;
 }
 
 export const DELETE_WORDS: WriteWords = {
   done: 'Deleted',
+  pending: 'Deleting…',
   notDone: 'Not deleted',
   whether: 'whether it was deleted',
+  notFound: 'Station found it still there.',
 };
 
 export const RUN_WORDS: WriteWords = {
   done: 'Ran',
+  pending: 'Starting…',
   notDone: 'Not run',
   whether: 'whether it ran',
+  notFound: 'Station found no run.',
 };
 
 export const INSTALL_WORDS: WriteWords = {
   done: 'Installed',
+  pending: 'Installing…',
   notDone: 'Not installed',
   whether: 'whether it was installed',
+  notFound: 'Station found it not installed.',
 };

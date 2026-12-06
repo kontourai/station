@@ -11,11 +11,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSchedulerEvents, useSchedulerJobs } from '../../hooks/useScheduler';
-import {
-  AutomationActionBar,
-  AutomationDialogs,
-  RunNowOutcome,
-} from './AutomationActions';
+import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
 import { AutomationWhen, PausedNotice, WhoRunsIt } from './AutomationFacts';
 import {
   AutomationRunsSection,
@@ -150,9 +146,6 @@ function AutomationDetail({
         finished={finished}
         running={running}
         actions={actions}
-      />
-      <RunNowOutcome
-        runNow={actions.runNow}
         onSeeRun={(runId) =>
           navigate(
             `/automations/${encodeURIComponent(job.name)}?run=${encodeURIComponent(runId)}`,

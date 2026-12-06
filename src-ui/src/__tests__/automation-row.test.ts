@@ -8,6 +8,7 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import {
+  automationCreatedOn,
   automationFlag,
   automationStatus,
   nextRunText,
@@ -199,5 +200,49 @@ describe('outcomesSummary', () => {
     expect(
       outcomesSummary(job({ recentOutcomes: { outcomes: [], more: false } })),
     ).toBe('No runs yet');
+  });
+});
+
+describe('automationCreatedOn', () => {
+  const made = (name: string, createdAt: string) =>
+    job({
+      name: name.toLowerCase().replace(/\W+/g, '-'),
+      displayName: name,
+      createdAt,
+    });
+  const label = (item: SchedulerJob) => item.displayName ?? item.name;
+  const now = Date.parse('2026-12-05T12:00:00Z');
+
+  test('a name nothing else shares carries no date', () => {
+    const only = made('Digest', '2026-12-01T12:00:00Z');
+    expect(automationCreatedOn(only, [only], label, now)).toBeNull();
+  });
+
+  test('the same name on different days reads by day', () => {
+    const a = made('Weekly brief', '2026-11-01T12:00:00Z');
+    const b = made('weekly brief', '2026-11-20T12:00:00Z');
+    expect(automationCreatedOn(a, [a, b], label, now)).toBe('Created Nov 1');
+    expect(automationCreatedOn(b, [a, b], label, now)).toBe('Created Nov 20');
+  });
+
+  test('the same name on the same day adds the time, so two rows differ', () => {
+    const a = made('Audit', '2026-12-05T10:15:00Z');
+    const b = made('Audit', '2026-12-05T15:42:00Z');
+    const first = automationCreatedOn(a, [a, b], label, now);
+    const second = automationCreatedOn(b, [a, b], label, now);
+    expect(first).not.toBe(second);
+    expect(first).toMatch(/^Created Dec 5, \d{1,2}:\d{2}/);
+    expect(second).toMatch(/^Created Dec 5, \d{1,2}:\d{2}/);
+  });
+
+  test('one made in an earlier year adds the year, and nothing is ever relative', () => {
+    const a = made('Audit', '2025-12-05T12:00:00Z');
+    const b = made('Audit', '2026-12-04T12:00:00Z');
+    expect(automationCreatedOn(a, [a, b], label, now)).toBe(
+      'Created Dec 5, 2025',
+    );
+    expect(automationCreatedOn(b, [a, b], label, now)).not.toMatch(
+      /ago|today/i,
+    );
   });
 });

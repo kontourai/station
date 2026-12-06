@@ -2,11 +2,14 @@ import {
   useFeaturePreviewsQuery,
   useUpdateFeaturePreviewMutation,
 } from '@kontourai/station-sdk';
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { WriteOutcome } from '../../components/WriteOutcome';
-import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import {
+  useConfirmedWrite,
+  type WriteState,
+} from '../../hooks/useConfirmedWrite';
 import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { SettingsSection } from './SettingsSection';
@@ -18,61 +21,85 @@ import { SettingsSection } from './SettingsSection';
  * build offers it, and enabling one is what unlocks any surface gated on its
  * preview flag (see useSurfaceVisibilityFlags).
  */
-/** How long Saved stays beside a switch. */
-const SAVED_SHOWN_MS = 3_000;
-
 /**
- * One preview's switch and the truth about its save. A save that timed out may
- * have landed, so the Station's own setting is read again before anything
- * says otherwise, and the switch shows what that read found: it never keeps
- * saying off for a preview that is on. A person's own Check reads it again.
+ * One preview's row, its switch and the truth about its save. A save that
+ * timed out may have landed, so the Station's own setting is read again
+ * before anything says otherwise. A read that merely lacks the change
+ * proves nothing (it can be stale), so it stays Couldn't confirm; only a
+ * read that shows the setting this switch asked for confirms it. Saved shows
+ * only while the switch itself shows the saved value.
  */
-function PreviewSwitch({
+function PreviewRow({
   preview,
+  title,
   readPreviews,
 }: {
-  preview: { id: string; label: string; enabled: boolean };
+  preview: {
+    id: string;
+    label: string;
+    description: string;
+    enabled: boolean;
+  };
+  title: string;
   readPreviews: () => Promise<{
     isError: boolean;
     data?: ReadonlyArray<{ id: string; enabled: boolean }>;
   }>;
 }) {
   const update = useUpdateFeaturePreviewMutation();
+  const wasEnabled = useRef(preview.enabled);
+  const wanted = useRef(preview.enabled);
   const save = useConfirmedWrite<boolean, unknown>({
-    write: (enabled) =>
-      new Promise<unknown>((resolve, reject) =>
+    write: (enabled) => {
+      wasEnabled.current = preview.enabled;
+      wanted.current = enabled;
+      return new Promise<unknown>((resolve, reject) =>
         update.mutate(
           { id: preview.id, enabled },
           { onSuccess: resolve, onError: reject },
         ),
-      ),
+      );
+    },
     readBack: async (enabled) => {
       const answer = await readPreviews();
       const found = answer.data?.find((row) => row.id === preview.id);
       if (answer.isError || !found) return 'unknown';
-      return found.enabled === enabled ? 'applied' : 'not-applied';
+      // This switch was flipped to change the setting, so the setting being
+      // as asked for, when it was not before, is this write's own effect.
+      return found.enabled === enabled && wasEnabled.current !== enabled
+        ? 'applied'
+        : 'absent';
     },
   });
-  const { state, reset } = save;
-  useEffect(() => {
-    if (state.kind !== 'saved') return;
-    const timer = setTimeout(reset, SAVED_SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [state.kind, reset]);
+  const { state } = save;
+  // Saved only once the switch shows the saved value; until then Station is
+  // still reading it back.
+  const shown: WriteState =
+    state.kind === 'saved' && preview.enabled !== wanted.current
+      ? { kind: 'checking' }
+      : state;
   return (
-    <>
-      <WriteOutcome
-        state={state}
-        onCheck={() => void save.check()}
-        onRetry={() => void save.retry()}
-      />
-      <Toggle
-        checked={preview.enabled}
-        disabled={save.pending}
-        label={`Enable ${preview.label}`}
-        onChange={(enabled) => void save.run(enabled)}
-      />
-    </>
+    <PageRow
+      title={title}
+      description={preview.description}
+      outcome={
+        shown.kind === 'idle' ? undefined : (
+          <WriteOutcome
+            state={shown}
+            onCheck={() => void save.check()}
+            onRetry={() => void save.retry()}
+          />
+        )
+      }
+      control={
+        <Toggle
+          checked={preview.enabled}
+          disabled={save.pending}
+          label={`Enable ${preview.label}`}
+          onChange={(enabled) => void save.run(enabled)}
+        />
+      }
+    />
   );
 }
 
@@ -128,21 +155,16 @@ export function FeaturePreviewsSection() {
         ) : (
           <>
             {(previews.data ?? []).map((preview) => (
-              <PageRow
+              <PreviewRow
                 key={preview.id}
+                preview={preview}
                 title={
                   // Server strings cannot carry the product name; Home uses it.
                   preview.id === 'coordinator-session'
                     ? `${preview.label} (${COORDINATOR_PRODUCT_NAME})`
                     : preview.label
                 }
-                description={preview.description}
-                control={
-                  <PreviewSwitch
-                    preview={preview}
-                    readPreviews={() => previews.refetch()}
-                  />
-                }
+                readPreviews={() => previews.refetch()}
               />
             ))}
           </>

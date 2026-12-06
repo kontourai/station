@@ -5843,6 +5843,18 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* Where a header stacks, an action's outcome chip takes its own line under
+     the buttons, start-aligned with the title. */
+  .action-row:has(> .action-row__status) {
+    display: flex;
+    inline-size: 100%;
+  }
+
+  .action-row__status {
+    flex-basis: 100%;
+    order: 1;
+  }
+
   :root {
     /* Mobile toolbar controls are 44px tall with 4px block padding. Keep the
        shared geometry token honest for dock offsets and fixed overlays. */
@@ -6004,6 +6016,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     max-width: 100%;
     flex-wrap: wrap;
     padding-bottom: max(0px, var(--safe-bottom, 0px));
+  }
+
+  /* A write's outcome chip at the start of a footer takes its own line above
+     the buttons, so Cancel and the primary button stay together. */
+  .responsive-surface-actions > .write-outcome--lead {
+    flex-basis: 100%;
   }
 
   /* #3552: the rule above replaced the dialog footer's own 16px bottom

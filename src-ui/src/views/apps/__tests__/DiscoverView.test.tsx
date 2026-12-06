@@ -508,6 +508,53 @@ describe('Apps › Discover', () => {
     });
   });
 
+  describe('the install chip sits on its own card', () => {
+    afterEach(() => {
+      state.installError = null;
+      state.pluginRows = [];
+      state.pluginsReadable = true;
+    });
+    const review = () => {
+      render(<DiscoverView />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+    };
+
+    test('a timed-out install shows Couldn’t confirm inside that app’s card and nowhere else', async () => {
+      state.installError = new StationHttpError(504, 'Gateway Timeout');
+      state.pluginsReadable = false;
+      review();
+      const chip = await screen.findByText("Couldn't confirm", undefined, {
+        timeout: 4000,
+      });
+      const card = chip.closest('li.discover__card')!;
+      expect(card.querySelector('h3')?.textContent).toBe(
+        'Knowledge Docs Starter',
+      );
+      expect(card.querySelector('.discover__card-footer')?.contains(chip)).toBe(
+        true,
+      );
+      expect(screen.getAllByText("Couldn't confirm")).toHaveLength(1);
+      expect(document.querySelector('.discover__notice')).toBeNull();
+    });
+
+    test('a refusal Station marked reads Not installed once, with what it said in its hover and no second copy', async () => {
+      state.installError = new StationHttpError(409, 'Blocked by policy', {
+        persisted: false,
+      });
+      review();
+      expect(await screen.findByText('Not installed')).toBeTruthy();
+      expect(screen.getByTitle('It said: Blocked by policy')).toBeTruthy();
+      expect(document.querySelector('.discover__notice')).toBeNull();
+      expect(
+        screen.getByText('Not installed').closest('li')?.querySelector('h3')
+          ?.textContent,
+      ).toBe('Knowledge Docs Starter');
+    });
+  });
+
   test('facet counts follow the search and the other facet, and a chosen value stays to be cleared', () => {
     render(<DiscoverView />);
     fireEvent.change(screen.getByLabelText('Search apps'), {
