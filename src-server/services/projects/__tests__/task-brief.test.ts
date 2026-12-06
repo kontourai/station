@@ -883,10 +883,10 @@ describe('buildTaskBrief', () => {
     );
   });
 
-  test('the header is true for both callers: dispatch and get_task_brief', () => {
+  test('the brief tells the recipient how to get current Task state', () => {
     const brief = buildTaskBrief(input());
     expect(brief.text).toContain(
-      'built from the Task as it stood when this brief was made (at dispatch, or by a `get_task_brief` call)',
+      'It does not update itself; call `get_task_brief` for the current state.',
     );
   });
 });
