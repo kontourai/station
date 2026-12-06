@@ -108,6 +108,9 @@ opening the panel does not approve the action.
 
 ![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
 
+The picture predates the shared dialog layout: the link under the buttons now
+reads **Open chat**, and it sits in a footer beside **Close**.
+
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting
 an external provider. In ordinary work, read the request before choosing a response;

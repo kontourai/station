@@ -2768,7 +2768,9 @@ is from an isolated Station with a local fake authorization server; the
 [tool assignment capture](../learn/media/oauth-mcp-picker-comparison.png) shows
 mounted browser components with synthetic API responses. Neither shows a live
 remote-server sign-in or tool call. Both were taken before the visual refresh,
-so buttons, status words and corners look different now.
+so buttons, status words and corners look different now. The sign-in capture
+also predates the tool server's single action row: its Reconnect and Save show,
+and Disable and Delete sit in a **More tool server actions** menu.
 
 ## Developer services and computers
 
