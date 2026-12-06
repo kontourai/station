@@ -220,12 +220,10 @@ test('global search opens a historical message from the header and restores its 
         });
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(historical).toBeInViewport();
-        await test
-          .info()
-          .attach(`global-find-${width}-${theme}`, {
-            contentType: 'image/png',
-            body: await search.screenshot(),
-          });
+        await test.info().attach(`global-find-${width}-${theme}`, {
+          contentType: 'image/png',
+          body: await search.screenshot(),
+        });
       }
     }
   } finally {
