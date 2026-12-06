@@ -9,8 +9,8 @@
   padding-inline: var(--k-space-3);
   font: inherit;
   color: inherit;
-  background: var(--k-surface);
-  border: 1px solid var(--k-border);
+  background: var(--k-panel-raised);
+  border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
 }
 .global-find__filters {
@@ -23,7 +23,7 @@
 }
 .global-find__filters [aria-pressed="true"],
 .global-find__row[aria-selected="true"] {
-  outline: 2px solid var(--k-accent);
+  outline: 2px solid var(--k-focus);
   outline-offset: -2px;
 }
 .global-find__results {
@@ -49,6 +49,13 @@
   gap: var(--k-space-1);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.global-find__row mark {
+  background: color-mix(in srgb, var(--k-focus) 23%, transparent);
+  color: inherit;
+}
+.global-find__row[aria-disabled="true"] .global-find__action {
+  color: var(--k-text-muted);
 }
 .global-find__copy small,
 .global-find__action {

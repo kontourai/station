@@ -132,8 +132,9 @@ export function GlobalFind({
       detail: command.detail || command.shortcut,
       group: command.group,
       disabled: command.disabled,
-      action:
-        command.group === 'Chats'
+      action: command.disabled
+        ? 'Unavailable'
+        : command.group === 'Chats'
           ? 'Open chat'
           : command.group === 'Commands' ||
               command.group === 'Actions' ||
@@ -450,6 +451,22 @@ export function GlobalFind({
               {source.state === 'partial' ? 'first results only' : source.state}
             </p>
           ))}
+      {((!needle && kind === 'Messages') ||
+        (needle.length === 1 &&
+          (kind === 'Messages' || kind === 'Tasks' || kind === 'All'))) && (
+        <p role="status">
+          Enter at least two characters to search Tasks and messages.
+        </p>
+      )}
+      {!needle &&
+        !visible.length &&
+        ((kind === 'Tasks' && recent.isSuccess && !recent.isFetching) ||
+          (kind === 'Chats' && chatsComplete)) && (
+          <Empty
+            variant="compact"
+            label={kind === 'Tasks' ? 'No recent Tasks' : 'No recent chats'}
+          />
+        )}
       {showEmpty && <Empty variant="compact" label="No matches" />}
       <div
         ref={list}
