@@ -275,6 +275,12 @@ class AutomationActionsRuntime implements AutomationActions {
   private readonly waiting = new Set<string>();
   /** Open questions a sweep could not close, so each is logged once. */
   private readonly questionsNotClosed = new Set<string>();
+  /**
+   * A question may still be open for a run that is over: nothing has looked
+   * since this process started, or closing one failed. While set, a tick
+   * looks even when nothing else gives it work.
+   */
+  private questionsOwed = true;
   /** #5869: this runtime's registrations with the orchestration service. */
   private readonly unregister: (() => void)[] = [];
   private busy = false;
@@ -700,7 +706,8 @@ class AutomationActionsRuntime implements AutomationActions {
       // #5869: a person taking over the chat while the run waits ends the
       // run: its question is retired and no later step is ever sent.
       if (intent.state === 'waiting') {
-        this.retireStepQuestion(intent, STEP_TAKEOVER_MESSAGE);
+        if (!this.retireStepQuestion(intent, STEP_TAKEOVER_MESSAGE))
+          this.questionsOwed = true;
         if (
           ledger.endStepWait(
             intent.intentId,
@@ -959,8 +966,11 @@ class AutomationActionsRuntime implements AutomationActions {
 
   async tick(): Promise<void> {
     if (this.busy || this.closed || this.options.hosted) return;
-    if (!this.enabled() && this.active.size === 0 && this.waiting.size === 0)
+    if (!this.enabled() && this.active.size === 0 && this.waiting.size === 0) {
+      // Nothing to run, but a settled run may have left its question open.
+      if (this.questionsOwed) this.sweepStepQuestions();
       return;
+    }
     this.busy = true;
     try {
       const ledger = this.options.ledger();
@@ -2247,6 +2257,7 @@ class AutomationActionsRuntime implements AutomationActions {
    * is retired with why the run ended.
    */
   private sweepStepQuestions(): void {
+    let owed = false;
     try {
       const memory = this.options.eventStore.taskMemoryStore();
       for (const open of memory.listOpenAutomationQuestions()) {
@@ -2298,13 +2309,16 @@ class AutomationActionsRuntime implements AutomationActions {
               },
             );
           this.questionsNotClosed.add(open.record.key);
+          owed = true;
         }
       }
     } catch (error) {
+      owed = true;
       this.options.logger.warn('Automation step questions could not be read', {
         error: error instanceof Error ? error.message : 'unknown',
       });
     }
+    this.questionsOwed = owed;
   }
 
   /**
@@ -2436,7 +2450,8 @@ class AutomationActionsRuntime implements AutomationActions {
     }>,
   ): Promise<void> {
     const ledger = this.options.ledger();
-    this.retireStepQuestion(intent, end.message);
+    if (!this.retireStepQuestion(intent, end.message))
+      this.questionsOwed = true;
     if (
       !ledger.endStepWait(
         intent.intentId,
