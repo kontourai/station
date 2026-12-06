@@ -662,6 +662,46 @@ describe('NotificationsPage', () => {
     },
   );
 
+  test('reversed dates from a link are put in order on load, so no date field is invalid until the person edits one', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/notifications?from=2026-08-20&to=2026-08-10',
+    );
+    // Some activity, so the page shows its filter bar and not the empty state.
+    const at = '2026-08-15T12:00:00.000Z';
+    notifications = [
+      {
+        id: 'pairing-range',
+        source: 'device-pairing',
+        category: 'pairing-request',
+        title: 'Pixel pairing expired',
+        priority: 'normal',
+        status: 'expired',
+        createdAt: at,
+        updatedAt: at,
+      },
+    ];
+    renderPage();
+    const from = screen.getByLabelText('From') as HTMLInputElement;
+    const to = screen.getByLabelText('To') as HTMLInputElement;
+    // Swapped into order, so the range is usable and nothing is red.
+    expect(from.value).toBe('2026-08-10');
+    expect(to.value).toBe('2026-08-20');
+    expect(from.getAttribute('aria-invalid')).toBe('false');
+    expect(to.getAttribute('aria-invalid')).toBe('false');
+    expect(screen.queryByText('From date must be on or before To date.')).toBe(
+      null,
+    );
+    // The person edits From past To: now, and only now, the range is invalid.
+    fireEvent.change(from, { target: { value: '2026-08-25' } });
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(to.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      screen.getByText('From date must be on or before To date.'),
+    ).toBeTruthy();
+  });
+
   test('filters both inbox sections and stores shareable filters in the URL', () => {
     const timestamp = '2026-08-11T12:00:00.000Z';
     attention = {
