@@ -24,6 +24,7 @@ import {
   UI_SCAN_ROOTS,
 } from '../lib/gate-scope.mjs';
 import {
+  CONNECT_COPY_ROOT,
   COPY_SOURCE_FILES,
   copySourceOpener,
   SCAN_EXTENSIONS as NOUN_GATE_EXTENSIONS,
@@ -68,31 +69,36 @@ function walk(dir: string, suffix: string): string[] {
 }
 
 /**
- * Every `.tsx` file that BOTH exists on disk under a declared root and is
- * git-tracked. This is what "the scope" means for both gates — the shared
- * UI tree, all of its roots.
+ * Every `.tsx` file that BOTH exists on disk under one of `roots` and is
+ * git-tracked. This is what "the scope" means for a gate: by default the
+ * shared UI tree, all of its roots.
  */
-function realTrackedTsxFiles(): string[] {
-  const tracked = new Set(UI_SCAN_ROOTS.flatMap((root) => gitLsFiles(root)));
-  return UI_SCAN_ROOTS.flatMap((root) =>
-    walk(root, '.tsx').filter((file) => tracked.has(file)),
-  ).sort();
+function realTrackedTsxFiles(
+  roots: readonly string[] = UI_SCAN_ROOTS,
+): string[] {
+  const tracked = new Set(roots.flatMap((root) => gitLsFiles(root)));
+  return roots
+    .flatMap((root) => walk(root, '.tsx').filter((file) => tracked.has(file)))
+    .sort();
 }
 
 describe('gate scope honesty (station#1559 / #1543)', () => {
   describe('each gate enumerates the whole scope it reports on', () => {
     it.each([
-      ['noun-consistency gate', nounGateFiles],
-      ['state-primitives ratchet', ratchetFiles],
-    ])('%s: enumerated count equals the real count', (_name, enumerate) => {
-      const real = realTrackedTsxFiles();
-      const enumerated = (enumerate() as string[]).slice().sort();
+      ['noun-consistency gate', nounGateFiles, NOUN_GATE_ROOTS],
+      ['state-primitives ratchet', ratchetFiles, RATCHET_ROOTS],
+    ])(
+      '%s: enumerated count equals the real count',
+      (_name, enumerate, roots) => {
+        const real = realTrackedTsxFiles(roots as string[]);
+        const enumerated = (enumerate() as string[]).slice().sort();
 
-      // The count assertion is the headline invariant; the set assertion is
-      // what makes a failure diagnosable.
-      expect(enumerated.length).toBe(real.length);
-      expect(enumerated).toEqual(real);
-    });
+        // The count assertion is the headline invariant; the set assertion is
+        // what makes a failure diagnosable.
+        expect(enumerated.length).toBe(real.length);
+        expect(enumerated).toEqual(real);
+      },
+    );
 
     it.each([
       ['noun-consistency gate', nounGateFiles, NOUN_GATE_PINNED],
@@ -114,8 +120,10 @@ describe('gate scope honesty (station#1559 / #1543)', () => {
       // One constant, imported by both (scripts/lib/gate-scope.mjs). A gate
       // declaring its own roots array could drift from the other silently;
       // deriving from the shared constant makes narrowing a one-place
-      // decision the lib's docblock records.
-      expect(NOUN_GATE_ROOTS).toBe(UI_SCAN_ROOTS);
+      // decision the lib's docblock records. The noun gate adds the Connect
+      // package's copy owners on top of it, and nothing else.
+      expect(NOUN_GATE_ROOTS).toEqual([...UI_SCAN_ROOTS, CONNECT_COPY_ROOT]);
+      expect(CONNECT_COPY_ROOT).toBe('packages/connect/src/react');
       expect(RATCHET_ROOTS).toBe(UI_SCAN_ROOTS);
       expect(NOUN_GATE_EXTENSIONS).toBe(UI_SCAN_EXTENSIONS);
       expect(RATCHET_EXTENSIONS).toBe(UI_SCAN_EXTENSIONS);
@@ -134,6 +142,22 @@ describe('gate scope honesty (station#1559 / #1543)', () => {
       );
       expect(RATCHET_PINNED).toContain('src-ui/src/App.tsx');
       expect(RATCHET_PINNED).toContain('src-ui/src/main.tsx');
+      // The Connect package's pairing dialog is the file that read clean
+      // while rendering a retired phrase from outside the shared tree.
+      expect(NOUN_GATE_PINNED).toContain(
+        'packages/connect/src/react/DevicePairingPanel.tsx',
+      );
+    });
+
+    it('the noun gate enumerates the Connect package copy owners it names', () => {
+      const enumerated = nounGateFiles() as string[];
+      expect(enumerated).toContain(
+        'packages/connect/src/react/DevicePairingPanel.tsx',
+      );
+      expect(
+        enumerated.filter((file) => file.startsWith(`${CONNECT_COPY_ROOT}/`))
+          .length,
+      ).toBeGreaterThan(10);
     });
   });
 

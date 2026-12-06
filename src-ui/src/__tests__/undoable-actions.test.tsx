@@ -21,6 +21,7 @@ import {
   resetUndoableActionsForTest,
   UNDO_WINDOW_MS,
   type UndoableAction,
+  undoPendingAction,
 } from '../components/undo/undoable-actions';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
@@ -142,6 +143,33 @@ test('Undo cancels the write, restores the record and announces it', async () =>
   advance(UNDO_WINDOW_MS * 3);
   await flush();
   expect(commit).not.toHaveBeenCalled();
+});
+
+test('a second control undoes the same entry as the notice: one entry, one write, the notice closes', async () => {
+  mount();
+  const { commit, onUndo } = offer();
+  act(() => undoPendingAction('record:a'));
+  expect(onUndo).toHaveBeenCalledTimes(1);
+  expect(pendingUndoKeys().has('record:a')).toBe(false);
+  advance(PRESENCE_FALLBACK_MS);
+  expect(screen.queryByText('Deleted Alpha')).toBeNull();
+  // The notice's own Undo is gone with it, so the entry cannot be undone twice
+  // and the closed notice does not commit what was undone.
+  act(() => undoPendingAction('record:a'));
+  expect(onUndo).toHaveBeenCalledTimes(1);
+  advance(UNDO_WINDOW_MS * 3);
+  await flush();
+  expect(commit).not.toHaveBeenCalled();
+});
+
+test('undoing by key once the write started does nothing', async () => {
+  mount();
+  const { commit, onUndo } = offer();
+  advance(UNDO_WINDOW_MS);
+  await flush();
+  expect(commit).toHaveBeenCalledTimes(1);
+  act(() => undoPendingAction('record:a'));
+  expect(onUndo).not.toHaveBeenCalled();
 });
 
 test('closing the notice commits rather than discarding the action', async () => {

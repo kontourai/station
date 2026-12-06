@@ -1,0 +1,9 @@
+{
+  "revision": "00e69d1d573b43b03999d17116ed4c6c02dbf7f4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the pages that cite this source for claims about running an engine's program to list it, about prerequisite, sign-in status, catalogue, quota, login-help or sign-in-panel probes, saving a connection and boot warm-up; none contradicts the change (a turned-off or unregistered engine is found on the path and its sign-in read from files, the Station vault or what was recorded, and nothing is run for it; the connection save reads the connection without inspection). The connections guide and module map state the rule.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the pages that cite this source for claims about running an engine's program to list it, about prerequisite, sign-in status, catalogue, quota, login-help or sign-in-panel probes, saving a connection and boot warm-up; none contradicts the change (a turned-off or unregistered engine is found on the path and its sign-in read from files, the Station vault or what was recorded, and nothing is run for it; the connection save reads the connection without inspection). The connections guide and module map state the rule.","inputs":["src-server/routes/connections/connections.ts"]}
+  ]
+}

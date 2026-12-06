@@ -11,6 +11,14 @@
   font-size: var(--k-text-md);
   line-height: 1.5;
 }
+/* On a page the panel is a titled section, not a card of its own: the
+   section draws the border, padding and spacing, and its header the title. */
+.engine-sign-in--section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
 .engine-sign-in h3 {
   margin: 0;
   font-size: var(--k-text-md);
@@ -84,6 +92,8 @@
   margin: 0;
 }
 .engine-sign-in__terminal {
+  display: flex;
+  flex-direction: column;
   height: 18rem;
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);

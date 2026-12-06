@@ -3,6 +3,7 @@ import { ComposerChoice } from '../ComposerChoice';
 import { ShieldGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat/chat.css';
+import '../control-surfaces.css';
 
 const loadSheet = () =>
   import('./EngineApprovalDisclosureSheet').then((module) => ({

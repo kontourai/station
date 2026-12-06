@@ -29,6 +29,13 @@ type ForegroundInput = {
    * send of a chat and only to this Station: it can refuse, never select.
    */
   expectedEngine?: import('@kontourai/station-contracts/execution-target').ResolvedExecutionEngine;
+  /**
+   * The credential selection the person signed in to
+   * (`ExecutionTarget.expectedCredential`), for the first send of a chat
+   * started from "Sign in and start". A precondition the server can refuse on,
+   * never a selector.
+   */
+  expectedCredential?: import('@kontourai/station-contracts/execution-target').ExpectedCredentialSelection;
   projectSlug?: string;
   conversationId?: string;
   requestedModel?: string | null;
@@ -195,6 +202,9 @@ async function foregroundRequest(input: ForegroundInput) {
         input.executionAgentId ||
         input.executionOnCurrentStation)
         ? { expectedEngine: input.expectedEngine }
+        : {}),
+      ...(input.expectedCredential
+        ? { expectedCredential: input.expectedCredential }
         : {}),
       ...(requestedModel || Object.keys(modelOptions ?? {}).length > 0
         ? {

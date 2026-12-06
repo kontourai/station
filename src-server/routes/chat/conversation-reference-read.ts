@@ -64,6 +64,8 @@ import { publicAgentIdFromRuntimeKey } from '../../services/agents/runtime-agent
 import { boundLabelKeepingTail } from '../../services/orchestration/quoted-text.js';
 import {
   type StationControlDispatchTarget,
+  type StationControlOutOfScopeReason,
+  type StationControlRefusal,
   stationControlScopeRefusal,
 } from '../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
@@ -107,7 +109,9 @@ export type ConversationReadRefusalCode =
   | 'conversation_read_cursor_invalid'
   | 'conversation_read_anchor_invalid'
   | 'conversation_read_anchor_with_cursor'
-  | 'conversation_read_anchor_not_found';
+  | 'conversation_read_anchor_not_found'
+  | 'conversation_read_from_invalid'
+  | 'conversation_read_from_conflict';
 
 const REFUSALS: Record<
   ConversationReadRefusalCode,
@@ -151,12 +155,62 @@ const REFUSALS: Record<
     explanation:
       'No message with this id is in this conversation (the id is stale, or belongs to another conversation). Nothing was read: omit aroundMessageId to start from the first message, or search again for a current hit.',
   },
+  conversation_read_from_invalid: {
+    status: 400,
+    explanation:
+      "from must be 'start' (the oldest page, the default) or 'end' (the newest page).",
+  },
+  conversation_read_from_conflict: {
+    status: 400,
+    explanation:
+      "Pass from: 'end' alone, not with cursor or aroundMessageId: each already says where the page starts.",
+  },
 };
 
-function refuse(c: Context, code: ConversationReadRefusalCode) {
+/**
+ * The copy for an out-of-scope cause that is not the Project. The explanation
+ * above would misstate these: a conversation can be in this Session's own
+ * Project and still be refused because of how or where it runs.
+ */
+const OUT_OF_SCOPE_BY_REASON: Partial<
+  Record<StationControlOutOfScopeReason, string>
+> = {
+  host: 'This conversation runs unconfined on the host, and this Session is not one Station hosts in-process, so it may not read it on its own. Ask the person to reference the conversation in a message to you.',
+  remote:
+    'This conversation is on another Station, which this Session may not reach. Ask the person to reference the conversation in a message to you.',
+  'target-unavailable':
+    'Station cannot confirm which Project this conversation is in, so it cannot tell whether this Session may read it. Ask the person to reference the conversation in a message to you.',
+  'unreadable-caller':
+    'Station cannot confirm which Project your own Session is in, so it cannot tell whether this Session may read this conversation. Ask the person to reference the conversation in a message to you.',
+};
+
+/**
+ * The scope rule refused without naming a Project: the conversation is on
+ * another Station this Session may not reach, or the person this Session acts
+ * for may not read it there.
+ */
+const NOT_ADMITTED =
+  'Station will not let this Session read this conversation on its own: it is on another Station, or the person this Session acts for may not read it there. Ask the person to reference the conversation in a message to you.';
+
+function refuse(
+  c: Context,
+  code: ConversationReadRefusalCode,
+  scope?: StationControlRefusal,
+) {
   const refusal = REFUSALS[code];
+  const reason =
+    scope?.code === 'station_control_out_of_scope' ? scope.reason : undefined;
+  const notAdmitted = Boolean(scope) && reason === undefined;
   return c.json(
-    { success: false, code, error: refusal.explanation },
+    {
+      success: false,
+      code,
+      error:
+        (reason && OUT_OF_SCOPE_BY_REASON[reason]) ||
+        (notAdmitted && NOT_ADMITTED) ||
+        refusal.explanation,
+      ...(reason ? { reason } : {}),
+    },
     refusal.status,
   );
 }
@@ -415,6 +469,18 @@ function readConversationPageAround(
 /** How the read was admitted, reported with the page. */
 export type ConversationReadAccess = 'own' | 'scope' | 'reference' | 'person';
 
+/**
+ * What the read admission decided. A refusal says why only for the owner's
+ * own conversation: anyone else's reads as not found, with nothing added.
+ */
+export type ConversationReadAdmission =
+  | { access: ConversationReadAccess; targetExists: boolean; refusal?: never }
+  | {
+      refusal: 'conversation_out_of_scope';
+      scope: StationControlRefusal;
+    }
+  | { refusal: 'conversation_not_found' };
+
 export interface ConversationReferenceReadDeps {
   readProvenance?(
     request: Request,
@@ -646,7 +712,10 @@ export function createConversationReadAdmission(
     return false;
   };
 
-  return (caller: StationControlCaller | undefined, requestedId: string) => {
+  return (
+    caller: StationControlCaller | undefined,
+    requestedId: string,
+  ): ConversationReadAdmission => {
     const conversationId = deps.conversationIdOf(requestedId);
 
     let access: ConversationReadAccess = 'person';
@@ -671,21 +740,24 @@ export function createConversationReadAdmission(
           'view',
         );
         targetExists = target !== undefined;
-        if (!stationControlScopeRefusal(caller, target)) {
+        const scopeRefusal = stationControlScopeRefusal(caller, target);
+        if (!scopeRefusal) {
           // A bound operator passes the scope rule whatever the target,
           // even one Station has no record of; that still reads as absent
           // below unless the transcript holds something.
           access = 'scope';
         } else if (personReferenced(caller, requestedId, conversationId)) {
           access = 'reference';
-        } else {
+        } else if (ownsTarget(caller, target)) {
           // Out of scope only when it is this owner's; anyone else's reads
-          // exactly like a conversation that does not exist.
+          // exactly like a conversation that does not exist. The rule's own
+          // answer rides along, so the refusal can name the cause.
           return {
-            refusal: ownsTarget(caller, target)
-              ? ('conversation_out_of_scope' as const)
-              : ('conversation_not_found' as const),
+            refusal: 'conversation_out_of_scope' as const,
+            scope: scopeRefusal,
           };
+        } else {
+          return { refusal: 'conversation_not_found' as const };
         }
       }
     }
@@ -715,6 +787,8 @@ export function createConversationReferenceReadRoutes(
       authority?.kind === 'caller' ? authority.caller : undefined,
       requestedId,
     );
+    if (admission.refusal === 'conversation_out_of_scope')
+      return refuse(c, admission.refusal, admission.scope);
     if (admission.refusal) return refuse(c, admission.refusal);
     const { access, targetExists } = admission;
 
@@ -730,6 +804,12 @@ export function createConversationReferenceReadRoutes(
       return refuse(c, 'conversation_read_anchor_invalid');
     if (anchorValue !== undefined && cursorValue !== undefined)
       return refuse(c, 'conversation_read_anchor_with_cursor');
+    const fromValue = c.req.query('from');
+    if (fromValue !== undefined && fromValue !== 'start' && fromValue !== 'end')
+      return refuse(c, 'conversation_read_from_invalid');
+    const fromEnd = fromValue === 'end';
+    if (fromEnd && (anchorValue !== undefined || cursorValue !== undefined))
+      return refuse(c, 'conversation_read_from_conflict');
     let cursor: ReadCursor | undefined;
     if (cursorValue !== undefined) {
       cursor = decodeCursor(cursorValue);
@@ -782,19 +862,16 @@ export function createConversationReferenceReadRoutes(
             ? { nextOffset: around.nextOffset }
             : {}),
         };
-      } else if (cursor?.direction === 'back') {
-        const before = readConversationPageBefore(
-          messages,
-          cursor.offset,
-          limit,
-        );
+      } else if (fromEnd || cursor?.direction === 'back') {
+        // `from=end` is the page that ends at the last message: a sweep reads
+        // where a conversation stands without paging through its history.
+        const end = fromEnd ? messages.length : cursor!.offset;
+        const before = readConversationPageBefore(messages, end, limit);
         // What this page's end was cut at is where the forward read resumes.
         page = {
           messages: before.messages,
           startOffset: before.startOffset,
-          ...(cursor.offset < messages.length
-            ? { nextOffset: cursor.offset }
-            : {}),
+          ...(end < messages.length ? { nextOffset: end } : {}),
         };
       } else {
         const offset = cursor?.offset ?? 0;

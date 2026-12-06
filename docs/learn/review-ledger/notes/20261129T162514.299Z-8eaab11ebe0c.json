@@ -1,0 +1,7 @@
+{
+  "revision": "de4d34ba5b9741f9d7f7dddb1b89d2dd7f40639e",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Wording-only change to the Java location setting description (runtime -> installation); no documented behaviour changed.","inputs":["docs/reference/config.md"]}
+  ]
+}

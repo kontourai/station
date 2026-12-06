@@ -1,0 +1,7 @@
+{
+  "revision": "011c69d411563a715904a121abc54049d06b0e4c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Delta review at 011c69d41: repaired existing Home maximize/project-help test and exact typed fixture reads follow fixture fidelity, normal user actions and fail-closed unknown routes. Production header project-target mutation fails intended dispatch assertion; restored source passes. E2E typecheck and fixture policy pass; current help plus five sibling Home controls executed on isolated production Chromium with no retries. Existing 25/20 goals and observer/physical-device caveats unchanged: this slice restores functional qualification, not a measured speedup, backend/provider execution or whole-corpus/native proof. No test lane, manifest ownership, profiling instrumentation, authority or documented product behavior changes.","inputs":["docs/guides/testing.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

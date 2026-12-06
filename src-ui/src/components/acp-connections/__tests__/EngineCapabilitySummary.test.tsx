@@ -189,10 +189,12 @@ describe('engine recovery disclosure', () => {
         connectionName="Claude Code"
       />,
     );
-    fireEvent.click(screen.getByText('Recovery and delivery'));
-    expect(
-      screen.getByText('Recovery and delivery').closest('details')?.open,
-    ).toBe(true);
+    const toggle = screen.getByRole('button', {
+      name: 'Recovery and delivery',
+    });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(
       screen.getByText(
         'A running turn cannot continue after a Station restart.',
@@ -219,6 +221,7 @@ it('the rendered steering claim follows the profile when the legacy flag disagre
     <EngineCapabilitySummary matrix={matrix} connectionName="Custom" />,
   );
   expect(screen.queryByText('Mid-turn steering')).toBeNull();
+  fireEvent.click(screen.getByText('Recovery and delivery'));
   expect(screen.getByText('This connection cannot steer.')).toBeTruthy();
   expect(
     container.querySelector('.engine-capability-summary__recovery')
@@ -240,6 +243,7 @@ it('discloses compaction ownership independently of recovery support', () => {
   const { container } = render(
     <EngineCapabilitySummary matrix={matrix} connectionName="Custom" />,
   );
+  fireEvent.click(screen.getByText('Recovery and delivery'));
   expect(
     container.querySelector('.engine-capability-summary__recovery')
       ?.textContent,

@@ -140,7 +140,7 @@ type WorkloadLauncher = (
   command: string,
   args: readonly string[],
   env: NodeJS.ProcessEnv,
-) => ChildWorkloadLaunch;
+) => ChildWorkloadLaunch | undefined;
 
 let launcher: WorkloadLauncher | undefined;
 const processes = new Map<number, ChildWorkloadLaunch>();

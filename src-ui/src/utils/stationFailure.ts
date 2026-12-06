@@ -1,5 +1,6 @@
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
+import { hostLabel } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
 import {
   type ChatErrorTranslation,
@@ -28,6 +29,8 @@ const TERMINAL_RECOVERY_COPY = new Map([
 ]);
 
 export interface StationFailure extends ChatErrorTranslation {
+  /** Station had nothing to say about the cause: `body` is the generic retry line. */
+  unexplained?: boolean;
   authority: 'source' | 'target' | 'unknown';
   delivery: 'refused' | 'uncertain';
   recovery: 'reconnect' | 'check' | 'retry';
@@ -41,6 +44,8 @@ export function describeStationFailure(
     'stationName' | 'environmentId' | 'routeKind' | 'isCurrent'
   >,
   mutationKey?: string,
+  /** The computer an engine runs on, for the sentences that name it. */
+  hostName = hostLabel(undefined),
 ): StationFailure {
   const value = error instanceof Error ? error : undefined;
   const status =
@@ -98,14 +103,17 @@ export function describeStationFailure(
     typeof value.engineName === 'string'
       ? value.engineName
       : undefined;
+  const notConnected = engineNotConnectedReason(value, hostName);
   const applicationCopy =
     value instanceof StationUiError
       ? value.userMessage
-      : startingEngine
-        ? `${startingEngine} is still starting for the first time. If it connects while Station is running, its Agent is added then; otherwise add it again later.`
-        : value?.name === 'TerminalHistoryUnsupportedError'
-          ? 'This Station does not report terminal history.'
-          : localCopy;
+      : notConnected
+        ? notConnected
+        : startingEngine
+          ? `${startingEngine} is still starting for the first time. If it connects while Station is running, its Agent is added then; otherwise add it again later.`
+          : value?.name === 'TerminalHistoryUnsupportedError'
+            ? 'This Station does not report terminal history.'
+            : localCopy;
   // TerminalSessionError carries terminal transport codes, not model errors.
   // Use fixed recovery copy; even a typed error's message may be diagnostic.
   const terminalCopy =
@@ -188,6 +196,7 @@ export function describeStationFailure(
             title: 'Request failed',
             body: 'Try again in a moment.',
             disclosureRaw: true,
+            unexplained: true,
           }
         : translated;
   return {
@@ -196,6 +205,54 @@ export function describeStationFailure(
     delivery: refused ? 'refused' : 'uncertain',
     recovery: refused ? 'retry' : 'check',
   };
+}
+
+/**
+ * An engine that was saved but did not connect, from the probe's own
+ * recorded reason (the SDK's `EngineDidNotConnectError`, read by name). Only
+ * what the probe can name is said; its free text is never shown.
+ */
+function engineNotConnectedReason(
+  value: Error | undefined,
+  hostName: string,
+): string | undefined {
+  if (value?.name !== 'EngineDidNotConnectError') return undefined;
+  const { engineName, lastError } = value as Error & Record<string, unknown>;
+  if (
+    typeof engineName !== 'string' ||
+    typeof lastError !== 'object' ||
+    lastError === null
+  )
+    return undefined;
+  const { code, phase, message } = lastError as Record<string, unknown>;
+  if (typeof message !== 'string') return undefined;
+  if (
+    code === 'managed-runtime-not-installed' ||
+    code === 'engine-update-required'
+  )
+    return describeEngineProbeFailure(
+      { message, phase: String(phase), code },
+      engineName,
+    );
+  // A command that never launched failed at spawn: Station knows that much.
+  if (phase === 'spawn')
+    return `Station couldn't start ${engineName}. Check that it's installed on ${hostName}.`;
+  return `Station couldn't connect to ${engineName}. Open it in Customize › Engines to see why.`;
+}
+
+/**
+ * Why adding or enabling an engine failed: the cause when Station has one, and
+ * where to look when it does not. A bare "try again" would send the person
+ * round a loop that cannot end.
+ */
+export function describeEngineSetupFailure(
+  error: unknown,
+  hostName?: string,
+): string {
+  const failure = describeStationFailure(error, undefined, undefined, hostName);
+  return failure.unexplained
+    ? 'Open it in Customize › Engines to see what it needs.'
+    : failure.body;
 }
 
 /**

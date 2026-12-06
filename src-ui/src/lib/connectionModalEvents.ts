@@ -15,6 +15,16 @@ export type OpenConnectionsModalDetail = {
   setupRequestId?: string;
   projectName?: string;
   peerOnly?: boolean;
+  /**
+   * `connect-station` only: a Station address already typed (the Station page's
+   * form). The dialog identifies it and opens at its consent step, with the
+   * two choices as they were ticked; every gate stays in the dialog.
+   */
+  address?: string;
+  /** `connect-station` only: the name typed with that address; it labels the Station in the dialog and is the name it is saved under. */
+  name?: string;
+  deviceSelected?: boolean;
+  peerSelected?: boolean;
   mode?:
     | 'connect-station'
     | 'list'

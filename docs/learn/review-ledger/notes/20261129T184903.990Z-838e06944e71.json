@@ -1,0 +1,7 @@
+{
+  "revision": "5e94e0f90a24d945393fcff8f09c91e14b088fff",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Re-checked the Automations row against tests/schedule.spec.ts after its handshake route changed to read the handshake once and answer later reads from that copy. No scenario was added or dropped; the row's claims (CRUD and run actions, list order, the name link to the automation page, run history and Output, exact-run deep links) still describe what the two schedule specs cover.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]}
+  ]
+}

@@ -27,6 +27,8 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // withdraw it: see servesConversationStationHandoff.
   conversationStationHandoff: true,
   childWorkSteering: true,
+  // The personal Station serves these routes when its Session groups preview is enabled.
+  cliSessionGroups: true,
   privateOperationalOutcomes: true,
   // Automation targets: src-server/routes/operations/scheduler.ts accepts a
   // job `target` and the built-in scheduler runs it through the conversation
@@ -158,6 +160,12 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // (src-server/routes/system/diagnostics.ts) and the station-control
   // troubleshoot tools. Served in every deployment mode.
   troubleshootPrepare: true,
+  // #4554: GET/POST /api/tasks/:taskId/resume
+  // (src-server/routes/orchestration/task-resume.ts). Whether the route
+  // answers is the `task-resume` Feature Preview's, which refuses with its
+  // own typed code, so an older host's 404 and an off preview stay
+  // distinguishable. Hosted deployments withdraw it: see servesTaskResume.
+  taskResume: true,
   // #4710: GET /api/analytics/usage-rollup (src-server/routes/operations/
   // analytics.ts) filters by `connectionId`/`modelConnectionId` and accepts
   // every declared usage provider. An older host ignores the connection filters and would
@@ -189,6 +197,10 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // (src-server/routes/projects/project-library-routes.ts). Hosted
   // deployments withdraw it: see servesProjectLibrary.
   projectLibrary: true,
+  // #5401: POST /config/new-chat-default (src-server/routes/system/
+  // config.ts) records the default for new chats. Served in every deployment
+  // mode; a client records the default only on this flag.
+  newChatDefault: true,
 };
 
 /** Deployment facts that decide whether a build-supported route can serve. */
@@ -266,8 +278,22 @@ export function servesProjectRoomCoordinator(
   return !deployment.hosted && !deployment.sharedProjectRooms;
 }
 
+/** Session groups keep their plan and Flow run in the personal Station home. */
+export function servesCliSessionGroups(
+  deployment: StationCapabilityDeployment,
+): boolean {
+  return !deployment.hosted;
+}
+
 /** Hosted Stations have no conversation inbox through which to wake a coordinator. */
 export function servesCoordinatorSession(
+  deployment: StationCapabilityDeployment,
+): boolean {
+  return !deployment.hosted;
+}
+
+/** Ended-Task resume is personal-only: hosted mode never mounts the route. */
+export function servesTaskResume(
   deployment: StationCapabilityDeployment,
 ): boolean {
   return !deployment.hosted;
@@ -335,11 +361,13 @@ const DEPLOYMENT_SERVED_FLAGS: Readonly<
   privateMemoryReview: servesPrivateMemory,
   scheduledConversationTarget: servesScheduledConversationTarget,
   coordinatorSession: servesCoordinatorSession,
+  taskResume: servesTaskResume,
   followUpAttachments: servesFollowUpAttachments,
   pullRequestFeedback: servesPullRequestFeedback,
   projectSchedules: servesScheduledConversationTarget,
   schedulerJobDisplayName: servesSchedulerRoutes,
   projectRoomCoordinator: servesProjectRoomCoordinator,
+  cliSessionGroups: servesCliSessionGroups,
   remoteSessionHistory: servesRemoteSessionReads,
   projectLibrary: servesProjectLibrary,
 };

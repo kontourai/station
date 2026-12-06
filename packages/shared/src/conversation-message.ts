@@ -73,6 +73,16 @@ export interface MessagePart {
   /** A station-control refusal, whole (see `ToolCompletedEvent`). */
   stationControlRefusal?: import('@kontourai/station-contracts/station-control-refusal').StationControlRefusalView;
   appearanceProposal?: import('@kontourai/station-contracts/custom-appearance').CustomAppearanceProposalReference;
+  /**
+   * On a `model.rerouted` marker line: which turn the engine moved onto
+   * another model and how far. Readers use it to stop comparing models
+   * across that turn (chat-24). Absent for a subagent's reroute.
+   */
+  modelReroute?: {
+    sessionId: string;
+    turnId?: string;
+    scope: 'turn' | 'session';
+  };
   /** When the call's `tool.started` was created (ISO); a running row's elapsed time. */
   startedAt?: string;
   /** Engine output was deliberately narrowed before publication. */
@@ -160,6 +170,11 @@ export interface MessagePart {
    */
   approvalRuleGrant?: ToolRequestRuleGrant;
   /**
+   * Whether that request also offers the session-wide grant
+   * (`toolRequestAllGrantFromPayload`); absent offers nothing.
+   */
+  approvalAllGrant?: true;
+  /**
    * station#3117: `'policy-denied'` is set only from the runtime event's own
    * `policyDenied` marker (see `runtime-event-projection.ts`'s `tool.completed`
    * case) — never inferred from `state === 'error'` alone, so a rehydrated
@@ -206,6 +221,7 @@ export interface ConversationMessage {
     sender?: ClientOriginSender;
     /** That steer was delivered by cancelling the running step (see `TurnStartedEvent`). */
     steerInterruptedRun?: true;
+    steer?: true;
     /**
      * A check-back Station sent (`isStationCheckBackTurn`): sent as the
      * person, written by nobody. Shown as Station's, not the person's.
@@ -221,6 +237,11 @@ export interface ConversationMessage {
      * (`isStationRestartContinuationTurn`). Shown as Station's.
      */
     stationRestartContinuation?: true;
+    /**
+     * A delegated Task's brief or an Automation's run (`stationTurnOrigin`):
+     * sent by a Station flow, not typed by the person.
+     */
+    stationOrigin?: 'delegation' | 'automation';
     /**
      * An in-place engine rewind hid this turn from the engine
      * (`ACP_SESSION_REWOUND_CODE`). The row stays; it is shown as rewound.

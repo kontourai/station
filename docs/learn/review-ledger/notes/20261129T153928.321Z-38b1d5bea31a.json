@@ -1,0 +1,25 @@
+{
+  "revision": "eda4884501ee146b3aef88077e60be69ffa40f14",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Checked the option spelling, loopback host and preflight against the CLI, focused tests and successful isolated Nightly browser sign-in.","inputs":["docs/reference/cli.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the referenced development journey. Attaching a trusted local dev UI uses the existing startup origin option and does not affect the documented lifecycle, process supervision, shared contracts or verification lanes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Reviewed the referenced development journey. Attaching a trusted local dev UI uses the existing startup origin option and does not affect the documented lifecycle, process supervision, shared contracts or verification lanes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the referenced development journey. Attaching a trusted local dev UI uses the existing startup origin option and does not affect the documented lifecycle, process supervision, shared contracts or verification lanes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Reviewed the referenced development journey. Attaching a trusted local dev UI uses the existing startup origin option and does not affect the documented lifecycle, process supervision, shared contracts or verification lanes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the referenced development journey. Attaching a trusted local dev UI uses the existing startup origin option and does not affect the documented lifecycle, process supervision, shared contracts or verification lanes.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Reviewed the new optional station open flag and the updated CLI reference. Other help and skill authoring routes are unaffected.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Reviewed the new optional station open flag and the updated CLI reference. Other help and skill authoring routes are unaffected.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the new optional station open flag and the updated CLI reference. Other help and skill authoring routes are unaffected.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed the new optional station open flag and the updated CLI reference. Other help and skill authoring routes are unaffected.","inputs":["packages/cli/src/help.ts"]}
+  ]
+}

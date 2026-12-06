@@ -113,6 +113,13 @@ export function connectionIndicatorState(input: {
   ) {
     return 'busy';
   }
+  if (
+    input.status === 'error' &&
+    (input.reason === 'timeout' || input.reason === 'unreachable') &&
+    (input.failureStreak ?? 0) < 3
+  ) {
+    return 'connecting';
+  }
   return input.status === 'error' && input.reason === 'authentication-failed'
     ? 'needs-credential'
     : input.status;
@@ -180,8 +187,10 @@ export function connectionIndicatorLabel(
 export function connectionIndicatorActionLabel(
   state: ConnectionIndicatorState,
 ): string | null {
-  if (state === 'needs-credential') return 'Pair';
+  // A state, never a verb: the chip opens a menu, it does not start pairing.
+  if (state === 'needs-credential') return 'Needs access';
   if (state === 'awaiting-approval') return 'Awaiting approval';
-  if (state === 'needs-repair') return 'Needs re-pairing';
+  // The address now answers as a different Station.
+  if (state === 'needs-repair') return 'Station changed';
   return null;
 }

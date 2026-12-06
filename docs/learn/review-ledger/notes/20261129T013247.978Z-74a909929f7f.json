@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Rewrote the New Project repository section for Clone from Git: Clone from URL/GitHub/GitLab, branch and subfolder under More options, one Create project that clones then creates, URL shape check before any request, failure kept on the form with Try again, Use a folder instead and Details. Checked the 400 and recorded-failure wording against repository-acquisition-routes.ts and repository-acquisition-service.ts. Operator, credential and verification claims are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/components/modals/NewProjectRepositorySource.tsx","src-ui/src/components/modals/RepositoryProviderPicker.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]}
+  ]
+}

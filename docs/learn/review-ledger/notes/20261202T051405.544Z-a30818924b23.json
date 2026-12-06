@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Fix round 2 edited the installer paragraph. The citing page (automations.md) says automations cannot reach operator-only actions, which agrees.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

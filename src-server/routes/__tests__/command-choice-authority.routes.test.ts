@@ -818,7 +818,7 @@ describe.each(CODE_ROUTES)('$name (fetches and runs code)', (route) => {
   });
 });
 
-describe('an agent changing the terminal shell (Station-internal principal)', () => {
+describe('an agent changing operator settings (Station-internal principal)', () => {
   test('is refused by the route, and other settings are not', async () => {
     const f = await fixture();
     const agentApp = new Hono();
@@ -826,7 +826,7 @@ describe('an agent changing the terminal shell (Station-internal principal)', ()
       setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
         kind: 'internal',
         credential: 'internal-token',
-        authority: undefined,
+        authority: 'operator-credential',
         source: 'bearer',
       });
       await next();
@@ -841,6 +841,14 @@ describe('an agent changing the terminal shell (Station-internal principal)', ()
     const refused = await send({ terminalShell: '/tmp/evil' });
     expect(refused.status).toBe(403);
     expect(((await refused.json()) as { code: string }).code).toBe(CODE);
+    const allowance = await send({
+      providerAllowanceReceipts: { ['a'.repeat(64)]: '1' },
+    });
+    expect(allowance.status).toBe(403);
+    expect(await allowance.json()).toMatchObject({
+      code: CODE,
+      error: expect.stringContaining('operator can change provider allowance'),
+    });
     expect(f.recorders.updateAppConfig).not.toHaveBeenCalled();
     expect((await send({ defaultModel: 'm' })).status).toBeLessThan(300);
   });

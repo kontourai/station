@@ -1,0 +1,7 @@
+{
+  "revision": "6d5d87c3011bcf488f8c3dc2f88a18dc461da8e0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Edited this round: the connection-save paragraph now says the save reads its refusals before writing, never registers an identity twice, writes only the settings override for a registered command-backed connection and refuses a name or switch change there. Checked against saveConnection and the inspector's projection of config.defaultModel; the retry-check sentence at the reconnect path is unchanged and still true.","inputs":["docs/architecture/module-map.md","src-server/services/connections/connection-inspector.ts","src-server/services/connections/connection-service.ts"]}
+  ]
+}

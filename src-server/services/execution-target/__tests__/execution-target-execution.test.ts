@@ -4,10 +4,11 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
 import {
   agentId,
@@ -19,6 +20,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { PERSON_AUTHORED_TURN_REQUIRED_CODE } from '../../../providers/adapter-shape.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import {
   CreateRequestClaims,
@@ -222,6 +224,64 @@ describe('executeForegroundMessage', () => {
     ).rejects.toMatchObject({ code: 'delegation_lineage_unavailable' });
     expect(deps.startSession).not.toHaveBeenCalled();
     expect(deps.sendTurn).not.toHaveBeenCalled();
+  });
+
+  test('the credential a first send was shown rides the provider start, and an ordinary start carries none', async () => {
+    const deps = dependencies();
+    deps.getAgent = async () => ({
+      slug: 'station',
+      available: true,
+      execution: { agentConnectionId: engineConnectionId('claude') },
+    });
+    deps.getConnection = async () => ({
+      id: 'claude',
+      name: 'claude',
+      kind: 'agent',
+      type: 'claude',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      config: { provider: 'claude' },
+      prerequisites: [],
+    });
+    const namespace = 'b'.repeat(32);
+    deps.readCredentialSelection = vi.fn(async () => ({
+      activeProfileRef: null,
+      namespace,
+    }));
+    const target = {
+      environment: { kind: 'current' as const },
+      agent: agentId('station'),
+    };
+
+    await executeForegroundMessage(
+      {
+        target: {
+          ...target,
+          expectedCredential: { profileRef: null, namespace },
+        },
+        message: 'Held until sign-in',
+        userId: 'owner',
+      },
+      deps,
+    );
+    expect(deps.startSession).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        expectedCredential: { profileRef: null, namespace },
+      }),
+    );
+    // Not a field the engine, a receipt or an event records.
+    const [, started] = vi.mocked(deps.startSession).mock.calls.at(-1) ?? [];
+    expect(JSON.stringify(started?.metadata)).not.toContain(namespace);
+
+    await executeForegroundMessage(
+      { target, message: 'An ordinary start', userId: 'owner' },
+      deps,
+    );
+    expect(
+      vi.mocked(deps.startSession).mock.calls.at(-1)?.[1],
+    ).not.toHaveProperty('expectedCredential');
   });
 
   test.each(['claude', 'station-agent'])(
@@ -1444,6 +1504,44 @@ describe('executeForegroundMessage', () => {
     );
   });
 
+  // A server-side starter (a scheduled automation's dedicated chat) names the
+  // conversation it creates. The title rides the start-title metadata the
+  // history projections already read; it is not a delegation.
+  test('a start title is stamped on the start as its start-title metadata, and is not a delegation', async () => {
+    const deps = dependencies();
+    await executeForegroundMessage(
+      {
+        userId: 'test-user',
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('station'),
+        },
+        message: '[Station] This is a run of the automation "Weekly digest".',
+        startTitle: 'Weekly digest',
+      },
+      deps,
+    );
+    const start = vi.mocked(deps.startSession).mock.calls[0]?.[1];
+    expect(start?.metadata).toMatchObject({ delegationTitle: 'Weekly digest' });
+    expect(start?.metadata).not.toHaveProperty('delegation');
+
+    const untitled = dependencies();
+    await executeForegroundMessage(
+      {
+        userId: 'test-user',
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('station'),
+        },
+        message: 'An ordinary chat',
+      },
+      untitled,
+    );
+    expect(
+      vi.mocked(untitled.startSession).mock.calls[0]?.[1]?.metadata,
+    ).not.toHaveProperty('delegationTitle');
+  });
+
   test('continues an existing conversation without starting a second session', async () => {
     const deps = dependencies();
     deps.readSessionBinding = vi.fn(async () => ({
@@ -1781,16 +1879,14 @@ describe('executeForegroundMessage', () => {
   test('reuses the exact conversation worktree for a child without provisioning or taking cleanup ownership', async () => {
     const repoPath = createRepo();
     const deps = dependencies();
-    const worktree: WorktreeSessionMetadata = {
-      mode: 'worktree',
-      path: repoPath,
-      branch: 'station/session/conversation-existing',
+    const service = new WorktreeProvisioningService();
+    const worktree = await service.provision({
       repoPath,
-      baseRef: 'HEAD',
-      cleanupPolicy: 'preserve',
-      preserveOnFailure: true,
-      createdAt: '2026-08-24T00:00:00.000Z',
-    };
+      threadId: 'conversation:existing',
+      providerKind: 'station-agent',
+      isolation: { mode: 'worktree' },
+    });
+    if (!worktree) throw new Error('The test worktree was not provisioned.');
     deps.getProject = vi.fn(async () => ({
       workingDirectory: repoPath,
       defaultWorkspaceIsolation: 'worktree' as const,
@@ -1844,6 +1940,7 @@ describe('executeForegroundMessage', () => {
         }),
       );
     } finally {
+      await service.discardUnstarted(worktree);
       rmSync(repoPath, { recursive: true, force: true });
     }
   });
@@ -2668,6 +2765,65 @@ describe('executeForegroundMessage', () => {
     }
   });
 
+  test.each(['new', 'continued'] as const)(
+    'refuses a %s worktree that aliases the Project checkout',
+    async (kind) => {
+      const repoPath = createRepo();
+      const path = join(repoPath, '..', `${basename(repoPath)}-primary-alias`);
+      symlinkSync(repoPath, path, 'junction');
+      try {
+        const deps = dependencies();
+        const worktree: WorktreeSessionMetadata = {
+          mode: 'worktree',
+          path,
+          repoPath,
+          branch: 'station/session/primary-alias',
+          baseRef: 'HEAD',
+          cleanupPolicy: 'cleanup',
+          preserveOnFailure: false,
+          createdAt: '2026-08-24T00:00:00.000Z',
+        };
+        deps.getProject = vi.fn(async () => ({
+          workingDirectory: repoPath,
+          defaultWorkspaceIsolation: 'worktree' as const,
+        }));
+        if (kind === 'continued')
+          deps.readSessionBinding = vi.fn(async () => ({
+            environmentId: 'environment-kontour',
+            agentId: 'station',
+            projectSlug: 'station',
+            cwd: path,
+            workspaceIsolation: { mode: 'worktree' as const },
+            worktree,
+          }));
+        deps.provisionWorktree = vi.fn(async () => worktree);
+        deps.finalizeWorktree = vi.fn(async () => 'removed' as const);
+        await expect(
+          executeForegroundMessage(
+            {
+              userId: 'test-user',
+              message: 'Use isolation',
+              target: {
+                environment: { kind: 'current' },
+                agent: agentId('station'),
+                workspace: { kind: 'project', projectSlug: 'station' },
+              },
+              ...(kind === 'continued'
+                ? { conversationId: 'conversation:aliased' }
+                : {}),
+            },
+            deps,
+          ),
+        ).rejects.toMatchObject({ code: 'worktree_unavailable' });
+        expect(deps.startSession).not.toHaveBeenCalled();
+        expect(deps.sendTurn).not.toHaveBeenCalled();
+      } finally {
+        rmSync(path, { force: true });
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    },
+  );
+
   test('fails closed when a worktree binding uses a non-canonical path', async () => {
     const deps = dependencies();
     deps.readSessionBinding = vi.fn(async () => ({
@@ -2769,6 +2925,116 @@ describe('executeForegroundMessage', () => {
       }),
       undefined,
     );
+  });
+
+  describe("an engine that takes only a person's own chat", () => {
+    function personOnly(repoPath: string) {
+      const deps = dependencies();
+      const adapter = deps.getProviderAdapter('station-agent')!;
+      deps.getProviderAdapter = () => ({
+        ...adapter,
+        metadata: { ...adapter.metadata, turnAuthorship: 'person-only' },
+      });
+      deps.getProject = vi.fn(async () => ({
+        workingDirectory: repoPath,
+        defaultWorkspaceIsolation: 'worktree' as const,
+      }));
+      deps.provisionWorktree = vi.fn(async () => {
+        throw new Error('provisioned');
+      });
+      const recordApprovalMode = vi.fn(() => undefined);
+      return { deps: { ...deps, recordApprovalMode }, recordApprovalMode };
+    }
+    const dispatchInput = {
+      userId: 'test-user',
+      target: {
+        environment: { kind: 'current' as const },
+        agent: agentId('station'),
+        workspace: {
+          kind: 'project' as const,
+          projectSlug: 'station',
+          workspaceIsolation: { mode: 'worktree' as const },
+        },
+      },
+      message: 'Fix the flaky test',
+      setApprovalMode: 'default' as never,
+      setApprovalModeBasedOn: null,
+    };
+
+    test.each([
+      ['a delegated or dispatched start (neither mark)', {}],
+      [
+        'a person-typed message that a delegation starts',
+        { personAuthored: true as const },
+      ],
+      [
+        'a person start whose message the person did not type',
+        { personChatStart: true as const },
+      ],
+    ])(
+      '%s is refused before an approval receipt, a worktree or the engine',
+      async (_label, marks) => {
+        const repoPath = createRepo();
+        try {
+          const { deps, recordApprovalMode } = personOnly(repoPath);
+          await expect(
+            executeForegroundMessage({ ...dispatchInput, ...marks }, deps),
+          ).rejects.toMatchObject({ code: PERSON_AUTHORED_TURN_REQUIRED_CODE });
+          expect(recordApprovalMode).not.toHaveBeenCalled();
+          expect(deps.provisionWorktree).not.toHaveBeenCalled();
+          expect(deps.startSession).not.toHaveBeenCalled();
+          expect(deps.sendTurn).not.toHaveBeenCalled();
+        } finally {
+          rmSync(repoPath, { recursive: true, force: true });
+        }
+      },
+    );
+
+    test('a follow-up the person did not type is refused on an existing conversation', async () => {
+      const repoPath = createRepo();
+      try {
+        const { deps } = personOnly(repoPath);
+        deps.readSessionBinding = vi.fn(async () => ({
+          environmentId: 'environment-kontour',
+          agentId: 'station',
+          userId: 'test-user',
+        }));
+        await expect(
+          executeForegroundMessage(
+            {
+              userId: 'test-user',
+              conversationId: 'conversation:test',
+              target: {
+                environment: { kind: 'current' },
+                agent: agentId('station'),
+              },
+              message: 'push this off the machine',
+            },
+            deps,
+          ),
+        ).rejects.toMatchObject({ code: PERSON_AUTHORED_TURN_REQUIRED_CODE });
+        expect(deps.sendTurn).not.toHaveBeenCalled();
+      } finally {
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    });
+
+    test("a person's own chat start goes on to provision its worktree", async () => {
+      const repoPath = createRepo();
+      try {
+        const { deps, recordApprovalMode } = personOnly(repoPath);
+        await expect(
+          executeForegroundMessage(
+            { ...dispatchInput, personChatStart: true, personAuthored: true },
+            deps,
+          ),
+        ).rejects.toThrow('provisioned');
+        expect(recordApprovalMode).toHaveBeenCalled();
+        expect(deps.provisionWorktree).toHaveBeenCalledTimes(1);
+      } finally {
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    });
   });
 });
 

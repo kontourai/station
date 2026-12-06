@@ -327,6 +327,91 @@ function announceMutationTarget(parsed: ParsedCoreArgs): void {
   if (parsed.flags.verbose !== true) printResolvedTarget();
 }
 
+/**
+ * The fields of an ACP connection that `station acp connections update` owns
+ * and `station connections update` cannot carry: they change what the
+ * connection runs, not how it is named, switched or which model it starts on.
+ */
+const ACP_RECORD_ONLY_FIELDS = [
+  'command',
+  'args',
+  'cwd',
+  'icon',
+  'provideToolServers',
+] as const;
+
+/**
+ * Whether the connection is a user ACP connection, from its own canonical
+ * detail. A saved engine that never registered has no detail (a 404): the ACP
+ * repair read lists it. Any other failure is the caller's to see, not a guess.
+ */
+async function isUserAcpConnection(
+  apiBase: string,
+  id: string,
+): Promise<boolean> {
+  try {
+    const detail = await requestJson<unknown>(
+      apiBase,
+      `/api/connections/${encodeURIComponent(id)}`,
+    );
+    return isRecord(detail) && detail.type === 'acp';
+  } catch (error) {
+    if ((error as { status?: unknown }).status !== 404) throw error;
+  }
+  try {
+    const unregistered = await requestJson<unknown>(
+      apiBase,
+      '/acp/connections/unregistered',
+    );
+    return (
+      Array.isArray(unregistered) &&
+      unregistered.some((entry) => isRecord(entry) && entry.id === id)
+    );
+  } catch (error) {
+    if ((error as { status?: unknown }).status === 404) return false;
+    throw error;
+  }
+}
+
+/**
+ * `station connections update <id>` for a user ACP connection: its name,
+ * on/off switch and default model go to its own route; any field only that
+ * route owns is refused, by name, before anything is sent. Every other key of a
+ * full connection record (identity and live status) is the record's echo, not
+ * a setting, and is not sent.
+ */
+async function updateAcpConnectionFromRecord(
+  apiBase: string,
+  id: string,
+  body: unknown,
+): Promise<void> {
+  const record = isRecord(body) ? body : {};
+  const acpOnly = ACP_RECORD_ONLY_FIELDS.filter((field) => field in record);
+  if (acpOnly.length > 0) {
+    throw new Error(
+      `${id} is an ACP connection. \`station connections update\` saves its name, on/off switch and default model; to change ${acpOnly.join(', ')}, use \`station acp connections update ${id}\`. Nothing was saved.`,
+    );
+  }
+  const updates: JsonRecord = {};
+  if (typeof record.name === 'string') updates.name = record.name;
+  if (typeof record.enabled === 'boolean') updates.enabled = record.enabled;
+  if (
+    isRecord(record.config) &&
+    typeof record.config.defaultModel === 'string'
+  ) {
+    updates.config = { defaultModel: record.config.defaultModel };
+  }
+  if (Object.keys(updates).length === 0) {
+    throw new Error(
+      `${id} is an ACP connection. \`station connections update\` saves its name, on/off switch and default model, and none was given; use \`station acp connections update ${id}\` for its other settings. Nothing was saved.`,
+    );
+  }
+  await requestAndPrint(apiBase, `/acp/connections/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+}
+
 async function runConnectionsCommand(args: string[]) {
   const parsed = parseCoreArgs(args);
   const apiBase = resolveSurfaceApiBase(parsed);
@@ -363,6 +448,13 @@ async function runConnectionsCommand(args: string[]) {
       const id = requirePositional(parsed, 1, 'connection id');
       const body = await loadJsonPayload(parsed);
       announceMutationTarget(parsed);
+      // Who saves the connection is read before anything is sent: a user ACP
+      // connection's own route takes the update, and the generic route's
+      // schema would reject a partial one before it could say so.
+      if (await isUserAcpConnection(apiBase, id)) {
+        await updateAcpConnectionFromRecord(apiBase, id, body);
+        return;
+      }
       await requestAndPrint(
         apiBase,
         `/api/connections/${encodeURIComponent(id)}`,
@@ -1498,7 +1590,7 @@ async function runAcpCommand(args: string[]) {
           !('code' in error)
         ) {
           throw new Error(
-            'This Station does not support guided engine setup. Update the Station host or open Connections → Engines.',
+            'This Station does not support guided engine setup. Update the Station host or open Customize → Engines.',
           );
         }
         throw error;

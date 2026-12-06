@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { _getApiBase } from '../api';
 import {
   acknowledgeConversation as acknowledgeConversationRaw,
@@ -549,9 +550,11 @@ export function useConversationInventoryQuery(
     retryDelay: config?.retryDelay,
   });
   useCancelWhenInactive(queryKey, enabled, config?.cancelWhenInactive);
+  const pages = query.data?.pages;
+  const data = useMemo(() => pages?.flatMap((page) => page.items), [pages]);
   return {
     ...query,
-    data: query.data?.pages.flatMap((page) => page.items),
+    data,
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMoreError: query.isFetchNextPageError,

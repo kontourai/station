@@ -5,6 +5,7 @@ import {
 } from '../ResponsiveDialogSurface';
 import type { ToolCallGroup, ToolCallLike } from './tool-call-groups';
 import './chat.css';
+import '../control-surfaces.css';
 
 export interface ToolCallBatchSheetProps<P extends ToolCallLike> {
   group: ToolCallGroup<P>;

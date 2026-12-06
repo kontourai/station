@@ -26,7 +26,6 @@ import {
   listAutomationRules,
   listAutomationSources,
   listJobs,
-  listProjectLayouts,
   listReviewReceipts,
   listSchedulerProviders,
   migratePreIndexKnowledge,
@@ -756,18 +755,6 @@ export function registerOperationsTools(
   registerProjectReadTools(server, projectReads);
 
   server.tool(
-    'list_project_layouts',
-    'List layouts for a project',
-    { slug: z.string() },
-    async ({ slug }) =>
-      jsonToolResult(
-        await toOperationsEnvelope(
-          listProjectLayouts(controlApiBase(), slug, controlRequestOptions()),
-        ),
-      ),
-  );
-
-  server.tool(
     'send_message',
     'Send a message to an Agent through the canonical Environment + Agent execution target (non-blocking, returns conversation and resolution receipt). A new conversation that names no projectSlug or projectPath on this Station starts in your own Project, when it has a working folder; an agent may start or steer Sessions only in its own Project (or, from the global space, only there).',
     {
@@ -940,7 +927,7 @@ export function registerOperationsTools(
         .string()
         .min(1)
         .describe(
-          "SshEnvironmentProfile.id, from create_ssh_environment's response or the Connections hub",
+          "SshEnvironmentProfile.id, from create_ssh_environment's response or the Computers page",
         ),
     },
     async ({ id }) =>

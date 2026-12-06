@@ -1,0 +1,9 @@
+{
+  "revision": "4814b35db59d2f8a4ea67a9de746c0e6a4370bcc",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed E2E matrix and testing fixture/performance rules against the delayed desktop continuation table. Fixed ff9a94334 passes both cold chat focus (expired prefetched layout metadata) and newer same-URL New Chat draft retention. Pre-fix production under unchanged tests passes positive and fails negative at late Coding route; exact restored source passes both. Boot layout response, stale-query prerequisite, held-response cleanup, real UI actions and canonical response envelope are explicit. Two-frame negative interval is bounded; mutation supplies catch evidence. This adds correctness evidence, not timing, physical-phone, native or broad-suite qualification.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed E2E matrix and testing fixture/performance rules against the delayed desktop continuation table. Fixed ff9a94334 passes both cold chat focus (expired prefetched layout metadata) and newer same-URL New Chat draft retention. Pre-fix production under unchanged tests passes positive and fails negative at late Coding route; exact restored source passes both. Boot layout response, stale-query prerequisite, held-response cleanup, real UI actions and canonical response envelope are explicit. Two-frame negative interval is bounded; mutation supplies catch evidence. This adds correctness evidence, not timing, physical-phone, native or broad-suite qualification.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

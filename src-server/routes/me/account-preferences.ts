@@ -3,6 +3,7 @@ import { type Context, Hono } from 'hono';
 import {
   AccountPreferencesConflictError,
   AccountPreferencesStore,
+  CustomizePinsFullError,
   InvalidAccountPreferencesError,
 } from '../../services/identity/account-preferences.js';
 import { connectedAccountOwnerId } from '../../services/identity/connected-account-owner.js';
@@ -55,6 +56,8 @@ export function createAccountPreferencesRoutes(deps: {
     } catch (error) {
       if (error instanceof AccountPreferencesConflictError)
         return c.json({ error: { code: 'account_preferences_changed' } }, 409);
+      if (error instanceof CustomizePinsFullError)
+        return c.json({ error: { code: 'customize_pins_full' } }, 422);
       if (error instanceof InvalidAccountPreferencesError)
         return c.json({ error: { code: 'invalid_account_preferences' } }, 400);
       return c.json(

@@ -186,7 +186,9 @@ function aggregate(directory: string, needs: unknown = successNeeds) {
 }
 
 describe('fast-checks aggregator exit status (child process)', () => {
-  test.each([1, 2, 4])(
+  // #5829: a plan above 1,600 files runs 5 to 16 shards, and the required
+  // aggregate must accept every one of them.
+  test.each([1, 2, 4, 5, 7, 16])(
     'passes with %i planned shards and no artifacts for omitted legs',
     (shardCount) => {
       const result = aggregate(aggregateFixture({ shardCount }));
@@ -312,10 +314,12 @@ describe('fast-checks aggregator exit status (child process)', () => {
     );
   });
 
-  test('rejects a plan exceeding the four-runner cap', () => {
-    const result = aggregate(aggregateFixture({ shardCount: 5 }));
+  test('rejects a plan exceeding the sixteen-runner cap', () => {
+    const result = aggregate(aggregateFixture({ shardCount: 17 }));
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('plan exceeds the maximum 4 shards');
+    expect(result.stderr).toContain(
+      'plan shardCount must be a bounded positive integer',
+    );
   });
 
   test('fails when a shard failed', () => {

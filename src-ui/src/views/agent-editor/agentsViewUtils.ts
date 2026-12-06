@@ -157,6 +157,7 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
       mcpServers: agent.toolsConfig?.mcpServers || [],
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
+      stationInstructions: agent.toolsConfig?.stationInstructions,
       available: agent.toolsConfig?.available || [],
       autoApprove: agent.toolsConfig?.autoApprove || [],
       askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
@@ -212,6 +213,7 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
       mcpServers: [...(agent.toolsConfig?.mcpServers || [])],
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
+      stationInstructions: agent.toolsConfig?.stationInstructions,
       available: [...(agent.toolsConfig?.available || [])],
       autoApprove: [...(agent.toolsConfig?.autoApprove || [])],
       askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
@@ -332,6 +334,8 @@ function buildToolsPayload(
   if (form.tools.mcpLoading !== undefined)
     next.mcpLoading = form.tools.mcpLoading;
   else delete next.mcpLoading;
+  if (form.tools.stationInstructions !== undefined)
+    next.stationInstructions = form.tools.stationInstructions;
   if (form.toolsAvailableEdited) next.available = [...form.tools.available];
   else put('available', form.tools.available);
   put('autoApprove', form.tools.autoApprove);
@@ -540,21 +544,20 @@ export function resolveStationModelBinding(input: {
     case 'none':
       return {
         kind: 'unresolved',
-        reason:
-          'Station needs a ready model connection before it can run this agent.',
+        reason: 'Station needs a ready provider before it can run this agent.',
       };
     case 'ambiguous':
       return {
         kind: 'unresolved',
-        reason: "Choose which model connection Station's engine should use.",
+        reason: "Choose which provider Station's engine should use.",
       };
     case 'invalid':
       return {
         kind: 'unresolved',
         reason:
           binding.source === 'explicit'
-            ? 'The model connection this agent names is no longer configured.'
-            : 'The model connection set as the app default is no longer configured.',
+            ? 'The provider this agent names is no longer configured.'
+            : 'The provider set as the app default is no longer configured.',
       };
     default: {
       const connection = input.modelConnections.find(
@@ -572,7 +575,7 @@ export function resolveStationModelBinding(input: {
         kind: 'unresolved',
         reason: connection
           ? connectionUnavailableReason(connection)
-          : 'The model connection this agent names is no longer configured.',
+          : 'The provider this agent names is no longer configured.',
       };
     }
   }

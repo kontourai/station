@@ -1,0 +1,11 @@
+{
+  "revision": "f2d31da7ade02bd038ad1f935d2b5b91c57e7f19",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed E2E Coverage Matrix manifest ownership, whole-app UX campaign Browser/Device journey and evidence requirements, and Deterministic PR browser smoke selection. The new standalone Browser layout spec is registered in product/full, not the nine-spec PR smoke contract. Existing representative routes, product-vs-smoke distinction and fixture/device qualification limits remain accurate. The ten controlled full-shell cases cover gutter geometry, catalog retry, non-Browser inner scrolling and ordinary flow-page scrolling; no backend, live-frame or physical-phone proof is claimed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed E2E Coverage Matrix manifest ownership, whole-app UX campaign Browser/Device journey and evidence requirements, and Deterministic PR browser smoke selection. The new standalone Browser layout spec is registered in product/full, not the nine-spec PR smoke contract. Existing representative routes, product-vs-smoke distinction and fixture/device qualification limits remain accurate. The ten controlled full-shell cases cover gutter geometry, catalog retry, non-Browser inner scrolling and ordinary flow-page scrolling; no backend, live-frame or physical-phone proof is claimed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed E2E Coverage Matrix manifest ownership, whole-app UX campaign Browser/Device journey and evidence requirements, and Deterministic PR browser smoke selection. The new standalone Browser layout spec is registered in product/full, not the nine-spec PR smoke contract. Existing representative routes, product-vs-smoke distinction and fixture/device qualification limits remain accurate. The ten controlled full-shell cases cover gutter geometry, catalog retry, non-Browser inner scrolling and ordinary flow-page scrolling; no backend, live-frame or physical-phone proof is claimed.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

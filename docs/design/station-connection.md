@@ -624,3 +624,24 @@ snapshots/queues. Inspect screenshots at 390 and 1440 pixels in both themes,
 including a writable idle composer and capability-limited controls. Source
 scans prove adoption rules only. Browser fixtures do not establish physical
 native-device qualification; retain that limit in release evidence.
+
+## Connection health and slow actions
+
+The Station chip turns yellow for the first two status checks that time out or
+cannot reach the Station. On the third failure it turns red and the client
+shows one reconnect toast. The Station menu's header shows the state, how the
+Station is reached and when it was last checked, and leads with Retry while the
+Station cannot be reached. Pairing and identity errors show their remedy
+immediately.
+
+Health checks use the public handshake and authenticated identity endpoints.
+Browser requests carry a high-priority hint. The desktop broker already
+reserves capacity for the authenticated identity read.
+Retries begin at about half a second and back off with jitter to at most 30
+seconds. A successful check clears the failure streak.
+
+The conversation transport shows a single notice per Station when a send,
+steer, stop, or approval request takes more than 15 seconds to acknowledge.
+It counts only requests still awaiting a response and clears the notice when
+they settle. The composer also marks a submission that is still pending after
+15 seconds. Request warnings are independent of connection health.

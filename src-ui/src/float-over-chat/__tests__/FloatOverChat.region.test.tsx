@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * #90 D9 B1/S6: "Open in right panel" through the REAL seam, to a rendered
+ * #90 D9 B1/S6: "Open in Browser pane" through the REAL seam, to a rendered
  * pane. The floater's own opener (`useOpenBrowserSessionInRegion`) against
  * the real `RegionModelProvider`; the occurrence the region host mints for
  * the placed id (`regionSurfacePane(...).instance(...)`, the host's own
@@ -142,7 +142,7 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
-test('Open in right panel places a Browser pane that renders THIS session', async () => {
+test('Open in Browser pane places a Browser pane that renders THIS session', async () => {
   const body = document.createElement('div');
   document.body.appendChild(body);
   body.getBoundingClientRect = () =>
@@ -186,7 +186,7 @@ test('Open in right panel places a Browser pane that renders THIS session', asyn
   );
   act(() => {
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
   });
   await waitFor(() => expect(model?.regions.right.panes.length).toBe(1));

@@ -14,6 +14,7 @@ import { CopilotSdkAdapter } from '../adapters/copilot-sdk-adapter.js';
 import { MuseAdapter } from '../adapters/muse-adapter.js';
 import { OllamaAdapter } from '../adapters/ollama-adapter.js';
 import { OpenCodeAdapter } from '../adapters/opencode-adapter.js';
+import { RemoteTaskAdapter } from '../adapters/remote-task-adapter.js';
 import { StationAgentAdapter } from '../adapters/station-agent-adapter.js';
 
 const eventBus = new EventBus();
@@ -29,6 +30,14 @@ const adapters = [
   new MuseAdapter({ serve: {} }),
   new BedrockAdapter(),
   new OllamaAdapter(),
+  new RemoteTaskAdapter({
+    // No vendor is reached: these tests read declarations only.
+    service: {
+      readyConnections: () => [],
+      previewEnabled: () => false,
+    } as never,
+    resolveRepository: async () => undefined,
+  }),
   new StationAgentAdapter({
     apiBase: 'http://127.0.0.1:13575',
     hasAgent: () => true,

@@ -1,0 +1,9 @@
+{
+  "revision": "6b7dc10ad1f87f4035d70ddabb6d2bbde560d875",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the Providers section against ProvidersPage.tsx. Since the last review the outage notice code only imports its name joiner from a shared utility (same output), and the guide sentence about the notice was split so it no longer runs on: the notice, Retry, the hidden count and who reads accounts are stated as before.","inputs":["docs/guides/connections.md","src-ui/src/views/providers/ProvidersPage.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read the two places it links to the Connections guide. The guide's Providers section only had one run-on sentence rewritten; the relay, saved-Station and readiness claims the links point at are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

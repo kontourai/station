@@ -828,7 +828,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
         '/projects/demo/settings?section=model',
       ),
     );
-    test('disables the model field until a model connection is chosen', () => {
+    test('disables the model field until a provider is chosen', () => {
       renderProjectSettings();
 
       const model = screen.getByLabelText(
@@ -841,7 +841,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
         ),
       ).toBeTruthy();
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'openai-main' },
       });
 
@@ -860,7 +860,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     test('saves the chosen connection alongside the model', async () => {
       renderProjectSettings();
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'openai-main' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -889,7 +889,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
         (screen.getByLabelText('Default AI Model') as HTMLInputElement).value,
       ).toBe('openai:gpt-5');
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: '' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -907,7 +907,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     test('choosing a connection pre-fills that connection’s own default model', () => {
       renderProjectSettings();
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'anthropic-main' },
       });
 
@@ -920,14 +920,14 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     test('switching connections replaces the previous connection’s model', () => {
       renderProjectSettings();
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'openai-main' },
       });
       expect(
         (screen.getByLabelText('Default AI Model') as HTMLInputElement).value,
       ).toBe('openai:gpt-5');
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'anthropic-main' },
       });
 
@@ -941,10 +941,10 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     test('a save after switching carries the new connection and its model', async () => {
       renderProjectSettings();
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'openai-main' },
       });
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'anthropic-main' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -962,7 +962,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     test('a connection with no declared default and no catalog leaves the model empty', () => {
       renderProjectSettings();
 
-      fireEvent.change(screen.getByLabelText('Model connection'), {
+      fireEvent.change(screen.getByLabelText('Provider'), {
         target: { value: 'bare-main' },
       });
 
@@ -978,7 +978,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       ).toBeTruthy();
     });
 
-    test('offers only enabled, ready model connections', () => {
+    test('offers only enabled, ready providers', () => {
       sdkMocks.modelConnections = [
         READY_MODEL_CONNECTION,
         { ...READY_MODEL_CONNECTION, id: 'disabled-one', enabled: false },
@@ -992,7 +992,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
 
       const options = [
         ...(
-          screen.getByLabelText('Model connection') as HTMLSelectElement
+          screen.getByLabelText('Provider') as HTMLSelectElement
         ).querySelectorAll('option'),
       ].map((option) => option.value);
       expect(options).toEqual(['', 'openai-main']);
@@ -1088,14 +1088,14 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     );
   });
 
-  test('keeps a saved unavailable model connection visible and preserved during unrelated edits', async () => {
+  test('keeps a saved unavailable provider visible and preserved during unrelated edits', async () => {
     sdkMocks.project = {
       ...projectFixture,
       defaultProviderId: 'retired-provider',
       defaultModel: 'retained-model',
     };
     renderProjectSettings('model');
-    expect(inputValue(screen.getByLabelText('Model connection'))).toBe(
+    expect(inputValue(screen.getByLabelText('Provider'))).toBe(
       'retired-provider',
     );
     expect(
@@ -1128,10 +1128,10 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     };
     sdkMocks.modelConnectionsError = new Error('Model catalog unavailable');
     renderProjectSettings('model');
-    expect(screen.getByText('Could not load model connections')).toBeTruthy();
+    expect(screen.getByText('Could not load providers')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(sdkMocks.modelConnectionsRefetch).toHaveBeenCalledOnce();
-    expect(inputValue(screen.getByLabelText('Model connection'))).toBe(
+    expect(inputValue(screen.getByLabelText('Provider'))).toBe(
       'retained-provider',
     );
     expect(sdkMocks.updateProject).not.toHaveBeenCalled();

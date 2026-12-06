@@ -322,6 +322,7 @@ describe('claude-adapter-events', () => {
   // completes as max-tokens, so the chat can say it was cut off.
   test.each([
     ['max_tokens', 'max-tokens'],
+    ['model_context_window_exceeded', 'max-tokens'],
     ['end_turn', 'stop'],
     ['tool_use', 'tool-calls'],
   ])('a %s result completes the turn as %s', (stopReason, finishReason) => {

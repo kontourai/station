@@ -75,3 +75,8 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+
+.context-injection__instructions {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

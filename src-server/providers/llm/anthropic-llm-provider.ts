@@ -39,6 +39,7 @@ export class AnthropicLLMProvider extends AiSdkLLMProvider {
       ...(this.modelRequestOptions
         ? { requestBodyDefaults: this.modelRequestOptions }
         : {}),
+      ...(this.injectedFetch ? { fetch: this.injectedFetch } : {}),
     });
   }
 
@@ -58,7 +59,7 @@ export class AnthropicLLMProvider extends AiSdkLLMProvider {
         const url = new URL(`${base.replace(/\/$/, '')}/v1/models`);
         url.searchParams.set('limit', String(limit - models.length));
         if (afterId) url.searchParams.set('after_id', afterId);
-        const res = await fetch(url.toString(), {
+        const res = await this.httpFetch(url.toString(), {
           headers: {
             'x-api-key': this.apiKey,
             'anthropic-version': '2023-06-01',

@@ -177,7 +177,7 @@ export function projectFleetContributionManifest(
           connectionId: FLEET_CONTRIBUTION_DIAGNOSTIC_ID,
           code: 'contribution-empty',
           message:
-            'Fleet contribution is turned on, but no model connection is marked as contributed.',
+            'Fleet contribution is turned on, but no provider is marked as contributed.',
         },
       ],
     });
@@ -280,7 +280,7 @@ export function projectFleetContributionManifest(
         connectionId,
         code: 'contribution-unsupported-connection',
         message:
-          'This connection is marked as contributed but is not a model connection. Fleet contribution covers model connections only.',
+          'This connection is marked as contributed but is not a provider. Fleet contribution covers providers only.',
       });
       continue;
     }

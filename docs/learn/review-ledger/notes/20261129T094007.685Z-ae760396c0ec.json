@@ -1,0 +1,7 @@
+{
+  "revision": "9a8d3995c15b4ec81947677a71af32012cb8e052",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked after adding the storage_report tool phrases and linking the public settings guide to the GitHub API reference; no other claim changed.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -20,6 +20,7 @@ import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { RecipientStore } from '../../analytics/recipient-store.js';
 import type { EnrollmentActor } from '../../analytics/source-enrollment-store.js';
 import { SourceEnrollmentStore } from '../../analytics/source-enrollment-store.js';
+import { ConfigLoader } from '../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
@@ -34,9 +35,11 @@ import { createInboxHarness } from '../../routes/orchestration/__tests__/helpers
 import { createCoordinatorRoutes } from '../../routes/orchestration/coordinator.js';
 import { createOrchestrationRoutes } from '../../routes/orchestration/orchestration.js';
 import { createSessionPersonActivityRoutes } from '../../routes/orchestration/session-project-activity.js';
+import { createTaskResumeRoutes } from '../../routes/orchestration/task-resume.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createPullRequestFeedbackRoutes } from '../../routes/pull-requests/pull-request-feedback.js';
 import { createReadMarkerRoutes } from '../../routes/read-markers/read-marker-routes.js';
+import { createConfigRoutes } from '../../routes/system/config.js';
 import { createDiagnosticsRoutes } from '../../routes/system/diagnostics.js';
 import { createSystemStatusRoutes } from '../../routes/system/system-status-routes.js';
 import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../../runtime/bootstrap/hosted-tenant-mode.js';
@@ -62,9 +65,11 @@ import { EnvironmentSecurityService } from '../../services/ssh/environment-secur
 import {
   resolveStationCapabilityFlags,
   STATION_CAPABILITY_FLAGS,
+  servesCliSessionGroups,
   servesCoordinatorSession,
   servesFollowUpAttachments,
   servesRemoteSessionReads,
+  servesTaskResume,
 } from '../station-capability-flags.js';
 import { TABLED_CAPABILITY_FLAGS } from './consumed-capability-flag-names.js';
 
@@ -642,6 +647,45 @@ const CONSUMED_FLAGS: Record<
     );
     return response.status === 200;
   },
+  cliSessionGroups: async (deployment) => {
+    const routes = orchestrationRoutes(
+      deployment,
+      {},
+      {
+        callerBindingForRequest: () => 'verified-group-credential',
+        ...(servesCliSessionGroups(deployment)
+          ? {
+              cliSessionGroups: {
+                home: makeTempDir('cli-session-group-flag-'),
+                preview: {
+                  select: <T>({ enabled }: { enabled: () => T }) => enabled(),
+                },
+              },
+            }
+          : {}),
+      },
+    );
+    const response = await routes.request('/session-groups', {
+      method: 'POST',
+      body: JSON.stringify({
+        operationId: 'group-capability',
+        members: [
+          {
+            seatId: 'first',
+            prompt: 'Check this group route',
+            target: {
+              agent: 'reviewer',
+              expectedEngine: { kind: 'connection', connectionId: 'claude' },
+            },
+          },
+        ],
+        maxConcurrent: 1,
+        maxDispatches: 0,
+        deadlineAt: Date.now() + 60_000,
+      }),
+    });
+    return response.status === 200;
+  },
   // GET /sessions/:threadId/inputs/:eventId answers the exact authored input.
   sessionInventoryInputRead: async (deployment) => {
     const routes = orchestrationRoutes(deployment, {
@@ -688,6 +732,42 @@ const CONSUMED_FLAGS: Record<
     } finally {
       eventStore.close();
     }
+  },
+  // #4554: GET /api/tasks/:taskId/resume answers only where the runtime
+  // mounts it, from the same predicate as the flag (personal mode), with the
+  // `task-resume` preview on and a permitted person.
+  taskResume: async (deployment) => {
+    const task = {
+      id: 'task-1',
+      projectId: 'project-1',
+      title: 'Done',
+      description: '',
+      priority: 'normal',
+      status: 'done',
+      createdBy: 'user',
+      createdAt: '2026-11-01T00:00:00.000Z',
+      updatedAt: '2026-11-02T00:00:00.000Z',
+      endedAt: '2026-11-02T00:00:00.000Z',
+      workItemRef: 'github:o/r#1',
+      workItemProvenance: 'project-board',
+    } as const;
+    const app = new Hono();
+    if (servesTaskResume(deployment))
+      app.route(
+        '/api/tasks',
+        createTaskResumeRoutes({
+          service: { readTaskView: () => task } as never,
+          enabled: () => true,
+          inPersonPrincipal: () => 'owner',
+          authorizeTask: () => true,
+          isTaskSessionTurnActive: () => false,
+          leadOwnerOf: () => undefined,
+          followUps: () => [],
+          clientOrigin: () => undefined,
+        }),
+      );
+    const response = await app.request('/api/tasks/task-1/resume');
+    return response.status === 200;
   },
   // POST /api/orchestration/chat holds a busy follow-up with a file (202)
   // only where the runtime builds the conversation inbox, from the same
@@ -964,6 +1044,34 @@ const CONSUMED_FLAGS: Record<
     });
     return (await routes.request('/activity')).status === 200;
   },
+  // POST /config/new-chat-default records the default wherever the runtime
+  // mounts the config routes, which it does in every deployment mode.
+  newChatDefault: async () => {
+    const loader = new ConfigLoader({
+      projectHomeDir: makeTempDir('new-chat-default-flag-'),
+      watchFiles: false,
+    });
+    try {
+      await loader.loadAppConfig();
+      const routes = createConfigRoutes(loader, {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+      } as never);
+      const response = await routes.request('/new-chat-default', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agent: 'codex', reason: 'first-signed-in' }),
+      });
+      return (
+        response.status === 200 &&
+        (await loader.loadAppConfig()).newChatDefault?.agent === 'codex'
+      );
+    } finally {
+      loader.dispose();
+    }
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -1078,6 +1186,7 @@ describe('consumed capability flags match what their routes serve', () => {
     projectRoomMessageActions: { personal: true, hosted: true },
     projectRoomLive: { personal: true, hosted: true },
     projectRoomCoordinator: { personal: true, hosted: false },
+    cliSessionGroups: { personal: true, hosted: false },
     readMarkers: { personal: true, hosted: true },
     scheduledConversationTarget: { personal: true, hosted: false },
     projectSchedules: { personal: true, hosted: false },
@@ -1094,6 +1203,8 @@ describe('consumed capability flags match what their routes serve', () => {
     pullRequestFeedback: { personal: true, hosted: false },
     projectLibrary: { personal: true, hosted: false },
     troubleshootPrepare: { personal: true, hosted: true },
+    taskResume: { personal: true, hosted: false },
+    newChatDefault: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

@@ -10,7 +10,7 @@ import {
   useSetTaskPullRequestWatchMutation,
   useTaskPullRequestWatchQuery,
 } from '@kontourai/station-sdk';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -20,6 +20,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './TaskPullRequestWatchPanel.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /** How often an open Task re-reads its pull request watch. */
 const REFRESH_MS = 30_000;
@@ -108,10 +109,9 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
       <div className="task-pr-watch__title">
         <h2 id="task-pr-watch-heading">Pull request watch</h2>
         {data && (
-          <Badge
-            tone={data.watching ? 'active' : 'neutral'}
-            value={data.watching ? 'Watching' : 'Not watching'}
-          />
+          <StatusChip tone={data.watching ? 'active' : 'neutral'}>
+            {data.watching ? 'Watching' : 'Not watching'}
+          </StatusChip>
         )}
       </div>
       {view.isLoading && (
@@ -200,7 +200,7 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
                       )}
                     </span>
                     {data.watching && (
-                      <Badge tone={badge.tone} value={badge.word} />
+                      <StatusChip tone={badge.tone}>{badge.word}</StatusChip>
                     )}
                     {data.watching && line && (
                       <span className="task-pr-watch__line">{line}</span>
@@ -242,16 +242,15 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
                       <span className="task-pr-watch__name">
                         {PULL_REQUEST_WATCH_REFUSAL_WORDS[refusal.kind]}
                       </span>
-                      <Badge
+                      <StatusChip
                         tone={
                           refusal.outcome === 'refused' ? 'caution' : 'active'
                         }
-                        value={
-                          refusal.outcome === 'refused'
-                            ? 'Refused'
-                            : 'Asked you'
-                        }
-                      />
+                      >
+                        {refusal.outcome === 'refused'
+                          ? 'Refused'
+                          : 'Asked you'}
+                      </StatusChip>
                       <code className="task-pr-watch__line">
                         {refusal.detail}
                       </code>

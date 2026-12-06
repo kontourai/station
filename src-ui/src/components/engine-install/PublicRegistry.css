@@ -1,23 +1,9 @@
-/* The public registry group in Add engine. Text wraps at every width: a
-   publisher's name, a reason or a command has to be readable in full. */
+/* The public registry's parts of Add engine: the source line under its list
+   and the provenance block on a listing's confirm step. Text wraps at every
+   width: a publisher's name, a reason or a command has to be readable in
+   full. */
 
-.public-registry {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2, 8px);
-  margin-top: var(--space-4, 16px);
-}
-
-.public-registry__heading {
-  margin: 0;
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.public-registry__intro,
-.public-registry__notice,
-.public-registry__reason {
+.public-registry__notice {
   margin: 0;
   font-size: var(--k-text-sm);
   line-height: 1.5;
@@ -25,13 +11,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The line's colour and size come from the quiet line it sits in. */
 .public-registry__source {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2, 8px);
-  font-size: var(--k-text-sm);
-  color: var(--color-text-secondary);
 }
 
 .public-registry__source > span {
@@ -46,17 +31,18 @@
   overflow-wrap: anywhere;
 }
 
-.public-registry__details {
-  margin-top: var(--space-2, 8px);
-  font-size: var(--k-text-sm);
-  color: var(--color-text-secondary);
+/* About this listing: the label reads at the block's own size, not a section
+   title's. */
+.page-disclosure.public-registry__disclosure > .disclosure-toggle {
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .public-registry__details dl {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   gap: var(--space-1, 4px) var(--space-3, 12px);
-  margin: var(--space-2, 8px) 0;
+  margin: 0 0 var(--space-2, 8px);
 }
 
 .public-registry__details dl > div {

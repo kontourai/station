@@ -4,6 +4,7 @@ import {
   type SnoozeMap,
   writeSnooze,
 } from '../../utils/activity-snooze-store';
+import type { readInboxPins } from '../../utils/inbox-pin-store';
 import {
   type LiveLaneId,
   partitionHomeWorkItems,
@@ -17,6 +18,7 @@ import type { WorkFactsById } from '../../views/home/work-facts';
 export { clearSnooze, readSnoozes, type SnoozeMap, writeSnooze };
 
 export type MobileActivityGroupId =
+  | 'pinned'
   | 'open'
   | 'external'
   | LiveLaneId
@@ -24,38 +26,6 @@ export type MobileActivityGroupId =
   | 'snoozed'
   | 'earlier'
   | 'dismissed';
-
-/**
- * THE snooze presets — one set for the dock, the phone picker and Home
- * (#3239: the dock said "30 min / 3 hours / Until 9 AM"
- * while Home said "In 1 hour / This evening / Tomorrow 9am / Next week Mon
- * 9am"). Two durations and two mornings, in local time.
- */
-export const SNOOZE_OPTIONS = [
-  { label: '1 hour', ms: 3_600_000 },
-  { label: '3 hours', ms: 3 * 3_600_000 },
-  { label: 'Tomorrow 9am', ms: null, morning: 'tomorrow' },
-  { label: 'Next Monday 9am', ms: null, morning: 'next-monday' },
-] as const;
-
-export type SnoozeOption = (typeof SNOOZE_OPTIONS)[number];
-
-const MORNING_HOUR = 9;
-
-/** Resolve a preset against an injected clock, in local time. */
-export function snoozeWakeAt(option: SnoozeOption, now: number): number {
-  if (option.ms !== null) return now + option.ms;
-  const wake = new Date(now);
-  if (option.morning === 'tomorrow') {
-    wake.setDate(wake.getDate() + 1);
-  } else {
-    // "Next Monday" always lands in a later week: on a Monday it skips today.
-    const day = wake.getDay(); // 0 = Sunday .. 6 = Saturday
-    wake.setDate(wake.getDate() + ((8 - day) % 7 || 7));
-  }
-  wake.setHours(MORNING_HOUR, 0, 0, 0);
-  return wake.getTime();
-}
 
 export interface MobileActivityGroup {
   id: MobileActivityGroupId;
@@ -106,7 +76,14 @@ export function groupMobileActivity(
   snoozed: SnoozeMap = {},
   workFacts?: WorkFactsById,
   resolution?: ReadonlySet<string>,
+  pins: ReturnType<typeof readInboxPins> = {},
 ): MobileActivityGroup[] {
+  const pinnedAt = (item: HomeWorkItem) => {
+    const key = item.environmentId
+      ? JSON.stringify([item.environmentId, item.id])
+      : item.id;
+    return Object.hasOwn(pins, key) ? pins[key].pinnedAt : undefined;
+  };
   // `snoozeKeyFor` (below) and the partition's own snooze lookup are both
   // `item.id` — the partition reads the same key this module's writers use.
   const partition = partitionHomeWorkItems({
@@ -114,6 +91,8 @@ export function groupMobileActivity(
     now,
     workFacts,
     resolution,
+    shouldFoldMember: (member, root) =>
+      pinnedAt(member) === undefined || pinnedAt(root) !== undefined,
     snoozedUntil: new Map(Object.entries(snoozed)),
   });
 
@@ -141,10 +120,28 @@ export function groupMobileActivity(
     { id: 'external', label: 'Third-party', items: partition.external ?? [] },
     {
       id: resolution ? 'settled' : 'earlier',
-      label: 'Settled',
+      // Nothing on the earlier shelf is settled unless settlement is on.
+      label: resolution ? 'Settled' : 'Earlier',
       items: partition.settled,
     },
   ];
+  const pinned: HomeWorkItem[] = [];
+  for (const group of groups) {
+    if (group.id === 'snoozed' || (resolution && group.id === 'settled'))
+      continue;
+    group.items = group.items.filter((item) => {
+      if (pinnedAt(item) === undefined) return true;
+      pinned.push(item);
+      return false;
+    });
+  }
+  if (pinned.length) {
+    pinned.sort(
+      (a, b) =>
+        (pinnedAt(b) ?? 0) - (pinnedAt(a) ?? 0) || b.updatedAt - a.updatedAt,
+    );
+    groups.unshift({ id: 'pinned', label: 'Pinned', items: pinned });
+  }
   return groups
     .filter(
       (group) =>

@@ -1790,6 +1790,16 @@ function BrowserSessionPane({
           checked: false,
           onSelect: () => onViewport('fill'),
         },
+        {
+          id: 'client',
+          label: 'Match my viewport',
+          checked: false,
+          onSelect: () => {
+            fitToStageRef.current = false;
+            const next = viewportToFill(window.innerWidth, window.innerHeight);
+            if (next) viewport.mutate(next);
+          },
+        },
         ...BROWSER_DEVICE_PRESETS.map((preset) => ({
           id: preset.id,
           label: preset.label,
@@ -2006,6 +2016,15 @@ function BrowserSessionPane({
           releaseBlocked={pendingDialog !== undefined}
           onRelease={() => void control?.releaseControl()}
         />
+        {experienceEnabled && canFloat && !floating && (
+          <IconButton
+            aria-label="Float over chat"
+            title="Float over chat"
+            onClick={floatOverChat}
+          >
+            <MessageGlyph />
+          </IconButton>
+        )}
         <PaneOverflowMenu
           label={
             errors > 0

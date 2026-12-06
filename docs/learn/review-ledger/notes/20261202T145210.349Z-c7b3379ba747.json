@@ -1,0 +1,7 @@
+{
+  "revision": "4c1b45fbae628cf23ca9d8b24b141b57360dde2b",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Compared the page's turned-off behaviour with AgentConnectionView, EngineSignInPanel and EngineInstallTerminal as changed; this document states no claim about a turned-off engine's sign-in or install controls, so no wording changed.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { dismissSetupLauncher } from '../helpers/orchestration';
 
 /**
  * A phone in landscape is WIDER than the 768px mobile breakpoint, so a
@@ -13,7 +12,6 @@ import { dismissSetupLauncher } from '../helpers/orchestration';
  */
 test('mobile chrome survives landscape on a touch device', async ({ page }) => {
   await page.goto('/?dock=open');
-  await dismissSetupLauncher(page);
   const mobileHeader = page.locator('.chat-dock__mobile-header');
   await expect(mobileHeader).toBeVisible({ timeout: 15_000 });
 

@@ -9,6 +9,7 @@ import {
   uiRequestHandler,
 } from '../packages/cli/src/commands/lifecycle';
 import { monitorBrowserHealth } from './helpers/browser-health';
+import { openStationsDialog } from './helpers/station-chrome';
 
 let uiServer: http.Server;
 let upstream: http.Server;
@@ -139,16 +140,16 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
   );
   const connectionControl = page.getByTestId('app-toolbar-connection');
   await expect(connectionControl).toBeVisible({ timeout: 15_000 });
-  // The chip carries the name twice: the phone label and the desktop
-  // identity, with CSS showing one at each width.
+  // The chip shows the name once, beside a chevron.
   await expect(
     connectionControl.getByText('CSP Station').filter({ visible: true }),
   ).toBeVisible();
   await connectionControl.click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await expect(
+    page.getByRole('menu', { name: 'Choose Station', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await openStationsDialog(page);
   await expect(page.getByRole('heading', { name: 'Stations' })).toBeVisible();
   browserHealth.assertHealthy();
 });

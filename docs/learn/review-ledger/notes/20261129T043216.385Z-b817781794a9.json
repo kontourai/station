@@ -1,0 +1,7 @@
+{
+  "revision": "3df3edfbccda13e1a3dfce78c01330f8fcc21db0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Edited in fix round 3: the Persistence rule now says a request that asks to fill only an empty draft (Customize's Ask) is decided by the receiving pane from its own draft, text and attachments both. Checked against ChatDock.tsx requestNewChat, useChatDockOverlays.ts and NewChatModal.tsx.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

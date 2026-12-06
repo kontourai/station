@@ -1,0 +1,9 @@
+{
+  "revision": "50e6de86657a1c8faa50c5c01b3af4aec70cf5fc",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Reviewed the linked API route description for personal per-Agent runtime paging. This changes only the scoped read continuation; terminal and integration links still route to their existing API surfaces.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the linked API route description for personal per-Agent runtime paging. This changes only the scoped read continuation; terminal and integration links still route to their existing API surfaces.","inputs":["docs/reference/api.md"]}
+  ]
+}

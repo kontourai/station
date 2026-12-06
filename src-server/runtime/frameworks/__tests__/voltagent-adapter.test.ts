@@ -963,7 +963,7 @@ describe('VoltAgentFramework', () => {
     }
   });
 
-  test('normalizes ollama managed model connections to the /v1 endpoint', async () => {
+  test('normalizes ollama managed providers to the /v1 endpoint', async () => {
     const server = await startOpenAICompatServer({
       expectedPath: '/v1/chat/completions',
       responseText: 'ollama-managed-ok',

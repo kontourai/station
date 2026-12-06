@@ -1,0 +1,11 @@
+{
+  "revision": "540cb88cb1380c72cf7c7f567025bce5747e0c33",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked after classifying parallel_writer_refused, deferring the Project policy editor, and restoring staged-file validation order; the contracts table lists the new code.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked after classifying parallel_writer_refused, deferring the Project policy editor, and restoring staged-file validation order; the contracts table lists the new code.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked after classifying parallel_writer_refused, deferring the Project policy editor, and restoring staged-file validation order; the contracts table lists the new code.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

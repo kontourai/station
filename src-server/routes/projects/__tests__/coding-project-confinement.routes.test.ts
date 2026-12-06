@@ -245,6 +245,61 @@ describe('what the confinement admits', () => {
     expect(((await res.json()) as any).data.workspaceIsRepo).toBe(true);
   });
 
+  test('the New Project form is told the branch and how many files differ from the last commit', async () => {
+    const folder = join(root, 'about-to-be-a-project');
+    mkdirSync(folder, { recursive: true });
+    execGitSync(['init', '-q', '-b', 'trunk'], { cwd: folder });
+    writeFileSync(join(folder, 'kept.txt'), 'kept\n');
+    execGitSync(['add', 'kept.txt'], { cwd: folder });
+    execGitSync(
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t.dev',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-q',
+        '-m',
+        'init',
+      ],
+      { cwd: folder },
+    );
+    const answer = async () =>
+      (
+        (await (
+          await appAs(OPERATOR).request(`/repos?${query(folder, undefined)}`)
+        ).json()) as any
+      ).data;
+    expect((await answer()).workspaceStatus).toEqual({
+      branch: 'trunk',
+      uncommittedChanges: 0,
+    });
+    writeFileSync(join(folder, 'kept.txt'), 'edited\n');
+    writeFileSync(join(folder, 'new-1.txt'), 'x\n');
+    writeFileSync(join(folder, 'new-2.txt'), 'x\n');
+    expect((await answer()).workspaceStatus).toEqual({
+      branch: 'trunk',
+      uncommittedChanges: 3,
+    });
+  });
+
+  test('a folder that is not a repository, and a read inside a Project, carry no form status', async () => {
+    const plain = join(root, 'plain-folder');
+    mkdirSync(plain, { recursive: true });
+    const notRepo = (await (
+      await appAs(OPERATOR).request(`/repos?${query(plain, undefined)}`)
+    ).json()) as any;
+    expect(notRepo.data.workspaceIsRepo).toBe(false);
+    expect(notRepo.data).not.toHaveProperty('workspaceStatus');
+    const inProject = (await (
+      await appAs(OPERATOR).request(`/repos?${query(project, 'acme')}`)
+    ).json()) as any;
+    expect(inProject.data.workspaceIsRepo).toBe(true);
+    expect(inProject.data).not.toHaveProperty('workspaceStatus');
+  });
+
   test.each([
     [
       "Station's internal principal (any holder of the per-boot token)",

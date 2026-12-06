@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Checked against the e2e-manifest and ui-crud-smoke locator changes: the smoke journeys and their selection are unchanged; only the starting-point button's name changed to Use a provider.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs","tests/ui-crud-smoke.spec.ts"]}
+  ]
+}

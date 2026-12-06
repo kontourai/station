@@ -405,8 +405,37 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    * The space-delimited scope the device asked for (or its offer carried),
    * so the approval surface can list it and let the approver untick any
    * before approving. Optional because an older Station does not send it.
+   * Sent only to a viewer who can decide the request, and never for a
+   * delegation: a client that has this field offers the approver choices to
+   * untick, and the approve route refuses a scope override for a delegation,
+   * so a client built before {@link delegationScope} would offer an edit that
+   * can only fail.
    */
   requestedScope?: string;
+  /**
+   * A delegation only: the scope Approve would grant, to be described and
+   * never edited. It is a separate field from {@link requestedScope} because an
+   * older client reads that one as a list the approver may trim. Sent only to a
+   * viewer who can decide the request. Optional because an older Station does
+   * not send it.
+   */
+  delegationScope?: string;
+  /**
+   * What the request is for: `delegation` is another Station's grant, which is
+   * approved exactly as asked (no trimming) and never by a host-issued browser.
+   * Optional because an older Station does not send it.
+   */
+  requestKind?: 'device' | 'delegation';
+  /**
+   * Whether THE CALLER OF THIS READ could approve THIS request, derived at the
+   * HTTP seam with the approve route's own caller and kind rules (a delegation,
+   * or access that includes running commands, is not every decider's to
+   * approve). Optional because an older Station does not send it: read it as
+   * `viewerCanDecide` then.
+   */
+  viewerCanApprove?: boolean;
+  /** The same for Deny, with the deny route's own caller and kind rules. */
+  viewerCanDeny?: boolean;
   /** Review must continue in pairing management when account binding is required. */
   requiresAccountBinding?: true;
   /**

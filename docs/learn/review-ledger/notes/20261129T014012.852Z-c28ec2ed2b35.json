@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the New Project paragraph: the dialog offers Start empty, A folder and Clone from Git and no layout; a saved earlier request keeps its starter and applies it once (ProjectCreationRecovery tests). Starter Work launch claims are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts"]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "revision": "3dba90ddd78ae709f3b92c38172b267651d0bc9c",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Re-checked each page citing the Customize landing after fix round 2: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button, Station ready summary or ACP retry, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Re-checked each page citing the Customize landing after fix round 2: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button, Station ready summary or ACP retry, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Re-checked each page citing the Customize landing after fix round 2: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button, Station ready summary or ACP retry, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Re-checked each page citing the Customize landing after fix round 2: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button, Station ready summary or ACP retry, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Re-checked each page citing the Customize landing after fix round 2: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button, Station ready summary or ACP retry, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Re-checked each page citing the Customize landing after fix round 2: they name Customize items, routes and engine setup; none describes the landing's banner, cards, default line, Ask button, Station ready summary or ACP retry, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

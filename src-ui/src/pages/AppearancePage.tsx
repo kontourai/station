@@ -453,7 +453,7 @@ export function AppearancePage() {
       <PageSection className="appearance__section" title="Display">
         <PageRow
           title="Density"
-          description="Comfortable reads at 13px. Compact fits more on screen at 12px."
+          description="Comfortable reads at 13px. Compact reads at 12.5px and tightens spacing to fit more."
           control={
             <SegmentedChoice
               name="appearance-density"

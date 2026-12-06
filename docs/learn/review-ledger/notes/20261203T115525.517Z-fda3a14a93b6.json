@@ -1,0 +1,7 @@
+{
+  "revision": "3ba2063c76ac5a9b34f3d923fa6c816b56bf4837",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the edited passages against the code: the destination policy is now stated in words (link-local IPv4 and IPv6 and cloud metadata hosts, matching the route's check), and the catalogue-entry rule now says any key length and names GET /api/providers/:id/models, matching withoutCredentialModels.","inputs":["docs/reference/api.md"]}
+  ]
+}

@@ -68,7 +68,7 @@ export function ManagedEngineNotice({
           {fields.join(', ')}
           {names}.
           {managedEnvironmentLocked(state)
-            ? ' Connect through and connection environment do not apply.'
+            ? ' Runs through and connection environment do not apply.'
             : ''}
         </p>
       ) : null}

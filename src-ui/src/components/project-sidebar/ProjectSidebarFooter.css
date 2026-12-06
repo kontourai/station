@@ -1,3 +1,5 @@
+/* The footer's identity cluster: Updates and the account control. The quiet
+   sidebar's footer (`QuietSidebar.tsx`) mounts it beside Settings. */
 .sidebar__footer {
   border-top: 1px solid var(--k-line);
   padding: var(--k-space-2);
@@ -8,20 +10,6 @@
 }
 .sidebar--collapsed .sidebar__update {
   justify-content: center;
-}
-.sidebar__footer-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-1) var(--k-space-2);
-  padding: 0;
-  color: var(--k-text-muted);
-}
-.sidebar__footer-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--k-space-1);
 }
 .sidebar__footer-identity {
   display: flex;
@@ -41,11 +29,8 @@
 .sidebar__update .updates-control:hover {
   background: var(--k-panel-raised);
 }
-.sidebar--collapsed .sidebar__footer-meta,
 .sidebar--collapsed .sidebar__footer-identity {
   flex-direction: column;
-}
-.sidebar--collapsed .sidebar__footer-identity {
   margin-left: 0;
 }
 .sidebar__footer-action {
@@ -75,29 +60,6 @@
   border-radius: 50%;
   font-size: var(--k-text-sm);
   font-weight: 600;
-}
-.sidebar--collapsed .sidebar__footer-meta {
-  justify-content: center;
-  padding-inline: 0;
-}
-.sidebar__utility-label {
-  display: none;
-}
-.sidebar__utility-menu {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding-top: var(--k-space-2);
-}
-.sidebar__footer-popover .sidebar__footer-action {
-  width: 100%;
-  justify-content: flex-start;
-  gap: var(--k-space-2);
-  padding-inline: var(--k-space-2);
-}
-.sidebar__footer-popover .sidebar__utility-label {
-  display: inline;
-  font-size: var(--k-text-sm);
 }
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .sidebar__footer {

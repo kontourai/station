@@ -1,0 +1,19 @@
+{
+  "revision": "ce43ab7dfd236dc736f897ecaa75b2e697c77c6a",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Every preference write that can change a usage-sharing tier now runs under the per-home consent lock, a tier change is refused with 500 telemetry_consent_recovery_pending while an unfinished choice cannot be undone, any other failure of a choice answers a fixed sentence with 400 telemetry_consent_failed, and the 500 says whether this request's own undo failed. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Every preference write that can change a usage-sharing tier now runs under the per-home consent lock, a tier change is refused with 500 telemetry_consent_recovery_pending while an unfinished choice cannot be undone, any other failure of a choice answers a fixed sentence with 400 telemetry_consent_failed, and the 500 says whether this request's own undo failed. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Every preference write that can change a usage-sharing tier now runs under the per-home consent lock, a tier change is refused with 500 telemetry_consent_recovery_pending while an unfinished choice cannot be undone, any other failure of a choice answers a fixed sentence with 400 telemetry_consent_failed, and the 500 says whether this request's own undo failed. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Every preference write that can change a usage-sharing tier now runs under the per-home consent lock, a tier change is refused with 500 telemetry_consent_recovery_pending while an unfinished choice cannot be undone, any other failure of a choice answers a fixed sentence with 400 telemetry_consent_failed, and the 500 says whether this request's own undo failed. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Every preference write that can change a usage-sharing tier now runs under the per-home consent lock, a tier change is refused with 500 telemetry_consent_recovery_pending while an unfinished choice cannot be undone, any other failure of a choice answers a fixed sentence with 400 telemetry_consent_failed, and the 500 says whether this request's own undo failed. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Every preference write that can change a usage-sharing tier now runs under the per-home consent lock, a tier change is refused with 500 telemetry_consent_recovery_pending while an unfinished choice cannot be undone, any other failure of a choice answers a fixed sentence with 400 telemetry_consent_failed, and the 500 says whether this request's own undo failed. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Every preference write that can change a usage-sharing tier now runs under the per-home consent lock, a tier change is refused with 500 telemetry_consent_recovery_pending while an unfinished choice cannot be undone, any other failure of a choice answers a fixed sentence with 400 telemetry_consent_failed, and the 500 says whether this request's own undo failed. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]}
+  ]
+}
