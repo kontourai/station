@@ -199,7 +199,7 @@ export function wrapTabFocus(
   controls: readonly HTMLElement[],
 ): boolean {
   const first = controls[0];
-  const last = controls.at(-1);
+  const last = controls[controls.length - 1];
   if (!first || !last) return false;
   const active = document.activeElement;
   if (event.shiftKey && active === first) {
