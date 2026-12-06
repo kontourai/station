@@ -159,3 +159,94 @@ describe('a denied tool call, from the events the Station really stored', () => 
     );
   });
 });
+
+describe('the same denial for every order an adapter records it in', () => {
+  const stored = (realEvents as { events: Array<Record<string, unknown>> })
+    .events as unknown as CanonicalRuntimeEvent[];
+  const method = (event: CanonicalRuntimeEvent) =>
+    (event as { method: string }).method;
+  const call = stored.find((event) => method(event) === 'tool.started') as {
+    toolCallId: string;
+  };
+  const request = stored.find(
+    (event) => method(event) === 'request.opened',
+  ) as unknown as { payload: Record<string, unknown> };
+
+  /** The stored events with only the opening request changed. */
+  const withRequest = (payload: Record<string, unknown>, title?: string) =>
+    stored.map((event) =>
+      (event as unknown) === request
+        ? ({
+            ...(event as object),
+            ...(title === undefined ? {} : { title }),
+            payload,
+          } as unknown as CanonicalRuntimeEvent)
+        : event,
+    );
+
+  const fold = (events: CanonicalRuntimeEvent[]) => {
+    const parts = projectRuntimeEventsToMessages(events).flatMap(
+      (message) => message.parts,
+    );
+    return {
+      records: parts.filter((part) => part.type === 'input-request'),
+      words: parts
+        .filter((part) => part.type === 'tool-invocation')
+        .map((part) =>
+          toolCallOutcomes(part as Parameters<typeof toolCallOutcomes>[0]).map(
+            (outcome) => outcome.word,
+          ),
+        ),
+    };
+  };
+
+  const orders: Array<[string, Record<string, unknown>, string?]> = [
+    // The request names the tool and no call (the Ollama adapter).
+    ['tool name only', request.payload],
+    // The request names the exact call that has not started yet.
+    [
+      'exact call id, before the call starts',
+      { ...request.payload, toolCallId: call.toolCallId },
+    ],
+    // Codex: the request names its item, as `mapServerRequestToEvent` shapes
+    // it for a command approval ({ itemId, command }), with no tool name.
+    [
+      'Codex item id, before the call starts',
+      { itemId: call.toolCallId, command: 'pwd' },
+      'pwd',
+    ],
+  ];
+
+  test.each(orders)(
+    '%s: one row reads User denied once, and no separate record is left',
+    (_name, payload, title) => {
+      const { records, words } = fold(withRequest(payload, title));
+      expect(records).toEqual([]);
+      expect(words).toEqual([['User denied']]);
+    },
+  );
+
+  test('the Codex request after the call has started binds by item id too', () => {
+    const reordered = [
+      ...stored.filter((event) => method(event) !== 'request.opened'),
+    ];
+    const at = reordered.findIndex((event) => method(event) === 'tool.started');
+    const opened = {
+      ...(request as object),
+      title: 'pwd',
+      payload: { itemId: call.toolCallId, command: 'pwd' },
+    } as unknown as CanonicalRuntimeEvent;
+    reordered.splice(at + 1, 0, opened);
+    const { records, words } = fold(reordered);
+    expect(records).toEqual([]);
+    expect(words).toEqual([['User denied']]);
+  });
+
+  test('a request that names a different call is not bound to this one', () => {
+    const { records, words } = fold(
+      withRequest({ itemId: 'another-call', command: 'pwd' }, 'pwd'),
+    );
+    expect(records).toHaveLength(1);
+    expect(words).toEqual([['No result recorded']]);
+  });
+});
