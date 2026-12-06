@@ -389,9 +389,9 @@ async function settleWithin(
   if (!signal) return work;
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<void>((resolve) => {
-    if (signal.aborted) return resolve();
-    onAbort = resolve;
-    signal.addEventListener('abort', resolve, { once: true });
+    onAbort = () => resolve();
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
   });
   try {
     await Promise.race([work, aborted]);
