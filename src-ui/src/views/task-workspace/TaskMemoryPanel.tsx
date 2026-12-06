@@ -10,10 +10,13 @@ import {
 } from '@kontourai/station-contracts/task-memory';
 import {
   TaskSummaryConflictError,
+  taskMemoryQueryKey,
+  useQueryClient,
   useTaskMemoryQuery,
   useUpdateTaskSummaryMutation,
   useWriteTaskRecordMutation,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -385,6 +388,9 @@ function AnswerForm({
   record: TaskMemoryRecord;
 }) {
   const answer = useWriteTaskRecordMutation(taskId);
+  const client = useQueryClient();
+  const [expectedVersion, setExpectedVersion] = useState(record.version);
+  const questionChanged = expectedVersion !== record.version;
   const canKeepAnswer = useSurfaceVisibilityFlags().has('task-answer-handoff');
   const [keepInBrief, setKeepInBrief] = useState(false);
   const [text, setText] = useState<string | undefined>(undefined);
@@ -395,6 +401,7 @@ function AnswerForm({
         <Button
           size="sm"
           onClick={() => {
+            setExpectedVersion(record.version);
             setKeepInBrief(false);
             setText('');
           }}
@@ -406,16 +413,28 @@ function AnswerForm({
   const tooLong = text.length > TASK_MEMORY_LIMITS.recordTextChars;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim() || tooLong) return;
+    if (!text.trim() || tooLong || questionChanged) return;
     answer.mutate(
       {
         kind: 'question',
         key: record.key,
         action: 'answer',
+        expectedVersion,
         text,
         ...(canKeepAnswer && keepInBrief ? { keepInBrief: true } : {}),
       },
-      { onSuccess: () => setText(undefined) },
+      {
+        onSuccess: () => setText(undefined),
+        onError: (error) => {
+          if (
+            error instanceof StationHttpError &&
+            error.code === 'task_question_version_changed'
+          )
+            void client.invalidateQueries({
+              queryKey: taskMemoryQueryKey(taskId),
+            });
+        },
+      },
     );
   };
   return (
@@ -443,7 +462,23 @@ function AnswerForm({
           Include this answer in new Task sessions
         </label>
       )}
-      {answer.error ? (
+      {questionChanged ? (
+        <div>
+          <p role="alert">
+            The question above changed. Review it before sending your draft.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setExpectedVersion(record.version);
+              answer.reset();
+            }}
+          >
+            Use revised question
+          </Button>
+        </div>
+      ) : answer.error ? (
         <p className="task-memory__note" role="alert">
           {errorText(answer.error)}
         </p>
@@ -453,7 +488,7 @@ function AnswerForm({
           type="submit"
           size="sm"
           variant="primary"
-          disabled={!text.trim() || tooLong}
+          disabled={!text.trim() || tooLong || questionChanged}
           pending={answer.isPending}
           pendingLabel="Answering…"
         >

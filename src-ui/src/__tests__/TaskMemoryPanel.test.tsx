@@ -340,6 +340,59 @@ describe('Task memory panel', () => {
     expect(within(panel).getByText('Answer: No.')).toBeTruthy();
   });
 
+  test('a replaced question keeps the draft until the person reviews the new wording', async () => {
+    const replace = (text: string) =>
+      store.writeRecord({
+        ...write(LEAD),
+        write: { kind: 'question', key: 'publish', text },
+      });
+    replace('Publish internally?');
+    renderPanel();
+    const panel = await screen.findByTestId('task-memory-panel');
+    const open = await within(panel).findByRole('region', {
+      name: /^Open questions/,
+    });
+    fireEvent.click(
+      await within(open).findByRole('button', { name: 'Answer' }),
+    );
+    fireEvent.change(within(open).getByRole('textbox'), {
+      target: { value: 'Yes.' },
+    });
+    fireEvent.click(within(open).getByRole('checkbox'));
+    replace('Publish publicly?');
+    fireEvent.click(within(open).getByRole('button', { name: 'Send answer' }));
+    await within(open).findByText('Publish publicly?');
+    expect(store.listRecords(TASK)).toMatchObject([
+      { state: 'open', version: 2 },
+    ]);
+    expect(
+      (within(open).getByRole('textbox') as HTMLTextAreaElement).value,
+    ).toBe('Yes.');
+    expect(
+      (
+        within(open).getByRole('button', {
+          name: 'Send answer',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    fireEvent.click(
+      within(open).getByRole('button', { name: 'Use revised question' }),
+    );
+    fireEvent.change(within(open).getByRole('textbox'), {
+      target: { value: 'No.' },
+    });
+    fireEvent.click(within(open).getByRole('button', { name: 'Send answer' }));
+    await within(panel).findByText('Answer: No.');
+    expect(store.listRecords(TASK)).toMatchObject([
+      {
+        text: 'Publish publicly?',
+        answer: 'No.',
+        version: 3,
+        keepInBrief: true,
+      },
+    ]);
+  });
+
   test('an answered question says who answered it, a Session included (F11a)', async () => {
     store.writeRecord({
       ...write(PERSON),

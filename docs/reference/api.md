@@ -1137,7 +1137,11 @@ personal-runtime routes; hosted tenancy composes no Task room.
   the `current` revision; over 4,000 characters is `400`
   (`task_summary_too_long`).
 - `POST /api/tasks/:taskId/room/memory/records` takes `{kind, key, action?,
-  text?, importance?, reason?, keepInBrief?}`. On this personal route, an
+  text?, importance?, reason?, keepInBrief?, expectedVersion?}`. A person
+  can bind an answer to the question version they read with `expectedVersion`.
+  If another writer replaces that open question first, Station returns
+  `409 task_question_version_changed` and preserves the replacement as open.
+  Older callers may omit the version. On this personal route, an
   `answer` with `keepInBrief: true` retains that version for new Task sessions
   and engine handoffs. With the Task answer handoff preview off, the request
   returns `404 feature_preview_disabled` with `previewId: "task-answer-handoff"`

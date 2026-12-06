@@ -758,6 +758,11 @@ export function createSqliteTaskMemoryStore(
         } else if (write.action === 'answer') {
           if (previous.state !== 'open')
             return refuse({ kind: 'question-not-open', state: previous.state });
+          if (
+            write.expectedVersion !== undefined &&
+            previous.version !== write.expectedVersion
+          )
+            return refuse({ kind: 'question-version-changed' });
           next = {
             kind: write.kind,
             key: write.key,

@@ -771,11 +771,27 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     });
     expect((await listed())?.openQuestionCount).toBe(1);
     e.enabledPreviews.add('task-answer-handoff');
+    await call('task_record', {
+      kind: 'question',
+      key: 'scope',
+      text: 'Include the desktop app?',
+    });
+    const stale = await e.asOperator(
+      'POST',
+      `/api/tasks/${taskId}/room/memory/records`,
+      {
+        ...keptAnswer,
+        expectedVersion: 1,
+      },
+    );
+    expect(stale.status).toBe(409);
+    expect(stale.json.code).toBe('task_question_version_changed');
+    expect((await listed())?.openQuestionCount).toBe(1);
     // A person answers from the Task workspace.
     const answered = await e.asOperator(
       'POST',
       `/api/tasks/${taskId}/room/memory/records`,
-      keptAnswer,
+      { ...keptAnswer, expectedVersion: 2 },
     );
     expect(answered.status, JSON.stringify(answered.json)).toBe(200);
     expect(answered.json.data).toMatchObject({

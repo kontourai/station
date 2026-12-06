@@ -129,6 +129,8 @@ export interface TaskRecordWrite {
   readonly text?: string;
   /** Only with `set`; defaults to the key's previous importance, else the kind's default. */
   readonly importance?: TaskRecordImportance;
+  /** Answer only the version of the open question the person saw. */
+  readonly expectedVersion?: number;
   /** Keep this answer with the standing decisions in future Task briefs. */
   readonly keepInBrief?: true;
   /** Required for `retire`. */
@@ -248,6 +250,8 @@ export type TaskMemoryRefusal =
     }
   | { readonly kind: 'answer-not-a-question' }
   | { readonly kind: 'record-missing' }
+  | { readonly kind: 'question-version-changed' }
+  | { readonly kind: 'expected-version-invalid' }
   | { readonly kind: 'question-not-open'; readonly state: TaskRecordState }
   | { readonly kind: 'record-retired' }
   | {
@@ -307,6 +311,13 @@ export function checkTaskRecordWrite(write: TaskRecordWrite):
   });
   if (!isTaskRecordKind(write.kind)) return refuse({ kind: 'kind-invalid' });
   const action = write.action ?? 'set';
+  if (
+    write.expectedVersion !== undefined &&
+    (action !== 'answer' ||
+      !Number.isSafeInteger(write.expectedVersion) ||
+      write.expectedVersion < 1)
+  )
+    return refuse({ kind: 'expected-version-invalid' });
   if (!isOneOf(TASK_RECORD_ACTIONS, action))
     return refuse({ kind: 'action-invalid' });
   if (!isValidTaskRecordKey(write.key))
@@ -393,6 +404,10 @@ export function taskMemoryRefusalMessage(refusal: TaskMemoryRefusal): string {
       return 'Only a question can be answered.';
     case 'record-missing':
       return 'No record has that kind and key. Nothing was written.';
+    case 'question-version-changed':
+      return 'This question changed while you were answering. Review its current wording before sending your answer.';
+    case 'expected-version-invalid':
+      return 'expectedVersion must be a positive whole number and applies only to an answer.';
     case 'question-not-open':
       return `That question is ${refusal.state}, not open, so it cannot be answered. Set it again to reopen it.`;
     case 'record-retired':

@@ -57,6 +57,8 @@ const REFUSAL_CODES: Record<TaskMemoryRefusal['kind'], string> = {
   'answer-not-a-question': 'task_record_invalid',
   'record-missing': 'task_record_missing',
   'question-not-open': 'task_record_state_conflict',
+  'question-version-changed': 'task_question_version_changed',
+  'expected-version-invalid': 'task_record_invalid',
   'record-retired': 'task_record_state_conflict',
   'live-cap': 'task_record_cap_reached',
 };
@@ -65,6 +67,7 @@ const REFUSAL_CODES: Record<TaskMemoryRefusal['kind'], string> = {
 const CONFLICTS = new Set<TaskMemoryRefusal['kind']>([
   'record-missing',
   'question-not-open',
+  'question-version-changed',
   'record-retired',
   'live-cap',
 ]);

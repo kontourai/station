@@ -587,7 +587,10 @@ export function createProjectTaskRoomRoutes(
   app.post(
     '/:taskId/room/memory/records',
     validate(
-      taskRecordWriteSchema.extend({ keepInBrief: z.literal(true).optional() }),
+      taskRecordWriteSchema.extend({
+        keepInBrief: z.literal(true).optional(),
+        expectedVersion: z.number().optional(),
+      }),
     ),
     async (c) => {
       const body = getBody(c);
