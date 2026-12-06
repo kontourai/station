@@ -69,9 +69,19 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    // Surfaces opened above this dialog in the same commit, such as a menu that
+    // mounts open inside it, belong to their own layers: they are neither hidden
+    // from the page nor pulled out of by this trap.
+    const higherRoots = layerRef.current?.above() ?? [];
+    const isInHigherLayer = (node: Node | null) =>
+      node !== null && higherRoots.some((root) => root.contains(node));
+
     // Captured now, while the trigger's ancestors are all still attached: a
-    // dialog action can detach the row the trigger lived on.
-    const returnFocusChain = captureReturnFocus();
+    // dialog action can detach the row the trigger lived on. Focus a higher layer
+    // already holds is not the trigger.
+    const returnFocusChain = isInHigherLayer(document.activeElement)
+      ? []
+      : captureReturnFocus();
 
     // Hide every branch outside the dialog from AT and from the pointer, so
     // `aria-modal` describes what the DOM actually does. Prior values are kept
@@ -88,6 +98,9 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
         if (sibling === activeBranch || !(sibling instanceof HTMLElement)) {
           continue;
         }
+        // A branch that holds a higher layer stays reachable: hiding it would
+        // take focus from, and so close, a menu that opened with this dialog.
+        if (higherRoots.some((root) => sibling.contains(root))) continue;
         inertedBackground.push({
           element: sibling,
           inert: sibling.inert,
@@ -101,6 +114,8 @@ export function useDialogFocusTrap<T extends HTMLElement = HTMLDivElement>({
     }
 
     const focusTimer = window.setTimeout(() => {
+      // Entry focus goes to the dialog unless a higher layer already holds it.
+      if (isInHigherLayer(document.activeElement)) return;
       tabStops(dialogRef.current, { requireLayout: true })[0]?.focus();
     });
 

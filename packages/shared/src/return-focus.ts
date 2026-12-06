@@ -229,22 +229,42 @@ export function wrapTabFocus(
   return false;
 }
 
-const dismissLayers: object[] = [];
+interface DismissLayer {
+  /** The surface's root, read when asked: a menu's ref is set after it renders. */
+  root?: () => Element | null;
+}
+const dismissLayers: DismissLayer[] = [];
 
 /**
  * The open surfaces that close on Escape, oldest first: a dialog, a sheet, a
  * popover or a menu. Only the newest is asked to close, so a menu inside a
  * dialog closes first and the dialog stays, whichever of the two listens first.
- * Register when the surface opens and `leave` when it closes.
+ * Register when the surface opens and `leave` when it closes. A surface that
+ * can be reached from another one's DOM (a portalled menu) names its `root`, so
+ * a dialog under it can tell which parts of the page belong to layers above its
+ * own (`above`) and leave those alone.
  */
-export function enterDismissLayer(): { isTop(): boolean; leave(): void } {
-  const layer = {};
+export function enterDismissLayer(root?: () => Element | null): {
+  isTop(): boolean;
+  leave(): void;
+  /** The roots of the layers opened after this one, still open. */
+  above(): Element[];
+} {
+  const layer: DismissLayer = { root };
   dismissLayers.push(layer);
   return {
     isTop: () => dismissLayers[dismissLayers.length - 1] === layer,
     leave: () => {
       const index = dismissLayers.indexOf(layer);
       if (index >= 0) dismissLayers.splice(index, 1);
+    },
+    above: () => {
+      const index = dismissLayers.indexOf(layer);
+      if (index < 0) return [];
+      return dismissLayers
+        .slice(index + 1)
+        .map((newer) => newer.root?.() ?? null)
+        .filter((element): element is Element => element !== null);
     },
   };
 }

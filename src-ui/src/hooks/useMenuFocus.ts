@@ -5,7 +5,7 @@ import {
   nextTabStopAfter,
   tabStops,
 } from '@kontourai/station-shared/return-focus';
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 
 /**
@@ -60,9 +60,22 @@ export function useMenuFocus<T extends HTMLElement>(
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const dismissible = Boolean(onClose);
+  // The close this open already asked for: Escape closes the menu, and the
+  // focus that leaves with it must not ask a second time. The latch lapses after
+  // a moment, so a parent that declined the first close can be asked again.
+  const closeAsked = useRef(false);
+  const askClose = useCallback(() => {
+    if (closeAsked.current) return;
+    closeAsked.current = true;
+    window.setTimeout(() => {
+      closeAsked.current = false;
+    }, 100);
+    onCloseRef.current?.();
+  }, []);
   useEffect(() => {
     if (!isOpen || !dismissible) return;
-    const layer = enterDismissLayer();
+    closeAsked.current = false;
+    const layer = enterDismissLayer(() => containerRef.current);
     // Bubble phase: a surface nearer the key has already marked it handled.
     // Only the newest open surface closes, so a menu inside a dialog closes
     // first whichever listener runs first.
@@ -70,14 +83,14 @@ export function useMenuFocus<T extends HTMLElement>(
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (!layer.isTop()) return;
       event.preventDefault();
-      onCloseRef.current?.();
+      askClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       layer.leave();
     };
-  }, [isOpen, dismissible]);
+  }, [isOpen, dismissible, askClose, containerRef]);
 
   useEffect(() => {
     if (!isOpen || !onClose) return;
@@ -88,12 +101,12 @@ export function useMenuFocus<T extends HTMLElement>(
       const next = event.relatedTarget;
       // Moving between items inside the menu is not leaving it.
       if (next instanceof Node && container.contains(next)) return;
-      onClose();
+      askClose();
     };
 
     container.addEventListener('focusout', handleFocusOut);
     return () => container.removeEventListener('focusout', handleFocusOut);
-  }, [isOpen, onClose, containerRef]);
+  }, [isOpen, onClose, containerRef, askClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -126,7 +139,7 @@ export function useMenuFocus<T extends HTMLElement>(
       tabDestination = event.shiftKey
         ? opener
         : (nextTabStopAfter(opener, container) ?? opener);
-      onCloseRef.current();
+      askClose();
     };
     container?.addEventListener('keydown', onTab);
 
@@ -204,7 +217,7 @@ export function useMenuFocus<T extends HTMLElement>(
     // Keyed on `isOpen`, not on mount: these menus stay mounted and merely
     // render null while closed, so a mount-only effect would fire once against
     // an empty ref and never run again when the menu actually opened.
-  }, [isOpen, containerRef, options?.returnFocusTarget]);
+  }, [isOpen, containerRef, options?.returnFocusTarget, askClose]);
 
   /**
    * Roving focus, for a `role="menu"` container ONLY.
