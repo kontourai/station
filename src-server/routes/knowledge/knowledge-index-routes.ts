@@ -91,12 +91,14 @@ interface RebuildRootReport {
 }
 
 /**
- * Said both when no embedding provider connection is turned on and when the
- * ones that are cannot be used (a saved connection missing its server URL is
- * skipped, never chosen), so it names neither case's cause as a fact.
+ * Said when no embedding provider connection can serve the index: none is
+ * turned on, or the ones that are cannot be used (a saved connection missing
+ * its server URL is skipped, never chosen). Released clients match this exact
+ * wording to recognise the case (`examples/meeting-notes`), so it is not
+ * reworded.
  */
 const NO_EMBEDDER_ERROR =
-  'No search model is ready. Turn on an embedding provider connection that has everything it needs, then rebuild or migrate the knowledge index';
+  'No embedding provider connection is configured — enable one before rebuilding or migrating the knowledge index';
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberately matching control characters to reject them from rootId
 const ROOT_ID_CONTROL_CHAR_PATTERN = /[\x00-\x1f]/;

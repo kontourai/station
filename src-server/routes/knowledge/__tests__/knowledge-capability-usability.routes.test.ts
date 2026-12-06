@@ -187,7 +187,9 @@ describe('Knowledge search model selection skips an unusable connection', () => 
     const body = await readJson<{ success: boolean; error: string }>(rebuild);
     expect(rebuild.status).toBe(400);
     expect(body.success).toBe(false);
-    expect(body.error).toMatch(/^No search model is ready\./);
+    expect(body.error).toMatch(
+      /^No embedding provider connection is configured/,
+    );
     expect(JSON.stringify(body)).not.toMatch(/parse URL|undefined/);
   });
 
