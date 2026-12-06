@@ -69,6 +69,8 @@ interface HomeActionCardProps {
   leading?: ReactNode;
   /** A third line only where it says something the title does not. */
   detail?: string;
+  /** Names this card for a route that opens from it and returns focus to it. */
+  returnKey?: string;
   onClick: () => void;
 }
 
@@ -78,12 +80,14 @@ function HomeActionCard({
   title,
   leading,
   detail,
+  returnKey,
   onClick,
 }: HomeActionCardProps) {
   return (
     <button
       type="button"
       className={`home-view__action${className ? ` ${className}` : ''}`}
+      data-return-key={returnKey}
       onClick={onClick}
     >
       <span>{label}</span>
@@ -132,6 +136,7 @@ export function HomeActionSection({
         label="Project"
         title="New Project"
         detail={projectSources}
+        returnKey="home-new-project"
         onClick={() => onNavigate({ type: 'project-new' })}
       />
       {continuation && (

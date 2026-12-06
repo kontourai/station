@@ -11,7 +11,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ProjectAdminRoute } from '../app-shell/ProjectAdminRoute';
 import { navigationStore } from '../contexts/navigation-store';
@@ -43,6 +43,77 @@ async function closeNewProject(onReturnToOutlet = vi.fn()) {
   );
   return onReturnToOutlet;
 }
+
+/**
+ * New Project, opened from a card on Home (a phone has no sidebar to open it
+ * from): the card leaves the page with Home, so closing the route has to find
+ * the card again where Home draws it, rather than let focus fall to a landmark.
+ */
+function HomeAndRoute() {
+  const [route, setRoute] = useState<'home' | 'new'>('home');
+  return route === 'home' ? (
+    <main>
+      <button type="button">Chats</button>
+      <button
+        type="button"
+        data-return-key="home-new-project"
+        onClick={() => setRoute('new')}
+      >
+        New Project
+      </button>
+    </main>
+  ) : (
+    <Suspense fallback={null}>
+      <ProjectAdminRoute
+        route={{ type: 'project-new' }}
+        onReturnToOutlet={() => setRoute('home')}
+      />
+    </Suspense>
+  );
+}
+
+describe('closing New project, opened from a Home card', () => {
+  test('focus returns to the Home card that opened it', async () => {
+    window.history.replaceState(null, '', '/projects/new');
+    const adjacent = vi
+      .spyOn(navigationStore, 'adjacentLocation')
+      .mockReturnValue(null);
+    render(<HomeAndRoute />);
+    const card = screen.getByRole('button', { name: 'New Project' });
+    card.focus();
+    fireEvent.click(card);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Close new project' }),
+    );
+
+    const back = await screen.findByRole('button', { name: 'New Project' });
+    // A different node: Home drew the card again.
+    expect(back).not.toBe(card);
+    await waitFor(() => expect(document.activeElement).toBe(back));
+    adjacent.mockRestore();
+  });
+
+  test('a launcher that does not name itself leaves focus alone', async () => {
+    window.history.replaceState(null, '', '/projects/new');
+    const adjacent = vi
+      .spyOn(navigationStore, 'adjacentLocation')
+      .mockReturnValue(null);
+    render(
+      <Suspense fallback={null}>
+        <ProjectAdminRoute
+          route={{ type: 'project-new' }}
+          onReturnToOutlet={vi.fn()}
+        />
+      </Suspense>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Close new project' }),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(document.body);
+    adjacent.mockRestore();
+  });
+});
 
 describe('closing New project', () => {
   test('returns to the page it was opened from, with its query', async () => {
