@@ -1948,8 +1948,9 @@ is visible on failed sessions, and in **⋯** on approvals. The panel stays open
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones, drag the panel's handle to resize
-it; with the Swipe actions preview, swipe a row to reveal its available actions.
+with the Attention snooze preview. On phones, drag the handle to resize the panel.
+Use the × in the top corner to close it. With the Swipe actions preview, swipe a
+row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal
 offers **Undo** in the list.
 

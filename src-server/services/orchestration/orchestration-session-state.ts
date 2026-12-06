@@ -107,51 +107,7 @@ const ATTACHED_SESSION_PROJECT_SLUG_MAX_LENGTH = 512;
 const ATTACHED_SESSION_PROJECT_CANDIDATES_MAX = 16;
 const DISPLAY_TITLE_MAX_LENGTH = 120;
 
-/**
- * A turn is in-flight (roadmap archive#761) exactly when the most recent of
- * {turn.started, turn.completed, turn.aborted, runtime.error, session.exited}
- * in the thread's event log is a `turn.started` — i.e. a turn.started with no
- * matching completion yet. Deliberately NOT derived from `lifecycleState`:
- * that fold's `running` value is overloaded to also mean "session is
- * live/connected" (session.started/session.configured both project to
- * `running` before any turn has ever begun), so it cannot distinguish an
- * idle-but-connected session from one mid-turn. Approval pauses
- * (request.opened/resolved) intentionally do not touch this — a turn stays
- * open across an in-turn approval, which is exactly the case a deploy must
- * not restart through.
- *
- * `runtime.error` closes the turn (archive#761 review finding): none of the four
- * adapters that can fail a turn (claude-adapter's `consumeMessages` catch,
- * codex-adapter-notifications' `'error'` notification case, acp-adapter's
- * `prompt().catch()`, station-agent-adapter's stream-`failed` and
- * `failTurn()` paths — plus orchestration-service's own dead-adapter-stream
- * handler) ever emits `turn.aborted`/`turn.completed` on failure; without
- * this, the latest tracked event stays `turn.started` forever and
- * `hasActiveTurn` is permanently stuck `true`, rotting the deploy-drain
- * safety property (every future deploy would need `--force`). Audited every
- * `runtime.error` publish site (2026-07-24): all are the final event for
- * that turn along every code path that reaches them — claude-adapter's and
- * station-agent-adapter's turn/session loops always clear their active-turn
- * tracking in the same branch, and acp-adapter's is one arm of a mutually
- * exclusive `.then()`/`.catch()` pair with `turn.completed`. Two sites
- * (codex's `retriable`/`willRetry` error, and orchestration-service's
- * adapter-stream-restart error) are not airtight proof the underlying turn
- * itself is over — codex may retry the same turn without a new
- * `turn.started`, and a restarted adapter-stream consumer may still receive
- * a legitimate later `turn.completed` for a turn that kept running through
- * the hiccup. Both are safe here regardless, because this function folds
- * events in order and always keeps the *latest* tracked event: a genuine
- * later `turn.completed`/`turn.started` still overrides an earlier
- * `runtime.error` exactly as it would override any other stale signal. The
- * only residual gap is a transient window — between a non-terminal
- * `runtime.error` and that eventual real completion event, `hasActiveTurn`
- * under-reports (reads false while the turn is technically still live) —
- * which self-heals the moment the real event arrives and is a strictly
- * smaller, self-correcting risk than the permanent-stuck-`true` bug this
- * closes. The canonical fix (adapters emitting a proper terminal turn event
- * on failure instead of relying on this compensating fold) is deferred to
- * phase 2.
- */
+/** Approval pauses and an engine retry of the open turn keep it in flight. */
 function hasOpenTurn(events: CanonicalRuntimeEvent[]): boolean {
   return activeTurnIdForEvents(events) !== undefined;
 }
@@ -2519,47 +2475,7 @@ function deriveAgentRunStatus(options: {
   hasOpenRequest: boolean;
 }): AgentRunStatus {
   let status: AgentRunStatus | null = null;
-  // archive#3558: tracked in lockstep with `deriveLifecycleTransition`'s own
-  // identity fold (`session-lifecycle-service.ts`'s `projectSessionLifecycle`)
-  // so `turn.completed`/`turn.aborted` below can apply the SAME identity
-  // guard that fold already applies — the two functions read the identical
-  // events and must not answer a stale/orphaned terminal event differently.
-  //
-  // archive#3581 (FIXED): this used to guard only a stale terminal that
-  // arrived while `activeTurnId` was still the PRECEDING turn's id.
-  // `nextActiveTurnId` resolves `runtime.error`/`session.exited` to
-  // `activeTurnId = undefined` (no `preserveDeferredRetry` here), and
-  // `acceptsTurnTerminalEvent(event, undefined)` is unconditionally `true`
-  // — so a stale terminal arriving AFTER either of those two events used to
-  // pass this guard exactly as if no guard existed. `deriveLifecycleTransition`
-  // shared the identical hole. Both now fold `nextTurnIdentityAnchor`
-  // instead of `nextActiveTurnId` for exactly this local variable — that
-  // fold retains a turn's id across the error/exit that used to discard it,
-  // so a terminal naming an EARLIER, already-superseded turn is rejected
-  // while a turn's own later completion (after its own earlier error) is
-  // still accepted (the discriminator is TURN IDENTITY, not the provenance
-  // of `undefined` — see `nextTurnIdentityAnchor`'s doc and the
-  // `orchestration-session-state.test.ts` test formerly named
-  // "the turn-identity guard does not protect ..." (archive#3581), now
-  // rewritten to assert the correct `failed` outcome). archive#3557's
-  // turn-scoped `latestTerminalEventForTurn` (event-store.ts) already
-  // prevents a stale-turn terminal from reaching either fold through the
-  // BOUNDED projection most callers use; `readSession`'s full-log path was
-  // never inside that protection to begin with — turn-scoping narrows what
-  // the bounded projection retains, not what the full log contains — so this
-  // guard was the only thing standing between that caller and the gap, and
-  // is now closed at the source rather than merely belt-and-braces over a
-  // defense that already covered it.
-  //
-  // archive#3581 review round 2: this fold (no stamp early-return of its
-  // own) was never the bypassable half — `deriveLifecycleTransition`'s
-  // stamp early-return was (see that function's `isStaleTurnTerminal`,
-  // BLOCK 1), which is why the two folds could disagree on a STAMPED,
-  // already-persisted stale terminal even after the fold-level fix above.
-  // Also `nextTurnIdentityAnchor` no longer clears on an accepted
-  // terminal — it retains the last-started turn's id for the session's
-  // life (MEDIUM 3) — so this variable's name understates it slightly:
-  // "the identity anchor", not merely "the preceding turn's id".
+  // The run and session summaries must agree on which turn a terminal settles.
   let turnIdentityAnchor: TurnIdentityAnchor | undefined;
   for (const event of projectReadTurnOutcomes(options.events)) {
     switch (event.method) {

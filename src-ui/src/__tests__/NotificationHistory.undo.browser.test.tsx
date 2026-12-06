@@ -38,7 +38,6 @@ const fixture = `
   function Bell() {
     const [open, setOpen] = React.useState(true);
     window.openBell = () => setOpen(true);
-    window.closeBell = () => setOpen(false);
     return <NotificationHistory isOpen={open} onClose={() => setOpen(false)} onViewAll={() => {}} />;
   }
   let root;
@@ -114,11 +113,8 @@ const SECOND_ID = 'session-failed:thread-two';
 type Bell = { writes: unknown[] };
 const writes = (page: Page) =>
   page.evaluate(() => (window as unknown as { bell: Bell }).bell.writes);
-const call = (page: Page, name: 'openBell' | 'closeBell') =>
-  page.evaluate(
-    (fn) => (window as unknown as Record<string, () => void>)[fn]?.(),
-    name,
-  );
+const reopen = (page: Page) =>
+  page.evaluate(() => (window as unknown as { openBell(): void }).openBell());
 /** The collapsed rows, in the bell's list. */
 const collapsed = (page: Page) =>
   page.locator('.notification-history__dismissed');
@@ -130,10 +126,11 @@ for (const [label, width, height] of [
 ] as const) {
   for (const theme of ['light', 'dark']) {
     const start = async () => {
-      const { page, browser, errors } = await scrollBrowserFixture(fixture, [
-        sdk,
-        apiBase,
-      ]);
+      const { page, browser, errors } = await scrollBrowserFixture(
+        fixture,
+        [sdk, apiBase],
+        { hasTouch: label === 'phone' },
+      );
       await page.addStyleTag({
         content: resolveCssImports(resolve('src-ui/src/index.css')),
       });
@@ -223,12 +220,46 @@ for (const [label, width, height] of [
     test(`${label} ${theme}: closing the bell inside the window leaves the notice Undo working on the same entry`, async () => {
       const { page, browser, errors } = await start();
       try {
+        await page.screenshot({
+          path: `test-results/notification-history/${label}-${theme}.png`,
+        });
+        if (label === 'phone') {
+          const sheet = page.getByRole('dialog', { name: 'Notifications' });
+          await page.addStyleTag({
+            content:
+              ':root { --safe-top: 24px; --safe-left: 32px; --safe-right: 12px; --safe-bottom: 18px; }',
+          });
+          const handle = page.locator('[data-sheet-handle]');
+          await handle.click();
+          await page.locator('[data-sheet-expanded]').waitFor();
+          await page.setViewportSize({ width: 896, height: 390 });
+          await expect
+            .poll(() =>
+              sheet.evaluate((el) => {
+                const rect = el.getBoundingClientRect();
+                return (
+                  rect.top >= 24 &&
+                  Math.abs(rect.left - 32) < 1 &&
+                  Math.abs(rect.right - (innerWidth - 12)) < 1 &&
+                  rect.bottom <= innerHeight
+                );
+              }),
+            )
+            .toBe(true);
+          await page.screenshot({
+            path: `test-results/notification-history/landscape-${theme}.png`,
+          });
+          await handle.click();
+          await page
+            .locator('[data-sheet-expanded]')
+            .waitFor({ state: 'detached' });
+        }
         await page.getByRole('button', { name: 'Mark done' }).first().click();
         await expect.poll(() => collapsed(page).count()).toBe(1);
 
-        // Close the bell (its own setter: the click-outside and Escape paths
-        // are covered by the bell's other tests), then press the notice's Undo.
-        await call(page, 'closeBell');
+        await page
+          .getByRole('button', { name: 'Close notifications' })
+          .click({ timeout: 3000 });
         await page.locator('#notification-history-title').waitFor({
           state: 'detached',
         });
@@ -238,7 +269,7 @@ for (const [label, width, height] of [
           .click({ timeout: 3_000 });
         await page.getByText('Reopened').first().waitFor();
 
-        await call(page, 'openBell');
+        await reopen(page);
         await page.getByText(FIRST).waitFor();
         await page.getByText(SECOND).waitFor();
         expect(await collapsed(page).count()).toBe(0);

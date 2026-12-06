@@ -44,3 +44,17 @@
   color: var(--k-text-muted);
   overflow-wrap: anywhere;
 }
+
+.child-instructions__outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--k-space-2);
+  overflow-wrap: anywhere;
+}
+
+.child-instructions__result > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
