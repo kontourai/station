@@ -6111,6 +6111,54 @@ test('a run settles when its question cannot be retired; the question is retired
   });
 });
 
+test('a question left open by a revoked run is retired although nothing else keeps the tick going', async () => {
+  const w = await steppedWorld();
+  const intent = await waitingAfterStepOne(w);
+  const memory = w.eventStore.taskMemoryStore();
+  const write = memory.writeAutomationQuestion.bind(memory);
+  let unavailable = true;
+  vi.spyOn(memory, 'writeAutomationQuestion').mockImplementation((input) => {
+    if (!unavailable) return write(input);
+    throw new Error('Task memory is unavailable');
+  });
+  // The actions preview is turned off: the run is revoked on the next tick.
+  await w.previews.setEnabled('github-automation-actions', false);
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+    state: 'failed',
+    revocation: { cause: 'preview-disabled' },
+  });
+  expect(stepQuestions(w, intent).at(-1)?.state).toBe('open');
+  // Nothing is active or waiting now and the preview is off. A tick still
+  // closes the question once Task memory takes the write.
+  await w.runtime.tick();
+  expect(stepQuestions(w, intent).at(-1)?.state).toBe('open');
+  unavailable = false;
+  await w.runtime.tick();
+  expect(stepQuestions(w, intent).at(-1)).toMatchObject({
+    state: 'retired',
+    reason: expect.stringMatching(/GitHub automation Tasks|turned off/),
+  });
+  // And a new process looks once on its first tick, with nothing owed in
+  // memory.
+  const second = await steppedWorld();
+  const other = await waitingAfterStepOne(second);
+  const secondMemory = second.eventStore.taskMemoryStore();
+  const secondWrite = secondMemory.writeAutomationQuestion.bind(secondMemory);
+  const failing = vi
+    .spyOn(secondMemory, 'writeAutomationQuestion')
+    .mockImplementation(() => {
+      throw new Error('Task memory is unavailable');
+    });
+  await second.previews.setEnabled('github-automation-actions', false);
+  await second.runtime.tick();
+  expect(second.ledger.readIntent(other.intentId)?.state).toBe('failed');
+  failing.mockImplementation((input) => secondWrite(input));
+  second.rebootController();
+  await second.runtime.tick();
+  expect(stepQuestions(second, other).at(-1)?.state).toBe('retired');
+});
+
 test('a rule at its cap of open runs is freed when its waits pass the ceiling, answered or not', async () => {
   const forward = clockForward();
   const w = await steppedWorld();
