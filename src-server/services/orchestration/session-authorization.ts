@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   INTERNAL_SESSION_READ_SCOPE,
   isSessionReadAuthority,
@@ -504,8 +505,16 @@ export class SessionAuthorization {
    * owner cache, rather than performing a `readSessions().find()` per event.
    */
   hydratePersistedTenantContexts(sessions: readonly ProviderSession[]): void {
-    this.readGeneration = {};
     for (const session of sessions) {
+      // Listing sessions rehydrates these bindings while transcript reads run.
+      if (
+        isDeepStrictEqual(
+          this.tenantContexts.get(session.threadId),
+          session.tenantExecutionContext,
+        )
+      )
+        continue;
+      this.readGeneration = {};
       if (session.tenantExecutionContext) {
         this.tenantContexts.set(
           session.threadId,
