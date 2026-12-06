@@ -443,12 +443,6 @@ export const STATION_CONTROL_TOOL_POLICY = {
     ...SELF_READ,
     routes: [get('/api/orchestration/session-activity/active-work')],
   },
-  // #5868: the milestone feed. The leaf holds each milestone's Session to
-  // the scope rule and never returns one that runs `host`.
-  list_milestones: {
-    ...SELF_READ,
-    routes: [get('/api/orchestration/session-activity/milestones')],
-  },
 
   // #176: search reads as the session's owner (`POST /api/search` answers
   // with that principal's transcripts and never another Station's). Renaming
@@ -2258,8 +2252,6 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'get_walkthrough',
     'list_project_activity',
     'get_session_digest',
-    // #5868: ids and times of moments in chats the caller's scope admits.
-    'list_milestones',
     'claim_work',
     'renew_claim',
     'release_claim',

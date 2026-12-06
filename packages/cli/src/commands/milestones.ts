@@ -6,22 +6,19 @@
  * happened.
  *
  * Without `--follow` it prints what the feed holds after `--after` and the
- * cursor to continue from. With `--follow` it stays connected and prints
- * each milestone as it happens, until Ctrl-C (exit 130) or a refusal.
+ * cursor to continue from. With `--follow` it keeps polling (each poll is
+ * held open by Station until something happens) and prints each milestone
+ * as it arrives, until Ctrl-C (exit 130) or a refusal.
  *
  * `--json` prints this command's own projection: one object for a page, one
- * line per frame when following.
+ * line per milestone or notice when following.
  */
 
 import type {
   Milestone,
   MilestonesMissed,
 } from '@kontourai/station-contracts/milestone-feed';
-import {
-  type MilestoneStreamHandlers,
-  readMilestones,
-  streamMilestones,
-} from '@kontourai/station-sdk/client';
+import { pollMilestones, readMilestones } from '@kontourai/station-sdk/client';
 import { optionalValueFlag, type ParsedCoreArgs } from './core-api.js';
 
 /** One milestone as this command documents it. */
@@ -33,7 +30,6 @@ function project(milestone: Milestone) {
       ? { conversationId: milestone.conversationId }
       : {}),
     ...(milestone.projectId ? { projectId: milestone.projectId } : {}),
-    ...(milestone.turnId ? { turnId: milestone.turnId } : {}),
     ...(milestone.requestId ? { requestId: milestone.requestId } : {}),
     ...(milestone.pullRequest
       ? { pullRequest: { ref: milestone.pullRequest.ref } }
@@ -45,7 +41,6 @@ function project(milestone: Milestone) {
 
 function line(milestone: Milestone): string {
   const detail = [
-    milestone.turnId ? `turn ${milestone.turnId}` : '',
     milestone.requestId ? `request ${milestone.requestId}` : '',
     milestone.pullRequest ? `pull request ${milestone.pullRequest.ref}` : '',
     milestone.runId ? `run ${milestone.runId}` : '',
@@ -56,7 +51,7 @@ function line(milestone: Milestone): string {
 
 const missedLine = (missed: MilestonesMissed): string =>
   missed.reason === 'restarted'
-    ? 'Missed milestones: the feed started over since that cursor (Station restarted, or the feed was turned off). Showing what it holds now.'
+    ? 'Missed milestones: the feed cannot continue from that cursor (Station restarted, the feed was turned off, or the cursor is not one it gave you for this read). Showing what it holds now.'
     : 'Missed milestones: the feed no longer holds everything since that cursor. Showing what it holds now.';
 
 function parseLimit(parsed: ParsedCoreArgs): number | undefined {
@@ -65,46 +60,6 @@ function parseLimit(parsed: ParsedCoreArgs): number | undefined {
   if (!/^\d+$/.test(raw.trim()) || Number(raw) < 1)
     throw new Error('--limit must be a whole number of at least 1.');
   return Number(raw);
-}
-
-/**
- * Follow the stream until `signal` aborts or the Station refuses. Resolves
- * with the refusal, or `undefined` when the person stopped it.
- */
-async function followMilestones(input: {
-  apiBase: string;
-  after?: string;
-  projectSlug?: string;
-  signal: AbortSignal;
-  onMilestone: MilestoneStreamHandlers['onMilestone'];
-  onMissed: NonNullable<MilestoneStreamHandlers['onMissed']>;
-}): Promise<unknown> {
-  let refusal: unknown;
-  const stream = streamMilestones(
-    input.apiBase,
-    {
-      ...(input.after ? { after: input.after } : {}),
-      ...(input.projectSlug ? { projectSlug: input.projectSlug } : {}),
-    },
-    {
-      onMilestone: input.onMilestone,
-      onMissed: input.onMissed,
-      onRefused: (error) => {
-        refusal = error;
-      },
-    },
-    // Following has no end, so no whole-request deadline.
-    { timeoutMs: null },
-  );
-  const close = () => stream.close();
-  input.signal.addEventListener('abort', close, { once: true });
-  if (input.signal.aborted) close();
-  try {
-    await stream.completed;
-  } finally {
-    input.signal.removeEventListener('abort', close);
-  }
-  return refusal;
 }
 
 export async function runMilestonesCommand(
@@ -152,29 +107,39 @@ export async function runMilestonesCommand(
   const controller = new AbortController();
   const onSigint = () => controller.abort();
   process.on('SIGINT', onSigint);
-  let refusal: unknown;
+  let cursor = after;
   try {
-    refusal = await followMilestones({
-      apiBase,
-      ...(after ? { after } : {}),
-      ...(projectSlug ? { projectSlug } : {}),
-      signal: controller.signal,
-      onMilestone: (milestone) =>
-        console.log(
-          jsonMode
-            ? JSON.stringify({ frame: 'milestone', ...project(milestone) })
-            : line(milestone),
-        ),
-      onMissed: (missed) =>
-        jsonMode
-          ? console.log(
-              JSON.stringify({ frame: 'missed', reason: missed.reason }),
-            )
-          : console.error(missedLine(missed)),
-    });
+    // One run of the poll loop ends when milestones were missed; carry on
+    // from the cursor that page gave, having said so.
+    for (let missed = true; missed && !controller.signal.aborted; ) {
+      missed = false;
+      for await (const page of pollMilestones(
+        apiBase,
+        {
+          ...(cursor ? { after: cursor } : {}),
+          ...(projectSlug ? { projectSlug } : {}),
+        },
+        { signal: controller.signal },
+      )) {
+        cursor = page.cursor;
+        if (page.missed) {
+          missed = true;
+          if (jsonMode)
+            console.log(
+              JSON.stringify({ frame: 'missed', reason: page.missed.reason }),
+            );
+          else console.error(missedLine(page.missed));
+        }
+        for (const milestone of page.milestones)
+          console.log(
+            jsonMode
+              ? JSON.stringify({ frame: 'milestone', ...project(milestone) })
+              : line(milestone),
+          );
+      }
+    }
   } finally {
     process.removeListener('SIGINT', onSigint);
   }
-  if (refusal !== undefined) throw refusal;
   process.exitCode = 130;
 }

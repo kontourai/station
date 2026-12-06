@@ -35,10 +35,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { TenantExecutionContext } from '@kontourai/station-contracts/tenancy';
 import type { MCPToolInfo } from '@kontourai/station-shared/mcp';
 import { nativeToolsInitialize } from '../../provider-handshakes.js';
-import {
-  createSelectedStationControlMcpServer,
-  stationControlToolOffered,
-} from '../../tools/station-control-mcp-server.js';
+import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
 import {
   stationControlRefusal,
   stationControlRefusalBody,
@@ -183,21 +180,10 @@ let catalog: Promise<readonly MCPToolInfo[]> | undefined;
 
 /**
  * The tools a `bound` session is offered, as the MCP loaders describe them.
- * The definitions are listed once per process from the same registrations
- * every session serves (listing calls no tool and acts for no one). A tool
- * offered only while a Feature Preview is on is kept in that list and decided
- * here, each time a Session's list is made, so a preview turned on or off
- * later is followed by the next Session.
+ * Listed once per process from the same registrations every session serves;
+ * listing calls no tool and acts for no one.
  */
-export async function nativeStationControlToolCatalog(): Promise<
-  readonly MCPToolInfo[]
-> {
-  return (await nativeStationControlToolDefinitions()).filter((tool) =>
-    stationControlToolOffered(tool.originalName),
-  );
-}
-
-function nativeStationControlToolDefinitions(): Promise<
+export function nativeStationControlToolCatalog(): Promise<
   readonly MCPToolInfo[]
 > {
   catalog ??= (async () => {
@@ -207,8 +193,6 @@ function nativeStationControlToolDefinitions(): Promise<
         undefined,
         'station-control',
         'bound',
-        undefined,
-        true,
       ),
     );
     try {

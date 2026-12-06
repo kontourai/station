@@ -1,31 +1,22 @@
 /**
  * #5868: the milestone feed for a person's own credential — one bounded,
  * in-memory list of the moments a follower of several chats waits for (a
- * turn ended, a person is needed, a scheduled run settled), read by poll or
- * by stream instead of polling each chat. Ids and times only.
+ * turn ended, a person is needed, a scheduled run settled), read by poll
+ * instead of polling each chat. Ids and times only.
  *
  * The feed sits behind the `milestone-feed` Feature Preview. While it is off
- * the routes answer `feature_preview_disabled` (a `StationHttpError` with
+ * the route answers `feature_preview_disabled` (a `StationHttpError` with
  * its `previewId`); a Station that predates the feed answers an uncoded 404,
  * reported as `MilestoneFeedUnsupportedError`.
  */
 
 import {
-  type Milestone,
+  MILESTONE_WAIT_MAX_MS,
   type MilestonePage,
-  type MilestonesMissed,
-  parseMilestone,
   parseMilestonePage,
-  parseMilestonesMissed,
 } from '@kontourai/station-contracts/milestone-feed';
 import { envelopeError, StationHttpError } from './api-error-message';
-import {
-  type ClientRequestOptions,
-  type FetchSseConnection,
-  type FetchSseOptions,
-  fetchSSE,
-  getJson,
-} from './http';
+import { type ClientRequestOptions, getJson } from './http';
 import { rethrowDeadline } from './request-deadline';
 
 const MILESTONES_API = '/api/orchestration/milestones';
@@ -47,7 +38,7 @@ const isUnsupported = (error: unknown): boolean =>
   error.code === undefined;
 
 export interface MilestoneQuery {
-  /** The cursor a previous page or frame returned; omit to read what is held. */
+  /** The cursor a previous page returned; omit to read what is held. */
   after?: string;
   /** Only this Project's chats; a Project the person may not view is not found. */
   projectSlug?: string;
@@ -72,7 +63,8 @@ function query(values: Record<string, string | number | undefined>): string {
 /**
  * `GET /api/orchestration/milestones` — one page of the milestones the
  * person may read after `after`, oldest first. `missed` on the page means
- * Station restarted or the reader fell behind what the feed holds.
+ * the cursor is not one this feed can continue from, or the reader fell
+ * behind what the feed holds.
  */
 export async function readMilestones(
   apiBase: string,
@@ -105,101 +97,95 @@ export async function readMilestones(
   throw isUnsupported(failure) ? new MilestoneFeedUnsupportedError() : failure;
 }
 
-export interface MilestoneStreamHandlers {
-  onMilestone(milestone: Milestone): void;
-  /**
-   * Milestones were missed. The stream reconnects by itself and carries on
-   * from the earliest milestone still held.
-   */
-  onMissed?(missed: MilestonesMissed): void;
-  /** A connection attempt failed; the stream is reconnecting. */
-  onError?(error: unknown): void;
-  /**
-   * The Station refused and will keep refusing (the preview is off, the
-   * Project is not found, the credential is not accepted, the host predates
-   * the feed). The stream has stopped; `error` says why.
-   */
-  onRefused?(error: unknown): void;
-}
+/** How long one poll may take beyond the time it asks Station to hold it. */
+const POLL_GRACE_MS = 15_000;
+/** The pause before polling again after a poll that failed in transit. */
+const RETRY_FIRST_MS = 1_000;
+const RETRY_MAX_MS = 30_000;
 
-/** A followed feed: `close` ends it, `completed` settles once it has ended. */
-export interface MilestoneStream {
-  close(): void;
-  readonly completed: Promise<void>;
-}
+/** Station refused, and would refuse the same request again. */
+const isRefusal = (error: unknown): boolean =>
+  error instanceof MilestoneFeedUnsupportedError ||
+  (error instanceof StationHttpError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408 &&
+    error.status !== 429);
 
-const isRefusal = (error: unknown): error is StationHttpError =>
-  error instanceof StationHttpError &&
-  error.status >= 400 &&
-  error.status < 500 &&
-  error.status !== 408 &&
-  error.status !== 429;
+const pause = (ms: number, signal: AbortSignal | undefined) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
+  });
+
+export interface MilestonePollOptions
+  extends Omit<ClientRequestOptions, 'timeoutMs'> {
+  /** How long each poll asks Station to hold it; at most, and by default, 50 000 ms. */
+  waitMs?: number;
+  /** Called when a poll failed in transit and will be tried again. */
+  onRetry?(error: unknown): void;
+}
 
 /**
- * `GET /api/orchestration/milestones/stream` — follow the feed. The
- * connection resumes from the last frame it received after a drop, and stops
- * by itself when the Station refuses it.
+ * Follow the feed by polling: each poll is held open by Station until a
+ * milestone arrives, and the next one continues from the cursor the last
+ * returned. It is a loop of `readMilestones`, not a stream.
+ *
+ * It yields one page at a time, and only pages that carry something: one or
+ * more milestones, or `missed`. It ends in one of three ways:
+ *
+ * - it returns after yielding a page with `missed`: milestones were lost, so
+ *   it does not carry on as though they were not. To carry on, call it again
+ *   with that page's `cursor`;
+ * - it throws when Station refuses (the preview is off, the Project is not
+ *   found, the credential is no longer accepted, the host predates the
+ *   feed);
+ * - it returns when `opts.signal` aborts.
+ *
+ * A poll that fails in transit (the network, a timeout, `429`, a `5xx`) is
+ * tried again after a pause that grows to thirty seconds.
  */
-export function streamMilestones(
+export async function* pollMilestones(
   apiBase: string,
-  request: MilestoneQuery,
-  handlers: MilestoneStreamHandlers,
-  opts?: Omit<FetchSseOptions, 'onMessage' | 'onError' | 'initialLastEventId'>,
-): MilestoneStream {
-  let connection: FetchSseConnection | undefined;
-  let closed = false;
-  let refused: Promise<void> | undefined;
-  const close = () => {
-    closed = true;
-    connection?.close();
-  };
-  connection = fetchSSE(
-    `${apiBase}${MILESTONES_API}/stream${query({ projectSlug: request.projectSlug })}`,
-    {
-      ...opts,
-      ...(request.after ? { initialLastEventId: request.after } : {}),
-      onMessage: (message) => {
-        if (message.event !== 'milestone' && message.event !== 'missed') return;
-        let value: unknown;
-        try {
-          value = JSON.parse(message.data);
-        } catch {
-          return false;
-        }
-        if (message.event === 'missed') {
-          const missed = parseMilestonesMissed(value);
-          if (missed) handlers.onMissed?.(missed);
-          return missed !== undefined;
-        }
-        const milestone = parseMilestone(value);
-        if (milestone) handlers.onMilestone(milestone);
-        return milestone !== undefined;
-      },
-      onError: (error) => {
-        if (closed) return;
-        if (!isRefusal(error)) {
-          handlers.onError?.(error);
-          return;
-        }
-        // A refused stream's body is left unread, so its status is all the
-        // stream knows. The poll route reads its refusal: ask it once why.
-        close();
-        refused = readMilestones(
-          apiBase,
-          { limit: 1, projectSlug: request.projectSlug },
-          {
-            ...(opts?.requestScope ? { requestScope: opts.requestScope } : {}),
-            ...(opts?.headers ? { headers: opts.headers } : {}),
-          },
-        )
-          .then(
-            () => error,
-            (reason: unknown) => reason,
-          )
-          .then((reason) => handlers.onRefused?.(reason));
-      },
-    },
-  );
-  if (closed) connection.close();
-  return { close, completed: connection.completed.then(() => refused) };
+  request: MilestoneQuery = {},
+  opts: MilestonePollOptions = {},
+): AsyncGenerator<MilestonePage, void, void> {
+  const { waitMs = MILESTONE_WAIT_MAX_MS, onRetry, ...requestOptions } = opts;
+  const { signal } = requestOptions;
+  let after = request.after;
+  let retryMs = RETRY_FIRST_MS;
+  while (!signal?.aborted) {
+    let page: MilestonePage;
+    try {
+      page = await readMilestones(
+        apiBase,
+        {
+          waitMs,
+          ...(after !== undefined ? { after } : {}),
+          ...(request.projectSlug !== undefined
+            ? { projectSlug: request.projectSlug }
+            : {}),
+        },
+        { ...requestOptions, timeoutMs: waitMs + POLL_GRACE_MS },
+      );
+    } catch (error) {
+      if (signal?.aborted) return;
+      if (isRefusal(error)) throw error;
+      onRetry?.(error);
+      await pause(retryMs, signal);
+      retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+      continue;
+    }
+    retryMs = RETRY_FIRST_MS;
+    after = page.cursor;
+    if (page.milestones.length === 0 && !page.missed) continue;
+    yield page;
+    if (page.missed) return;
+  }
 }

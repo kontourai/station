@@ -276,7 +276,6 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     return query ? `Conversations for ${query}` : 'Conversations';
   }),
   list_active_work: listed('active work'),
-  list_milestones: listed('milestones'),
   send_message: entry('Messaged', 'Messaging', 'Message', ({ args }) => {
     const agent = text(args, 'agent');
     return agent ? `Agent ${quoted(agent)}` : 'an Agent';

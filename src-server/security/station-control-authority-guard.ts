@@ -544,10 +544,6 @@ export function createStationControlAuthorityGuard(
     if (!refusal) {
       if (
         (method === 'GET' && path === '/api/diagnostics/logs') ||
-        // #5868: a long poll of the milestone feed answers later than it was
-        // admitted, so its caller is checked again when it answers.
-        (method === 'GET' &&
-          path === '/api/orchestration/session-activity/milestones') ||
         (method === 'POST' &&
           path === '/api/orchestration/commands' &&
           (body as { type?: unknown } | undefined)?.type === 'steerChildWork')

@@ -1,33 +1,35 @@
 /**
  * #5868: the milestone feed. A bounded, in-memory list of the moments a
- * follower of several chats waits for (a turn ended, a person is needed, a
- * scheduled run settled), read by poll or by stream.
+ * person following several chats waits for (a turn ended, a person is
+ * needed, a scheduled run settled), read by poll.
  *
  * It is not a log. Nothing is written to disk, a restart empties it, and
- * turning its Feature Preview off empties it at once.
+ * turning its Feature Preview off empties it at once. It does not run on a
+ * hosted Station.
  *
- * **Partitions.** Station's read rules key on a Session's recorded owner,
- * and on a hosted Station on its tenant as well. The feed is partitioned by
- * exactly that pair (the same opaque subject the orchestration stream's
- * presence uses), so one owner's activity never moves, fills or evicts
- * another owner's rows. Each partition holds at most
- * `MILESTONE_PARTITION_CAPACITY` rows and has its own positions; the feed
- * holds at most `MILESTONE_MAX_PARTITIONS` partitions and evicts the one
- * published to least recently. A reader reads only the partitions its own
- * authority admits (`reads`), and learns of loss only from those.
+ * **Partitions.** One per owner: the owner a Session's start recorded, the
+ * one Station's read rules key on. A partition holds at most
+ * `MILESTONE_PARTITION_CAPACITY` rows. The feed holds at most
+ * `MILESTONE_MAX_PARTITIONS` partitions and never evicts one: when it is
+ * full, a new owner gets no partition, that owner's moments are not kept,
+ * and that owner's readers are told they missed them. One owner's activity
+ * never moves, fills or removes another owner's rows.
  *
- * **Per row.** Inside a partition every row is still decided when it is
- * read, by the projection the route passes (`project`): the Project rule,
- * the agent scope rule, the conversation rule and the scheduler's run rule.
- * A row the reader may not see is skipped without a trace in what is
- * returned. What remains: inside one partition, a reader that falls behind
- * is told so (`missed`) even when every row it missed was one it could not
- * have read.
+ * **Order.** Every kept moment takes the next publication position. Rows are
+ * read in that order and a reader's place is a position, so a clock that
+ * moves cannot reorder or skip a row. `occurredAt` is wall-clock time for
+ * display and nothing else.
  *
- * **Cursors.** A cursor is the reader's position in each partition it read,
- * encrypted with a key that lives as long as this process. Its content is
- * not an interface, and a position is never shown anywhere else: a milestone
- * carries a wall-clock time and no position.
+ * **Per row.** Inside a partition every row is decided when it is read, by
+ * the rules the route passes. A row the reader may not see is skipped without
+ * a trace in what is returned. What remains: inside one partition, a reader
+ * that falls behind is told so (`missed`) even when every row it missed was
+ * one it could not have read.
+ *
+ * **Cursors.** A cursor is the reader's position, encrypted with a key that
+ * lives as long as one run of the feed, and bound to the reader and the
+ * filter it was issued for. It has one width. Anything else handed in as a
+ * cursor reads as `missed: restarted`.
  */
 import {
   createCipheriv,
@@ -40,7 +42,6 @@ import {
   type MilestoneKind,
   type MilestonesMissed,
   milestoneId,
-  milestoneTurnId,
 } from '@kontourai/station-contracts/milestone-feed';
 import type { RunOutputRef } from '@kontourai/station-contracts/runs';
 import {
@@ -54,10 +55,6 @@ import {
 } from '@kontourai/station-contracts/scheduler';
 import { canonicalTerminalOutcome } from './canonical-terminal-outcome.js';
 import type { EventBus } from './event-bus.js';
-import {
-  type OrchestrationStreamPresenceSubject,
-  sameOrchestrationStreamPresenceSubject,
-} from './orchestration-stream-presence.js';
 import { projectSchedulerLogToRun } from './run-projection.js';
 import { digestTurnOutcome } from './session-digest.js';
 
@@ -69,23 +66,32 @@ import { digestTurnOutcome } from './session-digest.js';
  */
 const MILESTONE_PARTITION_CAPACITY = 500;
 /**
- * Partitions the feed holds: 64 owners with recent activity, about 10 MB at
- * the very most. Past it the partition published to least recently goes.
+ * Partitions the feed holds: 64 owners, about 10 MB at the very most. An
+ * owner is a person of this self-hosted Station (the operator, a deployment
+ * account, a paired device with its own identity), so 64 is several times a
+ * team sharing one Station. It is a ceiling on memory, not a working size:
+ * past it nothing is evicted, a new owner simply gets no partition.
  */
 const MILESTONE_MAX_PARTITIONS = 64;
-/** Evictions remembered, so a reader of an evicted partition is told. */
-const MILESTONE_EVICTIONS_REMEMBERED = 256;
+/**
+ * Owners remembered as refused a partition, so their readers are told. Past
+ * it, every reader without a partition is told.
+ */
+const MILESTONE_REFUSALS_REMEMBERED = 256;
 
-/** At most this many polls and streams per reader, and in all. */
+/** At most this many held polls per reader, and in all. */
 const MILESTONE_READERS_MAX_PER_READER = 4;
 const MILESTONE_READERS_MAX_TOTAL = 128;
 
 /**
- * What the scheduler's own read rule needs to decide a run: the job's facts
- * and the run's own record of its job id and target. Never sent.
+ * What identifies a settled run to the scheduler's own read rule: its
+ * provider and job name, and the run's own record of its job id and target.
+ * Never sent. The job itself is not kept: it is looked up again, as it
+ * stands, every time the run is about to be delivered.
  */
 export interface MilestoneRunRecord {
-  readonly job: SchedulerJob;
+  readonly providerId: string;
+  readonly jobName: string;
   readonly jobId?: string;
   readonly runTarget?: SchedulerLogEntry['runTarget'];
 }
@@ -102,6 +108,7 @@ export interface MilestoneFact {
   readonly scope?: 'session' | 'conversation';
   /** Given by a conversation-scoped source; else read from Station's records. */
   readonly conversationId?: string;
+  /** Read only to tell one end of a turn from a repeat of it. Never kept. */
   readonly turnId?: string;
   readonly requestId?: string;
   readonly pullRequestRef?: string;
@@ -116,7 +123,6 @@ export interface MilestoneRow {
   readonly scope: 'session' | 'conversation';
   readonly conversationId?: string;
   readonly projectId?: string;
-  readonly turnId?: string;
   readonly requestId?: string;
   readonly pullRequestRef?: string;
   readonly runId?: string;
@@ -140,7 +146,6 @@ export function milestoneOfRow(
       ? { conversationId: row.conversationId }
       : {}),
     ...(row.projectId ? { projectId: row.projectId } : {}),
-    ...(row.turnId ? { turnId: row.turnId } : {}),
     ...(row.requestId ? { requestId: row.requestId } : {}),
     ...(row.pullRequestRef ? { pullRequest: { ref: row.pullRequestRef } } : {}),
     ...(row.runId ? { runId: row.runId } : {}),
@@ -150,54 +155,39 @@ export function milestoneOfRow(
 
 interface MilestoneFeedPorts {
   /**
-   * The partition a Session's rows belong to: its recorded owner (and tenant).
-   * A Session with none is readable by no one, so its moments are not kept.
+   * The owner a Session's start recorded: its partition. A Session with none
+   * is readable by no one, so its moments are not kept.
    */
-  partitionOf(
-    sessionId: string,
-  ): OrchestrationStreamPresenceSubject | undefined;
+  ownerOf(sessionId: string): string | undefined;
   /** The conversation a Session belongs to, from Station's own records. */
   conversationOf?(sessionId: string): string | undefined;
   /** The Project (its id on this Station) a Session runs in, if any. */
   projectOf?(sessionId: string): string | undefined;
-  /** Milliseconds; injected so a test owns the clock. */
+  /** Milliseconds, for `occurredAt` only; injected so a test owns the clock. */
   now?(): number;
   partitionCapacity?: number;
   maxPartitions?: number;
 }
 
 interface Held {
-  readonly pos: number;
-  readonly atMs: number;
+  /** The publication position: rises by one for every moment kept or refused. */
+  readonly position: number;
   readonly row: MilestoneRow;
 }
 
 interface Partition {
-  /** Unique for the life of this feed; never reused after an eviction. */
-  readonly id: number;
-  readonly subject: OrchestrationStreamPresenceSubject;
-  /** Oldest first; positions rise by one. */
+  /** Oldest first. */
   held: Held[];
-  lastPos: number;
   /** The position of the newest row dropped; 0 when none was. */
   droppedThrough: number;
-  /** The feed's tick when this partition last dropped a row. */
-  droppedAtTick: number;
-  publishedAtTick: number;
   /** Each Session's newest turn that ended, so one end is one row. */
   readonly endedTurns: Map<string, string>;
 }
 
-interface CursorState {
-  /** The feed's tick when the cursor was issued. */
-  readonly tick: number;
-  readonly positions: ReadonlyMap<number, number>;
-}
-
-/** A reader's rules, as they stand at one moment. */
+/** A reader's rules, as they stand at the moment of one read. */
 export interface MilestoneReaderRules {
-  /** Whether the reader's own authority admits a partition's owner. */
-  reads(partition: OrchestrationStreamPresenceSubject): boolean;
+  /** The owners whose partitions the reader's own authority admits. */
+  readonly owners: readonly string[];
   /** The milestone to deliver for one row, or `undefined`. */
   project(row: MilestoneRow): Milestone | undefined;
 }
@@ -207,61 +197,47 @@ interface MilestoneRead {
   readonly after?: string;
   readonly limit: number;
   /**
-   * The reader's rules, asked for afresh by every read, so a poll that holds
-   * open and a stream decide again each time they look.
+   * Who is reading and through which filter. A cursor is good only for the
+   * binding it was issued to.
    */
-  rules(): MilestoneReaderRules;
-  /** Give each entry its own cursor (a stream resumes after any one). */
-  readonly entryCursors?: boolean;
-}
-
-export interface MilestoneEntry {
-  readonly row: MilestoneRow;
-  readonly milestone: Milestone;
-  /** The cursor just after this row; empty unless `entryCursors` was asked. */
-  readonly cursor: string;
+  readonly binding: string;
+  readonly rules: MilestoneReaderRules;
 }
 
 export interface MilestoneReadResult {
-  readonly entries: readonly MilestoneEntry[];
+  /** Oldest first. */
+  readonly milestones: readonly Milestone[];
   /** The cursor after everything examined. */
   readonly cursor: string;
-  /** The cursor this read started from, after any `missed` was resolved. */
-  readonly start: string;
   readonly missed?: MilestonesMissed;
 }
 
-type MilestoneWaitOutcome =
-  | ({ readonly kind: 'page' } & MilestoneReadResult)
-  | { readonly kind: 'aborted' }
-  /** The feed was turned off while this poll waited. */
-  | { readonly kind: 'stopped' }
-  /** The reader's credential stopped being current while this poll waited. */
-  | { readonly kind: 'revoked' }
-  | { readonly kind: 'capacity'; readonly scope: 'reader' | 'station' };
+/** `m3.` and 36 bytes: a 12-byte nonce, an 8-byte position, a 16-byte tag. */
+const CURSOR = /^m3\.[A-Za-z0-9_-]{48}$/u;
+const CURSOR_LENGTH = 51;
 
-const CURSOR = /^m2\.([0-9a-f]{16})\.([A-Za-z0-9_-]{38,2048})$/u;
-
-const turnKey = (turnId: string) =>
-  createHash('sha256').update(turnId).digest('base64url').slice(0, 22);
+const digest = (value: string) =>
+  createHash('sha256').update(value).digest('base64url');
 
 export class MilestoneFeed {
   private readonly partitionCapacity: number;
   private readonly maxPartitions: number;
   private readonly now: () => number;
-  private readonly key = randomBytes(32);
-  private epoch = randomBytes(8).toString('hex');
-  private partitions: Partition[] = [];
-  private evictions: {
-    tick: number;
-    subject: OrchestrationStreamPresenceSubject;
-  }[] = [];
-  private nextPartitionId = 1;
-  /** Rises on every publish, drop and eviction; orders them for cursors. */
-  private tick = 0;
+  /** New for every run of the feed, so a cursor never outlives its run. */
+  private key = randomBytes(32);
+  private partitions = new Map<string, Partition>();
+  /** Owners refused a partition, and the position of their newest moment. */
+  private refused = new Map<string, number>();
+  /** The newest moment of an owner refused after `refused` filled. */
+  private refusedUnnamed = 0;
+  /** The publication position of the newest moment. Never sent. */
+  private position = 0;
   private running = false;
   private runs = 0;
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Set<{
+    owners: ReadonlySet<string>;
+    wake(): void;
+  }>();
   private readonly readersBy = new Map<string, number>();
   private readers = 0;
 
@@ -279,7 +255,8 @@ export class MilestoneFeed {
 
   /**
    * Which run of the feed this is. It changes every time the feed is turned
-   * on or off, so work begun in one run cannot publish into the next.
+   * on or off, so work begun in one run cannot publish into, or answer from,
+   * the next.
    */
   get generation(): number {
     return this.runs;
@@ -287,37 +264,43 @@ export class MilestoneFeed {
 
   /** Rows held across every partition (for tests and diagnostics). */
   get size(): number {
-    return this.partitions.reduce((sum, p) => sum + p.held.length, 0);
+    let rows = 0;
+    for (const partition of this.partitions.values())
+      rows += partition.held.length;
+    return rows;
   }
 
   get partitionCount(): number {
-    return this.partitions.length;
+    return this.partitions.size;
   }
 
-  /** The polls and streams holding a slot right now. */
+  /** The held polls holding a slot right now. */
   get activeReaders(): number {
     return this.readers;
   }
 
-  /** Turn the feed on, empty. */
+  /** Turn the feed on, empty, with a key of its own. */
   start(): void {
     if (this.running) return;
     this.running = true;
     this.runs += 1;
+    this.key = randomBytes(32);
   }
 
   /**
-   * Turn the feed off: drop every partition, and wake every waiting reader
-   * so it ends. A cursor from before reads `missed: restarted` afterwards.
+   * Turn the feed off: drop everything, and wake every waiting reader so it
+   * ends. A cursor from before reads `missed: restarted` afterwards.
    */
   stop(): void {
     if (!this.running) return;
     this.running = false;
     this.runs += 1;
-    this.partitions = [];
-    this.evictions = [];
-    this.epoch = randomBytes(8).toString('hex');
-    this.wake();
+    this.partitions = new Map();
+    this.refused = new Map();
+    this.refusedUnnamed = 0;
+    this.position = 0;
+    this.key = randomBytes(32);
+    for (const listener of [...this.listeners]) this.wake(listener);
   }
 
   /** Keep a moment, unless the feed is off or it names no usable Session. */
@@ -325,16 +308,33 @@ export class MilestoneFeed {
     if (!this.running) return undefined;
     const sessionId = milestoneId(fact.sessionId);
     if (!sessionId) return undefined;
-    const subject = this.lookup(() => this.ports.partitionOf(sessionId));
-    if (!subject) return undefined;
-    const partition = this.partitionFor(subject);
-    const ends = fact.kind.startsWith('turn.');
-    if (ends && fact.turnId) {
+    const owner = this.lookup(() => this.ports.ownerOf(sessionId));
+    if (!owner) return undefined;
+    const ownerKey = digest(owner);
+    let partition = this.partitions.get(ownerKey);
+    if (!partition) {
+      if (this.partitions.size >= this.maxPartitions) {
+        // Full. Nothing is evicted: this owner's moment is not kept, and
+        // this owner's readers are told.
+        this.position += 1;
+        if (
+          this.refused.has(ownerKey) ||
+          this.refused.size < MILESTONE_REFUSALS_REMEMBERED
+        )
+          this.refused.set(ownerKey, this.position);
+        else this.refusedUnnamed = this.position;
+        this.wakeOwner(ownerKey);
+        return undefined;
+      }
+      partition = { held: [], droppedThrough: 0, endedTurns: new Map() };
+      this.partitions.set(ownerKey, partition);
+    }
+    if (fact.kind.startsWith('turn.') && fact.turnId) {
       // An error and the abort that follows it are one end of one turn.
-      const key = turnKey(fact.turnId);
-      if (partition.endedTurns.get(sessionId) === key) return undefined;
+      const turn = digest(fact.turnId);
+      if (partition.endedTurns.get(sessionId) === turn) return undefined;
       partition.endedTurns.delete(sessionId);
-      partition.endedTurns.set(sessionId, key);
+      partition.endedTurns.set(sessionId, turn);
       if (partition.endedTurns.size > this.partitionCapacity)
         partition.endedTurns.delete(partition.endedTurns.keys().next().value!);
     }
@@ -345,37 +345,31 @@ export class MilestoneFeed {
     const projectId = milestoneId(
       this.lookup(() => this.ports.projectOf?.(sessionId)),
     );
-    const turnId = milestoneTurnId(fact.turnId);
     const requestId = milestoneId(fact.requestId);
     const pullRequestRef = milestoneId(fact.pullRequestRef);
     const runId = milestoneId(fact.runId);
-    const atMs = Math.floor(this.now());
     const row: MilestoneRow = {
       kind: fact.kind,
       sessionId,
       scope: fact.scope ?? 'session',
       ...(conversationId ? { conversationId } : {}),
       ...(projectId ? { projectId } : {}),
-      ...(turnId ? { turnId } : {}),
       ...(requestId ? { requestId } : {}),
       ...(pullRequestRef ? { pullRequestRef } : {}),
       ...(runId ? { runId } : {}),
       ...(fact.run ? { run: fact.run } : {}),
-      occurredAt: new Date(atMs).toISOString(),
+      occurredAt: new Date(Math.floor(this.now())).toISOString(),
     };
-    this.tick += 1;
-    partition.lastPos += 1;
-    partition.publishedAtTick = this.tick;
-    partition.held.push({ pos: partition.lastPos, atMs, row });
+    this.position += 1;
+    partition.held.push({ position: this.position, row });
     if (partition.held.length > this.partitionCapacity) {
       const dropped = partition.held.splice(
         0,
         partition.held.length - this.partitionCapacity,
       );
-      partition.droppedThrough = dropped.at(-1)!.pos;
-      partition.droppedAtTick = this.tick;
+      partition.droppedThrough = dropped.at(-1)!.position;
     }
-    this.wake();
+    this.wakeOwner(ownerKey);
     return row;
   }
 
@@ -388,139 +382,105 @@ export class MilestoneFeed {
     }
   }
 
-  private partitionFor(subject: OrchestrationStreamPresenceSubject): Partition {
-    const found = this.partitions.find((p) =>
-      sameOrchestrationStreamPresenceSubject(p.subject, subject),
-    );
-    if (found) return found;
-    if (this.partitions.length >= this.maxPartitions) {
-      // The partition published to least recently goes, and is remembered so
-      // a reader that was following it is told.
-      const oldest = this.partitions.reduce((a, b) =>
-        a.publishedAtTick <= b.publishedAtTick ? a : b,
-      );
-      this.partitions = this.partitions.filter((p) => p !== oldest);
-      this.tick += 1;
-      this.evictions.push({ tick: this.tick, subject: oldest.subject });
-      if (this.evictions.length > MILESTONE_EVICTIONS_REMEMBERED)
-        this.evictions.shift();
-    }
-    const created: Partition = {
-      id: this.nextPartitionId,
-      subject,
-      held: [],
-      lastPos: 0,
-      droppedThrough: 0,
-      droppedAtTick: 0,
-      publishedAtTick: this.tick,
-      endedTurns: new Map(),
-    };
-    this.nextPartitionId += 1;
-    this.partitions.push(created);
-    return created;
-  }
-
-  private wake(): void {
-    for (const listener of [...this.listeners]) {
-      try {
-        listener();
-      } catch {
-        // One reader's failure is not another's, nor the publisher's.
-      }
+  private wake(listener: { wake(): void }): void {
+    try {
+      listener.wake();
+    } catch {
+      // One reader's failure is not another's, nor the publisher's.
     }
   }
 
-  /** Call `listener` when the feed changes; returns the unsubscribe. */
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+  /** Wake only the readers of this owner: nobody else's poll stirs. */
+  private wakeOwner(ownerKey: string): void {
+    for (const listener of [...this.listeners])
+      if (listener.owners.has(ownerKey)) this.wake(listener);
   }
 
-  private encode(positions: ReadonlyMap<number, number>): string {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.key, iv);
-    const body = Buffer.concat([
-      cipher.update(JSON.stringify([this.tick, [...positions]]), 'utf8'),
-      cipher.final(),
-    ]);
-    return `m2.${this.epoch}.${Buffer.concat([iv, body, cipher.getAuthTag()]).toString('base64url')}`;
+  private encode(position: number, binding: string): string {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.key, nonce);
+    cipher.setAAD(createHash('sha256').update(binding).digest());
+    const plain = Buffer.alloc(8);
+    plain.writeBigUInt64BE(BigInt(position));
+    return `m3.${Buffer.concat([nonce, cipher.update(plain), cipher.final(), cipher.getAuthTag()]).toString('base64url')}`;
   }
 
   /**
-   * What a cursor string is to this feed: `invalid` when it never wrote it,
-   * `restarted` when an earlier run of the feed did, else its positions.
+   * The position a cursor holds, or `undefined` for anything this run of the
+   * feed did not issue to this binding: another reader's, another filter's,
+   * an earlier run's or boot's, or not a cursor at all. One length check, one
+   * pattern and one decryption of 36 bytes, whatever was handed in.
    */
-  private decode(value: string): CursorState | 'invalid' | 'restarted' {
-    const match = CURSOR.exec(value);
-    if (!match) return 'invalid';
-    if (match[1] !== this.epoch) return 'restarted';
+  private decode(value: string, binding: string): number | undefined {
+    if (value.length !== CURSOR_LENGTH || !CURSOR.test(value)) return undefined;
     try {
-      const raw = Buffer.from(match[2]!, 'base64url');
+      const raw = Buffer.from(value.slice(3), 'base64url');
       const decipher = createDecipheriv(
         'aes-256-gcm',
         this.key,
         raw.subarray(0, 12),
       );
-      decipher.setAuthTag(raw.subarray(raw.length - 16));
-      const [tick, positions] = JSON.parse(
-        Buffer.concat([
-          decipher.update(raw.subarray(12, raw.length - 16)),
-          decipher.final(),
-        ]).toString('utf8'),
-      ) as [number, [number, number][]];
-      return { tick, positions: new Map(positions) };
+      decipher.setAAD(createHash('sha256').update(binding).digest());
+      decipher.setAuthTag(raw.subarray(20));
+      const plain = Buffer.concat([
+        decipher.update(raw.subarray(12, 20)),
+        decipher.final(),
+      ]);
+      const position = Number(plain.readBigUInt64BE());
+      return position <= this.position ? position : undefined;
     } catch {
-      return 'invalid';
+      return undefined;
     }
-  }
-
-  /** Whether `value` has the shape of a cursor this feed could have written. */
-  acceptsCursor(value: string): boolean {
-    return this.decode(value) !== 'invalid';
   }
 
   /**
-   * Where a reader stands: which partitions it reads, from where in each,
-   * and whether it missed rows in any of them.
+   * One page: what this reader may see after its cursor, in publication
+   * order. A cursor this feed cannot continue from is answered `missed:
+   * restarted` and what is still held, never refused and never silently
+   * accepted.
    */
-  private stand(
-    after: string | undefined,
-    reads: MilestoneReaderRules['reads'],
-  ): {
-    readable: Partition[];
-    from: Map<number, number>;
-    missed?: MilestonesMissed;
-  } {
-    const decoded = after === undefined ? undefined : this.decode(after);
-    const restarted = decoded === 'restarted' || decoded === 'invalid';
-    const state = decoded && !restarted ? (decoded as CursorState) : undefined;
-    const admits = (subject: OrchestrationStreamPresenceSubject) => {
-      try {
-        return reads(subject) === true;
-      } catch {
-        return false;
-      }
-    };
-    const readable = this.partitions.filter((p) => admits(p.subject));
+  read(request: MilestoneRead): MilestoneReadResult {
+    const known =
+      request.after === undefined
+        ? undefined
+        : this.decode(request.after, request.binding);
+    const restarted = request.after !== undefined && known === undefined;
+    const from = known ?? 0;
     let behind = false;
-    if (state)
-      behind = this.evictions.some(
-        (gone) => gone.tick > state.tick && admits(gone.subject),
-      );
-    const from = new Map<number, number>();
-    for (const partition of readable) {
-      const known = state?.positions.get(partition.id);
-      if (state && known === undefined)
-        // New to this reader since its cursor: it missed whatever the
-        // partition has already dropped since then.
-        behind ||= partition.droppedAtTick > state.tick;
-      else if (known !== undefined && known < partition.droppedThrough)
-        behind = true;
-      from.set(partition.id, Math.max(known ?? 0, partition.droppedThrough));
+    const pending: Held[] = [];
+    for (const ownerKey of new Set(request.rules.owners.map(digest))) {
+      const partition = this.partitions.get(ownerKey);
+      if (!partition) {
+        // An owner refused a partition: its moments were never kept.
+        behind ||= (this.refused.get(ownerKey) ?? this.refusedUnnamed) > from;
+        continue;
+      }
+      // Rows dropped before a first read are not rows this reader missed.
+      behind ||= known !== undefined && partition.droppedThrough > known;
+      for (const held of partition.held)
+        if (held.position > from) pending.push(held);
+    }
+    pending.sort((a, b) => a.position - b.position);
+    let through = this.position;
+    let examined = from;
+    const milestones: Milestone[] = [];
+    for (const held of pending) {
+      let milestone: Milestone | undefined;
+      try {
+        milestone = request.rules.project(held.row);
+      } catch {
+        // A row Station cannot decide is one the reader does not see.
+      }
+      if (milestone && milestones.length >= request.limit) {
+        through = examined;
+        break;
+      }
+      examined = held.position;
+      if (milestone) milestones.push(milestone);
     }
     return {
-      readable,
-      from,
+      milestones,
+      cursor: this.encode(through, request.binding),
       ...(restarted
         ? { missed: { reason: 'restarted' as const } }
         : behind
@@ -529,60 +489,21 @@ export class MilestoneFeed {
     };
   }
 
-  /** Whether a reader at `after` has missed rows it could have read. */
-  isBehind(
-    after: string | undefined,
-    reads: MilestoneReaderRules['reads'],
-  ): boolean {
-    return this.stand(after, reads).missed !== undefined;
-  }
-
-  /** One page: what this reader may see after its cursor, oldest first. */
-  read(request: MilestoneRead): MilestoneReadResult {
-    const rules = request.rules();
-    const { readable, from, missed } = this.stand(request.after, rules.reads);
-    const start = this.encode(from);
-    const pending = readable
-      .flatMap((partition) =>
-        partition.held
-          .filter((held) => held.pos > from.get(partition.id)!)
-          .map((held) => ({ partition, held })),
+  /** Whether any of these owners' partitions holds a scheduled run. */
+  holdsRun(owners: readonly string[]): boolean {
+    for (const owner of owners)
+      if (
+        this.partitions
+          .get(digest(owner))
+          ?.held.some((held) => held.row.run !== undefined)
       )
-      .sort(
-        (a, b) =>
-          a.held.atMs - b.held.atMs ||
-          a.partition.id - b.partition.id ||
-          a.held.pos - b.held.pos,
-      );
-    const positions = new Map(from);
-    const entries: MilestoneEntry[] = [];
-    for (const { partition, held } of pending) {
-      let milestone: Milestone | undefined;
-      try {
-        milestone = rules.project(held.row);
-      } catch {
-        // A row Station cannot decide is one the reader does not see.
-      }
-      if (milestone && entries.length >= request.limit) break;
-      positions.set(partition.id, held.pos);
-      if (milestone)
-        entries.push({
-          row: held.row,
-          milestone,
-          cursor: request.entryCursors ? this.encode(positions) : '',
-        });
-    }
-    return {
-      entries,
-      cursor: this.encode(positions),
-      start,
-      ...(missed ? { missed } : {}),
-    };
+        return true;
+    return false;
   }
 
   /**
    * Take one of the reader slots, or say which cap refused. The caller
-   * releases it when its poll or stream ends.
+   * releases it when its poll ends.
    */
   acquire(
     reader: string,
@@ -611,83 +532,39 @@ export class MilestoneFeed {
   }
 
   /**
-   * A poll that holds open: the first page with a milestone in it (or a
-   * `missed`), else an empty page when `timeoutMs` runs out. It ends at once
-   * when the feed is turned off (`stopped`). It only reads.
+   * Settles when one of these owners' partitions next changes, the feed is
+   * turned off, `timeoutMs` passes or `signal` aborts. It decides nothing:
+   * whoever waited reads again, with its authority as it then stands. It
+   * subscribes before it returns, so a moment published after the caller's
+   * last read is never missed.
    */
-  async wait(
-    request: MilestoneRead & {
-      readonly reader: string;
-      readonly timeoutMs: number;
-      readonly signal?: AbortSignal;
-      /**
-       * Whether the reader's credential is still good. Asked each time the
-       * poll is about to answer after waiting, so a poll opened before a
-       * revocation delivers nothing after it.
-       */
-      current?(): boolean;
-    },
-  ): Promise<MilestoneWaitOutcome> {
-    if (!this.running) return { kind: 'stopped' };
-    const current = () => {
-      try {
-        return request.current?.() !== false;
-      } catch {
-        return false;
-      }
-    };
-    const first = this.read(request);
-    if (first.entries.length > 0 || first.missed || request.timeoutMs <= 0)
-      return { kind: 'page', ...first };
-    if (request.signal?.aborted) return { kind: 'aborted' };
-    const slot = this.acquire(request.reader);
-    if (slot.kind === 'capacity') return slot;
-    let after = first.cursor;
-    try {
-      return await new Promise<MilestoneWaitOutcome>((resolve) => {
-        let finished = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let unsubscribe: (() => void) | undefined;
-        const finish = (outcome: MilestoneWaitOutcome) => {
-          if (finished) return;
-          finished = true;
-          if (timer) clearTimeout(timer);
-          unsubscribe?.();
-          request.signal?.removeEventListener('abort', onAbort);
-          resolve(outcome);
-        };
-        const onAbort = () => finish({ kind: 'aborted' });
-        const check = () => {
-          if (finished) return;
-          if (!this.running) return finish({ kind: 'stopped' });
-          if (!current()) return finish({ kind: 'revoked' });
-          const page = this.read({ ...request, after });
-          if (page.entries.length > 0 || page.missed)
-            finish({ kind: 'page', ...page });
-          // Nothing for this reader: move past what was just examined.
-          else after = page.cursor;
-        };
-        request.signal?.addEventListener('abort', onAbort, { once: true });
-        // Subscribe before the next read, so a row landing between the two
-        // is seen by one of them.
-        unsubscribe = this.subscribe(check);
-        timer = setTimeout(
-          () =>
-            finish(
-              !this.running
-                ? { kind: 'stopped' }
-                : !current()
-                  ? { kind: 'revoked' }
-                  : { kind: 'page', ...this.read({ ...request, after }) },
-            ),
-          request.timeoutMs,
-        );
-        timer.unref?.();
-        check();
-      });
-    } finally {
-      slot.release();
-    }
+  nextChange(request: {
+    readonly owners: readonly string[];
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal;
+  }): Promise<'changed' | 'timeout' | 'aborted'> {
+    return new Promise((resolve) => {
+      if (!this.running) return resolve('changed');
+      if (request.signal?.aborted) return resolve('aborted');
+      const finish = (outcome: 'changed' | 'timeout' | 'aborted') => {
+        clearTimeout(timer);
+        this.listeners.delete(listener);
+        request.signal?.removeEventListener('abort', onAbort);
+        resolve(outcome);
+      };
+      const onAbort = () => finish('aborted');
+      const listener = {
+        owners: new Set(request.owners.map(digest)),
+        wake: () => finish('changed'),
+      };
+      const timer = setTimeout(
+        () => finish('timeout'),
+        Math.max(0, request.timeoutMs),
+      );
+      timer.unref?.();
+      this.listeners.add(listener);
+      request.signal?.addEventListener('abort', onAbort, { once: true });
+    });
   }
 }
 
@@ -715,7 +592,6 @@ function milestoneFactOfRuntimeEvent(
       kind: 'person.needed',
       sessionId: event.threadId,
       requestId: event.requestId,
-      ...(event.turnId ? { turnId: event.turnId } : {}),
     };
   if (!event.turnId || !canonicalTerminalOutcome(event)) return undefined;
   const outcome = digestTurnOutcome({
@@ -822,8 +698,12 @@ export function runMilestoneFeed(
   enabled: () => boolean,
 ): {
   sync(): void;
-  /** For a source that calls in (pull request feedback) rather than emits. */
-  record(fact: MilestoneFact): void;
+  /**
+   * For a source that calls in (pull request feedback) rather than emits.
+   * `fact` is asked for only while the feed is on: off, this returns before
+   * anything is read or resolved.
+   */
+  record(fact: () => MilestoneFact | undefined): void;
   /** Add a source; it subscribes now if the feed is on. */
   addSource(source: MilestoneSource): void;
 } {
@@ -874,8 +754,14 @@ export function runMilestoneFeed(
   return {
     sync,
     record: (fact) => {
-      // Off, this returns at once: nothing is read, not even the preview.
-      if (feed.active) fenced(feed.generation)(fact);
+      // Off, this returns at once: nothing is read, resolved or asked.
+      if (!feed.active) return;
+      try {
+        const found = fact();
+        if (found) fenced(feed.generation)(found);
+      } catch {
+        // The feed's failure is never its publisher's.
+      }
     },
     addSource: (source) => {
       sources.push(source);
@@ -890,8 +776,9 @@ export function runMilestoneFeed(
  * The chat comes from the run's own record and nowhere else: the target the
  * scheduler captured when it claimed the run (`runTarget`), or, for a Project
  * schedule (whose run starts a Task chat), the chat that run's stored output
- * names. The job as it stands now is read only for the facts the scheduler's
- * read rule needs, and that rule refuses a job whose id is not the run's.
+ * names. The job as it stands now is read only for its provider and to tell a
+ * Project schedule; who may read the run is decided later, at delivery,
+ * against the job as it stands then.
  * `undefined` when the record names no chat: a file run, a failed Project run.
  */
 export async function settledScheduledRun(
@@ -931,7 +818,8 @@ export async function settledScheduledRun(
         conversationId,
         sessionId,
         run: {
-          job,
+          providerId: job.provider,
+          jobName,
           ...(entry.jobId ? { jobId: entry.jobId } : {}),
           runTarget: entry.runTarget,
         },

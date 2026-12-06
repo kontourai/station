@@ -48,7 +48,6 @@ import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
-  createSelectedStationControlMcpServer,
   createStationControlMcpServer,
   stationControlToolCatalog,
 } from '../../../tools/station-control-mcp-server.js';
@@ -659,6 +658,8 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
             ? 'orchestration:read orchestration:operate'
             : undefined,
         identifyDevice: () => undefined,
+        // The milestone feed's authority capture reads the environment.
+        getPublicHandshake: async () => ({ environmentId: 'env-test' }),
         canSharePersonalConversation: () => false,
         personalConversationOwnerIds: (id: string) => [id],
         devicePairing: deepStub({ listDevices: () => [] }),
@@ -2637,22 +2638,22 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         'a-peer',
         'a-failed',
       ]);
+      // Ids and a time: no position and no turn id.
       expect(milestones[0]).toEqual({
         kind: 'turn.finished',
         sessionId: 'a-peer',
         conversationId: 'a-peer',
         projectId: p1.id,
-        turnId: feedTurn('a-peer'),
         occurredAt: expect.any(String),
       });
       expect(milestones.slice(4)).toMatchObject([
         { kind: 'person.needed', requestId: 'feed-request-1' },
-        { kind: 'turn.failed', turnId: feedTurn('a-failed') },
+        { kind: 'turn.failed', sessionId: 'a-failed' },
       ]);
       // Ids and times only: none of the events' words, and no trace of
       // Carol's chat.
       const serialized = JSON.stringify(page.body);
-      for (const word of [...Object.values(WORDS), 'carol'])
+      for (const word of [...Object.values(WORDS), 'carol', 'turn:'])
         expect([word, serialized.includes(word)]).toEqual([word, false]);
       // Narrowed to one Project.
       expect(
@@ -2661,106 +2662,66 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
             .milestones,
         ),
       ).toEqual(['a-other-project']);
+      // A cursor is good for the filter it was issued with, and no other.
+      const narrowed = await personRequest(
+        `${PERSON}?projectSlug=project-2&after=${page.body.data.cursor}`,
+      );
+      expect(narrowed.body.data.missed).toEqual({ reason: 'restarted' });
+      // Anything else handed in as a cursor is answered, not refused.
+      const malformed = await personRequest(`${PERSON}?after=not-a-cursor`);
+      expect([malformed.status, malformed.body.data.missed]).toEqual([
+        200,
+        { reason: 'restarted' },
+      ]);
     });
 
-    test('an agent receives a finished turn for a chat in its own Project, and none outside it, in a host Session or of another person', async () => {
-      const { tool, publishRuntimeEvent, routeRequests } = await setup({
-        closeRooms: true,
-      });
+    test('no agent reads the feed: the leaf refuses every internal request, and there is no agent leaf or stream', async () => {
+      const { asTool, personRequest, rawRequest, publishRuntimeEvent } =
+        await setup({ closeRooms: true });
       publishMoments(publishRuntimeEvent);
-      const inProject = await tool(bearer('a-caller'), 'list_milestones', {});
-      expect(inProject.isError, JSON.stringify(inProject.body)).toBe(false);
-      expect(sessionsOf(inProject.body.data.milestones)).toEqual([
-        'a-peer',
-        'a-peer',
-        'a-failed',
-      ]);
-      expect(inProject.body.data.milestones[0]).toMatchObject({
-        kind: 'turn.finished',
-        turnId: feedTurn('a-peer'),
-      });
-      expect(routeRequests).toContain(
-        '/api/orchestration/session-activity/milestones',
-      );
-      const serialized = JSON.stringify(inProject.body);
-      for (const word of Object.values(WORDS))
-        expect([word, serialized.includes(word)]).toEqual([word, false]);
-      // A caller in the global space reads the global space only.
-      expect(
-        sessionsOf(
-          (await tool(bearer('g-caller'), 'list_milestones', {})).body.data
-            .milestones,
-        ),
-      ).toEqual(['a-global']);
-      // A bound operator keeps the operator's reach, but a Session that runs
-      // `host` is never returned to an agent, and never another person's.
-      const reach = sessionsOf(
-        (await tool(bound('a-caller'), 'list_milestones', {})).body.data
-          .milestones,
-      );
-      expect(reach).toEqual([
-        'a-peer',
-        'a-other-project',
-        'a-global',
-        'a-peer',
-        'a-failed',
-      ]);
-      // The cursor continues, and waitSeconds holds the call open.
-      const cursor = inProject.body.data.cursor as string;
-      const waiting = tool(bearer('a-caller'), 'list_milestones', {
-        after: cursor,
-        waitSeconds: 20,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      publishRuntimeEvent({
-        threadId: 'a-other-project',
-        method: 'turn.completed',
-        turnId: feedTurn('a-other-project-2'),
-      });
-      publishRuntimeEvent({
-        threadId: 'a-running',
-        method: 'turn.aborted',
-        turnId: feedTurn('a-running'),
-        reason: 'user-stop',
-      });
-      expect((await waiting).body.data.milestones).toMatchObject([
-        { kind: 'turn.stopped', sessionId: 'a-running' },
-      ]);
-      // A call that is waiting when the caller's credential is revoked is
-      // answered with a refusal, never with the milestone that arrives next.
-      const revoked = tool(bearer('a-caller'), 'list_milestones', {
-        after: (await waiting).body.data.cursor,
-        waitSeconds: 20,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      __resetStationControlMcpTokensForTests();
-      publishRuntimeEvent({
-        threadId: 'a-peer',
-        method: 'turn.completed',
-        turnId: feedTurn('a-peer-after-revocation'),
-      });
-      const refused = await revoked;
-      expect(refused.isError).toBe(true);
-      expect(refused.body.code).toBe('authorization_expired');
-      expect(JSON.stringify(refused.body)).not.toContain('a-peer');
-    });
-
-    test('a person’s leaf refuses an agent, and the agent’s leaf refuses a person', async () => {
-      const { asTool, personRequest, rawRequest } = await setup({
-        closeRooms: true,
-      });
-      expect(
-        await personRequest('/api/orchestration/session-activity/milestones'),
-      ).toMatchObject({
-        status: 403,
-        body: { code: 'station_control_caller_required' },
-      });
       expect(await rawRequest(PERSON)).toMatchObject({
         status: 403,
         body: { code: expect.any(String) },
       });
       const refused = await asTool(bearer('a-caller'), PERSON);
       expect(refused.success).toBe(false);
+      expect(JSON.stringify(refused)).not.toContain('a-peer');
+      for (const path of [
+        '/api/orchestration/session-activity/milestones',
+        `${PERSON}/stream`,
+      ]) {
+        const absent = await personRequest(path).catch(() => ({
+          status: 404,
+          body: {},
+        }));
+        expect([path, absent.status === 200, absent.body?.data]).toEqual([
+          path,
+          false,
+          undefined,
+        ]);
+      }
+    });
+
+    test('a poll held open is refused, with no milestone, when its credential stops being good while it waits', async () => {
+      let current = true;
+      const { personRequest, publishRuntimeEvent } = await setup({
+        closeRooms: true,
+        operatorCurrent: () => current,
+      });
+      const cursor = (await personRequest(PERSON)).body.data.cursor as string;
+      const waiting = personRequest(`${PERSON}?after=${cursor}&waitMs=20000`);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      current = false;
+      publishRuntimeEvent({
+        threadId: 'a-peer',
+        method: 'turn.completed',
+        turnId: feedTurn('a-peer-after-revocation'),
+      });
+      const refused = await waiting;
+      expect([refused.status, refused.body]).toEqual([
+        401,
+        { error: { code: 'authentication_required' } },
+      ]);
     });
 
     test('station milestones reads the feed as the person through the authenticated route', async () => {
@@ -2793,50 +2754,25 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       }
     });
 
-    test('with the preview off the feed does not exist: the routes are absent, nothing is held, the CLI says so and the tool is not offered', async () => {
-      const { base, personRequest, tool, publishRuntimeEvent } = await setup({
+    test('with the preview off the feed does not exist: the route is absent, nothing is held and the CLI says so', async () => {
+      const { base, personRequest, publishRuntimeEvent } = await setup({
         closeRooms: true,
       });
-      const listed = (allowed?: readonly string[]) => {
-        const names: string[] = [];
-        createSelectedStationControlMcpServer(
-          allowed,
-          (name) => names.push(name),
-          'station-control',
-          'bound',
-        );
-        return names;
-      };
-      // On: a session's server offers the tool.
-      expect(listed()).toContain('list_milestones');
       const before = (await personRequest(PERSON)).body.data.cursor as string;
       milestoneFeedPreviewOn = false;
       // Published while off: never held.
       publishMoments(publishRuntimeEvent);
-      for (const path of [PERSON, `${PERSON}/stream`]) {
-        const refused = await personRequest(path);
-        expect([path, refused.status, refused.body.code]).toEqual([
-          path,
-          404,
-          'feature_preview_disabled',
-        ]);
-        expect(refused.body.previewId).toBe('milestone-feed');
-      }
+      const refused = await personRequest(PERSON);
+      expect([refused.status, refused.body.code]).toEqual([
+        404,
+        'feature_preview_disabled',
+      ]);
+      expect(refused.body.previewId).toBe('milestone-feed');
       // The other preview's leaves are untouched by this one.
       expect(
         (await personRequest('/api/orchestration/session-reads/activity'))
           .status,
       ).toBe(200);
-      // A session's server no longer offers the tool, and a call made from a
-      // list built earlier is refused by the route.
-      expect(listed()).not.toContain('list_milestones');
-      expect(listed()).toContain('list_active_work');
-      const refusedTool = await tool(bearer('a-caller'), 'list_milestones', {});
-      expect(refusedTool.isError).toBe(true);
-      expect(refusedTool.body).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'milestone-feed',
-      });
       const error = await runCli([
         'milestones',
         `--api-base=${base}`,
@@ -2857,16 +2793,12 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         turnId: feedTurn('a-peer-after'),
       });
       const after = await personRequest(`${PERSON}?after=${before}`);
-      expect(
-        (after.body.data.milestones as Milestone[]).map(
-          (milestone) => milestone.turnId,
-        ),
-      ).toEqual([feedTurn('a-peer-after')]);
+      expect(sessionsOf(after.body.data.milestones)).toEqual(['a-peer']);
       expect(after.body.data.missed).toEqual({ reason: 'restarted' });
     });
 
-    test('a scheduled run reaches the chat its own record names, and an agent only when that chat is its own', async () => {
-      const { personRequest, tool } = await setup({ closeRooms: true });
+    test('a scheduled run reaches the chat its own record names, and stops being readable when its schedule is deleted', async () => {
+      const { personRequest } = await setup({ closeRooms: true });
       // The job targets `a-caller` now; run-1 was claimed while it still
       // targeted `a-peer`, which is what the run's own record says.
       const job = {
@@ -2892,8 +2824,8 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       scheduler.broadcast!(
         JSON.stringify({ event: 'job.completed', job: 'nightly', id: 'run-1' }),
       );
-      const runs = (milestones: Milestone[]) =>
-        milestones
+      const runs = async () =>
+        ((await personRequest(PERSON)).body.data.milestones as Milestone[])
           .filter((milestone) => milestone.kind.startsWith('run.'))
           .map(({ kind, sessionId, conversationId, runId }) => ({
             kind,
@@ -2901,44 +2833,36 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
             conversationId,
             runId,
           }));
-      // The person who owns both chats receives it, on `a-peer`.
-      await vi.waitFor(async () =>
-        expect(
-          runs((await personRequest(PERSON)).body.data.milestones),
-        ).toEqual([
-          {
-            kind: 'run.finished',
-            sessionId: 'a-peer',
-            conversationId: 'a-peer',
-            runId: 'run-1',
-          },
-        ]),
-      );
-      // An agent in `a-caller`, the same Project and owner: the chat rule
-      // admits `a-peer`, the scheduler's rule does not.
-      const other = await tool(bearer('a-caller'), 'list_milestones', {});
-      expect(other.isError, JSON.stringify(other.body)).toBe(false);
-      expect(runs(other.body.data.milestones)).toEqual([]);
-      // The agent whose own chat the run belongs to receives it.
-      const own = await tool(bearer('a-peer'), 'list_milestones', {});
-      expect(runs(own.body.data.milestones)).toEqual([
+      const delivered = [
         {
           kind: 'run.finished',
           sessionId: 'a-peer',
           conversationId: 'a-peer',
           runId: 'run-1',
         },
-      ]);
-      // Nothing of the job reaches either reader.
-      for (const body of [own.body, other.body])
-        expect(JSON.stringify(body)).not.toContain('nightly');
-    });
-
-    test('the tool is read-only and grouped with Chats', () => {
-      const entry = stationControlToolCatalog().find(
-        (tool) => tool.name === 'list_milestones',
+      ];
+      // The person who owns both chats receives it, on `a-peer`, through the
+      // scheduler's own read rule.
+      await vi.waitFor(async () => expect(await runs()).toEqual(delivered));
+      // Nothing of the job reaches the reader.
+      expect(JSON.stringify((await personRequest(PERSON)).body)).not.toContain(
+        'nightly',
       );
-      expect([entry?.group, entry?.readOnly]).toEqual(['Chats', true]);
+      // The schedule is deleted: the run is no longer readable here, as it
+      // is no longer readable from the runs list.
+      scheduler.jobs = [];
+      expect(await runs()).toEqual([]);
+      // Made again under the same name, it is another job: still not.
+      scheduler.jobs = [
+        {
+          ...job,
+          unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-2' },
+        },
+      ];
+      expect(await runs()).toEqual([]);
+      // The job as it was: readable again, so it was the rule that hid it.
+      scheduler.jobs = [job];
+      expect(await runs()).toEqual(delivered);
     });
   });
 });

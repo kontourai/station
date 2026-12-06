@@ -186,10 +186,9 @@ test('outside layout listing does not open replacement records after a slug is r
 });
 
 /**
- * #5868: the design excludes notifications from this surface in v1. The
- * milestone feed is a read-only Station Control tool, so only the catalog
- * keeps it out; this fails if it is ever added there without the design
- * admitting it.
+ * #5868: the design excludes notifications from this surface in v1, and the
+ * milestone feed answers a person's own credential only. This fails if a
+ * tool for it is ever added here without the design admitting it.
  */
 test('the milestone feed is not in the outside catalog, and a call to it is an unknown tool', async () => {
   const f = await fixture();

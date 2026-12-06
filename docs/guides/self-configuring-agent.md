@@ -709,20 +709,6 @@ Activity and status describe Station's recorded state; workspace and branch
 fields are absent when Station did not record them. It does not inspect Git
 or infer an engine's external work.
 
-`list_milestones` follows the chats in the same scope without polling each
-one. It needs the `milestone-feed` Feature Preview, and a Session is offered
-it only while that is on. Each milestone is ids and times only: a turn
-finished, was stopped or failed, a chat needs a person, pull request feedback
-is waiting, or a scheduled run settled. Pass the returned `cursor` as `after`
-(it is opaque); `waitSeconds` (at most 50) holds the call open for the next
-milestone. The feed is short and in memory, so `missed` means it started over
-or the caller fell behind: read the chats again with `get_session_digest`. A
-Session that runs `host` never appears, a conversation is named only when the
-caller may read all of it, and a scheduled run appears only to the agent whose
-own conversation it targets. The [tool](../../src-server/tools/station-control-milestone-tools.ts)
-and its [route](../../src-server/routes/orchestration/milestone-feed.ts) own
-this read.
-
 The [discovery tools](../../src-server/tools/station-control-work-discovery-tools.ts),
 [search route](../../src-server/routes/chat/conversation-work-search.ts) and
 [activity route](../../src-server/routes/orchestration/session-project-activity.ts)

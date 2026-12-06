@@ -1,7 +1,7 @@
 /**
  * #5868: the milestone feed. One bounded, in-memory list of the moments a
- * follower of several chats waits for, read by poll or by stream instead of
- * polling each chat.
+ * person following several chats waits for, read by poll instead of polling
+ * each chat.
  *
  * A milestone carries ids and times only. It never carries message text, a
  * title, a description, tool output, a file path or a person's name: a
@@ -43,21 +43,27 @@ export interface Milestone {
   conversationId?: string;
   /** The Project's id on this Station; absent in the global space. */
   projectId?: string;
-  /** Present only for a turn id Station issued. */
-  turnId?: string;
   requestId?: string;
   /** The pull request's number on its forge, as the chat's link records it. */
   pullRequest?: { ref: string };
   runId?: string;
-  /** Wall-clock time the moment was published. Not a position. */
+  /**
+   * Wall-clock time the moment was published, for display. It is not a
+   * position and does not order a page: a page is in publication order.
+   */
   occurredAt: string;
 }
 
 /**
- * Why a reader may have missed milestones: the feed started over (Station
- * restarted, or the feed was turned off and on), or the reader fell further
- * behind than the feed holds. The page then starts from the earliest
- * milestone still held that the reader may read.
+ * Why a reader may have missed milestones.
+ *
+ * - `restarted`: the feed cannot continue from the cursor it was given. The
+ *   feed started over (Station restarted, or the feed was turned off and
+ *   on), or the value is not a cursor this feed issued to this reader for
+ *   this read. The page is everything still held that the reader may read.
+ * - `behind`: the reader fell further behind than the feed holds, or the
+ *   feed is holding as many owners as it can and none of this reader's
+ *   milestones are kept. The page is what is still held after the cursor.
  */
 export interface MilestonesMissed {
   reason: 'restarted' | 'behind';
@@ -68,8 +74,9 @@ export interface MilestonePage {
   milestones: Milestone[];
   /**
    * Pass back as `after` to read what comes next. Opaque: its content is not
-   * an interface, it is not comparable, and it means nothing to another
-   * Station or after a restart.
+   * an interface, it is not comparable, and it is good only for the person
+   * and the Project filter it was returned to, on this Station, until the
+   * feed starts over.
    */
   cursor: string;
   missed?: MilestonesMissed;
@@ -82,9 +89,6 @@ export const MILESTONE_PAGE_DEFAULT_LIMIT = 100;
 export const MILESTONE_WAIT_MAX_MS = 50_000;
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
-const STATION_TURN_ID =
-  /^(?:turn:[0-9a-f]{16,128}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/u;
-
 /**
  * The one rule every id on a milestone meets: at most 128 characters, a
  * letter or digit first, then letters, digits, `.`, `_`, `:` and `-` only.
@@ -93,17 +97,6 @@ const STATION_TURN_ID =
  */
 export function milestoneId(value: unknown): string | undefined {
   return typeof value === 'string' && ID.test(value) ? value : undefined;
-}
-
-/**
- * A turn id Station issued (`turn:` and a digest, or a random UUID), or
- * `undefined`. An engine's own turn id can be any text the engine chose, so
- * it is never carried.
- */
-export function milestoneTurnId(value: unknown): string | undefined {
-  return typeof value === 'string' && STATION_TURN_ID.test(value)
-    ? value
-    : undefined;
 }
 
 /**
@@ -126,7 +119,6 @@ export function parseMilestone(value: unknown): Milestone | undefined {
   if (!kind || !sessionId || !occurredAt) return undefined;
   const conversationId = milestoneId(raw.conversationId);
   const projectId = milestoneId(raw.projectId);
-  const turnId = milestoneTurnId(raw.turnId);
   const requestId = milestoneId(raw.requestId);
   const runId = milestoneId(raw.runId);
   const ref = milestoneId(
@@ -137,7 +129,6 @@ export function parseMilestone(value: unknown): Milestone | undefined {
     sessionId,
     ...(conversationId ? { conversationId } : {}),
     ...(projectId ? { projectId } : {}),
-    ...(turnId ? { turnId } : {}),
     ...(requestId ? { requestId } : {}),
     ...(ref ? { pullRequest: { ref } } : {}),
     ...(runId ? { runId } : {}),
@@ -161,7 +152,7 @@ export function parseMilestonePage(value: unknown): MilestonePage | undefined {
   if (
     typeof raw.cursor !== 'string' ||
     raw.cursor.length === 0 ||
-    raw.cursor.length > 4096 ||
+    raw.cursor.length > 256 ||
     !Array.isArray(raw.milestones)
   )
     return undefined;

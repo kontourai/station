@@ -123,7 +123,6 @@ import { createStationControlAuthorityGuard } from '../../security/station-contr
 import {
   isPrincipalScopedAgentRequest,
   stationControlRequestAuthority,
-  stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
@@ -592,10 +591,8 @@ import {
   createEventStreamProducer,
 } from '../../routes/orchestration/events.js';
 import { createLiveActivityRoutes } from '../../routes/orchestration/live-activity.js';
-import {
-  createMilestoneFeedAgentRoutes,
-  createMilestoneFeedPersonRoutes,
-} from '../../routes/orchestration/milestone-feed.js';
+import { createMilestoneFeedPersonRoutes } from '../../routes/orchestration/milestone-feed.js';
+import { createMilestoneReaderAuthority } from '../../routes/orchestration/milestone-feed-authority.js';
 import { createOperatingStateRoutes } from '../../routes/orchestration/operating-state.js';
 import {
   createOrchestrationRoutes,
@@ -930,7 +927,6 @@ import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
 import {
   MilestoneFeed,
-  type MilestoneRunRecord,
   runMilestoneFeed,
   runtimeEventMilestones,
   scheduledRunMilestones,
@@ -1159,7 +1155,6 @@ import {
   refreshPeerDelegationActivity,
   respondToDelegatedTaskRequest,
 } from '../../tools/station-control-delegation.js';
-import { offerStationControlToolWhen } from '../../tools/station-control-mcp-server.js';
 import { stationControlScopeRefusal } from '../../tools/station-control-policy.js';
 import { INTERNAL_CONTROL_CALLER_BINDING_HEADER } from '../../tools/station-control-shared.js';
 import {
@@ -8761,21 +8756,26 @@ export function configureRuntimeRoutes(
     description:
       'Lets a person wait on, digest and list their own Sessions from the station CLI (station sessions wait, station sessions digest, station activity). Read-only.',
   });
-  // #5868: the milestone feed. Bound here, at composition, so the preview is
-  // offered whether or not it is enabled; every read and every published
-  // moment selects it again.
-  const milestoneFeedPreview = context.featurePreviews.bind({
-    id: 'milestone-feed',
-    label: 'Milestone feed',
-    description:
-      'Lets the station CLI, the SDK and agents in Station follow one feed of milestones across chats (a turn ended, a person is needed, a scheduled run settled) instead of polling each chat. Ids and times only. Read-only.',
-  });
+  // #5868: the milestone feed, for a person's own credential on a personal
+  // host. A hosted Station does not run it: the preview is not bound there,
+  // nothing subscribes and the route answers as it does with the preview off.
+  const milestoneFeedPreview = isPersonalHost
+    ? context.featurePreviews.bind({
+        id: 'milestone-feed',
+        label: 'Milestone feed',
+        description:
+          'Lets the station CLI and the SDK follow one feed of milestones across your chats (a turn ended, a person is needed, a scheduled run settled) instead of polling each chat. Ids and times only. Read-only.',
+      })
+    : undefined;
   const milestoneFeedEnabled = () =>
-    milestoneFeedPreview.select({ enabled: () => true, disabled: () => false });
+    milestoneFeedPreview?.select({
+      enabled: () => true,
+      disabled: () => false,
+    }) ?? false;
   const milestoneFeed = new MilestoneFeed({
-    // The owner (and tenant) the read rules key on: one partition each.
-    partitionOf: (sessionId) =>
-      context.orchestrationService.resolveSessionPresenceSubject(sessionId),
+    // The owner the read rules key on: one partition each.
+    ownerOf: (sessionId) =>
+      context.orchestrationService.sessionRecordedOwnerId(sessionId),
     conversationOf: (sessionId) =>
       context.orchestrationEventStore?.conversationForSession(sessionId)
         ?.conversationId,
@@ -8793,19 +8793,6 @@ export function configureRuntimeRoutes(
   milestones.addSource(runtimeEventMilestones(context.eventBus));
   context.featurePreviews.onChange?.('milestone-feed', () => milestones.sync());
   milestones.sync();
-  const milestoneRequestCurrent = (request: Request) =>
-    isRequestPrincipalCurrent(request) && stationControlRequestCurrent(request);
-  const milestoneRunRule = (
-    c: Parameters<typeof agentSchedule.mayReadAutomationRun>[0],
-    run: MilestoneRunRecord,
-  ) =>
-    agentSchedule.mayReadAutomationRun(c, run.job, {
-      ...(run.jobId ? { jobId: run.jobId } : {}),
-      runTarget: run.runTarget,
-    });
-  // An in-Station agent is offered `list_milestones` only while the preview
-  // is on; the route selects it again on every call.
-  offerStationControlToolWhen('list_milestones', milestoneFeedEnabled);
   // One Session wait per Station: the agent leaf and the person leaf share
   // its caps.
   const sessionTurnWaiter = context.orchestrationEventStore
@@ -8909,41 +8896,48 @@ export function configureRuntimeRoutes(
       personMayView,
       personViewsEveryProject,
     });
-    // #5868: the milestone feed's two leaves. The agent leaf sits beside the
-    // other agent reads; the person leaf has its own prefix.
-    context.app.route(
-      '/api/orchestration/session-activity',
-      createMilestoneFeedAgentRoutes({
-        feed: milestoneFeed,
-        sync: milestones.sync,
-        preview: milestoneFeedPreview,
-        orchestrationService: context.orchestrationService,
-        stationControlDispatchScope,
-        resolvePrincipal: resolveOrchestrationRequestPrincipal,
-        hostedTenantRegistry,
-        isRequestCurrent: milestoneRequestCurrent,
-        personalOwnerIds: (userId) =>
-          context.environmentSecurityService.personalConversationOwnerIds(
-            userId,
-          ),
-        mayReadRun: milestoneRunRule,
-      }),
-    );
+    // #5868: the milestone feed's one leaf, for a person's own credential.
     context.app.route(
       '/api/orchestration/milestones',
       createMilestoneFeedPersonRoutes({
         feed: milestoneFeed,
         sync: milestones.sync,
-        preview: milestoneFeedPreview,
+        preview: milestoneFeedPreview ?? {
+          select: (branches) => branches.disabled(),
+        },
+        hosted: !isPersonalHost,
         orchestrationService: context.orchestrationService,
-        resolvePrincipal: resolveOrchestrationRequestPrincipal,
         hostedTenantRegistry,
-        isRequestCurrent: milestoneRequestCurrent,
-        personalOwnerIds: (userId) =>
-          context.environmentSecurityService.personalConversationOwnerIds(
-            userId,
-          ),
-        mayReadRun: milestoneRunRule,
+        // Everything the request rests on, the account session included.
+        captureAuthority: createMilestoneReaderAuthority({
+          security: context.environmentSecurityService,
+          ...(context.deploymentAuthentication
+            ? { deploymentAuthentication: context.deploymentAuthentication }
+            : {}),
+          runtimePrincipal: getRuntimeAuthenticatedRequestPrincipal,
+          resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
+        }),
+        // The rule `/api/runs` applies, over the jobs as they stand now: a
+        // run whose job is gone, or is no longer that job, is not delivered.
+        runReadRule: async (c) => {
+          const scheduler = projectScheduler;
+          if (!scheduler) return () => false;
+          const mayRead = agentSchedule.scheduleRunReadFilter(
+            c,
+            await scheduler.listJobs(),
+          );
+          return (run) =>
+            mayRead({
+              sourceId: run.jobName,
+              providerId: run.providerId,
+              metadata: {
+                jobId: run.jobId,
+                ...(run.runTarget !== undefined
+                  ? { runTarget: run.runTarget }
+                  : {}),
+              },
+            });
+        },
         personScope,
         projectIdForSlug,
         personMayView,
@@ -11966,8 +11960,9 @@ export function configureRuntimeRoutes(
     logger: context.logger,
     // The feedback belongs to the conversation, so only a reader of the
     // whole conversation receives it.
+    // Asked for only while the feed is on: off, nothing is resolved.
     onFeedbackWaiting: (conversationId, ref) =>
-      milestones.record({
+      milestones.record(() => ({
         kind: 'pull-request.feedback-waiting',
         scope: 'conversation',
         conversationId,
@@ -11976,7 +11971,7 @@ export function configureRuntimeRoutes(
             conversationId,
           ),
         pullRequestRef: ref,
-      }),
+      })),
     links: conversationPullRequestLinks,
     refreshWorkspaceFacts: (now, enabled) =>
       sessionDiffStatSnapshots.refresh(now, enabled),

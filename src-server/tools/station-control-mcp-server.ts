@@ -24,7 +24,6 @@ import {
 } from './station-control-disclosure.js';
 import { registerHtmlReplyTools } from './station-control-html-reply-tools.js';
 import { listedForModels } from './station-control-listed-schema.js';
-import { registerMilestoneTools } from './station-control-milestone-tools.js';
 import { registerNotifyTools } from './station-control-notify-tools.js';
 import { registerOperationsTools } from './station-control-operations-tools.js';
 import { registerPersonalBoardTools } from './station-control-personal-board-tools.js';
@@ -138,39 +137,6 @@ interface StationControlAppCatalog {
   resources: Parameters<StationControlToolRegistry['resource']>[2][];
 }
 
-/**
- * Tools a session is offered only while a condition holds (a Feature
- * Preview being on). It decides the list alone: the tool's route selects the
- * preview again on every call, so a list built earlier grants nothing.
- */
-const offeredWhen = new Map<string, () => boolean>();
-
-/**
- * Offer `name` to sessions only while `offered` answers true. The static
- * catalog and a caller-less stdio child (whose calls the route refuses) are
- * not built for a session and list every tool, as before.
- */
-export function offerStationControlToolWhen(
-  name: string,
-  offered: () => boolean,
-): void {
-  offeredWhen.set(name, offered);
-}
-
-/**
- * Whether `name` is offered to a session right now. For a list that is built
- * once and reused (the native engine's tool metadata): cache the definitions,
- * and ask this each time a Session's own list is made from them.
- */
-export function stationControlToolOffered(name: string): boolean {
-  try {
-    return offeredWhen.get(name)?.() !== false;
-  } catch {
-    // A condition that cannot be read withholds its tool.
-    return false;
-  }
-}
-
 export class StationControlToolRegistry {
   private readonly families = new Map<string, RegisteredTool[]>();
 
@@ -192,12 +158,6 @@ export class StationControlToolRegistry {
      */
     private readonly listableFor?: StationControlPolicyCaller['assurance'],
     private readonly disclosure?: StationControlDisclosure,
-    /**
-     * List a tool whose offer condition is false too. Only for a caller that
-     * keeps the definitions and applies {@link stationControlToolOffered}
-     * itself when it makes each Session's list.
-     */
-    private readonly everyOfferedTool?: boolean,
   ) {}
 
   private disclose(name: string, tool: RegisteredTool): RegisteredTool {
@@ -305,8 +265,6 @@ export class StationControlToolRegistry {
   private offers(name: string): boolean {
     if (this.allowedTools && !this.allowedTools.includes(name)) return false;
     if (this.listableFor === undefined) return true;
-    if (!this.everyOfferedTool && !stationControlToolOffered(name))
-      return false;
     const policy = stationControlToolPolicy(name);
     return !policy || stationControlToolListable(policy, this.listableFor);
   }
@@ -451,8 +409,6 @@ export function createSelectedStationControlMcpServer(
   /** The session credential's assurance; see `StationControlToolRegistry`. */
   listableFor?: StationControlPolicyCaller['assurance'],
   disclosure?: StationControlDisclosure,
-  /** See `StationControlToolRegistry`'s `everyOfferedTool`. */
-  everyOfferedTool?: boolean,
 ): McpServer {
   const server = new McpServer(
     {
@@ -477,7 +433,6 @@ export function createSelectedStationControlMcpServer(
     undefined,
     listableFor,
     disclosure,
-    everyOfferedTool,
   );
   if (profile === 'station-knowledge') {
     registerKnowledgeDataTools(registry);
@@ -487,7 +442,6 @@ export function createSelectedStationControlMcpServer(
   registerDeviceTools(registry);
   registerAgentTools(registry);
   registerWorkDiscoveryTools(registry);
-  registerMilestoneTools(registry);
   registerBoardTools(registry);
   registerPersonalBoardTools(registry);
   registerAppearanceTools(registry);

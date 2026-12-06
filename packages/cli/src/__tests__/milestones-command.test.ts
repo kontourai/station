@@ -17,14 +17,14 @@ import { describeCliError } from '../cli.js';
 
 /**
  * #5868: `station milestones` through `runCli` against a real
- * `http.createServer` that answers the feed's two person routes: the command
- * reaches each as a person (no station-control caller header), passes its
- * flags, prints only the documented projection, follows the stream across a
- * `missed` close, and reports a refusal with a nonzero exit.
+ * `http.createServer` that answers the feed's route: the command reaches it
+ * as a person (no station-control caller header), passes its flags, prints
+ * only the documented projection, follows by polling across a `missed` page,
+ * and reports a refusal with a nonzero exit.
  */
 
+/** A turn id an older Station might still send; it is never printed. */
 const TURN_1 = `turn:${'1'.padStart(64, '0')}`;
-const TURN_9 = `turn:${'9'.padStart(64, '0')}`;
 
 const milestone = (fields: Record<string, unknown>) => ({
   kind: 'turn.finished',
@@ -53,16 +53,13 @@ describe('station milestones', () => {
   let sigintListeners = 0;
   /** What the poll route answers, in order; the last one repeats. */
   let pollReplies: Array<{ status: number; body: unknown }>;
-  /** What each stream connection does, in order. */
-  let streams: Array<(res: ServerResponse) => void>;
+  /** Responses left open: a poll Station is holding. */
+  const heldOpen: ServerResponse[] = [];
   const requests: Array<{
     pathname: string;
     search: URLSearchParams;
     headers: IncomingMessage['headers'];
   }> = [];
-
-  const frame = (event: string, id: string, data: unknown) =>
-    `event: ${event}\nid: ${id}\ndata: ${JSON.stringify(data)}\n\n`;
 
   beforeEach(async () => {
     sigintListeners = process.listenerCount('SIGINT');
@@ -70,7 +67,7 @@ describe('station milestones', () => {
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     requests.length = 0;
     pollReplies = [];
-    streams = [];
+    heldOpen.length = 0;
     server = createServer((req, res) => {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       requests.push({
@@ -85,15 +82,10 @@ describe('station milestones', () => {
       if (url.pathname === '/api/orchestration/milestones') {
         const reply =
           pollReplies.length > 1 ? pollReplies.shift()! : pollReplies[0];
-        return reply
-          ? send(reply.status, reply.body)
-          : send(404, { success: false, error: 'Not found' });
-      }
-      if (url.pathname === '/api/orchestration/milestones/stream') {
-        const next = streams.shift();
-        if (!next) return send(404, PREVIEW_OFF);
-        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-        return next(res);
+        if (!reply) return send(404, { success: false, error: 'Not found' });
+        // `hold`: Station found nothing yet and keeps the poll open.
+        if (reply.body === 'hold') return void heldOpen.push(res);
+        return send(reply.status, reply.body);
       }
       send(404, { success: false, error: 'Unhandled route' });
     });
@@ -141,7 +133,6 @@ describe('station milestones', () => {
               milestone({
                 kind: 'person.needed',
                 sessionId: 'session-2',
-                turnId: undefined,
                 projectId: undefined,
                 requestId: 'request-9',
                 occurredAt: '2027-01-15T08:00:00.500Z',
@@ -175,7 +166,7 @@ describe('station milestones', () => {
     const lines = printed();
     expect(lines).toHaveLength(3);
     expect(lines[0]).toBe(
-      `2027-01-15T08:00:00.000Z  ${'turn.finished'.padEnd(29)}  session-1  turn ${TURN_1}, Project project-1`,
+      `2027-01-15T08:00:00.000Z  ${'turn.finished'.padEnd(29)}  session-1  Project project-1`,
     );
     expect(lines[1]).toMatch(
       /^2027-01-15T08:00:00\.500Z {2}person\.needed +session-2 {2}request request-9$/,
@@ -213,7 +204,6 @@ describe('station milestones', () => {
           sessionId: 'session-1',
           conversationId: 'conversation-1',
           projectId: 'project-1',
-          turnId: TURN_1,
           pullRequest: { ref: '5868' },
           occurredAt: '2027-01-15T08:00:00.000Z',
         },
@@ -238,7 +228,9 @@ describe('station milestones', () => {
       },
     ];
     await run([]);
-    expect(warned()).toMatch(/Missed milestones: the feed started over/);
+    expect(warned()).toMatch(
+      /Missed milestones: the feed cannot continue from that cursor/,
+    );
     expect(printed()).toEqual([
       'No milestones.',
       'Next: --after=m1.0123456789abcdef.abc',
@@ -264,42 +256,72 @@ describe('station milestones', () => {
     );
   });
 
-  test('--follow prints each milestone as it arrives, carries on from where a closed stream left off, and ends on Ctrl-C with exit 130', async () => {
-    streams = [
-      (res) => {
-        res.write(frame('milestone', 'cursor-1', milestone({ seq: 7 })));
-        // The Station closes this reader: it fell behind.
-        res.write(
-          frame('missed', 'cursor-2', {
-            reason: 'behind',
-            earliestSeq: 1_800_000_000_900,
-          }),
-        );
-        res.end();
-      },
-      (res) => {
-        res.write(
-          frame('milestone', 'cursor-3', milestone({ turnId: TURN_9 })),
-        );
-      },
+  test('--follow keeps polling: it prints each milestone as it arrives, says when some were missed and carries on from that page, and ends on Ctrl-C with exit 130', async () => {
+    const page = (cursor: string, extra: Record<string, unknown>) => ({
+      status: 200,
+      body: { success: true, data: { milestones: [], cursor, ...extra } },
+    });
+    pollReplies = [
+      page('cursor-1', { milestones: [milestone({ requestId: 'r1' })] }),
+      // Nothing happened for the whole of one poll.
+      page('cursor-2', {}),
+      // The reader fell behind: the page says so and carries what is held.
+      page('cursor-3', {
+        missed: { reason: 'behind' },
+        milestones: [milestone({ requestId: 'r3' })],
+      }),
+      page('cursor-4', { milestones: [milestone({ requestId: 'r4' })] }),
+      { status: 200, body: 'hold' },
     ];
     const following = run(['--follow', '--json', '--after=cursor-0']);
-    await expect.poll(() => printed().length, { timeout: 15_000 }).toBe(3);
-    // Ctrl-C, as the terminal delivers it.
+    await expect.poll(() => heldOpen.length, { timeout: 15_000 }).toBe(1);
+    // Ctrl-C, as the terminal delivers it, while a poll is held.
     process.emit('SIGINT');
     expect(await following).toBe(130);
     expect(printed().map((line) => JSON.parse(line))).toEqual([
-      expect.objectContaining({ frame: 'milestone', turnId: TURN_1 }),
+      expect.objectContaining({ frame: 'milestone', requestId: 'r1' }),
       { frame: 'missed', reason: 'behind' },
-      expect.objectContaining({ frame: 'milestone', turnId: TURN_9 }),
+      expect.objectContaining({ frame: 'milestone', requestId: 'r3' }),
+      expect.objectContaining({ frame: 'milestone', requestId: 'r4' }),
     ]);
-    // The first connection resumed from --after, the second from the last
-    // frame the first one delivered.
+    // No turn id, even from a Station that still sends one.
+    for (const text of ['turnId', 'turn:'])
+      expect(printed().join(' ')).not.toContain(text);
+    // Each poll continued from the cursor the one before returned, asked
+    // Station to hold it, and never asked for a stream.
+    expect(requests.map((request) => request.pathname)).toEqual(
+      Array(5).fill('/api/orchestration/milestones'),
+    );
+    expect(requests.map((request) => request.search.get('after'))).toEqual([
+      'cursor-0',
+      'cursor-1',
+      'cursor-2',
+      'cursor-3',
+      'cursor-4',
+    ]);
     expect(
-      requests
-        .filter((request) => request.pathname.endsWith('/stream'))
-        .map((request) => request.headers['last-event-id']),
-    ).toEqual(['cursor-0', 'cursor-2']);
+      requests.every((request) => request.search.get('waitMs') === '50000'),
+    ).toBe(true);
+    expect(process.listenerCount('SIGINT')).toBe(sigintListeners);
+  });
+
+  test('--follow ends with the refusal when Station stops accepting the credential', async () => {
+    pollReplies = [
+      {
+        status: 200,
+        body: {
+          success: true,
+          data: { milestones: [milestone({})], cursor: 'cursor-1' },
+        },
+      },
+      { status: 401, body: { error: { code: 'authentication_required' } } },
+    ];
+    const error = await run(['--follow']).catch((caught) => caught);
+    expect(error).toMatchObject({
+      status: 401,
+      code: 'authentication_required',
+    });
+    expect(printed()).toHaveLength(1);
     expect(process.listenerCount('SIGINT')).toBe(sigintListeners);
   });
 

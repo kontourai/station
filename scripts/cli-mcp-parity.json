@@ -581,7 +581,8 @@
       "reason": "Downloads/inspects transcription binaries for this host."
     },
     "milestones": {
-      "tools": ["list_milestones"]
+      "exempt": "person-only",
+      "reason": "The feed answers a person's own credential and decides every milestone by that person's read rules; no Station Control tool reads it (#5868)."
     },
     "monitoring events": {
       "tools": ["read_monitoring_events"]
@@ -1572,10 +1573,6 @@
     "list_knowledge_roots": {
       "missing": 4283,
       "want": "Knowledge roots"
-    },
-    "list_milestones": {
-      "cli": ["milestones"],
-      "note": "The same feed; the CLI can also stream it (--follow), the tool holds one call open (waitSeconds)."
     },
     "list_models": {
       "cli": ["connections models"],
