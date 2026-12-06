@@ -131,6 +131,17 @@ export function AttentionHistoryItem({
       mark={attentionKindMark(item.kind)}
       updatedAt={item.updatedAt}
       primaryAction={item.kind === 'session-failed' ? markDone : undefined}
+      openAction={
+        item.kind === 'session-failed' && href ? (
+          <a
+            className="notification-history__action"
+            href={href}
+            onClick={(event) => follow(event, href)}
+          >
+            Open session
+          </a>
+        ) : undefined
+      }
     >
       {item.kind === 'session-failed' ? (
         <>

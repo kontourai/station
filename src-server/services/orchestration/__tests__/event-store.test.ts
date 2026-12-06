@@ -3294,14 +3294,7 @@ describe('EventStore', () => {
     // The fix: Stop's fold now resolves the CURRENT turn, not the stale
     // first one and not undefined.
     expect(interruptibleTurnIdForEvents(payloads)).toBe('turn-2');
-    // Unaffected FOR THIS SPECIFIC SHAPE (a deferred-retriable error on the
-    // current turn, nothing since): `activeTurnIdForEvents` (feeding the
-    // DISPLAY-only `hasOpenTurn`/`hasActiveTurn`) still under-reports through
-    // it — that pinned tradeoff does not move. This is NOT a general claim
-    // that `activeTurnIdForEvents` is unaffected by this fix — see the next
-    // test, where the same slot changes its answer (correctly) for a
-    // different real shape.
-    expect(activeTurnIdForEvents(payloads)).toBeUndefined();
+    expect(activeTurnIdForEvents(payloads)).toBe('turn-2');
   });
 
   // archive#3524 fix-round finding: `activeTurnIdForEvents` (the DISPLAY fold

@@ -466,7 +466,7 @@
     "mermaid": "12.4.0",
     "@ai-sdk/provider": "^3.0.19",
     "@axe-core/playwright": "^4.14.0",
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.10",
     "@changesets/assemble-release-plan": "7.1.0",
     "@changesets/cli": "^3.1.0",
     "@changesets/config": "4.1.0",

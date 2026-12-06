@@ -13597,7 +13597,7 @@ export function configureRuntimeRoutes(
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
       capturePublisher: (sessionId) =>
-        context.orchestrationService.captureAcpHtmlReplyPublisher(sessionId),
+        context.orchestrationService.captureHtmlReplyPublisher(sessionId),
       frameOrigin: clientReachableFrameOrigin(context.getMcpUiFrameOrigin),
       isInternalRequest: isStationInternalRequest,
       resolveCaller: (request) =>

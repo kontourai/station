@@ -15,6 +15,7 @@ export function NotificationHistoryRow({
   mark,
   updatedAt,
   primaryAction,
+  openAction,
   onManagementStart,
   children,
 }: {
@@ -24,6 +25,7 @@ export function NotificationHistoryRow({
   mark: InboxMark;
   updatedAt: string;
   primaryAction?: RowMenuItem;
+  openAction?: ReactNode;
   onManagementStart?: () => void;
   children: ReactNode;
 }) {
@@ -144,6 +146,7 @@ export function NotificationHistoryRow({
             {children}
             {primaryAction && (
               <div className="notification-history__footer-row">
+                {openAction}
                 <NoticeAction
                   type="button"
                   className="notification-history__action"
