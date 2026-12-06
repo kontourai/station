@@ -298,7 +298,7 @@ test('requires confirmation of the plan and renders the returned receipt', async
     within(dialog).getByRole('button', { name: 'Erase permanently' }),
   );
   const receipt = await screen.findByRole('region', {
-    name: 'Erasure results',
+    name: 'Erasure result',
   });
   expect(within(receipt).getByText('Records erased')).toBeTruthy();
   expect(within(receipt).getByText('Dependent records erased')).toBeTruthy();

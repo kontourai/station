@@ -464,7 +464,7 @@ export function MemoryErasurePreview() {
         </div>
       )}
       {receipt !== undefined && receipt.scopeIdentity === scopeIdentity && (
-        <section aria-label="Erasure results">
+        <section aria-label="Erasure result">
           <h4>Erasure complete</h4>
           {receipt.value === null ? (
             <p>Details are unavailable after recovery.</p>
