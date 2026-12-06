@@ -74,8 +74,16 @@ vi.mock('../contexts/ManagedPolicyContext', async (importOriginal) => ({
   useManagedApprovalCeiling: () => ({ ceiling: managedCeilingFixture.current }),
 }));
 
+// Each render holds the preferences as they were at that render, so a send
+// that waited is told apart from one that read the latest.
 vi.mock('../contexts/AccountPreferencesContext', () => ({
-  useAccountPreferences: () => accountPreferenceFixture,
+  useAccountPreferences: () => ({
+    ...accountPreferenceFixture,
+    data: {
+      ...accountPreferenceFixture.data,
+      values: { ...accountPreferenceFixture.data.values },
+    },
+  }),
 }));
 const outboundQueueMode = vi.hoisted(() => ({ useActual: false }));
 /** The first send's bounded read of a Project answer it does not have. */
@@ -463,13 +471,14 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
   }
 
   describe('a first send while a preference save is still going (CH-06)', () => {
-    async function sendFirst() {
+    let rerender: () => void = () => {};
+    async function sendFirst(options?: { outsideAct?: boolean }) {
       // A chat that has not started yet: no conversation, no session.
       activeChatsStore.updateChat(sessionId, {
         conversationId: undefined,
         orchestrationSessionStarted: false,
       });
-      const { result } = renderHook(
+      const rendered = renderHook(
         () => useSendMessage('http://api.test', undefined, undefined),
         {
           wrapper: ({ children }) =>
@@ -480,12 +489,56 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
             ),
         },
       );
+      rerender = () => act(() => rendered.rerender());
       let sent: unknown;
+      // A render that happens while the send waits cannot flush inside an
+      // outer act, so a test of a settled save sends outside of it.
+      if (options?.outsideAct) {
+        return rendered.result.current(sessionId, 'codex', undefined, 'hello');
+      }
       await act(async () => {
-        sent = await result.current(sessionId, 'codex', undefined, 'hello');
+        sent = await rendered.result.current(
+          sessionId,
+          'codex',
+          undefined,
+          'hello',
+        );
       });
       return sent;
     }
+
+    it('starts from the preferences the save settled on, not the ones it was pressed with', async () => {
+      accountPreferenceFixture.requestScope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'person-a',
+        isCurrent: () => true,
+      };
+      accountPreferenceFixture.data.values.interactiveApprovalModes = {
+        codex: 'ask',
+      };
+      cachedAgentCatalog = {
+        agents: [{ slug: 'codex', execution: { agentConnectionId: 'codex' } }],
+      };
+      activeChatsStore.updateChat(sessionId, { projectSlug: undefined });
+      accountPreferenceFixture.saving = true;
+      // The save the person made is what settles: the approval default goes
+      // from Ask to Never while Start waits.
+      accountPreferenceFixture.whenSaved = vi.fn(async () => {
+        accountPreferenceFixture.data.values.interactiveApprovalModes = {
+          codex: 'never',
+        };
+        accountPreferenceFixture.saving = false;
+        rerender();
+        return true;
+      });
+      try {
+        await sendFirst({ outsideAct: true });
+        const body = sendExecutionMessageMock.mock.calls[0]?.[1];
+        expect(body).toMatchObject({ setApprovalMode: 'never' });
+      } finally {
+        accountPreferenceFixture.data.values.interactiveApprovalModes = {};
+      }
+    });
 
     it('waits for the save, then starts the chat with the prompt', async () => {
       accountPreferenceFixture.saving = true;
