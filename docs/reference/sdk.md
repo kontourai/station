@@ -2473,7 +2473,9 @@ person and never send a station-control caller.
 
 Both parse each milestone with `parseMilestone` from
 `@kontourai/station-contracts/milestone-feed`, so a field that contract does
-not name is dropped. A route refusal is a `StationHttpError` with its status
+not name is dropped, as is an id that fails the contract's id rule. A milestone
+has no position: order is the order delivered, `occurredAt` is a wall-clock
+time, and a cursor is opaque. A route refusal is a `StationHttpError` with its status
 and `code`, plus `previewId` and `settingsPath` for `feature_preview_disabled`.
 A `404` with no code is a Station that predates the feed and throws
 `MilestoneFeedUnsupportedError`. A refused stream leaves its body unread, so

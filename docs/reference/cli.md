@@ -1479,8 +1479,9 @@ per milestone, read as you.
 station milestones [--follow] [--project=<slug>] [--after=<cursor>] [--limit=<n>] [--json]
 ```
 
-A milestone is one of: a turn finished (`turn.finished`), a turn ended without
-completing (`turn.failed`), a chat opened an approval or a question
+A milestone is one of: a turn finished (`turn.finished`), a turn was stopped
+or interrupted (`turn.stopped`), an engine error ended a turn (`turn.failed`),
+a chat opened an approval or a question
 (`person.needed`), feedback on a chat's linked pull request is waiting on a
 person (`pull-request.feedback-waiting`), or a scheduled Automation run that
 targets a chat settled (`run.finished`, `run.failed`). Each carries ids and
@@ -1496,11 +1497,14 @@ says what happened.
   as not found, exactly like one that does not exist.
 
 The feed is short and kept in memory. `Missed milestones` (in `--json`, a
-`missed` object with `reason` `restarted` or `behind`) means Station restarted
-or the feed moved past your cursor; the command then shows what the feed holds
-now. It needs the `milestone-feed` Feature Preview (Settings → Advanced →
-Feature previews); while that is off the command fails and says so. Agents
-read the same feed through Station Control's `list_milestones`.
+`missed` object with `reason` `restarted` or `behind`) means the feed started
+over (Station restarted, or the feed was turned off and on) or moved past your
+cursor; the command then shows what the feed holds now. A cursor is opaque: do
+not read or compare it. It needs the `milestone-feed` Feature Preview
+(Settings → Advanced → Feature previews); while that is off the command fails
+and says so, and a `--follow` already running ends. A `--follow` also ends if
+the credential it uses is revoked. Agents read the same feed through Station
+Control's `list_milestones`.
 
 ### `board` and `boards`
 

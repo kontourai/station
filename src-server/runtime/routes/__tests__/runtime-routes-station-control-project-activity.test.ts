@@ -189,6 +189,12 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       filler?: number;
       nativeSearch?: boolean;
       operatorCurrent?: () => boolean;
+      /**
+       * Close the Project room runtimes composition opened before the temp
+       * home is removed, as the runtime's own shutdown does. Their SQLite
+       * stores are what Windows refuses to delete while open.
+       */
+      closeRooms?: boolean;
     } = {},
   ) {
     __resetStationServerSelfAttestationForTests();
@@ -663,6 +669,11 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
     await result.kitLifecycleReady;
+    if (options.closeRooms)
+      closers.push(async () => {
+        await result.projectRoomRuntime?.close();
+        await result.projectTaskRoomRuntime?.close();
+      });
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -2606,7 +2617,9 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     };
 
     test('a person receives a finished turn for a chat they can read, and none for another person’s chat', async () => {
-      const { personRequest, publishRuntimeEvent, p1 } = await setup();
+      const { personRequest, publishRuntimeEvent, p1 } = await setup({
+        closeRooms: true,
+      });
       const start = await personRequest(PERSON);
       expect([start.status, start.body.data.milestones]).toEqual([200, []]);
       publishMoments(publishRuntimeEvent);
@@ -2651,7 +2664,9 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     });
 
     test('an agent receives a finished turn for a chat in its own Project, and none outside it, in a host Session or of another person', async () => {
-      const { tool, publishRuntimeEvent, routeRequests } = await setup();
+      const { tool, publishRuntimeEvent, routeRequests } = await setup({
+        closeRooms: true,
+      });
       publishMoments(publishRuntimeEvent);
       const inProject = await tool(bearer('a-caller'), 'list_milestones', {});
       expect(inProject.isError, JSON.stringify(inProject.body)).toBe(false);
@@ -2711,10 +2726,29 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect((await waiting).body.data.milestones).toMatchObject([
         { kind: 'turn.stopped', sessionId: 'a-running' },
       ]);
+      // A call that is waiting when the caller's credential is revoked is
+      // answered with a refusal, never with the milestone that arrives next.
+      const revoked = tool(bearer('a-caller'), 'list_milestones', {
+        after: (await waiting).body.data.cursor,
+        waitSeconds: 20,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      __resetStationControlMcpTokensForTests();
+      publishRuntimeEvent({
+        threadId: 'a-peer',
+        method: 'turn.completed',
+        turnId: feedTurn('a-peer-after-revocation'),
+      });
+      const refused = await revoked;
+      expect(refused.isError).toBe(true);
+      expect(refused.body.code).toBe('authorization_expired');
+      expect(JSON.stringify(refused.body)).not.toContain('a-peer');
     });
 
     test('a person’s leaf refuses an agent, and the agent’s leaf refuses a person', async () => {
-      const { asTool, personRequest, rawRequest } = await setup();
+      const { asTool, personRequest, rawRequest } = await setup({
+        closeRooms: true,
+      });
       expect(
         await personRequest('/api/orchestration/session-activity/milestones'),
       ).toMatchObject({
@@ -2730,7 +2764,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     });
 
     test('station milestones reads the feed as the person through the authenticated route', async () => {
-      const { base, publishRuntimeEvent } = await setup();
+      const { base, publishRuntimeEvent } = await setup({ closeRooms: true });
       publishMoments(publishRuntimeEvent);
       const output = vi.spyOn(console, 'log').mockImplementation(() => {});
       try {
@@ -2760,7 +2794,9 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     });
 
     test('with the preview off the feed does not exist: the routes are absent, nothing is held, the CLI says so and the tool is not offered', async () => {
-      const { base, personRequest, tool, publishRuntimeEvent } = await setup();
+      const { base, personRequest, tool, publishRuntimeEvent } = await setup({
+        closeRooms: true,
+      });
       const listed = (allowed?: readonly string[]) => {
         const names: string[] = [];
         createSelectedStationControlMcpServer(
@@ -2830,7 +2866,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     });
 
     test('a scheduled run reaches the chat its own record names, and an agent only when that chat is its own', async () => {
-      const { personRequest, tool } = await setup();
+      const { personRequest, tool } = await setup({ closeRooms: true });
       // The job targets `a-caller` now; run-1 was claimed while it still
       // targeted `a-peer`, which is what the run's own record says.
       const job = {

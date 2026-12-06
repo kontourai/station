@@ -2114,34 +2114,61 @@ for the tool-level behavior.
 A follower of several chats (a script, a bot, an agent coordinating others)
 should not have to poll each one to learn that a turn ended or that a person is
 needed. [MilestoneFeed](../../src-server/services/orchestration/milestone-feed.ts)
-holds the newest 1,000 such moments in memory and nothing on disk. One
-subscriber to the orchestration event channel fills it
-(`observeMilestones`); pull request feedback and the scheduler call in through
-the same `record`. A milestone is ids and times only, as the
-[contract](../../packages/contracts/src/milestone-feed.ts) states it.
+holds such moments in memory and nothing on disk. A milestone is ids and times
+only, as the [contract](../../packages/contracts/src/milestone-feed.ts) states
+it, and every id meets one bound and character rule before it is kept.
 
-The feed decides nothing about access. Its
+**Partitions.** Station's read rules key on a Session's recorded owner, and on
+a hosted Station its tenant. The feed is partitioned by exactly that pair,
+using the opaque subject the
+[orchestration stream's presence](../../src-server/services/orchestration/orchestration-stream-presence.ts)
+already defines, so it never holds tenant context itself. Each partition holds
+500 rows with its own positions; the feed holds 64 partitions and evicts the
+one published to least recently, remembering the eviction so that partition's
+readers are told. A reader reads, and learns of loss from, only the partitions
+its authority admits. A cursor is the reader's position in each, encrypted
+with a key that lives as long as the process.
+
+**Delivery.** The feed decides nothing about access inside a partition. Its
 [routes](../../src-server/routes/orchestration/milestone-feed.ts) pass each
-read a rule (`admitter`), and every milestone is decided when it is read: a
-person by the owner read and their Project `view` rule, an agent by the
-Station Control scope rule, never for a Session that runs `host`. A position
-is the milestone's own time, not a count, and the cursor of a page that found
-nothing is the feed's clock, so a milestone the reader may not see leaves no
-gap to count. A cursor from before a restart, or older than what the feed
-holds, reads `missed`. A stream holds a cursor and no queue.
+read a rule, made afresh for every read and every stream frame: the Session
+rule (a person's owner read and Project `view`; an agent's Station Control
+scope, never a `host` Session), the conversation rule before a conversation id
+or anything belonging to a conversation is delivered, and the scheduler's
+run-read rule for a run. The request's credential is checked again at delivery.
+A stream holds a cursor and at most eight rows.
 
-The whole feed sits behind the `milestone-feed` Feature Preview: the routes
-select it on every request and every pass of a stream, the source selects it
-at every moment and drops what was held while it is off, and a session's
-Station Control server lists `list_milestones` only while it is on. Evidence:
-the [feed tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
-pin the bound, `missed`, the ids-only shape and the no-gap property; the
+**Lifecycle.** `runMilestoneFeed` keeps the feed in line with the
+`milestone-feed` Feature Preview. It is told when the preview changes
+(`FeaturePreviewRegistry.onChange`) and asks again before every read and at
+every published moment. On: the feed starts empty and subscribes to its
+sources (the orchestration event channel, the scheduler's broadcast). Off: it
+unsubscribes, drops every partition and ends every open poll and stream. A
+generation fences work begun in one run from publishing into the next. Nothing
+the feed throws reaches a publisher. A session's Station Control server lists
+`list_milestones` only while the preview is on, and the native engine's cached
+tool definitions are filtered each time a Session's list is made.
+
+**Sources.** A turn's end is classified with the server's own
+`canonicalTerminalOutcome` and the Session digest's reading of how it ended. A
+scheduled run's chat comes from the run's own record
+(`settledScheduledRun`), never from the job as it stands when the run settles.
+Pull request feedback calls in from its runtime, isolated so a failure in the
+feed never costs the person their notice.
+
+Evidence: the
+[feed tests](../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
+pin the partitions, the bounds, `missed`, the id rule, the lifecycle and the
+run record; the
 [route tests](../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
-drive an account principal, the stream and the SDK over HTTP; the
+drive an account principal, an agent, revocation, the conversation and run
+rules, the stream and the SDK over HTTP; the
 [mounted matrix](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
-drives a person, an agent and the CLI over real session records. None of them
-is an executed receipt against a real engine. Automation rule actions and
-scheduled runs with no chat publish no run milestone.
+drives a person, an agent, the CLI and a settled run over real session
+records. None of them is an executed receipt against a real engine. What
+remains visible: inside one partition a reader that falls behind is told so,
+even when it could have read none of what it missed. Automation rule actions,
+and runs whose record names no chat, publish no run milestone.
 
 ## CoordinatorWakeDelivery
 
