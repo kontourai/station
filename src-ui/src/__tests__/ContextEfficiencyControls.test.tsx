@@ -153,6 +153,7 @@ test('supervision pause and stop use the displayed generation and retain visible
   api.mutate.mockImplementation(async () => response({}));
   mount(
     <TaskSupervisionPanel
+      projectSlug="alpha"
       taskId="task"
       taskCreatedAt="created"
       projectId="project"
@@ -204,6 +205,7 @@ test('missing Houston opens Work chats without enabling supervision', async () =
   );
   mount(
     <TaskSupervisionPanel
+      projectSlug="alpha"
       taskId="task"
       taskCreatedAt="created"
       projectId="project"
@@ -223,6 +225,7 @@ test('supervision is not offered while the coordinator-session preview is off', 
   previews.coordinator = false;
   mount(
     <TaskSupervisionPanel
+      projectSlug="alpha"
       taskId="task"
       taskCreatedAt="created"
       projectId="project"

@@ -841,6 +841,7 @@ function TaskWorkspaceContent({
           )}
         {supervisionAuthority && (
           <TaskSupervisionPanel
+            projectSlug={projectSlug}
             taskId={graph.task.id}
             taskCreatedAt={graph.task.createdAt}
             projectId={graph.task.projectId}

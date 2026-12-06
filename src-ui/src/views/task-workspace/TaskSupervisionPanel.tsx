@@ -16,10 +16,12 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { getTurnDelivery } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { openNewChatDraft } from '../../lib/newChatIntent';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime } from '../../utils/relativeTime';
 import './TaskSupervisionPanel.css';
@@ -93,6 +95,7 @@ function WakeDelivery({
 }
 
 export function TaskSupervisionPanel(props: {
+  projectSlug: string;
   taskId: string;
   taskCreatedAt: string;
   projectId: string;
@@ -106,11 +109,13 @@ export function TaskSupervisionPanel(props: {
   ) : null;
 }
 function SupervisionControls({
+  projectSlug,
   taskId,
   taskCreatedAt,
   projectId,
   authority,
 }: {
+  projectSlug: string;
   taskId: string;
   taskCreatedAt: string;
   projectId: string;
@@ -139,6 +144,7 @@ function SupervisionControls({
     },
   });
   const [maxWakes, setMaxWakes] = useState(3);
+  const [chatUnavailable, setChatUnavailable] = useState(false);
   const id = useId();
   const mutate = useMutation({
     retry: false,
@@ -221,6 +227,23 @@ function SupervisionControls({
               >
                 Open work chats
               </Button>
+              <Button
+                onClick={async () => {
+                  const opened = await openNewChatDraft(
+                    { selection: { context: projectSlug } },
+                    () =>
+                      showChatPageOrDock(() =>
+                        navigationStore.setDockState(true),
+                      ),
+                  );
+                  setChatUnavailable(!opened);
+                }}
+              >
+                Start a project chat
+              </Button>
+              {chatUnavailable && (
+                <p role="alert">Could not open the chat composer. Try again.</p>
+              )}
             </div>
           )}
           <label htmlFor={id}>Maximum coordinator wakes</label>

@@ -1137,7 +1137,11 @@ personal-runtime routes; hosted tenancy composes no Task room.
   the `current` revision; over 4,000 characters is `400`
   (`task_summary_too_long`).
 - `POST /api/tasks/:taskId/room/memory/records` takes `{kind, key, action?,
-  text?, importance?, reason?}`. An invalid key is `400`
+  text?, importance?, reason?, keepInBrief?}`. On this personal route, an
+  `answer` with `keepInBrief: true` retains that version for new Task sessions
+  and engine handoffs. With the Task answer handoff preview off, the request
+  returns `404 feature_preview_disabled` with `previewId: "task-answer-handoff"`
+  and the Feature previews `settingsPath`. An invalid key is `400`
   (`task_record_key_invalid`); a live-record cap, a missing record or a state
   that does not allow the action is `409`.
   A recorded answer also queues one message for the Task's lead Session
@@ -9030,7 +9034,13 @@ Task-associated review requests. A supplied `projectId` is compared with the
 authorized current Project. `omittedRequests`, `requestsUnavailable`, and
 per-request `omittedFindings` disclose bounds and partial reads. Each request
 includes at most eight findings. Checkout availability, uncommitted changes,
-revision freshness and reviewer outcomes are separate; none is a gate verdict.
+revision freshness and reviewer outcomes are separate. When present,
+`workspace.writers` lists up to five active writer chats in the exact checkout
+folder that the caller can read, each with a `conversationId` and `title`.
+Each request's `requirementsFreshness` compares the original submission's Task
+requirements with the current title, goal, authorized plan, standing decisions
+and retained answers. It reads `unchanged`, `changed`, or `unavailable` when
+either snapshot is missing. Older servers can omit these fields.
 
 `POST /api/tasks/:taskId/review/code` accepts `requestId`, `projectId`,
 `projectCreatedAt`, `taskCreatedAt`, `baseSha`, `headSha` and
