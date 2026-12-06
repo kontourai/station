@@ -132,6 +132,9 @@
     "src-ui/src/components/monitoring/event-entry/EventEntryHeader.tsx": {
       "ascii-ellipsis": 2
     },
+    "src-ui/src/components/notifications/NotificationContainer.tsx": {
+      "status-prefix": 2
+    },
     "src-ui/src/components/plugins/framePaneHost.tsx": {
       "em-dash": 2
     },

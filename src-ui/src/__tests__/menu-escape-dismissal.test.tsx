@@ -34,8 +34,39 @@ function Menu({ onClose, label }: { onClose: () => void; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useMenuFocus(true, onClose, ref);
   return (
-    <div ref={ref} tabIndex={-1} aria-label={label}>
+    <section ref={ref} tabIndex={-1} aria-label={label}>
       <button type="button">{label} item</button>
+    </section>
+  );
+}
+
+function Stack({ onCloseOuter }: { onCloseOuter: () => void }) {
+  const [innerOpen, setInnerOpen] = useState(true);
+  return (
+    <>
+      <Menu label="Outer" onClose={onCloseOuter} />
+      {innerOpen ? (
+        <Menu label="Inner" onClose={() => setInnerOpen(false)} />
+      ) : null}
+    </>
+  );
+}
+
+function SelfClosing({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useMenuFocus(true, onClose, ref);
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="menu"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <button type="button">item</button>
     </div>
   );
 }
@@ -69,18 +100,7 @@ describe('Escape dismissal', () => {
 
   test('with two menus open Escape closes only the newest, then the next press the older', () => {
     const closeOuter = vi.fn();
-    function Stack() {
-      const [innerOpen, setInnerOpen] = useState(true);
-      return (
-        <>
-          <Menu label="Outer" onClose={closeOuter} />
-          {innerOpen ? (
-            <Menu label="Inner" onClose={() => setInnerOpen(false)} />
-          ) : null}
-        </>
-      );
-    }
-    render(<Stack />);
+    render(<Stack onCloseOuter={closeOuter} />);
     // Opening the inner menu moved focus out of the outer one; that is the
     // focusout path, not Escape.
     closeOuter.mockClear();
@@ -108,24 +128,7 @@ describe('Escape dismissal', () => {
 
   test('a menu that closes itself on Escape is closed once, not twice', () => {
     const onClose = vi.fn();
-    function Own() {
-      const ref = useRef<HTMLDivElement>(null);
-      useMenuFocus(true, onClose, ref);
-      return (
-        <div
-          ref={ref}
-          tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            onClose();
-          }}
-        >
-          <button type="button">item</button>
-        </div>
-      );
-    }
-    render(<Own />);
+    render(<SelfClosing onClose={onClose} />);
     fireEvent.keyDown(screen.getByRole('button', { name: 'item' }), {
       key: 'Escape',
     });
