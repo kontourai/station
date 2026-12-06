@@ -1,7 +1,13 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  type ChildProcess,
+  execFileSync,
+  spawn,
+  spawnSync,
+} from 'node:child_process';
 import { createHash, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -20,6 +26,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { canonicalJson } from '../lib/canonical-json.mjs';
 import {
   buildPrebuiltArchive,
   hostTarget,
@@ -65,7 +72,8 @@ function makeFixtureArchive(
   failStart = false,
   failStop = false,
   releaseChannel: 'stable' | 'preview' = 'stable',
-  provenanceSchema: 2 = 2,
+  provenanceSchema: 2 | 3 = 2,
+  releaseTag = releaseChannel === 'preview' ? 'v0.1.0-preview.1' : 'v0.1.0',
 ): {
   archive: string;
   checksum: string;
@@ -96,13 +104,15 @@ function makeFixtureArchive(
     `${JSON.stringify({
       schemaVersion: provenanceSchema,
       sha: id.repeat(40),
-      ref: releaseChannel === 'preview' ? 'v0.1.0-preview.1' : 'v0.1.0',
+      ...(provenanceSchema === 3
+        ? { version: releaseTag.slice(1).replace(/-rc\.[1-9][0-9]*$/, '') }
+        : { ref: releaseTag }),
       createdAt: '2026-07-22T00:00:00.000Z',
       channel:
         provenanceSchema === 2 && releaseChannel === 'preview'
           ? 'beta'
           : releaseChannel,
-      ...(provenanceSchema === 2 ? { releaseChannel } : {}),
+      releaseChannel,
       prerelease: releaseChannel === 'preview',
     })}\n`,
   );
@@ -174,7 +184,7 @@ exec "${process.execPath}" "$@"
       schemaVersion: 1,
       channel: releaseChannel,
       prerelease: releaseChannel === 'preview',
-      ref: releaseChannel === 'preview' ? 'v0.1.0-preview.1' : 'v0.1.0',
+      ref: releaseTag,
       sha: id.repeat(40),
       createdAt: '2026-07-22T00:00:00.000Z',
       archive: { name: 'station-portable.tar.gz', sha256: digest },
@@ -202,11 +212,15 @@ fi
 if [ "$1" = attestation ]; then
   [ "$3" = --help ] && exit 0
   [ "\${STATION_TEST_GH_FAIL_ATTEST:-0}" = 1 ] && exit 88
+  case "$3" in *station-release-promotion.json) [ "\${STATION_TEST_GH_FAIL_PROMOTION_ATTEST:-0}" != 1 ] || exit 88 ;; esac
   exit 0
 fi
 if [ "$1" = api ]; then
   endpoint="$2"
+  for argument do endpoint="$argument"; done
   case "$endpoint" in
+    *releases/assets/999001) cat "$STATION_TEST_PROMOTION_RECEIPT_FILE" ;;
+    *compare/*...main) revision="\${endpoint##*/compare/}"; revision="\${revision%%...main}"; printf '{"status":"ahead","base_commit":{"sha":"%s"}}' "$revision" ;;
     *releases\\?*) printf '[%s]' "$STATION_TEST_RELEASE_METADATA" ;;
     *releases/tags/*) printf '%s' "$STATION_TEST_RELEASE_METADATA" ;;
     *git/ref/tags/*) printf '{"object":{"type":"commit","sha":"%s"}}' "$STATION_TEST_RELEASE_SHA" ;;
@@ -286,13 +300,12 @@ function runInstaller(
         ).match(/"sha":\s*"([0-9a-f]+)"/)?.[1] ?? '',
       STATION_TEST_GH_LOG: fixture.ghLog,
       STATION_TEST_RELEASE_METADATA: JSON.stringify({
-        tag_name:
-          envOverrides.STATION_CHANNEL === 'beta'
-            ? 'v0.1.0-preview.1'
-            : 'v0.1.0',
+        tag_name: JSON.parse(readFileSync(fixture.manifest, 'utf8')).ref,
         target_commitish: 'main',
         draft: false,
-        prerelease: envOverrides.STATION_CHANNEL === 'beta',
+        prerelease: JSON.parse(
+          readFileSync(fixture.manifest, 'utf8'),
+        ).ref.includes('-'),
         assets: [],
       }),
       STATION_TEST_LOG: fixture.log,
@@ -664,62 +677,211 @@ describe('one-line Station installer', {
     markersRemainAbsent();
   }, 60_000);
 
-  it('maps a verified preview release to an isolated beta runtime wrapper', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root, 'b', false, false, 'preview', 2);
-    const beta = runInstaller(root, fixture, [], { STATION_CHANNEL: 'beta' });
-
-    expect(beta.result.status, beta.result.stderr).toBe(0);
-    expect(beta.installRoot).toMatch(/\.station\/installs\/beta$/);
-    expect(beta.stationHome).toMatch(/\.station\/instances\/beta$/);
-    const launcher = join(beta.binDir, 'station-beta');
-    expect(readFileSync(launcher, 'utf8')).toContain(
-      `export STATION_CHANNEL=${posixShellLiteral('beta')}`,
+  function promotedSourceFixture(root: string, schema: 2 | 3 = 3) {
+    const fixture = makeFixtureArchive(
+      root,
+      'a',
+      false,
+      false,
+      'stable',
+      schema,
+      'v0.1.0-rc.1',
     );
-    expect(
-      JSON.parse(
-        readFileSync(
-          join(beta.installRoot, '.station-release-state.json'),
-          'utf8',
-        ),
-      ),
-    ).toMatchObject({
-      schemaVersion: 3,
-      channel: 'beta',
-      releaseChannel: 'preview',
+    const subjects = [fixture.archive, fixture.checksum, fixture.manifest]
+      .map((path) => ({
+        name:
+          path === fixture.manifest
+            ? 'station-release-ring-stable.json'
+            : path.endsWith('.sha256')
+              ? 'station-portable.tar.gz.sha256'
+              : 'station-portable.tar.gz',
+        sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
+        size: statSync(path).size,
+      }))
+      .sort((left, right) => left.name.localeCompare(right.name));
+    subjects.push({
+      name: 'station-release-store-authority.json',
+      sha256: 'd'.repeat(64),
+      size: 1,
     });
+    const transfer = {
+      producerTag: 'v0.1.0-rc.1',
+      publicationTag: 'v0.1.0',
+      sourceSha: 'a'.repeat(40),
+      version: '0.1.0',
+      assets: subjects,
+    };
+    const receipt = {
+      kind: 'station.release-promotion/v1',
+      state: 'assets-verified',
+      ...transfer,
+      policySha: 'b'.repeat(40),
+      workflowSha: 'c'.repeat(40),
+      transferDigest: createHash('sha256')
+        .update(canonicalJson(transfer))
+        .digest('hex'),
+      storeAuthoritySha256: 'd'.repeat(64),
+    };
+    const receiptPath = join(root, 'promotion.json');
+    writeFileSync(receiptPath, JSON.stringify(receipt));
+    const env = {
+      STATION_TEST_PROMOTION_RECEIPT_FILE: receiptPath,
+      STATION_VERSION: 'v0.1.0',
+      STATION_TEST_RELEASE_METADATA: JSON.stringify({
+        tag_name: 'v0.1.0',
+        target_commitish: 'main',
+        draft: false,
+        prerelease: false,
+        assets: [
+          {
+            name: 'station-release-promotion.json',
+            url: 'https://api.github.com/repos/kontourai/station/releases/assets/999001',
+          },
+        ],
+      }),
+    };
+    return { fixture, receipt, receiptPath, env };
+  }
 
-    const throughWrapper = spawnSync(launcher, ['doctor'], {
-      encoding: 'utf8',
-      env: { ...process.env, STATION_TEST_LOG: fixture.log },
+  it('installs a promoted source using authenticated main lineage and original RC attestations', () => {
+    const root = tempDir('station-installer-promoted-');
+    const f = promotedSourceFixture(root);
+    const result = runInstaller(root, f.fixture, [], f.env);
+    expect(result.result.status, result.result.stderr).toBe(0);
+    const calls = readFileSync(f.fixture.ghLog, 'utf8');
+    expect(calls).toContain(
+      '--signer-workflow kontourai/station/.github/workflows/publish-release.yml --source-ref refs/heads/main --source-digest ' +
+        'c'.repeat(40),
+    );
+    expect(calls).toContain(
+      '--source-ref refs/tags/v0.1.0-rc.1 --source-digest ' + 'a'.repeat(40),
+    );
+    const installed = JSON.parse(
+      readFileSync(
+        join(
+          realpathSync(join(result.installRoot, 'current')),
+          '.station-release.json',
+        ),
+        'utf8',
+      ),
+    );
+    expect(installed).toMatchObject({
+      schemaVersion: 3,
+      version: '0.1.0',
+      sha: 'a'.repeat(40),
     });
-    expect(throughWrapper.status).toBe(0);
-    expect(readFileSync(fixture.log, 'utf8')).toContain('doctor');
+    expect(installed).not.toHaveProperty('ref');
   });
 
-  it('accepts packaged v2 provenance and preserves the beta-to-preview mapping', () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
-    roots.push(root);
-    const fixture = makeFixtureArchive(root, 'd', false, false, 'preview', 2);
+  it.each([
+    'another-source',
+    'another-final',
+    'bad-transfer',
+    'unattested',
+    'wrong-asset',
+  ])('refuses promoted source with %s before installation', (fault) => {
+    const root = tempDir('station-installer-bad-promotion-');
+    const f = promotedSourceFixture(root);
+    if (fault === 'another-source') f.receipt.sourceSha = 'e'.repeat(40);
+    if (fault === 'another-final') f.receipt.publicationTag = 'v0.1.1';
+    if (fault === 'bad-transfer') f.receipt.transferDigest = 'e'.repeat(64);
+    if (fault === 'wrong-asset') {
+      const subject = f.receipt.assets.find(
+        (asset) => asset.name === 'station-portable.tar.gz',
+      );
+      if (!subject) throw new Error('missing archive fixture subject');
+      subject.sha256 = 'e'.repeat(64);
+      const { producerTag, publicationTag, sourceSha, version, assets } =
+        f.receipt;
+      f.receipt.transferDigest = createHash('sha256')
+        .update(
+          canonicalJson({
+            producerTag,
+            publicationTag,
+            sourceSha,
+            version,
+            assets,
+          }),
+        )
+        .digest('hex');
+    }
+    writeFileSync(f.receiptPath, JSON.stringify(f.receipt));
+    const result = runInstaller(root, f.fixture, [], {
+      ...f.env,
+      ...(fault === 'unattested'
+        ? { STATION_TEST_GH_FAIL_PROMOTION_ATTEST: '1' }
+        : {}),
+    });
+    expect(result.result.status).not.toBe(0);
+    expect(result.result.stderr).toContain(
+      fault === 'unattested'
+        ? 'promotion receipt attestation verification failed'
+        : fault === 'wrong-asset'
+          ? 'promoted asset bytes differ'
+          : 'promotion receipt does not bind',
+    );
+    expect(existsSync(join(result.installRoot, 'current'))).toBe(false);
+  });
+
+  it('does not borrow legacy tag-bound source provenance into a final promotion', () => {
+    const root = tempDir('station-installer-legacy-promotion-');
+    const f = promotedSourceFixture(root, 2);
+    const result = runInstaller(root, f.fixture, [], f.env);
+    expect(result.result.status).not.toBe(0);
+    expect(result.result.stderr).toContain('release provenance is invalid');
+    expect(existsSync(join(result.installRoot, 'current'))).toBe(false);
+  });
+
+  it('installs an exact RC pin as Stable and verifies its producer tag and digest', () => {
+    const root = tempDir('station-installer-rc-');
+    const fixture = makeFixtureArchive(
+      root,
+      'a',
+      false,
+      false,
+      'stable',
+      2,
+      'v0.1.0-rc.1',
+    );
     const installed = runInstaller(root, fixture, [], {
-      STATION_CHANNEL: 'beta',
+      STATION_VERSION: 'v0.1.0-rc.1',
     });
-
     expect(installed.result.status, installed.result.stderr).toBe(0);
-    expect(
-      JSON.parse(
-        readFileSync(
-          join(installed.installRoot, '.station-release-state.json'),
-          'utf8',
-        ),
-      ),
-    ).toMatchObject({
-      schemaVersion: 3,
-      channel: 'beta',
-      releaseChannel: 'preview',
-    });
+    expect(readFileSync(join(installed.binDir, 'station'), 'utf8')).toContain(
+      "export STATION_CHANNEL='stable'",
+    );
+    expect(readFileSync(fixture.ghLog, 'utf8')).toContain(
+      '--source-ref refs/tags/v0.1.0-rc.1 --source-digest ' + 'a'.repeat(40),
+    );
+    expect(existsSync(join(installed.binDir, 'station-beta'))).toBe(false);
   });
+
+  it.each(['v0.1.0-rc.0', 'v0.1.0-rc.99'])(
+    'refuses invalid candidate pin %s before installation',
+    (tag) => {
+      const root = tempDir('station-installer-invalid-rc-');
+      const fixture = makeFixtureArchive(root);
+      const result = runInstaller(root, fixture, [], { STATION_VERSION: tag });
+      expect(result.result.status).not.toBe(0);
+      expect(result.result.stderr).toContain('invalid STATION_VERSION');
+      expect(existsSync(join(result.installRoot, 'current'))).toBe(false);
+    },
+  );
+
+  it.each(['beta', 'preview'])(
+    'refuses the retired %s channel without installing its old signed source',
+    (channel) => {
+      const root = tempDir('station-installer-retired-');
+      const fixture = makeFixtureArchive(root, 'b', false, false, 'preview', 2);
+      const result = runInstaller(root, fixture, [], {
+        STATION_CHANNEL: channel,
+      });
+      expect(result.result.status).not.toBe(0);
+      expect(result.result.stderr).toContain('Beta/preview is retired');
+      expect(existsSync(result.installRoot)).toBe(false);
+      expect(existsSync(join(result.binDir, 'station-beta'))).toBe(false);
+    },
+  );
 
   it('leaves an obsolete unqualified install and its data untouched', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
@@ -801,7 +963,7 @@ describe('one-line Station installer', {
       STATION_CHANNEL: 'preview',
     });
     expect(rejected.result.status).not.toBe(0);
-    expect(rejected.result.stderr).toContain('STATION_CHANNEL=beta');
+    expect(rejected.result.stderr).toContain('STATION_CHANNEL=stable');
   });
 
   it('does not inspect or mutate a legacy preview state outside the Station root', () => {
@@ -824,18 +986,18 @@ describe('one-line Station installer', {
   it('prints the channel launcher, rather than a stale generic command, when start is deferred', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-installer-'));
     roots.push(root);
-    const fixture = makeFixtureArchive(root, 'c', false, false, 'preview', 2);
+    const fixture = makeFixtureArchive(root, 'c');
     const deferred = runInstaller(root, fixture, [], {
-      STATION_CHANNEL: 'beta',
+      STATION_CHANNEL: 'stable',
       STATION_INSTALL_NO_START: '1',
     });
     expect(deferred.result.status, deferred.result.stderr).toBe(0);
     expect(deferred.result.stdout).toContain(
-      `Start it with: ${realpathSync(join(deferred.binDir, 'station-beta'))} start`,
+      `Start it with: ${realpathSync(join(deferred.binDir, 'station'))} start`,
     );
     expect(existsSync(`${fixture.log}.running`)).toBe(false);
-    expect(readFileSync(fixture.log, 'utf8')).toContain('--port=28141');
-    expect(readFileSync(fixture.log, 'utf8')).toContain('--ui-port=28000');
+    expect(readFileSync(fixture.log, 'utf8')).toContain('--port=18141');
+    expect(readFileSync(fixture.log, 'utf8')).toContain('--ui-port=18000');
   });
 
   it('builds the release under the lifecycle identity its start uses (#2703)', () => {
@@ -1781,6 +1943,62 @@ describe('prebuilt archive installs (#2675 B2)', {
   timeout: MAX_INSTALLER_RUNS_PER_TEST * INSTALLER_RUN_TIMEOUT_MS,
 }, () => {
   const tempDir = trackTempDirs();
+
+  it('installs identical version-bound bytes from candidate and final publication locations', () => {
+    const harness = archiveHarness(tempDir('station-archive-promote-'));
+    const archive = buildPrebuiltArchive(harness.root, '1.2.3', {
+      provenance: { schemaVersion: 3, ref: undefined, version: '1.2.3' },
+    });
+    for (const tag of ['v1.2.3-rc.1', 'v1.2.3']) {
+      const location = join(harness.root, 'releases', tag, archive.name);
+      mkdirSync(dirname(location), { recursive: true });
+      copyFileSync(archive.archive, location);
+      expect(
+        createHash('sha256').update(readFileSync(location)).digest('hex'),
+      ).toBe(archive.sha256);
+      const manifest = archiveManifest(harness, {
+        ...archive,
+        archive: location,
+      });
+      const result = runArchiveInstaller(harness, manifest);
+      expect(result.status, result.stderr).toBe(0);
+    }
+    const provenance = JSON.parse(
+      readFileSync(
+        join(harness.installRoot, 'current/.station-release.json'),
+        'utf8',
+      ),
+    );
+    expect(provenance).toMatchObject({
+      schemaVersion: 3,
+      version: '1.2.3',
+      sha: 'a'.repeat(40),
+    });
+    expect(provenance).not.toHaveProperty('ref');
+  });
+
+  it.each([
+    ['wrong version', { version: '1.2.4' }],
+    ['wrong source', { sha: 'b'.repeat(40) }],
+    ['invented field', { unexpected: true }],
+  ])('refuses version-bound provenance with %s', (_label, invalid) => {
+    const harness = archiveHarness(tempDir('station-archive-neutral-refuse-'));
+    const archive = buildPrebuiltArchive(harness.root, '1.2.3', {
+      provenance: {
+        schemaVersion: 3,
+        ref: undefined,
+        version: '1.2.3',
+        ...invalid,
+      },
+    });
+    const result = runArchiveInstaller(
+      harness,
+      archiveManifest(harness, archive),
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('release provenance is invalid');
+    expect(existsSync(join(harness.installRoot, 'current'))).toBe(false);
+  });
 
   it('finishes a signed install when macOS leaves Finder metadata in the extraction stage', () => {
     const harness = archiveHarness(tempDir('station-archive-finder-'));
@@ -3000,4 +3218,310 @@ describe('install ports (#2675 slice C)', {
       expect(existsSync(harness.installRoot)).toBe(false);
     },
   );
+});
+
+describe('installs from a managed mirror (#4522)', {
+  timeout: MAX_INSTALLER_RUNS_PER_TEST * INSTALLER_RUN_TIMEOUT_MS,
+}, () => {
+  const tempDir = trackTempDirs();
+  const DEFAULT_BASE =
+    'https://github.com/kontourai/station/releases/download/';
+
+  /** A mirror of the release download tree holding one signed release. */
+  function mirrorFixture(
+    prefix: string,
+    artifactUrl?: (name: string) => string,
+  ) {
+    const harness = archiveHarness(tempDir(prefix));
+    const archive = buildPrebuiltArchive(harness.root, '1.2.3');
+    const mirror = join(harness.root, 'mirror');
+    mkdirSync(join(mirror, 'v1.2.3'), { recursive: true });
+    mkdirSync(join(mirror, 'portable-stable'), { recursive: true });
+    copyFileSync(archive.archive, join(mirror, 'v1.2.3', archive.name));
+    const signed = archiveManifest(harness, archive, {
+      artifact: {
+        url:
+          artifactUrl?.(archive.name) ??
+          `${DEFAULT_BASE}v1.2.3/${archive.name}`,
+      },
+    });
+    const manifest = join(
+      mirror,
+      'portable-stable',
+      'station-portable-stable-manifest.json',
+    );
+    copyFileSync(signed, manifest);
+    // The default location never holds the archive here, so a download from
+    // it could not succeed.
+    rmSync(archive.archive);
+    return {
+      harness,
+      manifest,
+      mirrorUrl: pathToFileURL(mirror).href,
+    };
+  }
+
+  it('downloads the signed archive from the mirror, by tag and file name', () => {
+    const { harness, manifest, mirrorUrl } = mirrorFixture(
+      'station-mirror-install-',
+    );
+    const result = runArchiveInstaller(harness, manifest, [], {
+      STATION_INSTALL_MIRROR_URL: mirrorUrl,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const installRoot = realpathSync(harness.installRoot);
+    expect(
+      existsSync(
+        join(installRoot, 'versions', '1.2.3', '.station-install-complete'),
+      ),
+    ).toBe(true);
+  });
+
+  it('refuses an archive outside the release download tree, and a manifest from elsewhere', () => {
+    const outside = mirrorFixture(
+      'station-mirror-outside-',
+      (name) => `https://downloads.example.invalid/v1.2.3/${name}`,
+    );
+    const refused = runArchiveInstaller(outside.harness, outside.manifest, [], {
+      STATION_INSTALL_MIRROR_URL: outside.mirrorUrl,
+    });
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain(
+      'the signed manifest names an archive outside the release download tree',
+    );
+
+    const elsewhere = mirrorFixture('station-mirror-manifest-');
+    const result = runArchiveInstaller(
+      elsewhere.harness,
+      elsewhere.manifest,
+      [],
+      {
+        STATION_INSTALL_MIRROR_URL: `${elsewhere.mirrorUrl}-other/`,
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      'the signed manifest must come from the mirror',
+    );
+    expect(existsSync(join(elsewhere.harness.installRoot, 'current'))).toBe(
+      false,
+    );
+  });
+  /**
+   * The mirror over http on two loopback ports: `/m/` (the mirror) and `/n/`
+   * both serve the mirror tree, and each path in `redirects` answers 302 to
+   * `/n/<same path>` on the mirror's port (`same`) or the other port
+   * (`other`), or to a Location template where `{a}` is the mirror's port,
+   * `{b}` the other port and `{rest}` the path. `otherHits()` counts every
+   * request the other port received. A separate process, because the
+   * installer runs under spawnSync, which blocks this one.
+   */
+  const servers: ChildProcess[] = [];
+  afterEach(() => {
+    for (const server of servers.splice(0)) server.kill();
+  });
+  async function serveMirror(
+    root: string,
+    redirects: Record<string, string>,
+  ): Promise<{
+    mirrorUrl: string;
+    manifestUrl: string;
+    otherHits: () => Promise<number>;
+  }> {
+    const script = join(tempDir('station-mirror-server-'), 'server.cjs');
+    writeFileSync(
+      script,
+      `const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+const [root, redirectsJson] = process.argv.slice(2);
+const redirects = JSON.parse(redirectsJson);
+const ports = {};
+let otherHits = 0;
+const handler = (req, res) => {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  if (req.socket.localPort === ports.b) otherHits += 1;
+  else if (url.pathname === '/other-hits') return res.end(String(otherHits));
+  const rest = url.pathname.replace(/^\\/(m|n)\\//, '');
+  if (url.pathname.startsWith('/m/') && redirects[rest]) {
+    const template = redirects[rest] === 'same'
+      ? 'http://127.0.0.1:{a}/n/{rest}'
+      : redirects[rest] === 'other'
+        ? 'http://127.0.0.1:{b}/n/{rest}'
+        : redirects[rest];
+    const location = template.replaceAll('{a}', ports.a).replaceAll('{b}', ports.b).replaceAll('{rest}', rest);
+    res.writeHead(302, { location });
+    return res.end();
+  }
+  const file = path.join(root, rest);
+  if (!/^\\/(m|n)\\//.test(url.pathname) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-length': fs.statSync(file).size });
+  fs.createReadStream(file).pipe(res);
+};
+const a = http.createServer(handler).listen(0, '127.0.0.1', () => {
+  ports.a = a.address().port;
+  const b = http.createServer(handler).listen(0, '127.0.0.1', () => {
+    ports.b = b.address().port;
+    process.stdout.write(JSON.stringify(ports) + '\\n');
+  });
+});
+`,
+    );
+    const server = spawn(
+      process.execPath,
+      [script, root, JSON.stringify(redirects)],
+      { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
+    );
+    servers.push(server);
+    const ports = await new Promise<{ a: number }>((resolvePorts, reject) => {
+      let out = '';
+      server.stdout?.on('data', (chunk) => {
+        out += chunk;
+        if (out.includes('\n')) resolvePorts(JSON.parse(out));
+      });
+      server.once('exit', () => reject(new Error('mirror server exited')));
+    });
+    const mirrorUrl = `http://127.0.0.1:${ports.a}/m/`;
+    return {
+      mirrorUrl,
+      manifestUrl: `${mirrorUrl}portable-stable/station-portable-stable-manifest.json`,
+      otherHits: async () =>
+        Number(
+          await (await fetch(`http://127.0.0.1:${ports.a}/other-hits`)).text(),
+        ),
+    };
+  }
+
+  it('follows a redirect only within the mirror’s origin, for the manifest and the archive', async () => {
+    const MANIFEST_PATH =
+      'portable-stable/station-portable-stable-manifest.json';
+    const archiveName = (root: string) =>
+      readdirSync(join(root, 'mirror', 'v1.2.3'))[0] as string;
+
+    // Same origin: both hops are followed and the release installs.
+    const followed = mirrorFixture('station-mirror-redirect-same-');
+    const sameServer = await serveMirror(
+      join(followed.harness.root, 'mirror'),
+      {
+        [MANIFEST_PATH]: 'same',
+        [`v1.2.3/${archiveName(followed.harness.root)}`]: 'same',
+      },
+    );
+    const installed = runArchiveInstaller(
+      followed.harness,
+      followed.manifest,
+      [],
+      {
+        STATION_INSTALL_MIRROR_URL: sameServer.mirrorUrl,
+        STATION_INSTALL_PUBLIC_MANIFEST_URL: sameServer.manifestUrl,
+      },
+    );
+    expect(installed.status, installed.stderr).toBe(0);
+    expect(
+      existsSync(
+        join(
+          realpathSync(followed.harness.installRoot),
+          'versions',
+          '1.2.3',
+          '.station-install-complete',
+        ),
+      ),
+    ).toBe(true);
+
+    // Another port on the same host is another origin: refused, for the
+    // archive and for the manifest, and nothing is installed.
+    for (const escaping of ['archive', 'manifest'] as const) {
+      const fixture = mirrorFixture(`station-mirror-redirect-${escaping}-`);
+      const server = await serveMirror(join(fixture.harness.root, 'mirror'), {
+        [escaping === 'manifest'
+          ? MANIFEST_PATH
+          : `v1.2.3/${archiveName(fixture.harness.root)}`]: 'other',
+      });
+      const refused = runArchiveInstaller(
+        fixture.harness,
+        fixture.manifest,
+        [],
+        {
+          STATION_INSTALL_MIRROR_URL: server.mirrorUrl,
+          STATION_INSTALL_PUBLIC_MANIFEST_URL: server.manifestUrl,
+        },
+      );
+      expect(refused.status, escaping).not.toBe(0);
+      expect(refused.stderr).toContain(
+        "a download redirected outside the managed policy's mirror",
+      );
+      expect(refused.stderr).not.toContain(server.mirrorUrl);
+      expect(existsSync(join(fixture.harness.installRoot, 'current'))).toBe(
+        false,
+      );
+    }
+  });
+
+  // #4522 round 2: Node's URL parser and curl must never read one Location
+  // two ways. `\` is a path separator to Node but part of a user name to
+  // curl, so the first form below looked like the mirror to the check while
+  // curl contacted the other port. Each form is refused for the manifest and
+  // the archive, and the other port is never contacted.
+  it.each([
+    [
+      'a backslash before @ (the reported repro)',
+      'http://127.0.0.1:{a}\\@127.0.0.1:{b}/n/{rest}',
+    ],
+    ['a backslash in the path', 'http://127.0.0.1:{a}/n\\..\\{rest}'],
+    ['a user name on the mirror origin', 'http://user@127.0.0.1:{a}/n/{rest}'],
+    // curl decodes a percent-encoded host itself (`127.0.0.%31` reaches the
+    // check as `127.0.0.1`), but passes `%40` through verbatim.
+    [
+      'a percent-encoded @ in the authority',
+      'http://127.0.0.1:{b}%40127.0.0.1:{a}/n/{rest}',
+    ],
+    ['a space in the path', 'http://127.0.0.1:{a}/n/ {rest}'],
+    ['a tab', 'http://127.0.0.1:{a}\t@127.0.0.1:{b}/n/{rest}'],
+  ])(
+    'refuses a redirect with %s, for the manifest and the archive',
+    async (_name, location) => {
+      const MANIFEST_PATH =
+        'portable-stable/station-portable-stable-manifest.json';
+      for (const escaping of ['manifest', 'archive'] as const) {
+        const fixture = mirrorFixture(`station-mirror-ambiguous-${escaping}-`);
+        const archive = readdirSync(
+          join(fixture.harness.root, 'mirror', 'v1.2.3'),
+        )[0] as string;
+        const server = await serveMirror(join(fixture.harness.root, 'mirror'), {
+          [escaping === 'manifest' ? MANIFEST_PATH : `v1.2.3/${archive}`]:
+            location,
+        });
+        const refused = runArchiveInstaller(
+          fixture.harness,
+          fixture.manifest,
+          [],
+          {
+            STATION_INSTALL_MIRROR_URL: server.mirrorUrl,
+            STATION_INSTALL_PUBLIC_MANIFEST_URL: server.manifestUrl,
+          },
+        );
+        expect(refused.status, `${escaping}: ${refused.stderr}`).not.toBe(0);
+        expect(refused.stderr, escaping).toContain(
+          "a download redirected outside the managed policy's mirror or to a URL that is not plain",
+        );
+        expect(await server.otherHits(), escaping).toBe(0);
+        expect(existsSync(join(fixture.harness.installRoot, 'current'))).toBe(
+          false,
+        );
+      }
+    },
+  );
+
+  it('refuses a first download URL that is not plain, before contacting anything', async () => {
+    const fixture = mirrorFixture('station-mirror-ambiguous-first-');
+    const server = await serveMirror(join(fixture.harness.root, 'mirror'), {});
+    const port = new URL(server.mirrorUrl).port;
+    const refused = runArchiveInstaller(fixture.harness, fixture.manifest, [], {
+      STATION_INSTALL_MIRROR_URL: server.mirrorUrl,
+      // Starts with the mirror's text, so it passes the prefix check.
+      STATION_INSTALL_PUBLIC_MANIFEST_URL: `${server.mirrorUrl}x\\@127.0.0.1:${port}/n/portable-stable/station-portable-stable-manifest.json`,
+    });
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain(
+      "a download URL is outside the managed policy's mirror or is not a plain URL",
+    );
+  });
 });

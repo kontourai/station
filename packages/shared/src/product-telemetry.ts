@@ -8,6 +8,7 @@ export {
 
 import {
   FULL_DISCLOSURE_WORDING_REVISION,
+  isTelemetryPublisherId,
   PRODUCT_TELEMETRY_ENVELOPE,
   type ProductTelemetryBatch,
   type ProductTelemetryBuild,
@@ -23,17 +24,17 @@ import {
   TELEMETRY_ENGINES,
   TELEMETRY_FEEDBACK_ACTIONS,
   TELEMETRY_FEEDBACK_REASONS,
+  TELEMETRY_TOKEN_BUCKETS,
   type TelemetryFeedback,
   USAGE_TELEMETRY_EVENTS,
   type UsageTelemetryEvent,
 } from '@kontourai/station-contracts/product-telemetry';
 
-/** Runtime builds call the preview release ring beta; telemetry uses preview. */
+/** Only supported runtime identities contribute a build channel label. */
 export function mapRuntimeChannelToTelemetryChannel(
   channel: string | undefined,
 ): ProductTelemetryBuild['channel'] {
-  const label = channel === 'beta' ? 'preview' : channel;
-  return TELEMETRY_CHANNELS.find((allowed) => allowed === label);
+  return TELEMETRY_CHANNELS.find((allowed) => allowed === channel);
 }
 
 export function renderUsageTelemetryInventory(): string {
@@ -379,13 +380,49 @@ export const LITE_TELEMETRY_INVENTORY_REVISION = createHash('sha256')
   .update(renderLiteTelemetryInventory())
   .digest('hex');
 
+/**
+ * The notice text. It points at the app; the terminal path is printed under it
+ * by `liteTelemetryTerminalLines`, one command per line, because a command that
+ * a person copies must not share its line with prose.
+ */
 export function liteTelemetryNoticeText(
   _publisher?: 'kontour' | 'operator',
 ): string {
-  return 'Station usage sharing: Anonymous usage counts are on by default when a destination is configured. One daily count. No ID, no account, no content. Turn sharing off in Privacy & sharing, or run station telemetry set kontour off and station telemetry set operator off. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.';
+  return `Station usage sharing: Anonymous usage counts are paused until you confirm. Lite sends one aggregate per active day to configured destinations, with app and device categories, feature use, customization, setup and connection outcomes, and coarse token buckets per engine from conversations run in Station; outside CLI use is excluded. No installation ID, account or content. Choose in Settings > Privacy & sharing. You can also set telemetryTier with station config set or set STATION_TELEMETRY_TIER. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.`;
 }
 
-/** A sender must show the new notice whenever this revision changes. */
+/**
+ * The terminal path under the notice. A confirmation names a saved Station
+ * (a bare one names none and is refused from a terminal that never paired), so
+ * the lines are the pair and the confirm, each a command that runs when copied
+ * once `<name>` is chosen, and one prose line for turning sharing off. Each
+ * label sits on its own line above its command, so copying a whole command
+ * line copies only the command.
+ * `pairApiBase` is an endpoint this terminal can reach; without it only the
+ * confirm is offered, for a terminal already paired with this Station.
+ */
+export function liteTelemetryTerminalLines(pairApiBase?: string): string[] {
+  // An IPv6 literal carries brackets, which a shell reads as a glob.
+  const endpoint = pairApiBase?.includes('[')
+    ? `'${pairApiBase}'`
+    : pairApiBase;
+  return [
+    ...(endpoint
+      ? [
+          '  Or pair a terminal:',
+          `    station stations add <name> ${endpoint} --pair`,
+          '  Then confirm:',
+          '    station telemetry confirm --tier lite --station=<name>',
+        ]
+      : [
+          '  Or, from a terminal paired with this Station:',
+          '    station telemetry confirm --tier lite --station=<name>',
+        ]),
+    '  To turn sharing off instead, use --tier off in that command.',
+  ];
+}
+
+/** Checks the stored presentation revision for older clients. */
 export function hasCurrentLiteTelemetryNotice(
   receipt: { inventoryRevision: string } | undefined,
 ): boolean {
@@ -408,13 +445,7 @@ export function parseTelemetryFeedback(value: unknown): TelemetryFeedback {
     !record(value) ||
     Object.keys(value).length !== 3 ||
     !onlyKeys(value, ['publisher', 'action', 'reason']) ||
-    typeof value.publisher !== 'string' ||
-    value.publisher.length > 128 ||
-    !(
-      value.publisher === 'kontour' ||
-      value.publisher === 'operator' ||
-      /^publisher:\S{1,118}$/u.test(value.publisher)
-    ) ||
+    !isTelemetryPublisherId(value.publisher) ||
     !TELEMETRY_FEEDBACK_ACTIONS.some((action) => action === value.action) ||
     value.reason === 'skip' ||
     !TELEMETRY_FEEDBACK_REASONS.some((reason) => reason === value.reason)
@@ -443,11 +474,7 @@ export function parseStationDailyPing(
   publicRegistryIds: readonly string[] = [],
   publicReleaseVersions: readonly string[] | 'semver' = [],
 ): StationDailyPing {
-  if (
-    !record(value) ||
-    Object.keys(value).length !== Object.keys(STATION_DAILY_FIELDS).length ||
-    !onlyKeys(value, Object.keys(STATION_DAILY_FIELDS))
-  )
+  if (!record(value) || !onlyKeys(value, Object.keys(STATION_DAILY_FIELDS)))
     throw new Error('Invalid station_daily fields');
   const scalar = (
     item: unknown,
@@ -467,7 +494,7 @@ export function parseStationDailyPing(
         item <= (max ?? 65535)
       );
     if (domain === 'uuid-v4') return productUuid(item);
-    if (domain === 'engine-count-buckets')
+    if (domain === 'engine-count-buckets' || domain === 'engine-token-buckets')
       return (
         record(item) &&
         Object.keys(item).length === 2 &&
@@ -475,7 +502,10 @@ export function parseStationDailyPing(
         typeof item.engine === 'string' &&
         TELEMETRY_ENGINES.some((engine) => engine === item.engine) &&
         typeof item.bucket === 'string' &&
-        TELEMETRY_COUNT_BUCKETS.some((bucket) => bucket === item.bucket)
+        (domain === 'engine-token-buckets'
+          ? TELEMETRY_TOKEN_BUCKETS
+          : TELEMETRY_COUNT_BUCKETS
+        ).some((bucket) => bucket === item.bucket)
       );
     if (typeof item !== 'string' || item.length > (max ?? 128)) return false;
     if (domain === 'public-release-version-or-custom')
@@ -490,6 +520,10 @@ export function parseStationDailyPing(
   };
   for (const [field, definition] of Object.entries(STATION_DAILY_FIELDS)) {
     const item = value[field];
+    if (!Object.hasOwn(value, field)) {
+      if ('optional' in definition && definition.optional) continue;
+      throw new Error(`Missing station_daily field: ${field}`);
+    }
     const limit =
       'maxLength' in definition
         ? definition.maxLength

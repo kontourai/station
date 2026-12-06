@@ -38,10 +38,14 @@ import {
   type WorkloadEventMessage,
   type WorkloadRequest,
 } from '@kontourai/station-supervisor/protocol';
+import { errorMessage } from '../../utils/error-message.js';
+import { isRecord } from '../../utils/is-record.js';
+import { sleep } from '../../utils/sleep.js';
 
 /** Stable listeners the supervisor holds across generations. */
 const SUPERVISOR_LISTENER_NAMES = Object.freeze([
   'api',
+  'api-local',
   'voice',
   'consent',
 ] as const);
@@ -199,10 +203,6 @@ interface ClosableHandle {
   close(): void;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isClosable(value: unknown): value is ClosableHandle {
   return (
     typeof value === 'object' &&
@@ -218,10 +218,6 @@ function closeQuietly(handle: unknown): void {
   } catch {
     // Already closed.
   }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isListenerName(name: string): name is SupervisorListenerName {
@@ -385,6 +381,28 @@ export class SupervisorLink implements ListenerLink {
    * it this way leaves the handle untouched; listening on it to ask the
    * server would make closing that probe close the only copy of the handle.
    */
+  /**
+   * #4519: the address every adopted listener is bound to, read the same
+   * way as {@link adoptedPort}; `null` for one that cannot be read. A later
+   * generation serves on these sockets whatever host it is configured with,
+   * so a policy that requires loopback checks them before serving.
+   */
+  adoptedAddresses(): Array<string | null> {
+    return [...this.adopted.values()].map((value) => {
+      const handle = value as
+        | { getsockname?: (out: Record<string, unknown>) => number }
+        | undefined;
+      if (typeof handle?.getsockname !== 'function') return null;
+      const out: Record<string, unknown> = {};
+      try {
+        if (handle.getsockname(out) !== 0) return null;
+      } catch {
+        return null;
+      }
+      return typeof out.address === 'string' ? out.address : null;
+    });
+  }
+
   adoptedPort(name: SupervisorListenerName): number | null {
     const handle = this.adopted.get(name) as
       | { getsockname?: (out: Record<string, unknown>) => number }
@@ -600,14 +618,27 @@ export class SupervisorLink implements ListenerLink {
     const id = String(this.nextWorkloadRequest++);
     return new Promise((resolve, reject) => {
       this.workloadRequests.set(id, { resolve, reject });
-      if (!this.send({ type: 'workload.request', id, request })) {
+      const unavailable = (cause?: Error) => {
         this.workloadRequests.delete(id);
         reject(
-          Object.assign(new Error('the supervisor channel is closed'), {
-            code: 'unavailable',
-          }),
+          Object.assign(
+            new Error('the supervisor workload request could not be sent', {
+              cause,
+            }),
+            { code: 'unavailable' },
+          ),
         );
-      }
+      };
+      if (
+        !this.send(
+          { type: 'workload.request', id, request },
+          undefined,
+          (error) => {
+            if (error) unavailable(error);
+          },
+        )
+      )
+        unavailable();
     });
   }
 
@@ -659,7 +690,7 @@ export class SupervisorLink implements ListenerLink {
   private send(
     message: CoreToSupervisorMessage,
     handle?: unknown,
-    flushed?: () => void,
+    flushed?: (error: Error | null) => void,
   ): boolean {
     const send = this.proc.send;
     if (typeof send !== 'function' || this.proc.connected === false) {
@@ -668,14 +699,14 @@ export class SupervisorLink implements ListenerLink {
     try {
       // Always pass a callback: without one a closed channel is emitted as
       // an 'error' event on the process.
-      return send.call(this.proc, message, handle, undefined, (error) => {
+      send.call(this.proc, message, handle, undefined, (error) => {
         if (error) this.log(`send ${message.type} failed: ${error.message}`);
-        flushed?.();
+        flushed?.(error);
       });
+      // Node's false return can mean queued under backpressure, not rejected.
+      return true;
     } catch (error) {
-      this.log(
-        `send ${message.type} failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.log(`send ${message.type} failed: ${errorMessage(error)}`);
       return false;
     }
   }
@@ -743,7 +774,7 @@ export class SupervisorLink implements ListenerLink {
   ): Promise<void> {
     for (;;) {
       const now = Date.now();
-      const quietFor = now - this.lastAcceptAt;
+      const quietFor = now - Math.max(started, this.lastAcceptAt);
       if (quietFor >= DRAIN_QUIET_CLOSE_MS) break;
       if (now - started >= capMs) {
         this.log(

@@ -5,12 +5,13 @@ import type {
   TelemetryTier,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
-import { type ReactNode, type Ref, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { PageCallout } from '../../components/PageCallout';
 import { TelemetryFeedbackPrompt } from '../../components/TelemetryFeedbackPrompt';
 import {
   canChooseTelemetryTier,
   detailedConfirmation,
+  kontourReceivesOnlyLite,
   SHARING_LABELS,
   type SharingCounts,
   type SharingDisclosure,
@@ -36,8 +37,6 @@ export function TelemetryTierSettings({
   disclosure,
   advancedContent,
   counts,
-  noticeRef,
-  noticeError,
   onDetailedIntent,
   choiceAuthority,
   onChoiceRetry,
@@ -53,8 +52,6 @@ export function TelemetryTierSettings({
   disclosure?: SharingDisclosure;
   advancedContent?: ReactNode;
   counts?: SharingCounts;
-  noticeRef?: Ref<HTMLElement>;
-  noticeError?: boolean;
   onDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
   savedChoices?: TelemetryTierChoices;
   statusError?: boolean;
@@ -71,6 +68,35 @@ export function TelemetryTierSettings({
     tier: TelemetryTier;
     trigger: HTMLSelectElement;
   }>();
+  // #4521: the machine's managed policy turned telemetry off. No choice can
+  // take effect and the server refuses a raise, so none is offered.
+  const managedDenial = Object.values(publishers ?? {}).find(
+    (state) => state?.reason === 'managed',
+  )?.managedDenial;
+  if (managedDenial !== undefined)
+    return (
+      <div
+        {...settingsRow('usage-telemetry')}
+        tabIndex={-1}
+        className="telemetry-sharing"
+      >
+        <section aria-label="Usage sharing choices">
+          <PageCallout
+            calloutId="usage-sharing-managed"
+            ariaLabel="Usage sharing is managed"
+            title="Usage sharing is off"
+          >
+            {managedDenial}
+          </PageCallout>
+        </section>
+        {advancedContent && (
+          <details className="telemetry-advanced">
+            <summary>Advanced</summary>
+            <section>{advancedContent}</section>
+          </details>
+        )}
+      </div>
+    );
   let host: string | undefined = disclosure?.additionalHost;
   try {
     if (!host && config.productTelemetryEndpoint)
@@ -84,7 +110,12 @@ export function TelemetryTierSettings({
     publishers?.[id]?.userChoice ??
     (publishers?.[id]?.reason === 'DNT' ? 'lite' : publishers?.[id]?.tier) ??
     'lite';
-  const kontourChoice = savedChoice('kontour');
+  const kontourLiteOnly = kontourReceivesOnlyLite(publishers?.kontour);
+  const savedKontourChoice = savedChoice('kontour');
+  const kontourChoice =
+    kontourLiteOnly && savedKontourChoice === 'full'
+      ? 'lite'
+      : savedKontourChoice;
   const additionalChoice = savedChoice('operator');
   const primaryChoice =
     kontourChoice === additionalChoice ? additionalChoice : undefined;
@@ -114,9 +145,10 @@ export function TelemetryTierSettings({
       tabIndex={-1}
       className="telemetry-sharing"
     >
-      <section ref={noticeRef} aria-label="Usage sharing choices">
+      <section aria-label="Usage sharing choices">
         <UsageSharingChoices
           value={primaryChoice}
+          confirmPreselectedLite={!choices?.kontour || !choices?.operator}
           onChange={(tier) => {
             setPending(undefined);
             onFeedback?.('kontour', 'skip');
@@ -131,6 +163,7 @@ export function TelemetryTierSettings({
             });
           }}
           data={disclosure}
+          kontourLiteOnly={kontourLiteOnly}
           counts={counts}
           onDetailedIntent={onDetailedIntent}
           detailedAvailable={
@@ -164,17 +197,6 @@ export function TelemetryTierSettings({
             Custom choices are set in Advanced. Choosing an option here applies
             to both destinations.
           </p>
-        )}
-        {noticeError && (
-          <PageCallout
-            calloutId="usage-sharing-notice-error"
-            tone="error"
-            role="alert"
-            ariaLabel="Sharing notice error"
-          >
-            The notice could not be saved. Anonymous counts stay paused until it
-            is saved.
-          </PageCallout>
         )}
         {statusError && (
           <PageCallout
@@ -212,9 +234,11 @@ export function TelemetryTierSettings({
                   description={
                     isPlugin
                       ? "Plugin counts can encode identifiers. Detailed adds a monthly publisher ID. The plugin's own notice is still required."
-                      : publisher === 'kontour'
-                        ? 'Sends one daily count after notice. Detailed needs a configured Kontour destination.'
-                        : 'Sends one daily count after notice, to a configured destination. Detailed adds a monthly-rotating ID, never your account.'
+                      : publisher === 'kontour' && kontourLiteOnly
+                        ? 'Kontour receives anonymous counts for active days after you confirm.'
+                        : publisher === 'kontour'
+                          ? 'Sends counts for active days after you confirm. Detailed needs a Kontour destination.'
+                          : 'Sends counts for active days after you confirm. Detailed adds a monthly installation code.'
                   }
                   control={
                     <select
@@ -327,8 +351,21 @@ function effectiveSummary(
   if (!status) return 'Effective state loads from this Station.';
   if (status.reason === 'DNT')
     return 'Effective: Off — DO_NOT_TRACK is active. Saved choices are not changed.';
-  if (publisher === 'kontour' && status.fullAvailable === false)
-    return 'This build has no Station usage destination, so nothing is sent to Kontour.';
+  if (status.reason === 'managed')
+    return 'Effective: Off — turned off by a managed policy.';
+  if (publisher === 'kontour' && status.endpointConfigured === false)
+    return 'No Kontour destination is configured.';
+  if (
+    !publisher.startsWith('publisher:') &&
+    status.tier === 'lite' &&
+    !status.userChoice &&
+    !status.confirmationTier
+  )
+    return 'Waiting for your sharing choice.';
+  if (publisher === 'kontour' && kontourReceivesOnlyLite(status))
+    return status.tier === 'off'
+      ? 'Usage sharing is off.'
+      : 'Anonymous usage counts.';
   if (status.reason === 'disclosure')
     return publisher.startsWith('publisher:')
       ? "Detailed plugin sharing is waiting for this publisher's confirmation."

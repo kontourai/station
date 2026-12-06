@@ -1,6 +1,22 @@
 import { modelProviderDisplayLabel } from '../../utils/modelProviderDisplay';
 import type { ProviderConnection } from './types';
 
+/**
+ * Whether a saved API key is what this connection's check uses. A Bedrock
+ * connection uses a key only in API-key mode (chain and profile modes use AWS
+ * credentials, and a key left in its record is not read), and a local Ollama
+ * server needs none. Every other connection authenticates with its key.
+ */
+export function savedKeyIsUsed(
+  provider: Pick<ProviderConnection, 'type' | 'config'>,
+): boolean {
+  if (provider.config.apiKeyConfigured !== true) return false;
+  if (provider.type === 'ollama') return false;
+  if (provider.type === 'bedrock')
+    return provider.config.authMode === 'api-key';
+  return true;
+}
+
 export function capabilitiesForType(
   type: string,
 ): Array<'llm' | 'embedding' | 'vectordb'> {
@@ -27,6 +43,14 @@ export function defaultConfig(type: string): Record<string, unknown> {
 }
 
 /**
+ * An OpenAI-compatible connection needs the address of its server; the
+ * server refuses a save without one (`connection_address_required`).
+ */
+export function hasConnectionAddress(config: Record<string, unknown>): boolean {
+  return typeof config.baseUrl === 'string' && config.baseUrl.trim().length > 0;
+}
+
+/**
  * Bedrock only persists the fields its selected `authMode` actually uses
  * (docs/design/connections-onboarding.md §3.1):
  * `authMode` itself is omitted for the default "chain" mode (keeping the
@@ -45,6 +69,7 @@ export function isConnectionConfigValid(
   type: string,
   config: Record<string, unknown>,
 ): boolean {
+  if (type === 'openai-compat') return hasConnectionAddress(config);
   if (type !== 'bedrock') return true;
   const authMode =
     typeof config.authMode === 'string' ? config.authMode : 'chain';

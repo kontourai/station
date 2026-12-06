@@ -58,15 +58,19 @@ vi.mock('../../../providers/registries/registry.js', () => {
     ],
     listInstalled: async () => [{ id: 'p1', installed: true }],
   };
+  const pluginProviders = () => [{ source: 'test', provider: pluginProvider }];
   return {
     pluginProviderSourceGeneration: () => 0,
-    getPluginRegistryProviders: () => [
-      { source: 'test', provider: pluginProvider },
-    ],
+    getPluginRegistryProviders: pluginProviders,
+    // No managed policy here: nothing is refused.
+    getRegisteredPluginRegistryProviders: pluginProviders,
+    integrationCatalogManagedDenial: () => undefined,
     getSkillRegistryProviders: vi
       .fn()
       .mockReturnValue([{ provider: skillProvider, source: 'test' }]),
     getAgentRegistryProvider: vi.fn().mockReturnValue(agentProvider),
+    // The mocked agent catalog offers nothing, so no plain id is refused.
+    assertRegisteredAgentOwnership: vi.fn().mockResolvedValue(undefined),
     getIntegrationRegistryProvider: vi
       .fn()
       .mockReturnValue(integrationProvider),
@@ -102,6 +106,7 @@ vi.mock('../../../services/plugins/plugin-install-transaction.js', () => ({
     source: '/tmp/registry/plugin-one',
     registryKey: 'test-registry',
   }),
+  isRegistryPluginRemovalTarget: vi.fn().mockResolvedValue(true),
   uninstallInstalledPlugin: vi.fn().mockResolvedValue({ success: true }),
 }));
 
@@ -127,6 +132,7 @@ const { __integrationProvider, __agentProvider } = (await import(
 )) as any;
 const {
   installPluginFromSource,
+  isRegistryPluginRemovalTarget,
   resolvePluginRegistryInstall,
   uninstallInstalledPlugin,
 } = await import('../../../services/plugins/plugin-install-transaction.js');
@@ -955,7 +961,7 @@ describe('Registry Routes', () => {
 
   test('DELETE /agents/:id falls back to the agent provider for a non-plugin id', async () => {
     const { app } = setup();
-    vi.mocked(resolvePluginRegistryInstall).mockResolvedValueOnce(null);
+    vi.mocked(isRegistryPluginRemovalTarget).mockResolvedValueOnce(false);
     vi.mocked(uninstallInstalledPlugin).mockClear();
     __agentProvider.uninstall.mockClear();
 
@@ -1012,6 +1018,30 @@ describe('Registry Routes', () => {
       registryHome,
     );
     expect(reloadSkills).toHaveBeenCalledOnce();
+  });
+
+  test('registry removal preserves the ownership refusal and does not reload', async () => {
+    const { app, skillService, reloadSkills } = setup();
+    const details = {
+      reason: 'served-in-place',
+      detail: 'A plugin serves it in place.',
+      packageDirectory: '/plugins/acme',
+    };
+    skillService.removeSkill.mockResolvedValueOnce({
+      success: false,
+      reason: 'not-owned',
+      message: details.detail,
+      writeRefusal: details,
+    });
+    const response = await app.request('/skills/s1', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(await json(response)).toEqual({
+      success: false,
+      code: 'skill-not-owned',
+      message: details.detail,
+      details,
+    });
+    expect(reloadSkills).not.toHaveBeenCalled();
   });
 
   test('POST /skills/:id/update refuses an unprovenanced package without deleting it', async () => {

@@ -1,0 +1,7 @@
+{
+  "revision": "d556d969981458ffe43844f9b18270cd4d5a4a16",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the Providers section against ProvidersPage.tsx, provider-rows.ts, useSubscriptionProviders.ts and the resolver. This round added: a proxied engine is listed and counted only when its own accounts show a signed-in account; failed refreshes show words; unknown sign-in reads Status unavailable; long labels are cut with an ellipsis; Update key only where the check uses the key. The section now says each of these. The readiness list and the landing description are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/views/providers/ProvidersPage.tsx"]}
+  ]
+}

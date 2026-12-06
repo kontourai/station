@@ -23,7 +23,10 @@ import {
   type TaskOutputRecord,
 } from '@kontourai/station-contracts';
 import type { ProjectTaskRoomOutputFeedback } from '@kontourai/station-contracts/project-task-room';
-import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import {
+  type TaskRecord,
+  taskWorkingDirectory,
+} from '@kontourai/station-contracts/task-graph';
 import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { isRecord } from '../../utils/is-record.js';
@@ -120,7 +123,12 @@ export class TaskOutputModule {
           taskId: string,
         ): Promise<Pick<
           TaskRecord,
-          'id' | 'projectId' | 'createdAt' | 'workspaceBinding'
+          | 'id'
+          | 'projectId'
+          | 'createdAt'
+          | 'workspaceBinding'
+          | 'taskWorktree'
+          | 'taskWorktreeUnknown'
         > | null>;
       };
       hosted?: () => boolean;
@@ -175,6 +183,59 @@ export class TaskOutputModule {
         ...stripStoredOutput(output),
         ...(output.declaredBy ? { declaredBy: { ...output.declaredBy } } : {}),
       }));
+  }
+
+  /**
+   * Project Library (#5067): every output a Task of this Project kept,
+   * including outputs whose Task was since deleted. A Task names its Project
+   * by slug or id, so the caller passes every key the Project answers to. It
+   * reads, never copies; `taskCreatedAt` lets the caller tell a deleted Task
+   * from a newer Task that reuses its id.
+   */
+  async listForProject(projectKeys: readonly string[]): Promise<
+    readonly (TaskOutputRecord & {
+      taskCreatedAt?: string;
+      declaredBy?: TaskOutputDeclarationSource;
+    })[]
+  > {
+    this.assertPersonal();
+    const { store } = await this.withLock(() => this.reconcileStoreLocked());
+    return store.outputs
+      .filter((output) => projectKeys.includes(output.projectId))
+      .map((output) => ({
+        ...stripStoredOutput(output),
+        ...(output.taskCreatedAt
+          ? { taskCreatedAt: output.taskCreatedAt }
+          : {}),
+        ...(output.declaredBy ? { declaredBy: { ...output.declaredBy } } : {}),
+      }));
+  }
+
+  /**
+   * Project Library content read: the Project, not the Task, is the scope,
+   * so an output whose Task was deleted stays readable. Bytes are re-hashed
+   * exactly as {@link readContent} does.
+   */
+  async readContentForProject(
+    projectKeys: readonly string[],
+    outputId: string,
+  ): Promise<{ output: TaskOutputRecord; bytes: Buffer }> {
+    this.assertPersonal();
+    return this.withLock(() => {
+      const { store } = this.reconcileStoreLocked();
+      const output = store.outputs.find(
+        (candidate) =>
+          projectKeys.includes(candidate.projectId) &&
+          candidate.id === outputId,
+      );
+      if (!output) throw new TaskOutputNotFoundError('Task output not found');
+      if (!output.materialization.contentAvailable)
+        throw new TaskOutputUnavailableError('Task output content unavailable');
+      const bytes = this.readVerifiedSnapshot(output.materialization.digest);
+      if (!bytes || bytes.length !== output.materialization.byteLength)
+        throw new TaskOutputUnavailableError('Task output content unavailable');
+      return { output: stripStoredOutput(output), bytes };
+    });
   }
 
   async read(taskId: string, outputId: string): Promise<TaskOutputRecord> {
@@ -271,7 +332,7 @@ export class TaskOutputModule {
         // resolve(expandTilde(...)), never resolve alone (archive#3155): a
         // workspace binding stores `~/...` verbatim, and `resolve` treats `~`
         // as an ordinary segment, so the root became `<cwd>/~/...`.
-        resolve(expandTilde(task.workspaceBinding!.workingDirectory!)),
+        resolve(expandTilde(taskWorkingDirectory(task)!)),
         normalized.relativePath,
         this.limits.maxBytes,
         this.input.sourceSnapshotPort ?? {
@@ -714,7 +775,7 @@ export class TaskOutputModule {
     // A presence check, not a path read: nothing here touches the filesystem,
     // so there is nothing to expand. The read itself is in
     // `readWorkspaceSnapshot`, which does `resolve(expandTilde(...))`.
-    if (binding?.availability !== 'available' || !binding?.workingDirectory) {
+    if (binding?.availability !== 'available' || !taskWorkingDirectory(task)) {
       throw new TaskOutputNotFoundError('Task output not found');
     }
     return task;

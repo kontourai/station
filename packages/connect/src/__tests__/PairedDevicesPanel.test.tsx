@@ -99,6 +99,22 @@ afterEach(() => {
 });
 
 describe('PairedDevicesPanel', () => {
+  test('a device the managed policy suspends says so instead of "Has access", and can still be revoked (#4519)', async () => {
+    stubHost({
+      devices: [
+        device({
+          suspended: { by: 'managed-policy', organization: 'Acme' },
+        }),
+        device({ id: 'device-2', name: 'Desk Mac' }),
+      ],
+    });
+    renderPanel();
+    expect(await screen.findByText('Suspended by Acme’s policy')).toBeTruthy();
+    // Only the unsuspended device claims access.
+    expect(screen.getAllByText('Has access')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Revoke/ })).toHaveLength(2);
+  });
+
   test.each(['operator_session_required', 'insufficient_scope'])(
     'offers operator sign-in after a 403 %s inventory refusal',
     async (code) => {
@@ -353,12 +369,12 @@ describe('PairedDevicesPanel', () => {
     expect(notice.textContent).toContain(
       '[Fix the build](https://evil.example) conversation:reset-1 (was its full-access decision)',
     );
-    // The title opens the session in Activity; it is text, never markup.
+    // The title opens the session in Chat; it is text, never markup.
     const open = screen.getByRole('link', {
       name: '[Fix the build](https://evil.example)',
     });
     expect(open.getAttribute('href')).toBe(
-      '/?surface=activity&session=session-reset-1',
+      '/?surface=chat&session=session-reset-1',
     );
     expect(notice.textContent).toContain(
       'Untitled conversation [x](https://evil.example), because of the Station’s default approval mode',
@@ -606,6 +622,15 @@ describe('PairedDevicesPanel', () => {
             ).toBe('1');
             if (++statusReads === 1)
               return new Response(JSON.stringify({ status: 'pending' }));
+            if (outcome === 'session_ended')
+              return Response.json(
+                {
+                  error: { code: 'operator_session_required' },
+                  signInUrl:
+                    'https://station.example.ts.net:8443/operator/sign-in',
+                },
+                { status: 403 },
+              );
             applied = outcome === 'approved';
             return new Response(
               JSON.stringify({
@@ -661,7 +686,7 @@ describe('PairedDevicesPanel', () => {
             : outcome === 'target_changed'
               ? 'This changed since you asked. Nothing was applied; open a new request.'
               : outcome === 'session_ended'
-                ? 'Your operator session ended; sign in again. Nothing was applied.'
+                ? 'Your operator session ended. Sign in again, then check device access.'
                 : 'The review expired. Nothing was applied.',
         );
       if (outcome === 'target_changed')
@@ -802,7 +827,7 @@ describe('PairedDevicesPanel', () => {
     renderPanel({ onPairDevice });
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Approve another device' }),
+      await screen.findByRole('button', { name: 'Connect a device' }),
     );
     expect(onPairDevice).toHaveBeenCalledTimes(1);
   });

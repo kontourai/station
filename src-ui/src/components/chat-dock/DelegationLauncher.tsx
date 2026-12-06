@@ -32,6 +32,7 @@ import {
   peerStationLabel,
   selectablePeerStations,
 } from '../../utils/peerEnvironmentOptions';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import {
   ENVIRONMENTS_UNAVAILABLE_NOTICE,
@@ -784,9 +785,9 @@ export function DelegationLauncher({
 
           {discoveryError && (
             <div className="delegation-launcher__discovery-error" role="alert">
-              <span>{discoveryError.message}</span>
+              <span>{describeStationFailure(discoveryError).body}</span>
               <button type="button" onClick={() => void retryDiscovery()}>
-                Try again
+                Retry
               </button>
             </div>
           )}
@@ -806,7 +807,8 @@ export function DelegationLauncher({
                   : 'Checking Project execution defaults before choosing a Station.'}
               {(projectFailed || portableProjectInvalid) && (
                 <Button
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   size="sm"
                   onClick={() => void retryProject()}
                 >
@@ -1074,7 +1076,7 @@ export function DelegationLauncher({
 
           {mutation.error && (
             <p className="delegation-launcher__error" role="alert">
-              {mutation.error.message}
+              {describeStationFailure(mutation.error).body}
             </p>
           )}
         </div>

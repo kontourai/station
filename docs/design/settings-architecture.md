@@ -20,10 +20,12 @@ has no subscriber), #802 (layout removal discoverability).
 
 The first visible increment shipped through #1354: `/settings` explains the
 Station, Defaults, and This-device scopes up front; provider, developer-service,
-and computer setup has one canonical home in Connections; host detection is
+and computer setup has one canonical home (Customize for providers and developer
+services, the Computers page for computers); host detection is
 clearly labeled as describing the Station host; Agent defaults remain behind
 progressive disclosure; and keyboard shortcuts use the versioned device-settings
-record. Slice 3 (epic #1269) then shipped the full scope-driven section rewrite
+record. The [keyboard shortcuts editor](../guides/keyboard-shortcuts.md) explains
+registered conditions and shares key normalization with dispatch. Slice 3 (epic #1269) then shipped the full scope-driven section rewrite
 described below: `/settings` is now three registry-driven scope sections
 (Station / Defaults / This device) with a persistence-tier caption each; the
 previously hidden Station fields (`approvalGuardian`, `defaultMaxTurns`,
@@ -41,11 +43,13 @@ written down (§4.1) and audited against every existing surface. Remaining
 longer-term architecture: the naming/cross-links slice (#5) and the
 plumbing-debt slice (#6).
 
-**Some fields have since moved.** `knowledgeStores` is `userFacing: false`
-and has no Settings row, but it has a current consumer: personal startup can
-register the read-only `root:conversations` Knowledge root. Ordinary Knowledge
-routes do not depend on it, and disabling it does not remove an existing root.
-The earlier description of the flag as inert is obsolete.
+**Some fields have since moved.** `knowledgeStores` was
+`userFacing: false` with no Settings row for a time; it is user-facing again
+as **Past conversations in Knowledge** in the My knowledge store card
+(catalog id `knowledge-conversation-history`). Personal startup reads it to
+register the read-only `root:conversations` Knowledge root. Ordinary
+Knowledge routes do not depend on it, and disabling it does not remove an
+existing root. The earlier description of the flag as inert is obsolete.
 `defaultChatFontSize` and `workspaceCheckpoints` gained Station-configuration rows.
 
 ## Panel state within a layout
@@ -94,8 +98,9 @@ and compact switch sit beneath them.
 ## Experimental project tools
 
 Advanced → Developer tools reveals independent Flow delivery, Veritas readiness,
-Trust, Sheet gestures and Station routes preview switches. All five default off on each device; enabling
-Developer tools alone enables none of them. Disabling it withdraws previews
+Trust, Swipe actions, Station routes, Station updates, and Inbox row actions
+preview switches. Each starts off on this device and needs its own opt-in.
+Disabling Developer tools withdraws previews
 without clearing their saved opt-ins. The Coding layout, files, diff, terminal,
 and chat remain available. Pane discovery omits disabled previews, and restored
 or direct Flow console renderers show an off state before reading Flow data.
@@ -128,16 +133,38 @@ confirmation and Developer navigation. The account preference contract is
 [`account-preferences.ts`](../../packages/contracts/src/account-preferences.ts).
 The device registry remains the defaults and legacy-storage owner for those
 keys; an active account overlays it without copying account values into the
-browser's device envelope. The mode and color theme this device last rendered are
+browser's device envelope. The mode, color theme, density and motion this device last rendered are
 cached separately for first paint ([appearance cache](../../src-ui/src/lib/appearance-cache.ts));
 that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Customize → Appearance → Answer width** offers Comfortable, Wide (default)
+**Appearance → Answer width** offers Comfortable, Wide (default)
 and Full width. It changes assistant answers only; phone answers use the
 available width. The shared device-setting key `chatAnswerWidth` supplies the
 legacy/default value and participates in account preferences.
+
+**Appearance → Display** offers Density (Comfortable, the 13px
+default, or Compact, a 12.5px body with the 12px meta size and tighter control
+spacing) and Motion (System, the default,
+or Reduced). The device-setting keys `density` and `motion` are account
+preferences like the mode, kept in the account's appearance sibling file and
+cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+
+The Customize items a person pinned to the sidebar (`customizePins`, an ordered list
+of item ids) are an account preference with no Settings row: the Customize page's
+cards and the sidebar's pinned rows own them. Like the send-mode default, they sit in
+a sibling file (`.sidebar`) so an older server, which parses the main file strictly,
+never opens the key. The list is never written whole: a change is one operation
+(`customizePinOp`: pin, unpin, or place an item immediately before or after another, so a repeated move is a no-op) that the server applies
+to the list it holds under the sibling file's lock, so a device that read the list
+earlier cannot write it back over what another device did since. An empty list stores
+nothing, a pin past 32 is refused with 422, an operation sent with any other preference
+is refused whole with 400 and writes nothing, and every read answers with the list (empty
+for none), so a Station that leaves it out is one that cannot store pins. The ids are
+parsed as ids, not checked against the items this server's UI offers, so a newer
+client's pin survives an older server and is skipped, not dropped, by a client that
+lacks the item.
 
 Device scope retains microphone and output providers, push permission, haptics,
 Return behavior, keyboard shortcuts, panel dimensions/placement and navigation
@@ -159,7 +186,7 @@ closing the page can lose those pending changes. Errors belong to the authority
 that initiated the save. The client refreshes on activation, focus and reconnect.
 It reports loading and save failure separately from saved values. Account changes retire
 the in-memory overlay; late responses cannot populate the replacement authority.
-Only the rendered appearance (mode and color theme) outlives it: it is held
+Only the rendered appearance (mode, color theme, density and motion) outlives it: it is held
 for that account until it answers again, a different account binds, or a
 definite no-person answer, so a reconnect does not flash the device's
 appearance and another person never inherits it.
@@ -174,16 +201,21 @@ use **Reset** beside the control to remove the account value and use the registr
 including both fields of Answer delivery. Approval defaults offer **Use inherited
 default**, which resumes the Agent → Station → engine chain.
 
-Each supported engine has an optional personal approval default for new
-interactive chats. Resolution is explicit chat choice → Agent default → personal
-engine preference → Station default → engine configuration. The first human
+An optional personal all-engines approval default applies to every engine with a
+Station approval knob (including OpenCode and Station-handled ACP request
+engines), and supported engines can each carry an optional per-engine override.
+Resolution is explicit chat choice → Agent default → Project default → personal
+engine override → personal all-engines default → Station default → engine
+configuration. The first human
 send carries the selected personal preference through the existing recorded
 approval decision path, including durable outbox replay. Inherited queued defaults retain their account
 namespace and are retired when that account changes; explicit chat picks remain
 separate. Existing chats,
 unattended starts and remote-Station execution do not inherit the initiating
 Station's personal preference. Engine capability and device authorization still
-apply. The composer distinguishes startup intent, confirmed engine mode,
+apply. Under a managed approval ceiling (#4518) the preference is recorded
+as a personal default, not a pick, and lowered to the ceiling; the pickers
+disable modes above it. The composer distinguishes startup intent, confirmed engine mode,
 next-turn requests and restart-required refusal. Its picker changes this chat;
 **Save as my … default** is a separate explicit action.
 
@@ -246,8 +278,9 @@ products:
   ("saved to this device" vs a save-toast for server writes); contextual settings
   live with their entity, not in the global page.
 
-Deliberately skipped: multi-layer file-precedence stacks and org-policy
-constraint engines (Station has no org-policy tier yet); settings-sync services
+Deliberately skipped: multi-layer file-precedence stacks and general
+constraint engines (the one administrator-owned tier, the managed policy, is
+described in [Managed policy tier](#managed-policy-tier)); settings-sync services
 and encrypted account blobs (Station settings are server-authoritative per
 instance); per-setting analytics metadata; duplicated page-vs-modal settings
 implementations (observed in the wild as an explicit anti-pattern).
@@ -256,6 +289,51 @@ The consensus across all four products, independently arrived at: **settings are
 organized by scope — who or what a setting controls and where it lives — not by
 whichever page first needed them.** That is also exactly what #572 and #536 ask
 for.
+
+## Managed policy tier
+
+Status: the foundation shipped with #4516 and managed settings with #4517.
+The [decision record](../decisions/managed-policy.md) owns the rules, and the
+[administrator guide](../guides/managed-policy.md) owns rollout.
+
+A machine administrator can install one managed policy, which every Station
+server on that machine loads at startup. It is the outer bound on the scopes
+below, not a sixth scope: it has no settings screen of its own, and Station
+never writes its values into `app.json` or a project file. Precedence for a
+setting, highest first: managed lock > project > Station > environment >
+managed default > built-in default. Removing the policy and restarting brings
+back the user's own values.
+
+Each `settings` entry names a registered Station setting, managed as a whole,
+with a default (`locked: false`) or a fixed value (`locked: true`). The values
+reach readers through one overlay, `overlayManagedAppSettings`
+(`src-server/domain/managed-settings.ts`), applied where `ConfigLoader` hands
+out `AppConfig` (`loadAppConfig`, the launchability snapshot, the mutation
+result) and in `observeAppConfigFile`; the stored file is read raw by the
+mutation path, so nothing writes a policy value back. A default fills a key
+only when no Station decision and no accepted environment value exists (the
+registry's declared variable, or one the consumer reads itself:
+`STATION_LOG_LEVEL`, `SHELL`), the same test `resolveEffectiveAppSetting` and
+provenance apply; a `logLevel` lock outranks `STATION_LOG_LEVEL` in the logger
+itself. Settings with a reader the overlay cannot reach (the telemetry
+settings, read before the policy loads) are refused at policy load. Every
+write path refuses a change to a locked key with one sentence
+("<Organization>'s policy manages this setting."). A lock hides, and refuses
+writes to, every project field that would decide the setting past it
+(`MANAGED_SETTING_PROJECT_FIELDS`: the model and provider pair with its
+`last-used` selection, the approval default with its selection, the
+workspace isolation mode); the stored project record keeps them. Device settings are out of scope: they live on each
+client. Settings shows a "Managed by <organization>" layer and badge and
+disables the locked control.
+
+The capability switches in `limits` (#4521) are enforced outside the setting
+scopes: `limits.telemetry: false` overrides every usage-sharing choice and the
+OTel collector settings, and `limits.registries` narrows `registryTrust` and
+the default skill registries without changing what is stored. See
+[capability switches](../guides/managed-policy.md#capability-switches).
+
+`limits.clients` (#4519) sits outside settings too: it governs network
+exposure, not a setting value.
 
 ## 3. Target model: five scopes
 
@@ -295,12 +373,12 @@ authority and withdraw cached success during refresh or failure. The
 own these contracts and evidence limits.
 
 ### S2. Defaults — workspace-wide fallbacks that entities override
-Default model, default region, default system prompt, template variables — the
-current "Agent defaults" section, kept distinct from S1 because these are not
-controls *for Station*; they are the bottom of an override chain
-(default → project → agent → per-invocation `modelOptions`). Each field renders
-with its **effective-value chain** so the region trap (global vs agent vs
-`AWS_REGION`) becomes visible instead of silent.
+The default model and region participate in the effective-value chain, from
+Station defaults through Project, Agent, and per-invocation model options.
+Station composes Default Agent Instructions ahead of an authored Agent’s
+prompt and uses them in place of the built-in Station prompt. It expands
+template variables when building those prompts. External engines use the
+authored Agent prompt through their own delivery channel.
 
 ### S3. Device — this browser/client
 Theme, accent color, chat font size, voice STT/TTS providers, feature toggles
@@ -347,7 +425,7 @@ Notifications & voice, Keyboard shortcuts, Devices, Privacy & sharing,
 My knowledge, and Advanced. General is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
 existing sections without changing their row identities or persistence scopes.
-Settings and Developer share [SectionNavigation](../../src-ui/src/components/SectionNavigation.tsx),
+Settings, Project Settings and Developer share [SectionNavigation](../../src-ui/src/components/SectionNavigation.tsx),
 including the desktop rail and narrow-screen selector. Search keeps its selected
 topic while suppressing the active-link highlight. Longer registry explanations
 remain in expandable Details beneath a concise consequence sentence; the full
@@ -358,26 +436,32 @@ The project selector appears only alongside model/workspace defaults and
 permissions. Device settings still save immediately; Station and Project drafts
 keep their existing Save and discard guard.
 
-The sidebar footer places **Automations** and **Customize** on the left, with
-an icon-only **Updates** control immediately before the profile button on the
-right. Updates keeps its status in its accessible name and tooltip and shows
-an indicator when update details need attention. Live work and the separate
-Settings gear no longer appear in the footer. A collapsed workspace map puts
-Automations and Customize in its Sidebar utilities popup, while Updates and the
-profile button remain on the rail. The obsolete Open chats/Drafts section
+The sidebar footer places labelled **Customize** and **Settings** rows at the
+bottom, with an icon-only **Updates** control and the profile button beside
+Settings. Updates keeps its status in its accessible name and tooltip and shows
+an indicator when update details need attention. Live work no longer appears
+in the footer, and Settings is a labelled row there, not a separate gear. **Automations** sits above the
+Projects. A collapsed workspace map keeps each row as an icon, with Updates and
+the profile button below them. The obsolete Open chats/Drafts section
 toggles no longer appear in Appearance; existing device values remain compatible.
-Customize opens Agents, Skills, Connections, Plugins, Appearance and Settings
-at their existing routes. Developer joins that chooser, before Settings, when
-enabled. Settings stays reachable from the profile menu, Customize, its keyboard
-shortcut and the command palette. The Appearance page owns the mode (System, the
-default, which follows the device, or Light or Dark), the color
-theme, its flavor and its accent; Settings' Appearance topic keeps the mode
-toggle, the phone-only haptics row, and Theme and Accent color rows that link
-to the page. The footer replaces its
+Customize opens the Customize page (`/customize`), whose list is Agents and
+Skills, Engines and Providers, and Tools and Knowledge (first-release slice
+1.2). Plugins, Appearance, Developer and Settings are no longer in it; each
+keeps its route and its command-palette entry. Settings stays reachable from
+the profile menu, its keyboard shortcut and the command palette. The Appearance page owns the mode (System, the
+default, which follows the device, or Light or Dark), density, motion, the
+color theme, its flavor and its accent, and the signed-in person's own
+[custom appearance](../decisions/custom-appearance.md) (a palette and CSS
+stored per person on the Station, which agents may only propose, plus the
+preview-gated [Appearance studio](../user/appearance.md#appearance-studio)
+visual settings, bundled backgrounds, saved themes and portable theme files); Settings'
+Appearance topic keeps the mode
+toggle, the phone-only haptics row, the terminal screen reader mode row, and
+Theme and Accent color rows that link to the page. The footer replaces its
 command-palette chip and duplicate notification bell; the header bell and
 command-palette shortcut remain available.
 The Settings rail and phone picker stay within Settings; from management screens
-Settings remains reachable through the account menu and Customize. Long permission and checkpoint
+Settings remains reachable through the account menu. Long permission and checkpoint
 explanations keep their full text under Details, with a short consequence visible
 on the row. Registry remains reachable from Plugins and the command palette.
 
@@ -422,10 +506,10 @@ encoding) and remains what `views/settings/registry-row.tsx` renders and what
 `settings-catalog.ts` searches. Four keys nothing reads — `gitRemote`,
 `defaultEmbeddingProvider`, `defaultEmbeddingModel`, `defaultVectorDbProvider`
 — are `userFacing: false`: a row for a key nothing reads is a control that
-persists and does nothing. Unlike those keys, `knowledgeStores` has the startup
-consumer described above. Their `help`
-sentences say exactly that rather than describing behavior that does not
-exist.
+persists and does nothing; the `help` sentences of those four keys say
+exactly that rather than describing behavior that does not exist. Unlike
+them, `knowledgeStores` has the startup consumer described above, so it has a
+Settings row.
 
 ### 4.2 Project overrides (epic #2144 slice 2)
 
@@ -444,6 +528,11 @@ overridable set from its shape would present them as Station settings the
 moment someone added one. `PROJECT_OVERRIDE_FIELD_ALIASES` records the one
 name the two sides spell differently; neither side is being renamed, because
 a rename on either is a stored-data migration.
+
+The Project brief and model fields (`goal`, `instructions`,
+`coordinatorEffort`, `taskProviderId`, `taskModel`, `taskEffort`; #5062, #5068)
+are likewise Project fields, edited in Project settings → Brief and Models and
+effort behind the `project-coordination` preview, never Station overrides.
 
 A Project's new-chat selections (`defaultModelSelection`,
 `defaultApprovalMode`, `defaultApprovalModeSelection`;
@@ -478,9 +567,10 @@ the response body stays this Station's config. An unknown slug is a 404, not a
 Station-only answer under a name that does not exist.
 
 **Effective values** are resolved by `resolveEffectiveAppSetting`
-(`src-server/domain/settings-effective.ts`) — project, then Station, then a
-declared `envFallback` the field's own validator accepts, then the registry
-default — and by `resolveEffectiveDeviceSetting`
+(`src-server/domain/settings-effective.ts`) — a managed lock, then project,
+then Station, then a declared `envFallback` the field's own validator accepts,
+then a managed default, then the registry default (the two managed layers
+arrived with #4517; see [Managed policy tier](#managed-policy-tier)) — and by `resolveEffectiveDeviceSetting`
 (`src-ui/src/views/settings/effective-device-setting.ts`) for the device
 scope's only two sources. Both reuse the existing "is this a decision or the
 absence of one" tests rather than re-deriving them; a second definition of
@@ -510,11 +600,20 @@ Registry-derived surfaces and checks intended to detect drift:
   explicitly listed as `internal` (e.g. `mcpUiFrameOrigin`), every device
   setting is either registered or explicitly grandfathered — CI fails on drift.
 
+`providerAllowanceReceipts` is a composite Station setting. The operator
+accepts the provider allowance notice per account on the engine account page,
+which saves that choice through `PUT /config/app`. The generic Settings editor
+does not expose this setting.
+
 Write path: **all writers go through the live route** — UI, and `station config
 set` when a Station is reachable (falling back to direct file write only with an
 explicit `--offline` flag), closing #175. `GET /config/app` gains per-field
-provenance (`default | file | env`) so the UI can name where a value came from
-(the §2 provenance pattern).
+provenance (`default | file | env`, and `managed` since #4517) so the UI can
+name where a value came from (the §2 provenance pattern). A `managed` entry
+says whether the policy locks the value or supplies a default, and names the
+organization and support link, never the value. It is reported only where the
+managed value is what readers get: a managed default under a stored Station
+value stays `file`, the #1557 rule below.
 
 **Corrected by station#1557.** This originally said the UI would render
 "overridden by operator env" badges "instead of accepting doomed edits", and
@@ -577,8 +676,10 @@ Station restart. The Veritas evidence switch is read from live configuration
 when Trust bundles or Task answer support are requested, so it applies after
 configuration activation without a restart.
 
-Settings export/import excludes `firstRun`: it records this home's first-run
-decision rather than a preference and cannot be written through `PUT /config/app`.
+Settings export/import excludes `firstRun` and `newChatDefault`: the first
+records this home's first-run decision rather than a preference, the second
+names this Station's own Agents, and neither can be written through
+`PUT /config/app`.
 Imports also ignore it in older settings files; other registered configuration
 and device preferences retain their existing transfer behavior.
 
@@ -633,12 +734,14 @@ Epic #2144 slice 3 gives every generic registry row a status strip
 (`src-ui/src/views/settings/SettingRowStatus.tsx`): a scope badge naming the
 document that owns the value — **Station**, **This device**, or **Project**
 when `GET /config/app?project=<slug>` reported the project as its source — the
-unchanged provenance chip beside it, and a trigger opening an on-demand
+operator environment chip when applicable, and a trigger opening an on-demand
 inheritance list (`SettingInheritanceLayers.tsx`, loaded through
 `LazyBoundary`). That list shows the layers a value resolves through, project
 override first and built-in default last, with exactly one marked "in effect"
 — derived from the provenance entry the server computed, never re-derived by
-comparing raw values. A row the selected project overrides also offers **Reset
+comparing raw values. Built-in defaults and stored values are visible in those
+details without adding a per-row provenance chip. A row the selected project
+overrides also offers **Reset
 to inherited**, which sends `null` on `PUT /api/projects/:slug` (the route's
 own spelling for dropping an override) rather than omitting the field. It is
 withheld in two cases: a `required` setting has nothing to fall back to, and
@@ -724,7 +827,9 @@ Slices 1–2 are foundations; 3 is the visible revamp; 4–6 ride the new rails.
 
 ## 7. Non-goals
 
-- No org/enterprise policy tier — nothing demands it yet.
+- No general org-policy constraint engine. Organization-wide control is the
+  machine-level [managed policy tier](#managed-policy-tier) (#4515), which only
+  narrows; it is not a settings sync or account-policy service.
 - No cross-device settings sync service — Station settings
   are server-authoritative per instance; device settings are deliberately local.
 - No project-level `config` files for app settings — project scope stays entity

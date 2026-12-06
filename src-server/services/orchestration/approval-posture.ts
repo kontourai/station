@@ -3,6 +3,7 @@ import type { AcpApprovalControl } from '@kontourai/station-contracts/engine-cap
 import type { ExecutionConfinementRecord } from '@kontourai/station-contracts/execution-confinement';
 import {
   type ApprovalMode,
+  approvalModeBreadth,
   type EngineId,
   isApprovalMode,
   PROVIDER_ACP,
@@ -12,6 +13,12 @@ import {
   type StationConfinement,
 } from '@kontourai/station-contracts/provider';
 import { isFullAccessGrant } from '../../security/coding-authority.js';
+import {
+  clampToManagedCeiling,
+  ManagedApprovalCeilingRefusedError,
+  managedApprovalCeilingInForce,
+  managedCeilingRefuses,
+} from '../../security/managed-approval-ceiling.js';
 
 /**
  * #2436: the conversation's approval posture as the SERVER orders it. See
@@ -28,16 +35,15 @@ import { isFullAccessGrant } from '../../security/coding-authority.js';
 /**
  * Whether this engine's adapter maps `approvalMode` to a native knob.
  *
- * #3290: ACP is one provider for many engines, so its answer is the
- * connection's (`acpApprovalControl`): only a connection whose approval rules
- * Station sets at launch has the knob. Without that answer an ACP thread has
- * none, so a posture is never sent to an engine that decides for itself.
+ * Station can configure OpenCode at launch and answer standard permission
+ * requests from other ACP engines.
  */
 export function approvalKnobSupported(
   provider: EngineId,
   acpControl?: AcpApprovalControl,
 ): boolean {
-  if (provider === PROVIDER_ACP) return acpControl === 'station';
+  if (provider === PROVIDER_ACP)
+    return acpControl === 'station' || acpControl === 'requests';
   return (
     PROVIDER_MODEL_OPTION_SUPPORT[provider]?.includes('approvalMode') === true
   );
@@ -47,7 +53,8 @@ export function approvalKnobSupported(
  * #2493/#2494: whether this engine runs `never` confined to the workspace.
  *
  * - Codex: always, with its own sandbox (`workspace-write`).
- * - Claude: inside a Seatbelt profile Station applies around the engine.
+ * - Claude: inside a sandbox Station applies around the engine (a Seatbelt
+ *   profile on macOS, bubblewrap on Linux).
  *   At a START the request passes through: the start resolves its
  *   confinement (a plan, or a refusal where no mechanism exists), and the
  *   adapter applies full access only once the provider has observed the
@@ -99,6 +106,7 @@ export interface ApprovalPostureStore {
         approvalMode: unknown;
         globalSequence: number;
         actor?: unknown;
+        source?: unknown;
       }
     | undefined;
   conversationForSession(
@@ -122,6 +130,12 @@ export interface ApprovalPostureDecision {
    * `clientOrigin.actor`; `undefined` on events from before it existed.
    */
   actor?: ClientOriginActor;
+  /**
+   * #4518: `personal-default` when the decision records a person's saved
+   * default rather than a pick. It is applied as a default: lowered to the
+   * managed ceiling in force, never refused for being above it.
+   */
+  source?: 'personal-default';
 }
 
 function parseActor(value: unknown): ClientOriginActor | undefined {
@@ -147,6 +161,26 @@ function concrete(mode: unknown): ApprovalMode | undefined {
 }
 
 /**
+ * #4518: a default's posture, lowered to the managed approval ceiling. A
+ * default is never refused for being above it: a new thread whose default is
+ * broader starts at the ceiling instead.
+ */
+function concreteWithinCeiling(mode: unknown): ApprovalMode | undefined {
+  const posture = concrete(mode);
+  return posture ? clampToManagedCeiling(posture) : undefined;
+}
+
+/**
+ * #4518: whether the managed ceiling rules out full access. Then no session
+ * runs `host`: a grant cannot be minted (`mayGrantFullAccess`), and a `host`
+ * stamp or a `never` recorded before the policy was installed lets Claude
+ * spawn holding the bypass grant, which nothing under the ceiling may use.
+ */
+function ceilingRulesOutFullAccess(): boolean {
+  return managedCeilingRefuses('never');
+}
+
+/**
  * The default posture below a decision: the Agent's own, then this
  * Station's (#2436 §4.9). `ApprovalPosture` applies it at a start and for a
  * Default pick; an Agent write reads it to see what the write leaves in
@@ -158,13 +192,6 @@ export function effectiveDefaultPosture(
 ): ApprovalMode | undefined {
   return concrete(agentDefault) ?? concrete(stationDefault);
 }
-
-/** Strictness order of the concrete postures: lower is stricter. */
-const STRICTNESS: Readonly<Record<string, number>> = {
-  ask: 0,
-  auto: 1,
-  never: 2,
-};
 
 /**
  * Whether `pick` is at least as strict as `standing` in a way that cannot
@@ -178,9 +205,7 @@ function atLeastAsStrict(pick: ApprovalMode, standing: ApprovalMode): boolean {
   if (pick === 'ask') return true;
   if (pick === 'connection-default' || standing === 'connection-default')
     return false;
-  const picked = STRICTNESS[pick];
-  const stands = STRICTNESS[standing];
-  return picked !== undefined && stands !== undefined && picked <= stands;
+  return approvalModeBreadth(pick) <= approvalModeBreadth(standing);
 }
 
 /** The facts a start's Project approval layer is resolved from. */
@@ -262,6 +287,9 @@ export class ApprovalPosture {
       sequence: latest.globalSequence,
       threadId: latest.threadId,
       ...(actor ? { actor } : {}),
+      ...(latest.source === 'personal-default'
+        ? { source: 'personal-default' as const }
+        : {}),
     };
   }
 
@@ -274,10 +302,11 @@ export class ApprovalPosture {
     agentSlug: string | undefined,
   ): Promise<'agent-default' | 'station-default' | undefined> {
     const agent = agentSlug
-      ? concrete(await this.deps.resolveAgentDefault?.(agentSlug))
+      ? concreteWithinCeiling(await this.deps.resolveAgentDefault?.(agentSlug))
       : undefined;
     if (agent) return agent === 'never' ? 'agent-default' : undefined;
-    return concrete(await this.deps.resolveStationDefault?.()) === 'never'
+    return concreteWithinCeiling(await this.deps.resolveStationDefault?.()) ===
+      'never'
       ? 'station-default'
       : undefined;
   }
@@ -303,6 +332,7 @@ export class ApprovalPosture {
    * is a concrete `never`. Everything else is `workspace`.
    */
   startConfinement(threadId: string, grant: unknown): StationConfinement {
+    if (ceilingRulesOutFullAccess()) return 'workspace';
     return isFullAccessGrant(grant) || this.recordedFullAccess(threadId)
       ? 'host'
       : 'workspace';
@@ -325,6 +355,7 @@ export class ApprovalPosture {
    * pick.
    */
   standingConfinement(threadId: string, stamp: unknown): StationConfinement {
+    if (ceilingRulesOutFullAccess()) return 'workspace';
     return stamp === 'host' || this.recordedFullAccess(threadId)
       ? 'host'
       : 'workspace';
@@ -356,22 +387,28 @@ export class ApprovalPosture {
   }
 
   /**
-   * The defaults below a decision at a session START: the Agent's own, then
-   * the start's Project's, then this Station's. An engine connection's
-   * `config.approvalMode` is not a layer here: no writer persists it
-   * (`sanitizeRuntimeConfig` keeps only named keys).
+   * The defaults below a decision at a session START: a delegated Session's
+   * inherited level (`inherited`, the delegating chat's `effectiveLevel`),
+   * then the Agent's own, then the start's Project's, then this Station's.
+   * An engine connection's `config.approvalMode` is not a layer here: no
+   * writer persists it (`sanitizeRuntimeConfig` keeps only named keys).
    *
-   * The Project layer is start-only on purpose: a recorded Default pick
-   * (`resolveDefaultPick`) and the full-access checks over it keep reading
-   * the Agent and Station defaults, so this change widens nothing they
-   * decide.
+   * The inherited and Project layers are start-only on purpose: a recorded
+   * Default pick (`resolveDefaultPick`) and the full-access checks over it
+   * keep reading the Agent and Station defaults, so neither widens anything
+   * they decide. The inherited level is a default like the others: never a
+   * decision, so it grants no `host` confinement (`startConfinement`), and
+   * it is lowered to the managed ceiling.
    */
   private async defaultPosture(input: {
+    inherited?: ApprovalMode;
     agentSlug?: string;
     capturedAgent?: { approvalMode?: ApprovalMode };
     project?: Omit<ApprovalPostureProjectStart, 'mayGrantFullAccess'>;
     confinement?: StationConfinement;
   }): Promise<ApprovalMode | undefined> {
+    const inherited = concreteWithinCeiling(input.inherited);
+    if (inherited) return inherited;
     // A foreground invocation admission captured the Agent's definition when
     // it was admitted; the start must consume that, never reread the store
     // (a reread could see a definition the admission did not). A read that
@@ -380,10 +417,13 @@ export class ApprovalPosture {
     // Both sources are the Agent's EFFECTIVE default: for a plugin-owned
     // Agent, the operator's override, else the plugin's own value short of
     // full access (`agent-approval-overrides.ts`, applied at the read seam).
+    // #4518: every layer here is a default, lowered to the managed ceiling.
     const agent = input.capturedAgent
-      ? concrete(input.capturedAgent.approvalMode)
+      ? concreteWithinCeiling(input.capturedAgent.approvalMode)
       : input.agentSlug
-        ? concrete(await this.deps.resolveAgentDefault?.(input.agentSlug))
+        ? concreteWithinCeiling(
+            await this.deps.resolveAgentDefault?.(input.agentSlug),
+          )
         : undefined;
     if (agent) return agent;
     // A recorded full access is re-applied only to a start that may grant it
@@ -391,7 +431,7 @@ export class ApprovalPosture {
     // exactly the caller's minted grant (`startConfinement`).
     const project =
       input.project && input.confinement
-        ? concrete(
+        ? concreteWithinCeiling(
             await this.deps.resolveProjectDefault?.({
               ...input.project,
               mayGrantFullAccess: input.confinement === 'host',
@@ -399,9 +439,11 @@ export class ApprovalPosture {
           )
         : undefined;
     if (project) return project;
-    return effectiveDefaultPosture(
-      undefined,
-      await this.deps.resolveStationDefault?.(),
+    return concreteWithinCeiling(
+      effectiveDefaultPosture(
+        undefined,
+        await this.deps.resolveStationDefault?.(),
+      ),
     );
   }
 
@@ -470,6 +512,12 @@ export class ApprovalPosture {
     capturedAgent?: { approvalMode?: ApprovalMode };
     /** The start's Project, for its approval layer; see `defaultPosture`. */
     project?: Omit<ApprovalPostureProjectStart, 'mayGrantFullAccess'>;
+    /**
+     * A delegated Session's inherited start level, from server state only
+     * (`OrchestrationService.delegationApprovalDefault`); see
+     * `defaultPosture`. Read at a START only.
+     */
+    inherited?: ApprovalMode;
     modelOptions?: Record<string, unknown>;
     /** `startConfinement` or `standingConfinement`; required so every caller states it. */
     confinement: StationConfinement;
@@ -479,25 +527,48 @@ export class ApprovalPosture {
     if (!approvalKnobSupported(input.provider, input.acpControl))
       return input.modelOptions;
     const decision = this.decision(input.threadId);
+    // #4518, the turn-start gate: a thread whose recorded pick is above the
+    // managed ceiling starts no turn, and no (re)start, until someone lowers
+    // its mode. Its engine keeps whatever it ran; nothing reaches it. A
+    // recorded personal default is not a pick: it is lowered below instead,
+    // so it follows the ceiling in force now, whatever it was when recorded.
+    if (
+      decision &&
+      decision.source !== 'personal-default' &&
+      managedCeilingRefuses(decision.approvalMode)
+    )
+      throw new ManagedApprovalCeilingRefusedError();
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
     let mode: ApprovalMode | undefined;
     if (decision) {
-      mode =
-        decision.approvalMode === 'connection-default'
-          ? await this.resolveDefaultPick({
-              ...input,
-              durableTakeover:
-                input.provider === PROVIDER_ACP &&
-                input.acpControl === 'station',
-            })
-          : decision.approvalMode;
+      mode = await this.decidedMode(decision, {
+        ...input,
+        durableTakeover:
+          input.provider === PROVIDER_ACP && input.acpControl === 'station',
+      });
     } else {
+      // #4518: a carried posture is the default channel (a client's default,
+      // an automation's or a webhook's), so it is lowered, not refused.
       mode =
-        concrete(carried) ??
+        concreteWithinCeiling(carried) ??
         (input.phase === 'start'
           ? await this.defaultPosture(input)
           : this.reconfinedMode(input.threadId, input.confinement));
     }
+    // #4518: under a managed ceiling Station never leaves the posture to the
+    // engine's own settings, which can be broader (a Claude settings
+    // `defaultMode`, a Codex `approval_policy`). Where nothing above decides
+    // it sends Ask, which is at or below any ceiling: at every start (a new
+    // engine process keeps nothing Station applied to the one before), and
+    // at a turn on an engine this process has applied nothing to (one a
+    // previous process started). Ask, not the ceiling: the engine's own
+    // default may be stricter, and Station must not widen it.
+    if (
+      !mode &&
+      managedApprovalCeilingInForce() !== undefined &&
+      (input.phase === 'start' || !this.stationApplied.has(input.threadId))
+    )
+      mode = 'ask';
     if (!mode) return Object.keys(rest).length > 0 ? rest : undefined;
     const startConfinement =
       input.phase === 'start'
@@ -517,6 +588,48 @@ export class ApprovalPosture {
         () => observedConfined(this.deps.observedConfinement?.(input.threadId)),
       ),
     };
+  }
+
+  /**
+   * The posture a recorded decision stands for: a Default through
+   * `resolveDefaultPick`, a personal default lowered to the ceiling in
+   * force, a pick as recorded. `resolve` applies it; `effectiveLevel`
+   * reports it.
+   */
+  private async decidedMode(
+    decision: ApprovalPostureDecision,
+    input: {
+      threadId: string;
+      agentSlug?: string;
+      capturedAgent?: { approvalMode?: ApprovalMode };
+      durableTakeover?: boolean;
+    },
+  ): Promise<ApprovalMode | undefined> {
+    if (decision.approvalMode === 'connection-default')
+      return this.resolveDefaultPick(input);
+    return decision.source === 'personal-default'
+      ? clampToManagedCeiling(decision.approvalMode)
+      : decision.approvalMode;
+  }
+
+  /**
+   * The approval level `threadId`'s chat runs at, as Station decided it, before
+   * any confinement mapping (`applicableMode`): its conversation's recorded
+   * decision (a Default resolved for `agentSlug`), else the mode Station last
+   * passed its engine, else `undefined` (the engine's own settings decide, or
+   * this process never started it). The one derivation of "the parent's
+   * level" a delegated Session starts at
+   * (`OrchestrationService.delegationApprovalDefault`).
+   */
+  async effectiveLevel(input: {
+    threadId: string;
+    agentSlug?: string;
+  }): Promise<ApprovalMode | undefined> {
+    const decision = this.decision(input.threadId);
+    const mode = decision
+      ? await this.decidedMode(decision, input)
+      : this.stationApplied.get(input.threadId)?.mode;
+    return concrete(mode);
   }
 
   /**

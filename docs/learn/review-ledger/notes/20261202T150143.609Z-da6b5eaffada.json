@@ -1,0 +1,7 @@
+{
+  "revision": "d2be7d67cc3fbe9628fab048ad4db0ee17a1f219",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the turned-off engine paragraphs against EngineSignInPanel (engineOn: no mount check, no check or reconnect for an earlier finished attempt, Sign in and key save disabled with the stated sentence), EngineInstallTerminal (no install or retry while off, output stays readable) and cli-auth (detect-only lookup searches the held PATH and starts no login shell of its own). Corrected the lookup sentence to say exactly that.","inputs":["docs/guides/connections.md"]}
+  ]
+}

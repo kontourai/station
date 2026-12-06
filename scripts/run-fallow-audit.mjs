@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -16,6 +15,12 @@ import {
   fallowChildEnvironment,
   prepareFallowRun,
 } from './lib/fallow-base-cache.mjs';
+import {
+  assertWithinFallowMemoryBudget,
+  planFallowMemoryCap,
+  wrapFallowCommand,
+} from './lib/fallow-memory-bound.mjs';
+import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { scaleLivenessMs } from './lib/liveness-scale.mjs';
 import { ensureLivenessScale } from './lib/liveness-scale-resolve.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -33,7 +38,14 @@ function count(value, field) {
   return value;
 }
 
-/** Analysis metrics are observations, not measured test coverage or reviewed defects. */
+/**
+ * Analysis metrics are observations, not measured test coverage or reviewed defects.
+ *
+ * `duplication_clone_groups` counts clone GROUPS. Fallow 3.48 attributes
+ * duplication per clone REGION (one or more overlapping groups), so a region
+ * count is a different, smaller number; the code-health gate validates
+ * attribution against it (#5839) and names its unit.
+ */
 export function summarizeFallowReports(scope, reports) {
   if (scope === 'whole-tree') {
     const [dead, health, dupes] = reports;
@@ -83,9 +95,30 @@ export function fallowCommands(scope) {
   throw new Error(`Unknown Fallow scope: ${scope}`);
 }
 
-/** Watchdog for one fallow command; a liveness bound, scaled by host pressure. */
-export const FALLOW_WATCHDOG_BASE_MS = 120_000;
+/**
+ * Watchdog for one fallow command; a liveness bound, scaled by host pressure.
+ * Four minutes: a single-thread audit against a base fallow has not cached
+ * took 114 s on a loaded host (#5111).
+ */
+export const FALLOW_WATCHDOG_BASE_MS = 240_000;
 
+let defaultMemoryCap;
+/** Planned once per process: the probe starts a scope, and the warning prints once. */
+function processMemoryCap() {
+  if (!defaultMemoryCap) {
+    defaultMemoryCap = planFallowMemoryCap();
+    if (defaultMemoryCap.warning)
+      console.warn(`warning: ${defaultMemoryCap.warning}`);
+  }
+  return defaultMemoryCap;
+}
+
+/**
+ * Run one fallow command to a JSON report.
+ *
+ * `options.memoryCap` replaces the host's planned memory budget and
+ * `options.fallowEntry` the installed analyzer; both exist for tests.
+ */
 export async function runFallowAnalysis(
   root,
   command,
@@ -93,17 +126,25 @@ export async function runFallowAnalysis(
   args = [],
   options = {},
 ) {
+  const watchdogMs = scaleLivenessMs(FALLOW_WATCHDOG_BASE_MS, options.env);
+  // Each fallow child runs inside its own memory budget where the host can
+  // enforce one, so exceeding it fails this run, not its caller (#5111).
+  const memoryCap = options.memoryCap ?? processMemoryCap();
   // `fallow audit` leaves a full base checkout in its temp directory for every
-  // base commit: give each run a private one under Station's temp root and
-  // remove it when the run ends (#2529).
+  // base commit: give each run a private one under the disk-backed fallow
+  // cache root, never tmpfs (#5080), and remove it when the run ends (#2529).
   const fallowRun = prepareFallowRun();
-  const execution = executeOwnedCommand(
+  const eventsFile = join(fallowRun.directory, 'memory.events');
+  const startedAt = performance.now();
+  const launch = wrapFallowCommand(
+    memoryCap,
     process.execPath,
     [
-      fileURLToPath(import.meta.resolve('fallow/bin/fallow')),
+      options.fallowEntry ??
+        fileURLToPath(import.meta.resolve('fallow/bin/fallow')),
       command,
       '--threads',
-      '2',
+      String(memoryCap.threads),
       '--format',
       'json',
       '--quiet',
@@ -111,6 +152,11 @@ export async function runFallowAnalysis(
       outputFile,
       ...args,
     ],
+    eventsFile,
+  );
+  const execution = executeOwnedCommand(
+    launch.executable,
+    launch.args,
     undefined,
     `fallow ${command}`,
     {
@@ -127,29 +173,32 @@ export async function runFallowAnalysis(
       terminationForceMs: 2000,
       waitForSuiteSettlement,
     });
-  let interrupted = false;
-  const onSignal = () => {
-    interrupted = true;
+  let interruption;
+  const interrupt = (reason) => {
+    interruption ??= {
+      reason,
+      elapsedMs: Math.round(performance.now() - startedAt),
+    };
     void stop();
   };
+  const onSigint = () => interrupt('SIGINT');
+  const onSigterm = () => interrupt('SIGTERM');
   const capture = captureOwnedProcessOutput(execution, {
     maxBytes: 128 * 1024,
     onOverflow: stop,
   });
-  const timeout = setTimeout(
-    onSignal,
-    scaleLivenessMs(FALLOW_WATCHDOG_BASE_MS, options.env),
-  );
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
+  const timeout = setTimeout(() => interrupt('watchdog'), watchdogMs);
+  process.once('SIGINT', onSigint);
+  process.once('SIGTERM', onSigterm);
   try {
     const result = await execution.completion;
     if (execution.isAlive()) await stop();
     const output = capture.finish();
+    assertWithinFallowMemoryBudget(command, memoryCap, eventsFile);
     // Exit 1 can be a finding verdict. It is usable only with a complete,
     // separately written JSON report; a truncated stdout is never parsed.
     if (
-      interrupted ||
+      interruption ||
       result.error ||
       result.signal ||
       ![0, 1].includes(result.status) ||
@@ -167,7 +216,7 @@ export async function runFallowAnalysis(
         }
       }
       throw new Error(
-        `Fallow ${command} did not complete (status=${result.status ?? 'unknown'}, signal=${result.signal ?? 'none'}, errorCode=${typeof result.error?.code === 'string' ? redactVerificationOutput(result.error.code).slice(0, 80) : 'none'}, interrupted=${interrupted}, truncated=${output.truncated}): ${redactVerificationOutput(reason).slice(0, 1200)}`,
+        `Fallow ${command} did not complete (status=${result.status ?? 'unknown'}, signal=${result.signal ?? 'none'}, errorCode=${typeof result.error?.code === 'string' ? redactVerificationOutput(result.error.code).slice(0, 80) : 'none'}, interrupted=${Boolean(interruption)}, truncated=${output.truncated}, interruption=${interruption?.reason ?? 'none'}, watchdogMs=${watchdogMs}, interruptionMs=${interruption?.elapsedMs ?? 'none'}, elapsedMs=${Math.round(performance.now() - startedAt)}): ${redactVerificationOutput(reason).slice(0, 1200)}`,
       );
     }
     if (statSync(outputFile).size > 32 * 1024 * 1024)
@@ -175,8 +224,8 @@ export async function runFallowAnalysis(
     return JSON.parse(readFileSync(outputFile, 'utf8'));
   } finally {
     clearTimeout(timeout);
-    process.removeListener('SIGINT', onSignal);
-    process.removeListener('SIGTERM', onSignal);
+    process.removeListener('SIGINT', onSigint);
+    process.removeListener('SIGTERM', onSigterm);
     if (execution.isAlive()) await stop();
     fallowRun.release();
   }
@@ -202,15 +251,12 @@ export async function runFallowAudit(root, scope = 'changed') {
   const inventoryPath =
     scope === 'whole-tree' ? join(rawDirectory, 'inventory.json') : undefined;
   if (inventoryPath) {
-    const paths = execFileSync(
+    // The helper's bound, not a local 4 MiB one: this listing grows with the
+    // repository, and the tracked set alone is already over a third of that.
+    const paths = execFileSyncBounded(
       'git',
       ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
-      {
-        cwd: root,
-        encoding: 'utf8',
-        windowsHide: true,
-        maxBuffer: 4 * 1024 * 1024,
-      },
+      { cwd: root, encoding: 'utf8', windowsHide: true },
     )
       .split('\0')
       .filter(Boolean);
@@ -237,7 +283,7 @@ export async function runFallowAudit(root, scope = 'changed') {
     scope,
     completed: true,
     inventory: inventoryPath ? relative(root, inventoryPath) : undefined,
-    source_revision: execFileSync('git', ['rev-parse', 'HEAD'], {
+    source_revision: execFileSyncBounded('git', ['rev-parse', 'HEAD'], {
       cwd: root,
       encoding: 'utf8',
       windowsHide: true,
@@ -292,13 +338,23 @@ export async function runFallowAudit(root, scope = 'changed') {
 }
 
 if (invokedDirectly(import.meta.url)) {
-  await ensureLivenessScale();
   const args = process.argv.slice(2);
   if (args.some((arg) => arg !== '--whole-tree')) {
     console.error('usage: run-fallow-audit.mjs [--whole-tree]');
     process.exitCode = 1;
-  } else
+  } else if (
+    // A fallow audit can reach 5 GiB (#5080): queue for the host-wide
+    // heavy-check slot, however this runner was started.
+    !(await holdHeavyCheckSlotForProcess(
+      args.includes('--whole-tree')
+        ? 'fallow audit --whole-tree'
+        : 'fallow audit',
+    ))
+  )
+    process.exitCode = 1;
+  else
     try {
+      await ensureLivenessScale();
       console.log(
         JSON.stringify(
           await runFallowAudit(

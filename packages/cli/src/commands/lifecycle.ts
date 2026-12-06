@@ -41,6 +41,12 @@ import {
   resolve,
 } from 'node:path';
 import {
+  MANAGED_POLICY_INVALID_MARKER,
+  type ManagedPolicyUpdatesLimit,
+  managedRemoteClientsDenial,
+  managedUpdatesRefusal,
+} from '@kontourai/station-contracts/managed-policy';
+import {
   canonicalTenantAuthority,
   type HostedTenantRegistry,
   parseHostedTenantRegistry,
@@ -79,10 +85,11 @@ import {
 import {
   birthProvesReuse,
   lookupProcessBirthFingerprint,
+  resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
 import {
-  LITE_TELEMETRY_INVENTORY_REVISION,
   liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
 } from '@kontourai/station-shared/product-telemetry';
 import { spawnedStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
@@ -109,6 +116,20 @@ import {
   UI_IMMUTABLE_ASSET_PATTERN,
   uiDocumentContentSecurityPolicy,
 } from '@kontourai/station-shared/ui-document-policy';
+import {
+  createWindowsCommandGuardResolver,
+  createWindowsOwnedWorkerLauncher,
+} from '@kontourai/station-shared/windows-command-guard';
+import {
+  assertWindowsPrivateDirectory,
+  openWindowsPrivateFile,
+} from '@kontourai/station-shared/windows-file-security';
+import {
+  buildWindowsPrivateFileReadCommand,
+  hardenWindowsPathsTrusted,
+  WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+  windowsSystemUtilityPath,
+} from '@kontourai/station-shared/windows-path-trust';
 import { WORKLOAD_HOST_BUNDLE_NAME } from '@kontourai/station-supervisor/protocol';
 import {
   publishActiveLocalStation,
@@ -138,8 +159,18 @@ import {
   PACKAGED_RELEASE_MANIFEST_FILENAME,
   type PackagedReleaseChannel,
   type PackagedRuntimeChannel,
+  packagedReleaseVersion,
   validatePackagedReleaseManifest,
 } from './lifecycle-code-root.js';
+import { isLoopbackSelfAuthEndpoint } from './local-self-auth.js';
+import {
+  assertManagedInheritedStationHost,
+  installedRemoteClientsLimit,
+} from './managed-remote-clients.js';
+import {
+  installedManagedUpdates,
+  managedInstallerEnv,
+} from './managed-update-installer.js';
 import {
   captureStableProcessFingerprint,
   createAppShortcut,
@@ -151,6 +182,9 @@ import {
   promptYN,
   sleepSync,
 } from './platform.js';
+import { getProfileCredentialStore } from './profile-credentials.js';
+import { readProfileStore } from './profile-store.js';
+import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
 import type { CommandRunner } from './service.js';
 import {
   renderServiceStatusCommand,
@@ -165,10 +199,13 @@ import {
 import {
   DIRECT_LAUNCH_ENV,
   planServerLaunch,
+  readAdmittedGeneration,
   requestSupervisorSync,
   runSupervisorHandoff,
   SUPERVISOR_BUNDLE_FILENAME,
+  type SupervisorRequestTarget,
 } from './supervisor-launch.js';
+import { terminalSafeText } from './terminal-safe.js';
 import {
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
@@ -177,6 +214,7 @@ import {
   assertWindowsPathsTrusted,
   runWindowsTrustCommand,
 } from './windows-path-trust.js';
+import { createWindowsReadinessReader } from './windows-readiness-reader.js';
 
 // Moved to lifecycle-code-root.ts (#2675 B1); re-exported for existing importers.
 export {
@@ -185,6 +223,12 @@ export {
   PREBUILT_ARCHIVE_MARKER_FILENAME,
   validatePackagedReleaseManifest,
 } from './lifecycle-code-root.js';
+
+import {
+  type LoadedManagedPolicy,
+  ManagedPolicyInvalidError,
+} from '@kontourai/station-shared/managed-policy';
+import { loadInstalledManagedPolicyChecked } from './app-config-schema.js';
 
 const SERVER_ENTRY_FILENAME = 'command-station.js';
 
@@ -258,6 +302,7 @@ interface UiServerDeps {
 interface UiRequestHandlerDeps extends UiServerDeps {
   immutableAsset: RegExp;
   documentCsp: (scriptNonce?: string) => string;
+  readPrivateReadiness?: () => Promise<string | null>;
 }
 
 /**
@@ -286,14 +331,40 @@ interface UiRequestHandlerDeps extends UiServerDeps {
  * the unit test — no drift between the two.
  */
 export function uiRequestHandler(deps: UiServerDeps) {
-  return createUiRequestHandler(
+  const launchWindowsReadinessWorker = createWindowsOwnedWorkerLauncher({
+    spawn,
+    resolveGuard: createWindowsCommandGuardResolver({
+      sourceDirectory: deps.dir,
+      fallbackDirectory: import.meta.dirname,
+      stagedGuard: resolveWindowsBirthHelper(),
+    }),
+    timeoutMs: WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+  });
+  const reader =
+    process.platform === 'win32' && deps.readinessFile && deps.identity
+      ? createWindowsReadinessReader({
+          launch: (signal) =>
+            launchWindowsReadinessWorker(
+              windowsSystemUtilityPath('powershell'),
+              buildWindowsPrivateFileReadCommand(deps.readinessFile!),
+              signal,
+            ),
+          timeoutMs: WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+        })
+      : undefined;
+  const handler = createUiRequestHandler(
     {
       immutableAsset: UI_IMMUTABLE_ASSET_PATTERN,
       documentCsp: uiDocumentContentSecurityPolicy,
       ...deps,
+      readPrivateReadiness: reader?.read,
     },
     (method, path) => mediaUploadPolicy(method, path, MEDIA_UPLOAD_POLICIES),
   );
+  return Object.assign(handler, {
+    ready: reader?.read() ?? Promise.resolve(null),
+    close: () => reader?.close(),
+  });
 }
 
 function createUiRequestHandler(
@@ -1010,10 +1081,19 @@ function createUiRequestHandler(
     }
   };
 
-  const declaredReady = () => {
+  const declaredReady = async () => {
     if (!readinessFile || !identity) return true;
     let fd: number | undefined;
     try {
+      if (process.platform === 'win32') {
+        const content = await deps.readPrivateReadiness?.();
+        if (content === null || content === undefined) return false;
+        const state = JSON.parse(content);
+        return (
+          state?.health?.status === 'ready' &&
+          state?.health?.sha === identity.sha
+        );
+      }
       fd = fs.openSync(
         readinessFile,
         fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0),
@@ -1074,10 +1154,6 @@ function createUiRequestHandler(
         answerRequestFailure(res, error);
       }
     };
-    if (!declaredReady()) {
-      respond('unavailable');
-      return;
-    }
     if (!internalApiToken) {
       respond('unavailable');
       return;
@@ -1085,73 +1161,17 @@ function createUiRequestHandler(
     let settled = false;
     let connected = false;
     let deadline: ReturnType<typeof setTimeout> | undefined;
+    let request: import('node:http').ClientRequest | undefined;
     const finish = (state: 'ready' | 'degraded' | 'unavailable') => {
       if (settled) return;
       settled = true;
       if (deadline) clearTimeout(deadline);
       respond(state);
     };
-    const request = http.request(
-      {
-        host: '127.0.0.1',
-        port: upstreamPort,
-        path: '/api/system/identity',
-        method: 'GET',
-        // This connection is made only to the sibling loopback backend. Use
-        // the per-boot internal credential instead of treating loopback as
-        // authority: it recreates this UI process's own internal token and, in
-        // hosted mode, its already-resolved tenant attestation. Ordinary local
-        // mode still authenticates explicitly, and no browser caller headers
-        // are ever forwarded.
-        headers: {
-          [INTERNAL_TOKEN_HEADER]: internalApiToken,
-          [INTERNAL_CALLER_HEADER]: 'local',
-          ...(tenantId ? { [INTERNAL_TENANT_HEADER]: tenantId } : {}),
-        },
-      },
-      (response) => {
-        let raw = '';
-        response.setEncoding('utf8');
-        response.on('data', (chunk) => (raw += chunk));
-        // A backend that dies mid-answer is a failed connection, not a slow
-        // one: settle now rather than at the deadline as 'degraded'. `close`
-        // alone covers it — it follows every abort, errored or not — and a
-        // second `error` listener would only be redundant, untestable cover.
-        response.once('close', () => {
-          if (!response.complete) finish('unavailable');
-        });
-        response.on('end', () => {
-          try {
-            const upstreamIdentity = JSON.parse(raw);
-            // A supervised backend may hand off to a rebuilt bundle: its
-            // sha changes while the boot id this start minted does not.
-            finish(
-              response.statusCode === 200 &&
-                (identity?.supervised === true ||
-                  (upstreamIdentity?.sha ?? upstreamIdentity?.fullSha) ===
-                    identity?.sha) &&
-                upstreamIdentity?.bootId === identity?.bootId &&
-                upstreamIdentity?.instanceId === identity?.instanceId
-                ? 'ready'
-                : 'unavailable',
-            );
-          } catch {
-            finish('unavailable');
-          }
-        });
-      },
-    );
-    // A pooled keep-alive socket arrives already connected; a fresh one
-    // reports it through `connect`.
-    request.once('socket', (socket) => {
-      if (!socket.connecting) connected = true;
-      else socket.once('connect', () => (connected = true));
-    });
     deadline = setTimeout(() => {
       finish(connected ? 'degraded' : 'unavailable');
-      request.destroy();
+      request?.destroy();
     }, budgetMs);
-    request.once('error', () => finish('unavailable'));
     // The caller went away before an answer was written: nobody is waiting
     // for this check, so release the backend socket and the timer now rather
     // than holding both until the budget runs out. Same signal, for the same
@@ -1160,9 +1180,78 @@ function createUiRequestHandler(
       if (res.writableEnded || settled) return;
       settled = true;
       if (deadline) clearTimeout(deadline);
-      request.destroy();
+      request?.destroy();
     });
-    request.end();
+    void declaredReady()
+      .then((ready) => {
+        if (settled) return;
+        if (!ready) {
+          finish('unavailable');
+          return;
+        }
+        request = http.request(
+          {
+            host: '127.0.0.1',
+            port: upstreamPort,
+            path: '/api/system/identity',
+            method: 'GET',
+            // This connection is made only to the sibling loopback backend. Use
+            // the per-boot internal credential instead of treating loopback as
+            // authority: it recreates this UI process's own internal token and, in
+            // hosted mode, its already-resolved tenant attestation. Ordinary local
+            // mode still authenticates explicitly, and no browser caller headers
+            // are ever forwarded.
+            headers: {
+              [INTERNAL_TOKEN_HEADER]: internalApiToken,
+              [INTERNAL_CALLER_HEADER]: 'local',
+              ...(tenantId ? { [INTERNAL_TENANT_HEADER]: tenantId } : {}),
+            },
+          },
+          (response) => {
+            let raw = '';
+            response.setEncoding('utf8');
+            response.on('data', (chunk) => (raw += chunk));
+            // A backend that dies mid-answer is a failed connection, not a slow
+            // one: settle now rather than at the deadline as 'degraded'. `close`
+            // alone covers it — it follows every abort, errored or not — and a
+            // second `error` listener would only be redundant, untestable cover.
+            response.once('close', () => {
+              if (!response.complete) finish('unavailable');
+            });
+            response.on('end', () => {
+              try {
+                const upstreamIdentity = JSON.parse(raw);
+                // A supervised backend may hand off to a rebuilt bundle: its
+                // sha changes while the boot id this start minted does not.
+                finish(
+                  response.statusCode === 200 &&
+                    (identity?.supervised === true ||
+                      (upstreamIdentity?.sha ?? upstreamIdentity?.fullSha) ===
+                        identity?.sha) &&
+                    upstreamIdentity?.bootId === identity?.bootId &&
+                    upstreamIdentity?.instanceId === identity?.instanceId
+                    ? 'ready'
+                    : 'unavailable',
+                );
+              } catch {
+                finish('unavailable');
+              }
+            });
+          },
+        );
+        // A pooled keep-alive socket arrives already connected; a fresh one
+        // reports it through `connect`.
+        request.once('socket', (socket) => {
+          if (!socket.connecting) connected = true;
+          else socket.once('connect', () => (connected = true));
+        });
+        request.once('error', () => finish('unavailable'));
+        request.end();
+      })
+      .catch(() => {
+        finish('unavailable');
+        request?.destroy();
+      });
   };
   const unavailable = (
     res: import('node:http').ServerResponse,
@@ -1421,29 +1510,50 @@ export function buildUiServerScript(opts: {
   return `
     ${nameHelperShim}
     const http=require('http'),crypto=require('crypto'),fs=require('fs'),path=require('path');
-    const dir=${JSON.stringify(opts.uiDir)};
-    const mime=${JSON.stringify(UI_MIME_TYPES)};
-    const inject=${JSON.stringify(inject)};
-    const upstreamPort=${JSON.stringify(opts.upstreamPort)};
-    const backendPrefixes=${JSON.stringify(UI_PROXY_BACKEND_PREFIXES)};
-    const backendExcludedPrefixes=${JSON.stringify(UI_PROXY_EXCLUDED_PREFIXES)};
-    const backendNavigationPrefixes=${JSON.stringify(UI_PROXY_BACKEND_NAVIGATION_PREFIXES)};
-    const immutableAsset=new RegExp(${JSON.stringify(UI_IMMUTABLE_ASSET_PATTERN.source)});
+    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
+      {
+        dir: opts.uiDir,
+        mime: UI_MIME_TYPES,
+        inject,
+        upstreamPort: opts.upstreamPort,
+        backendPrefixes: UI_PROXY_BACKEND_PREFIXES,
+        backendExcludedPrefixes: UI_PROXY_EXCLUDED_PREFIXES,
+        backendNavigationPrefixes: UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
+        immutableAssetPattern: UI_IMMUTABLE_ASSET_PATTERN.source,
+        readinessFile: opts.readinessFile,
+        identity: opts.identity,
+        guardFallbackDirectory: import.meta.dirname,
+        stagedGuard:
+          process.platform === 'win32' ? resolveWindowsBirthHelper() : null,
+        workerExecutable: windowsSystemUtilityPath('powershell'),
+        workerArguments: opts.readinessFile
+          ? buildWindowsPrivateFileReadCommand(opts.readinessFile)
+          : [],
+        workerTimeoutMs: WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+        hostedTenantAuthorities: opts.hostedTenantAuthorities,
+        mediaUploadPolicies: MEDIA_UPLOAD_POLICIES,
+        uiPort: opts.uiPort,
+        host: opts.host ?? '0.0.0.0',
+      },
+    )};
+    const immutableAsset=new RegExp(immutableAssetPattern);
     const documentCsp=${uiDocumentContentSecurityPolicy.toString()};
-    const readinessFile=${JSON.stringify(opts.readinessFile)};
-    const identity=${JSON.stringify(opts.identity)};
+    const launchReadinessWorker=process.platform==='win32'?(${createWindowsOwnedWorkerLauncher.toString()})({spawn:require('child_process').spawn,resolveGuard:(${createWindowsCommandGuardResolver.toString()})({sourceDirectory:dir,fallbackDirectory:guardFallbackDirectory,stagedGuard}),timeoutMs:workerTimeoutMs}):undefined;
+    const readinessReader=process.platform==='win32'&&readinessFile&&identity?(${createWindowsReadinessReader.toString()})({launch:(signal)=>launchReadinessWorker(workerExecutable,workerArguments,signal),timeoutMs:workerTimeoutMs}):undefined;
+    const readPrivateReadiness=readinessReader?.read;
+    const readinessWarmup=readinessReader?.read();
     const internalApiToken=process.env.STATION_INTERNAL_API_TOKEN;
     const trustedTailscaleServeOrigin=process.env.STATION_TRUSTED_TAILSCALE_SERVE_ORIGIN;
-    const hostedTenantAuthorities=${JSON.stringify(opts.hostedTenantAuthorities)};
-    const mediaUploadPolicies=${JSON.stringify(MEDIA_UPLOAD_POLICIES)};
     const classifyMediaUpload=${mediaUploadPolicy.toString()};
     const uploadPolicy=(method,path)=>classifyMediaUpload(method,path,mediaUploadPolicies);
     const uiRequestHandler=(deps)=>(${createUiRequestHandler.toString()})(deps,uploadPolicy);
-    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp}));
+    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
+    server.once('close',()=>readinessReader?.close());
+    process.once('exit',()=>readinessReader?.close());
     (${configureHttpReceive.toString()})(server,uploadPolicy,mediaUploadPolicies.walkthrough.totalMs);
     (${configureHttpKeepAlive.toString()})(server);
     (${configureTerminalUpgrade.toString()})(server,require('net'),upstreamPort);
-    server.listen(${opts.uiPort},${JSON.stringify(opts.host ?? '0.0.0.0')});
+    Promise.resolve(readinessWarmup).then(()=>server.listen(uiPort,host));
     ${opts.exitWithLauncher ? "if(process.connected)process.on('disconnect',()=>process.exit(0));else process.exit(0);" : ''}
   `;
 }
@@ -1565,7 +1675,6 @@ export interface StartOptions extends InstanceSelector {
    * either way.
    */
   consentPort?: number;
-  features?: string;
   // Force a restart of an already-running instance (stop + start, reusing the
   // existing build). Distinct from `build`, which forces a rebuild.
   force?: boolean;
@@ -1767,6 +1876,7 @@ function removeStateRecord(
 
   const release = acquireFileMutationLock(`${record.statePath}.mutation`);
   let fd: number | undefined;
+  let nativeFile: ReturnType<typeof openWindowsPrivateFile> | undefined;
   let quarantine: string | undefined;
   try {
     const currentRecord = readInstanceStateFile(record.statePath);
@@ -1784,10 +1894,15 @@ function removeStateRecord(
     }
     quarantine = `${record.statePath}.quarantine-${process.pid}-${randomUUID()}`;
     renameSync(record.statePath, quarantine);
-    fd = openSync(
-      quarantine,
-      fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
-    );
+    if (process.platform === 'win32') {
+      nativeFile = openWindowsPrivateFile(quarantine, 'read', true);
+      fd = nativeFile.fileDescriptor();
+    } else {
+      fd = openSync(
+        quarantine,
+        fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
+      );
+    }
     const moved = fstatSync(fd);
     if (
       moved.dev !== record.stateIdentity.dev ||
@@ -1809,7 +1924,8 @@ function removeStateRecord(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
     throw error;
   } finally {
-    if (fd !== undefined) closeSync(fd);
+    if (nativeFile) nativeFile.close();
+    else if (fd !== undefined) closeSync(fd);
     release();
   }
 }
@@ -1846,6 +1962,9 @@ function readPriorPidInstanceState(
 }
 
 function validateInstanceStateDirectory(directory: string): void {
+  if (process.platform === 'win32') {
+    assertWindowsPrivateDirectory(directory);
+  }
   const info = lstatSync(directory);
   // POSIX permission bits are meaningless on Windows: `mkdirSync({mode:0o700})`
   // does not set them and `lstat().mode` is synthetic, so this check would
@@ -1866,7 +1985,13 @@ function validateInstanceStateDirectory(directory: string): void {
 }
 
 function ensureInstanceStateDirectory(directory: string): void {
+  const existed = existsSync(directory);
   mkdirSync(directory, { mode: 0o700, recursive: true });
+  if (process.platform === 'win32' && !existed) {
+    hardenWindowsPathsTrusted(runWindowsTrustCommand, [
+      { kind: 'directory', path: directory },
+    ]);
+  }
   validateInstanceStateDirectory(directory);
 }
 
@@ -1885,8 +2010,14 @@ function syncInstanceStateDirectory(directory: string): void {
 function readInstanceStateFile(path: string): InstanceStateRecord {
   validateInstanceStateDirectory(dirname(path));
   let fd: number | undefined;
+  let nativeFile: ReturnType<typeof openWindowsPrivateFile> | undefined;
   try {
-    fd = openSync(path, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+    if (process.platform === 'win32') {
+      nativeFile = openWindowsPrivateFile(path, 'read', true);
+      fd = nativeFile.fileDescriptor();
+    } else {
+      fd = openSync(path, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+    }
     const info = fstatSync(fd);
     if (
       !info.isFile() ||
@@ -1899,7 +2030,9 @@ function readInstanceStateFile(path: string): InstanceStateRecord {
         `Unsafe Station instance-state file (expected owned mode 0600): ${path}`,
       );
     }
-    const stateContent = readFileSync(fd, 'utf-8');
+    const stateContent = nativeFile
+      ? nativeFile.read(2 ** 31 - 1).toString('utf8')
+      : readFileSync(fd, 'utf-8');
     const parsed = JSON.parse(stateContent) as Partial<InstanceStateRecord>;
     const instanceId = parsed.instanceId;
     if (!instanceId || typeof instanceId !== 'string') {
@@ -1936,7 +2069,8 @@ function readInstanceStateFile(path: string): InstanceStateRecord {
       stateContent,
     };
   } finally {
-    if (fd !== undefined) closeSync(fd);
+    if (nativeFile) nativeFile.close();
+    else if (fd !== undefined) closeSync(fd);
   }
 }
 
@@ -2583,6 +2717,8 @@ function writeInstanceState(record: InstanceStateRecord): void {
   const backup = `${record.statePath}.prior-${process.pid}-${randomUUID()}`;
   let fd: number | undefined;
   let publishedFd: number | undefined;
+  let nativeTemporary: ReturnType<typeof openWindowsPrivateFile> | undefined;
+  let nativePublished: ReturnType<typeof openWindowsPrivateFile> | undefined;
   let temporaryIdentity: { dev: number; ino: number } | undefined;
   let publishedTemporary = false;
   try {
@@ -2590,15 +2726,20 @@ function writeInstanceState(record: InstanceStateRecord): void {
       readInstanceStateFile(record.statePath);
       linkSync(record.statePath, backup);
     }
-    fd = openSync(
-      temporary,
-      fsConstants.O_WRONLY |
-        fsConstants.O_CREAT |
-        fsConstants.O_EXCL |
-        (fsConstants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    fchmodSync(fd, 0o600);
+    if (process.platform === 'win32') {
+      nativeTemporary = openWindowsPrivateFile(temporary, 'create', true);
+      fd = nativeTemporary.fileDescriptor();
+    } else {
+      fd = openSync(
+        temporary,
+        fsConstants.O_WRONLY |
+          fsConstants.O_CREAT |
+          fsConstants.O_EXCL |
+          (fsConstants.O_NOFOLLOW ?? 0),
+        0o600,
+      );
+    }
+    if (process.platform !== 'win32') fchmodSync(fd, 0o600);
     writeFileSync(fd, serialized, 'utf8');
     fsyncSync(fd);
     const temporaryInfo = fstatSync(fd);
@@ -2606,10 +2747,15 @@ function writeInstanceState(record: InstanceStateRecord): void {
     renameSync(temporary, record.statePath);
     publishedTemporary = true;
     syncInstanceStateDirectory(instanceStateDir);
-    publishedFd = openSync(
-      record.statePath,
-      fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
-    );
+    if (process.platform === 'win32') {
+      nativePublished = openWindowsPrivateFile(record.statePath, 'read', true);
+      publishedFd = nativePublished.fileDescriptor();
+    } else {
+      publishedFd = openSync(
+        record.statePath,
+        fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
+      );
+    }
     const publishedInfo = fstatSync(publishedFd);
     if (
       !publishedInfo.isFile() ||
@@ -2626,9 +2772,13 @@ function writeInstanceState(record: InstanceStateRecord): void {
         `Failed to publish secure instance state: ${record.statePath}`,
       );
     }
-    closeSync(publishedFd);
+    if (nativePublished) nativePublished.close();
+    else closeSync(publishedFd);
+    nativePublished = undefined;
     publishedFd = undefined;
-    closeSync(fd);
+    if (nativeTemporary) nativeTemporary.close();
+    else closeSync(fd);
+    nativeTemporary = undefined;
     fd = undefined;
     rmSync(backup, { force: true });
     syncInstanceStateDirectory(instanceStateDir);
@@ -2651,10 +2801,11 @@ function writeInstanceState(record: InstanceStateRecord): void {
     syncInstanceStateDirectory(instanceStateDir);
     throw error;
   } finally {
-    if (publishedFd !== undefined) closeSync(publishedFd);
-    if (fd !== undefined) closeSync(fd);
+    if (nativePublished) nativePublished.close();
+    else if (publishedFd !== undefined) closeSync(publishedFd);
+    if (nativeTemporary) nativeTemporary.close();
+    else if (fd !== undefined) closeSync(fd);
     rmSync(temporary, { force: true });
-    rmSync(backup, { force: true });
     release();
   }
   // The record supersedes a prior-format pid file (source checkouts only).
@@ -2684,21 +2835,25 @@ export function homeFlag(
 }
 
 /**
- * The stop command a start prints. A prebuilt archive keeps an instance's
- * record in the Station root its home belongs to (#2675), so for any home but
- * the default the command names it; a bare `station stop` would search the
- * default home's root. A source checkout's records do not depend on the home.
+ * The home selector a start banner prints beside `--instance`: nothing for the
+ * default home, otherwise the home this start used. The Open line and the Stop
+ * line both take it from here, so a command copied from either selects the same
+ * Station.
  */
+function renderHomeSelector(
+  projectHome: string,
+  homeSource: LifecycleHomeSource,
+): string {
+  return homeSource === 'default' ? '' : homeFlag(projectHome);
+}
+
+/** The stop command a start prints: same selectors as its open command. */
 function renderStopCommand(
   instanceId: string,
   projectHome: string,
   homeSource: LifecycleHomeSource,
 ): string {
-  const home =
-    LIFECYCLE_CODE_ROOT.kind === 'prebuilt-archive' && homeSource !== 'default'
-      ? homeFlag(projectHome)
-      : '';
-  return `station stop${home} --instance=${instanceId}`;
+  return `station stop${renderHomeSelector(projectHome, homeSource)} --instance=${instanceId}`;
 }
 
 /**
@@ -2824,6 +2979,16 @@ function hostForUrl(host: string): string {
   return isIP(probeHost) === 6 ? `[${probeHost}]` : probeHost;
 }
 
+/** Whether a listener bound to `host` answers on a loopback address. */
+function listensOnLoopback(host: string): boolean {
+  return (
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1' ||
+    host.startsWith('127.')
+  );
+}
+
 function activeLocalApiBase(
   host: string,
   serverPort: number,
@@ -2833,7 +2998,7 @@ function activeLocalApiBase(
   if (host === '::1' || host.startsWith('127.')) {
     return `http://${hostForUrl(host)}:${serverPort}`;
   }
-  return undefined;
+  return `http://127.0.0.1:${serverPort}`;
 }
 
 function getReservedPorts(
@@ -3586,7 +3751,7 @@ function resolveSourceBuildManifest(): BuildManifest {
   }
   return {
     sha: releaseManifest.sha,
-    branch: releaseManifest.ref,
+    branch: `v${packagedReleaseVersion(releaseManifest)}`,
     builtAt: new Date().toISOString(),
   };
 }
@@ -3992,11 +4157,14 @@ const INTERNAL_PROXY_CALLER_HEADER = 'x-station-proxy-caller';
  *   positive evidence something else owns the port (lost port race or a
  *   draining previous boot). Never grounds for extending the deadline.
  * - 'http-error': a listener answered non-2xx.
+ * - 'supervisor-not-serving': the boot triple matched, but the supervisor
+ *   did not confirm the API read came from a stable serving generation.
  */
 export type IdentityWaitFailureKind =
   | 'no-listener'
   | 'request-timeout'
   | 'gateway-unavailable'
+  | 'supervisor-not-serving'
   | 'http-error'
   | 'identity-mismatch';
 
@@ -4041,6 +4209,8 @@ export function classifyIdentityWaitError(
 }
 
 export interface IdentityWaitOptions {
+  /** The parent that must admit the API generation during supervised start. */
+  supervisor?: { target: SupervisorRequestTarget; pid: number; port: number };
   /**
    * Liveness probe for the supervised child whose readiness is being awaited.
    * Providing it opts into bounded deadline extension: when the base deadline
@@ -4080,6 +4250,9 @@ export function childExitedBeforeReadinessMessage(
   if (lastKind === 'identity-mismatch') {
     return `Station process exited; ${url} answered as a different instance (${lastFailure}): ${mismatchDetail}`;
   }
+  if (lastKind === 'supervisor-not-serving') {
+    return `Station supervisor exited before confirming an admitted API generation at ${url}`;
+  }
   if (lastKind === 'http-error' || lastKind === 'gateway-unavailable') {
     return `Station process exited; ${url} answered ${lastFailure}`;
   }
@@ -4090,9 +4263,62 @@ function throwIfReadinessAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) throw new Error('Readiness wait abandoned');
 }
 
+type StartupIdentity = { instanceId: string; sha: string; bootId: string };
+
+function matchesStartupIdentity(
+  expected: StartupIdentity,
+  actual: Partial<StartupIdentity>,
+): boolean {
+  return (
+    actual.instanceId === expected.instanceId &&
+    actual.sha === expected.sha &&
+    actual.bootId === expected.bootId
+  );
+}
+
+async function confirmAdmittedIdentity(
+  supervisor: NonNullable<IdentityWaitOptions['supervisor']>,
+  expected: StartupIdentity,
+  url: string,
+  signal: AbortSignal,
+  headers?: Readonly<Record<string, string>>,
+): Promise<boolean> {
+  const binding = {
+    pid: supervisor.pid,
+    port: supervisor.port,
+  };
+  const first = await readAdmittedGeneration(
+    supervisor.target,
+    binding,
+    signal,
+  );
+  if (!first) return false;
+  // HTTP reports the launch identity, which a replacement inherits. The
+  // supervisor reports a separate boot ID for each generation. Hold that
+  // admission fixed across a fresh HTTP identity read.
+  const response = await requestIdentity(url, signal, headers, true);
+  if (!response.ok) {
+    await response.body?.cancel();
+    return false;
+  }
+  if (
+    !matchesStartupIdentity(
+      expected,
+      (await response.json()) as Partial<StartupIdentity>,
+    )
+  )
+    return false;
+  const last = await readAdmittedGeneration(supervisor.target, binding, signal);
+  return (
+    last?.generation === first.generation &&
+    last.pid === first.pid &&
+    last.bootId === first.bootId
+  );
+}
+
 export async function waitForIdentity(
   url: string,
-  expected: { instanceId: string; sha: string; bootId: string },
+  expected: StartupIdentity,
   timeoutMs = STARTUP_READINESS_TIMEOUT_MS,
   headers?: Readonly<Record<string, string>>,
   options?: IdentityWaitOptions,
@@ -4149,16 +4375,32 @@ export async function waitForIdentity(
           response.json(),
           deadlineExceeded,
         ])) as Partial<typeof expected>;
-        if (
-          actual.instanceId === expected.instanceId &&
-          actual.sha === expected.sha &&
-          actual.bootId === expected.bootId
-        ) {
-          return;
+        if (matchesStartupIdentity(expected, actual)) {
+          const supervisor = options?.supervisor;
+          if (
+            !supervisor ||
+            (await Promise.race([
+              confirmAdmittedIdentity(
+                supervisor,
+                expected,
+                url,
+                options?.signal
+                  ? AbortSignal.any([controller.signal, options.signal])
+                  : controller.signal,
+                headers,
+              ),
+              deadlineExceeded,
+            ]))
+          )
+            return;
+          lastFailure =
+            'supervisor has no matching admitted serving generation';
+          lastKind = 'supervisor-not-serving';
+        } else {
+          lastFailure = 'managed boot identity mismatch';
+          lastKind = 'identity-mismatch';
+          lastMismatchDetail = describeIdentityMismatch(expected, actual);
         }
-        lastFailure = 'managed boot identity mismatch';
-        lastKind = 'identity-mismatch';
-        lastMismatchDetail = describeIdentityMismatch(expected, actual);
       } else {
         lastFailure = `${response.status} ${response.statusText}`.trim();
         lastKind = classifyIdentityWaitStatus(response.status);
@@ -4349,15 +4591,16 @@ function probeTcpListenerOnce(
 /**
  * Node's fetch may append its own Host field to a caller-supplied Host. The
  * hosted ingress deliberately rejects duplicate Host fields, so use the node
- * HTTP client only for these internal exact-host probes. Local mode keeps its
- * existing fetch path byte-for-byte.
+ * HTTP client for these internal exact-host probes. The supervised admission
+ * confirmation also uses it without a connection pool.
  */
 function requestIdentity(
   url: string,
   signal: AbortSignal,
   headers?: Readonly<Record<string, string>>,
+  freshConnection = false,
 ): Promise<Response> {
-  if (!headers?.Host) {
+  if (!headers?.Host && !freshConnection) {
     return fetch(url, {
       headers: { Accept: 'application/json', ...headers },
       signal,
@@ -4369,6 +4612,7 @@ function requestIdentity(
       {
         headers: { Accept: 'application/json', ...headers },
         signal,
+        ...(freshConnection ? { agent: false } : {}),
       },
       (response) => {
         const chunks: Buffer[] = [];
@@ -4648,6 +4892,25 @@ export function lastFatalServerLogLine(logFile: string): string | null {
       break;
     }
   }
+  // A fail-closed refusal names its own cause; a later generic logger line
+  // (`FATAL … (station)`) must not hide it. The server writes the refusal
+  // as its own line, then the logger repeats it with paths redacted, so a
+  // line that starts with the marker wins over a later copy inside one.
+  const marker = `${MANAGED_POLICY_INVALID_MARKER}:`;
+  for (const own of [true, false]) {
+    for (let index = lines.length - 1; index >= from; index -= 1) {
+      const text = lines[index].trimStart();
+      const at = own
+        ? text.startsWith(marker)
+          ? 0
+          : -1
+        : text.indexOf(marker);
+      if (at >= 0) {
+        const line = text.slice(at).trim();
+        return line.length > 500 ? `${line.slice(0, 500)}…` : line;
+      }
+    }
+  }
   for (let index = lines.length - 1; index >= from; index -= 1) {
     const line = lines[index].trim();
     if (FATAL_LOG_LINE.test(line) || LOG_LEVEL_FATAL_LINE.test(line)) {
@@ -4748,7 +5011,9 @@ export async function waitForTcpOk(
 }
 
 export async function start(opts: StartOptions = {}): Promise<void> {
-  const { build, features, force, watch } = opts;
+  // `service run` starts here without passing the `start` or `dev` handler.
+  refuseStrandsRuntimeEnvironment(process.env);
+  const { build, force, watch } = opts;
   if (watch && build) {
     throw new Error(
       '--watch runs from source and builds nothing; --build does not apply.',
@@ -4756,9 +5021,36 @@ export async function start(opts: StartOptions = {}): Promise<void> {
   }
   // Watch mode serves the UI from Vite, which Station documents as
   // loopback-only (development.md), so it defaults to and requires loopback.
+  // #4515: a managed policy Station cannot enforce refuses the start here,
+  // before a server or UI host is spawned, with the loader `station policy
+  // check` uses (settings schema included). Leaving it to the server left
+  // the UI host listening, on every interface by default, for the whole
+  // refused start.
+  let installedPolicy: LoadedManagedPolicy | null;
+  try {
+    installedPolicy = loadInstalledManagedPolicyChecked();
+  } catch (error) {
+    if (!(error instanceof ManagedPolicyInvalidError)) throw error;
+    // The marker line, as the server prints it: the desktop sidecar and the
+    // failed-start report key on a line that starts with it.
+    console.error(error.message);
+    process.exitCode = 1;
+    return;
+  }
+  // #4519: under a managed policy without `remote` clients, the server
+  // refuses a non-loopback host, so default to loopback and say why here.
+  const remoteLimit = installedRemoteClientsLimit(() => installedPolicy);
   const host = normalizeLifecycleHost(
-    opts.host ?? (watch ? '127.0.0.1' : undefined),
+    opts.host ?? (watch || remoteLimit ? '127.0.0.1' : undefined),
   );
+  if (remoteLimit && !isLoopbackHost(host)) {
+    throw new Error(
+      `${managedRemoteClientsDenial(remoteLimit)} Station listens only on this computer; --host=${host} is not supported.`,
+    );
+  }
+  // The child's STATION_HOST is this launcher's host, so an inherited one
+  // would be dropped without a word; under the limit it is refused.
+  assertManagedInheritedStationHost(remoteLimit);
   if (watch && !isLoopbackHost(host)) {
     throw new Error(
       `--watch serves the Vite dev server, which is loopback-only; --host=${host} is not supported.`,
@@ -4902,6 +5194,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
 
   let serverStdio: any = 'ignore';
   let logDescriptor: number | null = null;
+  let nativeLog: ReturnType<typeof openWindowsPrivateFile> | undefined;
   const requestedLogDirectory = dirname(logFile);
   const homeRelation = relative(resolve(projectHome), requestedLogDirectory);
   const logDirectoryIsInsideHome =
@@ -4969,47 +5262,54 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     );
   }
   if (!hasExplicitLogFile || !logDirectoryExisted) {
-    chmodSync(logDirectory, 0o700);
-  }
-  {
-    if (existsSync(logFile)) {
-      const info = lstatSync(logFile);
-      if (!info.isFile() || info.isSymbolicLink()) {
-        throw new Error(`Log path must be a regular file: ${logFile}`);
-      }
-      if (
-        typeof process.getuid === 'function' &&
-        info.uid !== process.getuid()
-      ) {
-        throw new Error(
-          `Log path must be owned by the current user: ${logFile}`,
-        );
-      }
+    if (process.platform === 'win32') {
+      hardenWindowsPathsTrusted(runWindowsTrustCommand, [
+        { kind: 'directory', path: logDirectory },
+      ]);
+    } else {
+      chmodSync(logDirectory, 0o700);
     }
-    logDescriptor = openSync(
-      logFile,
-      fsConstants.O_APPEND |
-        fsConstants.O_CREAT |
-        fsConstants.O_WRONLY |
-        (fsConstants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    const openedInfo = fstatSync(logDescriptor);
-    if (!openedInfo.isFile()) {
-      closeSync(logDescriptor);
-      logDescriptor = null;
+  }
+  if (existsSync(logFile)) {
+    const info = lstatSync(logFile);
+    if (!info.isFile() || info.isSymbolicLink()) {
       throw new Error(`Log path must be a regular file: ${logFile}`);
     }
+    if (typeof process.getuid === 'function' && info.uid !== process.getuid()) {
+      throw new Error(`Log path must be owned by the current user: ${logFile}`);
+    }
+  }
+  try {
+    if (process.platform === 'win32') {
+      nativeLog = openWindowsPrivateFile(logFile, 'log', true);
+      logDescriptor = nativeLog.fileDescriptor();
+    } else {
+      logDescriptor = openSync(
+        logFile,
+        fsConstants.O_APPEND |
+          fsConstants.O_CREAT |
+          fsConstants.O_WRONLY |
+          (fsConstants.O_NOFOLLOW ?? 0),
+        0o600,
+      );
+    }
+    const openedInfo = fstatSync(logDescriptor);
+    if (!openedInfo.isFile())
+      throw new Error(`Log path must be a regular file: ${logFile}`);
     if (
       typeof process.getuid === 'function' &&
       openedInfo.uid !== process.getuid()
     ) {
-      closeSync(logDescriptor);
-      logDescriptor = null;
       throw new Error(`Log path must be owned by the current user: ${logFile}`);
     }
-    fchmodSync(logDescriptor, 0o600);
+    if (process.platform !== 'win32') fchmodSync(logDescriptor, 0o600);
     serverStdio = ['ignore', logDescriptor, logDescriptor];
+  } catch (error) {
+    if (nativeLog) nativeLog.close();
+    else if (logDescriptor !== null) closeSync(logDescriptor);
+    nativeLog = undefined;
+    logDescriptor = null;
+    throw error;
   }
 
   const serverEnv: Record<string, string> = {
@@ -5111,7 +5411,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
   if (opts.lifecycleJournal) {
     serverEnv.STATION_LIFECYCLE_JOURNAL = opts.lifecycleJournal;
   }
-  if (features) serverEnv.STATION_FEATURES = features;
   serverEnv.STATION_LOG_FILE = logFile;
 
   const watchPlan = watch
@@ -5124,22 +5423,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         poll: process.env.STATION_DEV_WATCH_POLL === '1',
       })
     : undefined;
-  let telemetryNoticesToShow: Array<'kontour' | 'operator'> = [
-    'kontour',
-    'operator',
-  ];
-  try {
-    const state = JSON.parse(
-      readFileSync(join(projectHome, 'config', 'telemetry-daily.json'), 'utf8'),
-    );
-    telemetryNoticesToShow = telemetryNoticesToShow.filter(
-      (publisher) =>
-        state.notices?.[publisher]?.inventoryRevision !==
-        LITE_TELEMETRY_INVENTORY_REVISION,
-    );
-  } catch {
-    // The server records the log receipt asynchronously after HTTP readiness.
-  }
   // The supervisor, when this start runs one, is the process spawned here:
   // it forks the core server and owns the instance from now on.
   const launch = planServerLaunch({
@@ -5202,7 +5485,8 @@ export async function start(opts: StartOptions = {}): Promise<void> {
       );
     }
   } finally {
-    if (logDescriptor !== null) closeSync(logDescriptor);
+    if (nativeLog) nativeLog.close();
+    else if (logDescriptor !== null) closeSync(logDescriptor);
   }
   let uiProc: ReturnType<typeof spawn> | undefined;
   let generation: InstanceStateRecord;
@@ -5383,11 +5667,25 @@ export async function start(opts: StartOptions = {}): Promise<void> {
         waitForIdentity(
           hostedProbeAuthority
             ? `http://${healthHost}:${uiPort}/api/system/identity`
-            : `http://${healthHost}:${serverPort}/api/system/identity`,
+            : host === '0.0.0.0'
+              ? `http://${healthHost}:${serverPort}/api/system/identity`
+              : `${activeLocalApiBase(host, serverPort)}/api/system/identity`,
           { instanceId, sha: serverEnv.STATION_BUILD_SHA, bootId },
           STARTUP_READINESS_TIMEOUT_MS,
           readinessHeaders,
-          { childAlive: childAliveProbe(serverProc.pid), signal },
+          {
+            childAlive: childAliveProbe(serverProc.pid),
+            signal,
+            ...(launch.supervised
+              ? {
+                  supervisor: {
+                    target: supervisorTarget(generation),
+                    pid: serverProc.pid!,
+                    port: serverPort,
+                  },
+                }
+              : {}),
+          },
         ),
       (signal) =>
         waitForTcpOk(host, serverPort + 2, STARTUP_READINESS_TIMEOUT_MS, {
@@ -5413,7 +5711,56 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           { childAlive: childAliveProbe(uiProc.pid), signal },
         ),
     ]);
-    if (telemetryNoticesToShow.length) console.error(liteTelemetryNoticeText());
+    if (
+      installedPolicy?.summary.limits.telemetry !== false &&
+      ['', '0', undefined].includes(serverEnv.DO_NOT_TRACK) &&
+      !['off', 'lite', 'full'].includes(
+        serverEnv.STATION_TELEMETRY_TIER?.trim() ?? '',
+      )
+    ) {
+      let hasSavedChoices = false;
+      // A usage-sharing choice that did not finish is undone by the server on
+      // its next start, so what it saved does not count as a choice yet: while
+      // its journal stands (anything but a clear absence) the notice is
+      // printed. The server's own stderr goes to the instance log, never to
+      // this terminal.
+      let choiceUnfinished = false;
+      try {
+        statSync(join(projectHome, 'config', 'telemetry-consent-pending.json'));
+        choiceUnfinished = true;
+      } catch (error) {
+        choiceUnfinished = (error as NodeJS.ErrnoException)?.code !== 'ENOENT';
+      }
+      try {
+        const config = JSON.parse(
+          readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
+        );
+        hasSavedChoices =
+          (config.telemetryTier?.kontour !== undefined &&
+            config.telemetryTier?.operator !== undefined) ||
+          typeof config.telemetryEnabled === 'boolean';
+        if (choiceUnfinished) hasSavedChoices = false;
+      } catch {
+        // The running server also reports outstanding choices in its log.
+      }
+      if (!hasSavedChoices) {
+        // A bare `station telemetry confirm` names no Station and is refused
+        // (`authentication_required`) from a terminal that never paired with
+        // this one, and `--api-base` alone carries no credential. So the
+        // notice points at the app, and the terminal path is the pair that
+        // works as printed: an IP-literal loopback endpoint (bearer
+        // credentials refuse a bare `localhost`), then the saved Station. A
+        // listener bound only to a non-loopback address cannot be reached on
+        // loopback, so it gets the in-app path alone.
+        console.error(liteTelemetryNoticeText());
+        if (listensOnLoopback(host)) {
+          for (const line of liteTelemetryTerminalLines(
+            activeLocalApiBase(host, serverPort),
+          ))
+            console.error(line);
+        }
+      }
+    }
     const activeApiBase = activeLocalApiBase(host, serverPort);
     if (activeApiBase) {
       publishActiveLocalStation(
@@ -5447,7 +5794,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     // working with no other signal.
     // Same selectors this instance was started with, so the command works as
     // printed (like the "Stop with" line below).
-    const openHome = homeSource === 'default' ? '' : homeFlag(projectHome);
+    const openHome = renderHomeSelector(projectHome, homeSource);
     console.log(
       `            (single-use sign-in link; \`station open --print${openHome} --instance=${instanceId}\` makes a new one)`,
     );
@@ -5462,7 +5809,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     const consentState = hostedProbeAuthority
       ? null
       : await fetchConsentAvailability(
-          `http://${healthHost}:${serverPort}/api/system/instance`,
+          `${activeLocalApiBase(host, serverPort)}/api/system/instance`,
           readinessHeaders,
         );
     if (consentState?.status === 'listening') {
@@ -5608,6 +5955,139 @@ function findRunningTarget(
   return match;
 }
 
+/** How long `station restart` waits for the instance to list its turns. */
+const RUNNING_TURNS_READ_TIMEOUT_MS = 3_000;
+/** Titles listed before the rest are only counted. */
+const RUNNING_TURN_TITLES_SHOWN = 10;
+
+/**
+ * The agent turns running on an instance, as its
+ * `GET /api/system/core-update/running-turns` lists them for this caller.
+ * `hiddenCount` counts the ones in sessions the caller may not read.
+ */
+export interface RunningTurnsReport {
+  turns: Array<{ title: string | null; engine: string }>;
+  hiddenCount: number;
+}
+
+/**
+ * The Station saved on this device whose endpoint is this instance (an
+ * IP-literal loopback origin on its server port), with the credential it was
+ * paired or self-authorized with. Loopback is not authority to the server,
+ * so without one there is nothing to read the route with; no credential is
+ * minted here, and none saved for any other endpoint is ever sent.
+ */
+function savedInstanceCredential(
+  record: Pick<InstanceStateRecord, 'serverPort'>,
+): { apiBase: string; credential: string } | undefined {
+  for (const profile of readProfileStore().profiles) {
+    if (!profile.credentialRef) continue;
+    if (!isLoopbackSelfAuthEndpoint(profile.endpoint)) continue;
+    const endpoint = new URL(profile.endpoint);
+    if (endpoint.protocol !== 'http:') continue;
+    if (Number(endpoint.port) !== record.serverPort) continue;
+    const credential = getProfileCredentialStore().get(profile.credentialRef);
+    if (credential) return { apiBase: endpoint.origin, credential };
+  }
+  return undefined;
+}
+
+/**
+ * What a restart of this instance is about to interrupt, read from the
+ * instance itself. Best effort, and never a reason to hold the restart:
+ * `undefined` when this device holds no credential for the instance, when it
+ * does not answer in time or refuses, or when its answer is not the route's
+ * shape (an older server).
+ */
+export async function readRunningTurns(
+  record: Pick<InstanceStateRecord, 'serverPort'>,
+  options: { timeoutMs?: number } = {},
+): Promise<RunningTurnsReport | undefined> {
+  try {
+    const saved = savedInstanceCredential(record);
+    if (!saved) return undefined;
+    const response = await fetch(
+      `${saved.apiBase}/api/system/core-update/running-turns`,
+      {
+        redirect: 'error',
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${saved.credential}`,
+        },
+        signal: AbortSignal.timeout(
+          options.timeoutMs ?? RUNNING_TURNS_READ_TIMEOUT_MS,
+        ),
+      },
+    );
+    if (!response.ok) return undefined;
+    const body = (await response.json()) as {
+      turns?: unknown;
+      hiddenCount?: unknown;
+    } | null;
+    if (!body || !Array.isArray(body.turns)) return undefined;
+    return {
+      turns: body.turns.flatMap(
+        (turn: { title?: unknown; engine?: unknown }) =>
+          turn && typeof turn.engine === 'string' && turn.engine
+            ? [
+                {
+                  title:
+                    typeof turn.title === 'string' && turn.title
+                      ? turn.title
+                      : null,
+                  engine: turn.engine,
+                },
+              ]
+            : [],
+      ),
+      hiddenCount:
+        typeof body.hiddenCount === 'number' &&
+        Number.isSafeInteger(body.hiddenCount) &&
+        body.hiddenCount > 0
+          ? body.hiddenCount
+          : 0,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The lines that tell the operator what is about to be interrupted: how many
+ * turns, the titles this device may read, and a count of the rest. Empty when
+ * nothing is running or nothing could be read. A title is another session's
+ * text, so it is escaped for the terminal.
+ */
+export function describeRunningTurns(
+  report: RunningTurnsReport | undefined,
+): string[] {
+  if (!report) return [];
+  const total = report.turns.length + report.hiddenCount;
+  if (total === 0) return [];
+  const lines = [
+    `${total} agent ${total === 1 ? 'turn is' : 'turns are'} running and will be interrupted:`,
+  ];
+  for (const turn of report.turns.slice(0, RUNNING_TURN_TITLES_SHOWN)) {
+    lines.push(
+      `  · ${terminalSafeText(turn.title ?? 'Untitled session')} (${terminalSafeText(turn.engine)})`,
+    );
+  }
+  const unlisted = report.turns.length - RUNNING_TURN_TITLES_SHOWN;
+  if (unlisted > 0) lines.push(`  · ${unlisted} more`);
+  if (report.hiddenCount > 0) {
+    const sessions =
+      report.hiddenCount === 1
+        ? 'a session this device may not read'
+        : 'sessions this device may not read';
+    lines.push(
+      report.turns.length > 0
+        ? `  · ${report.hiddenCount} more in ${sessions}`
+        : `  · ${report.hiddenCount} in ${sessions}`,
+    );
+  }
+  return lines;
+}
+
 function describeDirectStart(record: InstanceStateRecord): string {
   return `Station instance ${record.instanceId} runs without the process supervisor (an earlier CLI started it, or ${DIRECT_LAUNCH_ENV}=1 was set)`;
 }
@@ -5616,16 +6096,24 @@ function describeDirectStart(record: InstanceStateRecord): string {
  * `station restart`: hands the instance to a new core server generation
  * through its supervisor. Connections wait in the supervisor's listeners
  * while the generations swap; a generation that fails to come up is rolled
- * back to the entry that was serving. Resolves once the new generation
- * serves; throws when the handoff rolled back or was refused.
+ * back to the entry that was serving. Agent turns do not survive the swap:
+ * the ones running are printed first, when this device can read them.
+ * Resolves once the new generation serves; throws when the handoff rolled
+ * back or was refused.
  */
 export async function restart(opts: StopOptions = {}): Promise<void> {
+  // Refuse before asking the supervisor to drain the healthy generation.
+  loadInstalledManagedPolicyChecked();
   const record = findRunningTarget(opts, 'restart');
   if (!record.supervised) {
     throw new Error(
       `${describeDirectStart(record)}, so it cannot restart in place. Restart it with \`station start --force\`, passing the options it was started with.`,
     );
   }
+  // The handoff stops the serving generation's engines: say what that
+  // interrupts before it happens. Nothing is asked, and nothing waits on it.
+  for (const line of describeRunningTurns(await readRunningTurns(record)))
+    console.log(line);
   console.log(`Handing ${record.instanceId} to a new core generation…`);
   const result = await runSupervisorHandoff(
     supervisorTarget(record),
@@ -5921,9 +6409,18 @@ function assertStationHomeInactive(
   // only handle a reader has for stopping the thing, and findRunning discards
   // it (station#3064 made this population include supervised services, whose
   // remedy is a different command).
-  const registryPathExists =
-    operation !== 'reset' &&
-    existsSync(resolveInstanceRegistryPath(projectHome));
+  const registryPath = resolveInstanceRegistryPath(projectHome);
+  let registryPathExists = true;
+  try {
+    if (!lstatSync(registryPath).isFile()) {
+      throw new Error(
+        `Station instance registry is not a regular file: ${registryPath}`,
+      );
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    registryPathExists = false;
+  }
   const homeInstances = registryPathExists
     ? findRunningHomeInstances(projectHome)
     : [];
@@ -6131,6 +6628,7 @@ function assertSafePackagedDirectory(path: string, description: string): void {
  */
 function delegatePackagedUpgradeIfPresent(
   beforeInstall: (stationHome: string, installRoot: string) => void,
+  managedUpdates: ManagedPolicyUpdatesLimit | null = null,
 ): string | null {
   if (existsSync(join(CWD, '.git'))) return null;
   const releasesRoot = resolve(CWD, '..');
@@ -6159,7 +6657,7 @@ function delegatePackagedUpgradeIfPresent(
   const state = readSafePackagedInstallState(
     join(installRoot, '.station-release-state.json'),
   );
-  // The manifest's `channel` is the runtime channel (stable|beta|nightly); the
+  // The manifest's `channel` is the runtime channel (stable|nightly); the
   // persisted ring is a release channel, so compare releaseChannel to
   // releaseChannel.
   if (manifest.releaseChannel !== state.releaseChannel) {
@@ -6184,6 +6682,14 @@ function delegatePackagedUpgradeIfPresent(
   ) {
     throw new Error('packaged current link does not resolve to this release');
   }
+  // #4522: the managed policy decides where this ring may update from (or
+  // that it may not), before the service check and the installer run.
+  const managedEnv = managedInstallerEnv({
+    updates: managedUpdates,
+    ring: state.releaseChannel,
+    platform: process.platform,
+    requestedManifestUrl: process.env.STATION_INSTALL_PUBLIC_MANIFEST_URL,
+  });
   // install.sh on Linux and macOS, install.ps1 on Windows (#2675 W2).
   const installer = packagedInstallerCommand(CWD);
   readSafePackagedFile(installer.file, 'packaged release installer');
@@ -6208,6 +6714,8 @@ function delegatePackagedUpgradeIfPresent(
       ...(manifestUrl
         ? { STATION_INSTALL_PUBLIC_MANIFEST_URL: manifestUrl }
         : {}),
+      // Last, so a mirror replaces the recorded manifest.
+      ...managedEnv,
     },
     stdio: 'inherit',
     windowsHide: true,
@@ -6429,7 +6937,7 @@ export function renderPrebuiltArchiveUpgradeRefusal(
 ): string {
   const { release } = codeRoot;
   return [
-    `station upgrade cannot update a prebuilt Station archive in place: ${codeRoot.root} is ${release.ref} (${release.sha.slice(0, 12)}, ${release.releaseChannel} ring), and install.sh did not install it. Nothing was changed.`,
+    `station upgrade cannot update a prebuilt Station archive in place: ${codeRoot.root} is v${packagedReleaseVersion(release)} (${release.sha.slice(0, 12)}, ${release.releaseChannel} ring), and install.sh did not install it. Nothing was changed.`,
     'Install through install.sh to get upgrades (`station upgrade` re-runs the installer that installed the version).',
     'To move this copy to a newer version by hand: download the newer station-server-<os>-<arch> archive for this ring, run `station stop` here, extract the new archive into its own directory, and run `station start` from there.',
     `Instance state for the ${release.channel} channel lives in ${stateDir}, outside every version directory, so the new version sees and stops what this one started.`,
@@ -6437,6 +6945,15 @@ export function renderPrebuiltArchiveUpgradeRefusal(
 }
 
 export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
+  // #4522: first, before any refusal that would suggest another way to
+  // update. An installed policy Station cannot read refuses the upgrade the
+  // way it refuses server startup.
+  const managedUpdates = installedManagedUpdates();
+  // `off` refuses every install kind; a disallowed nightly is checked
+  // against the packaged ring below, the only install with one.
+  const managedOff = managedUpdatesRefusal(managedUpdates, null);
+  if (managedOff)
+    throw new Error(`station upgrade: ${managedOff}. Nothing was changed.`);
   if (
     LIFECYCLE_CODE_ROOT.kind === 'prebuilt-archive' &&
     !isInstallerOwnedArchiveVersion(LIFECYCLE_CODE_ROOT.root)
@@ -6463,11 +6980,18 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
           ? { archiveInstallRoot: installRoot }
           : {}),
       }),
+    managedUpdates,
   );
   if (packagedStationHome !== null) {
     reportSchedulingPolicyUpgradeGuidance(packagedStationHome);
     return;
   }
+  // #4522: a source checkout pulls from its git remote, which the mirror
+  // does not serve.
+  if (managedUpdates?.feedUrl !== undefined)
+    throw new Error(
+      "station upgrade: This machine's managed policy takes updates only from the organization's mirror, which a source checkout cannot update from. Nothing was changed.",
+    );
   // Source checkout: only services installed from THIS checkout are raced by
   // its rebuild (`service install` records the checkout as `repoPath`).
   assertNoSupervisingService(

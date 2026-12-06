@@ -21,10 +21,15 @@
  * node as successful, so neither suite alone covers the behaviour.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { act, createRef } from 'react';
+import { act, createRef, type RefObject, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import type { HomeWorkItem } from '../views/home/home-view-model';
+
+// Focus restoration is isolated from the host's project catalogue query.
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [] }),
+}));
 
 const tasks: HomeWorkItem[] = [
   {
@@ -64,24 +69,38 @@ afterEach(() => {
   // hook already emptied it. Each test removes the nodes it appended.
 });
 
+function SheetHost({
+  triggerRef,
+  onClose,
+}: {
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <MobileInboxPanel
+      open={open}
+      tasks={tasks}
+      activeChatSessionId={null}
+      triggerRef={triggerRef}
+      onClose={() => {
+        onClose();
+        setOpen(false);
+      }}
+      onFocusChat={vi.fn()}
+      onOpenConversation={vi.fn()}
+      onOpenSession={vi.fn()}
+      now={Date.now()}
+    />
+  );
+}
+
 function mountSheet(trigger: HTMLButtonElement, onClose = vi.fn()) {
   const triggerRef = createRef<HTMLButtonElement>() as {
     current: HTMLButtonElement | null;
   };
   triggerRef.current = trigger;
-  const view = render(
-    <MobileInboxPanel
-      open
-      tasks={tasks}
-      activeChatSessionId={null}
-      triggerRef={triggerRef}
-      onClose={onClose}
-      onFocusChat={vi.fn()}
-      onOpenConversation={vi.fn()}
-      onOpenSession={vi.fn()}
-      now={Date.now()}
-    />,
-  );
+  const view = render(<SheetHost triggerRef={triggerRef} onClose={onClose} />);
   return { view, onClose };
 }
 
@@ -96,7 +115,7 @@ describe('MobileInboxPanel return focus (station#1245)', () => {
     mountSheet(trigger);
     expect(document.activeElement).not.toBe(trigger);
 
-    fireEvent.keyDown(screen.getByRole('region', { name: 'Inbox' }), {
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Chats' }), {
       key: 'Escape',
     });
     act(() => {
@@ -123,7 +142,7 @@ describe('MobileInboxPanel return focus (station#1245)', () => {
     trigger.focus();
 
     mountSheet(trigger);
-    fireEvent.keyDown(screen.getByRole('region', { name: 'Inbox' }), {
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Chats' }), {
       key: 'Escape',
     });
     // Switching chat re-rendered the header the trigger lived in.
@@ -149,7 +168,7 @@ describe('MobileInboxPanel return focus (station#1245)', () => {
     trigger.focus();
 
     mountSheet(trigger);
-    fireEvent.keyDown(screen.getByRole('region', { name: 'Inbox' }), {
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Chats' }), {
       key: 'Escape',
     });
     bar.remove();

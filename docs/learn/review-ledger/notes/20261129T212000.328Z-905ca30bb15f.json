@@ -1,0 +1,7 @@
+{
+  "revision": "23d8832969820f713d92e08005ab44be1f7d21c2",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Edited the first-run Home paragraphs: a signed-out row has a Sign in button (Claude Code and Codex start the engine's own sign-in on the host; Claude Code asks for the code it shows), the sheet closes itself when the engine says signed in and offers the engine's command with an automatic re-check; with none signed in Start reads Sign in and start, keeps the message, sends it on that engine and records it as the default unless one is stored; Use on an engine whose sign-in cannot be checked; Cancel stops the login. Checked against HomeStartComposer, FoundEngines, first-run-start, EngineAccountSignInSheet and SignInAndStart.test.tsx.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/hooks/useStartSelection.ts","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/settings/AboutYouSettings.tsx"]}
+  ]
+}

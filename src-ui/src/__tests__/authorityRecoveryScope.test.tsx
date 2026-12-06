@@ -421,11 +421,11 @@ describe('recovery request authority (real SDK guards)', () => {
         recoveryDisclosureKey(urlA, scopeAKey!),
       ),
     ).toBeUndefined();
-    expect(screen.getByText('Try again')).not.toBeNull();
+    expect(screen.getByText('Retry')).not.toBeNull();
 
     // The retry is a NEW intent against the current authority: it
     // dispatches once more and the acknowledgement lands on B's entry.
-    fireEvent.click(screen.getByText('Try again'));
+    fireEvent.click(screen.getByText('Retry'));
     await waitFor(() =>
       expect(
         harness.fetchLog.filter((entry) =>
@@ -484,7 +484,7 @@ async function renderPairedDisclosure(options: {
         { status: 403 },
       );
     }
-    if (last?.url.endsWith('/config/app')) {
+    if (last && new URL(last.url).pathname.endsWith('/config/app')) {
       if (last.method === 'PUT' && options.writeError)
         return new Response(
           JSON.stringify({ success: false, error: options.writeError }),
@@ -550,7 +550,7 @@ describe('paired-device disclosure decisions', () => {
       endpointConfigured: true,
       choose: true,
     });
-    const save = await screen.findByRole('button', { name: 'Save choice' });
+    const save = await screen.findByRole('button', { name: 'Turn off' });
     await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
     fireEvent.click(save);
     await waitFor(() =>
@@ -559,6 +559,9 @@ describe('paired-device disclosure decisions', () => {
       ),
     );
     const write = harness.fetchLog.find((entry) => entry.method === 'PUT');
+    expect(new URL(write!.url).searchParams.get('telemetryConfirmation')).toBe(
+      'onboarding',
+    );
     expect(JSON.parse(String(write?.body))).toEqual({
       telemetryTier: { kontour: 'off', operator: 'off' },
     });
@@ -587,13 +590,13 @@ describe('paired-device disclosure decisions', () => {
       writeError: reason,
       choose: true,
     });
-    const save = await screen.findByRole('button', { name: 'Save choice' });
+    const save = await screen.findByRole('button', { name: 'Turn off' });
     await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
     fireEvent.click(save);
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Your sharing choice could not be saved',
     );
-    expect(screen.getByRole('button', { name: 'Save choice' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Turn off' })).toBeTruthy();
     expect(
       harness.fetchLog.filter((entry) =>
         entry.url.endsWith('/acknowledgements'),
@@ -633,7 +636,7 @@ describe('protected Settings disclosure decisions (real SDK)', () => {
     };
     harness.plan.set('', async () => {
       const request = harness.fetchLog.at(-1)!;
-      if (request.url.endsWith('/config/app'))
+      if (new URL(request.url).pathname.endsWith('/config/app'))
         return okResponse({
           success: true,
           data: { telemetryTier: { kontour: 'off', operator: 'off' } },
@@ -653,7 +656,7 @@ describe('protected Settings disclosure decisions (real SDK)', () => {
     const view = renderProtectedTree();
     const home = await addHome('protected-consent');
     await switchTo(home.id);
-    const save = await screen.findByRole('button', { name: 'Save choice' });
+    const save = await screen.findByRole('button', { name: 'Turn off' });
     await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
     fireEvent.click(save);
     await waitFor(() =>
@@ -663,7 +666,10 @@ describe('protected Settings disclosure decisions (real SDK)', () => {
     );
     const writes = harness.fetchLog.filter((entry) => entry.method !== 'GET');
     expect(writes.map(({ url, method }) => ({ url, method }))).toEqual([
-      { url: `${home.url}/config/app`, method: 'PUT' },
+      {
+        url: `${home.url}/config/app?telemetryConfirmation=onboarding`,
+        method: 'PUT',
+      },
     ]);
     expect(JSON.parse(String(writes[0].body))).toEqual({
       telemetryTier: { kontour: 'off', operator: 'off' },

@@ -5,22 +5,22 @@ import {
   trackRecentAgent,
 } from '../../hooks/useRecentAgents';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
-import { AgentGlyph } from '../icons/Glyph';
-import {
-  ResponsiveDialogCloseButton,
-  ResponsiveDialogSurface,
-} from '../ResponsiveDialogSurface';
+import { Dialog } from '../Dialog';
+import { AgentGlyph, PlayGlyph } from '../icons/Glyph';
 import { Empty } from '../state';
 import { buildNewTerminalItems } from './utils';
 
 export function NewTerminalModal({
   connections,
+  scripts,
   onSelect,
   onClose,
 }: {
   connections: ACPConnectionInfo[];
+  /** The Project's package scripts; choosing one runs it. */
+  scripts?: readonly { name: string; command: string }[];
   onSelect: (
-    type: 'shell' | 'agent',
+    type: 'shell' | 'agent' | 'script',
     slug?: string,
     connectionId?: string,
   ) => void;
@@ -34,6 +34,7 @@ export function NewTerminalModal({
     connections,
     filter,
     getRecentAgentSlugs(),
+    scripts,
   );
 
   const selectItem = (item: (typeof items)[number]) => {
@@ -64,20 +65,21 @@ export function NewTerminalModal({
   };
 
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
-      ariaLabel="New terminal"
-      overlayClassName="coding-layout__new-terminal-overlay"
-      panelClassName="coding-layout__new-terminal-modal"
+    <Dialog
+      title="New terminal"
+      closeLabel="Close new terminal"
+      size="sm"
       initialFocusRef={inputRef}
       initialFocusPolicy="desktop"
       onClose={onClose}
     >
-      <div className="coding-layout__new-terminal-header">
+      <div className="filter-toolbar">
         <input
           ref={inputRef}
-          className="coding-layout__new-terminal-filter"
-          placeholder="Select terminal type..."
+          className="control control--input"
+          type="search"
+          aria-label="Filter terminal types"
+          placeholder="Filter terminal types"
           value={filter}
           onChange={(event) => {
             setFilter(event.target.value);
@@ -85,12 +87,8 @@ export function NewTerminalModal({
           }}
           onKeyDown={onKey}
         />
-        <ResponsiveDialogCloseButton
-          label="Close new terminal"
-          onClick={onClose}
-        />
       </div>
-      <div className="coding-layout__new-terminal-list">
+      <div>
         {items.map((item, index) => {
           const prevItem = items[index - 1];
           const showRecentHeader =
@@ -99,6 +97,8 @@ export function NewTerminalModal({
             !item.section &&
             item.type === 'agent' &&
             prevItem?.section === 'recent';
+          const showScriptsHeader =
+            item.section === 'scripts' && prevItem?.section !== 'scripts';
 
           return (
             <div key={item.key}>
@@ -112,6 +112,11 @@ export function NewTerminalModal({
                   All Agents
                 </div>
               )}
+              {showScriptsHeader && (
+                <div className="coding-layout__new-terminal-section">
+                  Run a script
+                </div>
+              )}
               <button
                 type="button"
                 className={`coding-layout__new-terminal-option ${index === selectedIdx ? 'coding-layout__new-terminal-option--selected' : ''}`}
@@ -119,7 +124,13 @@ export function NewTerminalModal({
                 onMouseEnter={() => setSelectedIdx(index)}
               >
                 <span className="coding-layout__new-terminal-icon">
-                  {item.type === 'agent' ? <AgentGlyph /> : '>_'}
+                  {item.type === 'agent' ? (
+                    <AgentGlyph />
+                  ) : item.type === 'script' ? (
+                    <PlayGlyph />
+                  ) : (
+                    '>_'
+                  )}
                 </span>
                 <span>{item.label}</span>
                 <span className="coding-layout__new-terminal-hint">
@@ -131,6 +142,6 @@ export function NewTerminalModal({
         })}
         {items.length === 0 && <Empty variant="compact" label="No matches" />}
       </div>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

@@ -87,7 +87,6 @@ type AgentLike = {
   // member audience also requires the `project` a clone does not keep.
   audience: 'exclude',
   delegation: 'exclude',
-  streaming: 'exclude',
   commands: 'exclude',
   ui: 'exclude',
   provenance: 'exclude',
@@ -158,11 +157,10 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
       mcpServers: agent.toolsConfig?.mcpServers || [],
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
+      stationInstructions: agent.toolsConfig?.stationInstructions,
       available: agent.toolsConfig?.available || [],
       autoApprove: agent.toolsConfig?.autoApprove || [],
       askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
-      // #2613: carried through, not yet editable here (#2658). Modelled so a
-      // save writes back exactly what was loaded; absent stays absent.
       unattendedAutoApprove: agent.toolsConfig?.unattendedAutoApprove || [],
       browser: agent.toolsConfig?.browser !== false,
     },
@@ -215,12 +213,11 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
       mcpServers: [...(agent.toolsConfig?.mcpServers || [])],
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
+      stationInstructions: agent.toolsConfig?.stationInstructions,
       available: [...(agent.toolsConfig?.available || [])],
       autoApprove: [...(agent.toolsConfig?.autoApprove || [])],
       askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
-      // #2613: a copy starts without the source's unattended opt-in. It is a
-      // standing grant to run with nobody present, and the editor cannot
-      // show it yet (#2658), so a copy must not inherit it unseen.
+      // A copy needs its own opt-in to use tools with nobody present.
       unattendedAutoApprove: [],
       browser: agent.toolsConfig?.browser !== false,
     },
@@ -277,6 +274,11 @@ export function validateAgentForm(
   if (requiresPrompt && !form.prompt.trim()) {
     errors.prompt = 'System prompt is required';
   }
+  if (form.maxSteps) {
+    const steps = Number(form.maxSteps);
+    if (!Number.isInteger(steps) || steps < 1 || steps > 100)
+      errors.maxSteps = 'Enter a whole number from 1 to 100.';
+  }
   if (isCreating) {
     if (!form.slug.trim()) errors.slug = 'Slug is required';
     else if (!/^[a-z0-9-]+$/.test(form.slug))
@@ -332,6 +334,8 @@ function buildToolsPayload(
   if (form.tools.mcpLoading !== undefined)
     next.mcpLoading = form.tools.mcpLoading;
   else delete next.mcpLoading;
+  if (form.tools.stationInstructions !== undefined)
+    next.stationInstructions = form.tools.stationInstructions;
   if (form.toolsAvailableEdited) next.available = [...form.tools.available];
   else put('available', form.tools.available);
   put('autoApprove', form.tools.autoApprove);
@@ -419,7 +423,7 @@ export function agentSaveErrorMessage(error: unknown): string {
 
 export function buildAgentPayload(
   form: AgentFormData,
-  options: { isCreating?: boolean } = {},
+  options: { isCreating?: boolean; previousMaxSteps?: string } = {},
 ) {
   return {
     slug: agentId(form.slug),
@@ -429,7 +433,11 @@ export function buildAgentPayload(
     model: form.modelId || undefined,
     region: form.region || undefined,
     guardrails: form.guardrails || undefined,
-    maxSteps: form.maxSteps ? parseInt(form.maxSteps, 10) : undefined,
+    maxSteps: form.maxSteps
+      ? Number(form.maxSteps)
+      : options.previousMaxSteps
+        ? null
+        : undefined,
     // Send `tools` when ANY of its fields carries state. Gating on
     // mcpServers alone silently discarded available/autoApprove/aliases for
     // an agent with no MCP servers — a save the editor reported as success
@@ -536,21 +544,20 @@ export function resolveStationModelBinding(input: {
     case 'none':
       return {
         kind: 'unresolved',
-        reason:
-          'Station needs a ready model connection before it can run this agent.',
+        reason: 'Station needs a ready provider before it can run this agent.',
       };
     case 'ambiguous':
       return {
         kind: 'unresolved',
-        reason: "Choose which model connection Station's engine should use.",
+        reason: "Choose which provider Station's engine should use.",
       };
     case 'invalid':
       return {
         kind: 'unresolved',
         reason:
           binding.source === 'explicit'
-            ? 'The model connection this agent names is no longer configured.'
-            : 'The model connection set as the app default is no longer configured.',
+            ? 'The provider this agent names is no longer configured.'
+            : 'The provider set as the app default is no longer configured.',
       };
     default: {
       const connection = input.modelConnections.find(
@@ -568,7 +575,7 @@ export function resolveStationModelBinding(input: {
         kind: 'unresolved',
         reason: connection
           ? connectionUnavailableReason(connection)
-          : 'The model connection this agent names is no longer configured.',
+          : 'The provider this agent names is no longer configured.',
       };
     }
   }

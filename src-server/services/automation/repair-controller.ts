@@ -12,13 +12,24 @@ import {
   exactProcessIdentity,
   probeExactProcessIdentityAsync,
 } from '@kontourai/station-shared/process-identity';
+import {
+  MANAGED_REPAIR_RELAY_REFUSED,
+  type ManagedListenerAdmission,
+  managedRepairRelayHost,
+} from '../../security/managed-network-exposure.js';
+import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
+import {
+  localProjectIdFor,
+  type ProjectIdentityLookup,
+} from '../projects/project-local-id.js';
 import type { TaskGraphService } from '../projects/task-graph-service.js';
 import { sourceGrantsRuleAction } from './automation-config-validation.js';
 import {
   automationConfigurationFingerprint,
   automationIntentMessage,
-  automationPolicyFingerprint,
+  automationMandate,
+  automationPolicyMatches,
 } from './automation-intent.js';
 import type {
   AutomationActionReceipt,
@@ -29,7 +40,10 @@ import type {
   CreateAutomationRuleInput,
   CreateAutomationSourceInput,
 } from './automation-store.js';
-import { projectAutomationSource } from './automation-store.js';
+import {
+  projectAutomationSource,
+  requestedRuleMode,
+} from './automation-store.js';
 import { materializeRepairCredential } from './repair-credentials.mjs';
 import {
   publishRepair,
@@ -77,11 +91,20 @@ interface RepairControllerOptions {
     'createTaskIdempotent' | 'readTaskView' | 'updateTaskStatus'
   >;
   projectRoot(projectId: string): string | undefined;
+  /**
+   * The current Projects. A repair intent holds the Project's exact id; its
+   * Task is created with that Project's slug (the identity TaskGraph reads a
+   * Project by), and every other Project reference (the Task's, the
+   * execution profile's) is compared by the id it resolves to.
+   */
+  projects: ProjectIdentityLookup;
   isAgentCurrent(agentId: string): Promise<boolean>;
   logger: Pick<Logger, 'warn'>;
   worker?: (input: RepairWorkerInput) => Promise<RepairWorkerEvidence>;
   observeWorker?: typeof observeRepairWorker;
   publisher?: Pick<RepairPublisherDependencies, 'fetch'>;
+  /** #4519: the runtime's listener admission; the relay binds under it. */
+  listenerAdmission?: ManagedListenerAdmission;
 }
 
 /** One durable controller; neither Task completion nor review comments confer publication authority. */
@@ -133,8 +156,14 @@ export class IsolatedRepairController {
     input: Parameters<AutomationStore['setEnabled']>[0],
     operator: RepairOperator,
   ) {
+    // Anything but switching off is a setup change: `observe` widens what
+    // intake records, `live` what it may start.
+    const switchingOn =
+      input.kind === 'rule'
+        ? requestedRuleMode(input) !== 'off'
+        : 'enabled' in input && input.enabled;
     const assertCurrent = () =>
-      input.enabled ? this.assertSetup(operator) : operator.assertCurrent();
+      switchingOn ? this.assertSetup(operator) : operator.assertCurrent();
     await assertCurrent();
     await this.options.policy.setEnabled(input, assertCurrent);
   }
@@ -168,15 +197,15 @@ export class IsolatedRepairController {
     const fields = intent.event.fields;
     if (
       !source ||
-      !rule?.enabled ||
+      rule?.mode !== 'live' ||
       rule.action.kind !== 'isolated-repair' ||
       !rule.episode ||
       !sourceGrantsRuleAction(source, rule) ||
-      automationPolicyFingerprint(source, rule) !== intent.policyFingerprint ||
-      automationPolicyFingerprint(source, {
+      !automationPolicyMatches(intent.policyFingerprint, source, rule) ||
+      !automationPolicyMatches(intent.policyFingerprint, source, {
         ...rule,
         action: intent.action,
-      }) !== intent.policyFingerprint ||
+      }) ||
       source.repository !== fields.repository ||
       fields['run.head_repository'] !== source.repository ||
       !['push', 'schedule', 'workflow_dispatch'].includes(
@@ -191,18 +220,22 @@ export class IsolatedRepairController {
         intent.episodeId ||
       !task ||
       task.createdAt !== run.taskIncarnation ||
-      task.projectId !== intent.action.projectId ||
+      !this.sameProject(task.projectId, intent.action.projectId) ||
       task.status === 'canceled' ||
       (task.status === 'done' && !allowReviewed) ||
       !this.options.projectRoot(intent.action.projectId) ||
       !profile?.enabled ||
-      profile.projectId !== intent.action.projectId ||
+      !this.sameProject(profile.projectId, intent.action.projectId) ||
       profile.agentId !== intent.action.agentId ||
       profile.repository !== source.repository ||
       repairDigest(profile) !== run.profileDigest
     )
       throw new Error('repair-authority-changed');
     return profile;
+  }
+  /** Whether `reference` (an id or slug) names the current Project `id`. */
+  private sameProject(reference: string, id: string): boolean {
+    return localProjectIdFor(this.options.projects, reference) === id;
   }
   private async assertCurrent(run: RepairRun, allowReviewed = false) {
     const profile = this.current(run, allowReviewed);
@@ -249,7 +282,7 @@ export class IsolatedRepairController {
     if (
       !task ||
       task.createdAt !== run.taskIncarnation ||
-      task.projectId !== run.intent.action.projectId
+      !this.sameProject(task.projectId, run.intent.action.projectId)
     )
       throw new Error('repair-task-changed');
     await operator.assertCurrent();
@@ -302,21 +335,33 @@ export class IsolatedRepairController {
           continue;
         const config = this.options.policy.read();
         const rule = config.rules.find((r) => r.id === intent.ruleId);
-        if (rule?.action.kind !== 'isolated-repair') continue;
-        const claim = ledger.claimAction({
-          episodeKey: intent.episodeKey,
-          expectedEpisodeId: intent.episodeId,
-          deliveryKey: intent.deliveryKey,
+        // #4575: a rule that was deleted, moved to another action kind, or is
+        // not `live` may not act. Its retained intent is refused now, as the
+        // native Task runtime does, so it can never dispatch a stale repair
+        // if the identical rule is restored (or switched back to `live`)
+        // within the event window.
+        if (
+          !rule ||
+          rule.action.kind !== 'isolated-repair' ||
+          rule.mode !== 'live'
+        ) {
+          ledger.updateIntent(
+            intent.intentId,
+            { state: 'refused', reason: 'policy_changed' },
+            Date.now(),
+          );
+          continue;
+        }
+        // #4513: a held claim records why; only a claim starts work.
+        const receipt = ledger.claimIntent(intent, {
           now: Date.now(),
           maxStartsPerHour: rule.rateLimit.maxStartsPerHour,
-          maxConcurrentActions:
-            AUTOMATION_EXECUTION_LIMITS.maxConcurrentActions,
         });
-        if (claim.kind !== 'claimed') continue;
+        if (!receipt) continue;
         try {
-          await this.start(intent, claim.receipt);
+          await this.start(intent, receipt, rule.name);
         } catch {
-          claim.receipt.release();
+          receipt.release();
           if (ledger.readIntent(intent.intentId)?.state === 'pending')
             ledger.updateIntent(
               intent.intentId,
@@ -331,14 +376,22 @@ export class IsolatedRepairController {
       this.busy = false;
     }
   }
-  private async start(intent: RepairIntent, claim: AutomationActionReceipt) {
+  private async start(
+    intent: RepairIntent,
+    claim: AutomationActionReceipt,
+    ruleName: string,
+  ) {
     const profile = this.store.execution(intent.action.profileId);
     const owner = exactProcessIdentity(process.pid);
     if (!profile || !owner)
       throw new Error('repair-profile-or-owner-unavailable');
+    const project = this.options.projects
+      .listProjects()
+      .find(({ id }) => id === intent.action.projectId);
+    if (!project) throw new Error('repair-project-unavailable');
     const task = await this.options.tasks.createTaskIdempotent(
       {
-        projectId: intent.action.projectId,
+        projectId: project.slug,
         agentId: intent.action.agentId,
         title: 'Review isolated GitHub repair',
         description: automationIntentMessage(intent),
@@ -347,13 +400,17 @@ export class IsolatedRepairController {
       'automation-rule',
       intent.intentId,
     );
-    this.options
-      .ledger()
-      .updateIntent(
-        intent.intentId,
-        { taskId: task.id, taskCreatedAt: task.createdAt },
-        Date.now(),
-      );
+    this.options.ledger().updateIntent(
+      intent.intentId,
+      {
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        ...(intent.mandate
+          ? {}
+          : { mandate: automationMandate(intent, ruleName) }),
+      },
+      Date.now(),
+    );
     const runId = randomUUID();
     let run = await this.store.create({
       version: 1,
@@ -495,7 +552,31 @@ export class IsolatedRepairController {
         bindingDigest,
       }));
       await assertCurrent();
+      // #4519: under the managed limit the relay binds loopback (or the
+      // repair is refused on Linux) and passes listener admission.
+      const admission = this.options.listenerAdmission;
+      const relay = {
+        host: managedRepairRelayHost(admission),
+        admit: async (port: number) => {
+          try {
+            await admission?.admit({
+              name: 'repair relay',
+              host: relay.host,
+              port,
+            });
+          } catch (error) {
+            this.options.logger.warn(
+              'Repair relay refused by the managed policy',
+              {
+                error: errorMessage(error),
+              },
+            );
+            throw new Error(MANAGED_REPAIR_RELAY_REFUSED);
+          }
+        },
+      };
       const evidence = await (this.options.worker ?? executeDockerRepair)({
+        relay,
         ...this.identity(run),
         home: this.options.home,
         profile,
@@ -706,7 +787,7 @@ export class IsolatedRepairController {
     if (
       !source?.grants?.some(
         (grant) =>
-          grant.projectId === execution.projectId &&
+          this.sameProject(execution.projectId, grant.projectId) &&
           grant.agentId === execution.agentId &&
           grant.actions.includes('publish-branch'),
       )

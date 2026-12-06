@@ -34,6 +34,7 @@ afterEach(() => {
 });
 async function fixture(
   beforeActorRefresh?: (request: Request) => Promise<void> | void,
+  managedRemoteRefusal?: string,
 ) {
   const home = temp('relay-management-');
   const security = new EnvironmentSecurityService({ homeDir: home });
@@ -143,6 +144,7 @@ async function fixture(
         ),
       isManager: (request) =>
         hasRelayManagementAuthority(request, security, security.devicePairing),
+      managedRemoteRefusal: () => managedRemoteRefusal,
     }),
   );
   assertRuntimeHttpRouteCoverage(
@@ -372,4 +374,68 @@ test('a setup revoked during authoritative actor refresh never dispatches broker
     error: { code: 'setup_approval_changed' },
   });
   expect(f.issue).not.toHaveBeenCalled();
+});
+
+test('#4519: a managed policy without remote clients refuses setup approvals and invitations', async () => {
+  const refusal =
+    "Acme's policy manages remote access: only this computer can connect to Station. Contact your administrator for help.";
+  const f = await fixture(undefined, refusal);
+  const prepare = {
+    publicKey: generateKeyPairSync('ec', {
+      namedCurve: 'prime256v1',
+    }).publicKey.export({ format: 'jwk' }),
+  };
+  for (const [path, body] of [
+    ['/approvals', { prepare }],
+    ['/invitations', { prepare, lifetime: '24h' }],
+  ] as const) {
+    const response = await f.send(path, body);
+    expect(response.status, path).toBe(403);
+    expect(await response.json(), path).toEqual({
+      error: { code: 'managed-policy-remote-clients', message: refusal },
+    });
+  }
+  expect(f.prepare).not.toHaveBeenCalled();
+  expect(f.issue).not.toHaveBeenCalled();
+  // Reading and revoking stay available, so an operator can clean up.
+  expect((await f.send('')).status).toBe(200);
+  // Only the operator learns what the policy says.
+  const device = f.pair();
+  expect(
+    (await f.send('/invitations', { prepare }, device.credential)).status,
+  ).toBe(403);
+  expect(
+    await (await f.send('/invitations', { prepare }, device.credential)).json(),
+  ).toEqual({ error: { code: 'relay_management_required' } });
+});
+
+test('management response versions preserve legacy retained clients without Beta enrollment authority', async () => {
+  const f = await fixture();
+  const legacyResponse = await f.send('');
+  expect(legacyResponse.status).toBe(200);
+  const responseBody = z.object({
+    data: z.object({ setupLinks: z.record(z.string(), z.string()) }),
+  });
+  const legacy = responseBody.parse(await legacyResponse.json()).data;
+  expect(Object.keys(legacy.setupLinks).sort()).toEqual([
+    'beta',
+    'nightly',
+    'stable',
+  ]);
+  const stable = new URL(legacy.setupLinks.stable);
+  const retired = new URL(legacy.setupLinks.beta);
+  expect(retired.protocol).toBe('station-relay-beta:');
+  expect(retired.hash).toBe(stable.hash);
+  const intent = JSON.parse(
+    Buffer.from(stable.hash.slice('#relay-link='.length), 'base64url').toString(
+      'utf8',
+    ),
+  );
+  expect(intent.kind).toBe('route-intent');
+  expect(intent).not.toHaveProperty('ticket');
+  const modernResponse = await f.send('?viewVersion=2');
+  expect(modernResponse.status).toBe(200);
+  const modern = responseBody.parse(await modernResponse.json()).data;
+  expect(Object.keys(modern.setupLinks).sort()).toEqual(['nightly', 'stable']);
+  expect((await f.send('?viewVersion=other')).status).toBe(400);
 });

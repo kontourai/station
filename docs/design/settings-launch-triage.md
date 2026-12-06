@@ -2,7 +2,7 @@
 
 Status: source-based decision inventory, 2026-10-19. Covers all **76 catalog
 entries** in this branch (73 existing entries plus three developer opt-ins;
-a fourth opt-in added later is listed with its date),
+entries added later are listed with their dates),
 and additional nested controls below. Baseline:
 `ac9a23234b1e5ec036b3c240b1ed910de24db19c`. This is a Settings review, not an
 app-wide launch certification. “Keep” means the option has a clear purpose;
@@ -82,19 +82,21 @@ changed. No inventory item below is silently marked launch-hardened.
 | Flow delivery preview (`experimental-flow`) | Gate (implemented) | Independent device opt-in; no live complete delivery/value qualification claimed. | [source](../../src-ui/src/hooks/useDeveloperFeatures.ts) |
 | Veritas readiness preview (`experimental-readiness`) | Gate (implemented) | Independent device opt-in; readiness output is not merge approval. | [source](../../src-ui/src/hooks/useDeveloperFeatures.ts) |
 | Trust preview (`experimental-trust`) | Gate (implemented) | Independent device opt-in; evidence display is not an independent trust verdict. | [source](../../src-ui/src/hooks/useDeveloperFeatures.ts) |
-| Sheet gestures preview (`experimental-sheet-gestures`) | Gate (implemented) | Added 2026-10-26, after this inventory's baseline. Independent device opt-in for phone-sheet handles and inbox swipe-to-reveal Snooze/Dismiss; no physical-device qualification claimed. | [source](../../src-ui/src/components/useResponsiveSheetGesture.ts) |
+| Swipe actions preview (`experimental-sheet-gestures`) | Gate (implemented) | Added 2026-10-26, after this inventory's baseline. Independent device opt-in for inbox swipe-to-reveal Snooze/Dismiss; phone-sheet handles graduated out of it on 2026-11-28. No physical-device qualification claimed. | [source](../../src-ui/src/components/useResponsiveSheetGesture.ts) |
 | Station routes preview (`experimental-station-routes`) | Gate (implemented) | Added 2026-10-27, after this inventory's baseline. Independent device opt-in; reveals Devices › Routes. Native app failover is not claimed ([design](station-routes.md)). | [source](../../src-ui/src/hooks/developer-features.ts) |
 | Routes (`station-routes`) | Gate (implemented) | Added 2026-10-27. The current Station's routes on this device, behind the Station routes preview. | [source](../../src-ui/src/views/settings/StationRoutesSection.tsx) |
 | Shared answers (`shared-answers`) | Keep | Manage existing public answer links; revocation and target visibility are the value. | [source](../../src-ui/src/views/settings/AnswerSharesSection.tsx) |
 | Plugin visibility (`plugin-visibility`) | Keep | Installed-plugin discoverability control, separate from permissions; make the distinction clear. | [source](../../src-ui/src/views/settings/PluginVisibilitySection.tsx) |
 | Device hosts (`device-hosts`) | Move / qualify | SSH device-helper hosts are developer infrastructure; move under Developer tools after connect/capture/revoke qualification. | [source](../../src-ui/src/views/settings/DeviceHostsPanel.tsx) |
-| People (`people`) | Simplify | Account/group access belongs with collaboration and access; do not confuse it with a connection grant. | [source](../../src-ui/src/views/settings/PeopleSection.tsx) |
+| Station (`station-page`) | Keep | Devices with access, people and other Stations are on the Station page; this row is the way there and what a search for pairing or people finds. | [source](../../src-ui/src/views/settings/PairingSection.tsx) |
 | Host diagnostics (`host-runtime`) | Move (implemented) | On-demand Host diagnostics; no duplicated timeout framed as a required installation repair. | [source](../../src-ui/src/views/settings/EnvironmentStatus.tsx) |
 | Terminal shell (`terminal-shell`) | Keep | Real terminal launch setting; keep host scope and unsupported-shell feedback. | [source](../../src-server/services/terminal/terminal-shells.ts) |
 | MCP UI host (`mcp-ui-host`) | Simplify | Rename toward “Interactive tool interfaces”; actual frame capability, not a generic host status. | [source](../../src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx) |
 | Surface trust from Veritas evidence (`surface-trust`) | Gate (implemented) | Hidden with Trust preview off; backend evidence derivation remains unchanged. | [source](../../src-ui/src/views/settings/StationConfigSection.tsx) |
 | Conversations outside projects (`attached-sessions-outside-projects`) | Keep / qualify | Privacy-sensitive import: disabling stops new imports, not stored history. New-home default is off; do not infer all legacy homes are off. | [source](../../src-server/runtime/bootstrap/runtime-initialize.ts) |
 | Device helper URL (`device-helper-url`) | Move | Real restart-bound helper-service address; not dead configuration. Developer infrastructure. | [source](../../src-server/runtime/routes/runtime-routes.ts) |
+| Android SDK location (`android-sdk-location`) | Keep | Live: read on every device operation, no restart. Needed where Station's environment names no SDK and it is not at Android Studio's default. | [source](../../src-server/services/devices/toolchain/device-platform-readiness.ts) |
+| Java location (`java-location`) | Keep | Live: read on every device operation. Needed only where no JAVA_HOME, PATH java or Android Studio Java is found; Android emulator listing needs it. | [source](../../src-server/services/devices/toolchain/device-java-runtime.ts) |
 | Registry URL (`registry-url`) | Move | Startup-only install source override; most users need no override. Developer/operator configuration. | [source](../../src-server/runtime/bootstrap/runtime-initialize.ts) |
 | Disable default skill registries (`default-skill-registries`) | Simplify | Negative toggle is hard to parse; prefer “Use built-in skill catalogs” while preserving stored-key compatibility. | [source](../../src-server/runtime/bootstrap/runtime-startup.ts) |
 | Layout sources (`distribution-profile`) | Move | Chooses layout sources at startup; not a release/distribution channel. Developer/operator configuration. | [source](../../src-server/runtime/routes/runtime-routes.ts) |
@@ -135,6 +137,7 @@ changed. No inventory item below is silently marked launch-hardened.
 | Ask before deleting a conversation (`confirm-conversation-delete`) | Keep | User-controlled safeguard for one conversation; does not disable all destructive confirmations. | [source](../../src-ui/src/components/chat/ConversationHistory.tsx) |
 | Theme (`theme`) | Keep | Basic appearance preference; both themes need actual visual checks. | [source](../../src-ui/src/main.tsx) |
 | Haptic feedback (`haptic-feedback`) | Keep | Native mobile capability; omit on unsupported browser/desktop surfaces. | [source](../../src-ui/src/platform/native/haptics.ts) |
+| Terminal screen reader mode (`terminal-screen-reader`) | Keep | Accessibility preference, off by default because browsers report no screen reader; not yet used with real assistive technology. | [source](../../src-ui/src/components/coding-layout/TerminalPanel.tsx) |
 | Accent color (`accent-color`) | Keep | Basic appearance preference; contrast and keyboard focus still need verification. | [source](../../src-ui/src/main.tsx) |
 | Keyboard shortcuts (`keyboard-shortcuts`) | Keep | Rebinding has clear value; conflict, reset and platform reserved keys matter. | [source](../../src-ui/src/views/settings/KeyboardShortcutsSection.tsx) |
 | Push notifications (`push-notifications`) | Keep / qualify | Permission, subscription and actual delivery differ across browser/APNs/FCM; do not equate toggle-on with received alerts. | [source](../../src-ui/src/App.tsx) |
@@ -143,9 +146,9 @@ changed. No inventory item below is silently marked launch-hardened.
 | Message context (`message-context`) | Move | Temporary message/provider context belongs with compose-time voice setup, not persisted app settings. | [source](../../src-ui/src/views/SettingsView.tsx) |
 | Voice pill (speech-to-speech) (`voice-pill`) | Gate candidate | Full speech-to-speech flow lacks live-provider evidence in this review; require latency, interruption and permission-denial qualification. | [source](../../src-ui/src/App.tsx) |
 | Read replies aloud (`tts-readback`) | Simplify / qualify | Only useful with a usable TTS provider; require stop/interruption/reconnect behavior. | [source](../../src-ui/src/hooks/useFeatureSettings.ts) |
-| Device pairing (`mobile-pairing`) | Keep | Core device connection and revocation journey; never mistake a paired grant for operator authority. | [source](../../src-ui/src/views/settings/PairingSection.tsx) |
 | Open last Station on launch (`open-last-station`) | Keep | Concrete mobile startup choice; unavailable/revoked last Station must be recoverable. | [source](../../src-ui/src/platform/PlatformProfileContext.tsx) |
 | My knowledge store (`personal-knowledge-store`) | Keep / qualify | Concrete root selection; path validation is not search/retrieval value proof for every adapter. | [source](../../src-ui/src/views/settings/KnowledgeStoreSection.tsx) |
+| Past conversations in Knowledge (`knowledge-conversation-history`) | Keep / qualify | Added 2026-11-10, after this inventory's baseline. Off by default; personal startup registers the read-only `root:conversations` root, and turning it off does not remove it. Search value over conversation history is not qualified here. | [source](../../src-server/knowledge-store/conversation-root-bootstrap.ts) |
 
 ## Nested controls outside the catalog count
 

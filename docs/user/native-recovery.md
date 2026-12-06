@@ -9,7 +9,7 @@ Contributor and operator procedures are in the repository's
 
 ## What a normal packaged start does
 
-Stable, Beta, and Nightly configure their main desktop window to start hidden.
+Stable and Nightly configure their main desktop window to start hidden.
 For a Desktop-owned sidecar, the native host proves its exact generation,
 instance ID, boot ID, and local API base. Revealing application content also
 requires the main renderer to have mounted. The native shell starts the
@@ -18,9 +18,12 @@ cannot reveal a newer sidecar.
 
 If an installed service owns the home, or Desktop owns no sidecar, the host can
 instead reveal the mounted connection/recovery surface. That does not establish
-that a backend is reachable or ready. On macOS, an activation request can make
-a native startup cover visible while readiness is pending. It shows the app
-icon and **Starting Station**, and it does not expose application content.
+that a backend is reachable or ready. If Desktop cannot find its local service
+profile, it can still reconnect to the remote Station you previously selected.
+On macOS, an activation request can make
+a native startup cover visible while readiness is pending. It looks like
+Station's own startup screen, with the Station wordmark and **Starting
+Station**, and it does not expose application content.
 
 This avoids showing a usable-looking window before its protected local surface
 is ready. The original native-startup work is recorded in
@@ -39,7 +42,9 @@ readiness has not completed after a 30-second startup epoch, Station keeps
 starting and offers a choice once for that epoch:
 
 - On macOS, the startup cover changes to **Station is taking longer than usual
-  to start.** with **Restart** and **Quit** buttons. Return selects
+  to start.** It adds that Station opens on its own when ready and that a
+  one-time upgrade after an update can take a few minutes, and shows
+  **Restart** and **Quit** buttons. Return selects
   **Restart**; with keyboard navigation turned on, Tab moves between the two
   buttons and Space presses the focused one. Escape does nothing. While the
   cover is shown, typing and editing shortcuts are ignored; the Quit, Close,
@@ -98,6 +103,15 @@ collect the bounded diagnostics below. A data-home schema error containing
 not repair it. Follow the exact `station home reset` conditions only after you
 have a backup and have selected the intended home.
 
+A [managed policy](https://github.com/kontourai/station/blob/main/docs/guides/managed-policy.md) error containing
+`STATION_MANAGED_POLICY_INVALID` is also fail-closed. Your organization's
+policy on this computer cannot be used, so the app reports the failure without
+restarting. Only an administrator can fix or remove the policy. When the
+policy allows only this computer to connect, the same marker also starts a
+refusal that names something on this computer to change, such as a Tailscale
+Serve route or a Tailscale install Station cannot check. Make that change,
+then open Station again.
+
 Some home or schema refusals occur before the supervisor starts. They show a
 separate **Exit**-only dialog and start no backend. Repeatedly launching the app
 does not repair the refused home.
@@ -106,6 +120,12 @@ If Station's built-in Node component cannot start, its dialog asks you to
 reinstall the app. A helper timeout has a separate message: exit and try again,
 then collect desktop logs if it continues. A timeout alone does not establish
 that the installed component is damaged.
+
+If Station says it could not verify its desktop process, keep your Station
+folder intact and relaunch the app. This check happens before the desktop
+connects to a local backend; an already running service can still be healthy.
+If it happens again, collect the desktop logs below. Resetting your data folder
+does not repair a process identity check.
 
 ## Missing saved connections
 
@@ -162,11 +182,13 @@ Keep shell and service logs separate:
 | Desktop shell panic record | `crash.log` beside `station.log` | `crash.log` beside `station.log` | `crash.log` beside `station.log` |
 | Installed service log | `<STATION_HOME>/logs/<instance>-service.out.log` and `<STATION_HOME>/logs/<instance>-service.err.log` | `journalctl --user -u station-<instance>.service` (no service log file) | `<STATION_HOME>/logs/<instance>-service.log` |
 
-Choose the app identifier for your installed channel (Stable, Beta, or Nightly)
+Choose the app identifier for your installed channel (Stable or Nightly)
 from the [channel log path table in the repository guide](https://github.com/kontourai/station/blob/main/docs/guides/native-shell-verification.md).
 
 The desktop shell honors `STATION_DESKTOP_LOG_LEVEL` set before launch:
-`trace`, `debug`, `info`, `warn`, `error`, or `off`. Its file rotation is
+`trace`, `debug`, `info`, `warn`, `error`, or `off`. At any level, the
+desktop updater's own records are left out and update errors show only each
+URL's scheme, host and port. Its file rotation is
 configured for up to five archived files plus the active log, with a 5 MiB
 rotation threshold. This is not a hard file-size or total-size cap: an oversized
 log entry can exceed the threshold. If the shell log directory is unwritable,
@@ -188,6 +210,12 @@ Desktop-owned sidecar it labels the built-in service and does not use service
 controls. Neither a tray click nor a second launch proves that startup readiness
 completed.
 
+## When Station on your phone stops starting
+
+If Station says it stopped waiting for something, choose **Reload Station**.
+This restarts the screen using your saved Stations and pairing. On a new
+phone, choose a pairing method when **Connect to your Station** appears.
+
 ## Evidence limits and open platform work
 
 The source and focused tests cover state transitions and browser-renderer
@@ -203,7 +231,7 @@ native harness must not be presented as packaged or physical-device evidence.
 | EPIPE/closed-stdio handling | Server stdout guard and focused tests exist; no packaged closed-parent recovery journey was run here | **NOT_VERIFIED** on packaged shells; [archive#2006](https://github.com/kontourai/station-archive/issues/2006) |
 | macOS Finder/Dock Apple Event launch panic diagnosis | The historical abort report does not establish a recoverable panic payload or current trigger. The shell now appends Rust panics to `crash.log`, and that recording is unit-tested, but no packaged abort has been observed producing an entry | **NOT_VERIFIED**; [archive#3496](https://github.com/kontourai/station-archive/issues/3496) |
 | Tray rendering, tray activation, and second-launch behavior on release builds | Pure-state/static routing associated with [archive#3808](https://github.com/kontourai/station-archive/issues/3808) | **NOT_VERIFIED** on packaged macOS, Windows, and Linux |
-| Mobile startup and recovery | Desktop readiness code is desktop-only; no equivalent mobile recovery evidence is supplied here | **NOT_VERIFIED** on Android and iOS; historical documentation scope in [archive#3817](https://github.com/kontourai/station-archive/issues/3817) |
+| Mobile startup and recovery | Focused renderer tests and an installed iOS development simulator run. The simulator reached pairing, showed recovery when the saved-Station read stalled, and started a fresh attempt on Reload. | **NOT_VERIFIED** on physical phones or signed releases |
 
 The related implementation history is
 [archive#3808](https://github.com/kontourai/station-archive/issues/3808). An

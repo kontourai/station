@@ -17,9 +17,17 @@ async function settleFocus() {
 function TriggerHarness({
   onHostClick,
   onHostPointerDown,
+  onConfirm,
+  pending = false,
+  error = null,
+  confirmDisabled = false,
 }: {
   onHostClick?: () => void;
   onHostPointerDown?: () => void;
+  onConfirm?: () => void;
+  pending?: boolean;
+  error?: string | null;
+  confirmDisabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // The root-level `onClick` mirrors ACPConnectionCard: a container that both
@@ -41,8 +49,11 @@ function TriggerHarness({
         confirmLabel="Remove"
         cancelLabel="Cancel"
         variant="danger"
-        onConfirm={() => setOpen(false)}
+        onConfirm={onConfirm ?? (() => setOpen(false))}
         onCancel={() => setOpen(false)}
+        pending={pending}
+        error={error}
+        confirmDisabled={confirmDisabled}
       />
     </div>
   );
@@ -50,21 +61,51 @@ function TriggerHarness({
 
 describe('ConfirmModal focus contract (station#1110)', () => {
   test('opens with focus inside the dialog and restores the trigger on close', async () => {
-    render(<TriggerHarness />);
+    const onConfirm = vi.fn();
+    const view = render(<TriggerHarness onConfirm={onConfirm} />);
     const trigger = screen.getByRole('button', { name: 'Remove connection' });
     trigger.focus();
     fireEvent.click(trigger);
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
     expect(dialog.contains(document.activeElement)).toBe(true);
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Cancel' }),
     );
 
+    const confirm = screen.getByRole('button', { name: 'Remove' });
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledOnce();
+    view.rerender(<TriggerHarness onConfirm={onConfirm} pending />);
+    const pending = screen.getByRole('button', { name: 'Remove…' });
+    expect(pending).toBe(confirm);
+    expect(pending).toHaveProperty('disabled', false);
+    expect(pending.getAttribute('aria-busy')).toBe('true');
+    expect(pending.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(pending);
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+
+    view.rerender(
+      <TriggerHarness onConfirm={onConfirm} error="Removal unavailable." />,
+    );
+    expect(screen.getByRole('alert').textContent).toBe('Removal unavailable.');
+    expect(confirm.getAttribute('aria-busy')).toBeNull();
+    expect(confirm.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+    view.rerender(<TriggerHarness onConfirm={onConfirm} confirmDisabled />);
+    expect(confirm).toHaveProperty('disabled', true);
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     await settleFocus();
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -107,7 +148,7 @@ describe('ConfirmModal portal containment (station#1111)', () => {
     fireEvent.pointerDown(overlay!);
     fireEvent.click(overlay!);
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onHostClick).not.toHaveBeenCalled();
   });
 
@@ -119,7 +160,7 @@ describe('ConfirmModal portal containment (station#1111)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onHostClick).not.toHaveBeenCalled();
   });
 
@@ -143,7 +184,7 @@ describe('ConfirmModal portal containment (station#1111)', () => {
 
     // Still open — the point is that the tree is mounted while the event
     // travels, unlike the backdrop case.
-    expect(screen.queryByRole('dialog')).not.toBeNull();
+    expect(screen.queryByRole('alertdialog')).not.toBeNull();
     expect(onHostPointerDown).not.toHaveBeenCalled();
   });
 
@@ -182,5 +223,47 @@ describe('ConfirmModal portal containment (station#1111)', () => {
     expect(document.getElementById(secondId!)?.textContent).toBe(
       'Remove Connection',
     );
+  });
+});
+
+describe('ConfirmModal role', () => {
+  test('a danger confirmation is an alertdialog unless the caller names a role', () => {
+    const props = {
+      isOpen: true,
+      title: 'Remove connection',
+      message: 'Remove it?',
+      onConfirm: () => {},
+      onCancel: () => {},
+    };
+    const view = render(<ConfirmModal {...props} variant="danger" />);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    view.rerender(<ConfirmModal {...props} variant="danger" role="dialog" />);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    view.rerender(<ConfirmModal {...props} variant="warning" />);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  test('carries extra overlay classes when given, and none otherwise', () => {
+    const props = {
+      isOpen: true,
+      title: 'Remove connection',
+      message: 'Remove it?',
+      onConfirm: () => {},
+      onCancel: () => {},
+    };
+    const view = render(<ConfirmModal {...props} />);
+    expect(screen.getByRole('dialog').closest('.responsive-sheet')).toBeNull();
+
+    view.rerender(
+      <ConfirmModal {...props} overlayClassName="responsive-sheet" />,
+    );
+    expect(
+      screen.getByRole('dialog').closest('.responsive-sheet'),
+    ).not.toBeNull();
   });
 });

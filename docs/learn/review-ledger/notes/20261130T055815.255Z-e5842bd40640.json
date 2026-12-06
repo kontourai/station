@@ -1,0 +1,11 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The Gallery's usage-sharing scenarios assert the card's layout per viewport and give each mock publisher an explicit address; no claim about the gallery process or its baselines changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Gallery's usage-sharing scenarios assert the card's layout per viewport and give each mock publisher an explicit address; no claim about the gallery process or its baselines changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Gallery's usage-sharing scenarios assert the card's layout per viewport and give each mock publisher an explicit address; no claim about the gallery process or its baselines changed.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

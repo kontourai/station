@@ -10,7 +10,7 @@ import { expect } from '@playwright/test';
 import { EventStore } from '../src-server/services/orchestration/event-store';
 import { seedMobileTaskSwitcher } from './helpers/chat-shell-fixture';
 import { test } from './helpers/fixture-audit';
-import { dismissSetupLauncher, seedActiveChats } from './helpers/orchestration';
+import { seedActiveChats } from './helpers/orchestration';
 
 // The shell is a browser fixture; history data comes from the real SQLite
 // window implementation. No live reply buffer can rescue this cold read.
@@ -134,7 +134,6 @@ test('cold mobile history shows the complete reply before paging through a noisy
       },
     );
     await page.goto('/?dock=open&maximize=true&chat=conv-running');
-    await dismissSetupLauncher(page);
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });

@@ -16,7 +16,7 @@ import { FullAccessRefusalCard } from '../FullAccessRefusalCard';
 const CLI =
   'npx @kontourai/station-cli@nightly environment access scope e6f3f571 --add approval:full-access';
 const PEOPLE_STEPS = [
-  'As the operator, open Settings, then Devices, then People.',
+  'As the operator, open the Station page, then People.',
   'Find the person this device is tied to and set their group to Admin.',
 ];
 
@@ -92,6 +92,17 @@ describe('a group-limited full-access refusal', () => {
     expect(element.textContent).toContain(PEOPLE_STEPS[1]);
     expect(element.textContent).not.toContain('--add approval:full-access');
     expect(element.querySelector('pre')).toBeNull();
+  });
+
+  test('keeps the refusal visible while the longer recovery is collapsed', () => {
+    const element = card(details({ cli: CLI }));
+    const title = screen.getByText('Full access was not applied');
+    const summary = screen.getByText('Full access recovery');
+    const disclosure = element.querySelector('details');
+    expect(title.closest('details')).toBeNull();
+    expect(summary.closest('details')).toBe(disclosure);
+    expect(disclosure?.open).toBe(false);
+    expect(disclosure?.textContent).toContain(CLI);
   });
 
   test('without a group limit the device grant keeps its two alternatives', () => {

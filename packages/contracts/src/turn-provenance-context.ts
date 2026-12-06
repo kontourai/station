@@ -18,6 +18,8 @@
  * cycle to break later.
  */
 
+import { isObjectRecord } from './record-guard.js';
+
 /** Hard cap on named knowledge sources so one turn cannot bloat a transcript. */
 export const TURN_PROVENANCE_MAX_CONTEXT_SOURCES = 8;
 
@@ -26,9 +28,9 @@ export const TURN_PROVENANCE_MAX_CONTEXT_SOURCES = 8;
  * slot (station#2649). The only producer today is the `/chat` execution
  * engine's own record of what IT composed into the model input, relayed by
  * the station-agent adapter onto the turn's `turn.completed` event. External
- * engines (Claude Code, Codex, ACP runtimes) own their context end-to-end
- * and never stamp this key — their turns honestly carry no Station context
- * claim at all.
+ * engines own the rest of their context. Station's dispatch records the Project
+ * brief, Project memory index, and Station tool guidance on `turn.started`
+ * for the provenance fold.
  */
 export const CONTEXT_INJECTION_METADATA_KEY = 'contextInjection';
 
@@ -87,6 +89,29 @@ export interface TurnProvenanceContextAmbient {
   approxTokens: number;
 }
 
+/** The background briefing from the person's private memory, on a new session's first turn. */
+export interface TurnProvenanceContextMemoryBrief {
+  entries: number;
+  approxTokens: number;
+}
+
+/**
+ * #5062: the Project brief (goal and instructions) a new Session in a Project
+ * starts from, composed on its first turn on every engine.
+ */
+export interface TurnProvenanceContextProjectBrief {
+  approxTokens: number;
+}
+
+/**
+ * #5065: the Project memory index, composed beside the brief as background
+ * notes. `entries` is the number of notes listed.
+ */
+export interface TurnProvenanceContextProjectMemory {
+  entries: number;
+  approxTokens: number;
+}
+
 /**
  * What Station itself injected into this turn's model input, recorded AT
  * DISPATCH from the exact strings composed into the input — never
@@ -111,17 +136,76 @@ export interface TurnProvenanceContextAmbient {
  * real injected strings, never a tokenizer measurement — renderers must
  * label them approximate (`~N`), and must not present them as exact counts.
  */
+export type TurnProvenanceStationInstructions =
+  | {
+      version: 1;
+      channel: 'none';
+      reason: 'agent-disabled' | 'opencode-assurance-unavailable';
+    }
+  | {
+      version: 1;
+      channel: 'system-prompt-append' | 'first-turn';
+      sections: string[];
+      digest: string;
+      bytes: number;
+      text: string;
+      delivered?: boolean;
+    };
+
+export function parseTurnProvenanceStationInstructions(
+  raw: unknown,
+): TurnProvenanceStationInstructions | undefined {
+  if (!isObjectRecord(raw) || raw.version !== 1) return undefined;
+  if (raw.channel === 'none') {
+    if (
+      raw.reason !== 'agent-disabled' &&
+      raw.reason !== 'opencode-assurance-unavailable'
+    )
+      return undefined;
+    return { version: 1, channel: 'none', reason: raw.reason };
+  }
+  if (
+    (raw.channel !== 'system-prompt-append' && raw.channel !== 'first-turn') ||
+    !Array.isArray(raw.sections) ||
+    raw.sections.length < 1 ||
+    raw.sections.length > 16 ||
+    !raw.sections.every(
+      (section) =>
+        typeof section === 'string' && /^[a-z-]{1,48}$/.test(section),
+    ) ||
+    typeof raw.digest !== 'string' ||
+    !/^[a-f0-9]{16}$/.test(raw.digest) ||
+    typeof raw.text !== 'string' ||
+    !raw.text.length ||
+    raw.text.length > 12_100 ||
+    typeof raw.bytes !== 'number' ||
+    raw.bytes > 12_100 ||
+    new TextEncoder().encode(raw.text).length !== raw.bytes ||
+    (raw.delivered !== undefined && typeof raw.delivered !== 'boolean')
+  )
+    return undefined;
+  return {
+    version: 1,
+    channel: raw.channel,
+    sections: [...raw.sections],
+    digest: raw.digest,
+    bytes: raw.bytes,
+    text: raw.text,
+    ...(raw.delivered !== undefined ? { delivered: raw.delivered } : {}),
+  };
+}
+
 export interface TurnProvenanceContextInjection {
+  stationInstructions?: TurnProvenanceStationInstructions;
   knowledge?: TurnProvenanceContextKnowledge;
   projectRules?: TurnProvenanceContextProjectRules;
   guidelines?: TurnProvenanceContextGuidelines;
   workflowSteering?: TurnProvenanceContextWorkflowSteering;
   conversationFeedback?: TurnProvenanceContextConversationFeedback;
   ambient?: TurnProvenanceContextAmbient;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  memoryBrief?: TurnProvenanceContextMemoryBrief;
+  projectBrief?: TurnProvenanceContextProjectBrief;
+  projectMemory?: TurnProvenanceContextProjectMemory;
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -149,12 +233,19 @@ function isCountField(value: unknown): value is number {
 export function parseTurnProvenanceContextInjection(
   value: unknown,
 ): TurnProvenanceContextInjection | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isObjectRecord(value)) return undefined;
   const out: TurnProvenanceContextInjection = {};
+  if (value.stationInstructions !== undefined) {
+    const instructions = parseTurnProvenanceStationInstructions(
+      value.stationInstructions,
+    );
+    if (!instructions) return undefined;
+    out.stationInstructions = instructions;
+  }
 
   if (value.knowledge !== undefined) {
     const raw = value.knowledge;
-    if (!isRecord(raw)) return undefined;
+    if (!isObjectRecord(raw)) return undefined;
     if (
       !isCountField(raw.chunkCount) ||
       !isCountField(raw.omittedSources) ||
@@ -177,14 +268,15 @@ export function parseTurnProvenanceContextInjection(
 
   if (value.projectRules !== undefined) {
     const raw = value.projectRules;
-    if (!isRecord(raw) || !isCountField(raw.approxTokens)) return undefined;
+    if (!isObjectRecord(raw) || !isCountField(raw.approxTokens))
+      return undefined;
     out.projectRules = { approxTokens: raw.approxTokens };
   }
 
   if (value.guidelines !== undefined) {
     const raw = value.guidelines;
     if (
-      !isRecord(raw) ||
+      !isObjectRecord(raw) ||
       !isCountField(raw.reinforce) ||
       !isCountField(raw.avoid) ||
       !isCountField(raw.approxTokens)
@@ -200,14 +292,15 @@ export function parseTurnProvenanceContextInjection(
 
   if (value.workflowSteering !== undefined) {
     const raw = value.workflowSteering;
-    if (!isRecord(raw) || !isCountField(raw.approxTokens)) return undefined;
+    if (!isObjectRecord(raw) || !isCountField(raw.approxTokens))
+      return undefined;
     out.workflowSteering = { approxTokens: raw.approxTokens };
   }
 
   if (value.conversationFeedback !== undefined) {
     const raw = value.conversationFeedback;
     if (
-      !isRecord(raw) ||
+      !isObjectRecord(raw) ||
       !isCountField(raw.flaggedMessages) ||
       !isCountField(raw.approxTokens)
     ) {
@@ -221,8 +314,44 @@ export function parseTurnProvenanceContextInjection(
 
   if (value.ambient !== undefined) {
     const raw = value.ambient;
-    if (!isRecord(raw) || !isCountField(raw.approxTokens)) return undefined;
+    if (!isObjectRecord(raw) || !isCountField(raw.approxTokens))
+      return undefined;
     out.ambient = { approxTokens: raw.approxTokens };
+  }
+
+  if (value.memoryBrief !== undefined) {
+    const raw = value.memoryBrief;
+    if (
+      !isObjectRecord(raw) ||
+      !isCountField(raw.entries) ||
+      !isCountField(raw.approxTokens)
+    )
+      return undefined;
+    out.memoryBrief = {
+      entries: raw.entries,
+      approxTokens: raw.approxTokens,
+    };
+  }
+
+  if (value.projectBrief !== undefined) {
+    const raw = value.projectBrief;
+    if (!isObjectRecord(raw) || !isCountField(raw.approxTokens))
+      return undefined;
+    out.projectBrief = { approxTokens: raw.approxTokens };
+  }
+
+  if (value.projectMemory !== undefined) {
+    const raw = value.projectMemory;
+    if (
+      !isObjectRecord(raw) ||
+      !isCountField(raw.entries) ||
+      !isCountField(raw.approxTokens)
+    )
+      return undefined;
+    out.projectMemory = {
+      entries: raw.entries,
+      approxTokens: raw.approxTokens,
+    };
   }
 
   return out;

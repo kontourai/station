@@ -290,6 +290,8 @@ const failure = z.object({
     'restart_required',
   ]),
   httpStatus: z.number().int().min(100).max(599).optional(),
+  // #4994: a receiver's sanitized refusal reason; absent on older hosts.
+  detail: z.string().min(1).max(200).optional(),
 });
 const probe = z
   .object({
@@ -352,6 +354,8 @@ const delivery = z.object({
         .nullable(),
       lastFailure: failure.nullable(),
       probe,
+      // #4521: the managed policy turned telemetry off; absent on older hosts.
+      managedDenial: z.string().min(1).max(4096).optional(),
     })
     .refine(
       (value) =>
@@ -384,6 +388,8 @@ const delivery = z.object({
       metrics: exportStatus,
       traces: exportStatus,
       probe,
+      // #4521: the managed policy turned telemetry off; absent on older hosts.
+      managedDenial: z.string().min(1).max(4096).optional(),
     })
     .refine(
       (value) =>

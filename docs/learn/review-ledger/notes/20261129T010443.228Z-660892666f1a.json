@@ -1,0 +1,9 @@
+{
+  "revision": "b35bda2d344ec800ebb14718fcb184c8fd251b48",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Reviewed development transcript-layout diagnostics and testing fixture/profile claims against b35bda2d3: blocked service workers make existing delayed chunk gates effective; explicit support reads reject unexpected methods; teardown releases tracked gates; browser CDP touch moves exercise panning; desktop wheel setup materializes virtualized history. Clean production baseline 14 pass, bounded content-growth anchor fault fails with 627px drift against 2px, byte-identical restoration 14 pass; focused draft/startup owners 100 pass. Existing prose remains accurate. Behavioral browser evidence only, not a timing gain, physical-device or native-shell qualification. Historical service-worker-enabled timings need a new matched baseline. End during virtualized prepend remains an open separate investigation.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed development transcript-layout diagnostics and testing fixture/profile claims against b35bda2d3: blocked service workers make existing delayed chunk gates effective; explicit support reads reject unexpected methods; teardown releases tracked gates; browser CDP touch moves exercise panning; desktop wheel setup materializes virtualized history. Clean production baseline 14 pass, bounded content-growth anchor fault fails with 627px drift against 2px, byte-identical restoration 14 pass; focused draft/startup owners 100 pass. Existing prose remains accurate. Behavioral browser evidence only, not a timing gain, physical-device or native-shell qualification. Historical service-worker-enabled timings need a new matched baseline. End during virtualized prepend remains an open separate investigation.","inputs":["tests/transcript-load-stability.spec.ts"]}
+  ]
+}

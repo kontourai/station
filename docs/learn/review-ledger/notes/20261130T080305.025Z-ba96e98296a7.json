@@ -1,0 +1,7 @@
+{
+  "revision": "1e6589aebc4a26c6cd79f1fe67ba50d40429fdfa",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The added mixed-age group description matches fixture distribution, six suffixed phase IDs, numeric workload receipts and visible-date assertion at 1e6589aeb. Both widths pass baseline/restored and independently fail a deliberate date-rendering defect. Existing recent-history inputs and backend/device/native evidence limits remain explicit; no production optimization or speedup ships in this increment.","inputs":["docs/guides/testing.md"]}
+  ]
+}

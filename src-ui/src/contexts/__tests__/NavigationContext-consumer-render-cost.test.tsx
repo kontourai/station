@@ -38,6 +38,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useProjectLayoutsQuery: () => ({ data: undefined }),
   useBoardAvailabilityQuery: () => ({ data: undefined }),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
+  useAttentionQuery: () => ({ data: undefined }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
 }));
@@ -106,7 +107,6 @@ vi.mock('../open-chats-store', () => ({
   }),
   openChatsStore: {
     focus: vi.fn(),
-    openCollection: vi.fn(),
     registerNavigation: () => vi.fn(),
   },
 }));
@@ -127,7 +127,8 @@ vi.mock('../../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../hooks/useIsMobile')>()),
   useIsMobile: () => false,
 }));
-vi.mock('../../build-info', () => ({
+vi.mock('../../build-info', async (importActual) => ({
+  ...(await importActual<typeof import('../../build-info')>()),
   buildInfo: { version: '0.0.0-test', commit: 'test' },
 }));
 

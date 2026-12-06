@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Fix round 2: Stop's in-queue check and attempt match, a failed launch staying active until its process exits, and the quiet end and no key bar for a read-only pane, as in terminal-sessions.ts and TerminalPanel.tsx.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/terminal/terminal-sessions.ts","src-ui/src/components/coding-layout/TerminalPanel.tsx"]}
+  ]
+}

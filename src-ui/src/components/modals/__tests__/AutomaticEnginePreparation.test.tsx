@@ -169,7 +169,49 @@ test('keeps a still-starting notice alongside another app failure', async () => 
   await waitFor(() => expect(done).toHaveBeenCalledOnce());
   const [, failure, notice] = done.mock.calls[0]!;
   const text = preparationFeedbackText(failure, notice);
-  expect(text).toContain('Goose did not connect.');
+  // Station has no cause for a plain failure, so it points at the Engines
+  // page instead of telling the person to try again.
+  expect(text).toContain(
+    'Open it in Customize › Engines to see what it needs.',
+  );
+  expect(text).not.toContain('Try again in a moment.');
+  expect(text).not.toContain('spawn: not installed');
   expect(text).toContain('Kiro CLI is still starting for the first time.');
   expect(preparationFeedbackText('failed.', undefined)).toBe('failed.');
+});
+
+test('a failed candidate with a recorded start failure names the cause', async () => {
+  state.engines = [
+    {
+      engineId: engineId('goose'),
+      name: 'Goose',
+      detected: true,
+      ready: false,
+      source: 'registry',
+      reason: 'not_connected',
+      registryEntryId: 'goose',
+    },
+  ];
+  state.connect.mockImplementation(async () => {
+    throw Object.assign(new Error('Goose did not connect. spawn: ENOENT'), {
+      name: 'EngineDidNotConnectError',
+      engineName: 'Goose',
+      lastError: { phase: 'spawn', message: 'spawn goose ENOENT' },
+    });
+  });
+  const done = vi.fn();
+  render(
+    <AutomaticEnginePreparation
+      agents={[]}
+      refresh={vi.fn().mockResolvedValue(undefined)}
+      onComplete={done}
+      onStart={vi.fn()}
+      isCurrent={() => true}
+    />,
+  );
+  await waitFor(() => expect(done).toHaveBeenCalledOnce());
+  const [, failure] = done.mock.calls[0]!;
+  expect(failure).toBe(
+    "Station couldn't start Goose. Check that it's installed on the computer Station runs on.",
+  );
 });

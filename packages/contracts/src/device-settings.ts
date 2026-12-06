@@ -12,6 +12,7 @@
  * files.
  */
 
+import { isObjectRecord } from './record-guard.js';
 import type { SettingValueDescriptor } from './settings-registry.js';
 
 export interface FeatureSettings {
@@ -76,7 +77,22 @@ export const NOTIFICATION_SOUND_VALUES = [
  */
 export const INBOX_SCOPE_CURRENT_PROJECT = 'current-project';
 
+export const INBOX_SECTION_IDS = [
+  'pinned',
+  'needsYou',
+  'running',
+  'open',
+  'idle',
+  'settled',
+  'snoozed',
+  'external',
+  'earlier',
+] as const;
+export type InboxSectionId = (typeof INBOX_SECTION_IDS)[number];
+
 export interface InboxSectionsState {
+  order?: InboxSectionId[];
+  pinned?: boolean;
   snoozed: boolean;
   earlier: boolean;
   needsYou?: boolean;
@@ -298,6 +314,28 @@ export const COLOR_THEME_ID_PATTERN = '^[a-z][a-z0-9-]{0,47}$';
  */
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+/**
+ * Interface density (#4692). `comfortable`, the default, reads at a 13px base;
+ * `compact` reads at a 12.5px base with 12px detail text. Applied as
+ * `data-density` on the document root (src-ui/src/lib/display-preferences.ts).
+ */
+export type DensityPreference = 'comfortable' | 'compact';
+export const DENSITY_PREFERENCES = [
+  'comfortable',
+  'compact',
+] as const satisfies readonly DensityPreference[];
+
+/**
+ * Interface motion (#4692). `system`, the default, follows the device's
+ * `prefers-reduced-motion`; `reduce` reduces motion on this interface even
+ * when the device does not ask for it.
+ */
+export type MotionPreference = 'system' | 'reduce';
+export const MOTION_PREFERENCES = [
+  'system',
+  'reduce',
+] as const satisfies readonly MotionPreference[];
+
 export interface DeviceSettings {
   theme: ThemePreference;
   accentColor: string | null;
@@ -319,6 +357,10 @@ export interface DeviceSettings {
    * A custom `accentColor` still wins over it on Station's accent.
    */
   colorThemeAccent: string | null;
+  /** Text size and spacing density; see {@link DensityPreference}. */
+  density: DensityPreference;
+  /** Whether motion follows the device or is reduced; see {@link MotionPreference}. */
+  motion: MotionPreference;
   featureSettings: FeatureSettings;
   sttProvider: string;
   ttsProvider: string;
@@ -337,6 +379,10 @@ export interface DeviceSettings {
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
+  /** The Device pane draws a foldable's bent posture in 3D instead of flat. */
+  deviceFoldBentView: boolean;
+  /** The Device pane turns a landscape inner display to fill a portrait view. */
+  deviceFoldTurnToFit: boolean;
   onboardingSetupDismissed: boolean;
   shortcutOverrides: ShortcutOverrides;
   skillShortcuts: SkillShortcuts;
@@ -370,6 +416,14 @@ export interface DeviceSettings {
   hapticsEnabled: boolean;
   /** Reopen this phone's last explicitly selected Station on its next launch. */
   openLastStationOnLaunch: boolean;
+  /** Show the installed app’s changelog once after each upgrade on this device. */
+  showReleaseNotesAfterUpdate: boolean;
+  /**
+   * Terminals keep a navigable text mirror of their screen and announce new
+   * output (#3994). Off by default: browsers report no screen reader, and the
+   * mirror costs work on every frame.
+   */
+  terminalScreenReader: boolean;
   /**
    * archive#2652: chapter/step reached in the guided first run on this device.
    * Never had a prior key — the guided first run is new.
@@ -401,7 +455,9 @@ export interface DeviceSettings {
   experimentalTrustEnabled?: boolean;
   /** Station routes (docs/design/station-routes.md): learn and show every route to a saved Station. */
   experimentalStationRoutesEnabled?: boolean;
+  experimentalStationUpdatesEnabled?: boolean;
   experimentalSheetGesturesEnabled?: boolean;
+  experimentalInboxRowActionsEnabled?: boolean;
   /**
    * archive#4525: the chat dock's own remembered project binding. Owned by
    * the persistent `DockShell`/`useDockShellChrome` (archive#4484), not by
@@ -577,10 +633,6 @@ const DEFAULT_MODEL_PICKER_PREFERENCES: ModelPickerPreferences = {
 /** The shared prior settings root #1359 shipped for `shortcutOverrides`/`modelPickerPreferences`. */
 const SHARED_PRIOR_DEVICE_SETTINGS_KEY = 'station.device-settings';
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 const SHORTCUT_MODIFIERS: readonly ShortcutModifier[] = [
   'cmd',
   'ctrl',
@@ -602,7 +654,7 @@ export function normalizePriorShortcutBinding(
   value: unknown,
 ): ShortcutBinding | null | undefined {
   if (value === null) return null;
-  if (!isPlainObject(value)) return undefined;
+  if (!isObjectRecord(value)) return undefined;
   const key = value.key;
   const modifiers = value.modifiers;
   if (typeof key !== 'string' || !key.trim()) return undefined;
@@ -637,10 +689,10 @@ export function normalizePriorShortcutBinding(
 function priorReadShortcutOverrides(
   root: Record<string, unknown>,
 ): ShortcutOverrides | undefined {
-  const shortcuts = isPlainObject(root.shortcuts) ? root.shortcuts : undefined;
-  const source = isPlainObject(shortcuts?.bindings)
+  const shortcuts = isObjectRecord(root.shortcuts) ? root.shortcuts : undefined;
+  const source = isObjectRecord(shortcuts?.bindings)
     ? shortcuts!.bindings
-    : isPlainObject(root.shortcutBindings)
+    : isObjectRecord(root.shortcutBindings)
       ? root.shortcutBindings
       : undefined;
   if (!source) return undefined;
@@ -683,7 +735,7 @@ export function priorStringList(value: unknown): string[] {
 function priorReadModelPickerPreferences(
   root: Record<string, unknown>,
 ): ModelPickerPreferences | undefined {
-  if (!isPlainObject(root.modelPicker)) return undefined;
+  if (!isObjectRecord(root.modelPicker)) return undefined;
   const picker = root.modelPicker;
   return {
     favorites: priorStringList(picker.favorites),
@@ -751,6 +803,25 @@ export const DEVICE_SETTINGS_REGISTRY = [
     description:
       'Named accent from the color theme’s palette. Unset uses the theme’s default accent.',
     defaultValue: null,
+  }),
+  // No prior storage keys: density and motion are new (#4692).
+  defineDeviceSetting({
+    key: 'density',
+    scope: 'account',
+    descriptor: { kind: 'enum', values: DENSITY_PREFERENCES },
+    label: 'Density',
+    help: 'Comfortable reads at a 13px base; Compact reads a little smaller, with 12px detail text.',
+    description: 'Interface text size and density: Comfortable or Compact.',
+    defaultValue: 'comfortable',
+  }),
+  defineDeviceSetting({
+    key: 'motion',
+    scope: 'account',
+    descriptor: { kind: 'enum', values: MOTION_PREFERENCES },
+    label: 'Motion',
+    help: 'System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.',
+    description: 'Interface motion: follow the device, or always reduce.',
+    defaultValue: 'system',
   }),
   defineDeviceSetting({
     key: 'featureSettings',
@@ -847,21 +918,19 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'inboxScope',
     scope: 'device',
     descriptor: { kind: 'string' },
-    label: 'Inbox scope',
-    help: 'Limit the inbox to one project or Station on this device.',
-    description: 'Selected project or Station filter for the inbox.',
-    // Unchosen, the inbox shows all work, so the conversation you open is
-    // always in it. `INBOX_SCOPE_CURRENT_PROJECT` (#4405 A36) is a choice that
-    // follows the project page you are on.
-    defaultValue: 'all',
+    label: 'Scope for Chats',
+    help: 'Limit Chats to one Project or Station on this device.',
+    description: 'Selected Project or Station filter for Chats.',
+    // Unchosen follows the route; persisted explicit choices still win.
+    defaultValue: INBOX_SCOPE_CURRENT_PROJECT,
   }),
   defineDeviceSetting({
     key: 'inboxOpen',
     scope: 'device',
     descriptor: { kind: 'boolean' },
-    label: 'Chat dock inbox open',
-    help: 'The chat dock reopens with its inbox panel showing on this device.',
-    description: 'Whether the chat dock inbox panel is open.',
+    label: 'Show chats',
+    help: 'The dock reopens with Chats visible on this device.',
+    description: 'Whether Chats is visible in the dock.',
     priorStorageKey: 'station.inbox.open',
     // Confirmed against ChatDock.tsx's readInboxOpen: `stored === null ?
     // true : stored === 'true'` — absent means open, not closed.
@@ -871,9 +940,9 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'inboxSections',
     scope: 'device',
     descriptor: { kind: 'composite' },
-    label: 'Chat dock inbox sections',
-    help: 'Inbox groups reopen collapsed or expanded as you left them.',
-    description: 'Collapsed/expanded state of the inbox groups.',
+    label: 'Chats sections',
+    help: 'Chats sections keep their order and expanded state on this device.',
+    description: 'Order and expanded state of the sections in Chats.',
     priorStorageKey: 'station.inbox.sections',
     // Confirmed against ChatDockInboxPanel.tsx's DEFAULT_SECTION_STATE.
     defaultValue: DEFAULT_INBOX_SECTIONS,
@@ -899,6 +968,27 @@ export const DEVICE_SETTINGS_REGISTRY = [
     priorStorageKey: 'station-sidebar-collapsed',
     // Confirmed against project-sidebar/utils.ts's readInitialSidebarCollapsed:
     // defaults to expanded so labels are visible on first run.
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
+    key: 'deviceFoldBentView',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Foldable 3D view',
+    help: 'On this device, a foldable in the Device pane is drawn bent in 3D instead of flat with a crease line.',
+    description:
+      'Whether the Device pane draws a foldable’s posture in 3D. Only this viewer’s picture changes; nothing is sent to the device.',
+    // New with foldable support; flat keeps the live picture full size.
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
+    key: 'deviceFoldTurnToFit',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Rotate foldable picture to fit',
+    help: 'On this device, a landscape inner display is turned a quarter to fill a portrait view.',
+    description:
+      'Whether the Device pane turns a landscape inner display to fit a portrait viewer. View-only; touches are mapped back.',
     defaultValue: false,
   }),
   defineDeviceSetting({
@@ -931,12 +1021,12 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'First run',
-    help: 'The guided first run resumes where you left it on this device.',
-    // archive#2652. Persisted as `{ chapter, deferred?, tourStepId? }`. Records
-    // only how far the guided first run got on this device and whether its
-    // automatic presentation was deferred; the About-you ANSWERS are
+    help: 'The sample walkthrough a phone shows before it is paired resumes where you left it on this device.',
+    // archive#2652. Persisted as `{ chapter, deferred?, tourStepId? }`. Home no
+    // longer has a guided first run or a tour; this records only how far the
+    // unpaired sample walkthrough got on this device. The About-you ANSWERS are
     // server-scope (`AppConfig.userProfile`) because the model reads them.
-    description: 'Guided first-run progress on this device.',
+    description: 'Where the unpaired sample walkthrough got to on this device.',
     defaultValue: DEFAULT_FIRST_RUN_PROGRESS,
   }),
   defineDeviceSetting({
@@ -1034,6 +1124,16 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: 'bottom',
   }),
   defineDeviceSetting({
+    key: 'showReleaseNotesAfterUpdate',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Show changelog after updates',
+    help: 'This device shows what changed the first time a newer app version opens.',
+    description:
+      'Show the installed app’s release notes once after an upgrade. Previous changelogs remain available in Updates.',
+    defaultValue: true,
+  }),
+  defineDeviceSetting({
     key: 'openLastStationOnLaunch',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1053,6 +1153,16 @@ export const DEVICE_SETTINGS_REGISTRY = [
       'Light selection pulses while an assistant reply streams, plus feedback on copy, pairing success, and destructive confirms. Mobile native shells only.',
     // archive#1954: default on; desktop/web no-op via capability gate.
     defaultValue: true,
+  }),
+  defineDeviceSetting({
+    key: 'terminalScreenReader',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Terminal screen reader mode',
+    help: 'Terminals on this device keep a text copy of the screen for screen readers and announce new output.',
+    description:
+      'Keep a navigable text mirror of each terminal and announce new output, bells and exits. Off by default.',
+    defaultValue: false,
   }),
   defineDeviceSetting({
     key: 'confirmConversationDelete',
@@ -1119,13 +1229,34 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
+    key: 'experimentalStationUpdatesEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Station updates preview',
+    help: 'See saved Stations and browse app and server releases separately in Updates.',
+    description:
+      'Show saved Stations and separate release histories in Updates.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
     key: 'experimentalSheetGesturesEnabled',
     scope: 'device',
     descriptor: { kind: 'boolean' },
-    label: 'Sheet gestures preview',
-    help: 'Opt in to phone sheet handles and swipe-to-reveal Snooze and Dismiss in the inbox.',
+    // The key keeps its name: phone sheet handles graduated out of this
+    // preview, and swipe row actions are what remains behind it.
+    label: 'Swipe actions preview',
+    help: 'Swipe rows in Chats and notifications to reveal Snooze and Mark done.',
+    description: 'Swipe rows in Chats and notifications left for actions.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
+    key: 'experimentalInboxRowActionsEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Inbox row actions preview',
+    help: 'Try pinning rows, copying IDs and opening details from the Inbox.',
     description:
-      'Drag phone sheets to resize or close them; swipe inbox rows left for actions.',
+      'Pin rows and open their actions with a right-click or touch hold.',
     defaultValue: false,
   }),
   defineDeviceSetting({
@@ -1147,7 +1278,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
     label: 'Region arrangement',
     help: 'Each region of this device’s window reopens with the surface, size, and visibility you left it with.',
     description:
-      "Which surfaces occupy the main, left, right, and bottom regions on this device, with each region's size, visibility, and whether it is maximized.",
+      "Which surfaces occupy the main, left, right, and bottom regions on this device, with each region's size and visibility.",
     // #928 slice D: new device setting; the arrangement was previously seeded
     // from the chat dock's own keys on every load and nothing else survived.
     defaultValue: DEFAULT_REGION_ARRANGEMENT_RECORD,
@@ -1159,7 +1290,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
     label: 'Panels within a layout',
     help: 'Each layout and conversation reopens with its side and lower panels and their sizes as you left them.',
     description:
-      'Per layout and session: the side pane and its width, the lower panel’s open state and height, and the inbox fold.',
+      'Per layout and session: the side pane and its width, the lower panel’s open state and height, and whether Chats is visible.',
     // #2993: obsolete pre-release panel preferences reset to generic defaults.
     defaultValue: DEFAULT_LAYOUT_PANELS_RECORD,
   }),
@@ -1177,7 +1308,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
 export function extractPriorDeviceSettingsRoot(
   root: unknown,
 ): Partial<DeviceSettings> {
-  if (!isPlainObject(root)) return {};
+  if (!isObjectRecord(root)) return {};
   const values: Partial<DeviceSettings> = {};
   for (const definition of DEVICE_SETTINGS_REGISTRY) {
     if (!definition.priorRead) continue;
@@ -1234,6 +1365,8 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxOpen',
   'inboxSections',
   'projectSidebarCollapsed',
+  'deviceFoldBentView',
+  'deviceFoldTurnToFit',
   'firstRunProgress',
   'onboardingSetupDismissed',
 ] as const satisfies readonly (keyof DeviceSettings)[];
@@ -1256,6 +1389,8 @@ export const PREFERENCE_DEVICE_KEYS = [
   'colorTheme',
   'colorThemeFlavor',
   'colorThemeAccent',
+  'density',
+  'motion',
   'featureSettings',
   'sttProvider',
   'ttsProvider',
@@ -1272,13 +1407,17 @@ export const PREFERENCE_DEVICE_KEYS = [
   'chatAnswerWidth',
   'chatReturnBehavior',
   'hapticsEnabled',
+  'showReleaseNotesAfterUpdate',
   'openLastStationOnLaunch',
+  'terminalScreenReader',
   'developerToolsEnabled',
   'experimentalFlowEnabled',
   'experimentalReadinessEnabled',
   'experimentalTrustEnabled',
   'experimentalStationRoutesEnabled',
+  'experimentalStationUpdatesEnabled',
   'experimentalSheetGesturesEnabled',
+  'experimentalInboxRowActionsEnabled',
   'confirmConversationDelete',
 ] as const satisfies readonly (keyof DeviceSettings)[];
 

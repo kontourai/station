@@ -249,7 +249,7 @@ async function openSetup() {
   fireEvent.click(screen.getByRole('button', { name: 'Connect Assistant' }));
   await screen.findByRole('button', { name: 'Return to New Chat' });
   await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/connections/),
+    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/customize/),
   );
   expect(screen.queryByRole('region', { name: 'New Chat' })).toBeNull();
 }
@@ -327,12 +327,10 @@ describe('New Chat repair and return', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Choose Chosen model' }),
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Browse marketplaces' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Browse apps' }));
     await screen.findByRole('button', { name: 'Return to New Chat' });
     await waitFor(() =>
-      expect(navigationStore.getSnapshot().pathname).toBe('/registry'),
+      expect(navigationStore.getSnapshot().pathname).toBe('/apps/discover'),
     );
     experienceRead.inventory = {
       executionContract: '1.0',
@@ -351,19 +349,22 @@ describe('New Chat repair and return', () => {
     expect(view.onClose).not.toHaveBeenCalled();
   });
 
-  test('phone setup reveals its page and restores the original full chat on return', async () => {
-    screenSize.mobile = true;
-    act(() =>
-      navigationStore.navigate('/', { dock: 'open', maximize: 'true' }),
-    );
-    harness();
-    await openSetup();
-    expect(navigationStore.getSnapshot().isDockOpen).toBe(false);
-    expect(navigationStore.getSnapshot().isDockMaximized).toBe(false);
-    await returnToChat();
-    expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
-    expect(navigationStore.getSnapshot().isDockMaximized).toBe(true);
-  });
+  test.each([false, true])(
+    'setup reveals its page and restores the original full chat on return (mobile: %s)',
+    async (mobile) => {
+      screenSize.mobile = mobile;
+      act(() =>
+        navigationStore.navigate('/', { dock: 'open', maximize: 'true' }),
+      );
+      harness();
+      await openSetup();
+      expect(navigationStore.getSnapshot().isDockOpen).toBe(false);
+      expect(navigationStore.getSnapshot().isDockMaximized).toBe(false);
+      await returnToChat();
+      expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
+      expect(navigationStore.getSnapshot().isDockMaximized).toBe(true);
+    },
+  );
   test('retains intentional Project and Model through repair without selecting or sending', async () => {
     const view = harness();
     fireEvent.click(screen.getByRole('button', { name: 'Project: Alpha' }));
@@ -373,7 +374,7 @@ describe('New Chat repair and return', () => {
       await screen.findByRole('button', { name: 'Choose Chosen model' }),
     );
     await openSetup();
-    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/connections/);
+    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/customize/);
     expect(view.onClose).not.toHaveBeenCalled();
     view.update({ agents: [READY] });
     await returnToChat();
@@ -381,7 +382,7 @@ describe('New Chat repair and return', () => {
     expect(screen.getByRole('button', { name: 'Project: Beta' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Model: Chosen' })).toBeTruthy();
     expect(view.onSelect).not.toHaveBeenCalled();
-    fireEvent.keyDown(screen.getByPlaceholderText('Search agents...'), {
+    fireEvent.keyDown(screen.getByPlaceholderText('Search agents…'), {
       key: 'Enter',
     });
     expect(view.onSelect).toHaveBeenCalledWith(
@@ -497,7 +498,7 @@ describe('New Chat repair and return', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Return to New Chat' }));
     expect(view.onClose).toHaveBeenCalledTimes(1);
     expect(view.onSelect).not.toHaveBeenCalled();
-    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/connections/);
+    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/customize/);
   });
   test('a changed Station authority cancels the pending return', async () => {
     const view = harness();
@@ -524,7 +525,7 @@ describe('New Chat repair and return', () => {
     expect(
       screen.getByRole('button', { name: 'Project: Select project' }),
     ).toBeTruthy();
-    fireEvent.keyDown(screen.getByPlaceholderText('Search agents...'), {
+    fireEvent.keyDown(screen.getByPlaceholderText('Search agents…'), {
       key: 'Enter',
     });
     expect(view.onSelect).not.toHaveBeenCalled();
@@ -561,7 +562,7 @@ describe('New Chat retained context safeguards', () => {
     models = [{ id: 'default', name: 'Default' }];
     view.update({ agents: [READY] });
     await returnToChat();
-    fireEvent.keyDown(screen.getByPlaceholderText('Search agents...'), {
+    fireEvent.keyDown(screen.getByPlaceholderText('Search agents…'), {
       key: 'Enter',
     });
     expect(view.onSelect).not.toHaveBeenCalled();
@@ -591,7 +592,7 @@ describe('New Chat retained context safeguards', () => {
       draftContext: { ...draftContext, items: [...draftContext.items] },
     });
     await returnToChat();
-    fireEvent.keyDown(screen.getByPlaceholderText('Search agents...'), {
+    fireEvent.keyDown(screen.getByPlaceholderText('Search agents…'), {
       key: 'Enter',
     });
     expect(view.onSelect).toHaveBeenCalledTimes(1);
@@ -625,7 +626,7 @@ test('return waits for the owning setup form navigation guard', async () => {
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Return to New Chat' }));
     expect(screen.queryByRole('region', { name: 'New Chat' })).toBeNull();
-    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/connections/);
+    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/customize/);
     await waitFor(() => expect(continueNavigation).toBeTypeOf('function'));
     act(() => continueNavigation?.());
     await screen.findByRole('region', { name: 'New Chat' });
@@ -696,8 +697,8 @@ test('restores an exact non-default Pane path, tab and query selection', async (
   expect(new URLSearchParams(window.location.search).get('tab')).toBe('diff');
 });
 
-test('opening repair from the same Connections route stays in setup', async () => {
-  act(() => navigationStore.navigate('/connections/models'));
+test('opening repair from the same Customize route stays in setup', async () => {
+  act(() => navigationStore.navigate('/customize/providers'));
   harness();
   await openSetup();
   await act(async () => {});
@@ -706,11 +707,11 @@ test('opening repair from the same Connections route stays in setup', async () =
     screen.getByRole('button', { name: 'Return to New Chat' }),
   ).toBeTruthy();
   await returnToChat();
-  expect(navigationStore.getSnapshot().pathname).toBe('/connections/models');
+  expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers');
 });
 
 test('same-path query restoration honors a rejecting dirty-form guard', async () => {
-  act(() => navigationStore.navigate('/connections/models?selected=original'));
+  act(() => navigationStore.navigate('/customize/providers?selected=original'));
   harness();
   await openSetup();
   act(() => navigationStore.updateParams({ selected: 'editing' }));
@@ -775,7 +776,7 @@ test('a written goal returns from setup automatically when its selected agent is
   const view = harness({ startWithDefault: true, initialPrompt: goal });
   fireEvent.click(screen.getByRole('button', { name: 'Connect this agent' }));
   await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/connections/),
+    expect(navigationStore.getSnapshot().pathname).toMatch(/^\/customize/),
   );
   view.update({ agents: [READY] });
   await waitFor(() => expect(view.onSelect).toHaveBeenCalledOnce());
@@ -787,7 +788,7 @@ test('opening setup commits the destination before retiring dialog history and k
   const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
   try {
     const view = harness({ agents: [READY] });
-    fireEvent.change(screen.getByPlaceholderText('Search agents...'), {
+    fireEvent.change(screen.getByPlaceholderText('Search agents…'), {
       target: { value: '' },
     });
     view.update({ agents: [NEEDS_SETUP] });
@@ -795,7 +796,7 @@ test('opening setup commits the destination before retiring dialog history and k
     expect(back).not.toHaveBeenCalled();
     view.update({ agents: [READY] });
     await returnToChat();
-    fireEvent.keyDown(screen.getByPlaceholderText('Search agents...'), {
+    fireEvent.keyDown(screen.getByPlaceholderText('Search agents…'), {
       key: 'Enter',
     });
     expect(view.onSelect).toHaveBeenCalledOnce();
@@ -813,7 +814,10 @@ test('a refused setup navigation restores the draft with feedback instead of lea
   );
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Connect Assistant' }));
-    await screen.findByText(/Could not open setup/);
+    await screen.findByRole('alert');
+    expect(screen.getByRole('alert').textContent).toBe(
+      "Couldn't recheck chat setupTry again in a moment.Retry connections",
+    );
     expect(screen.getByRole('region', { name: 'New Chat' })).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Return to New Chat' }),
@@ -835,7 +839,7 @@ test('composer setup returns directly to the retained message and repaired Agent
     await screen.findByRole('button', { name: 'Connect Assistant' }),
   );
   await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toBe('/connections/models'),
+    expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
   );
   view.update({ agents: [READY] });
   fireEvent.click(screen.getByRole('button', { name: 'Return to New Chat' }));
@@ -866,7 +870,7 @@ test("a hand-off from Home's composer runs setup here and returns with the promp
   });
   // The hand-off starts the setup journey by itself: no second click.
   await waitFor(() =>
-    expect(navigationStore.getSnapshot().pathname).toBe('/connections/models'),
+    expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
   );
   view.update({ agents: [READY] });
   fireEvent.click(
@@ -876,8 +880,9 @@ test("a hand-off from Home's composer runs setup here and returns with the promp
     await screen.findByRole('textbox', { name: 'What would you like done?' }),
   ).toHaveProperty('value', 'Keep my Home message');
   expect(screen.getByRole('button', { name: 'Project: Beta' })).toBeTruthy();
+  // The run setup control names the kept Agent and model first.
   expect(
-    screen.getByRole('button', { name: 'Agent: Assistant · Chosen' }),
+    screen.getByRole('button', { name: /^Assistant · Chosen/ }),
   ).toBeTruthy();
   expect(view.onSelect).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));

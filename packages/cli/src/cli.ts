@@ -5,6 +5,7 @@ import {
   runOpenCommand,
 } from './commands/local-browser.js';
 import { runMediaToolsCommand } from './commands/media-tools.js';
+import { runPolicyCommand } from './commands/policy.js';
 
 /**
  * @kontourai/station-cli — Unified CLI for Station
@@ -41,6 +42,7 @@ import { runCloudCommand } from './commands/cloud.js';
 import { configGet, configSet } from './commands/config.js';
 import { runCoreCommand } from './commands/core.js';
 import {
+  configureApiCredential,
   configureClientOrigin,
   configureRequestTimeout,
   getResolvedApiBase,
@@ -50,6 +52,7 @@ import {
   resolveApiBase,
 } from './commands/core-api.js';
 import { runDevCommand } from './commands/dev-command.js';
+import { readStationConfinementPreflight } from './commands/doctor-confinement-reader.js';
 import {
   type EnvironmentSecurityServiceFactory,
   type PeerCredentialStoreFactory,
@@ -71,7 +74,7 @@ import {
   PROJECT_HOME,
   resolveLifecycleHomeTarget,
 } from './commands/helpers.js';
-import { importConfig } from './commands/import.js';
+import { importConfig, readConfigImportStatus } from './commands/import.js';
 import { createPlugin, init } from './commands/init.js';
 import {
   info,
@@ -79,6 +82,7 @@ import {
   installRegistryPlugin,
   list,
   preview,
+  recover,
   registry,
   remove,
   update,
@@ -105,6 +109,10 @@ import {
 import { doctor, doctorJson } from './commands/lifecycle-doctor.js';
 import { runStationsCommand } from './commands/profile-command.js';
 import {
+  refuseStrandsRuntimeEnvironment,
+  refuseStrandsRuntimeOption,
+} from './commands/retired-features-option.js';
+import {
   parseAllowedOriginFlag,
   runServiceCommand,
 } from './commands/service.js';
@@ -118,7 +126,11 @@ import {
 } from './commands/surfaces.js';
 import { runTargetCommand } from './commands/target-command.js';
 import { runTelemetryCommand } from './commands/telemetry.js';
-import { runTriageCommand } from './commands/triage.js';
+import {
+  runTriageCommand,
+  runTriageDraftReport,
+  type TriageDependencies,
+} from './commands/triage.js';
 import { type DevFlags, startDevServer } from './dev/server.js';
 import {
   assertCommandAvailable,
@@ -168,7 +180,6 @@ export interface ParsedLifecycleArgs {
   baseDir: string;
   buildFlag: boolean;
   clearAllowedOrigins: boolean;
-  features?: string;
   force: boolean;
   allowSharedHome: boolean;
   watch: boolean;
@@ -214,6 +225,8 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
     '--base',
     '--instance',
     '--log',
+    // SUNSET(#3909): keeps `--features strands-runtime` from slipping past
+    // the refusal below as two ignored arguments.
     '--features',
     '--allowed-origin',
     '--stop-intent',
@@ -226,6 +239,7 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
         `Lifecycle option ${arg} requires the ${arg}=<value> form.`,
       );
     }
+    refuseStrandsRuntimeOption(arg);
   }
 
   const channelDefaults = {
@@ -243,7 +257,6 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
   let buildFlag = false;
   let baseDir: string | undefined;
   let homeDir: string | undefined;
-  let features: string | undefined;
   let instanceName: string | undefined;
   let host: string | undefined;
   let lifecycleJournal: string | undefined;
@@ -267,8 +280,6 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
       baseDir = arg.slice(arg.indexOf('=') + 1);
     } else if (arg.startsWith('--home=')) {
       homeDir = arg.slice(arg.indexOf('=') + 1);
-    } else if (arg.startsWith('--features=')) {
-      features = arg.slice(arg.indexOf('=') + 1);
     } else if (arg.startsWith('--instance=')) {
       instanceName = arg.slice(arg.indexOf('=') + 1);
     } else if (arg.startsWith('--host=')) {
@@ -325,7 +336,6 @@ export function parseLifecycleArgs(args: string[]): ParsedLifecycleArgs {
     baseDir: homeTarget.projectHome,
     homeSource: homeTarget.source,
     host,
-    features,
     instanceName,
     lifecycleJournal,
     readinessFile,
@@ -364,6 +374,11 @@ export interface CliDependencies {
   }) => Promise<PlaybookSkillMigrationSummary>;
   /** Source-only diagnostic callback for `station triage`; never bundled. */
   collectTriageDoctorReport?: () => Promise<unknown>;
+  /** Test seam: `station triage` agent probe, launch and consent prompt. */
+  triage?: Pick<
+    TriageDependencies,
+    'confirmIssueSearch' | 'launchAgent' | 'probeAgent'
+  >;
   /** Exact source revision supplied by the checkout launcher when available. */
   sourceRevision?: () => string | undefined;
 }
@@ -415,6 +430,8 @@ const CORE_COMMANDS = [
   'secret-bindings',
   'mcp-clients',
   'conversation',
+  'board',
+  'boards',
   'claims',
   'chat',
 ] as const;
@@ -455,11 +472,13 @@ const INDIVIDUAL_COMMANDS = [
   'cloud',
   'upgrade',
   'doctor',
+  'storage',
   'link',
   'shortcut',
   'config',
   'telemetry',
   'media-tools',
+  'policy',
   'checkpoints',
   'environment',
   'export',
@@ -721,7 +740,11 @@ async function runPlaybookMigrationReport(
  */
 function lifecycleSelector(args: string[]): StopOptions {
   const lifecycleArgs = parseLifecycleArgs(args);
-  const hasExplicitBase = args.some((arg) => arg.startsWith('--base='));
+  // `--home` and `--base` name the same directory (station#4299), so either
+  // one is "the home was named".
+  const hasExplicitBase = args.some(
+    (arg) => arg.startsWith('--base=') || arg.startsWith('--home='),
+  );
   const hasSelector =
     args.some((arg) => arg.startsWith('--instance=')) ||
     args.some((arg) => arg.startsWith('--port=')) ||
@@ -741,6 +764,24 @@ function lifecycleSelector(args: string[]): StopOptions {
     // keeps records in that home's Station root (#2675).
     stateHome: lifecycleArgs.baseDir,
   };
+}
+
+/**
+ * `station registry [url]` (and its `plugin registry` twin) takes one optional
+ * registry reference and no options. A first argument that starts with a dash
+ * is a flag this command does not have, never a reference to save: before
+ * this, `station registry --station=work` stored `--station=work` as the
+ * registry URL.
+ */
+async function showOrSaveRegistryFromArgs(
+  label: string,
+  reference: string | undefined,
+): Promise<void> {
+  if (reference?.startsWith('-')) {
+    failUnknownCommand(`${label} option ${reference}`);
+    return;
+  }
+  await registry(reference);
 }
 
 function buildProgram(
@@ -789,7 +830,25 @@ function buildProgram(
     shortcut();
   });
   register('import', async (rawArgs) => {
-    await importConfig(rawArgs[0]);
+    if (rawArgs.length === 1 && rawArgs[0] === '--status') {
+      console.log(JSON.stringify(readConfigImportStatus(), null, 2));
+      return;
+    }
+    const [file, resume, ...extra] = rawArgs;
+    const resumePrefix = '--resume=';
+    if (
+      extra.length > 0 ||
+      (resume !== undefined &&
+        (!resume.startsWith(resumePrefix) ||
+          resume.length === resumePrefix.length))
+    ) {
+      throw new Error('Usage: station import <file> [--resume=<operation-id>]');
+    }
+    if (resume !== undefined) {
+      await importConfig(file, { resumeId: resume.slice(resumePrefix.length) });
+    } else {
+      await importConfig(file);
+    }
   });
   register('stations', async (rawArgs) => {
     await runStationsCommand(rawArgs);
@@ -797,13 +856,36 @@ function buildProgram(
   register('target', (rawArgs) => runTargetCommand(rawArgs));
   register('open', (rawArgs) => runOpenCommand(rawArgs));
   register('triage', async (rawArgs) => {
+    if (rawArgs[0] === 'draft-report') {
+      await runTriageDraftReport(rawArgs.slice(1));
+      return;
+    }
     await runTriageCommand(rawArgs, {
+      ...dependencies.triage,
       collectSourceDoctorReport: dependencies.collectTriageDoctorReport,
-      isInteractive: interactive,
+      // `interactive` reflects stdin only; an interactive agent also needs
+      // stdout to be a terminal.
+      isInteractive: interactive && Boolean(process.stdout.isTTY),
       sourceRevision: dependencies.sourceRevision,
     });
   });
   register('dev', (rawArgs) => runDevCommand(rawArgs));
+  register('storage', async (rawArgs) => {
+    const parsed = parseCoreArgs(rawArgs);
+    if (parsed.positionals.length) throw new Error('Usage: station storage');
+    const apiBase = resolveApiBase(parsed);
+    configureApiCredential(parsed, apiBase);
+    try {
+      printJson(await requestJson(apiBase, '/api/diagnostics/storage'));
+    } catch (error) {
+      const refusal = error as { status?: number; code?: string };
+      if (refusal.status === 404 && refusal.code !== 'feature_preview_disabled')
+        throw new Error(
+          'This Station does not offer the database storage report. Update the Station if it is running an older version.',
+        );
+      throw error;
+    }
+  });
   register('doctor', async (rawArgs) => {
     if (isBundledDistribution()) {
       await runTargetCommand(rawArgs.filter((arg) => arg !== '--json'));
@@ -813,8 +895,12 @@ function buildProgram(
       await runPlaybookMigrationReport(rawArgs, dependencies);
       return;
     }
-    if (rawArgs.includes('--json')) await doctorJson();
-    else await doctor();
+    // #4774: the selected Station's confinement preflight, read with the
+    // target and credential flags this invocation carries.
+    const inspectConfinement = () => readStationConfinementPreflight(rawArgs);
+    if (rawArgs.includes('--json'))
+      await doctorJson({}, { inspectConfinement });
+    else await doctor({ inspectConfinement });
   });
 
   register('plugin', async (args) => {
@@ -870,6 +956,11 @@ function buildProgram(
         await info(parsed.positionals[0], parsed);
         break;
       }
+      case 'recover': {
+        const parsed = parseCoreArgs(subArgs);
+        await recover(parsed.positionals[0], parsed);
+        break;
+      }
       case 'update': {
         const parsed = parseCoreArgs(subArgs);
         await update(parsed.positionals[0], parsed);
@@ -890,7 +981,7 @@ function buildProgram(
           );
           break;
         }
-        await registry(subArgs[0]);
+        await showOrSaveRegistryFromArgs('plugin registry', subArgs[0]);
         break;
       case 'init':
         init(subArgs[0]);
@@ -972,6 +1063,8 @@ function buildProgram(
   });
 
   register('start', async (args) => {
+    // Before `--clean` can wipe the home.
+    refuseStrandsRuntimeEnvironment(process.env);
     const lifecycleArgs = parseLifecycleArgs(args);
     validateLifecyclePorts(
       lifecycleArgs.serverPort,
@@ -1004,7 +1097,6 @@ function buildProgram(
       baseDir: lifecycleArgs.baseDir,
       homeSource: lifecycleArgs.homeSource,
       instanceName: lifecycleArgs.instanceName,
-      features: lifecycleArgs.features,
       host: lifecycleArgs.host,
       // Ad-hoc starts honor the flag too; only `service install` persists
       // it (#1672).
@@ -1102,6 +1194,7 @@ function buildProgram(
           : didYouMean(action, actionsFor('supervisor') ?? []),
         `Valid supervisor actions: ${(actionsFor('supervisor') ?? []).join(', ')}.`,
       );
+      return;
     }
     supervisorStatus({
       ...lifecycleSelector(rest),
@@ -1309,6 +1402,7 @@ function buildProgram(
 
   register('telemetry', runTelemetryCommand);
   register('media-tools', runMediaToolsCommand);
+  register('policy', runPolicyCommand);
 
   register('config', async (args) => {
     // `--offline` is a flag, not a positional — parse it out before reading
@@ -1381,7 +1475,7 @@ function buildProgram(
       await installRegistryPlugin(registryId, parseCoreArgs(args.slice(2)));
       return;
     }
-    await registry(args[0]);
+    await showOrSaveRegistryFromArgs('registry', args[0]);
   });
 
   return program;
@@ -1497,6 +1591,37 @@ async function runCoreCliAction(
   }
 }
 
+/**
+ * Commands that reach a Station by name or address, never by the local
+ * instance selectors `start`, `stop` and `open` use. Given `--instance` or
+ * `--home` they used to ignore it: `target` printed usage, `stations` said
+ * "Unknown option", and `telemetry` asked a default port that was not the
+ * instance meant. Refused here, before any request, naming the form that works
+ * for that command. `stations` only reads this device's saved list (it takes
+ * no `--api-base`), so it points at `station target` for a running instance.
+ */
+const LOCAL_INSTANCE_SELECTOR_ADVICE: Readonly<Record<string, string>> = {
+  target: 'Use --station=<name> or --api-base=http://127.0.0.1:<port>.',
+  stations:
+    'It lists the Stations saved on this device. To check a running instance, run station target --api-base=http://127.0.0.1:<port>.',
+  telemetry: 'Use --station=<name> or --api-base=http://127.0.0.1:<port>.',
+};
+
+function refuseLocalInstanceSelectors(
+  command: string,
+  args: readonly string[],
+): void {
+  const advice = LOCAL_INSTANCE_SELECTOR_ADVICE[command];
+  if (advice === undefined) return;
+  const given = ['--instance', '--home'].filter((flag) =>
+    args.some((arg) => arg === flag || arg.startsWith(`${flag}=`)),
+  );
+  if (given.length === 0) return;
+  throw new Error(
+    `station ${command} doesn't take ${given.join(' or ')}. ${advice}`,
+  );
+}
+
 export async function runCli(
   argv: string[],
   dependencies: CliDependencies = {},
@@ -1561,6 +1686,8 @@ export async function runCli(
     failUnknownCommand(command!, didYouMean(command!, knownCommands()));
     return;
   }
+
+  refuseLocalInstanceSelectors(command!, args);
 
   // Help, version, default/contributor/host refusals, and unknown input must
   // not construct or query the platform keyring. The executable provides this

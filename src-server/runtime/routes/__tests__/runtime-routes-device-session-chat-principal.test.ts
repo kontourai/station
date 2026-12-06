@@ -47,6 +47,7 @@ import { ConsentChannelService } from '../../../services/consent/consent-channel
  * service, which is the same shape `/chat` stamps onto its dispatched turn.
  */
 
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,6 +60,7 @@ import {
 } from '@kontourai/station-contracts/deployment-authentication';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
+  PAIRING_SCOPE_PRESETS,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   pairingScopePresetString,
 } from '@kontourai/station-contracts/environment-security';
@@ -95,6 +97,7 @@ import {
 } from '../../../knowledge-store/neo4j-connection.js';
 import { NEO4J_SYNC_QUERIES } from '../../../knowledge-store/neo4j-graph-sync.js';
 import { getCachedUser } from '../../../routes/system/auth.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import type { LoadedDeploymentAuthentication } from '../../../services/identity/deployment-authentication-loader.js';
 import { DeploymentAuthenticationService } from '../../../services/identity/deployment-authentication-service.js';
@@ -106,6 +109,7 @@ import {
 } from '../../../services/operations/action-operation-service.js';
 import { attachmentBlobRefFor } from '../../../services/orchestration/attachment-blob-store.js';
 import { AttachmentStagingService } from '../../../services/orchestration/attachment-staging-service.js';
+import { PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -269,6 +273,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     runEveryStep([
       ...searchCleanup.splice(0),
       () => vi.restoreAllMocks(),
+      () => vi.unstubAllEnvs(),
       ...directories
         .splice(0)
         .map(
@@ -290,13 +295,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
    * pairing-code/tailnet device — which is exactly the fact this regression
    * turns on.
    */
-  function pairRealDevice(homePossession = false) {
+  function pairRealDevice(homePossession = false, ownerDeviceStanding = false) {
     const homeDir = mkdtempSync(join(tmpdir(), 'station-device-chat-'));
     directories.push(homeDir);
     mkdirSync(join(homeDir, 'security'), { mode: 0o700 });
     const pairing = new DevicePairingService({
       homeDir,
       environmentId: '22222222-2222-4222-8222-222222222222',
+      ownerDeviceStanding,
     });
     const offer = pairing.createOffer({
       endpoint: 'https://station.example.test',
@@ -358,6 +364,12 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           : pairing.identifyDevice(credential)?.scope,
       identifyDevice: (credential: string) =>
         pairing.identifyDevice(credential),
+      credentialHasOwnerStanding: (credential: string) =>
+        pairing.credentialHasOwnerStanding(credential),
+      deviceHasOwnerStanding: (deviceId: string) =>
+        pairing.deviceHasOwnerStanding(deviceId),
+      canSharePersonalConversation: (requester: string, owner: string) =>
+        pairing.canSharePersonalConversation(requester, owner),
       credentialLocality: (credential: string) =>
         pairing.credentialLocality(credential),
       credentialMintKind: (credential: string) =>
@@ -417,6 +429,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
        * orchestration service, behind `/api/knowledge`.
        */
       knowledge?: boolean;
+      ownerDeviceStanding?: boolean;
+      onKnowledgeEmbed?: (texts: string[]) => void;
       fileMemoryKnowledge?: boolean;
       /**
        * M1: the real session read model and Flow-run read behind the spatial
@@ -428,7 +442,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       taskDispatcher?: unknown;
     } = {},
   ) {
-    const { pairing, paired } = pairRealDevice(searchMode === 'home');
+    const { pairing, paired } = pairRealDevice(
+      searchMode === 'home',
+      orchestrationExtras.ownerDeviceStanding,
+    );
     let knowledgeProvider: KnowledgeStoreProvider | undefined;
     const roomHomeDir = mkdtempSync(
       join(tmpdir(), 'station-device-chat-room-'),
@@ -595,13 +612,24 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           (value) => pairing.identifyDevice(value),
         )
       : undefined;
+    const knowledgePersistence =
+      membershipStorage ?? new FileStorageAdapter(roomHomeDir);
+    const featurePreviews = new FeaturePreviewRegistry(roomHomeDir, {
+      info() {},
+      warn() {},
+      error() {},
+      debug() {},
+    } as never);
     const consentChannel = new ConsentChannelService();
     consentChannel.markListening(4322);
     const context = deepStub({
       consentChannel,
       projectMembership: membership?.service,
       projectSharedTasks: membership?.sharedTasks,
-      ...(membershipStorage ? { storageAdapter: membershipStorage } : {}),
+      ...(membershipStorage || orchestrationExtras.knowledge
+        ? { storageAdapter: knowledgePersistence }
+        : {}),
+      ...(orchestrationExtras.knowledge ? { featurePreviews } : {}),
       deploymentAuthentication: localAccounts ?? deploymentAuthentication,
       localAccounts,
       applicationSessions,
@@ -671,10 +699,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
               id: 'stub-embedder',
               displayName: 'Stub embedder',
               dimensions: () => 4,
-              embed: async (texts: string[]) => texts.map(() => [1, 0, 0, 0]),
+              embed: async (texts: string[]) => {
+                orchestrationExtras.onKnowledgeEmbed?.(texts);
+                return texts.map(() => [1, 0, 0, 0]);
+              },
             }),
             knowledgeStoreProvider: await (async () => {
-              const persistence = new FileStorageAdapter(roomHomeDir);
+              const persistence = knowledgePersistence;
               const provider = new KnowledgeStoreProvider(persistence);
               knowledgeProvider = provider;
               // The Station runtime's own registration (station-runtime.ts),
@@ -720,6 +751,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ? {
             orchestrationService: deepStub({
               sessionQueries: orchestration!.sessionQueries,
+              readableEngineStartWaits:
+                orchestration!.readableEngineStartWaits.bind(orchestration),
               canUserReadSession:
                 orchestration!.canUserReadSession.bind(orchestration),
               ...(orchestrationExtras.extraOwners
@@ -801,6 +834,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       referenceTask,
       taskGraph,
       knowledgeProvider,
+      featurePreviews,
     };
   }
 
@@ -2417,6 +2451,210 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     store.close();
   });
 
+  /**
+   * #3075 review: a person's read-marker changes go to that person's own
+   * streams. On a personal Station the owner's key is shared only with a
+   * device that holds owner standing (`DevicePairingService
+   * .deviceHasOwnerStanding`); a read-only visitor device is its own person.
+   * Real credentials, real pairing store, the runtime's own `/events` route.
+   */
+  test('#3075 review: a read-only visitor device never receives the owner’s read-marker changes; an owner-standing device does', async () => {
+    const eventBus = new EventBus();
+    const { app, pairing, paired } = await setup(
+      'device',
+      true,
+      undefined,
+      false,
+      false,
+      { eventBus, ownerDeviceStanding: true },
+    );
+    const offer = pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('read-only'),
+    });
+    const request = pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Visitor phone',
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'visitor@github' },
+    });
+    pairing.confirmRequest(request.requestId, operatorApproval);
+    const visitor = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+    });
+    // The fixture's two devices are what the rule tells apart.
+    expect(pairing.deviceHasOwnerStanding(paired.device.id)).toBe(true);
+    expect(pairing.deviceHasOwnerStanding(visitor.device.id)).toBe(false);
+
+    const aborts: AbortController[] = [];
+    const open = async (credential: string) => {
+      const abort = new AbortController();
+      aborts.push(abort);
+      const response = await app.request(
+        '/api/orchestration/events',
+        {
+          headers: { Authorization: `Bearer ${credential}` },
+          signal: abort.signal,
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(response.status).toBe(200);
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      let text = '';
+      const until = async (marker: string) => {
+        const deadline = Date.now() + 8_000;
+        while (!text.includes(marker)) {
+          const chunk = await Promise.race([
+            reader.read(),
+            new Promise<'timeout'>((resolve) =>
+              setTimeout(
+                () => resolve('timeout'),
+                Math.max(0, deadline - Date.now()),
+              ),
+            ),
+          ]);
+          if (chunk === 'timeout')
+            throw new Error(
+              `Missing stream marker ${marker}; received ${JSON.stringify(text.slice(0, 400))}`,
+            );
+          if (chunk.done) throw new Error(`Stream ended before ${marker}`);
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        const seen = text;
+        text = '';
+        return seen;
+      };
+      await until('orchestration:caughtUp');
+      return { until, cancel: () => reader.cancel().catch(() => undefined) };
+    };
+    // Every stream reads this frame (its payload is empty); it bounds each
+    // read below, so "nothing arrived" is observed, not assumed.
+    const FENCE = `event: ${SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED}`;
+    const liveness = (marker: string) =>
+      eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
+        threadId: marker,
+        canRead: () => true,
+      });
+    const owner = await open(paired.credential);
+    const guest = await open(visitor.credential);
+    try {
+      eventBus.emit(SERVER_EVENTS.READ_MARKERS_CHANGED, {
+        personKey: PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+      });
+      liveness('after-owner-change');
+      expect(await owner.until(FENCE), 'owner device, owner change').toContain(
+        `event: ${SERVER_EVENTS.READ_MARKERS_CHANGED}`,
+      );
+      expect(await guest.until(FENCE), 'visitor, owner change').not.toContain(
+        SERVER_EVENTS.READ_MARKERS_CHANGED,
+      );
+
+      // The visitor's own marker still reaches it: its stream is not deaf.
+      eventBus.emit(SERVER_EVENTS.READ_MARKERS_CHANGED, {
+        personKey: `human:device:${visitor.device.id}`,
+      });
+      liveness('after-visitor-change');
+      expect(await guest.until(FENCE), 'visitor, own change').toContain(
+        `event: ${SERVER_EVENTS.READ_MARKERS_CHANGED}`,
+      );
+      expect(
+        await owner.until(FENCE),
+        'owner device, visitor change',
+      ).not.toContain(SERVER_EVENTS.READ_MARKERS_CHANGED);
+    } finally {
+      for (const abort of aborts) abort.abort();
+      await owner.cancel();
+      await guest.cancel();
+    }
+  });
+
+  test('#3075 review: a connected device whose owner standing is withdrawn stops receiving the owner’s read-marker changes', async () => {
+    const eventBus = new EventBus();
+    const { app, pairing, paired } = await setup(
+      'device',
+      true,
+      undefined,
+      false,
+      false,
+      { eventBus, ownerDeviceStanding: true },
+    );
+    expect(pairing.deviceHasOwnerStanding(paired.device.id)).toBe(true);
+    const abort = new AbortController();
+    const response = await app.request(
+      '/api/orchestration/events',
+      {
+        headers: { Authorization: `Bearer ${paired.credential}` },
+        signal: abort.signal,
+      },
+      REMOTE_TAILNET_ENV,
+    );
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    const until = async (marker: string) => {
+      const deadline = Date.now() + 8_000;
+      while (!text.includes(marker)) {
+        const chunk = await Promise.race([
+          reader.read(),
+          new Promise<'timeout'>((resolve) =>
+            setTimeout(
+              () => resolve('timeout'),
+              Math.max(0, deadline - Date.now()),
+            ),
+          ),
+        ]);
+        if (chunk === 'timeout')
+          throw new Error(`Missing stream marker ${marker}`);
+        if (chunk.done) throw new Error(`Stream ended before ${marker}`);
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      const seen = text;
+      text = '';
+      return seen;
+    };
+    const FENCE = `event: ${SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED}`;
+    const ownerChangeThenFence = (marker: string) => {
+      eventBus.emit(SERVER_EVENTS.READ_MARKERS_CHANGED, {
+        personKey: PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+      });
+      eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
+        threadId: marker,
+        canRead: () => true,
+      });
+    };
+    try {
+      await until('orchestration:caughtUp');
+      ownerChangeThenFence('while-owner');
+      expect(await until(FENCE), 'with owner standing').toContain(
+        `event: ${SERVER_EVENTS.READ_MARKERS_CHANGED}`,
+      );
+      // The operator narrows this connected phone to read-only.
+      pairing.setDeviceScope(
+        paired.device.id,
+        PAIRING_SCOPE_PRESETS['read-only'],
+        { kind: 'presented-credential' },
+      );
+      expect(pairing.deviceHasOwnerStanding(paired.device.id)).toBe(false);
+      ownerChangeThenFence('after-narrowing');
+      const after = await until(FENCE).catch((error: unknown) =>
+        // A stream the server retires on the change is just as private.
+        String(error).includes('Stream ended') ? '' : Promise.reject(error),
+      );
+      expect(after, 'after narrowing').not.toContain(
+        SERVER_EVENTS.READ_MARKERS_CHANGED,
+      );
+    } finally {
+      abort.abort();
+      await reader.cancel().catch(() => undefined);
+    }
+  });
+
   // station#4529, found building #4537's paired-device journey coverage: the
   // STANDARD E2E fixture authenticates as a verified operator credential
   // with no home-possession fact — the exact "production-reachable
@@ -3958,6 +4196,458 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         REMOTE_TAILNET_ENV,
       );
       expect(direct.status).toBe(404);
+    });
+
+    test('private memory preview keeps pending proposals out of search', async () => {
+      const embedded: string[][] = [];
+      const {
+        app,
+        pairing,
+        paired,
+        knowledgeProvider,
+        roomHomeDir,
+        featurePreviews,
+      } = await principalSetup({
+        knowledge: true,
+        ownerDeviceStanding: true,
+        onKnowledgeEmbed: (texts) => embedded.push(texts),
+      });
+      vi.stubEnv('STATION_HOME', roomHomeDir);
+      const headers = {
+        Authorization: `Bearer ${OPERATOR_SECRET}`,
+        'Content-Type': 'application/json',
+      };
+      const request = (path: string, init: RequestInit = {}) =>
+        app.request(path, init, REMOTE_TAILNET_ENV);
+      expect(
+        (
+          await request('/api/knowledge/memory/root', {
+            method: 'POST',
+            headers,
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (await knowledgeProvider!.listRoots()).some(
+          (root) => root.adapterId === 'corpus-private-memory',
+        ),
+      ).toBe(false);
+      await featurePreviews.setEnabled('private-memory', true);
+      const created = await request('/api/knowledge/memory/root', {
+        method: 'POST',
+        headers,
+      });
+      expect(created.status, await created.clone().text()).toBe(200);
+      const root = ((await created.json()) as { data: { id: string } }).data;
+      const candidate = {
+        requestKey: 'opaque-request',
+        candidate: {
+          type: 'raw',
+          title: 'Pending',
+          body: 'pending-only-memory',
+          category: 'memory',
+          provenance: { agent: 'fixture' },
+        },
+        evidence: { agent: 'fixture', proposal: 'evidence' },
+      };
+      const createdProposal = await request('/api/knowledge/memory/proposals', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(candidate),
+      });
+      expect(createdProposal.status, await createdProposal.clone().text()).toBe(
+        201,
+      );
+      const id = ((await createdProposal.json()) as { data: { id: string } })
+        .data.id;
+      const proposalList = await request('/api/knowledge/memory/proposals', {
+        headers,
+      });
+      expect(await proposalList.json()).toMatchObject({
+        success: true,
+        data: [{ id, state: 'pending' }],
+      });
+      const pairedHeaders = {
+        Authorization: `Bearer ${paired.credential}`,
+        'Content-Type': 'application/json',
+      };
+      const pairedRoots = await request('/api/knowledge/roots', {
+        headers: pairedHeaders,
+      });
+      expect(
+        (
+          (await pairedRoots.json()) as { data: Array<{ id: string }> }
+        ).data.some((entry) => entry.id === root.id),
+      ).toBe(true);
+      expect(
+        (
+          await request(`/api/knowledge/roots/${root.id}/records?type=raw`, {
+            headers: pairedHeaders,
+          })
+        ).status,
+      ).toBe(200);
+      const pairedProposals = await request('/api/knowledge/memory/proposals', {
+        headers: pairedHeaders,
+      });
+      expect(pairedProposals.status, await pairedProposals.clone().text()).toBe(
+        200,
+      );
+      expect(await pairedProposals.json()).toMatchObject({
+        success: true,
+        data: [{ id, state: 'pending' }],
+      });
+      const peer = pairDelegationPeer(pairing);
+      for (const credential of [paired.credential, peer.credential]) {
+        const deniedCreate = await request('/api/knowledge/memory/root', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${credential}` },
+        });
+        expect(deniedCreate.status).toBe(403);
+      }
+      const peerHeaders = {
+        Authorization: `Bearer ${peer.credential}`,
+        'Content-Type': 'application/json',
+      };
+      const peerRoots = await request('/api/knowledge/roots', {
+        headers: peerHeaders,
+      });
+      expect(
+        ((await peerRoots.json()) as { data: Array<{ id: string }> }).data.some(
+          (entry) => entry.id === root.id,
+        ),
+      ).toBe(false);
+      expect(
+        (
+          await request(`/api/knowledge/roots/${root.id}/records?type=raw`, {
+            headers: peerHeaders,
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await request('/api/knowledge/memory/proposals', {
+            headers: peerHeaders,
+          })
+        ).status,
+      ).not.toBe(200);
+      expect((await request('/api/knowledge/memory/proposals')).status).toBe(
+        401,
+      );
+      const rebuilt = await request('/api/knowledge/index/rebuild', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ rootId: root.id }),
+      });
+      expect(rebuilt.status, await rebuilt.clone().text()).toBe(200);
+      expect(embedded.flat()).not.toContain('pending-only-memory');
+      for (const auth of [headers, peerHeaders]) {
+        const search = await request('/api/knowledge/index/search', {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ query: 'pending-only-memory' }),
+        });
+        expect(search.status).toBe(200);
+        const results = (await search.json()) as {
+          data: Array<{ title: string; excerpt: string }>;
+        };
+        expect(
+          results.data.some(
+            (hit) =>
+              hit.title === 'Pending' ||
+              hit.excerpt.includes('pending-only-memory'),
+          ),
+        ).toBe(false);
+      }
+      await featurePreviews.setEnabled('private-memory', false);
+      const disabledRecord = await request(
+        `/api/knowledge/roots/${root.id}/records?type=raw`,
+        { headers },
+      );
+      expect(disabledRecord.status).toBe(404);
+      expect(await disabledRecord.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+      });
+      for (const [path, body] of [
+        ['/api/knowledge/index/rebuild', { rootId: root.id }],
+        ['/api/knowledge/index/search', { query: 'test', rootIds: [root.id] }],
+      ] as const) {
+        const refused = await request(path, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+        });
+        expect(refused.status).toBe(404);
+        expect(await refused.json()).toMatchObject({
+          code: 'feature_preview_disabled',
+        });
+      }
+      const hidden = await request('/api/knowledge/roots', { headers });
+      expect(
+        ((await hidden.json()) as { data: Array<{ id: string }> }).data.some(
+          (entry) => entry.id === root.id,
+        ),
+      ).toBe(false);
+      expect(
+        (await request('/api/knowledge/memory/proposals', { headers })).status,
+      ).toBe(404);
+    });
+
+    test('author-private roots follow the personal account and refuse a delegation peer', async () => {
+      const embedded: string[][] = [];
+      const { app, pairing, paired, knowledgeProvider, roomHomeDir } =
+        await principalSetup({
+          knowledge: true,
+          ownerDeviceStanding: true,
+          onKnowledgeEmbed: (texts) => embedded.push(texts),
+        });
+      expect(pairing.credentialHasOwnerStanding(paired.credential)).toBe(true);
+      const root = await knowledgeProvider!.createRoot({
+        scope: { kind: 'project', projectSlug: 'private' },
+        readPolicy: {
+          kind: 'author-private',
+          ownerId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        },
+        adapterId: 'kit-default-store',
+        storeRoot: makeTempDir('station-private-root-'),
+        displayName: 'Private memory',
+      });
+      const id = await (await knowledgeProvider!.adapterFor(root.id)).create({
+        type: 'raw',
+        title: 'Private',
+        body: 'Private body',
+        category: 'test',
+        provenance: { agent: 'fixture' },
+      });
+      const peer = pairDelegationPeer(pairing);
+      const rebuild = await app.request(
+        '/api/knowledge/index/rebuild',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ rootId: root.id }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(rebuild.status).toBe(200);
+      for (const [credential, allowed] of [
+        [OPERATOR_SECRET, true],
+        [paired.credential, true],
+        [peer.credential, false],
+      ] as const) {
+        const headers = { Authorization: `Bearer ${credential}` };
+        const list = await app.request(
+          '/api/knowledge/roots',
+          { headers },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(list.status).toBe(200);
+        const body = (await list.json()) as { data: Array<{ id: string }> };
+        expect(body.data.some((entry) => entry.id === root.id)).toBe(allowed);
+        for (const path of [
+          `/api/knowledge/roots/${root.id}/records?type=raw`,
+          `/api/knowledge/roots/${root.id}/records/${id}`,
+        ]) {
+          const response = await app.request(
+            path,
+            { headers },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(response.status).toBe(allowed ? 200 : 403);
+        }
+        const search = await app.request(
+          '/api/knowledge/index/search',
+          {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: 'Private body', rootIds: [root.id] }),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(search.status).toBe(200);
+        const results = (await search.json()) as {
+          data: Array<{ recordId: string }>;
+        };
+        expect(results.data.some((hit) => hit.recordId === id)).toBe(allowed);
+      }
+      const anonymousList = await app.request(
+        '/api/knowledge/roots',
+        {},
+        REMOTE_TAILNET_ENV,
+      );
+      expect(anonymousList.status).toBe(401);
+      for (const [credential, status] of [
+        [OPERATOR_SECRET, 201],
+        [paired.credential, 403],
+        [peer.credential, 403],
+      ] as const) {
+        const response = await app.request(
+          `/api/knowledge/roots/${root.id}/records`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${credential}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              type: 'raw',
+              title: 'Write',
+              body: 'Owner edit',
+              category: 'test',
+              provenance: { agent: 'fixture' },
+            }),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(response.status).toBe(status);
+      }
+      const whoisRoot = await knowledgeProvider!.createRoot({
+        scope: { kind: 'project', projectSlug: 'private' },
+        readPolicy: {
+          kind: 'author-private',
+          ownerId: 'human:tailscale-serve:owner@github',
+        },
+        adapterId: 'kit-default-store',
+        storeRoot: makeTempDir('station-private-whois-'),
+        displayName: 'Person private memory',
+      });
+      const whoisHeaders = (credential: string) => ({
+        Authorization: `Bearer ${credential}`,
+        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+        [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+          JSON.stringify({
+            provider: 'tailscale-serve',
+            login: 'owner@github',
+          }),
+        ).toString('base64url'),
+      });
+      const foreignRoot = await knowledgeProvider!.createRoot({
+        scope: { kind: 'project', projectSlug: 'private' },
+        projectId: '11111111-1111-4111-8111-111111111111',
+        readPolicy: {
+          kind: 'author-private',
+          ownerId: 'human:tailscale-serve:stranger@example',
+        },
+        adapterId: 'kit-default-store',
+        storeRoot: makeTempDir('station-private-foreign-'),
+        displayName: 'Another person private memory',
+      });
+      await (await knowledgeProvider!.adapterFor(foreignRoot.id)).create({
+        type: 'raw',
+        title: 'Foreign',
+        body: 'Foreign private content',
+        category: 'test',
+        provenance: { agent: 'fixture' },
+      });
+      for (const credential of [OPERATOR_SECRET, paired.credential]) {
+        const response = await app.request(
+          '/api/knowledge/document-imports',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${credential}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              requestId: randomUUID(),
+              expectedRoot: foreignRoot,
+              documents: [
+                {
+                  filename: 'private.md',
+                  contentBase64: Buffer.from('No import').toString('base64'),
+                },
+              ],
+            }),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(response.status).toBe(400);
+      }
+      expect(
+        await (await knowledgeProvider!.adapterFor(foreignRoot.id)).listByType(
+          'raw',
+        ),
+      ).toHaveLength(1);
+      const beforeForeignRebuild = embedded.length;
+      const foreignRebuild = await app.request(
+        '/api/knowledge/index/rebuild',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ rootId: foreignRoot.id }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(embedded).toHaveLength(beforeForeignRebuild);
+      expect(foreignRebuild.status).toBe(403);
+      for (const [credential, visible] of [
+        [paired.credential, true],
+        [peer.credential, false],
+      ] as const) {
+        const list = await app.request(
+          '/api/knowledge/roots',
+          { headers: whoisHeaders(credential) },
+          LOOPBACK_SERVE_PROXY_ENV,
+        );
+        expect(list.status).toBe(200);
+        expect(
+          ((await list.json()) as { data: Array<{ id: string }> }).data.some(
+            (entry) => entry.id === whoisRoot.id,
+          ),
+        ).toBe(visible);
+      }
+      const anonymous = await app.request(
+        `/api/knowledge/roots/${root.id}/records/${id}`,
+        {},
+        REMOTE_TAILNET_ENV,
+      );
+      expect(anonymous.status).toBe(401);
+      const pendingRecord = await app.request(
+        `/api/knowledge/roots/${root.id}/records/${id}`,
+        { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(pendingRecord.status).toBe(200);
+      const persistence = new FileStorageAdapter(roomHomeDir);
+      await persistence.saveKnowledgeStoreRoot({
+        ...root,
+        readPolicy: {
+          kind: 'author-private',
+          ownerId: `human:device:${paired.device.id}`,
+        },
+      });
+      const stillReadable = await app.request(
+        '/api/knowledge/roots',
+        { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(
+        (
+          (await stillReadable.json()) as { data: Array<{ id: string }> }
+        ).data.some((entry) => entry.id === root.id),
+      ).toBe(true);
+      await expect(pendingRecord.text()).rejects.toThrow('authorization ended');
+      await persistence.saveKnowledgeStoreRoot(root);
+      const pendingSearch = await app.request(
+        '/api/knowledge/index/search',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${paired.credential}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ query: 'Private body', rootIds: [root.id] }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(pendingSearch.status).toBe(200);
+      pairing.revokeDevice(paired.device.id, 'operator-credential');
+      await expect(pendingSearch.text()).rejects.toThrow('authorization ended');
     });
 
     test('file-memory knowledge reads follow the personal account at the real route', async () => {

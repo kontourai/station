@@ -19,6 +19,10 @@ const BELOW_FLOOR_EXCEPTIONS: Readonly<Record<string, string>> = {
     'scales with the icon it is drawn in',
   'components/coding-layout/DiffPanel.css .diff-file-collapse-toggle__icon':
     'a disclosure glyph inside a labelled button, not text',
+  'components/coding-layout/CodingWorkbench.css .coding-workbench__rail-ordinal':
+    'an aria-hidden position number in the count badge’s corner and size; the rail item names the pane',
+  'components/coding-layout/CodingWorkbench.css .coding-workbench__rail-add-mark':
+    'an aria-hidden "+" glyph on a labelled button, not text',
   'components/status/StatusGlyph.css .status-glyph':
     'a status glyph beside its label, not text',
   'views/task-workspace/review/TaskReviewLayout.css .review-avatar .task-room-avatar':
@@ -33,7 +37,7 @@ const ELEVEN_PX_FILES_OWNED_ELSEWHERE = new Set([
 ]);
 
 const METADATA =
-  /(\btime\b|[-_]time\b|stamp|__date\b|__ago\b|elapsed|duration|[-_]count\b|__counts\b|axis\b|__usage\b|__size\b|__bytes\b|notification-badge|more-badge|attachment-btn__badge)/i;
+  /(\btime\b|[-_]time\b|stamp|__date\b|__ago\b|elapsed|duration|[-_]count\b|__counts\b|axis\b|__usage\b|__size\b|__bytes\b|notification-badge|more-badge|attachment-btn__badge|\bcount-pill\b)/i;
 
 function cssFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -47,8 +51,20 @@ function cssFiles(dir: string, out: string[] = []): string[] {
 function tokenSizes(): Record<string, number> {
   const tokens = readFileSync(join(SRC, 'tokens.css'), 'utf8');
   const sizes: Record<string, number> = { '--k-text-xs': 11 };
-  for (const match of tokens.matchAll(/(--text-[a-z0-9]+):\s*(\d+)px/g))
-    sizes[match[1]] = Number(match[2]);
+  // The legacy `--text-*` names alias the Station size roles (`--st-*`), and a
+  // role can be declared more than once (Compact redeclares some), so keep the
+  // smallest size any declaration gives: that is the floor a reader can see.
+  const keep = (name: string, size: number) => {
+    sizes[name] = Math.min(sizes[name] ?? size, size);
+  };
+  for (const match of tokens.matchAll(/(--(?:text|st)-[a-z0-9-]+):\s*(\d+)px/g))
+    keep(match[1], Number(match[2]));
+  for (const match of tokens.matchAll(
+    /(--text-[a-z0-9]+):\s*var\(\s*(--st-[a-z0-9-]+)\s*\)/g,
+  )) {
+    const role = sizes[match[2]];
+    if (role !== undefined) keep(match[1], role);
+  }
   return sizes;
 }
 

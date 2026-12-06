@@ -3,13 +3,15 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
  * @vitest-environment jsdom
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { JSX } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/captureTroubleshootSeeds';
 import type { LayoutDefinition } from '../types';
 
-const { getLayoutMock } = vi.hoisted(() => ({
+const { getLayoutMock, reloadMock } = vi.hoisted(() => ({
   getLayoutMock: vi.fn(),
+  reloadMock: vi.fn(),
 }));
 
 // Mutable registry status the mocked pluginRegistry serves; tests reassign it
@@ -58,7 +60,10 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 vi.mock('../core/PluginRegistry', () => ({
+  PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE:
+    'Station could not read the installed plugin inventory.',
   pluginRegistry: {
+    reload: reloadMock,
     getLayout: getLayoutMock,
     subscribe: (listener: () => void) => {
       registryListeners.add(listener);
@@ -215,6 +220,46 @@ describe('LayoutRenderer component dispatch', () => {
     ).toBeTruthy();
   });
 
+  test('names an unreadable plugin inventory instead of claiming the component is not installed, and retries the read', () => {
+    reloadMock.mockReset();
+    registryLoadStatus = {
+      state: 'degraded',
+      failedPluginNames: [],
+      failure: 'registry-unavailable',
+    };
+    getLayoutMock.mockReturnValue(undefined);
+
+    renderSingleTab('knowledge-sources');
+
+    expect(screen.getByText('Extensions could not load')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Station could not read the installed plugin inventory.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Unsupported layout tab')).toBeNull();
+    expect(screen.queryByText(/not installed or registered/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('keeps the uninstalled wording when only some plugin bundles failed', () => {
+    registryLoadStatus = {
+      state: 'degraded',
+      failedPluginNames: ['other-plugin'],
+      failure: 'bundle-load-failure',
+    };
+    getLayoutMock.mockReturnValue(undefined);
+
+    renderSingleTab('knowledge-sources');
+
+    expect(
+      screen.getByText(
+        'Plugin layout component "knowledge-sources" is not installed or registered.',
+      ),
+    ).toBeTruthy();
+  });
+
   test('keeps the uninstalled wording when the registry loaded without refusal', () => {
     getLayoutMock.mockReturnValue(undefined);
 
@@ -278,6 +323,26 @@ describe('LayoutRenderer component dispatch', () => {
         'Builtin layout component "not-registered" is not supported.',
       ),
     ).toBeTruthy();
+  });
+
+  // #4470.
+  test('an unsupported layout tab offers Troubleshoot seeded with its detail', () => {
+    window.history.pushState({}, '', '/projects/demo/layouts/main');
+    const capture = captureTroubleshootSeeds();
+    try {
+      renderSingleTab({ kind: 'builtin-component', name: 'not-registered' });
+      fireEvent.click(screen.getByRole('button', { name: 'Troubleshoot' }));
+      expect(capture.seeds).toEqual([
+        {
+          route: '/projects/demo/layouts/main',
+          errorSummary:
+            'unsupported-layout-tab: Builtin layout component "not-registered" is not supported.',
+        },
+      ]);
+    } finally {
+      capture.stop();
+      window.history.pushState({}, '', '/');
+    }
   });
 
   test('renders unsupported state for unknown component kinds', () => {
@@ -374,7 +439,10 @@ describe('LayoutRenderer component dispatch', () => {
 
     const view = screen.getByLabelText('Read-only Kit view');
     expect(view).toBeTruthy();
-    expect(screen.getByText('<summary>')).toBeTruthy();
+    expect(within(view).getByText('Read-only')).toBeTruthy();
+    expect(view.querySelector('details pre')?.textContent).toContain(
+      '"projection": "<summary>"',
+    );
     expect(view.querySelector('pre')?.textContent).toContain('<untrusted-kit>');
     expect(mcpToolUIFrameMock).not.toHaveBeenCalled();
   });
@@ -409,6 +477,7 @@ describe('LayoutRenderer component dispatch', () => {
         layout={layout}
         activeTab={layout.tabs[0]}
         activeTabId="main"
+        onLaunchPrompt={vi.fn()}
       />,
     );
 
@@ -635,7 +704,7 @@ describe('LayoutRenderer canLaunchPrompts (#2171)', () => {
     );
   });
 
-  test('absent: the header is not told and the tab receives the host launcher', () => {
+  test('with a launcher: the header and tab can launch prompts', () => {
     const launch = vi.fn();
     render(
       <LayoutRenderer
@@ -645,7 +714,7 @@ describe('LayoutRenderer canLaunchPrompts (#2171)', () => {
         onLaunchPrompt={launch}
       />,
     );
-    expect(headerProps).toEqual([{ canLaunchPrompts: undefined }]);
+    expect(headerProps).toEqual([{ canLaunchPrompts: true }]);
     expect(seen).toEqual([{ onLaunchPrompt: launch }]);
   });
 

@@ -124,6 +124,7 @@ vi.mock('../components/chat/QueuedMessages', () => ({
 }));
 
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
+import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/captureTroubleshootSeeds';
 import type { ChatSession } from '../types';
 
 /**
@@ -135,7 +136,7 @@ const ALIAS_SERVER_REASON =
   "Agent 'codex' has no authored Agent definition, so Station cannot start new sessions or continue existing conversations with it. Enable this engine by creating an Agent for it — new chats will run as that Agent; existing conversations stay readable.";
 
 const MODEL_PROBLEM_REASON =
-  'Model connection "bedrock-prod" is in error, so this agent cannot start.';
+  'Provider "bedrock-prod" is in error, so this agent cannot start.';
 
 const MODEL_LEAD_IN = 'This agent is unavailable.';
 const NOT_SET_UP_LEAD_IN = "This agent isn't set up yet.";
@@ -186,7 +187,6 @@ function buildSession(overrides: Partial<ChatSession> = {}): ChatSession {
     attachments: [],
     queuedMessages: [],
     inputHistory: [],
-    hasUnread: false,
     status: 'idle',
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -333,7 +333,7 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
       screen.getByRole('button', { name: 'Open engine settings' }),
     );
     expect(navigateSpy).toHaveBeenCalledWith(
-      '/connections/engines/engine%2Fcodex',
+      '/customize/engines/engine%2Fcodex',
     );
   });
 
@@ -355,7 +355,7 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
   test('the `enable` signal wins even when the reason talks about models', () => {
     renderDock({
       agent: aliasAgent({
-        unavailableReason: 'No model connection is configured for this agent.',
+        unavailableReason: 'No provider is configured for this agent.',
       }),
       onNewChat: vi.fn(),
     });
@@ -363,7 +363,7 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
     expect(screen.getByText(NOT_SET_UP_LEAD_IN)).toBeTruthy();
     expect(screen.queryByText(MODEL_LEAD_IN)).toBeNull();
     expect(document.body.textContent).not.toContain(
-      'No model connection is configured for this agent.',
+      'No provider is configured for this agent.',
     );
   });
 
@@ -397,5 +397,30 @@ describe('ChatDockBody unavailable-agent banner (station#3136)', () => {
 
     expect(screen.queryByText(NOT_SET_UP_LEAD_IN)).toBeNull();
     expect(screen.queryByText(MODEL_LEAD_IN)).toBeNull();
+  });
+
+  // #4470: an engine or readiness failure can be troubleshot from the banner.
+  test('a model problem offers Troubleshoot seeded with the reason and the conversation', () => {
+    window.history.pushState({}, '', '/chat');
+    const capture = captureTroubleshootSeeds();
+    try {
+      renderDock({
+        agent: modelProblemAgent({
+          unavailableFix: { kind: 'connection-broken', target: 'bedrock-prod' },
+        }),
+        session: buildSession({ conversationId: 'conv-unavailable' }),
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Troubleshoot' }));
+      expect(capture.seeds).toEqual([
+        {
+          route: '/chat',
+          errorSummary: `connection-broken: ${MODEL_PROBLEM_REASON}`,
+          conversationId: 'conv-unavailable',
+        },
+      ]);
+    } finally {
+      capture.stop();
+      window.history.pushState({}, '', '/');
+    }
   });
 });

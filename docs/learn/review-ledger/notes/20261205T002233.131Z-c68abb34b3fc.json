@@ -1,0 +1,7 @@
+{
+  "revision": "2789dd2c035ec02158603667861561b65799536b",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked line 491: the page cites connection-factories.ts only for the registered type list (bedrock, ollama, openai-compat, anthropic, google). The change only removes as-unknown casts; the registered types are unchanged.","inputs":["docs/design/connections-onboarding.md","src-server/providers/connection-factories.ts"]}
+  ]
+}

@@ -1,6 +1,8 @@
 import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
 import type {
   MemberProjectView,
+  ProjectEffort,
+  ProjectRepositorySource,
   ProjectRunLocations,
   ProjectRunsAt,
   ProjectToolDefaults,
@@ -13,13 +15,10 @@ import type {
 import type { ProjectCheckoutFreshness } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectIdentityView } from '@kontourai/station-contracts/project-identity';
 import type { ProjectMemberAction } from '@kontourai/station-contracts/project-membership';
-import type {
-  ProjectSharedTaskDocument,
-  ProjectSharedTaskHistory,
-  ProjectSharedTaskPublication,
-  ProjectSharedTaskSummary,
-} from '@kontourai/station-contracts/project-shared-task';
+import type { ProjectRoomCoordinatorSettings } from '@kontourai/station-contracts/project-room-coordinator';
+import type { ProjectPullRequestWatchSettings } from '@kontourai/station-contracts/pull-request-watch';
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
+import type { ConnectionReadTarget } from '@kontourai/station-sdk';
 import {
   type ProjectReadQueryConfig,
   useProjectChatDefaultsQuery,
@@ -31,6 +30,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo } from 'react';
+import { useOptionalConversationConnection } from '../components/conversation/ConversationConnectionContext';
 import { useHostRequestAuthorityScope } from './ApiBaseContext';
 import { useAuthorityPersistence } from './AuthorityPersistenceContext';
 
@@ -71,10 +71,14 @@ type AppProjectReadConfig<T> = Omit<
 export function useScopedProjectsQuery(
   config?: AppProjectReadConfig<ProjectMetadata[]>,
 ) {
-  const requestScope = useHostRequestAuthorityScope();
+  const hostScope = useHostRequestAuthorityScope();
+  const target = useOptionalConversationConnection();
+  const readTarget = config?.readTarget ?? target?.station;
+  const requestScope = readTarget?.requestScope ?? hostScope;
   const { namespace } = useAuthorityPersistence();
   return useProjectsQuery({
     ...config,
+    readTarget,
     requestScope,
     requireRequestScope: true,
     durableAuthorityId: namespace ?? undefined,
@@ -90,7 +94,10 @@ export function useScopedProjectsQuery(
 export function useScopedProjectRunLocationsQuery(
   config?: AppProjectReadConfig<ProjectRunLocations>,
 ) {
-  const requestScope = useHostRequestAuthorityScope();
+  const hostScope = useHostRequestAuthorityScope();
+  const target = useOptionalConversationConnection();
+  const readTarget = config?.readTarget ?? target?.station;
+  const requestScope = readTarget?.requestScope ?? hostScope;
   const { namespace } = useAuthorityPersistence();
   return useProjectRunLocationsQuery({
     staleTime: PROJECT_RUN_LOCATIONS_STALE_MS,
@@ -99,6 +106,7 @@ export function useScopedProjectRunLocationsQuery(
     // answer is older than the stale time.
     refetchOnMount: true,
     ...config,
+    readTarget,
     requestScope,
     requireRequestScope: true,
     durableAuthorityId: namespace ?? undefined,
@@ -116,12 +124,16 @@ export function useScopedProjectChatDefaultsQuery(
   slug: string | null | undefined,
   config?: AppProjectReadConfig<ProjectChatDefaultsView>,
 ) {
-  const requestScope = useHostRequestAuthorityScope();
+  const hostScope = useHostRequestAuthorityScope();
+  const target = useOptionalConversationConnection();
+  const readTarget = config?.readTarget ?? target?.station;
+  const requestScope = readTarget?.requestScope ?? hostScope;
   const { namespace } = useAuthorityPersistence();
   return useProjectChatDefaultsQuery(slug ?? '', {
     staleTime: 0,
     refetchOnMount: true,
     ...config,
+    readTarget,
     enabled: !!slug && (config?.enabled ?? true),
     requestScope,
     requireRequestScope: true,
@@ -143,7 +155,10 @@ export function useScopedProjectCheckoutFreshnessQuery(
   slug: string | null | undefined,
   config?: AppProjectReadConfig<ProjectCheckoutFreshness | null>,
 ) {
-  const requestScope = useHostRequestAuthorityScope();
+  const hostScope = useHostRequestAuthorityScope();
+  const target = useOptionalConversationConnection();
+  const readTarget = config?.readTarget ?? target?.station;
+  const requestScope = readTarget?.requestScope ?? hostScope;
   const { namespace } = useAuthorityPersistence();
   return useProjectCheckoutFreshnessQuery(slug ?? '', {
     staleTime: 10_000,
@@ -153,6 +168,7 @@ export function useScopedProjectCheckoutFreshnessQuery(
     refetchOnMount: true,
     refetchOnWindowFocus: true,
     ...config,
+    readTarget,
     enabled: !!slug && (config?.enabled ?? true),
     requestScope,
     requireRequestScope: true,
@@ -180,10 +196,14 @@ export function useScopedProjectQuery(
   slug: string,
   config?: AppProjectReadConfig<ProjectConfig>,
 ) {
-  const requestScope = useHostRequestAuthorityScope();
+  const hostScope = useHostRequestAuthorityScope();
+  const target = useOptionalConversationConnection();
+  const readTarget = config?.readTarget ?? target?.station;
+  const requestScope = readTarget?.requestScope ?? hostScope;
   const { namespace } = useAuthorityPersistence();
   return useProjectQuery(slug, {
     ...config,
+    readTarget,
     requestScope,
     requireRequestScope: true,
     durableAuthorityId: namespace ?? undefined,
@@ -280,273 +300,19 @@ export function useScopedProjectPageViewQuery(slug: string) {
   };
 }
 
-/**
- * Read the exact shared-work summaries published for a member Project. The
- * authority scope is supplied by the page-detail capture and reused for both
- * cache identity and SDK dispatch.
- */
-export function useScopedMemberProjectSharedTasksQuery(
-  project: Pick<MemberProjectView, 'id' | 'slug'>,
-  requestScope: ReturnType<typeof useHostRequestAuthorityScope>,
-) {
-  const queryClient = useQueryClient();
-  const apiBase = requestScope?.apiBase ?? 'unavailable';
-  const authorityKey = requestScope?.authorityKey ?? 'unavailable';
-  const queryKey = useMemo(
-    () =>
-      [
-        'member-project-shared-work',
-        apiBase,
-        authorityKey,
-        project.id,
-        project.slug,
-      ] as const,
-    [apiBase, authorityKey, project.id, project.slug],
-  );
-  const scopeIsCurrent = Boolean(requestScope?.isCurrent());
-  const query = useQuery<ProjectSharedTaskSummary[]>({
-    queryKey,
-    queryFn: async ({ signal }) => {
-      const captured = requestScope;
-      if (!captured?.isCurrent())
-        throw new Error('The selected Station authority is unavailable.');
-      const { listProjectSharedTasks } = await import(
-        '@kontourai/station-sdk/project-shared-tasks'
-      );
-      const values = await listProjectSharedTasks(
-        captured.apiBase,
-        project.slug,
-        {
-          requestScope: captured,
-          requireCredential: captured.requiresEnrolledCredential ?? true,
-          signal,
-          timeoutMs: 15_000,
-          maxResponseBytes: 1024 * 1024,
-        },
-      );
-      if (!captured.isCurrent())
-        throw new Error('The selected Station authority changed.');
-      if (
-        values.some(
-          (value) =>
-            value.project.localProjectId !== project.id ||
-            value.project.localProjectSlug !== project.slug,
-        )
-      )
-        throw new Error('Shared work returned a different Project scope.');
-      return values;
-    },
-    enabled: Boolean(
-      project.id && project.slug && requestScope && scopeIsCurrent,
-    ),
-    retry: false,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-    gcTime: 0,
-  });
-
-  useEffect(
-    () => () => {
-      void queryClient.cancelQueries({ queryKey, exact: true });
-      void queryClient.removeQueries({ queryKey, exact: true });
-    },
-    [queryClient, queryKey],
-  );
-  return query;
-}
-
-function sameSharedProjectTask(
-  actual: ProjectSharedTaskSummary,
-  expected: ProjectSharedTaskSummary,
-): boolean {
-  return (
-    actual.shareId === expected.shareId &&
-    actual.project.stationId === expected.project.stationId &&
-    actual.project.localProjectId === expected.project.localProjectId &&
-    actual.project.localProjectSlug === expected.project.localProjectSlug &&
-    actual.project.portableProjectId === expected.project.portableProjectId &&
-    actual.task.id === expected.task.id &&
-    actual.task.createdAt === expected.task.createdAt
-  );
-}
-
-/** Read only the supported shared-work leaves under the page's captured scope. */
-export function useScopedMemberProjectSharedTaskDetails(
-  project: Pick<MemberProjectView, 'id' | 'slug'>,
-  sharedTask: ProjectSharedTaskSummary,
-  requestScope: ReturnType<typeof useHostRequestAuthorityScope>,
-) {
-  const apiBase = requestScope?.apiBase ?? 'unavailable';
-  const authorityKey = requestScope?.authorityKey ?? 'unavailable';
-  const key = useMemo(
-    () =>
-      [
-        'member-project-shared-work-item',
-        apiBase,
-        authorityKey,
-        project.id,
-        project.slug,
-        sharedTask.shareId,
-        sharedTask.task.id,
-        sharedTask.task.createdAt,
-      ] as const,
-    [
-      apiBase,
-      authorityKey,
-      project.id,
-      project.slug,
-      sharedTask.shareId,
-      sharedTask.task.createdAt,
-      sharedTask.task.id,
-    ],
-  );
-  const scopeIsCurrent = Boolean(requestScope?.isCurrent());
-  const requestEnabled = Boolean(
-    project.id &&
-      project.slug &&
-      sharedTask.shareId &&
-      requestScope &&
-      scopeIsCurrent,
-  );
-  const publication = useQuery<ProjectSharedTaskPublication>({
-    queryKey: [...key, 'publication'],
-    queryFn: async ({ signal }) => {
-      const captured = requestScope;
-      if (!captured?.isCurrent())
-        throw new Error('The selected Station authority is unavailable.');
-      const { getProjectSharedTaskPublication } = await import(
-        '@kontourai/station-sdk/project-shared-tasks'
-      );
-      signal.throwIfAborted();
-      if (!captured.isCurrent())
-        throw new Error('The selected Station authority changed.');
-      const value = await getProjectSharedTaskPublication(
-        captured.apiBase,
-        project.slug,
-        sharedTask.task.id,
-        {
-          requestScope: captured,
-          requireCredential: captured.requiresEnrolledCredential ?? true,
-          signal,
-          timeoutMs: 15_000,
-          maxResponseBytes: 64 * 1024,
-        },
-      );
-      if (!captured.isCurrent())
-        throw new Error('The selected Station authority changed.');
-      if (
-        value.kind === 'shared'
-          ? !sameSharedProjectTask(value.publication, sharedTask)
-          : value.project.stationId !== sharedTask.project.stationId ||
-            value.project.localProjectId !== project.id ||
-            value.project.localProjectSlug !== project.slug ||
-            value.task.id !== sharedTask.task.id ||
-            value.task.createdAt !== sharedTask.task.createdAt
-      )
-        throw new Error(
-          'Shared publication returned a different Project scope.',
-        );
-      return value;
-    },
-    enabled: requestEnabled,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  });
-  const publicationIsCurrent = Boolean(
-    requestEnabled &&
-      publication.isSuccess &&
-      !publication.isFetching &&
-      publication.data?.kind === 'shared' &&
-      sameSharedProjectTask(publication.data.publication, sharedTask),
-  );
-  const sharedDetailsEnabled = requestEnabled && publicationIsCurrent;
-  const history = useQuery<ProjectSharedTaskHistory>({
-    queryKey: [...key, 'history'],
-    queryFn: async ({ signal }) => {
-      const captured = requestScope;
-      if (!captured?.isCurrent())
-        throw new Error('The selected Station authority is unavailable.');
-      const { readProjectSharedTaskHistory } = await import(
-        '@kontourai/station-sdk/project-shared-tasks'
-      );
-      signal.throwIfAborted();
-      if (!captured.isCurrent())
-        throw new Error('The selected Station authority changed.');
-      const value = await readProjectSharedTaskHistory(
-        captured.apiBase,
-        project.slug,
-        sharedTask.task.id,
-        {
-          requestScope: captured,
-          requireCredential: captured.requiresEnrolledCredential ?? true,
-          signal,
-          timeoutMs: 15_000,
-          maxResponseBytes: 1024 * 1024,
-        },
-      );
-      if (!captured.isCurrent())
-        throw new Error('The selected Station authority changed.');
-      return value;
-    },
-    enabled: sharedDetailsEnabled,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  });
-  const document = useQuery<ProjectSharedTaskDocument>({
-    queryKey: [...key, 'document'],
-    queryFn: async ({ signal }) => {
-      const captured = requestScope;
-      if (!captured?.isCurrent())
-        throw new Error('The selected Station authority is unavailable.');
-      const { readProjectSharedTaskDocument } = await import(
-        '@kontourai/station-sdk/project-shared-tasks'
-      );
-      signal.throwIfAborted();
-      if (!captured.isCurrent())
-        throw new Error('The selected Station authority changed.');
-      const value = await readProjectSharedTaskDocument(
-        captured.apiBase,
-        project.slug,
-        sharedTask.task.id,
-        {
-          requestScope: captured,
-          requireCredential: captured.requiresEnrolledCredential ?? true,
-          signal,
-          timeoutMs: 15_000,
-          maxResponseBytes: 1024 * 1024,
-        },
-      );
-      if (!captured.isCurrent())
-        throw new Error('The selected Station authority changed.');
-      if (
-        value.kind === 'snapshot' &&
-        (value.project.id !== project.id ||
-          value.project.slug !== project.slug ||
-          value.task.id !== sharedTask.task.id ||
-          value.task.createdAt !== sharedTask.task.createdAt)
-      )
-        throw new Error('Shared document returned a different Project scope.');
-      return value;
-    },
-    enabled: sharedDetailsEnabled,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  });
-
-  return { publication, publicationIsCurrent, history, document };
-}
-
 export interface ProjectMetadata {
+  repositorySource?: ProjectRepositorySource;
   version?: 'station.member-project/v1';
   kind?: 'member-project';
   id: string;
   slug: string;
   name: string;
   icon?: string;
+  /** Read-only, detected artwork; never a saved icon. */
+  derivedIcon?: string;
+  iconDisabled?: boolean;
+  /** Full canonical remote of the manifest primary git resource. */
+  repositoryDisplay?: string;
   description?: string;
   hasWorkingDirectory?: boolean;
   workingDirectory?: string;
@@ -557,6 +323,8 @@ export interface ProjectMetadata {
   defaultProviderId?: string;
   /** Server-owned explicit sidebar position (archive#3315); list is pre-sorted by it. */
   position?: number;
+  /** Paused or archived; absent is active (`@kontourai/station-contracts/project-lifecycle`). */
+  lifecycle?: import('@kontourai/station-contracts/project-lifecycle').ProjectLifecycle;
   /**
    * #3370: where a new chat in this project runs. Never sent by the Project
    * list: the start composer merges it in from the run-locations read
@@ -568,6 +336,14 @@ export interface ProjectMetadata {
 
 export interface ProjectConfig extends ProjectMetadata {
   toolDefaults?: ProjectToolDefaults;
+  /** #5062: the Project brief. See `ProjectConfig` in the contracts. */
+  goal?: string;
+  instructions?: string;
+  /** #5068: coordinator and Task model and effort. */
+  coordinatorEffort?: ProjectEffort;
+  taskModel?: string;
+  taskProviderId?: string;
+  taskEffort?: ProjectEffort;
   workingDirectory?: string;
   defaultModel?: string;
   /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
@@ -580,6 +356,11 @@ export interface ProjectConfig extends ProjectMetadata {
   similarityThreshold?: number;
   topK?: number;
   agents?: AgentId[];
+  /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
+  overviewAutoResolveDays?: number;
+  pullRequestWatch?: ProjectPullRequestWatchSettings;
+  /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
+  roomCoordinator?: ProjectRoomCoordinatorSettings;
   createdAt: string;
   updatedAt: string;
 }
@@ -623,11 +404,15 @@ export function useProjects(): {
   };
 }
 
-export function useProject(slug: string): {
+export function useProject(
+  slug: string,
+  readTarget?: ConnectionReadTarget,
+): {
   project: ProjectConfig | undefined;
   isLoading: boolean;
 } {
   const { data, isLoading } = useScopedProjectQuery(slug, {
+    readTarget,
     enabled: !!slug,
   });
   return { project: data, isLoading };

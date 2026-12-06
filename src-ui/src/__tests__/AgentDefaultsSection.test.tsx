@@ -87,6 +87,57 @@ function GuardedHarness({ dirty }: { dirty: boolean }) {
 }
 
 describe('AgentDefaultsSection', () => {
+  test('names both template-variable type controls and changes only the chosen row', () => {
+    const onChange = vi.fn();
+    render(
+      <AgentDefaultsSection
+        {...baseProps}
+        config={{
+          defaultModel: '',
+          templateVariables: [
+            { key: '', type: 'static', value: 'keep' },
+            { key: 'launchDate', type: 'date' },
+          ],
+        }}
+        onChange={onChange}
+        showRegion={false}
+      />,
+    );
+    const first = screen.getByRole('combobox', {
+      name: 'Template variable 1 type',
+    });
+    const second = screen.getByRole('combobox', {
+      name: 'Template variable 2 type',
+    });
+    expect((first as HTMLSelectElement).value).toBe('static');
+    expect((second as HTMLSelectElement).value).toBe('date');
+    fireEvent.change(second, { target: { value: 'time' } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      defaultModel: '',
+      templateVariables: [
+        { key: '', type: 'static', value: 'keep' },
+        { key: 'launchDate', type: 'time' },
+      ],
+    });
+  });
+
+  test('shows the built-in prompt and external-engine scope beside the controls', () => {
+    render(
+      <AgentDefaultsSection
+        {...baseProps}
+        config={{ defaultModel: '' }}
+        showRegion={false}
+      />,
+    );
+    expect(
+      screen.getByText(/uses them in place of its built-in prompt/),
+    ).toBeTruthy();
+    expect(screen.getByText(/omits them for external engines/)).toBeTruthy();
+    expect(
+      screen.getByText(/external engines receive the authored placeholders/),
+    ).toBeTruthy();
+  });
+
   test('uses generic default-model hint when no runtime-backed options are available', () => {
     runtimeConnectionsMock = [];
 
@@ -216,5 +267,69 @@ describe('AgentDefaultsSection', () => {
       expect(window.location.pathname).toBe('/guard-origin');
       expect(screen.getByText('Unsaved Changes')).toBeTruthy();
     });
+  });
+});
+
+describe('AgentDefaultsSection under a managed policy (#4517)', () => {
+  const managed = (locked: boolean) => ({
+    source: 'managed' as const,
+    locked,
+    organization: 'Acme',
+    supportUrl: 'https://help.example/station',
+  });
+
+  function renderWith(provenance: Record<string, ReturnType<typeof managed>>) {
+    runtimeConnectionsMock = [];
+    return render(
+      <AgentDefaultsSection
+        {...baseProps}
+        config={{
+          defaultModel: 'managed-model',
+          systemPrompt: 'Managed prompt.',
+          templateVariables: [{ key: 'TEAM', type: 'static', value: 'a' }],
+        }}
+        provenance={provenance}
+        showRegion
+      />,
+    );
+  }
+
+  test('each bespoke editor of a locked setting is disabled, badged and linked to help', () => {
+    renderWith({
+      defaultModel: managed(true),
+      region: managed(true),
+      systemPrompt: managed(true),
+      templateVariables: managed(true),
+    });
+    for (const control of [
+      screen.getByLabelText('Default Model'),
+      document.getElementById('region'),
+      document.getElementById('systemPrompt'),
+      screen.getByDisplayValue('TEAM'),
+      screen.getByText('+ Add Variable'),
+    ])
+      expect(control?.matches(':disabled')).toBe(true);
+    expect(screen.getAllByText('Managed by Acme')).toHaveLength(4);
+    for (const link of screen.getAllByRole('link', { name: 'Get help' }))
+      expect(link.getAttribute('href')).toBe('https://help.example/station');
+  });
+
+  test('a provider lock disables the model too: they are one choice', () => {
+    renderWith({ defaultLLMProvider: managed(true) });
+    expect(screen.getByLabelText('Default Model').matches(':disabled')).toBe(
+      true,
+    );
+    expect(document.getElementById('systemPrompt')?.matches(':disabled')).toBe(
+      false,
+    );
+  });
+
+  test('a managed default stays editable and says whose default it is', () => {
+    renderWith({ systemPrompt: managed(false) });
+    expect(screen.getByText('Acme default')).toBeTruthy();
+    expect(document.getElementById('systemPrompt')?.matches(':disabled')).toBe(
+      false,
+    );
+    expect(screen.queryByRole('link', { name: 'Get help' })).toBeNull();
   });
 });

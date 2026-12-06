@@ -98,6 +98,33 @@ describe('dispatchForeground target', () => {
     });
   });
 
+  // `expectedCredential` is what the person signed in to: a precondition the
+  // server refuses on, so it travels with the first send wherever it goes (a
+  // Station that cannot check it refuses, rather than run unverified).
+  describe('expectedCredential', () => {
+    const expectedCredential = {
+      profileRef: null,
+      namespace: 'ns-default-0001',
+    };
+
+    test('travels in the target with the first send', async () => {
+      await dispatchForeground(baseInput({ expectedCredential }));
+      expect(dispatchedTarget()).toMatchObject({ expectedCredential });
+    });
+
+    test('travels on a Project turn too', async () => {
+      await dispatchForeground(
+        baseInput({ projectSlug: 'alpha', expectedCredential }),
+      );
+      expect(dispatchedTarget()).toMatchObject({ expectedCredential });
+    });
+
+    test('is absent when the chat was not started from a sign-in', async () => {
+      await dispatchForeground(baseInput());
+      expect(dispatchedTarget()).not.toHaveProperty('expectedCredential');
+    });
+  });
+
   test('a Project turn without explicit placement leaves its configured Environment authoritative', async () => {
     await dispatchForeground(baseInput({ projectSlug: 'alpha' }));
 
@@ -275,6 +302,17 @@ describe('dispatchForeground target', () => {
     expect(dispatchedTarget()).not.toHaveProperty('model');
   });
 
+  test('carries a requested ACP mode without overriding the selected model', async () => {
+    await dispatchForeground(
+      baseInput({
+        agentSlug: 'opencode',
+        requestedModel: null,
+        requestedProviderOptions: { mode: 'plan', effort: 'high' },
+      }),
+    );
+    expect(dispatchedTarget().model).toEqual({ options: { mode: 'plan' } });
+  });
+
   test('an explicit override is sent with its options', async () => {
     await dispatchForeground(
       baseInput({
@@ -341,6 +379,30 @@ describe('dispatchForeground target', () => {
         dispatchForeground(baseInput({ setApprovalMode: 'ask' })),
       ).rejects.toThrow(/decision it was based on/);
       expect(sendExecutionMessage).not.toHaveBeenCalled();
+    });
+
+    // The send path settles its outbox row by this: a failure before the
+    // request reached nothing, one after it proves nothing.
+    test('a send refused before the request never reports the request as made', async () => {
+      const onRequest = vi.fn();
+      await expect(
+        dispatchForeground(baseInput({ setApprovalMode: 'ask', onRequest })),
+      ).rejects.toThrow(/decision it was based on/);
+      expect(onRequest).not.toHaveBeenCalled();
+    });
+
+    test('the request is reported as made before it goes out, even when it then fails', async () => {
+      const order: string[] = [];
+      sendExecutionMessage.mockImplementationOnce(async () => {
+        order.push('request');
+        throw new SyntaxError('Unexpected token <');
+      });
+      await expect(
+        dispatchForeground(
+          baseInput({ onRequest: () => order.push('reported') }),
+        ),
+      ).rejects.toThrow(SyntaxError);
+      expect(order).toEqual(['reported', 'request']);
     });
 
     test('absent, the send carries no posture at all', async () => {

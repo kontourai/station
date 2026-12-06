@@ -38,6 +38,10 @@ import {
   type ProjectCheckoutFreshness,
 } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
+import {
+  PROJECT_LIFECYCLE_ACTIONS,
+  type ProjectDeletionPreview,
+} from '@kontourai/station-contracts/project-lifecycle';
 import type {
   ProjectMemberAction,
   ProjectMembershipScope,
@@ -48,6 +52,15 @@ import {
   validateLayoutAgentReferences,
   validateProjectAgentScope,
 } from '@kontourai/station-contracts/project-reference-integrity';
+import {
+  MAX_COORDINATOR_CONCURRENT_TASKS,
+  PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
+  parseProjectRoomCoordinatorSettings,
+} from '@kontourai/station-contracts/project-room-coordinator';
+import {
+  MAX_PULL_REQUEST_FIX_ATTEMPTS,
+  parseProjectPullRequestWatchSettings,
+} from '@kontourai/station-contracts/pull-request-watch';
 import { BROWSER_PANE_DEPLOYMENT_CAPABILITY } from '@kontourai/station-contracts/workspace-browser-pane';
 import { WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-browser-preview';
 import {
@@ -57,6 +70,11 @@ import {
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
+import {
+  ManagedSettingLockedError,
+  managedSettingRefusalBody,
+  projectUpdatesWithoutLockedFields,
+} from '../../domain/managed-settings.js';
 import {
   FileStorageAlreadyExistsError,
   FileStorageConflictError,
@@ -74,9 +92,14 @@ import {
   WORKING_DIRECTORY_NOT_GRANTED_CODE,
 } from '../../security/coding-authority.js';
 import {
+  managedApprovalCeilingRefusalBody,
+  managedCeilingRefuses,
+} from '../../security/managed-approval-ceiling.js';
+import {
   grantedPairingScope,
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { StationKitObservabilityRegistry } from '../../services/kits/kit-observability-registry.js';
 import {
@@ -101,8 +124,12 @@ import {
   ProjectCreationConflict,
   ProjectCreationService,
 } from '../../services/projects/project-creation-service.js';
-import { discoverProjectIconCandidates } from '../../services/projects/project-icon-discovery.js';
+import {
+  discoverProjectIconCandidates,
+  withDiscoveredProjectIcon,
+} from '../../services/projects/project-icon-discovery.js';
 import { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
+import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
 import {
   describeProjectResolution,
   type ProjectManifestRecordReader,
@@ -281,7 +308,8 @@ interface ProjectRouteDeps {
    * isolated worktree rather than the checkout.
    */
   sessionWorkspaceDirectory?: SessionWorkspaceDirectory;
-  visualFileFrameOrigin?: () => string | undefined;
+  /** The frame origin, only when this request's client can reach it. */
+  visualFileFrameOrigin?: (c: Context) => string | undefined;
   /** Restricts the Project catalogue for an authenticated shared member. */
   memberProjectAdmissions?: (c: Context) => Promise<
     | readonly {
@@ -306,7 +334,6 @@ interface ProjectRouteDeps {
   layoutCatalog?: DistributionProfileService;
   /** Existing Kit lifecycle authority; pane discovery only reads its snapshot. */
   kitObservabilityRegistry?: StationKitObservabilityRegistry;
-  /** Project-scoped terminal termination; the route supplies the identity. */
   /**
    * #3994: a session id the terminal socket issued (a UUID) closes in
    * TerminalSessions, under the caller's own terminal authority and only
@@ -318,6 +345,33 @@ interface ProjectRouteDeps {
     projectId: string,
     terminalId: string,
   ) => Promise<boolean>;
+  /** #3994: ends a deleted Project's running terminal sessions. */
+  endProjectTerminals?: (projectId: string) => Promise<number | undefined>;
+  /**
+   * #5069: Pause/Resume and Archive/Unarchive. Absent (route-only tests),
+   * the lifecycle route answers 503 and Delete stops no turns.
+   */
+  projectLifecycle?: ProjectLifecycleService;
+  /**
+   * The `project-pause-archive` preview: off refuses starting a Pause or an
+   * Archive. Resume and Unarchive stay available, so a hold made while it
+   * was on can always be lifted.
+   */
+  projectLifecyclePreview?: FeaturePreviewSelector;
+  /**
+   * #5063: the `project-room-coordinator` preview. Absent or off, the
+   * coordinator settings write is refused.
+   */
+  roomCoordinatorPreview?: FeaturePreviewSelector;
+  /** #5070: the scheduled jobs that belong to a Project. */
+  projectSchedules?: {
+    count(projectId: string): Promise<number>;
+    /** Deletes them and returns how many it deleted. */
+    removeAll(projectId: string): Promise<number>;
+  };
+  /** #5069: what Delete keeps, for its confirmation. */
+  countProjectTasks?: (projectId: string) => number;
+  countProjectSessions?: (slug: string) => number;
   /**
    * archive#3778 — `OperatingStateService.hasBuilderRun`, the ONE Builder-run
    * predicate the Board's nav entry and route guard already consume. Injected
@@ -413,11 +467,23 @@ const logger = createLogger({ name: 'projects-routes' });
 function projectMutationStatus(
   error: unknown,
   fallback: 400 | 404 = 400,
-): 400 | 404 | 409 | 503 {
+): 400 | 403 | 404 | 409 | 503 {
+  // #4517: the managed policy locks a setting this write overrides.
+  if (error instanceof ManagedSettingLockedError) return 403;
   if (error instanceof FileStorageConflictError) return 409;
   if (error instanceof FileStorageNotFoundError) return 404;
   if (error instanceof FileStorageUnavailableError) return 503;
   return fallback;
+}
+
+function lifecycleFieldRefusal(c: Context) {
+  return c.json(
+    {
+      success: false,
+      error: 'Pause or archive a Project with its lifecycle controls.',
+    },
+    400,
+  );
 }
 
 function projectMutationMessage(error: unknown): string {
@@ -510,6 +576,9 @@ export function createProjectCatalogueReader(
           )
         : undefined;
       const projects = await projectService.listProjects();
+      const displayProjects = allowed
+        ? projects
+        : await Promise.all(projects.map(withDiscoveredProjectIcon));
       const currentAdmissions = allowed
         ? ((await deps.memberProjectAdmissions?.(c)) ?? [])
         : undefined;
@@ -540,7 +609,7 @@ export function createProjectCatalogueReader(
                   )!;
                   return memberProjectView(project, admission.actions);
                 })
-            : projects,
+            : displayProjects,
       });
       if (!allowed || !currentReadable || !readable || !currentScopes)
         return response;
@@ -955,6 +1024,16 @@ export function createProjectRoutes(
     'Starting new chats at full access needs full-access permission. No changes were saved.';
 
   /**
+   * The 403 for a refused full-access default. #4518: under a managed
+   * ceiling below full access no grant could help, so it is the managed one.
+   */
+  function fullAccessDefaultRefusal(c: Context) {
+    return managedCeilingRefuses('never')
+      ? c.json(managedApprovalCeilingRefusalBody(), 403)
+      : c.json({ success: false, error: FULL_ACCESS_DEFAULT_REFUSAL }, 403);
+  }
+
+  /**
    * #2412 review: a Project's working directory is what every coding route
    * is confined to, so whoever may set it decides where the coding routes
    * read, edit and run. Setting it (create) or changing it (update) is
@@ -1117,6 +1196,7 @@ export function createProjectRoutes(
   app.post('/', validate(projectCreateSchema), async (c) => {
     const body = normalizeProjectBody(getBody(c));
     try {
+      if (Object.hasOwn(body, 'lifecycle')) return lifecycleFieldRefusal(c);
       if (Object.hasOwn(body, 'repositorySource')) {
         return c.json(
           {
@@ -1176,11 +1256,18 @@ export function createProjectRoutes(
         undefined,
       );
       if (folderRefusal) return folderRefusal;
-      if (body.defaultApprovalMode === 'never' && !mayRaiseFullAccessDefault(c))
-        return c.json(
-          { success: false, error: FULL_ACCESS_DEFAULT_REFUSAL },
-          403,
-        );
+      if (
+        body.defaultApprovalMode === 'never' &&
+        !mayRaiseFullAccessDefault(c)
+      ) {
+        // A lock on the approval default (#4517) outranks the ceiling and
+        // grant refusals (#4518), as on update, where the service checks
+        // locks first: no value is accepted, so the ceiling's "the broadest
+        // allowed is …" would point at a value that is refused too. Throws
+        // `ManagedSettingLockedError` when the field is locked.
+        projectUpdatesWithoutLockedFields(body);
+        return fullAccessDefaultRefusal(c);
+      }
       if (body.starterLayoutId !== undefined && !body.creationRequestId)
         return c.json(
           {
@@ -1277,6 +1364,10 @@ export function createProjectRoutes(
           409,
         );
       }
+      // #4517: the policy's own sentence, code and key, as `/config/app`
+      // sends them; `projectMutationMessage` would redact the support link.
+      if (error instanceof ManagedSettingLockedError)
+        return c.json(managedSettingRefusalBody(error), 403);
       return c.json(
         { success: false, error: projectMutationMessage(error) },
         projectMutationStatus(error),
@@ -1344,6 +1435,7 @@ export function createProjectRoutes(
           data: memberProjectView(project, memberAdmission.actions),
         });
       }
+      const displayProject = await withDiscoveredProjectIcon(project);
       const knownAgents = await readKnownAgents();
       const diagnostics = knownAgents
         ? validateProjectAgentScope(project, {
@@ -1355,8 +1447,8 @@ export function createProjectRoutes(
         success: true,
         data:
           diagnostics.length > 0
-            ? { ...project, _integrityDiagnostics: diagnostics }
-            : project,
+            ? { ...displayProject, _integrityDiagnostics: diagnostics }
+            : displayProject,
       });
     } catch (error: unknown) {
       const failure = projectReadFailure(error, 'Project');
@@ -1439,6 +1531,7 @@ export function createProjectRoutes(
     try {
       const slug = param(c, 'slug');
       const body = normalizeProjectBody(getBody(c));
+      if (Object.hasOwn(body, 'lifecycle')) return lifecycleFieldRefusal(c);
       if (
         Object.hasOwn(body, 'repositorySource') ||
         Object.hasOwn(body, 'repositoryAcquisitionId') ||
@@ -1485,10 +1578,9 @@ export function createProjectRoutes(
       return c.json({ success: true, data: updated });
     } catch (error: unknown) {
       if (error instanceof ProjectFullAccessDefaultRefusal)
-        return c.json(
-          { success: false, error: FULL_ACCESS_DEFAULT_REFUSAL },
-          403,
-        );
+        return fullAccessDefaultRefusal(c);
+      if (error instanceof ManagedSettingLockedError)
+        return c.json(managedSettingRefusalBody(error), 403);
       return c.json(
         { success: false, error: projectMutationMessage(error) },
         projectMutationStatus(error),
@@ -1496,12 +1588,111 @@ export function createProjectRoutes(
     }
   });
 
-  // Delete project
+  /**
+   * #5069: Pause/Resume, Archive/Unarchive. Pause and Archive write the
+   * held state, then interrupt the Project's running turns and report what
+   * is still running after the bounded wait.
+   */
+  app.post(
+    '/:slug/lifecycle',
+    validate(z.object({ action: z.enum(PROJECT_LIFECYCLE_ACTIONS) }).strict()),
+    async (c) => {
+      try {
+        const slug = param(c, 'slug');
+        if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+          return c.json({ success: false, error: 'Project not found' }, 404);
+        if (!deps.projectLifecycle)
+          return c.json(
+            {
+              success: false,
+              error: 'Pause and Archive are unavailable on this Station.',
+            },
+            503,
+          );
+        const { action } = getBody(c) as {
+          action: (typeof PROJECT_LIFECYCLE_ACTIONS)[number];
+        };
+        if (
+          (action === 'pause' || action === 'archive') &&
+          deps.projectLifecyclePreview?.select({
+            enabled: () => false,
+            disabled: () => true,
+          }) !== false
+        )
+          return c.json(
+            new FeaturePreviewDisabledError(
+              'project-pause-archive',
+              'Pause and archive Projects',
+            ).refusal,
+            404,
+          );
+        const result = await deps.projectLifecycle.apply(slug, action);
+        projectOps.add(1, { op: `lifecycle-${action}` });
+        return c.json({ success: true, data: result });
+      } catch (error: unknown) {
+        return c.json(
+          { success: false, error: projectMutationMessage(error) },
+          projectMutationStatus(error),
+        );
+      }
+    },
+  );
+
+  /** #5069: the counts Delete's confirmation states, from the records it acts on. */
+  app.get('/:slug/deletion-preview', async (c) => {
+    try {
+      const slug = param(c, 'slug');
+      if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+        return c.json({ success: false, error: 'Project not found' }, 404);
+      const project = storageAdapter.getProject(slug);
+      const preview: ProjectDeletionPreview = {
+        removes: {
+          layouts: storageAdapter.listLayouts(slug).length,
+          knowledgeDocuments: storageAdapter.listDocuments(slug).length,
+          schedules: (await deps.projectSchedules?.count(project.id)) ?? 0,
+        },
+        stops: {
+          runningSessions:
+            deps.projectLifecycle?.runningThreadIds(slug).length ?? 0,
+        },
+        keeps: {
+          tasks: deps.countProjectTasks?.(project.id) ?? 0,
+          sessions: deps.countProjectSessions?.(slug) ?? 0,
+        },
+      };
+      return c.json({ success: true, data: preview });
+    } catch (error: unknown) {
+      const failure = projectReadFailure(error, 'Project');
+      return c.json({ success: false, error: failure.error }, failure.status);
+    }
+  });
+
+  // Delete project. #5069: first holds the Project and stops its running
+  // turns (as Pause does), then deletes its schedules, then the Project.
   app.delete('/:slug', async (c) => {
     try {
       const slug = param(c, 'slug');
+      let projectId: string | undefined;
+      try {
+        projectId = storageAdapter.getProject(slug).id;
+      } catch {
+        // The delete below reports the missing Project.
+      }
+      if (projectId && deps.projectLifecycle)
+        await deps.projectLifecycle.apply(slug, 'pause');
+      if (projectId && deps.projectSchedules)
+        await deps.projectSchedules.removeAll(projectId);
       await projectService.deleteProject(slug);
+      deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
+      // The Project is gone either way; a shell that will not end is logged,
+      // not reported as a failed delete.
+      if (projectId && deps.endProjectTerminals)
+        await deps.endProjectTerminals(projectId).catch((error: unknown) =>
+          logger.error("Ending a deleted Project's terminals failed", {
+            error: errorMessage(error),
+          }),
+        );
       return c.json({ success: true }, 200);
     } catch (error: unknown) {
       return c.json(
@@ -1914,6 +2105,113 @@ export function createProjectRoutes(
         const updated = {
           ...revision.value,
           ...getBody(c),
+          updatedAt: new Date().toISOString(),
+        };
+        await revision.replace(updated);
+        return c.json({ success: true, data: updated });
+      } catch (error) {
+        return c.json(
+          { success: false, error: projectMutationMessage(error) },
+          projectMutationStatus(error),
+        );
+      }
+    },
+  );
+
+  // #5063: the `#general` coordinator's limits, which Station enforces. Like
+  // the pull request watch below, only the Project's owner reaches a write
+  // (the runtime Project guard refuses a member's), and no station-control
+  // tool names it, so an agent cannot loosen its own limits.
+  app.put(
+    '/:slug/room-coordinator',
+    validate(
+      z
+        .object({
+          startWithoutAsking: z.boolean(),
+          maxConcurrentTasks: z
+            .number()
+            .int()
+            .min(1)
+            .max(MAX_COORDINATOR_CONCURRENT_TASKS),
+          pullRequests: z.enum(['when-asked', 'allowed']),
+        })
+        .strict(),
+    ),
+    async (c) => {
+      const enabled =
+        deps.roomCoordinatorPreview?.select({
+          enabled: () => true,
+          disabled: () => false,
+        }) === true;
+      if (!enabled)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Enable Coordinator in #general in Settings → Advanced → Feature previews.',
+            code: 'feature_preview_disabled',
+            previewId: PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
+          },
+          404,
+        );
+      try {
+        const slug = param(c, 'slug');
+        const settings = parseProjectRoomCoordinatorSettings(getBody(c));
+        if (!settings)
+          return c.json(
+            { success: false, error: 'Invalid coordinator settings' },
+            400,
+          );
+        const revision = storageAdapter.projectRevision(slug);
+        const updated = {
+          ...revision.value,
+          roomCoordinator: settings,
+          updatedAt: new Date().toISOString(),
+        };
+        await revision.replace(updated);
+        return c.json({ success: true, data: updated });
+      } catch (error) {
+        return c.json(
+          { success: false, error: projectMutationMessage(error) },
+          projectMutationStatus(error),
+        );
+      }
+    },
+  );
+
+  // #5066: whether this Project's Tasks watch their pull requests. Only the
+  // Project's owner reaches a write here (the runtime Project guard refuses a
+  // member's), and no station-control tool names it, so an agent never does.
+  app.put(
+    '/:slug/pull-request-watch',
+    validate(
+      z
+        .object({
+          enabled: z.boolean(),
+          maxFixAttempts: z
+            .number()
+            .int()
+            .min(1)
+            .max(MAX_PULL_REQUEST_FIX_ATTEMPTS)
+            .optional(),
+        })
+        .strict(),
+    ),
+    async (c) => {
+      try {
+        const slug = param(c, 'slug');
+        const settings = parseProjectPullRequestWatchSettings(getBody(c));
+        if (!settings)
+          return c.json(
+            { success: false, error: 'Invalid pull request watch settings' },
+            400,
+          );
+        const revision = storageAdapter.projectRevision(slug);
+        const updated = {
+          ...revision.value,
+          pullRequestWatch: settings,
           updatedAt: new Date().toISOString(),
         };
         await revision.replace(updated);

@@ -3,7 +3,6 @@ import type {
   AttentionRequestReference,
   NeedsInputAttentionItem,
 } from '@kontourai/station-contracts/attention';
-import { CHAT_FILE_MIME_TYPES } from '@kontourai/station-contracts/chat-attachment';
 import {
   ENGINE_CAPABILITY_MATRICES,
   resolveComposerImageSupport,
@@ -26,13 +25,14 @@ import type {
   ComposerAttachmentStageSnapshot,
   FileAttachment,
 } from '../../types';
-import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
-import { Button } from '../Button';
-import { ComposerAttachmentStrip } from '../chat/ComposerAttachmentStrip';
-import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
+import { ChatInputArea } from '../chat/ChatInputArea';
+import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { ErrorState, SkeletonBlock } from '../state';
 import './NeedsInputReply.css';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 export function NeedsInputReply({
@@ -42,13 +42,14 @@ export function NeedsInputReply({
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
   scope: Scope;
 }) {
+  useDecisionSurface('needs-input-reply');
   const [reference] = useState(item.inputReference);
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
   const [stages, setStages] = useState<ComposerAttachmentStageSnapshot[]>([]);
   const [attempt, setAttempt] = useState<ForegroundMessageInput | null>(null);
   const [sent, setSent] = useState(false);
-  const filePicker = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
   const client = useQueryClient();
   const changed =
     reference.threadId !== item.inputReference.threadId ||
@@ -118,14 +119,19 @@ export function NeedsInputReply({
     mutationFn: async (input: ForegroundMessageInput) => {
       if (!scope.isCurrent() || changed)
         throw new Error(
-          'The request or Station access changed. Open the current session before answering.',
+          'This request or your Station access changed. Open the chat before answering.',
         );
       return sendExecutionMessage(scope.apiBase, input, {
         requestScope: scope,
       });
     },
     onError: (error) => {
-      if (isProvablyNotSent(error)) setAttempt(null);
+      if (
+        scope.isCurrent() &&
+        (isProvablyNotSent(error) ||
+          describeStationFailure(error).delivery === 'refused')
+      )
+        setAttempt(null);
     },
     onSuccess: async () => {
       if (!scope.isCurrent()) return;
@@ -167,9 +173,7 @@ export function NeedsInputReply({
           (staged.length !== stages.length ||
             staged.some((stage) => !stage.reference))))
     ) {
-      composer.setError(
-        'The selected files do not have one complete delivery mode. Reattach them before sending.',
-      );
+      composer.setError("These files can't be sent together. Reattach them.");
       return;
     }
     const input: ForegroundMessageInput = {
@@ -204,7 +208,7 @@ export function NeedsInputReply({
     return (
       <ErrorState
         title="Station access changed"
-        description="This answer remains bound to its original Station and cannot be sent here."
+        description="This answer belongs to another Station and can't be sent here."
       />
     );
   return (
@@ -217,95 +221,95 @@ export function NeedsInputReply({
     >
       {changed ? (
         <p role="alert">
-          This request changed. Your draft still belongs to the earlier request;
-          open the session to review it.
+          This request changed. Open the chat to review your draft.
         </p>
       ) : null}
       {query.isFetching ? (
         <SkeletonBlock count={1} label="Checking input request" />
       ) : !context && !changed ? (
         <ErrorState
-          title="Input request unavailable"
-          description="Its current binding or input capabilities could not be confirmed. Your draft has been retained."
+          title={
+            query.isError
+              ? describeStationFailure(query.error).title
+              : 'Input request unavailable'
+          }
+          description={
+            query.isError
+              ? describeStationFailure(query.error).body
+              : "Couldn't confirm this chat can accept a reply. Your draft is saved."
+          }
+          action={<Button onClick={() => void query.refetch()}>Retry</Button>}
         />
       ) : null}
-      <label htmlFor={`input-reply-${item.id}`}>Answer this session</label>
-      <textarea
-        id={`input-reply-${item.id}`}
-        value={text}
-        readOnly={locked}
-        onChange={(event) => setText(event.target.value)}
-        onPaste={(event) => {
-          if (locked) return;
-          const pasted = filesFromDataTransfer(event.clipboardData);
-          if (pasted.length) {
-            event.preventDefault();
-            void composer.selectFiles(pasted);
-          }
-        }}
-      />
-      <fieldset disabled={locked} className="input-reply__attachments">
-        <ComposerAttachmentStrip
+      <ConversationConnectionProvider
+        value={{ apiBase: scope.apiBase, requestScope: scope }}
+      >
+        <ChatInputArea
+          input={text}
           attachments={attachments}
-          stages={stages}
-          onRemove={remove}
-          onRetry={composer.retry}
-          onCancel={composer.cancel}
-          onReplaceFile={composer.replaceFile}
+          textareaRef={textarea}
+          disabled={locked}
+          turnInFlight={false}
+          modelSupportsAttachments={imageSupport.attachable}
+          fileAttachmentsSupported={files}
+          fontSize={14}
+          dockHeight={400}
+          canModelSelect={false}
+          availableModels={[]}
+          modelQuery={null}
+          commandQuery={null}
+          slashCommands={[]}
+          onInputChange={setText}
+          onSend={async () => submit()}
+          onCancel={() => {}}
+          onClearInput={() => setText('')}
+          selectAttachmentFiles={composer.selectFiles}
+          attachmentError={composer.error}
+          onAttachUnavailable={composer.setError}
+          attachmentStages={stages}
+          sendBlockedReason={composer.sendBlockedReason}
+          onRetryAttachmentStage={composer.retry}
+          onCancelAttachmentStage={composer.cancel}
+          onReplaceAttachmentFile={composer.replaceFile}
+          onRemoveAttachment={remove}
+          onClearAttachments={() =>
+            attachments.forEach((file) => remove(file.id))
+          }
+          onModelSelect={() => {}}
+          onModelReset={() => {}}
+          onModelClose={() => {}}
+          onModelOpen={() => {}}
+          onModelRuntimeOptionChange={() => {}}
+          onApprovalModeChange={() => {}}
+          onCommandSelect={async () => {}}
+          onCommandClose={() => {}}
+          onHistoryUp={() => {}}
+          onHistoryDown={() => {}}
+          updateFromInput={setText}
+          closeAll={() => {}}
+          submitAction={{
+            label: 'Send answer',
+            placeholder: 'Answer this request',
+          }}
         />
-        {(imageSupport.attachable || files) && (
-          <>
-            <input
-              ref={filePicker}
-              type="file"
-              hidden
-              multiple
-              accept={[
-                ...(imageSupport.attachable ? ['image/*'] : []),
-                ...(files ? CHAT_FILE_MIME_TYPES : []),
-              ].join(',')}
-              onChange={(event) => {
-                const selected = Array.from(event.target.files ?? []);
-                event.target.value = '';
-                void composer.selectFiles(selected);
-              }}
-              aria-label="Files for this answer"
-            />
-            <Button onClick={() => filePicker.current?.click()}>
-              Attach files
-            </Button>
-          </>
-        )}
-      </fieldset>
-      {composer.error && <p role="alert">{composer.error}</p>}
-      {composer.sendBlockedReason && (
-        <p role="status">{composer.sendBlockedReason}</p>
-      )}
+      </ConversationConnectionProvider>
       {mutation.error && (
         <p role="alert">
-          {userFacingErrorMessage(mutation.error)} Retry sends the same answer
-          with the same operation identity.
+          {userFacingErrorMessage(mutation.error)}{' '}
+          {attempt
+            ? "Retrying won't send it twice."
+            : 'Review this answer, then send again.'}
         </p>
       )}
-      {sent ? (
-        <p role="status">Answer sent.</p>
-      ) : (
-        <ResponsiveSurfaceActions>
-          <Button
-            type="submit"
-            pending={mutation.isPending}
-            pendingLabel="Sending answer…"
-            disabled={
-              !context ||
-              changed ||
-              Boolean(composer.sendBlockedReason) ||
-              (!attempt && !text.trim() && !attachments.length)
-            }
-          >
-            {attempt ? 'Retry same answer' : 'Send answer'}
-          </Button>
-        </ResponsiveSurfaceActions>
+      {attempt && !sent && (
+        <Button
+          onClick={submit}
+          disabled={!context || changed || mutation.isPending}
+        >
+          Retry same answer
+        </Button>
       )}
+      {sent && <p role="status">Answer sent.</p>}
     </form>
   );
 }

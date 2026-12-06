@@ -62,7 +62,69 @@
 
     "packages/agent-runtime/src/turn-retention.ts",
 
-    "src-server/runtime/conversation/stream-orchestrator.ts"
+    "src-server/runtime/conversation/stream-orchestrator.ts",
+
+    "src-ui/src/views/task-workspace/TaskCapabilityPath.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx",
+
+    "src-ui/src/components/updates/ChangelogPreference.tsx",
+
+    "src-ui/src/components/updates/ReleaseNotes.tsx",
+
+    "src-ui/src/components/updates/PostUpdateChangelog.tsx",
+
+    "src-ui/src/components/updates/UpdateDownloadIcon.tsx",
+
+    "src-ui/src/connections/StationConnectionsContext.tsx",
+
+    "src-ui/src/components/conversation/LegacyConversationRecovery.tsx",
+
+    "src-ui/src/views/ProjectSettingsView.tsx",
+
+    "src-ui/src/views/ProjectSettingsView.css",
+
+    "src-ui/src/components/SectionNavigation.tsx",
+
+    "src-ui/src/hooks/useSectionNavigation.ts",
+
+    "src-ui/src/components/StationPath.tsx",
+
+    "src-ui/src/components/StationPath.css",
+
+    "src-ui/src/views/project-settings/ProjectSourcesSection.tsx",
+
+    "src-ui/src/views/project-settings/ResourcesSection.tsx",
+
+    "src-ui/src/views/project-settings/ProjectRepositoryAttachment.tsx",
+
+    "src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx",
+
+    "src-ui/src/contexts/VoiceProviderContext.tsx",
+
+    "src-ui/src/hooks/useServerCapabilities.ts",
+
+    "src-ui/src/views/settings/ModelPickerPreferencesRow.tsx",
+
+    "src-ui/src/views/settings/UsageDisclosureRow.tsx",
+
+    "src-ui/src/views/project-settings/RoomCoordinatorSection.tsx",
+
+    "src-ui/src/views/project-page/ProjectRoomCoordinator.tsx",
+
+    "src-server/services/connections/route-publications.ts",
+
+    "src-ui/src/views/settings/StationRoutesSection.tsx",
+
+    "src-ui/src/components/connections/useStationRoutes.ts",
+
+    "src-server/routes/external-session-history.ts",
+
+    "src-ui/src/components/updates/UpdatesPanel.tsx",
+
+    "src-ui/src/components/updates/SavedStationUpdates.tsx",
+
+    "src-ui/src/hooks/useStationProbes.ts"
   ],
 
   "checks": [

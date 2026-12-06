@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import {
+  type FileMutationLockTemporarySweep,
+  sweepOrphanedFileMutationLockTemporaries,
+} from '@kontourai/station-shared/lifecycle-events';
+import {
   type OrchestrationUsageRef,
   UsageAggregator,
 } from '../../analytics/usage-aggregator.js';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
-import { startupDefaultSelection } from '../../telemetry/metrics.js';
+import { managedRegistryLimits } from '../../security/managed-capability-limits.js';
+import {
+  fileMutationLockOrphanTemporaries,
+  startupDefaultSelection,
+} from '../../telemetry/metrics.js';
 
 interface RuntimeStartupLogger {
   info: (message: string, meta?: Record<string, unknown>) => void;
@@ -51,19 +59,27 @@ interface RuntimeStartupContext {
   orchestrationUsageRef?: OrchestrationUsageRef;
   setIntervalImpl?: typeof setInterval;
   runStartupMigrations?: (projectHomeDir: string) => Promise<void>;
+  /** Injectable for tests; defaults to the lock module's own sweep. */
+  sweepOrphanedMutationTemporaries?: (
+    projectHomeDir: string,
+  ) => Promise<FileMutationLockTemporarySweep>;
   checkBedrockCredentials?: () => Promise<boolean>;
-  checkOllamaAvailability?: () => Promise<boolean>;
+  checkOllamaAvailability?: (signal?: AbortSignal) => Promise<boolean>;
   registerSkillRegistryProvider?: (provider: any) => void;
   createDefaultSkillRegistryProvider?: () => Promise<any>;
 }
 
-export async function checkOllamaAvailability(): Promise<boolean> {
+export async function checkOllamaAvailability(
+  signal?: AbortSignal,
+): Promise<boolean> {
   try {
     // Fast-fail: an unreachable Ollama host would otherwise hang the
     // /api/system/status check (and the app's first paint) on the default
-    // fetch timeout.
+    // fetch timeout. A caller with a budget of its own (the status scan) passes
+    // its signal, so the request ends with that budget instead of outliving it.
+    const timeout = AbortSignal.timeout(2000);
     const response = await fetch(`${DEFAULT_OLLAMA_BASE_URL}/api/tags`, {
-      signal: AbortSignal.timeout(2000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     return response.ok;
   } catch {
@@ -83,7 +99,10 @@ function shouldRegisterRuntimeDefaultSkillRegistry(
 ): boolean {
   const pluginDisabled =
     pluginOverrides['aws-internal']?.settings?.disableDefaultSkillRegistries;
-  return !disableDefaultSkillRegistries && !pluginDisabled;
+  // #4521: `limits.registries.defaultSkillRegistries: false` outranks both.
+  const managedDisabled =
+    managedRegistryLimits()?.defaultSkillRegistries === false;
+  return !disableDefaultSkillRegistries && !pluginDisabled && !managedDisabled;
 }
 
 function initializeRuntimeUsageAggregator(
@@ -148,7 +167,7 @@ export async function seedRuntimeDefaultProviderConnection(
     const hasOllama = await (context.checkOllamaAvailability?.() ?? false);
     if (hasOllama) {
       context.logger.info(
-        'Ollama is reachable; not auto-seeding a model connection (add via Connections or onboarding)',
+        'Ollama is reachable; not auto-seeding a provider (add one in Customize › Providers or onboarding)',
         { baseUrl: DEFAULT_OLLAMA_BASE_URL },
       );
       startupDefaultSelection.add(1, {
@@ -214,6 +233,48 @@ export async function seedRuntimeDefaultProviderConnection(
   }
 }
 
+/**
+ * #4995: reclaims `*.mutation.<uuid>.tmp` lock temporaries a dead acquirer
+ * left in the Station home. The lock module owns which files qualify (exact
+ * name, age, no live owner); this only reports the result — one metric per
+ * outcome and one info line when anything was found — and never fails
+ * startup over it.
+ */
+export async function sweepRuntimeOrphanedMutationTemporaries(
+  projectHomeDir: string,
+  logger: Pick<RuntimeStartupLogger, 'info' | 'warn'>,
+  sweep: (
+    projectHomeDir: string,
+  ) => Promise<FileMutationLockTemporarySweep> = sweepOrphanedFileMutationLockTemporaries,
+): Promise<void> {
+  let result: FileMutationLockTemporarySweep;
+  try {
+    result = await sweep(projectHomeDir);
+  } catch (error) {
+    logger.warn('Orphaned mutation lock temporary sweep failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return;
+  }
+  if (result.removed > 0)
+    fileMutationLockOrphanTemporaries.add(result.removed, {
+      outcome: 'removed',
+    });
+  if (result.retainedLive > 0)
+    fileMutationLockOrphanTemporaries.add(result.retainedLive, {
+      outcome: 'retained_live',
+    });
+  if (result.failed > 0)
+    fileMutationLockOrphanTemporaries.add(result.failed, { outcome: 'failed' });
+  if (
+    result.removed > 0 ||
+    result.retainedLive > 0 ||
+    result.failed > 0 ||
+    result.truncated
+  )
+    logger.info('Swept orphaned mutation lock temporaries', { ...result });
+}
+
 export async function prepareRuntimeStartup(
   context: RuntimeStartupContext,
 ): Promise<UsageAggregator> {
@@ -247,6 +308,11 @@ export async function prepareRuntimeStartup(
   );
 
   await context.runStartupMigrations?.(context.projectHomeDir);
+  await sweepRuntimeOrphanedMutationTemporaries(
+    context.projectHomeDir,
+    context.logger,
+    context.sweepOrphanedMutationTemporaries,
+  );
   await seedRuntimeDefaultProviderConnection(context);
 
   return usageAggregator;

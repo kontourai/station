@@ -1,3 +1,4 @@
+import { describeStationFailure } from '../../utils/stationFailure';
 import { RelayOperatorPanel } from './RelayOperatorPanel';
 /**
  * Computers — one list, one row shape, for every computer this Station knows
@@ -80,10 +81,7 @@ function SshForwardState({
   const launcherError =
     launcher.data?.phase === 'failed' ? launcher.data.error : undefined;
   const launcherUnknown = launcher.isError
-    ? (launcher.error instanceof Error
-        ? launcher.error.message
-        : String(launcher.error)
-      ).includes('not found')
+    ? describeStationFailure(launcher.error).body.includes('not found')
     : false;
   if (!forward) return null;
   const warning = sshForwardProvenanceWarning(
@@ -171,9 +169,7 @@ export function ComputersSection() {
     try {
       await (action === 'connect' ? connect : disconnect).mutateAsync(id);
     } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : 'Computer action failed',
-      );
+      setActionError(describeStationFailure(cause).body);
     } finally {
       setActiveAction(null);
     }
@@ -190,9 +186,7 @@ export function ComputersSection() {
       }
       setRemoveTarget(null);
     } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : 'Could not remove computer',
-      );
+      setActionError(describeStationFailure(cause).body);
     }
   }
 
@@ -264,7 +258,7 @@ export function ComputersSection() {
           <Empty
             variant="compact"
             label="No other computers yet"
-            description="Add a computer to pair a device, reach another Station, or run work over SSH."
+            description="Add a computer to connect a device, reach another Station, or run work over SSH."
           />
         ) : (
           rows.map((row) => {
@@ -411,7 +405,8 @@ export function ComputersSection() {
             ? `${removeTarget.name} will be disconnected and removed from this Station. Your SSH configuration and remote files are not changed.`
             : ''
         }
-        confirmLabel={remove.isPending ? 'Removing…' : 'Remove'}
+        confirmLabel="Remove"
+        pending={remove.isPending}
         onConfirm={confirmRemove}
         onCancel={() => setRemoveTarget(null)}
         variant="danger"

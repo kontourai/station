@@ -67,6 +67,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -79,8 +80,13 @@ import {
   entryPointSpecifiers,
   excludeMatcher,
   inspectWorkspace,
+  sourceFiles,
 } from '../lib/package-dist-freshness.mjs';
-import { PINNED_SCOPE_INVENTORY as NOUN_PINNED_SCOPE_INVENTORY } from '../noun-consistency-gate.mjs';
+import {
+  LITERAL_COPY_FILES as NOUN_LITERAL_COPY_FILES,
+  PINNED_SCOPE_INVENTORY as NOUN_PINNED_SCOPE_INVENTORY,
+  PINNED_SHELL_FILES as NOUN_PINNED_SHELL_FILES,
+} from '../noun-consistency-gate.mjs';
 import {
   baselineDeferrals,
   configuredExclusions,
@@ -166,6 +172,16 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
   const LIBS = ['gate-scope.mjs', 'ratchet-utils.mjs'];
   const GATE = 'state-primitives';
 
+  function runStatePrimitives(dir: string) {
+    mkdirSync(join(dir, 'node_modules'), { recursive: true });
+    symlinkSync(
+      realpathSync(resolve('node_modules/typescript-api')),
+      join(dir, 'node_modules/typescript-api'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    return runGuardrail(dir, SCRIPT);
+  }
+
   /**
    * Stand-ins for the guardrail's own hardcoded exclusion lists.
    *
@@ -224,7 +240,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
       libs: LIBS,
       files: cleanFiles(),
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runStatePrimitives(dir);
     expect(result.output).not.toContain('FAIL:');
     expect(result.status).toBe(0);
   });
@@ -241,7 +257,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runStatePrimitives(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(
       'FAIL: 1 untriaged file(s) with a live bespoke *__empty className',
@@ -261,7 +277,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runStatePrimitives(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(
       'ad-hoc "No X" occurrence(s) exceed the recorded ceiling 0',
@@ -282,7 +298,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     const files = cleanFiles();
     delete (files as Record<string, string>)['src-ui/src/App.tsx'];
     const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runStatePrimitives(dir);
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('src-ui/src/App.tsx');
   });
@@ -371,8 +387,121 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         files[pinned] = fixture(GATE, 'clean-view.tsx.fixture');
       }
     }
+    // The plain modules scanned for retired phrases in their string literals.
+    for (const file of NOUN_LITERAL_COPY_FILES)
+      files[file] = fixture(GATE, 'literal-copy.ts.fixture');
+    // The shell's own files, checked for retired destination names, which the
+    // gate also pins.
+    for (const file of NOUN_PINNED_SHELL_FILES)
+      files[file] = files[file] ?? fixture(GATE, 'clean-view.tsx.fixture');
     return files;
   }
+
+  // A retired inbox phrase in each place copy actually lives: a label in a
+  // plain module, a notice in a template literal, a `{'…'}` JSX child and a
+  // JSX text node. Each must fail the gate; the clean tree passes.
+  const ACTIONS = 'src-ui/src/components/inbox-row/inbox-row-actions.ts';
+  it.each([
+    [
+      'a label in a plain module',
+      ACTIONS,
+      "export const LABELS = { done: 'Settle conversation' };\n",
+      'Settle conversation',
+    ],
+    [
+      "the dock list toggle's own label module",
+      'src-ui/src/components/chat-dock/inbox-toggle-label.ts',
+      "export const label = (open: boolean) => (open ? 'Hide inbox' : 'Show chats');\n",
+      'Hide inbox',
+    ],
+    [
+      'a notice in a template literal',
+      'src-ui/src/views/NoticeView.tsx',
+      "export const fail = (e: string) => `Couldn't unsnooze: ${e}`;\n",
+      "Couldn't unsnooze:",
+    ],
+    [
+      'a string literal in JSX braces',
+      'src-ui/src/views/BraceView.tsx',
+      "export const V = () => <button>{'Dismiss from inbox'}</button>;\n",
+      'Dismiss from inbox',
+    ],
+    [
+      'a JSX text node',
+      'src-ui/src/views/TextView.tsx',
+      'export const V = () => <button>Restore to inbox</button>;\n',
+      'Restore to inbox',
+    ],
+  ])(
+    'rejects a retired inbox phrase in %s',
+    (_where, file, source, snippet) => {
+      const dir = scratchRepo({
+        script: SCRIPT,
+        libs: LIBS,
+        files: { ...cleanFiles(), [file]: source },
+      });
+      const result = runGuardrail(dir, SCRIPT);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(file);
+      expect(result.output).toContain(snippet);
+    },
+  );
+
+  // Registry, Plugins and Connections are not destinations: the shell may not
+  // name one with the bare word, in a registry label or in a sidebar row.
+  it.each([
+    [
+      'a registry label',
+      'src-ui/src/app-shell/destination-registry.ts',
+      "export const D = { label: () => 'Plugins' };\n",
+      "label: () => 'Plugins'",
+    ],
+    [
+      'a sidebar row',
+      'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+      'export const V = () => <button aria-label="Registry" />;\n',
+      'aria-label="Registry"',
+    ],
+    [
+      'a Customize page tab',
+      'src-ui/src/views/customize/CustomizeLanding.tsx',
+      'export const V = () => <span>Connections</span>;\n',
+      '>Connections<',
+    ],
+  ])(
+    'rejects a retired destination name in %s',
+    (_where, file, source, snippet) => {
+      const dir = scratchRepo({
+        script: SCRIPT,
+        libs: LIBS,
+        files: { ...cleanFiles(), [file]: source },
+      });
+      const result = runGuardrail(dir, SCRIPT);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(file);
+      expect(result.output).toContain(snippet);
+    },
+  );
+
+  it('fails closed when a pinned shell file has left the tree', () => {
+    const files = cleanFiles();
+    delete (files as Record<string, string>)[
+      'src-ui/src/components/project-sidebar/QuietSidebar.tsx'
+    ];
+    const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
+    const result = runGuardrail(dir, SCRIPT);
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain('QuietSidebar.tsx');
+  });
+
+  it('fails closed when a listed plain copy module has left the tree', () => {
+    const files = cleanFiles();
+    delete (files as Record<string, string>)[ACTIONS];
+    const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
+    const result = runGuardrail(dir, SCRIPT);
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain('inbox-row-actions.ts');
+  });
 
   it('accepts the clean tree — the negative control', () => {
     const dir = scratchRepo({
@@ -422,6 +551,42 @@ describe('noun-consistency:gate rejects its known-bad tree', {
     );
     expect(result.output).toContain('Runtime settings');
     expect(result.output).toContain('Guidance');
+  });
+
+  it('rejects a retired place phrase in a ternary branch and in a function argument', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        'src-ui/src/views/PlaceLiteralView.tsx': fixture(
+          GATE,
+          'place-literal-view.tsx.fixture',
+        ),
+      },
+    });
+    const result = runGuardrail(dir, SCRIPT);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('Browse the Registry');
+    expect(result.output).toContain('Check its status in Plugins.');
+  });
+
+  it('rejects a retired place phrase in a .ts copy module', () => {
+    const module = NOUN_LITERAL_COPY_FILES.find((file) =>
+      file.endsWith('registryCatalogModel.ts'),
+    )!;
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        [module]: fixture(GATE, 'place-copy-module-retired.ts.fixture'),
+      },
+    });
+    const result = runGuardrail(dir, SCRIPT);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(module);
+    expect(result.output).toContain('Install one from the Registry');
   });
 
   it('fails closed on copy it cannot read rather than passing over it', () => {
@@ -940,6 +1105,45 @@ describe('dist:freshness rejects a build output that no longer matches its sourc
     expect(result.status).toBe(1);
     expect(result.output).toContain('has no current freshness stamp');
     expect(result.output).toContain('Fix: npm run build:thing');
+  });
+
+  it('rejects a dist left stale by a change to a JSON file outside the package that it bundles (#4517)', () => {
+    // `packages/cli` bundles the root `schemas/app.schema.json`; the server
+    // reads that file from disk. A schema change with no rebuild left the
+    // CLI validating against the old schema under a fresh stamp.
+    const dir = repo();
+    mkdirSync(join(dir, 'schemas'), { recursive: true });
+    writeFileSync(
+      join(dir, 'schemas', 'app.schema.json'),
+      '{ "type": "object" }\n',
+    );
+    writeFileSync(
+      join(dir, 'packages', 'thing', 'src', 'index.ts'),
+      "import schema from '../../../schemas/app.schema.json' with { type: 'json' };\nexport const bundled = schema;\n",
+    );
+    build(dir);
+    expect(runGuardrail(dir, SCRIPT).status).toBe(0);
+
+    writeFileSync(
+      join(dir, 'schemas', 'app.schema.json'),
+      '{ "type": "object", "required": ["id"] }\n',
+    );
+    const result = runGuardrail(dir, SCRIPT);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      'FAIL: packages/thing/dist is STALE relative to packages/thing/src, including schemas/app.schema.json it bundles.',
+    );
+
+    build(dir);
+    expect(runGuardrail(dir, SCRIPT).status).toBe(0);
+  });
+
+  it('covers the root settings schema the real CLI bundles (#4517)', () => {
+    // Pinned literal: the CLI's offline validation must be stale-checked
+    // against the schema the server validates with.
+    const cli = sourceFiles(resolve(import.meta.dirname, '../../packages/cli'));
+    expect(cli.externals).toContain('../../schemas/app.schema.json');
+    expect(cli.all).toContain('../../schemas/app.schema.json');
   });
 
   it('ignores changes the package excludes from its own build, so the gate is not noise', () => {

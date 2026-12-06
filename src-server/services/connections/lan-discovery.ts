@@ -25,6 +25,9 @@ export function lanDiscoveryFor(owner: object): LanDiscovery {
 
 export class LanDiscovery {
   private enabled = false;
+  private resolveAppOrigin?: () => Promise<string | undefined>;
+  private appOrigin?: string;
+  private refreshingOrigin = false;
   private generation = 0;
   private listener?: Server;
   private queue: Promise<void> = Promise.resolve();
@@ -40,12 +43,58 @@ export class LanDiscovery {
     .replace(/[^a-zA-Z0-9-]/g, '-')
     .slice(0, 24)} ${randomUUID().slice(0, 8)}`;
 
+  /** #4519: why the managed policy forbids discovery, when it does. */
+  private managedRefusal?: string;
+
   snapshot(): LanDiscoveryStatus {
     return { ...this.status };
   }
 
+  setAppOriginResolver(resolve: () => Promise<string | undefined>): void {
+    this.resolveAppOrigin = resolve;
+  }
+
+  private async refreshAppOrigin(): Promise<void> {
+    if (this.refreshingOrigin || !this.enabled || !this.publication?.service)
+      return;
+    this.refreshingOrigin = true;
+    const publication = this.publication;
+    try {
+      const resolved = await this.resolveAppOrigin?.().catch(() => undefined);
+      const origin =
+        resolved && Buffer.byteLength(resolved, 'utf8') <= 245
+          ? resolved
+          : undefined;
+      if (publication !== this.publication || origin === this.appOrigin) return;
+      this.appOrigin = origin;
+      publication.service?.updateTxt({
+        v: '1',
+        transport: 'http',
+        ...(origin ? { appOrigin: origin } : {}),
+      });
+    } finally {
+      this.refreshingOrigin = false;
+    }
+  }
+
+  /**
+   * #4519: the managed policy allows no remote clients. Discovery stays off
+   * whatever the configuration says, its status gives `message`, and the
+   * configuration route refuses turning it on.
+   */
+  refuseByManagedPolicy(message: string): void {
+    this.managedRefusal = message;
+    this.status = { state: 'disabled', message };
+  }
+
+  /** {@link refuseByManagedPolicy}'s message, when set. */
+  managedPolicyRefusal(): string | undefined {
+    return this.managedRefusal;
+  }
+
   configure(config: Pick<AppConfig, 'lanDiscoveryEnabled'>): Promise<void> {
-    const enabled = config.lanDiscoveryEnabled === true;
+    const enabled =
+      config.lanDiscoveryEnabled === true && this.managedRefusal === undefined;
     if (enabled === this.enabled) return this.queue;
     this.enabled = enabled;
     return this.reconcile();
@@ -58,6 +107,7 @@ export class LanDiscovery {
     });
     clearInterval(this.networkTimer);
     this.networkTimer = setInterval(() => {
+      void this.refreshAppOrigin().catch(() => undefined);
       if (
         this.enabled &&
         JSON.stringify(this.lanInterfaces()) !== this.networkKey
@@ -113,7 +163,7 @@ export class LanDiscovery {
         if (!this.enabled) {
           this.status = {
             state: 'disabled',
-            message: 'Nearby discovery is off.',
+            message: this.managedRefusal ?? 'Nearby discovery is off.',
           };
           return;
         }
@@ -156,13 +206,23 @@ export class LanDiscovery {
         });
         const publication: NonNullable<typeof this.publication> = { responder };
         this.publication = publication;
+        const origin = await this.resolveAppOrigin?.().catch(() => undefined);
+        this.appOrigin =
+          origin && Buffer.byteLength(origin, 'utf8') <= 245
+            ? origin
+            : undefined;
+        if (generation !== this.generation) return;
         const service = responder.createService({
           name: this.name,
           type: 'station',
           port: bound.port,
           restrictedAddresses: addresses,
           disabledIpv6: true,
-          txt: { v: '1', transport: 'http' },
+          txt: {
+            v: '1',
+            transport: 'http',
+            ...(this.appOrigin ? { appOrigin: this.appOrigin } : {}),
+          },
         });
         publication.service = service;
         let failedPublication = false;

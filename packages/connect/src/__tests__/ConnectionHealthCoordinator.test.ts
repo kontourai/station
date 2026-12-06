@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConnectionHealthCoordinator } from '../core/ConnectionHealthCoordinator';
+import {
+  type ConnectionHealthCheckResult,
+  ConnectionHealthCoordinator,
+} from '../core/ConnectionHealthCoordinator';
 import { createAccessEndpoint } from '../core/environmentProfiles';
 
 afterEach(() => vi.useRealTimers());
@@ -49,6 +52,139 @@ describe('ConnectionHealthCoordinator', () => {
         reason: 'timeout',
         failureStreak: 1,
       }),
+    );
+    unsubscribe();
+  });
+
+  it.each([
+    {
+      evidence: {
+        kind: 'http',
+        phase: 'authenticated',
+        status: 429,
+        code: 'authentication_rate_limited',
+      },
+      reason: 'authentication-rate-limited',
+      blocked: false,
+    },
+    {
+      evidence: {
+        kind: 'http',
+        phase: 'authenticated',
+        status: 403,
+        code: 'insufficient_scope',
+      },
+      reason: 'access-scope-refused',
+      blocked: false,
+    },
+    {
+      evidence: {
+        kind: 'local-authority',
+        code: 'station_application_authority_invalid',
+      },
+      reason: 'relay-authority-unavailable',
+      blocked: false,
+    },
+    {
+      evidence: { kind: 'http', phase: 'handshake', status: 401 },
+      reason: 'access-check-unavailable',
+      blocked: false,
+    },
+    {
+      evidence: { kind: 'http', phase: 'authenticated', status: 401 },
+      reason: 'authentication-failed',
+      blocked: true,
+    },
+  ] as const)(
+    'publishes $reason with automatic probing blocked: $blocked',
+    async ({ evidence, reason, blocked }) => {
+      vi.useFakeTimers();
+      const endpoint = createAccessEndpoint('https://station.example.test');
+      const check = vi
+        .fn<() => Promise<ConnectionHealthCheckResult>>()
+        .mockResolvedValueOnce({
+          ok: false,
+          reason: 'authentication-failed',
+          evidence,
+        })
+        .mockResolvedValue(true);
+      const onFailure = vi.fn();
+      const coordinator = new ConnectionHealthCoordinator({
+        endpoints: () => [endpoint],
+        compatibility: () => ({ clientProtocol: 'https:', online: true }),
+        check,
+        onFailure,
+        baseRetryMs: 500,
+        jitterRatio: 0,
+      });
+      const unsubscribe = coordinator.subscribe(vi.fn());
+      try {
+        await vi.advanceTimersByTimeAsync(0);
+        expect(onFailure).toHaveBeenCalledWith(reason);
+        expect(coordinator.getSnapshot()).toMatchObject({
+          status: 'error',
+          reason,
+          blocked,
+          routes: [{ endpointId: endpoint.id, state: 'failed', reason }],
+        });
+        await vi.advanceTimersByTimeAsync(500);
+        expect(check).toHaveBeenCalledTimes(blocked ? 1 : 2);
+        expect(coordinator.getSnapshot().status).toBe(
+          blocked ? 'error' : 'connected',
+        );
+      } finally {
+        unsubscribe();
+      }
+    },
+  );
+
+  it('stamps when each completed check finished, success or failure, and not while one runs', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const endpoint = createAccessEndpoint('https://station.example.test');
+    let answer: (result: ConnectionHealthCheckResult) => void = () => {};
+    const check = vi.fn(
+      () =>
+        new Promise<ConnectionHealthCheckResult>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const coordinator = new ConnectionHealthCoordinator({
+      endpoints: () => [endpoint],
+      compatibility: () => ({ clientProtocol: 'https:', online: true }),
+      check,
+      pollIntervalMs: 10_000,
+      baseRetryMs: 1,
+      jitterRatio: 0,
+    });
+    expect(coordinator.getSnapshot().checkedAt).toBeNull();
+    const unsubscribe = coordinator.subscribe(vi.fn());
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    // In flight: nothing has been learned yet.
+    expect(coordinator.getSnapshot()).toMatchObject({
+      checking: true,
+      checkedAt: null,
+    });
+    vi.setSystemTime(1_000_500);
+    answer({ ok: false, reason: 'timeout' });
+    // (`vi.waitFor` advances fake time as it polls, so times are ranges.)
+    await vi.waitFor(() =>
+      expect(coordinator.getSnapshot().status).toBe('error'),
+    );
+    const failedAt = coordinator.getSnapshot().checkedAt;
+    expect(failedAt).toBeGreaterThanOrEqual(1_000_500);
+    expect(failedAt).toBeLessThan(1_002_000);
+    vi.setSystemTime(1_002_000);
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+    // A retry in flight keeps the previous check's time.
+    expect(coordinator.getSnapshot().checkedAt).toBe(failedAt);
+    answer(true);
+    await vi.waitFor(() =>
+      expect(coordinator.getSnapshot().status).toBe('connected'),
+    );
+    expect(coordinator.getSnapshot().checkedAt).toBeGreaterThanOrEqual(
+      1_002_000,
     );
     unsubscribe();
   });
@@ -232,6 +368,31 @@ describe('ConnectionHealthCoordinator', () => {
     expect(check).not.toHaveBeenCalled();
     expect(onFailure).not.toHaveBeenCalled();
     expect(coordinator.getSnapshot().reason).toBeNull();
+    // Nothing was probed, so there is no check time to show.
+    expect(coordinator.getSnapshot().checkedAt).toBeNull();
+    unsubscribe();
+  });
+
+  it('reports no check time once a probed Station resolves to the supervised local server', async () => {
+    const probed = createAccessEndpoint('https://station.example.test');
+    const managed = createAccessEndpoint('http://127.0.0.1:3142', {
+      kind: 'managed-loopback',
+    });
+    let endpoints = [probed];
+    const coordinator = new ConnectionHealthCoordinator({
+      endpoints: () => endpoints,
+      compatibility: () => ({ clientProtocol: 'http:', online: true }),
+      check: vi.fn().mockResolvedValue(true),
+    });
+    const unsubscribe = coordinator.subscribe(vi.fn());
+    await vi.waitFor(() =>
+      expect(coordinator.getSnapshot().checkedAt).not.toBeNull(),
+    );
+    endpoints = [managed];
+    coordinator.trigger();
+    await vi.waitFor(() =>
+      expect(coordinator.getSnapshot().checkedAt).toBeNull(),
+    );
     unsubscribe();
   });
 
@@ -372,24 +533,120 @@ describe('ConnectionHealthCoordinator', () => {
   });
 
   it('cancels cleanly when the final subscriber leaves during a check', async () => {
+    vi.useFakeTimers();
     let resolve!: (value: boolean) => void;
     const pending = new Promise<boolean>((done) => {
       resolve = done;
     });
     const endpoint = createAccessEndpoint('https://station.example.test');
+    const check = vi.fn(async () => pending);
+    const onSuccess = vi.fn();
+    const onFailure = vi.fn();
+    const listener = vi.fn();
     const coordinator = new ConnectionHealthCoordinator({
       endpoints: () => [endpoint],
       compatibility: () => ({ clientProtocol: 'https:', online: true }),
-      check: async () => pending,
+      check,
+      onSuccess,
+      onFailure,
     });
-    const unsubscribe = coordinator.subscribe(vi.fn());
+    const unsubscribe = coordinator.subscribe(listener);
+    const initialPublications = listener.mock.calls.length;
 
     unsubscribe();
     resolve(true);
     await pending;
     await Promise.resolve();
     expect(coordinator.getSnapshot().status).toBe('connecting');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(check).toHaveBeenCalledOnce();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(listener).toHaveBeenCalledTimes(initialPublications);
   });
+
+  it.each(['resolved', 'rejected'] as const)(
+    'checks and publishes for an immediate new subscriber after the aborted probe %s',
+    async (settlement) => {
+      vi.useFakeTimers();
+      let resolveOld!: (result: ConnectionHealthCheckResult) => void;
+      let rejectOld!: (error: Error) => void;
+      let resolveFresh!: (result: ConnectionHealthCheckResult) => void;
+      let oldSignal: AbortSignal | undefined;
+      const oldProbe = new Promise<ConnectionHealthCheckResult>(
+        (resolve, reject) => {
+          resolveOld = resolve;
+          rejectOld = reject;
+        },
+      );
+      const freshProbe = new Promise<ConnectionHealthCheckResult>((resolve) => {
+        resolveFresh = resolve;
+      });
+      const endpoint = createAccessEndpoint(
+        'https://reattached-station.example.test',
+      );
+      const check = vi
+        .fn()
+        .mockImplementationOnce((_endpoint: unknown, signal: AbortSignal) => {
+          oldSignal = signal;
+          return oldProbe;
+        })
+        .mockReturnValueOnce(freshProbe);
+      const onSuccess = vi.fn();
+      const onFailure = vi.fn();
+      const coordinator = new ConnectionHealthCoordinator({
+        endpoints: () => [endpoint],
+        compatibility: () => ({ clientProtocol: 'https:', online: true }),
+        check,
+        onSuccess,
+        onFailure,
+        pollIntervalMs: 1000,
+      });
+      const unsubscribeFirst = coordinator.subscribe(vi.fn());
+      let unsubscribeSecond: (() => void) | undefined;
+      const publishedStatuses: string[] = [];
+      try {
+        expect(check).toHaveBeenCalledOnce();
+        unsubscribeFirst();
+        expect(oldSignal?.aborted).toBe(true);
+        unsubscribeSecond = coordinator.subscribe(() => {
+          publishedStatuses.push(coordinator.getSnapshot().status);
+        });
+        expect(check).toHaveBeenCalledOnce();
+        if (settlement === 'resolved') {
+          resolveOld({ ok: true, bootId: 'cancelled-boot' });
+        } else {
+          rejectOld(new DOMException('Probe cancelled', 'AbortError'));
+        }
+        await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+        expect(onSuccess).not.toHaveBeenCalled();
+        expect(onFailure).not.toHaveBeenCalled();
+        resolveFresh({ ok: true, bootId: 'fresh-boot' });
+        await vi.waitFor(() =>
+          expect(coordinator.getSnapshot()).toMatchObject({
+            status: 'connected',
+            checking: false,
+            reason: null,
+            routes: [{ endpointId: endpoint.id, state: 'in-use' }],
+          }),
+        );
+        expect(publishedStatuses).toContain('connected');
+        expect(onSuccess).toHaveBeenCalledExactlyOnceWith(endpoint, {
+          ok: true,
+          bootId: 'fresh-boot',
+        });
+        unsubscribeSecond();
+        unsubscribeSecond = undefined;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(check).toHaveBeenCalledTimes(2);
+      } finally {
+        unsubscribeFirst();
+        unsubscribeSecond?.();
+        resolveOld(false);
+        resolveFresh(false);
+      }
+    },
+  );
 
   it('records only sustained failure windows and bounds their history', async () => {
     const endpoint = createAccessEndpoint('https://station.example.test');

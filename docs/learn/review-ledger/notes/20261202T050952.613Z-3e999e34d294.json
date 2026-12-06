@@ -1,0 +1,9 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Fix round 2 edited the installer rows and added the failureKinds query. The citing page (integrating-station.md) makes no claim about them.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Fix round 2 edited the installer rows and added the failureKinds query. The citing page (integrating-station.md) makes no claim about them.","inputs":["docs/reference/api.md"]}
+  ]
+}

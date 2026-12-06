@@ -1,17 +1,27 @@
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
+import { telemetrySendingForbidden } from '@kontourai/station-contracts/product-telemetry';
 import { authenticatedFetch, mutateJson } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
 } from '@kontourai/station-sdk/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useOptionalRecoveryScope } from '../contexts/RecoveryQueryBoundary';
 import { type TelemetryStatus, useTelemetryStatus } from './useTelemetryStatus';
 
 /** Capture a visible notice at interaction time; persist it only after any choice write. */
-export function useTelemetryNotice(enabled: boolean) {
+export function useTelemetryNotice(
+  enabled: boolean,
+  /**
+   * `remember`: once the choices were on screen at the current wording, keep
+   * that for the save. Only Home's explicit Save choice asks for it, because it
+   * saves nothing else; Settings checks at the moment of Save, so an edit made
+   * offscreen cannot record a notice for choices the person scrolled past.
+   */
+  { remember = false }: { remember?: boolean } = {},
+) {
   const { apiBase: protectedBase } = useApiBase();
   const scope = useOptionalRecoveryScope();
   const apiBase = scope?.apiBase ?? protectedBase;
@@ -81,22 +91,20 @@ export function useTelemetryNotice(enabled: boolean) {
       );
     },
   });
-  const prepareShown = useCallback(() => {
+  /** Whether the element is on screen now, uncovered, in a visible document. */
+  const visibleNow = useCallback((): boolean => {
     const node = element.current;
-    const current = status.data;
     if (
-      !enabled ||
       !node ||
-      !current ||
       document.visibilityState !== 'visible' ||
       [...document.querySelectorAll('[aria-modal="true"]')].some(
         (modal) => !modal.contains(node),
       )
     )
-      return;
+      return false;
     const rect = node.getBoundingClientRect();
     const style = getComputedStyle(node);
-    if (
+    return !(
       style.visibility === 'hidden' ||
       style.display === 'none' ||
       rect.width <= 0 ||
@@ -105,25 +113,67 @@ export function useTelemetryNotice(enabled: boolean) {
       rect.height <= 0 ||
       rect.top >= window.innerHeight ||
       rect.bottom <= 0
-    )
-      return;
+    );
+  }, []);
+  // The notice wording this element was last seen on screen for. A person who
+  // saw the choices and then scrolled to a button below them has still seen
+  // them, so that fact is kept for the save instead of re-measured at the click.
+  const presentedRevision = useRef<string | undefined>(undefined);
+  const revisionNow = status.data?.liteInventoryRevision;
+  useEffect(() => {
+    if (!enabled || !remember || !revisionNow) return;
+    const check = () => {
+      if (visibleNow()) presentedRevision.current = revisionNow;
+    };
+    check();
+    window.addEventListener('scroll', check, true);
+    window.addEventListener('resize', check);
+    document.addEventListener('visibilitychange', check);
+    const observer =
+      typeof IntersectionObserver === 'undefined' || !element.current
+        ? undefined
+        : new IntersectionObserver(check);
+    if (element.current) observer?.observe(element.current);
+    return () => {
+      window.removeEventListener('scroll', check, true);
+      window.removeEventListener('resize', check);
+      document.removeEventListener('visibilitychange', check);
+      observer?.disconnect();
+    };
+  }, [enabled, remember, revisionNow, visibleNow]);
+  /**
+   * The receipts a visibly presented notice may record now, or `undefined`
+   * when it was not presented (nothing may be recorded, and the caller must
+   * say so rather than treat the missing receipt as recorded).
+   */
+  const shownTargets = useCallback(() => {
+    const current = status.data;
+    if (!enabled || !current || !element.current) return undefined;
     const revision = current.liteInventoryRevision;
-    const targets = (['kontour', 'operator'] as const)
+    if (!(remember && presentedRevision.current === revision) && !visibleNow())
+      return undefined;
+    return (['kontour', 'operator'] as const)
       .filter((publisher) => {
         const state = current.publishers[publisher];
         return (
           state &&
-          state.reason !== 'DNT' &&
+          // DNT, or a managed policy that turns telemetry off (#4521).
+          !telemetrySendingForbidden(state) &&
           current.liteNotices?.[publisher]?.inventoryRevision !== revision
         );
       })
-      .map((publisher) => ({
-        publisher,
-        revision,
-        apiBase,
-        identityKey: scope?.identityKey,
-        requestScope: scope?.requestScope ?? null,
-      }));
+      .map((publisher) => ({ publisher, inventoryRevision: revision }));
+  }, [enabled, remember, status.data, visibleNow]);
+  const prepareShown = useCallback(() => {
+    const shown = shownTargets();
+    if (!shown) return undefined;
+    const targets = shown.map((target) => ({
+      publisher: target.publisher,
+      revision: target.inventoryRevision,
+      apiBase,
+      identityKey: scope?.identityKey,
+      requestScope: scope?.requestScope ?? null,
+    }));
     return async () => {
       for (const target of targets) {
         const key = `${targetKey}:${target.publisher}:${target.revision}`;
@@ -137,8 +187,7 @@ export function useTelemetryNotice(enabled: boolean) {
       }
     };
   }, [
-    enabled,
-    status.data,
+    shownTargets,
     targetKey,
     apiBase,
     scope?.identityKey,
@@ -148,5 +197,11 @@ export function useTelemetryNotice(enabled: boolean) {
   const recordShown = useCallback(async () => {
     await prepareShown()?.();
   }, [prepareShown]);
-  return { element, isError: receipt.isError, prepareShown, recordShown };
+  return {
+    element,
+    isError: receipt.isError,
+    prepareShown,
+    recordShown,
+    shownTargets,
+  };
 }

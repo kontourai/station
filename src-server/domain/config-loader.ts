@@ -4,6 +4,7 @@ import {
   parseRequiredSlotAssignments,
 } from '@kontourai/station-contracts/required-slots';
 import type { PluginActivationComposition } from '../services/plugins/plugin-activation-composition.js';
+import { markRuntimeStationDocs } from '../tools/station-docs-binding.js';
 import {
   PLUGIN_AGENT_OWNER_FILE,
   pluginAgentInstallationBinding,
@@ -50,6 +51,7 @@ import {
   configWatcherCloseDuration,
   configWatchRecovered,
 } from '../telemetry/metrics.js';
+import { raceWithSignal } from '../utils/bounded-async.js';
 import { createLogger } from '../utils/logger.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import { nullPrototypeDeep } from '../utils/reserved-object-keys.js';
@@ -105,6 +107,10 @@ import {
   ensureStationHomeSchema,
   readRegularFileNoFollow,
 } from './home-schema-gate.js';
+import {
+  assertLockedSettingsUnchanged,
+  overlayManagedAppSettings,
+} from './managed-settings.js';
 import { validator } from './validator.js';
 
 const logger = createLogger({ name: 'config-loader' });
@@ -330,14 +336,29 @@ export class ConfigLoader {
     return this.projectHomeDir;
   }
 
-  async ensureHomeSchema(): Promise<void> {
-    await this.homeSchemaReady;
+  /** With a signal, stops waiting when it aborts; the schema work goes on. */
+  async ensureHomeSchema(signal?: AbortSignal): Promise<void> {
+    await raceWithSignal(this.homeSchemaReady, signal);
   }
 
   /**
    * Load application configuration
    */
   async loadAppConfig(): Promise<AppConfig> {
+    await this.ensureHomeSchema();
+    // #4517: every reader sees the managed policy's values; the stored file
+    // is never rewritten with them (see `managed-settings.ts`).
+    return overlayManagedAppSettings(
+      await loadAppConfigFile(this.projectHomeDir),
+    );
+  }
+
+  /**
+   * This Station's stored config, WITHOUT the managed policy's values: for
+   * provenance, which has to tell a stored decision from a managed one.
+   * Everything that acts on a setting reads {@link loadAppConfig}.
+   */
+  async loadStoredAppConfig(): Promise<AppConfig> {
     await this.ensureHomeSchema();
     return loadAppConfigFile(this.projectHomeDir);
   }
@@ -349,9 +370,15 @@ export class ConfigLoader {
     if (this.enforceHomeSchema) await this.ensureHomeSchema();
     const path = join(this.projectHomeDir, 'config', 'app.json');
     const expectedSourceSignature = this.appConfigFileSignature(path);
-    await this.serializeAppMutation(() =>
-      this.commitInternalAppConfig(config, expectedSourceSignature),
-    );
+    await this.serializeAppMutation(async () => {
+      // #4517: a whole-file replacement may not change a locked key's
+      // stored value either; `config` must be stored values, not effective.
+      assertLockedSettingsUnchanged(
+        await loadAppConfigFile(this.projectHomeDir),
+        config,
+      );
+      await this.commitInternalAppConfig(config, expectedSourceSignature);
+    });
   }
 
   /**
@@ -447,10 +474,14 @@ export class ConfigLoader {
           // An explicit null/undefined in `updates` clears non-nullable
           // fields instead of assigning a value AJV would reject.
           const updated = mergeAppConfigUpdate(existing, updates);
+          // #4517: both sides are the stored file, so a caller that spreads
+          // the stored config back writes nothing new and passes, while a
+          // change to a locked key's stored value is refused before saving.
+          assertLockedSettingsUnchanged(existing, updated);
           if (
             this.appConfigFingerprint(updated) === sourceSnapshot.fingerprint
           ) {
-            return existing;
+            return overlayManagedAppSettings(existing);
           }
           await saveAppConfigFileWithMutationAuthority(
             this.projectHomeDir,
@@ -459,7 +490,7 @@ export class ConfigLoader {
             { expectedSourceSignature: sourceSnapshot.signature },
           );
           this.recordInternalAppCommit(updated);
-          return updated;
+          return overlayManagedAppSettings(updated);
         } finally {
           this.endInternalAppMutation();
         }
@@ -485,7 +516,7 @@ export class ConfigLoader {
           this.launchabilityFileSignatures.set(path, currentSnapshot.signature);
           return {
             revision: this.launchabilityRevision.getLaunchabilityRevision(),
-            config: structuredClone(config),
+            config: structuredClone(overlayManagedAppSettings(config)),
           };
         }
         throw new Error(
@@ -531,13 +562,21 @@ export class ConfigLoader {
   /**
    * Create a new agent (generates slug from name)
    */
-  async createAgent(spec: Parameters<typeof createAgentConfig>[1]) {
+  async createAgent(
+    spec: Parameters<typeof createAgentConfig>[1],
+    signal?: AbortSignal,
+  ) {
+    signal?.throwIfAborted();
     await this.ensureHomeSchema();
     const slug = resolveAgentConfigSlug(spec);
     return this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
       async () => {
-        const created = await createAgentConfig(this.projectHomeDir, spec);
+        const created = await createAgentConfig(
+          this.projectHomeDir,
+          spec,
+          signal,
+        );
         return {
           result: created,
           expectedContentSignature: this.agentConfigContentSignature(
@@ -586,7 +625,9 @@ export class ConfigLoader {
   async mutateAgent(
     slug: string,
     updater: Parameters<typeof mutateAgentConfig>[2],
+    signal?: AbortSignal,
   ) {
+    signal?.throwIfAborted();
     await this.ensureHomeSchema();
     return this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
@@ -595,6 +636,7 @@ export class ConfigLoader {
           this.projectHomeDir,
           slug,
           updater,
+          signal,
         );
         return {
           result: updated,
@@ -803,6 +845,7 @@ export class ConfigLoader {
     // hand-edited transport or endpoint on disk must not redirect it.
     projected.transport = 'stdio';
     delete projected.endpoint;
+    markRuntimeStationDocs(projected, def);
     return projected;
   }
 
@@ -1795,9 +1838,9 @@ export class ConfigLoader {
   /**
    * Load ACP configuration (connections to external agents)
    */
-  async loadACPConfig(): Promise<ACPConfig> {
-    await this.ensureHomeSchema();
-    return loadACPConfigFile(this.projectHomeDir);
+  async loadACPConfig(signal?: AbortSignal): Promise<ACPConfig> {
+    await this.ensureHomeSchema(signal);
+    return loadACPConfigFile(this.projectHomeDir, signal);
   }
 
   /**

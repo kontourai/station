@@ -4,6 +4,7 @@
 
 import {
   ConnectionStore,
+  type PendingPairingExchange,
   type SavedConnection,
 } from '@kontourai/station-connect';
 import { PAIRING_LINK_REMEDY } from '@kontourai/station-connect/pairing-deep-link';
@@ -22,6 +23,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { IDBFactory } from 'fake-indexeddb';
 import { type ReactNode, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
@@ -130,8 +132,8 @@ vi.mock('../components/UsageTelemetryDisclosure', async (importOriginal) => {
   };
 });
 
-// Provider ordering is covered against the real application entrypoint in
-// main-provider-order.test.ts. This component suite isolates onboarding
+// NativeRelayEntryBoundary.test.tsx exercises provider placement through
+// the real application entrypoint. This suite isolates onboarding
 // behavior from the toast implementation while retaining the hook contract.
 vi.mock('../contexts/ToastContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
@@ -243,6 +245,11 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
         url: activeConnectionUrl,
       },
       connections,
+      // Only the real reconciler reaches these (opt-in tests below).
+      setCredential: () => {},
+      markDeviceSession: () => {},
+      reconcileHandshake: () => null,
+      commitEndpointCandidate: () => null,
       captureSelectionIntent: () => 0,
       credentialAuthorityGeneration: () => 0,
       captureCredentialEvidence: () => null,
@@ -261,7 +268,9 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
       onRestartInjectedConnection,
       onPairingSucceeded,
       renderConnectionDetails,
+      onApprovalPending,
     }: {
+      onApprovalPending?: (pending: PendingPairingExchange) => void;
       isOpen: boolean;
       renderConnectionDetails?: (connection: SavedConnection) => ReactNode;
       initialPanel?: string;
@@ -287,6 +296,15 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
               onClick={() => onRestartInjectedConnection()}
             >
               restart
+            </button>
+          )}
+          {onApprovalPending && approvalHandoff.pending && (
+            <button
+              type="button"
+              data-testid="cm-approval-pending"
+              onClick={() => onApprovalPending(approvalHandoff.pending!)}
+            >
+              approval pending
             </button>
           )}
           {onPairingSucceeded && (
@@ -318,36 +336,73 @@ vi.mock('../contexts/NavigationContext', () => ({
 // outcome. `null` (the default) keeps every other test's reconciler inert.
 let pairingReconcilerOutcome: { title: string; message: string } | null = null;
 let pairingReconcilerSucceeded = false;
-vi.mock('../components/PendingPairingReconciler', async () => {
-  const { useEffect } = await import('react');
+// Opt-in: mount the REAL reconciler (and so the real pairing completion loop)
+// for the tests that prove the gate keeps an approval request polling.
+// The real module is imported by that test itself, so every other test keeps
+// the cheap fixture without paying for the real module's import graph.
+// The record a mocked manager hands to the shell, as the pairing panel does.
+const approvalHandoff = vi.hoisted(() => ({
+  pending: undefined as undefined | PendingPairingExchange,
+}));
+const realPairingReconciler = vi.hoisted(() => ({
+  component: undefined as
+    | undefined
+    | typeof import('../components/PendingPairingReconciler').PendingPairingReconciler,
+}));
+const compatibilityOverride = vi.hoisted(() => ({
+  check: undefined as undefined | (() => Promise<unknown>),
+}));
+vi.mock('../lib/compatibilityLoader', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../lib/compatibilityLoader')>();
   return {
-    PendingPairingReconciler: ({
-      enabled,
-      onTerminalFailure,
-      onCompleted,
-    }: {
-      enabled: boolean;
-      onTerminalFailure: (title: string, message: string) => void;
-      onCompleted: () => void;
-    }) => {
-      useEffect(() => {
-        if (!enabled) return;
-        if (pairingReconcilerSucceeded) {
-          onCompleted();
-          return;
-        }
-        if (!pairingReconcilerOutcome) return;
-        onTerminalFailure(
-          pairingReconcilerOutcome.title,
-          pairingReconcilerOutcome.message,
-        );
-      }, [enabled]);
-      return null;
-    },
+    ...actual,
+    checkHostCompatibility: (
+      ...args: Parameters<typeof actual.checkHostCompatibility>
+    ) =>
+      compatibilityOverride.check
+        ? compatibilityOverride.check()
+        : actual.checkHostCompatibility(...args),
+  };
+});
+vi.mock('../components/PendingPairingReconciler', async () => {
+  const { createElement, useEffect } = await import('react');
+  const FixtureReconciler = ({
+    onTerminalFailure,
+    onCompleted,
+  }: {
+    onTerminalFailure: (title: string, message: string) => void;
+    onCompleted: () => void;
+  }) => {
+    useEffect(() => {
+      if (pairingReconcilerSucceeded) {
+        onCompleted();
+        return;
+      }
+      if (!pairingReconcilerOutcome) return;
+      onTerminalFailure(
+        pairingReconcilerOutcome.title,
+        pairingReconcilerOutcome.message,
+      );
+      // Mount-only: one outcome per mounted request, like the real owner.
+    }, []);
+    return null;
+  };
+  return {
+    PendingPairingReconciler: (
+      props: Parameters<
+        typeof import('../components/PendingPairingReconciler').PendingPairingReconciler
+      >[0],
+    ) =>
+      realPairingReconciler.component
+        ? createElement(realPairingReconciler.component, props)
+        : createElement(FixtureReconciler, props),
   };
 });
 
 vi.mock('@kontourai/station-sdk', () => ({
+  // #4519: the connected Station has no managed policy.
+  useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
   authenticatedFetch: vi.fn(),
   getJson: vi.fn(),
   mutateJson: vi.fn(),
@@ -426,14 +481,15 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 import { MobileWelcomeBoundary } from '../components/MobileWelcomeBoundary';
 import { OnboardingGate } from '../components/OnboardingGate';
-import { resetUsageTelemetryDisclosureDismissal } from '../components/UsageTelemetryDisclosure';
-import { onboardingSetupStore } from '../contexts/onboarding-setup-store';
+import {
+  resetUsageTelemetryDisclosureDismissal,
+  UsageTelemetryDisclosure,
+} from '../components/UsageTelemetryDisclosure';
 import { RecoveryQueryBoundary } from '../contexts/RecoveryQueryBoundary';
 import {
   OPEN_CONNECTIONS_MODAL_EVENT,
   openConnectionsModal,
 } from '../lib/connectionModalEvents';
-import { deviceSettingsStore } from '../lib/device-settings-store';
 
 function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
   return {
@@ -454,7 +510,7 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
     recommendation: {
       code: 'unconfigured',
       type: 'connections',
-      actionLabel: 'Open Connections',
+      actionLabel: 'Open Customize',
       title: 'No usable AI path is configured yet',
       detail:
         'Start Ollama locally or add a provider/runtime connection to make Station ready for first-run chat.',
@@ -506,7 +562,6 @@ describe('OnboardingGate', () => {
     toastMocks.upsertToast.mockReset().mockReturnValue('restart-notice');
     toastMocks.dismissToast.mockReset();
     pairingDeepLinkHookMock.options = undefined;
-    onboardingSetupStore.reset();
     currentPathname = '/';
     pendingLocalSelfProvisionProfileNameMock.mockReset();
     pendingLocalSelfProvisionProfileNameMock.mockReturnValue(undefined);
@@ -516,6 +571,9 @@ describe('OnboardingGate', () => {
     attemptLocalSelfProvisionOnceMock.mockResolvedValue(false);
     pairingReconcilerOutcome = null;
     pairingReconcilerSucceeded = false;
+    realPairingReconciler.component = undefined;
+    approvalHandoff.pending = undefined;
+    compatibilityOverride.check = undefined;
     primeNativeNotificationsMock.mockReset();
     bootstrapRecoveryError = undefined;
     toastMocks.showToast.mockReset();
@@ -533,7 +591,7 @@ describe('OnboardingGate', () => {
   }
 
   test.each(['off', 'lite', 'full'] as const)(
-    'the app-wide DNT Save closes across remounts and re-prompts only pending Full: %s',
+    'the optional Home DNT choice returns only for pending Full or a new revision: %s',
     async (tier) => {
       realTelemetryDisclosure = true;
       currentStatus = chatReadyStatus();
@@ -566,10 +624,26 @@ describe('OnboardingGate', () => {
                         ? 'disclosure'
                         : 'user',
                     userChoice: configData.telemetryTier.operator,
+                    // A saved choice is the server's confirmation basis.
+                    confirmationTier: configData.telemetryTier.operator,
                   },
                   kontour: {
-                    tier: dnt ? 'off' : 'lite',
-                    reason: dnt ? 'DNT' : 'default',
+                    tier: dnt
+                      ? 'off'
+                      : configData.telemetryTier.kontour === 'off'
+                        ? 'off'
+                        : 'lite',
+                    reason: dnt
+                      ? 'DNT'
+                      : configData.telemetryTier.kontour
+                        ? 'user'
+                        : 'default',
+                    ...(configData.telemetryTier.kontour
+                      ? {
+                          userChoice: configData.telemetryTier.kontour,
+                          confirmationTier: configData.telemetryTier.kontour,
+                        }
+                      : {}),
                   },
                 } satisfies Record<
                   'operator' | 'kontour',
@@ -602,11 +676,17 @@ describe('OnboardingGate', () => {
           <RecoveryQueryBoundary>
             <OnboardingGate>
               <div>App</div>
+              <UsageTelemetryDisclosure firstRun />
             </OnboardingGate>
             <PendingReads />
           </RecoveryQueryBoundary>,
         );
       const label = SHARING_LABELS[tier];
+      const confirmLabel = {
+        off: 'Turn off',
+        lite: 'Share anonymous counts',
+        full: 'Share detailed usage',
+      }[tier];
       const disclosureReads = () =>
         reads.mock.calls.filter(([url]) => String(url).includes('/disclosure'))
           .length;
@@ -614,13 +694,16 @@ describe('OnboardingGate', () => {
       fireEvent.click(await screen.findByRole('radio', { name: label }));
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Save choice',
+          name: confirmLabel,
         }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(configData.telemetryTier.operator).toBe(tier);
       expect(writes.mock.calls.map(([url, method]) => [url, method])).toEqual([
-        ['http://localhost:3242/config/app', 'PUT'],
+        [
+          'http://localhost:3242/config/app?telemetryConfirmation=onboarding',
+          'PUT',
+        ],
       ]);
       view.unmount();
       // Reload from the bytes the real Save wrote, with all page state reset.
@@ -651,14 +734,10 @@ describe('OnboardingGate', () => {
           screen.getByLabelText('Pending disclosure reads').textContent,
         ).toBe('0'),
       );
-      if (tier === 'full') {
-        expect(screen.getByRole('dialog')).toBeTruthy();
-        expect(
-          screen.getByRole('button', { name: 'Save choice' }),
-        ).toBeTruthy();
-      } else {
-        expect(screen.queryByRole('dialog')).toBeNull();
-      }
+      // A Detailed choice saved under Do Not Track still needs its
+      // acknowledgement once tracking is allowed, so only it is asked again.
+      if (tier === 'full') expect(screen.getByRole('dialog')).toBeTruthy();
+      else expect(screen.queryByRole('dialog')).toBeNull();
       expect(writes).toHaveBeenCalledTimes(1);
       view.unmount();
       dnt = true;
@@ -717,7 +796,28 @@ describe('OnboardingGate', () => {
     );
   });
 
-  test('does not report a bootstrap recovery error outside desktop', async () => {
+  test('reports a mobile launch recovery error once the shell is available', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      isMobile: true,
+      isDesktop: false,
+      target: 'ios',
+    };
+    bootstrapRecoveryError =
+      'Station couldn’t reconnect to your saved Station. Open the Station menu to connect this device again.';
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    await waitFor(() =>
+      expect(toastMocks.showToast).toHaveBeenCalledWith(bootstrapRecoveryError),
+    );
+    expect(toastMocks.showToast).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not report a bootstrap recovery error outside a native shell', async () => {
     bootstrapRecoveryError = 'The local credential could not be stored.';
     render(
       <OnboardingGate>
@@ -769,194 +869,22 @@ describe('OnboardingGate', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  // #765 B2: "First run" was a hard-coded literal on the launcher, so a
-  // readiness flap could stamp FIRST RUN on a home whose first run finished
-  // long ago. The eyebrow must derive from the durable `config.firstRun`
-  // fact, not from the launcher happening to render.
-  test('claims First run only while the home first run is genuinely unanswered', () => {
-    configData = { firstRun: { status: 'completed' } };
-    const { unmount } = render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-    const launcher = screen.getByTestId('setup-launcher');
-    expect(launcher.getAttribute('aria-label')).toBe('Setup reminder');
-    expect(launcher.textContent).toContain('Setup needed');
-    expect(launcher.textContent).not.toContain('First run');
-    unmount();
-
+  // The setup launcher is gone: a Station that needs setup says so on Home,
+  // in what it found, and nothing here covers the page or follows the person.
+  test('a Station that needs setup mounts no launcher, reminder or dialog over the app', () => {
     configData = { firstRun: { status: 'pending' } };
     render(
       <OnboardingGate>
         <div>App</div>
       </OnboardingGate>,
     );
-    expect(screen.getByTestId('setup-launcher').textContent).toContain(
-      'First run',
-    );
-  });
 
-  test('keeps the first-run launcher dismissed when recommendations change', () => {
-    const { rerender } = render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    expect(screen.getByTestId('setup-launcher')).toBeTruthy();
-    expect(screen.getByText('Choose what powers Station')).toBeTruthy();
-
-    fireEvent.click(screen.getByLabelText('Dismiss setup launcher'));
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-
-    currentStatus = createStatus({
-      providers: {
-        configuredChatReady: false,
-        configured: [],
-        detected: {
-          ollama: true,
-          bedrock: false,
-        },
-      },
-      recommendation: {
-        code: 'detected-provider',
-        type: 'providers',
-        actionLabel: 'Add Ollama connection',
-        title: 'Ollama is available',
-        detail:
-          'Create a model connection for the detected local Ollama server to make first-run chat explicit.',
-        detectedProviderType: 'ollama',
-        detectedProviderLabel: 'Ollama',
-      },
-    });
-
-    rerender(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
     expect(screen.getByText('App')).toBeTruthy();
-  });
-
-  test('keeps the first-run reminder non-blocking for the current app surface', () => {
-    const onUnderlyingAction = vi.fn();
-    render(
-      <OnboardingGate>
-        <button type="button" onClick={onUnderlyingAction}>
-          Install plugin
-        </button>
-      </OnboardingGate>,
-    );
-
-    expect(screen.getByTestId('setup-launcher').tagName).toBe('ASIDE');
-    expect(
-      document.querySelector('.onboarding-setup-launcher__backdrop'),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Install plugin' }));
-    expect(onUnderlyingAction).toHaveBeenCalledOnce();
-  });
-
-  test('does not cover visible provider actions on the 390px connections route', () => {
-    currentPathname = '/connections/providers';
-    const onAddProvider = vi.fn();
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: 390,
-    });
-
-    render(
-      <OnboardingGate>
-        <button type="button" onClick={onAddProvider}>
-          Add provider
-        </button>
-      </OnboardingGate>,
-    );
-
     expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
-    expect(onAddProvider).toHaveBeenCalledOnce();
-  });
-
-  test('routes setup actions to provider setup instead of the server connection modal', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Open Connections'));
-
-    expect(navigate).toHaveBeenCalledWith('/connections/models');
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    expect(screen.queryByText('Connection manager')).toBeNull();
-  });
-
-  // archive#794: the launcher used to record a *persisted* dismissal when the user
-  // navigated to Connections to do the setup, so it vanished for good — while
-  // Connections still read "chat: setup needed" and its own copy promised it
-  // "disappears automatically once chat is ready".
-  test('navigating to Connections defers the launcher without recording a dismissal', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Open Connections'));
-
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    expect(deviceSettingsStore.get('onboardingSetupDismissed')).toBe(false);
-  });
-
-  test('the explicit dismiss action still records a persisted dismissal', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByLabelText('Dismiss setup launcher'));
-
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-    // Dismissal now persists through the device-settings store (archive#
-    // settings-revamp) rather than its own raw localStorage key.
-    expect(deviceSettingsStore.get('onboardingSetupDismissed')).toBe(true);
-  });
-
-  // archive#794: a deferral covers the trip into Connections. Leaving that
-  // area without finishing setup must bring the launcher back, or the same
-  // "gone while chat is still unready" complaint returns, session-scoped.
-  test('re-arms the launcher when the user leaves the Connections area', async () => {
-    const { rerender } = render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('Open Connections'));
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-
-    currentPathname = '/connections/providers';
-    rerender(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
-
-    currentPathname = '/';
-    rerender(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-    await act(async () => {
-      await refetch.mock.results.at(-1)?.value;
-    });
-    expect(screen.getByTestId('setup-launcher')).toBeTruthy();
+    expect(screen.queryByLabelText('Dismiss setup reminder')).toBeNull();
+    expect(screen.queryByText('Open Providers')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   test('keeps one connection modal owner above the app shell', () => {
@@ -1099,7 +1027,7 @@ describe('OnboardingGate', () => {
         actionLabel: 'Review runtimes',
         title: 'An engine is available before chat is configured',
         detail:
-          'Connected runtimes are detectable, but there is still no explicit chat-capable model connection configured.',
+          'Connected runtimes are detectable, but there is still no explicit chat-capable provider configured.',
       },
       clis: {
         codex: true,
@@ -1135,8 +1063,8 @@ describe('OnboardingGate', () => {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail: 'Station can already route chat through bedrock.',
         },
         ready: true,
@@ -1274,19 +1202,6 @@ describe('OnboardingGate', () => {
       expect(screen.queryByTestId('engine-picker')).toBeNull();
       expect(screen.getByText('App')).toBeTruthy();
     });
-  });
-
-  test('defers the setup launcher when opening all connections', () => {
-    render(
-      <OnboardingGate>
-        <div>App</div>
-      </OnboardingGate>,
-    );
-
-    fireEvent.click(screen.getByText('View All Connections'));
-
-    expect(navigate).toHaveBeenCalledWith('/connections');
-    expect(screen.queryByTestId('setup-launcher')).toBeNull();
   });
 
   test('does not interrupt work with a global coding-engine sign-in reminder', () => {
@@ -1550,7 +1465,7 @@ describe('OnboardingGate', () => {
       recallText: 'The local Station could not restart.',
     });
     // archive#4512: sticky until dismissed — a 5s default would
-    // vanish this toast, "Try again" and all, while the reader was still
+    // vanish this toast, "Retry" and all, while the reader was still
     // reading the first sentence of a restart failure.
     // Re-tappable: nothing about the control (never disabled to begin with)
     // stops a second attempt from reaching the same request again.
@@ -1565,116 +1480,165 @@ describe('OnboardingGate', () => {
    * deleted the whole `actions` argument from the `showToast` call stayed
    * green against all 79 tests in this file, because nothing invoked it.
    * This drives the action's `onClick` directly, the way a reader clicking
-   * "Try again" IN THE TOAST (not back on the original control) would.
+   * "Retry" IN THE TOAST (not back on the original control) would.
    */
-  test('restart failures retain one actionable notice and a successful retry clears it', async () => {
-    const { toastStore: realToastStore } = await vi.importActual<
-      typeof import('../contexts/ToastContext')
-    >('../contexts/ToastContext');
-    toastMocks.upsertToast.mockImplementation((options: ToastOptions) =>
-      realToastStore.upsert(options),
-    );
-    toastMocks.dismissToast.mockImplementation((id: string) =>
-      realToastStore.dismiss(id),
-    );
-    realToastStore.dismissAll();
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    platformProfile = {
-      isTauri: true,
-      target: 'macos',
-      isMobile: false,
-      isDesktop: true,
-      supervisesBundledServer: true,
-    };
-    connections = [
-      {
-        id: 'remote',
-        name: 'Paired Station',
-        environmentId: 'env-1',
-        endpoints: [],
-        selectedEndpointId: '',
-      },
-    ];
-    currentStatus = chatReadyStatus();
-    bundledStatus = {
-      phase: 'failed',
-      attempt: 5,
-      maxAttempts: 5,
-      apiBase: null,
-      port: null,
-      lastExitCode: 1,
-      nextRetryInMs: null,
-      logPath: '/tmp/station-server.log',
-      ownership: 'sidecar',
-      canRunInBackground: true,
-      failClosed: false,
-      message: '',
-    };
-    restartBundledServerMock.mockResolvedValue(false);
-
-    try {
-      render(
-        <OnboardingGate>
-          <div>App shell</div>
-        </OnboardingGate>,
+  test.each([
+    'sequential retry',
+    'older overlapping success',
+    'older overlapping failure',
+  ] as const)(
+    'restart failures retain the current actionable notice: %s',
+    async (scenario) => {
+      const { toastStore: realToastStore } = await vi.importActual<
+        typeof import('../contexts/ToastContext')
+      >('../contexts/ToastContext');
+      toastMocks.upsertToast.mockImplementation((options: ToastOptions) =>
+        realToastStore.upsert(options),
       );
-      fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
-      fireEvent.click(screen.getByTestId('cm-restart-injected'));
-
-      await waitFor(() =>
-        expect(toastMocks.upsertToast).toHaveBeenCalledTimes(1),
+      toastMocks.dismissToast.mockImplementation((id: string) =>
+        realToastStore.dismiss(id),
       );
-      expect(restartBundledServerMock).toHaveBeenCalledTimes(1);
-
-      // The EFFECT, from the real store — not the mocked call's arguments.
-      const toastBefore = realToastStore
-        .getSnapshot()
-        .find((t) => t.message.match(/couldn.t restart/i));
-      expect(
-        toastBefore,
-        'restart-failure toast never reached the real store',
-      ).toBeTruthy();
-
-      // Run every timer the store scheduled. A `duration: 0` toast must
-      // still be present after this — the exact case broke.
-      act(() => {
-        vi.runAllTimers();
-      });
-      const toastAfter = realToastStore
-        .getSnapshot()
-        .find((t) => t.message.match(/couldn.t restart/i));
-      expect(
-        toastAfter,
-        'the restart-failure toast auto-dismissed despite duration: 0',
-      ).toBeTruthy();
-
-      expect(toastAfter?.actions).toHaveLength(1);
-      expect(toastAfter?.actions?.[0]?.label).toBe('Try again');
-      act(() => {
-        toastAfter?.actions?.[0]?.onClick();
-      });
-      await waitFor(() =>
-        expect(toastMocks.upsertToast).toHaveBeenCalledTimes(2),
-      );
-      expect(restartBundledServerMock).toHaveBeenCalledTimes(2);
-      expect(realToastStore.getSnapshot()).toHaveLength(1);
-      const repeated = realToastStore.getSnapshot()[0];
-      expect(repeated.id).toBe(toastBefore?.id);
-      expect(repeated.occurrences).toBe(2);
-      restartBundledServerMock.mockResolvedValue(true);
-      act(() => {
-        repeated.actions?.[0]?.onClick();
-      });
-      await waitFor(() =>
-        expect(toastMocks.dismissToast).toHaveBeenCalledWith(repeated.id),
-      );
-      expect(restartBundledServerMock).toHaveBeenCalledTimes(3);
-      expect(realToastStore.getSnapshot()).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
       realToastStore.dismissAll();
-    }
-  });
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      platformProfile = {
+        isTauri: true,
+        target: 'macos',
+        isMobile: false,
+        isDesktop: true,
+        supervisesBundledServer: true,
+      };
+      connections = [
+        {
+          id: 'remote',
+          name: 'Paired Station',
+          environmentId: 'env-1',
+          endpoints: [],
+          selectedEndpointId: '',
+        },
+      ];
+      currentStatus = chatReadyStatus();
+      bundledStatus = {
+        phase: 'failed',
+        attempt: 5,
+        maxAttempts: 5,
+        apiBase: null,
+        port: null,
+        lastExitCode: 1,
+        nextRetryInMs: null,
+        logPath: '/tmp/station-server.log',
+        ownership: 'sidecar',
+        canRunInBackground: true,
+        failClosed: false,
+        message: '',
+      };
+      restartBundledServerMock.mockResolvedValue(false);
+
+      try {
+        render(
+          <OnboardingGate>
+            <div>App shell</div>
+          </OnboardingGate>,
+        );
+        fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
+        fireEvent.click(screen.getByTestId('cm-restart-injected'));
+
+        await waitFor(() =>
+          expect(toastMocks.upsertToast).toHaveBeenCalledTimes(1),
+        );
+        expect(restartBundledServerMock).toHaveBeenCalledTimes(1);
+
+        // The EFFECT, from the real store — not the mocked call's arguments.
+        const toastBefore = realToastStore
+          .getSnapshot()
+          .find((t) => t.message.match(/couldn.t restart/i));
+        expect(
+          toastBefore,
+          'restart-failure toast never reached the real store',
+        ).toBeTruthy();
+
+        // Run every timer the store scheduled. A `duration: 0` toast must
+        // still be present after this — the exact case broke.
+        act(() => {
+          vi.runAllTimers();
+        });
+        const toastAfter = realToastStore
+          .getSnapshot()
+          .find((t) => t.message.match(/couldn.t restart/i));
+        expect(
+          toastAfter,
+          'the restart-failure toast auto-dismissed despite duration: 0',
+        ).toBeTruthy();
+
+        expect(toastAfter?.actions).toHaveLength(1);
+        expect(toastAfter?.actions?.[0]?.label).toBe('Retry');
+        if (scenario !== 'sequential retry') {
+          const latestSucceeds = scenario === 'older overlapping failure';
+          restartBundledServerMock.mockResolvedValue(latestSucceeds);
+          let finishOlder!: (ok: boolean) => void;
+          restartBundledServerMock.mockImplementationOnce(
+            () =>
+              new Promise<boolean>((resolve) => {
+                finishOlder = resolve;
+              }),
+          );
+          act(() => {
+            toastAfter?.actions?.[0]?.onClick();
+          });
+          expect(restartBundledServerMock).toHaveBeenCalledTimes(2);
+          act(() => {
+            toastAfter?.actions?.[0]?.onClick();
+          });
+          if (latestSucceeds) {
+            await waitFor(() =>
+              expect(realToastStore.getSnapshot()).toHaveLength(0),
+            );
+          } else {
+            await waitFor(() =>
+              expect(toastMocks.upsertToast).toHaveBeenCalledTimes(2),
+            );
+          }
+          await act(async () => {
+            finishOlder(!latestSucceeds);
+          });
+          expect(realToastStore.getSnapshot()).toEqual(
+            latestSucceeds
+              ? []
+              : [
+                  expect.objectContaining({
+                    id: toastBefore?.id,
+                    occurrences: 2,
+                    actions: [expect.objectContaining({ label: 'Retry' })],
+                  }),
+                ],
+          );
+          return;
+        }
+        act(() => {
+          toastAfter?.actions?.[0]?.onClick();
+        });
+        await waitFor(() =>
+          expect(toastMocks.upsertToast).toHaveBeenCalledTimes(2),
+        );
+        expect(restartBundledServerMock).toHaveBeenCalledTimes(2);
+        expect(realToastStore.getSnapshot()).toHaveLength(1);
+        const repeated = realToastStore.getSnapshot()[0];
+        expect(repeated.id).toBe(toastBefore?.id);
+        expect(repeated.occurrences).toBe(2);
+        restartBundledServerMock.mockResolvedValue(true);
+        act(() => {
+          repeated.actions?.[0]?.onClick();
+        });
+        await waitFor(() =>
+          expect(toastMocks.dismissToast).toHaveBeenCalledWith(repeated.id),
+        );
+        expect(restartBundledServerMock).toHaveBeenCalledTimes(3);
+        expect(realToastStore.getSnapshot()).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+        realToastStore.dismissAll();
+      }
+    },
+  );
 
   test('withholds the modal Restart handler when the sidecar does not own the home', () => {
     // The negative the gate exists for, and the one nothing asserted: a
@@ -1803,8 +1767,8 @@ describe('OnboardingGate', () => {
     );
 
     expect(screen.queryByText('App')).toBeNull();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
-      'Your work',
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Connect to your Station',
     );
     fireEvent.click(
       screen.getByRole('button', { name: 'Scan pairing QR code' }),
@@ -2429,6 +2393,149 @@ describe('OnboardingGate', () => {
     expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
   });
 
+  describe('an approval request keeps polling while Stations is open', () => {
+    // Field report: a phone submitted a pairing code (approval required),
+    // reopened Stations to rename the saved Station, and the exchange stopped
+    // after three 409s. Approval landed, but nothing claimed it until the
+    // person happened to close the manager. This drives the REAL reconciler
+    // and completion loop through a fake clock and a fake exchange endpoint.
+    test('approval lands while the manager is open and connects without user action', async () => {
+      vi.useFakeTimers({
+        toFake: [
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'Date',
+        ],
+      });
+      vi.stubGlobal('indexedDB', new IDBFactory());
+      try {
+        realPairingReconciler.component = (
+          await vi.importActual<
+            typeof import('../components/PendingPairingReconciler')
+          >('../components/PendingPairingReconciler')
+        ).PendingPairingReconciler;
+        compatibilityOverride.check = async () => ({ blocking: false });
+        platformProfile = {
+          isTauri: false,
+          target: 'android',
+          isMobile: true,
+          isDesktop: false,
+          supervisesBundledServer: false,
+        };
+        activeConnectionUrl = 'http://localhost:3242';
+        activeConnectionId = 'saved-lan';
+        credentialState = 'required';
+        connections = [
+          {
+            id: 'saved-lan',
+            name: 'Tailnet Station',
+            url: 'http://localhost:3242',
+            endpoints: [{ id: 'endpoint-1', kind: 'lan-http' }],
+            selectedEndpointId: 'endpoint-1',
+            environmentId: null,
+            credentialState: 'required',
+          },
+        ];
+        currentStatus = null;
+        const requestedAt = Date.now();
+        // The record the manager persists and hands off after the code submit.
+        const submitted: PendingPairingExchange = {
+          endpoint: 'http://localhost:3242',
+          offerId: 'offer-1',
+          proof: 'ABCDE12345',
+          requestId: 'request-1',
+          requestedAt,
+          expiresAt: requestedAt + 5 * 60_000,
+          browserSession: false,
+          requestKind: 'code',
+          targetConnectionId: 'saved-lan',
+          targetConnectionLabel: 'Tailnet Station',
+        };
+        approvalHandoff.pending = submitted;
+        let approved = false;
+        let exchangeAttempts = 0;
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async (input: RequestInfo | URL) => {
+            const path = new URL(String(input)).pathname;
+            if (path !== '/.well-known/station/v1/pairing/exchange')
+              throw new Error(`Unexpected fetch: ${path}`);
+            exchangeAttempts += 1;
+            if (!approved)
+              return Response.json(
+                { error: 'request_not_confirmed' },
+                { status: 409 },
+              );
+            return Response.json({
+              environmentId: 'env-approved',
+              credential: 'approved-credential',
+              device: {
+                id: 'device-1',
+                name: 'Pixel',
+                scope: 'station:interactive',
+                createdAt: requestedAt,
+                revokedAt: null,
+              },
+            });
+          }),
+        );
+
+        render(
+          <OnboardingGate>
+            <div>App</div>
+          </OnboardingGate>,
+        );
+        // Code dialog: submit persists the record and hands it to the shell,
+        // and the manager stays open on its waiting view.
+        fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
+        await vi.waitFor(() => screen.getByTestId('cm-approval-pending'));
+        globalThis.localStorage.setItem(
+          'station-pairing-pending-exchange:v1:http://localhost:3242:code',
+          JSON.stringify(submitted),
+        );
+        fireEvent.click(screen.getByTestId('cm-approval-pending'));
+        await vi.waitFor(() => expect(exchangeAttempts).toBeGreaterThan(0), {
+          timeout: 10_000,
+        });
+
+        // The person stays in Stations (renaming the Station) the whole time.
+        expect(screen.getByTestId('connection-manager')).toBeTruthy();
+        const attemptsWhenOpened = exchangeAttempts;
+        // The claim journal (fake IndexedDB) settles on real I/O turns, so
+        // advance the fake clock in steps and let real I/O run between them.
+        for (let second = 0; second < 60; second += 1) {
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(1_000);
+            for (let turn = 0; turn < 5; turn += 1)
+              await new Promise((resolve) => setImmediate(resolve));
+          });
+        }
+        expect(screen.getByTestId('connection-manager')).toBeTruthy();
+        // Capped 5s backoff over a minute: well over a handful more attempts.
+        expect(exchangeAttempts - attemptsWhenOpened).toBeGreaterThanOrEqual(8);
+        approved = true;
+        await vi.waitFor(
+          () => expect(primeNativeNotificationsMock).toHaveBeenCalledOnce(),
+          { timeout: 10_000 },
+        );
+        expect(
+          globalThis.localStorage.getItem(
+            'station-pairing-pending-exchange:v1:http://localhost:3242:code',
+          ),
+        ).toBeNull();
+        // Connected: the manager that showed the wait closes into the app.
+        await vi.waitFor(() =>
+          expect(screen.queryByTestId('connection-manager')).toBeNull(),
+        );
+      } finally {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('desktop bundled-server supervision', () => {
     const desktopProfile = {
       isTauri: true,
@@ -2475,7 +2582,7 @@ describe('OnboardingGate', () => {
       [
         'while stopped',
         bundled({ phase: 'stopped' }),
-        /local Station is stopped/,
+        'Local Station stopped. Restart it to use local server actions.',
       ],
       [
         'after a service error',
@@ -2596,7 +2703,7 @@ describe('OnboardingGate', () => {
         expect(
           await screen.findByText(/couldn.t restart the local Station/i),
         ).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
         await waitFor(() =>
           expect(restartBundledServerMock).toHaveBeenCalledTimes(2),
         );

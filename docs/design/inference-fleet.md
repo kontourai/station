@@ -171,6 +171,11 @@ a credential, or an inference endpoint on this type. It is a display model.
 
 ### 2.3 Station already has a capability manifest — `station.model-inventory/v2`
 
+The ordinary Connections inventory has its own request deadline and may report
+a live catalog beside an unavailable observation for another engine. Fleet
+contribution reads retain their separate completeness and admission checks.
+
+
 This is the most important existing asset for #98 and it is easy to miss.
 `LaunchableModelInventory` (`packages/contracts/src/model-inventory.ts:64-71`)
 already carries, per model:
@@ -339,6 +344,10 @@ The earlier unwired OpenRouter pricing consumer was deleted. The separate
 now uses Bearing through its public catalog contract. Its snapshots do not
 establish the proposed fleet Datum/Bearing capability composition.
 
+
+The table below preserves the earlier dependency assessment, including its
+then-installed and then-published versions. It is historical; the manifest and
+lockfile linked above define the present checkout.
 
 | Package | `package.json` | lockfile (root) | installed in this tree | published latest |
 |---|---|---|---|---|

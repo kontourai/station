@@ -141,6 +141,7 @@ vi.mock('../components/chat/QueuedMessages', () => ({
 }));
 
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
+import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/captureTroubleshootSeeds';
 import { PreviewProvider } from '../contexts/PreviewContext';
 import type { ChatSession } from '../types';
 
@@ -190,7 +191,6 @@ function buildSession(overrides: Partial<ChatSession>): ChatSession {
     attachments: [],
     queuedMessages: [],
     inputHistory: [],
-    hasUnread: false,
     status: 'error',
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -207,6 +207,9 @@ beforeAll(async () => {
 const RAW_MESSAGE =
   'No conversation found with session ID: d434e194-cc2e-4edc-8733-d8645c512fab';
 const LAZY_TRANSCRIPT_TIMEOUT_MS = 5_000;
+// A token-shaped value for the redaction assertion below, built at runtime so
+// the secret scanner never sees a credential-shaped literal.
+const FAKE_GITHUB_TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
 
 function renderDock(
   session: ChatSession,
@@ -347,7 +350,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     fireEvent.click(action);
     expect(navigateSpy).toHaveBeenCalledWith(
-      '/connections/engines/factory-droid',
+      '/customize/engines/factory-droid',
     );
     expect(onNewChat).not.toHaveBeenCalled();
   });
@@ -373,7 +376,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     expect(screen.getByText(/Sign in to this tool integration/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     fireEvent.click(action);
-    expect(navigateSpy).toHaveBeenCalledWith('/connections/tools');
+    expect(navigateSpy).toHaveBeenCalledWith('/customize/tools');
   });
 
   test('an expired OAuth session offers Switch agent, not Send again, and hides stderr behind Details', async () => {
@@ -477,7 +480,75 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     expect(screen.queryByRole('button', { name: 'Start new chat' })).toBeNull();
   });
 
-  test('a rejected New chat surfaces its reason instead of dying silently', async () => {
+  // #4470: a failed turn offers "Troubleshoot this", seeded with the
+  // conversation, the failed turn and the raw (redacted) error.
+  test('a failed turn offers Troubleshoot this, seeded with the conversation, turn and error', async () => {
+    window.history.pushState({}, '', '/chat?draft=secret');
+    const capture = captureTroubleshootSeeds();
+    try {
+      const session = buildSession({
+        conversationId: 'conversation-failed',
+        messages: [
+          {
+            role: 'user',
+            content: 'summarise the repo',
+            timestamp: 1,
+            turnId: 'turn-failed-1',
+          } as any,
+          {
+            role: 'user',
+            content: `[SYSTEM_EVENT] [CHAT_ERROR:engine-turn-failed] Engine exited with code 1 using token ${FAKE_GITHUB_TOKEN}`,
+            timestamp: 2,
+            turnId: 'turn-failed-1',
+          } as any,
+        ],
+      });
+      renderDock(session, vi.fn());
+      fireEvent.click(
+        await screen.findByRole(
+          'button',
+          { name: 'Troubleshoot this' },
+          { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+        ),
+      );
+      expect(capture.seeds).toHaveLength(1);
+      const seed = capture.seeds[0]!;
+      expect(seed).toMatchObject({
+        route: '/chat',
+        conversationId: 'conversation-failed',
+        turnId: 'turn-failed-1',
+      });
+      expect(seed.errorSummary).toMatch(
+        /^engine-turn-failed: Engine exited with code 1 using token /,
+      );
+      expect(seed.errorSummary).not.toContain('A1b2C3d4E5');
+    } finally {
+      capture.stop();
+      window.history.pushState({}, '', '/');
+    }
+  });
+
+  test('a replayed conversation’s failed turn does not offer Troubleshoot this', async () => {
+    const session = buildSession({
+      replay: { sourceThreadId: 'thread-replayed', tapeEventCount: 1 },
+      messages: [
+        {
+          role: 'user',
+          content: '[SYSTEM_EVENT] [CHAT_ERROR] Stream aborted by client',
+          timestamp: 2,
+        } as any,
+      ],
+    } as Partial<ChatSession>);
+    renderDock(session, vi.fn());
+    await screen.findByText(/aborted|stopped|interrupted/i, undefined, {
+      timeout: LAZY_TRANSCRIPT_TIMEOUT_MS,
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Troubleshoot this' }),
+    ).toBeNull();
+  });
+
+  test('a rejected New chat surfaces safe recovery instead of dying silently', async () => {
     const { NewChatUnavailableError } = await import(
       '../components/chat-dock/newChatErrors'
     );
@@ -521,8 +592,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     await waitFor(() =>
       expect(addEphemeralSpy).toHaveBeenCalledWith(session.id, {
         role: 'system',
-        content:
-          '[SYSTEM_EVENT] Could not start a new chat: agent "codex" is not available on this device',
+        content: '[SYSTEM_EVENT] Try again in a moment.',
       }),
     );
   });
@@ -818,9 +888,12 @@ describe('ChatDockBody memory-exhaustion marker', () => {
           { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
         ),
       ).toBeTruthy();
-      expect(
-        screen.queryByText(/Run memory-heavy checks sequentially/),
-      ).toBeNull();
+      const diagnostic = screen.getByText(
+        /Run memory-heavy checks sequentially/,
+      );
+      const disclosure = diagnostic.closest('details');
+      expect(disclosure).not.toBeNull();
+      expect(disclosure?.open).toBe(false);
       expect(screen.queryByText(/Continue picks the task up/)).toBeNull();
       expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     });
@@ -871,7 +944,7 @@ describe('ChatDockBody memory-exhaustion marker', () => {
     );
     expect(
       await screen.findByText(
-        /restarted — continuing/i,
+        /restarted\. Continuing/i,
         {},
         { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
       ),
@@ -956,6 +1029,33 @@ describe('ChatDockBody marker actions follow callerAccess', () => {
     return ACTIONS.filter((name) => screen.queryByRole('button', { name }));
   }
 
+  // #4470: Troubleshoot this starts a new chat, so it follows startChat.
+  test.each([
+    ['full', true],
+    ['noSend', true],
+    ['noNewChat', false],
+    ['readOnly', false],
+  ] as const)(
+    'Troubleshoot this is offered to %s caller: %s',
+    async (caller, offered) => {
+      renderDock(
+        sessionWith(
+          `[SYSTEM_EVENT] [CHAT_ERROR:engine-session-binding-dead] ${RAW_MESSAGE}`,
+          CALLERS[caller],
+        ),
+        vi.fn(),
+      );
+      await screen.findByText(
+        /engine session was lost/i,
+        {},
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      );
+      expect(
+        Boolean(screen.queryByRole('button', { name: 'Troubleshoot this' })),
+      ).toBe(offered);
+    },
+  );
+
   const ENDED =
     '[SYSTEM_EVENT] [CHAT_ERROR:session_ended] This session has already ended.';
   test.each([
@@ -1025,11 +1125,11 @@ describe('ChatDockBody marker actions follow callerAccess', () => {
   ] as const)(
     'an unsafe workspace offers %s caller %j, never Send again',
     async (caller, expected) => {
-      expect(await actionsFor(WORKSPACE, caller, /Can't resume/)).toEqual(
-        expected,
-      );
+      expect(
+        await actionsFor(WORKSPACE, caller, /This chat can’t continue/),
+      ).toEqual(expected);
       // Its hint is "New chat.": shown only to a caller allowed one.
-      expect(Boolean(screen.queryByText('New chat.'))).toBe(
+      expect(Boolean(screen.queryByText('Start a new chat.'))).toBe(
         expected.length > 0,
       );
     },
@@ -1094,4 +1194,210 @@ describe('ChatDockBody marker actions follow callerAccess', () => {
       expect(Boolean(screen.queryByText(/Retrying may help/))).toBe(namesRetry);
     },
   );
+});
+
+// A reopened chat (a reload, another device) holds no in-memory marker and no
+// stored copy of one: only the stored events. The newest failed turn's card
+// is rebuilt from its stored `runtime.error`, with the actions the live card
+// had.
+describe('a failed turn read back from stored events', () => {
+  const at = (second: number) =>
+    `2026-11-21T10:00:${String(second).padStart(2, '0')}.000Z`;
+  const window = (fields: Record<string, unknown>[]) => ({
+    protocolVersion: 1,
+    watermark: 10,
+    hasMore: false,
+    events: fields.map((event, index) => ({
+      sequence: index + 1,
+      event: {
+        eventId: `e${index + 1}`,
+        provider: 'claude',
+        threadId: 'thread-failed',
+        createdAt: at(index + 1),
+        ...event,
+      },
+    })),
+  });
+  const failedTurn = (turnId: string, prompt: string) => [
+    { method: 'turn.started', turnId, prompt },
+    {
+      method: 'content.text-delta',
+      turnId,
+      delta: 'Starting a reply that will fail',
+    },
+    {
+      method: 'runtime.error',
+      turnId,
+      severity: 'error',
+      message: 'Scripted mid-stream failure',
+    },
+  ];
+  const reopened = () =>
+    buildSession({
+      id: 'thread-failed',
+      conversationId: 'conversation-failed',
+      status: 'idle',
+      orchestrationSessionStarted: true,
+      messages: [],
+    } as Partial<ChatSession>);
+
+  test('keeps Send again and Troubleshoot this, and both act on that turn', async () => {
+    sdk.fetchWindow.mockResolvedValue(
+      window(failedTurn('turn-1', 'Trigger the scripted failure.')),
+    );
+    const chatInput = buildChatInput();
+    const capture = captureTroubleshootSeeds();
+    try {
+      renderDock(reopened(), vi.fn(), chatInput);
+      fireEvent.click(
+        await screen.findByRole(
+          'button',
+          { name: 'Send again' },
+          { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+        ),
+      );
+      await waitFor(() =>
+        expect(chatInput.handleSend).toHaveBeenCalledWith(
+          'Trigger the scripted failure.',
+          [],
+        ),
+      );
+      // One card: the projected failure text is not shown a second time.
+      expect(
+        screen.getAllByText(/Scripted mid-stream failure/, { exact: false }),
+      ).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Troubleshoot this' }),
+      );
+      expect(capture.seeds).toHaveLength(1);
+      expect(capture.seeds[0]).toMatchObject({
+        conversationId: 'conversation-failed',
+        turnId: 'turn-1',
+      });
+      expect(capture.seeds[0]!.errorSummary).toMatch(
+        /Scripted mid-stream failure/,
+      );
+    } finally {
+      capture.stop();
+    }
+  });
+
+  // The engine opened the failed turn itself: it has no prompt of its own,
+  // so Send again must not resend the person's earlier, unrelated message.
+  test('a failed turn the engine opened offers no Send again of an earlier message', async () => {
+    sdk.fetchWindow.mockResolvedValue(
+      window([
+        { method: 'turn.started', turnId: 'turn-1', prompt: 'Run the build.' },
+        { method: 'turn.completed', turnId: 'turn-1', finishReason: 'stop' },
+        {
+          method: 'turn.started',
+          turnId: 'turn-2',
+          prompt: '',
+          metadata: { trigger: 'provider' },
+        },
+        {
+          method: 'runtime.error',
+          turnId: 'turn-2',
+          severity: 'error',
+          message: 'Scripted mid-stream failure',
+        },
+      ]),
+    );
+    const chatInput = buildChatInput();
+    renderDock(reopened(), vi.fn(), chatInput);
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Troubleshoot this' },
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    expect(chatInput.handleSend).not.toHaveBeenCalled();
+  });
+
+  test('a failure the person has moved past is not offered for resending', async () => {
+    sdk.fetchWindow.mockResolvedValue(
+      window([
+        ...failedTurn('turn-1', 'Trigger the scripted failure.'),
+        { method: 'turn.started', turnId: 'turn-2', prompt: 'Something else.' },
+        { method: 'turn.completed', turnId: 'turn-2', finishReason: 'stop' },
+      ]),
+    );
+    renderDock(reopened(), vi.fn());
+    expect(
+      await screen.findByText(
+        /Scripted mid-stream failure/,
+        { exact: false },
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  });
+});
+
+// A turn the engine ended at its output limit completed, but the reply stops
+// mid-way. The transcript says so under the reply.
+describe('a reply cut off at the output limit', () => {
+  const stored = (finishReason: string) => ({
+    protocolVersion: 1,
+    watermark: 10,
+    hasMore: false,
+    events: [
+      { method: 'turn.started', turnId: 'turn-1', prompt: 'Write a lot.' },
+      {
+        method: 'content.text-delta',
+        turnId: 'turn-1',
+        delta: 'This reply runs out of room before it can',
+      },
+      { method: 'turn.completed', turnId: 'turn-1', finishReason },
+    ].map((fields, index) => ({
+      sequence: index + 1,
+      event: {
+        eventId: `e${index + 1}`,
+        provider: 'claude',
+        threadId: 'thread-cut-off',
+        createdAt: `2026-11-21T10:00:0${index + 1}.000Z`,
+        ...fields,
+      },
+    })),
+  });
+  const reopened = () =>
+    buildSession({
+      id: 'thread-cut-off',
+      conversationId: 'conversation-cut-off',
+      status: 'idle',
+      orchestrationSessionStarted: true,
+      messages: [],
+    } as Partial<ChatSession>);
+
+  test('a max-tokens finish shows the cut-off notice under the reply', async () => {
+    sdk.fetchWindow.mockResolvedValue(stored('max-tokens'));
+    renderDock(reopened(), vi.fn());
+    const notice = await screen.findByRole(
+      'note',
+      {},
+      { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+    );
+    expect(notice.textContent).toBe(
+      'This reply was cut off at the model’s output limit.',
+    );
+    // The note belongs to the reply it qualifies.
+    expect(notice.closest('.message')?.textContent ?? '').toContain(
+      'This reply runs out of room before it can',
+    );
+  });
+
+  test('an ordinary finish shows no notice', async () => {
+    sdk.fetchWindow.mockResolvedValue(stored('stop'));
+    renderDock(reopened(), vi.fn());
+    expect(
+      await screen.findByText(
+        /runs out of room before it can/,
+        {},
+        { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/cut off at the model/)).toBeNull();
+  });
 });

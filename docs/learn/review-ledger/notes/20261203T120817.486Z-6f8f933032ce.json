@@ -1,0 +1,7 @@
+{
+  "revision": "3ba2063c76ac5a9b34f3d923fa6c816b56bf4837",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the added passages against the code: ModelConnectionCheckInput is exported from the barrels, and a refused save rejects with a StationHttpError that keeps status and code, with the 4xx-except-408 rule the Add flow uses.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

@@ -1,5 +1,9 @@
 import { CLEAN_ID_PATTERN } from './agent-identity.js';
 import { type AppConfig, templateVariableFormatError } from './config.js';
+import {
+  DEFAULT_UPDATE_DOWNLOAD_POLICY,
+  UPDATE_DOWNLOAD_POLICIES,
+} from './system-status.js';
 
 /**
  * Station#settings-revamp slice 1 — the declarative settings registry
@@ -137,6 +141,15 @@ export interface SettingDefinition<
   defaultValue?: unknown;
 }
 
+/**
+ * A Station name is one printable line: no control, bidirectional or
+ * zero-width characters (the ones a device label refuses, so a name cannot be
+ * spoofed in a sentence about access), and no leading or trailing space.
+ */
+const STATION_NAME_UNSAFE =
+  '\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff';
+const STATION_NAME_PATTERN = `^[^${STATION_NAME_UNSAFE} ](?:[^${STATION_NAME_UNSAFE}]*[^${STATION_NAME_UNSAFE} ])?$`;
+
 function defineSetting<K extends keyof AppConfig>(
   definition: SettingDefinition<K>,
 ): SettingDefinition<K> {
@@ -166,13 +179,13 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'defaults',
     descriptor: { kind: 'string' },
     label: 'Default model',
-    help: 'The Station-level fallback uses this model when neither the agent, the project, nor the model connection names one.',
+    help: 'The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.',
     // Was "Default Bedrock model ID for new agents", which named one engine
     // family and one moment. `ProviderService.resolveProviderAndModel` reads
     // this as the LAST step of a chain every managed turn walks, whatever the
     // engine, and `resolveDefaultManagedModelHint` reads it again.
     description:
-      'The last step of the model chain: the agent, then the project, then the model connection’s own default, then this. Every managed turn that gets this far uses it.',
+      'The last step of the model chain: the agent, then the project, then the provider’s own default, then this. Every managed turn that gets this far uses it.',
     required: true,
   }),
   defineSetting({
@@ -202,17 +215,16 @@ export const APP_SETTINGS_REGISTRY = [
     // (views/settings/AgentDefaultsSection.tsx) — the registry was carrying a
     // second, divergent name for one setting.
     label: 'Default agent instructions',
-    help: 'Every agent starts its context with these instructions, ahead of its own.',
-    description: 'Global instructions prepended to every agent.',
+    help: 'Station prepends these to prompts it builds, uses them in place of its built-in prompt, and omits them for external engines.',
+    description: 'Instructions for prompts built by Station.',
   }),
   defineSetting({
     key: 'templateVariables',
     scope: 'defaults',
     descriptor: { kind: 'composite' },
     label: 'Template variables',
-    help: 'Agent instructions can reference these values as {{key}} instead of repeating them.',
-    description:
-      'Custom template variables available as {{key}} in agent instructions.',
+    help: 'Station expands {{key}} in prompts it builds, while external engines receive the authored placeholders.',
+    description: 'Custom values for Station-built prompts.',
   }),
 
   // --- scope: station (controls for this Station instance) ---
@@ -230,19 +242,15 @@ export const APP_SETTINGS_REGISTRY = [
   defineSetting({
     key: 'serverUpdateDownloadPolicy',
     scope: 'station',
-    // `SERVER_UPDATE_DOWNLOAD_POLICIES` in system-status.ts, restated as a
-    // literal for the schema-parity test (see defaultApprovalMode below).
     descriptor: {
       kind: 'enum',
-      values: ['never', 'after-24h', 'immediately'],
+      values: UPDATE_DOWNLOAD_POLICIES,
     },
     label: 'Automatic server download',
-    help: 'A Station service downloads an available update by itself on this schedule; it restarts only when someone applies it.',
+    help: 'Choose when the server downloads an update.',
     description:
-      'For a Station service installed from a release archive: download an available server update never, once it has been available for 24 hours, or immediately. Downloading verifies the release and keeps the server running; restarting into it always takes an explicit Restart (or Update when idle).',
-    // Confirmed against ServerUpdateCoordinator's policy read: absent falls
-    // through to DEFAULT_SERVER_UPDATE_DOWNLOAD_POLICY.
-    defaultValue: 'after-24h',
+      'Sets the automatic download schedule for a Station service installed from a release archive. Restart or Update when idle applies the downloaded release.',
+    defaultValue: DEFAULT_UPDATE_DOWNLOAD_POLICY,
   }),
   defineSetting({
     key: 'lanDiscoveryEnabled',
@@ -253,6 +261,31 @@ export const APP_SETTINGS_REGISTRY = [
     description:
       'Opt-in DNS-SD publication on reachable local interfaces. Discovery does not grant access; connecting still requires consent and host approval.',
     defaultValue: false,
+  }),
+  defineSetting({
+    key: 'stationName',
+    scope: 'station',
+    descriptor: {
+      kind: 'string',
+      minLength: 1,
+      maxLength: 64,
+      pattern: STATION_NAME_PATTERN,
+    },
+    label: 'Station name',
+    help: 'Every device sees this name for this Station, in the header, the Station page and the list of Stations.',
+    description:
+      'Shown for this Station on every device that opens it. Absent, it reads as the computer’s name. Only the Station operator can change it.',
+  }),
+  defineSetting({
+    key: 'trustedConsentOrigin',
+    scope: 'station',
+    envFallback: 'STATION_TRUSTED_CONSENT_ORIGIN',
+    descriptor: { kind: 'string' },
+    label: 'Approval HTTPS origin',
+    help: 'Leave empty for automatic discovery or enter an exact HTTPS DNS origin.',
+    description:
+      'Persisted approval origin for dynamic route publications. The environment setting remains a legacy fallback. Selecting an origin does not configure HTTPS or grant access.',
+    defaultValue: '',
   }),
   defineSetting({
     key: 'telemetryTier',
@@ -357,9 +390,9 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'string' },
     label: 'Registry URL',
-    help: 'After a restart, the Registry page loads its catalog of agents, skills, and plugins from here.',
+    help: 'After a restart, Apps › Discover and the agent and skill catalogues load from here.',
     description:
-      'Where the Registry page loads its catalog of agents, skills, and plugins after the next Station restart. Leave empty for the default catalog.',
+      'Where Apps › Discover and the agent and skill catalogues load their entries after the next Station restart. Leave empty for the default catalog.',
   }),
   defineSetting({
     key: 'registryTrust',
@@ -431,19 +464,19 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'terminalHistoryMaxTerminalMiB',
     scope: 'station',
     descriptor: { kind: 'number', min: 1, max: 1024, integer: true },
-    label: 'Terminal history per terminal',
+    label: 'Maximum history per terminal',
     help: 'Each terminal keeps at most this many MiB of history; the oldest output goes first.',
-    description: 'MiB of history each terminal keeps, 1 to 1024.',
+    description: 'MiB of history each terminal keeps, from 1 MiB to 1 GiB.',
     defaultValue: 16,
   }),
   defineSetting({
     key: 'terminalHistoryMaxTotalMiB',
     scope: 'station',
     descriptor: { kind: 'number', min: 16, max: 1048576, integer: true },
-    label: 'Terminal history total',
+    label: 'Maximum total history',
     help: 'All terminals together keep at most this many MiB; the oldest ended terminals go first.',
     description:
-      'MiB of history all terminals keep together, 16 to 1048576, and at least the per-terminal size.',
+      'MiB of history all terminals keep together, from 16 MiB to 1 TiB, and at least the per-terminal maximum.',
     defaultValue: 1024,
   }),
   defineSetting({
@@ -456,6 +489,26 @@ export const APP_SETTINGS_REGISTRY = [
       'HTTP address of the local device helper Station uses to list and capture simulators and emulators after the next Station restart. Loopback addresses on a high port only — http://127.0.0.1:<port>, and not port 3000 or 3141. Leave empty when no helper runs on this machine.',
     placeholder: 'http://127.0.0.1:<port>',
     envFallback: 'STATION_MOBILE_DEVICE_HUB_URL',
+  }),
+  defineSetting({
+    key: 'androidSdkPath',
+    scope: 'station',
+    descriptor: { kind: 'string' },
+    label: 'Android SDK location',
+    help: 'Station lists and starts Android emulators with the SDK in this folder, and a change applies without restarting Station.',
+    description:
+      'Absolute path of the Android SDK folder Station uses to list and start Android emulators on this machine. Leave empty to use ANDROID_HOME, then ANDROID_SDK_ROOT, then Android Studio’s default location. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+    placeholder: '~/Android/Sdk',
+  }),
+  defineSetting({
+    key: 'javaHomePath',
+    scope: 'station',
+    descriptor: { kind: 'string' },
+    label: 'Java location',
+    help: 'Android’s SDK tools run on the Java in this folder, and a change applies without restarting Station.',
+    description:
+      'Absolute path of a Java installation folder (a JAVA_HOME) for Android’s SDK tools, which Station needs to list Android emulators. Leave empty to use JAVA_HOME, then a java on PATH, then Android Studio’s bundled Java, then system JDKs. A change applies to the next device action; a device helper serving an open device switches once no device is open.',
+    placeholder: '/path/to/jdk',
   }),
   defineSetting({
     key: 'disableDefaultSkillRegistries',
@@ -546,12 +599,13 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'knowledgeStores',
     scope: 'station',
     descriptor: { kind: 'boolean' },
-    label: 'Knowledge stores (preview)',
-    help: 'Create the read-only conversation-history Knowledge root at personal Station startup.',
+    label: 'Past conversations in Knowledge',
+    help: 'After a restart, adds past conversations on this Station to Knowledge, searchable after a reindex; turning it off later does not remove them.',
+    // Read once at personal startup (ensureConversationKnowledgeRoot); hosted
+    // startup skips it. Indexing is a separate operator-run rebuild, and
+    // DELETE /api/knowledge/roots refuses this root, so off cannot remove it.
     description:
-      'When enabled, personal Station startup registers root:conversations if absent. Other Knowledge routes do not depend on this flag. Turning it off does not remove an existing root; hosted mode does not register this projection.',
-    // Kept out of the Settings UI; this does not disable the bootstrap consumer.
-    userFacing: false,
+      'Adds past conversations on this Station to Knowledge as a read-only source. They become searchable after a Knowledge reindex, which needs an embedding connection and the Station operator. Off by default because conversation history is personal. Applies after a restart. Turning it off does not remove the source. No effect on a hosted Station.',
     defaultValue: false,
   }),
   defineSetting({
@@ -610,10 +664,9 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'number', min: 1, integer: true },
     label: 'Default max turns',
-    // #4402: the runtime framework's name is not product vocabulary.
-    help: 'Set the fallback step limit for runs on Station’s own engine; Claude Code, Codex and other engines do not apply this setting.',
+    help: 'Set the fallback step limit for supported runs on Station’s own engine, while external engines use their own limits.',
     description:
-      'Fallback step limit for runs on Station’s own engine when the Agent sets no step limit of its own. Claude Code, Codex and other engines do not apply this setting.',
+      'Fallback step limit for supported runs on Station’s own engine.',
     // `resolveMaxSteps` (src-server/constants.ts) falls through
     // `defaultMaxTurns || DEFAULT_MAX_STEPS` — the code's real absent-value
     // behavior is 200, not the file schema's stale documented "default": 10
@@ -736,7 +789,7 @@ export const APP_SETTINGS_REGISTRY = [
         'connection-default': 'Default',
         ask: 'Ask first',
         auto: 'Auto',
-        never: 'Never ask (full access)',
+        never: 'Full access',
       },
     },
     label: 'Default approval mode',
@@ -756,6 +809,41 @@ export const APP_SETTINGS_REGISTRY = [
     // it keeps the generic enum row rendering the value that is in force
     // instead of an empty select that reads as the first option by accident.
     defaultValue: 'connection-default',
+  }),
+  defineSetting({
+    key: 'projectParallelWriterPolicies',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Parallel writer policies',
+    help: 'Choose what happens when a delegated writer starts in a busy Project folder.',
+    description:
+      'Set the policy by Project slug. Station isolates a second writer by default and refuses when it cannot provision a worktree.',
+    defaultValue: {},
+  }),
+  defineSetting({
+    key: 'providerAllowanceReceipts',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Provider allowance choices',
+    help: 'Choose whether to show provider allowance on each engine account page.',
+    description:
+      'Controls which accounts may show allowance read from the provider’s undocumented endpoint after the operator accepts the notice.',
+    userFacing: false,
+  }),
+  defineSetting({
+    key: 'confinedNetwork',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Confined session network',
+    help: 'Restricted, confined sessions reach their model endpoint and the hosts you allow through Station’s broker; their other connections are blocked and reported.',
+    // #4769: read at each start that requires confinement
+    // (orchestration-service `withConfinement`); the operator's own `host`
+    // sessions are never confined. Enforced by the egress broker and the
+    // Seatbelt profile; a mechanism that cannot restrict the network
+    // (bubblewrap, Codex's sandbox) refuses such a start by name.
+    description:
+      'Open by default. Restricted applies only to sessions Station confines (full-access sessions started by someone other than you, on macOS): they reach the engine’s own model endpoint and the listed hosts, through Station’s broker. Such a session that cannot be confined with a restricted network (on Linux, with Codex, or one that would otherwise fall back to Auto) is refused rather than run open. Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all.',
+    defaultValue: { mode: 'full' },
   }),
   defineSetting({
     key: 'runtime',
@@ -778,9 +866,9 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'defaultLLMProvider',
     scope: 'station',
     descriptor: { kind: 'string' },
-    label: 'Default model connection',
-    help: 'Model options resolve through this model connection when nothing closer names one.',
-    description: 'Default model connection used to resolve LLM model options.',
+    label: 'Default provider',
+    help: 'Model options resolve through this provider when nothing closer names one.',
+    description: 'Default provider used to resolve LLM model options.',
   }),
   defineSetting({
     key: 'defaultEmbeddingProvider',
@@ -851,10 +939,10 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'Fleet contribution',
-    help: 'Your inference fleet may use the local model connections named here, and nothing else.',
+    help: 'Your inference fleet may use the local providers named here, and nothing else.',
     // station#1398.
     description:
-      'Which local model connections this Station offers to your inference fleet. Nothing is contributed until you turn this on and name the connections.',
+      'Which local providers this Station offers to your inference fleet. Nothing is contributed until you turn this on and name the connections.',
     // No `defaultValue`: absent is not a synthesizable value here, it is the
     // off state itself. `isFleetContributionEnabled` (fleet-contribution.ts)
     // is the single fail-closed read, and it treats absent, `enabled`
@@ -865,11 +953,11 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'Contribution',
-    help: 'Each shared space may use only the repos, agents, and model connections named for it here.',
+    help: 'Each shared space may use only the repos, agents, and providers named for it here.',
     // station#1500. Persisted as a map keyed by scope key; the "fleet" key is
     // NOT read here — fleet contribution is its own setting above.
     description:
-      'What this Station offers to each shared space — repos it will run work in, agents it makes available, and model connections it contributes. Nothing is offered until you turn this on and name the resources. Fleet contribution is configured separately.',
+      'What this Station offers to each shared space — repos it will run work in, agents it makes available, and providers it contributes. Nothing is offered until you turn this on and name the resources. Fleet contribution is configured separately.',
     // No `defaultValue`, for the same reason `fleetContribution` has none:
     // absent is not a synthesizable value, it is the off state itself.
     // `isContributionEnabled` (contribution.ts) is the single fail-closed read.
@@ -880,8 +968,8 @@ export const APP_SETTINGS_REGISTRY = [
     descriptor: { kind: 'composite' },
     label: 'About you',
     help: 'Chats run by Station’s own engine include what you said about your role and the detail you want back.',
-    // station#2652. Persisted as `{ role?, comfort? }` from the first-run
-    // "About you" step. The description states the reach honestly: this is
+    // station#2652. Persisted as `{ role?, comfort? }` from the About you row in
+    // Settings (it was once a first-run step). The description states the reach honestly: this is
     // read on Station's own engine's turn path only, and no default is
     // assumed when the questions go unanswered.
     description:
@@ -896,16 +984,34 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'First run',
-    help: 'Station offers the guided first run only while this records that you have neither finished nor skipped it.',
+    help: 'A record kept for this Station of whether its first run was left undecided, completed or skipped, which Home does not read.',
     // UX audit RT-02/SHELL-12. Persisted as `{ status, completedAt?,
-    // skippedAt? }`. Registered so `PUT /config/app` accepts the write the
-    // first-run chapter makes when it is completed or deferred; it has no
-    // Settings control (see `DEFERRED_COMPOSITE_KEYS`).
+    // skippedAt? }`. It is a compatibility record: the guided first-run
+    // chapter it was written for is gone (first run is Home itself), but the
+    // stored record and its transition stay so existing homes keep their
+    // history. It has no Settings control (see `DEFERRED_COMPOSITE_KEYS`).
+    // `PUT /config/app` refuses it outright. The only writer is the dedicated
+    // forward-only transition, `POST /config/first-run`, which accepts
+    // `{ status: 'skipped' | 'completed' }` and stamps the timestamp itself;
+    // `pending` is written once, when a home is created.
     description:
-      'Whether the guided first run has been offered on this Station and what you did with it. Written by the first-run chapter itself; absent means this home predates the chapter and it is not offered.',
+      'Whether this Station\u2019s first run was left undecided, completed or skipped. Kept as a compatibility record; Home no longer runs a guided first run and does not read it. Written only by the dedicated first-run transition (`POST /config/first-run`), never by the general config write; absent means this home predates the record.',
     // No `defaultValue`: absent is not a synthesizable value here, it is
     // "this home predates the field", which is a different state from
     // `pending` — see `AppConfig.firstRun`.
+  }),
+  defineSetting({
+    key: 'newChatDefault',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Default for new chats',
+    help: 'The agent a new chat starts with when nothing closer names one.',
+    description:
+      'The agent new chats on this Station start with, and whether Station chose the first engine signed in or a person chose it. Written only through POST /config/new-chat-default; absent means Station has not chosen one yet.',
+    // Stored, and used when a new chat starts; no page shows or changes it
+    // yet, and it is not a Settings row. The generic config write refuses
+    // it, so the "recorded once" rule cannot be skipped.
+    userFacing: false,
   }),
 ] as const satisfies readonly SettingDefinition[];
 
@@ -981,6 +1087,31 @@ const REGISTRY_BY_KEY: ReadonlyMap<string, SettingDefinition> = new Map(
 const INTERNAL_FIELD_SET: ReadonlySet<string> = new Set(
   INTERNAL_APP_CONFIG_FIELDS,
 );
+
+/**
+ * Settings whose writes require a dedicated server check. Generic writers,
+ * including offline CLI writes, report the supported entry point.
+ */
+export const ROUTE_WRITTEN_APP_CONFIG_KEYS = {
+  providerAllowanceReceipts:
+    'the operator’s engine account page (PUT /config/app)',
+  firstRun: 'POST /config/first-run',
+  newChatDefault: 'POST /config/new-chat-default',
+} as const satisfies Partial<Record<keyof AppConfig, string>>;
+
+/** The refusal for a generic write naming a route-written key, if any. */
+export function routeWrittenKeyRefusal(
+  updates: Record<string, unknown>,
+): string | undefined {
+  // `in` rather than `Object.hasOwn`: SDK consumers compile contracts for
+  // ES2020. `updates` is a parsed request body or a CLI-built literal.
+  const key = Object.keys(ROUTE_WRITTEN_APP_CONFIG_KEYS).find(
+    (candidate) => candidate in updates,
+  ) as keyof typeof ROUTE_WRITTEN_APP_CONFIG_KEYS | undefined;
+  return key
+    ? `${key} is written through ${ROUTE_WRITTEN_APP_CONFIG_KEYS[key]}; no settings were saved.`
+    : undefined;
+}
 
 export interface SanitizeAppConfigUpdateResult {
   accepted: Partial<AppConfig>;
@@ -1191,12 +1322,25 @@ function describeDescriptorViolation(
  * it) and the SDK/UI (`useConfigProvenanceQuery`, `ProvenanceBadge.tsx`,
  * which consume it) share one type instead of each declaring its own copy.
  */
-export type SettingProvenanceSource = 'file' | 'env' | 'default';
+export type SettingProvenanceSource = 'file' | 'env' | 'default' | 'managed';
 
 export interface SettingProvenanceEntry {
   source: SettingProvenanceSource;
   /** Which env var supplied the value, for `source: 'env'` only. */
   envVar?: string;
+  /**
+   * For `source: 'managed'` only (#4517): whether the machine's managed
+   * policy fixes the value (`true`, users cannot change it) or supplies a
+   * default because nothing closer chose one (`false`). Precedence is
+   * managed lock > project > Station > environment > managed default >
+   * built-in default; the entry names whichever of those the value came
+   * from, never a value.
+   */
+  locked?: boolean;
+  /** For `source: 'managed'` only: the organization the policy names. */
+  organization?: string;
+  /** For `source: 'managed'` only: the policy's support link, when it has one. */
+  supportUrl?: string;
   /**
    * WHICH stored document the value came from, for `source: 'file'`
    * (#2144 slice 2). `source` names the kind of origin; a Station file and a

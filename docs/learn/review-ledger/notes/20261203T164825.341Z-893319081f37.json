@@ -1,0 +1,13 @@
+{
+  "revision": "7b88601ede35a7b6aa3013a8cdb2890a3e044d9d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Added one inventory line for DetailFooterSlot.tsx, covered by the DetailHeader mobile footer geometry test; no claim in this page changes.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Added one inventory line for DetailFooterSlot.tsx, covered by the DetailHeader mobile footer geometry test; no claim in this page changes.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Added one inventory line for DetailFooterSlot.tsx, covered by the DetailHeader mobile footer geometry test; no claim in this page changes.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Added one inventory line for DetailFooterSlot.tsx, covered by the DetailHeader mobile footer geometry test; no claim in this page changes.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

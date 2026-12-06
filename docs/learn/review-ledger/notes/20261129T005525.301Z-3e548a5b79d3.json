@@ -1,0 +1,9 @@
+{
+  "revision": "3c53a17dab3a86360d8783b4ee3d99d9943d7261",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked for Station orchestration instructions claims after the station-orchestration-instructions preview was retired: the guidance is now ordinary behavior for Agents with Station tools, an Agent opts out with tools.stationInstructions false, the first turn shows a receipt, and explicit user instructions take precedence. Stale preview wording was corrected in this branch; nothing else this document says is affected by this source change.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked for Station orchestration instructions claims after the station-orchestration-instructions preview was retired: the guidance is now ordinary behavior for Agents with Station tools, an Agent opts out with tools.stationInstructions false, the first turn shows a receipt, and explicit user instructions take precedence. Stale preview wording was corrected in this branch; nothing else this document says is affected by this source change.","inputs":["src-server/services/agents/agent-service.ts"]}
+  ]
+}

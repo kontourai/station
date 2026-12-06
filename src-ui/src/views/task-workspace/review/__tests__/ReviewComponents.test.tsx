@@ -965,16 +965,16 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
   const { rerender } = render(
     <ReviewThreadCard thread={threads[3]} {...props} />,
   );
-  expect(screen.getByText('Queued').getAttribute('title')).toBe(
-    'Queued: agent is working',
-  );
+  expect(screen.getByRole('img', { name: 'Received' })).toBeTruthy();
   rerender(
     <ReviewThreadCard
       thread={{ ...threads[3], deliveryStatus: 'unconfirmed' }}
       {...props}
     />,
   );
-  expect(screen.getByText('Unconfirmed')).toBeTruthy();
+  expect(
+    screen.getAllByText('May have reached the agent').length,
+  ).toBeGreaterThan(0);
   expect(screen.queryByText('Queued')).toBeNull();
   rerender(
     <ReviewThreadCard
@@ -982,16 +982,12 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
       {...props}
     />,
   );
-  const failure = screen.getByText('Not sent');
-  expect(failure.getAttribute('title')).toBe('Delivery failed');
+  const failure = screen.getAllByText('Not sent')[0]!;
   expect(failure.closest('header')).toBeTruthy();
-  expect(failure.querySelector('svg')).toBeTruthy();
   expect(screen.queryByText('Delivery failed')).toBeNull();
-  const retry = screen.getByRole('button', { name: 'Retry sending thread 8' });
+  const retry = screen.getByRole('button', { name: 'Retry' });
   expect(retry.parentElement?.querySelector('button')).toBe(retry);
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Retry sending thread 8' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() => expect(send).toHaveBeenCalledWith(['failed'], 'send'));
   rerender(
     <ReviewThreadCard
@@ -1002,14 +998,14 @@ it('shows queued and unconfirmed delivery distinctly and retries failed sends', 
       {...props}
     />,
   );
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(
-    screen.queryByRole('button', { name: 'Retry sending thread 8' }),
-  ).toBeNull();
-  expect(screen.queryByText('Not sent')).toBeNull();
+    screen
+      .getAllByRole('status')
+      .some((node) => node.textContent === 'Not sent'),
+  ).toBe(false);
   expect(screen.queryByText('Delivery failed')).toBeNull();
-  expect(screen.getByText('Queued').getAttribute('title')).toBe(
-    'Queued: agent is working',
-  );
+  expect(screen.getByRole('img', { name: 'Received' })).toBeTruthy();
 });
 
 it('clamps the selection composer inside the viewport near its bottom-right edge', () => {
@@ -1140,6 +1136,26 @@ it('copies a standalone thread with artifact context when an agent cannot receiv
     expect(writeText.mock.calls[0][0]).toContain(
       'ERP rounds half-up on the sum.',
     );
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
+
+it('reports a link copy the origin cannot do instead of failing with a TypeError', async () => {
+  // Plain http: `navigator.clipboard` does not exist at all.
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: undefined,
+  });
+  try {
+    render(<ReviewThreadCard thread={threads[0]} {...actions()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Thread 1 actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }));
+    expect(
+      await screen.findByText("Couldn't copy to the clipboard"),
+    ).toBeTruthy();
   } finally {
     if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor);
     else Reflect.deleteProperty(navigator, 'clipboard');

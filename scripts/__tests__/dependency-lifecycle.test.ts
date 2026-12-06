@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
@@ -6,8 +6,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -15,11 +17,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  check,
   describeFailure,
   INERT_INSTALL_TIMEOUT_ENV,
   inertInstallTimeout,
@@ -37,6 +41,10 @@ import {
   REPOSITORY_LIFECYCLE_SOURCES,
 } from '../dependency-lifecycle-workflow-gate.mjs';
 import { installGitIntegration } from '../install-git-hooks.mjs';
+import {
+  DEPENDENCY_INSTALL_GUARD,
+  DEPENDENCY_INSTALL_RECORD_PREFIX,
+} from '../lib/dependency-install-retirement.mjs';
 import {
   allowlistDigest,
   assertNodePtyPrebuildConsistency,
@@ -69,6 +77,222 @@ import {
 
 const root = resolve(import.meta.dirname, '../..');
 const makeTempDir = trackTempDirs();
+
+async function installerCustodyJourney(
+  mode: 'deadline' | 'owner-loss' | 'success',
+) {
+  const directory = makeTempDir('station-installer-custody-');
+  const checkout = join(directory, 'checkout');
+  const controlRoot = join(directory, 'control');
+  mkdirSync(checkout);
+  mkdirSync(controlRoot);
+  writeFileSync(
+    join(checkout, 'package.json'),
+    JSON.stringify({ packageManager: 'pnpm@11.25.0' }),
+  );
+  const writer = join(directory, 'writer.cjs');
+  writeFileSync(
+    writer,
+    `const fs = require('node:fs');
+const path = require('node:path');
+const directory = process.argv[2];
+fs.writeFileSync(path.join(directory, 'writer.json'), JSON.stringify({pid: process.pid, parent: process.ppid}));
+setInterval(() => {
+  if (fs.existsSync(path.join(directory, 'release'))) {
+    fs.writeFileSync(path.join(directory, 'released'), 'released');
+    process.exit(0);
+  }
+  fs.appendFileSync(path.join(directory, 'heartbeat'), '.');
+}, 25);
+setTimeout(() => process.exit(0), 45000);`,
+  );
+  const manager = join(directory, 'pnpm.cjs');
+  writeFileSync(
+    manager,
+    `const fs = require('node:fs');
+const {spawn} = require('node:child_process');
+if (process.argv[2] !== 'install' || !process.argv.includes('--ignore-scripts') || !process.argv.includes('--frozen-lockfile') || process.env.npm_config_ignore_scripts !== 'true') process.exit(72);
+fs.mkdirSync('node_modules');
+fs.writeFileSync('node_modules/partial', 'unverified');
+fs.writeFileSync('manager.json', JSON.stringify({pid:process.pid,parent:process.ppid}));
+spawn(process.execPath, [${JSON.stringify(writer)}, process.cwd()], {stdio:'ignore',detached:process.platform === 'win32'});
+setInterval(() => { if(fs.existsSync('release') || (${JSON.stringify(mode === 'success')} && fs.existsSync('heartbeat'))) process.exit(0); }, 25);
+setTimeout(() => process.exit(0), 45000);`,
+  );
+  const npm = join(directory, 'npm-cli.js');
+  writeFileSync(
+    npm,
+    `const fs = require('node:fs');
+const {spawn} = require('node:child_process');
+const args = process.argv.slice(2);
+if (JSON.stringify(args.slice(0,5)) !== JSON.stringify(['exec','--yes','--package=pnpm@11.25.0','--','pnpm'])) process.exit(73);
+fs.writeFileSync('launcher.json', JSON.stringify({pid:process.pid,parent:process.ppid}));
+const manager = spawn(process.execPath, [${JSON.stringify(manager)}, ...args.slice(5)], {stdio:'inherit'});
+if (${JSON.stringify(mode === 'success')}) manager.once('exit', status => process.exit(status ?? 74));
+setInterval(() => { if(fs.existsSync('release')) process.exit(0); }, 25);
+setTimeout(() => process.exit(0), 45000);`,
+  );
+  const ownerScript = join(directory, 'owner.mjs');
+  writeFileSync(
+    ownerScript,
+    `import {writeFileSync,readFileSync} from 'node:fs';
+import {install,pnpmCommand,pnpmInvocation,reportCliFailure} from ${JSON.stringify(pathToFileURL(join(root, 'scripts/dependency-lifecycle.mjs')).href)};
+try {
+  await install({}, {
+    root:${JSON.stringify(checkout)}, nodePath:process.execPath,
+    pnpmInvocation: options => pnpmInvocation({...options,env:{PATH:'',npm_execpath:${JSON.stringify(npm)}}}),
+    command:()=>{},check:()=>({entries:[]}),pnpmCommand,
+    stageLifecyclePrebuilds:()=>{},runApprovedHooks:()=>{},stationOwnedHooks:()=>{},
+    verify:async()=>{
+      if (${JSON.stringify(mode !== 'success')}) throw new Error('verification ran before failed custody settled');
+      const stopped = readFileSync('heartbeat','utf8');
+      const writer = JSON.parse(readFileSync('writer.json','utf8'));
+      if (process.platform === 'win32') {
+        let alive = false;
+        try {process.kill(writer.pid,0); alive = true;} catch(error) {if(error.code !== 'ESRCH') throw error;}
+        if (alive) throw new Error('writer survived until verification');
+      }
+      await new Promise(resolve => setTimeout(resolve,150));
+      if (readFileSync('heartbeat','utf8') !== stopped) throw new Error('writer changed tree during verification');
+      writeFileSync('verified',stopped);
+    },generateBuildInputs:()=>{}
+  });
+} catch(error) {process.exitCode=reportCliFailure(error);}`,
+  );
+  const control = spawn(process.execPath, [writer, controlRoot], {
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  const owner = spawn(process.execPath, [ownerScript], {
+    cwd: checkout,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    env: {
+      ...process.env,
+      [INERT_INSTALL_TIMEOUT_ENV]: mode === 'deadline' ? '10000' : '60000',
+    },
+  });
+  let stderr = '';
+  owner.stderr.on('data', (chunk) => {
+    stderr += chunk.toString();
+  });
+  owner.stdout.resume();
+  const ownerExit = new Promise<number | null>((resolve, reject) => {
+    owner.once('error', reject);
+    owner.once('exit', resolve);
+  });
+  const controlExit = new Promise((resolve, reject) => {
+    control.once('error', reject);
+    control.once('exit', resolve);
+  });
+  try {
+    await vi.waitFor(
+      () => {
+        expect(existsSync(join(checkout, 'heartbeat')), stderr).toBe(true);
+        expect(existsSync(join(controlRoot, 'heartbeat'))).toBe(true);
+      },
+      { timeout: 20000, interval: 25 },
+    );
+    const identities = Object.fromEntries(
+      ['launcher', 'manager', 'writer'].map((name) => [
+        name,
+        JSON.parse(readFileSync(join(checkout, `${name}.json`), 'utf8')),
+      ]),
+    );
+    expect(identities.manager.parent).toBe(identities.launcher.pid);
+    expect(identities.writer.parent).toBe(identities.manager.pid);
+    if (mode === 'owner-loss') expect(owner.kill('SIGKILL')).toBe(true);
+    const status = await ownerExit;
+    if (mode === 'deadline') {
+      expect(status, stderr).toBe(1);
+      expect(stderr).toContain('10000 ms deadline');
+    }
+    if (mode === 'success') expect(status, stderr).toBe(0);
+    await vi.waitFor(
+      () => {
+        if (process.platform === 'win32') {
+          for (const identity of Object.values(identities))
+            expect(
+              () => process.kill(identity.pid, 0),
+              JSON.stringify(identities),
+            ).toThrow();
+        }
+      },
+      { timeout: 5000, interval: 25 },
+    );
+    const stopped = readFileSync(join(checkout, 'heartbeat'), 'utf8');
+    const controlBefore = readFileSync(
+      join(controlRoot, 'heartbeat'),
+      'utf8',
+    ).length;
+    await vi.waitFor(
+      () =>
+        expect(
+          readFileSync(join(controlRoot, 'heartbeat'), 'utf8').length,
+        ).toBeGreaterThan(controlBefore + 3),
+      { timeout: 2000, interval: 25 },
+    );
+    expect(
+      readFileSync(join(checkout, 'heartbeat'), 'utf8'),
+      JSON.stringify(identities),
+    ).toBe(stopped);
+    expect(() => process.kill(control.pid!, 0)).not.toThrow();
+    expect(existsSync(join(checkout, 'verified'))).toBe(mode === 'success');
+    expect(readFileSync(join(checkout, 'node_modules/partial'), 'utf8')).toBe(
+      'unverified',
+    );
+    if (mode === 'success') {
+      expect(readFileSync(join(checkout, 'verified'), 'utf8')).toBe(stopped);
+      expect(existsSync(join(checkout, DEPENDENCY_INSTALL_GUARD))).toBe(false);
+      const records = readdirSync(checkout).filter((name) =>
+        name.startsWith(DEPENDENCY_INSTALL_RECORD_PREFIX),
+      );
+      expect(records).toHaveLength(1);
+      expect(
+        JSON.parse(
+          readFileSync(join(checkout, records[0], 'receipt.json'), 'utf8'),
+        ).phase,
+      ).toBe('verified');
+    } else {
+      expect(
+        JSON.parse(
+          readFileSync(
+            join(checkout, DEPENDENCY_INSTALL_GUARD, 'receipt.json'),
+            'utf8',
+          ),
+        ).phase,
+      ).toBe(mode === 'deadline' ? 'failed' : 'installing');
+    }
+    console.log(
+      'installer custody receipt',
+      JSON.stringify({
+        mode,
+        owner: owner.pid,
+        control: control.pid,
+        identities,
+        status,
+      }),
+    );
+  } finally {
+    writeFileSync(join(checkout, 'release'), 'release');
+    writeFileSync(join(controlRoot, 'release'), 'release');
+    owner.kill('SIGKILL');
+    await ownerExit;
+    await controlExit;
+    if (existsSync(join(checkout, 'writer.json'))) {
+      const writerPid = JSON.parse(
+        readFileSync(join(checkout, 'writer.json'), 'utf8'),
+      ).pid;
+      await vi.waitFor(
+        () => {
+          if (existsSync(join(checkout, 'released'))) return;
+          expect(() => process.kill(writerPid, 0)).toThrow();
+        },
+        { timeout: 5000, interval: 25 },
+      );
+    }
+  }
+}
 const policy = JSON.parse(
   readFileSync(
     resolve(root, 'config/dependency-lifecycle-allowlist.json'),
@@ -314,6 +538,47 @@ function executeCapturedPtyChild({
 }
 
 describe('dependency lifecycle policy', () => {
+  it.each([false, true])(
+    'warns from the bootstrap check within 14 UTC days (GitHub Actions: %s)',
+    (githubActions) => {
+      const allowlist = structuredClone(policy);
+      for (const entry of allowlist.entries) entry.expiresAt = '2030-02-01';
+      const [lastDay, boundary, outside] = allowlist.entries;
+      lastDay.expiresAt = '2030-01-01';
+      boundary.expiresAt = '2030-01-15';
+      outside.expiresAt = '2030-01-16';
+
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2030-01-01T23:59:59.000Z'));
+      vi.stubEnv('GITHUB_ACTIONS', githubActions ? 'true' : undefined);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const prefix = githubActions
+        ? '::warning title=Dependency lifecycle approval expiring::'
+        : '[dependency-lifecycle] WARN: ';
+      try {
+        expect(check({ cwd: root, bootstrap: true, allowlist })).toBe(
+          allowlist,
+        );
+        expect(warn.mock.calls).toEqual(
+          [lastDay, boundary].map(({ path, purl, owner, expiresAt }) => [
+            `${prefix}${path} (${purl}, owner: ${owner}) is approved through ${expiresAt} UTC. Review this approval before it expires.`,
+          ]),
+        );
+
+        vi.setSystemTime(new Date('2030-01-02T00:00:00.000Z'));
+        warn.mockClear();
+        expect(() => check({ cwd: root, bootstrap: true, allowlist })).toThrow(
+          'approval has expired',
+        );
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+        vi.unstubAllEnvs();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('requires the PTY marker and a natural zero exit', () => {
     expect(() => assertPtyHandshakeOutcome('')).toThrow('no parseable outcome');
     expect(() =>
@@ -940,7 +1205,9 @@ describe('dependency lifecycle policy', () => {
       }),
     ).toEqual([]);
     expect(allowlistDigest(policy)).toMatch(/^[a-f0-9]{64}$/);
-    expect(expectedLifecyclePurls(policy)).toContain('pkg:npm/node-pty@1.1.0');
+    expect(expectedLifecyclePurls(policy)).toContain(
+      'pkg:npm/node-pty@1.2.0-beta.18',
+    );
   });
 
   it.each([
@@ -1283,13 +1550,10 @@ describe('dependency lifecycle policy', () => {
     ]);
     for (const arch of ['x64', 'arm64'])
       expect(pty.artifact.platforms[`win32/${arch}`]).toEqual([
-        `prebuilds/win32-${arch}/pty.node`,
         `prebuilds/win32-${arch}/conpty.node`,
         `prebuilds/win32-${arch}/conpty_console_list.node`,
         `prebuilds/win32-${arch}/conpty/conpty.dll`,
         `prebuilds/win32-${arch}/conpty/OpenConsole.exe`,
-        `prebuilds/win32-${arch}/winpty.dll`,
-        `prebuilds/win32-${arch}/winpty-agent.exe`,
       ]);
   });
 
@@ -1357,6 +1621,106 @@ describe('dependency lifecycle policy', () => {
       ).toBeUndefined();
     }
   });
+
+  // This child-hook boundary exercises Linux selection on non-Linux hosts;
+  // the native matrix below proves compilation with the real upstream script.
+  it.each([
+    {
+      mode: 'source policy',
+      source: true,
+      optOut: undefined,
+      expected: 'true',
+    },
+    {
+      mode: 'prebuild policy',
+      source: false,
+      optOut: undefined,
+      expected: null,
+    },
+    {
+      mode: 'explicit source opt-out',
+      source: false,
+      optOut: 'true',
+      expected: 'true',
+    },
+    {
+      mode: 'same-name non-terminal proof',
+      source: true,
+      optOut: 'false',
+      proof: 'no-build-fallback',
+      expected: 'false',
+    },
+    {
+      mode: 'source policy overrides false',
+      source: true,
+      optOut: 'false',
+      expected: 'true',
+    },
+  ])(
+    'executes a Linux native hook with the approved build mode: $mode',
+    ({ source, optOut, expected, proof = 'node-pty-smoke' }) => {
+      const fixtureRoot = makeTempDir('station-native-mode-');
+      const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      vi.stubEnv('npm_config_build_from_source', optOut);
+      try {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
+        const packageRoot = resolve(fixtureRoot, 'node_modules/node-pty');
+        mkdirSync(resolve(packageRoot, 'scripts'), { recursive: true });
+        writeFileSync(
+          resolve(packageRoot, 'package.json'),
+          JSON.stringify({
+            name: 'node-pty',
+            version: '1.0.0',
+            scripts: { install: 'node scripts/observe.mjs' },
+          }),
+        );
+        writeFileSync(
+          resolve(packageRoot, 'scripts/observe.mjs'),
+          'import { writeFileSync } from "node:fs"; writeFileSync("mode.json", JSON.stringify({ source: process.env.npm_config_build_from_source ?? null }));',
+        );
+        runApprovedHooks(
+          {
+            entries: [
+              {
+                scope: 'root',
+                lock: 'package-lock.json',
+                path: 'node_modules/node-pty',
+                name: 'node-pty',
+                version: '1.0.0',
+                decision: 'execute',
+                platform: { os: [], cpu: [] },
+                hooks: [
+                  { name: 'install', command: 'node scripts/observe.mjs' },
+                ],
+                artifact: {
+                  path: 'build/Release/pty.node',
+                  proof,
+                  platforms: {
+                    [`linux/${process.arch}`]: [
+                      source
+                        ? 'build/Release/pty.node'
+                        : `prebuilds/linux-${process.arch}/pty.node`,
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+          { cwd: fixtureRoot },
+        );
+        expect(
+          JSON.parse(readFileSync(resolve(packageRoot, 'mode.json'), 'utf8'))
+            .source,
+        ).toBe(expected);
+        expect(process.env.npm_config_build_from_source).toBe(optOut);
+      } finally {
+        Object.defineProperty(process, 'platform', platform);
+        vi.unstubAllEnvs();
+        log.mockRestore();
+      }
+    },
+  );
 
   it('converts a failed degradable build into a loud DEGRADED report and keeps installing (#1244)', () => {
     const fixtureRoot = mkdtempSync(resolve(tmpdir(), 'station-lifecycle-'));
@@ -1475,16 +1839,23 @@ describe('dependency lifecycle policy', () => {
     }
   });
 
-  it.skipIf(process.platform !== 'linux')(
-    'builds a reviewed native hook from the CI Node headers without a header download',
-    () => {
+  it
+    .skipIf(process.platform !== 'linux')
+    .each(['generic', 'source', 'pinned'] as const)(
+    'honors reviewed native source/prebuild policy with CI headers (%s)',
+    (mode) => {
       const fixtureRoot = makeTempDir('station-native-headers-');
-      const packageRoot = resolve(fixtureRoot, 'node_modules/header-probe');
+      const name = mode === 'generic' ? 'header-probe' : 'node-pty';
+      const target = mode === 'generic' ? 'header_probe' : 'pty';
+      const packageRoot = resolve(fixtureRoot, 'node_modules', name);
+      const prebuild = `prebuilds/linux-${process.arch}/pty.node`;
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const variables = [
         'GITHUB_ACTIONS',
         'npm_config_nodedir',
         'npm_config_devdir',
         'npm_config_disturl',
+        'npm_config_build_from_source',
       ];
       const original = variables.map((key) => [key, process.env[key]] as const);
       try {
@@ -1493,19 +1864,56 @@ describe('dependency lifecycle policy', () => {
         writeFileSync(
           resolve(packageRoot, 'package.json'),
           JSON.stringify({
-            name: 'header-probe',
+            name,
             version: '1.0.0',
             scripts: { install: hook },
           }),
         );
-        writeFileSync(
-          resolve(packageRoot, 'scripts/prebuild.js'),
-          'process.exit(1);',
-        );
+        if (mode === 'generic') {
+          writeFileSync(
+            resolve(packageRoot, 'scripts/prebuild.js'),
+            "require('node:fs').writeFileSync('source-option.marker', process.env.npm_config_build_from_source); process.exit(1);",
+          );
+        } else {
+          copyFileSync(
+            resolve(root, 'node_modules/node-pty/scripts/prebuild.js'),
+            resolve(packageRoot, 'scripts/prebuild.js'),
+          );
+          mkdirSync(resolve(packageRoot, `prebuilds/linux-${process.arch}`), {
+            recursive: true,
+          });
+          const archivePrebuild = Buffer.from(
+            'archive binary is not source-build approval',
+          );
+          writeFileSync(resolve(packageRoot, prebuild), archivePrebuild);
+          const manifestDir = resolve(
+            fixtureRoot,
+            'packaging/node-pty-prebuilds',
+          );
+          mkdirSync(manifestDir, { recursive: true });
+          writeFileSync(
+            resolve(manifestDir, 'manifest.json'),
+            JSON.stringify({
+              schemaVersion: 1,
+              package: 'node-pty',
+              version: '1.0.0',
+              artifacts:
+                mode === 'pinned'
+                  ? {
+                      [`linux-${process.arch}`]: {
+                        sha256: createHash('sha256')
+                          .update(archivePrebuild)
+                          .digest('hex'),
+                      },
+                    }
+                  : {},
+            }),
+          );
+        }
         writeFileSync(
           resolve(packageRoot, 'binding.gyp'),
           JSON.stringify({
-            targets: [{ target_name: 'header_probe', sources: ['probe.cc'] }],
+            targets: [{ target_name: target, sources: ['probe.cc'] }],
           }),
         );
         writeFileSync(
@@ -1513,6 +1921,7 @@ describe('dependency lifecycle policy', () => {
           '#include <node.h>\nNODE_MODULE_INIT() {}\n',
         );
         process.env.GITHUB_ACTIONS = 'true';
+        process.env.npm_config_build_from_source = 'false';
         delete process.env.npm_config_nodedir;
         process.env.npm_config_devdir = resolve(
           fixtureRoot,
@@ -1525,39 +1934,56 @@ describe('dependency lifecycle policy', () => {
               {
                 scope: 'root',
                 lock: 'package-lock.json',
-                path: 'node_modules/header-probe',
-                name: 'header-probe',
+                path: `node_modules/${name}`,
+                name,
                 version: '1.0.0',
                 decision: 'execute',
                 platform: { os: [], cpu: [] },
                 hooks: [{ name: 'install', command: hook }],
                 artifact: {
-                  path: 'build/Release/header_probe.node',
-                  proof: 'fixture',
+                  path:
+                    mode === 'pinned'
+                      ? prebuild
+                      : `build/Release/${target}.node`,
+                  proof: mode === 'generic' ? 'fixture' : 'node-pty-smoke',
                 },
               },
             ],
           },
           { cwd: fixtureRoot },
         );
-        execFileSync(
-          process.execPath,
-          [
-            '-e',
-            'require(process.argv[1])',
-            resolve(packageRoot, 'build/Release/header_probe.node'),
-          ],
-          {
-            windowsHide: true,
-            timeout: 10_000,
-            stdio: 'ignore',
-          },
-        );
+        expect(process.env.npm_config_build_from_source).toBe('false');
+        if (mode === 'generic') {
+          expect(
+            readFileSync(resolve(packageRoot, 'source-option.marker'), 'utf8'),
+          ).toBe('false');
+        }
+        const built = resolve(packageRoot, `build/Release/${target}.node`);
+        if (mode === 'pinned') {
+          expect(existsSync(built)).toBe(false);
+          expect(readFileSync(resolve(packageRoot, prebuild), 'utf8')).toBe(
+            'archive binary is not source-build approval',
+          );
+        } else {
+          expect(existsSync(built)).toBe(true);
+          execFileSync(
+            process.execPath,
+            ['-e', 'require(process.argv[1])', built],
+            {
+              windowsHide: true,
+              timeout: 10_000,
+              stdio: 'ignore',
+            },
+          );
+          if (mode === 'source')
+            expect(existsSync(resolve(packageRoot, 'prebuilds'))).toBe(false);
+        }
         expect(
-          existsSync(resolve(packageRoot, 'build/Release/header_probe.node')),
-        ).toBe(true);
+          warn.mock.calls.some((call) => String(call[0]).includes('DEGRADED')),
+        ).toBe(false);
         expect(existsSync(process.env.npm_config_devdir)).toBe(false);
       } finally {
+        warn.mockRestore();
         for (const [key, value] of original) {
           if (value === undefined) delete process.env[key];
           else process.env[key] = value;
@@ -1700,7 +2126,7 @@ describe('dependency lifecycle policy', () => {
       mkdirSync(packageRoot, { recursive: true });
       writeFileSync(
         resolve(packageRoot, 'package.json'),
-        JSON.stringify({ name: 'node-pty', version: '1.1.0' }),
+        JSON.stringify({ name: 'node-pty', version: ptyEntry().version }),
       );
       const artifactDir = resolve(
         fixtureRoot,
@@ -1716,7 +2142,7 @@ describe('dependency lifecycle policy', () => {
         JSON.stringify({
           schemaVersion: 1,
           package: 'node-pty',
-          version: '1.1.0',
+          version: ptyEntry().version,
           artifacts: { 'linux-arm64': { sha256 } },
         }),
       );
@@ -1739,6 +2165,59 @@ describe('dependency lifecycle policy', () => {
         rmSync(fixtureRoot, { recursive: true, force: true });
       }
     });
+
+    it('removes an unapproved bundled Linux target so the install hook must compile', () => {
+      const { fixtureRoot, packageRoot } = stagingFixture();
+      const bundled = resolve(packageRoot, 'prebuilds/linux-x64');
+      const other = resolve(packageRoot, 'prebuilds/darwin-arm64');
+      try {
+        mkdirSync(bundled, { recursive: true });
+        mkdirSync(other, { recursive: true });
+        writeFileSync(
+          resolve(bundled, 'pty.node'),
+          'unapproved upstream binary',
+        );
+        writeFileSync(resolve(other, 'pty.node'), 'other platform');
+        const result = stageNodePtyPrebuild(fixtureRoot, ptyEntry(), {
+          platform: 'linux',
+          arch: 'x64',
+          env: {},
+        });
+        expect(result.staged).toBe(false);
+        expect(existsSync(bundled)).toBe(false);
+        expect(readFileSync(resolve(other, 'pty.node'), 'utf8')).toBe(
+          'other platform',
+        );
+      } finally {
+        rmSync(fixtureRoot, { recursive: true, force: true });
+      }
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'refuses a redirected unapproved target without deleting outside the package',
+      () => {
+        const { fixtureRoot, packageRoot } = stagingFixture();
+        const outside = resolve(fixtureRoot, 'outside');
+        try {
+          mkdirSync(outside);
+          writeFileSync(resolve(outside, 'pty.node'), 'retained');
+          mkdirSync(resolve(packageRoot, 'prebuilds'));
+          symlinkSync(outside, resolve(packageRoot, 'prebuilds/linux-x64'));
+          expect(() =>
+            stageNodePtyPrebuild(fixtureRoot, ptyEntry(), {
+              platform: 'linux',
+              arch: 'x64',
+              env: {},
+            }),
+          ).toThrow(/redirected by a symlink/);
+          expect(readFileSync(resolve(outside, 'pty.node'), 'utf8')).toBe(
+            'retained',
+          );
+        } finally {
+          rmSync(fixtureRoot, { recursive: true, force: true });
+        }
+      },
+    );
 
     it('aborts on a digest mismatch instead of staging a tampered artifact', () => {
       const { fixtureRoot, packageRoot } = stagingFixture({
@@ -1802,7 +2281,7 @@ describe('dependency lifecycle policy', () => {
         assertNodePtyPrebuildConsistency(policy, {
           schemaVersion: 1,
           package: 'node-pty',
-          version: '1.1.0',
+          version: '1.2.0-beta.18',
           artifacts: { 'linux-arm64': { sha256: 'a'.repeat(64) } },
         }),
       ).toThrow(/disagree for linux-arm64/);
@@ -1860,7 +2339,7 @@ describe('dependency lifecycle policy', () => {
         mkdirSync(resolve(helper, '..'), { recursive: true });
         writeFileSync(
           resolve(packageRoot, 'package.json'),
-          JSON.stringify({ name: 'node-pty', version: '1.1.0' }),
+          JSON.stringify({ name: 'node-pty', version: '1.2.0-beta.18' }),
         );
         writeFileSync(helper, '#!/bin/sh\nexit 0\n');
         chmodSync(helper, 0o644);
@@ -1992,7 +2471,7 @@ describe('dependency lifecycle policy', () => {
       });
       writeFileSync(
         resolve(packageRoot, 'package.json'),
-        JSON.stringify({ name: 'node-pty', version: '1.1.0' }),
+        JSON.stringify({ name: 'node-pty', version: '1.2.0-beta.18' }),
       );
       writeFileSync(helper, '#!/bin/sh\nexit 0\n');
       symlinkSync(
@@ -2074,6 +2553,119 @@ describe('dependency lifecycle policy', () => {
       ).toThrow(INERT_INSTALL_TIMEOUT_ENV);
     }
   });
+
+  it('reports the real inert timeout and refuses a retry until the failed install is isolated', async () => {
+    const fixture = makeTempDir('station-inert-timeout-');
+    const checkout = join(fixture, 'checkout');
+    const shim = join(fixture, 'pnpm.cjs');
+    mkdirSync(checkout);
+    writeFileSync(
+      join(checkout, 'package.json'),
+      JSON.stringify({ packageManager: 'pnpm@11.8.0' }),
+    );
+    writeFileSync(
+      shim,
+      `const fs = require('node:fs');
+if (process.argv[2] === '--version') { console.log('11.8.0'); process.exit(0); }
+if (process.argv[2] !== 'install' || !process.argv.includes('--frozen-lockfile')) process.exit(3);
+fs.appendFileSync('attempts', 'install\\n');
+fs.mkdirSync('node_modules');
+if (!fs.existsSync('previous-attempt')) {
+  fs.writeFileSync('node_modules/partial', 'incomplete');
+  setInterval(() => {}, 1000);
+} else {
+  fs.writeFileSync('node_modules/complete', 'installed');
+}`,
+    );
+    const verify = vi.fn(() => {
+      expect(
+        readFileSync(join(checkout, 'node_modules/complete'), 'utf8'),
+      ).toBe('installed');
+      return { allowlist: {}, purls: [] };
+    });
+    const run = () =>
+      install(
+        {},
+        {
+          root: checkout,
+          nodePath: process.execPath,
+          pnpmInvocation: (options) =>
+            pnpmInvocation({ ...options, env: { npm_execpath: shim } }),
+          command: () => {},
+          check: () => ({ entries: [] }),
+          pnpmCommand,
+          stageLifecyclePrebuilds: () => {},
+          runApprovedHooks: () => {},
+          stationOwnedHooks: () => {},
+          verify,
+          generateBuildInputs: () => {},
+        },
+      );
+    await pnpmCommand(['--version'], checkout, {
+      command: process.execPath,
+      args: [shim],
+    });
+    vi.stubEnv(INERT_INSTALL_TIMEOUT_ENV, '1000');
+    try {
+      let failure: unknown;
+      try {
+        await run();
+      } catch (error) {
+        failure = error;
+      }
+      expect(failure).toBeInstanceOf(Error);
+      const log = vi.fn();
+      expect(reportCliFailure(failure, { log })).toBe(1);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringMatching(/1000 ms.*STATION_DEPENDENCY_INSTALL_TIMEOUT_MS/),
+      );
+      const guard = join(checkout, DEPENDENCY_INSTALL_GUARD);
+      expect(
+        JSON.parse(readFileSync(join(guard, 'receipt.json'), 'utf8')),
+      ).toMatchObject({
+        phase: 'failed',
+      });
+      expect(existsSync(join(checkout, 'node_modules/partial'))).toBe(true);
+      expect(verify).not.toHaveBeenCalled();
+      await expect(run()).rejects.toThrow(/installer guard already exists/);
+      expect(readFileSync(join(checkout, 'attempts'), 'utf8')).toBe(
+        'install\n',
+      );
+
+      const evidence = join(checkout, 'previous-attempt');
+      mkdirSync(evidence);
+      renameSync(
+        join(checkout, 'node_modules'),
+        join(evidence, 'node_modules'),
+      );
+      renameSync(guard, join(evidence, DEPENDENCY_INSTALL_GUARD));
+      await run();
+      expect(verify).toHaveBeenCalledOnce();
+      expect(readFileSync(join(checkout, 'attempts'), 'utf8')).toBe(
+        'install\ninstall\n',
+      );
+      expect(existsSync(join(evidence, 'node_modules/partial'))).toBe(true);
+      expect(existsSync(guard)).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('settles the npm fallback installer descendants before publishing timeout failure while preserving an unrelated writer', async () => {
+    await installerCustodyJourney('deadline');
+  }, 35000);
+
+  it('settles a status-zero npm fallback parent with a surviving writer before publishing verified dependencies', async () => {
+    await installerCustodyJourney('success');
+  }, 35000);
+
+  it.skipIf(process.platform !== 'win32')(
+    'settles the admitted installer Job on coordinator loss without touching an unrelated writer',
+    async () => {
+      await installerCustodyJourney('owner-loss');
+    },
+    35000,
+  );
 
   shellLauncherTest(
     'delegates cold launcher bootstrap to the lifecycle runner and preserves symlink, cwd, and arguments',
@@ -2530,6 +3122,29 @@ describe('describeFailure surfaces the cause chain', () => {
     expect(describeFailure('plain string')).toBe('plain string');
   });
 
+  it('reports both command and cleanup failures without exceeding diagnostic bounds', () => {
+    const lines: string[] = [];
+    const failure = new AggregateError(
+      [
+        new Error('Inert pnpm command exceeded its 1000 ms deadline'),
+        new Error('Inert pnpm process tree did not settle', {
+          cause: new Error('owned tree still running'),
+        }),
+      ],
+      'Inert pnpm command and cleanup failed',
+    );
+    expect(
+      reportCliFailure(failure, { log: (line: string) => lines.push(line) }),
+    ).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('exceeded its 1000 ms deadline');
+    expect(lines[0]).toContain('process tree did not settle');
+    expect(lines[0]).toContain('owned tree still running');
+    expect(describeFailure(failure, { maxDepth: 2 }).split('\n')).toHaveLength(
+      2,
+    );
+  });
+
   it('reports the cause chain, not just the outermost message', () => {
     // The seam that actually matters. Testing `describeFailure` alone does
     // NOT cover this: reverting the reporter to `error.message` leaves every
@@ -2670,7 +3285,7 @@ process.exit(4);
       }
     });
 
-    it('carries argv0 through the real install caller into the child marker', () => {
+    it('carries argv0 through the real install caller into the child marker', async () => {
       const f = aliasFixture();
       const marker = join(f.outside, 'install.marker');
       const previousMarker = process.env.STATION_TEST_PNPM_SHIM_MARKER;
@@ -2685,7 +3300,7 @@ process.exit(4);
           exec: seam,
         });
         let runtimeContractCalls = 0;
-        install(
+        await install(
           {},
           {
             root: f.fixtureRoot,
@@ -2732,7 +3347,7 @@ process.exit(4);
       }
     });
 
-    it('retires an alias living under root node_modules while the canonical driver still installs', () => {
+    it('retires an alias living under root node_modules while the canonical driver still installs', async () => {
       const f = aliasFixture();
       const marker = join(f.outside, 'install.marker');
       const previousMarker = process.env.STATION_TEST_PNPM_SHIM_MARKER;
@@ -2753,7 +3368,7 @@ process.exit(4);
           exec: seam,
         });
         expect(invocation.argv0).toBe(alias);
-        install(
+        await install(
           {},
           {
             root: f.fixtureRoot,

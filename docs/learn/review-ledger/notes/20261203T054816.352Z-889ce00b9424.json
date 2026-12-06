@@ -1,0 +1,7 @@
+{
+  "revision": "38f6ddb45f5ab99c4eeb7b2d0200042459801c21",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked after fix round 1: the claims this page makes about Home's found-engine list, its links, the composer and the install dialog match the code. Add on a built-in engine opens the engine page's Add flow, the install keeps running after Close, and Try again returns to the review.","inputs":["docs/design/chat-composer.md","src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}

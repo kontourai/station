@@ -8,8 +8,10 @@ All delegation creates require `clientTurnId`. The separate
 [CreateRequestClaims owner](../../src-server/services/orchestration/create-request-claims.ts)
 binds authenticated user/tenant/principal and verified calling Session to the
 request kind, key and input. Each intended request needs a unique key. Completed
-receipts replay for seven wall-clock days, then expire. Dead unmarked requests
-reclaim immediately, including resumed Sessions. A starting mark without confirmed
+receipts replay for seven days of elapsed host uptime, then expire. Wall-clock
+jumps do not change that duration; uptime resets conservatively preserve the
+remaining window. Dead unmarked requests reclaim immediately, including changed
+input and resumed Sessions; live, unknown or marked owners still refuse changed input. A starting mark without confirmed
 acceptance is indeterminate within its seven-day window. At expiry, the same key
 can reclaim only when no durable Session start record exists. Otherwise a compact
 tombstone keeps refusing it with its original Session reference.
@@ -73,9 +75,12 @@ matched facts are bound with the admitted facts, and every preparation
 refusal the receiver raises after claiming is recorded as the tombstone's
 `refusalCode` (the bound preparation receipt is dropped on refusal).
 
-Duplicates: same attempt + same validated intent joins (`pending` /
-`exists` 409, never a second effect); changed intent under the same key
-conflicts; unknown capacity refuses.
+A duplicate with the same attempt ID and validated intent joins the existing
+claim and receives `pending` or `exists` (HTTP 409). The receiver includes the
+required tool restrictions from the verified delegation context in that intent.
+Changing the restrictions under the same attempt ID conflicts before dispatch.
+A policy-bound retry also conflicts with a retained claim that did not record
+the policy. When claim capacity is unknown, the receiver refuses.
 
 ## Capacity and no-replay limits
 

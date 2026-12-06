@@ -1,3 +1,5 @@
+import { PreviewProvider } from '../contexts/PreviewContext';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 // @vitest-environment jsdom
 
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
@@ -61,6 +63,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 }));
 
 import { AdoptSessionError } from '@kontourai/station-sdk';
+import * as conversationClient from '@kontourai/station-sdk/client';
+import { ConversationHeaderActionSlot } from '../components/conversation/ConversationHeaderActionSlot';
 import { AttachedSessionDetail } from '../components/session-detail/AttachedSessionDetail';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import {
@@ -79,7 +83,7 @@ const ev = (
 ): CanonicalRuntimeEvent =>
   ({ eventId: `e${n++}`, ...base, ...e }) as unknown as CanonicalRuntimeEvent;
 
-function renderAttached({
+async function renderAttached({
   presentation = 'inspector',
   onAdopted = vi.fn(),
   connected = true,
@@ -116,83 +120,119 @@ function renderAttached({
   // The real provider, not a stub: the component calls `useToast` at its top
   // (AttachedSessionDetail.tsx), which throws outside a provider — so a render
   // without one fails before any assertion in this file runs.
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <AttachedSessionDetail
-          apiBase="http://station.test"
-          // 'inspector' is Activity's host, which shows the header.
-          showHeader={presentation === 'inspector'}
-          session={
-            {
-              threadId: 'external:claude:raw-thread-id',
-              provider: 'claude',
-              controlMode: 'read-only-attached',
-              attachedSource: {
-                kind: 'claude-transcript',
-                externalSessionId: 'fixture-native-source',
-                affinity: {
-                  kind: 'fixture-home',
-                  ref: 'verified-fixture-home',
+      <PreviewProvider>
+        <ToastProvider>
+          <AttachedSessionDetail
+            apiBase="http://station.test"
+            // 'inspector' is Activity's host, which shows the header.
+            showHeader={presentation === 'inspector'}
+            session={
+              {
+                threadId: 'external:claude:raw-thread-id',
+                provider: 'claude',
+                controlMode: 'read-only-attached',
+                attachedSource: {
+                  kind: 'claude-transcript',
+                  externalSessionId: 'fixture-native-source',
+                  affinity: {
+                    kind: 'fixture-home',
+                    ref: 'verified-fixture-home',
+                  },
                 },
-              },
-              createdAt: '2026-06-27T00:00:00.000Z',
-              updatedAt: '2026-06-27T00:00:00.000Z',
-              // A conversation a project claims, unless a test says otherwise
-              // (#3386: one no project claims continues as a No project chat).
-              projectSlug: 'station',
-              ...sessionOverrides,
-            } as any
-          }
-          onAdopted={onAdopted}
-          getSelectionIntent={() => 0}
-          events={
-            events ?? [
-              ev({
-                method: 'turn.started',
-                turnId: 'r1',
-                prompt: 'list files',
-              }),
-              ev({
-                method: 'content.text-delta',
-                itemId: 'i1',
-                delta: 'Sure.',
-              }),
-              ev({
-                method: 'turn.completed',
-                turnId: 'r1',
-                finishReason: 'stop',
-              }),
-            ]
-          }
-          connected={connected}
-          upgradeRequired={upgradeRequired}
-          streamError={streamError}
-          liveStreamStoppedTerminal={liveStreamStoppedTerminal}
-          connectionInterrupted={connectionInterrupted}
-          historyLoaded={historyLoaded}
-          historyStoppedTerminal={historyStoppedTerminal}
-          capabilityRecoveryExhausted={capabilityRecoveryExhausted}
-          onRetryCapabilityRecovery={onRetryCapabilityRecovery}
-          onContinueInChat={onContinueInChat}
-          visualViewport={{ style: {} } as any}
-        />
-      </ToastProvider>
+                createdAt: '2026-06-27T00:00:00.000Z',
+                updatedAt: '2026-06-27T00:00:00.000Z',
+                // A conversation a project claims, unless a test says otherwise
+                // (#3386: one no project claims continues as a No project chat).
+                projectSlug: 'station',
+                ...sessionOverrides,
+              } as any
+            }
+            onAdopted={onAdopted}
+            getSelectionIntent={() => 0}
+            events={
+              events ?? [
+                ev({
+                  method: 'turn.started',
+                  turnId: 'r1',
+                  prompt: 'list files',
+                }),
+                ev({
+                  method: 'content.text-delta',
+                  itemId: 'i1',
+                  delta: 'Sure.',
+                }),
+                ev({
+                  method: 'turn.completed',
+                  turnId: 'r1',
+                  finishReason: 'stop',
+                }),
+              ]
+            }
+            connected={connected}
+            upgradeRequired={upgradeRequired}
+            streamError={streamError}
+            liveStreamStoppedTerminal={liveStreamStoppedTerminal}
+            connectionInterrupted={connectionInterrupted}
+            historyLoaded={historyLoaded}
+            historyStoppedTerminal={historyStoppedTerminal}
+            capabilityRecoveryExhausted={capabilityRecoveryExhausted}
+            onRetryCapabilityRecovery={onRetryCapabilityRecovery}
+            onContinueInChat={onContinueInChat}
+            visualViewport={{ style: {} } as any}
+          />
+        </ToastProvider>
+      </PreviewProvider>
     </QueryClientProvider>,
   );
+  await within(view.container).findByRole('textbox');
+  await within(view.container).findByTestId('session-transcript');
+  return view;
 }
 
-/** Type a message and press Send; the one-time confirmation opens. */
+/** Type a message and press Send: that continues at once, with the draft. */
 function sendFromComposer(message = 'carry on') {
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
     target: { value: message },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 }
 
-test('reply intent offers continuation in the normal composer without changing the conversation automatically', () => {
+/** The one Continue action, pinned above the conversation; needs no message. */
+function continueButton() {
+  return screen.getByRole('button', {
+    name: 'Continue in Station',
+  }) as HTMLButtonElement;
+}
+
+test('a read-only attached composer continues in Station and cannot issue a direct reply', async () => {
+  const directReply = vi.spyOn(conversationClient, 'continueExecutionMessage');
+  const directSend = vi.spyOn(
+    conversationClient,
+    'sendExecutionMessageWithInventory',
+  );
+  try {
+    await renderAttached();
+    // Send is the ordinary Send: it continues in Station, never replies to
+    // the source directly.
+    expect(screen.getByRole('button', { name: /^Send$/ })).toBeTruthy();
+    expect(screen.getByPlaceholderText('Message…')).toBeTruthy();
+    adoptOrchestrationSession.mockResolvedValueOnce({ threadId: 'continued' });
+    sendFromComposer('A new owned continuation');
+    await waitFor(() => expect(adoptOrchestrationSession).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(directReply).not.toHaveBeenCalled();
+    expect(directSend).not.toHaveBeenCalled();
+  } finally {
+    directReply.mockRestore();
+    directSend.mockRestore();
+  }
+});
+
+test('typing a draft changes nothing; Continue is one visible action that needs no message', async () => {
   adoptOrchestrationSession.mockClear();
-  renderAttached({ presentation: 'chat' });
+  await renderAttached({ presentation: 'chat' });
   const composer = screen.getByRole('textbox', {
     name: 'Message',
   }) as HTMLTextAreaElement;
@@ -209,17 +249,44 @@ test('reply intent offers continuation in the normal composer without changing t
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.change(composer, { target: { value: 'Keep my draft' } });
   expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-  expect(
-    screen.getByRole('button', { name: 'Continue and send' }),
-  ).toBeTruthy();
-  expect(screen.getByRole('dialog', { name: 'Continue here?' })).toBeTruthy();
-  expect(adoptOrchestrationSession).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(composer.value).toBe('Keep my draft');
-  expect(screen.queryByRole('button', { name: 'Continue here' })).toBeNull();
   expect(screen.getByText('Sure.')).toBeTruthy();
   expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+});
+
+test('Continue in Station adopts at once with no message and opens no confirmation', async () => {
+  adoptOrchestrationSession.mockClear();
+  const child = { threadId: 'continued' };
+  adoptOrchestrationSession.mockResolvedValue(child);
+  const onAdopted = vi.fn();
+  await renderAttached({ presentation: 'chat', onAdopted });
+  const action = continueButton();
+  expect(action.disabled).toBe(false);
+  fireEvent.click(action);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() =>
+    expect(onAdopted).toHaveBeenCalledWith(child, expect.any(Number), ''),
+  );
+  expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1);
+});
+
+test('Continue in Station carries a typed draft to the continuation', async () => {
+  adoptOrchestrationSession.mockClear();
+  const child = { threadId: 'continued' };
+  adoptOrchestrationSession.mockResolvedValue(child);
+  const onAdopted = vi.fn();
+  await renderAttached({ presentation: 'chat', onAdopted });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    target: { value: 'Typed first' },
+  });
+  fireEvent.click(continueButton());
+  await waitFor(() =>
+    expect(onAdopted).toHaveBeenCalledWith(
+      child,
+      expect.any(Number),
+      'Typed first',
+    ),
+  );
 });
 
 // On a plain http:// origin `navigator.clipboard` does not exist. The copy
@@ -232,11 +299,11 @@ test('copying a message where no clipboard exists says it was not copied', async
     value: undefined,
   });
   try {
-    renderAttached({ presentation: 'chat' });
+    await renderAttached({ presentation: 'chat' });
     fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
     await waitFor(() =>
       expect(toastStore.getSnapshot().map((toast) => toast.message)).toContain(
-        'Could not copy this message.',
+        "Couldn't copy to the clipboard",
       ),
     );
   } finally {
@@ -246,12 +313,12 @@ test('copying a message where no clipboard exists says it was not copied', async
   }
 });
 
-test('Enter confirms the exact draft only after consent; Shift+Enter and IME do not', async () => {
+test('Enter continues with the exact draft; Shift+Enter and IME do not', async () => {
   adoptOrchestrationSession.mockClear();
   const child = { threadId: 'continued' };
   adoptOrchestrationSession.mockResolvedValue(child);
   const onAdopted = vi.fn();
-  renderAttached({ presentation: 'chat', onAdopted });
+  await renderAttached({ presentation: 'chat', onAdopted });
   const composer = screen.getByRole('textbox', { name: 'Message' });
   fireEvent.keyDown(composer, { key: 'Enter' });
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -259,9 +326,8 @@ test('Enter confirms the exact draft only after consent; Shift+Enter and IME do 
   fireEvent.keyDown(composer, { key: 'Enter', shiftKey: true });
   fireEvent.keyDown(composer, { key: 'Enter', isComposing: true });
   expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.keyDown(composer, { key: 'Enter' });
   expect(adoptOrchestrationSession).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+  fireEvent.keyDown(composer, { key: 'Enter' });
   await waitFor(() =>
     expect(onAdopted).toHaveBeenCalledWith(
       child,
@@ -273,17 +339,17 @@ test('Enter confirms the exact draft only after consent; Shift+Enter and IME do 
 });
 
 describe('a message typed in Activity is continued by the chat dock (#3552, #3454)', () => {
-  test('Activity hands the exact draft over and continues nothing itself', () => {
+  test('Activity hands the exact draft over and continues nothing itself', async () => {
     adoptOrchestrationSession.mockClear();
     const onContinueInChat = vi.fn();
-    renderAttached({ onContinueInChat });
+    await renderAttached({ onContinueInChat });
     sendFromComposer('My exact\nmessage');
     expect(onContinueInChat).toHaveBeenCalledWith('My exact\nmessage');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(adoptOrchestrationSession).not.toHaveBeenCalled();
   });
 
-  test('the dock reader opens with the handed-over draft awaiting one confirmation', async () => {
+  test('the dock reader continues the handed-over draft at once', async () => {
     adoptOrchestrationSession.mockClear();
     adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
     const onAdopted = vi.fn();
@@ -291,14 +357,12 @@ describe('a message typed in Activity is continued by the chat dock (#3552, #345
       threadId: 'external:claude:raw-thread-id',
       draft: 'From Activity',
     });
-    renderAttached({ presentation: 'chat', onAdopted });
+    await renderAttached({ presentation: 'chat', onAdopted });
     expect(
       (screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement)
         .value,
     ).toBe('From Activity');
-    expect(screen.getByRole('dialog', { name: 'Continue here?' })).toBeTruthy();
-    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() =>
       expect(onAdopted).toHaveBeenCalledWith(
         { threadId: 'continued' },
@@ -308,8 +372,10 @@ describe('a message typed in Activity is continued by the chat dock (#3552, #345
     );
   });
 
-  test('a dock reader already open on the conversation receives the hand-off', () => {
-    renderAttached({ presentation: 'chat' });
+  test('a dock reader already open on the conversation receives the hand-off', async () => {
+    adoptOrchestrationSession.mockClear();
+    adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
+    await renderAttached({ presentation: 'chat' });
     expect(screen.queryByRole('dialog')).toBeNull();
     act(() =>
       handOffAttachedContinuation({
@@ -321,27 +387,35 @@ describe('a message typed in Activity is continued by the chat dock (#3552, #345
       (screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement)
         .value,
     ).toBe('While open');
-    expect(screen.getByRole('dialog', { name: 'Continue here?' })).toBeTruthy();
+    await waitFor(() =>
+      expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1),
+    );
   });
 
-  test('with Activity and the dock open together, Send lands in the dock reader, never Activity’s', () => {
+  test('with Activity and the dock open together, Continue lands in the dock reader, never Activity’s', async () => {
     adoptOrchestrationSession.mockClear();
-    const activity = renderAttached({
+    adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
+    const dockAdopted = vi.fn();
+    const activity = await renderAttached({
       onContinueInChat: (draft) =>
         handOffAttachedContinuation({
           threadId: 'external:claude:raw-thread-id',
           draft,
         }),
     });
-    const dock = renderAttached({ presentation: 'chat' });
+    const dock = await renderAttached({
+      presentation: 'chat',
+      onAdopted: dockAdopted,
+    });
     const activityView = within(activity.container);
     const dockView = within(dock.container);
     fireEvent.change(activityView.getByRole('textbox', { name: 'Message' }), {
       target: { value: 'Typed in Activity' },
     });
-    fireEvent.click(activityView.getByRole('button', { name: 'Send message' }));
-    const dialogs = screen.getAllByRole('dialog', { name: 'Continue here?' });
-    expect(dialogs).toHaveLength(1);
+    fireEvent.click(
+      activityView.getByRole('button', { name: 'Continue in Station' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(
       (
         dockView.getByRole('textbox', {
@@ -356,18 +430,27 @@ describe('a message typed in Activity is continued by the chat dock (#3552, #345
         }) as HTMLTextAreaElement
       ).value,
     ).toBe('');
-    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+    // Only the dock's reader continues, once, with Activity's exact draft.
+    await waitFor(() =>
+      expect(dockAdopted).toHaveBeenCalledWith(
+        { threadId: 'continued' },
+        expect.any(Number),
+        'Typed in Activity',
+      ),
+    );
+    expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1);
     expect(
       takeAttachedContinuationHandoff('external:claude:raw-thread-id'),
     ).toBe(null);
   });
 
-  test('a dock reader that cannot continue keeps the draft but opens no dead confirmation', () => {
+  test('a dock reader that cannot continue keeps the draft and continues nothing', async () => {
+    adoptOrchestrationSession.mockClear();
     handOffAttachedContinuation({
       threadId: 'external:claude:raw-thread-id',
       draft: 'Waiting',
     });
-    renderAttached({
+    await renderAttached({
       presentation: 'chat',
       session: { provider: 'bedrock' },
     });
@@ -375,24 +458,25 @@ describe('a message typed in Activity is continued by the chat dock (#3552, #345
       (screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement)
         .value,
     ).toBe('Waiting');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(continueButton().disabled).toBe(true);
+    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
   });
 
-  test('a hand-off for another conversation is left for its own reader', () => {
+  test('a hand-off for another conversation is left for its own reader', async () => {
     handOffAttachedContinuation({
       threadId: 'someone-else',
       draft: 'Not mine',
     });
-    renderAttached({ presentation: 'chat' });
+    await renderAttached({ presentation: 'chat' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(takeAttachedContinuationHandoff('someone-else')).toBe('Not mine');
   });
 });
 
 describe('AttachedSessionDetail permission-posture row badge (station#1424)', () => {
-  test('keeps continuation disabled until source affinity is observed', () => {
+  test('keeps continuation disabled until source affinity is observed', async () => {
     adoptOrchestrationSession.mockClear();
-    renderAttached({
+    await renderAttached({
       session: {
         attachedSource: {
           kind: 'claude-transcript',
@@ -407,7 +491,7 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     expect(
       screen.getByText('Waiting for the source configuration to be verified.'),
     ).toBeTruthy();
-    const send = screen.getByRole('button', { name: 'Send message' });
+    const send = screen.getByRole('button', { name: 'Continue in Station' });
     expect((send as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(send);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -416,9 +500,9 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
 
   test.each(['bedrock', 'future-engine'])(
     'keeps unsupported or unknown %s continuation visible and disabled',
-    (provider) => {
+    async (provider) => {
       adoptOrchestrationSession.mockClear();
-      renderAttached({ session: { provider } });
+      await renderAttached({ session: { provider } });
       const composer = screen.getByRole('textbox', {
         name: 'Message',
       }) as HTMLTextAreaElement;
@@ -428,7 +512,9 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
           'Station has not established independent continuation support for this engine.',
         ),
       ).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue in Station' }),
+      );
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(adoptOrchestrationSession).not.toHaveBeenCalled();
     },
@@ -436,8 +522,8 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
 
   test.each([false, true])(
     'Codex continuation requires an observed completed boundary: %s',
-    (completed) => {
-      renderAttached({
+    async (completed) => {
+      await renderAttached({
         session: {
           provider: 'codex',
           attachedSource: {
@@ -472,8 +558,8 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     },
   );
 
-  test('the read-only posture is stated once in the header, not badged onto every row', () => {
-    renderAttached();
+  test('the read-only posture is stated once in the header, not badged onto every row', async () => {
+    await renderAttached();
     const header = document.querySelector('.sessions-detail__chat-header');
     expect(header?.textContent).toContain('Started in Claude Code · Read only');
     // The messages read as the ordinary chat: no per-row role cards or
@@ -487,46 +573,52 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
   });
 
-  test('a stream that has not opened yet is connecting, not unresponsive', () => {
-    renderAttached({ connected: false, events: [] });
-    expect(screen.getByText('Connecting to this Station…')).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
+  test('a stream that has not opened yet is connecting, not unresponsive', async () => {
+    await renderAttached({ connected: false, events: [] });
+    expect(screen.getByLabelText('Reading the conversation')).toBeTruthy();
+    expect(
+      document.querySelector('.sessions-detail__connection-state'),
+    ).toBeNull();
     expect(screen.queryByText(/isn't responding/)).toBeNull();
   });
 
-  test('a history read that failed and is retrying is a blip, not an outage, until the hook says otherwise', () => {
-    renderAttached({
+  test('a history read that failed and is retrying is a blip, not an outage, until the hook says otherwise', async () => {
+    await renderAttached({
       connected: true,
       streamError: new Error('Failed to fetch'),
     });
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(
+      document.querySelector('.sessions-detail__connection-state'),
+    ).toBeNull();
     expect(screen.queryByText(/isn't responding/)).toBeNull();
   });
 
-  test('an empty transcript claims nothing about the conversation while its history is unavailable', () => {
-    renderAttached({ connected: true, events: [], upgradeRequired: true });
+  test('an empty transcript claims nothing about the conversation while its history is unavailable', async () => {
+    const first = await renderAttached({
+      connected: true,
+      events: [],
+      upgradeRequired: true,
+    });
     expect(screen.queryByText(/messages yet|Waiting for/)).toBeNull();
-    renderAttached({ connected: true, events: [] });
-    expect(
-      screen.getByText('Waiting for this conversation’s messages…'),
-    ).toBeTruthy();
+    first.unmount();
+    const second = await renderAttached({ connected: true, events: [] });
+    expect(screen.getByLabelText('Reading the conversation')).toBeTruthy();
     expect(screen.queryByText('No messages yet.')).toBeNull();
     // Only a completed history read can say the conversation is empty.
-    renderAttached({ connected: true, events: [], historyLoaded: true });
-    expect(screen.getByText('No messages yet.')).toBeTruthy();
+    second.unmount();
+    await renderAttached({ connected: true, events: [], historyLoaded: true });
+    expect(screen.getByText('No messages in this session yet.')).toBeTruthy();
   });
 
-  test('a live stream interrupted past its grace window says so', () => {
-    renderAttached({ connected: false, connectionInterrupted: true });
+  test('a live stream interrupted past its grace window says so', async () => {
+    await renderAttached({ connected: false, connectionInterrupted: true });
     expect(
-      screen.getByText(
-        "Station isn't responding right now — retrying automatically.",
-      ),
+      screen.getByText("Station isn't responding. Retrying automatically."),
     ).toBeTruthy();
   });
 
-  test('uses an engine session fallback and keeps the raw id in Details', () => {
-    renderAttached();
+  test('uses an engine session fallback and keeps the raw id in Details', async () => {
+    await renderAttached();
 
     expect(
       screen.getByRole('heading', { name: 'Claude Code session' }),
@@ -547,8 +639,8 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
    * list it was opened from said "Worker task · adopt review", for one
    * session, one click apart.
    */
-  test('a delegated attached session is named by its task, as the list names it', () => {
-    renderAttached({
+  test('a delegated attached session is named by its task, as the list names it', async () => {
+    await renderAttached({
       session: { delegation: { taskId: 'task:adopt-review' } },
     });
 
@@ -560,25 +652,25 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     ).toBeNull();
   });
 
-  test("the server's own title still outranks both branches", () => {
-    renderAttached({ session: { displayTitle: 'Ship the Home history fix' } });
+  test("the server's own title still outranks both branches", async () => {
+    await renderAttached({
+      session: { displayTitle: 'Ship the Home history fix' },
+    });
 
     expect(
       screen.getByRole('heading', { name: 'Ship the Home history fix' }),
     ).toBeTruthy();
   });
 
-  test('collapses a disconnected stream into one plain-language state and keeps continuation available', () => {
-    renderAttached({
+  test('collapses a disconnected stream into one plain-language state and keeps continuation available', async () => {
+    await renderAttached({
       connected: false,
       connectionInterrupted: true,
       streamError: new Error('Session history transport failed.'),
     });
 
     expect(
-      screen.getByText(
-        "Station isn't responding right now — retrying automatically.",
-      ),
+      screen.getByText("Station isn't responding. Retrying automatically."),
     ).toBeTruthy();
     // The stream's SSE state says nothing about the REST adoption channel
     // (archive#2630) — the recovery action stays enabled.
@@ -596,8 +688,8 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
    * capability re-probe (nothing is retrying, but it isn't a rejection
    * either). These pin the three honest states the fold now derives.
    */
-  test('names the cause when the live stream stopped for good on a credential rejection', () => {
-    renderAttached({
+  test('names the cause when the live stream stopped for good on a credential rejection', async () => {
+    await renderAttached({
       connected: false,
       streamError: new Error('Session history transport failed.'),
       liveStreamStoppedTerminal: true,
@@ -605,19 +697,17 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
 
     expect(
       screen.getByText(
-        "Station stopped reconnecting — it rejected this session's credentials.",
+        "Station rejected this session's credentials and stopped reconnecting.",
       ),
     ).toBeTruthy();
     expect(
-      screen.queryByText(
-        "Station isn't responding right now — retrying automatically.",
-      ),
+      screen.queryByText("Station isn't responding. Retrying automatically."),
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry now' })).toBeNull();
   });
 
-  test('names the cause when the history-window ladder stopped for good on a credential rejection', () => {
-    renderAttached({
+  test('names the cause when the history-window ladder stopped for good on a credential rejection', async () => {
+    await renderAttached({
       connected: true,
       streamError: new Error('Unauthorized'),
       historyStoppedTerminal: true,
@@ -625,14 +715,14 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
 
     expect(
       screen.getByText(
-        "Station stopped reconnecting — it rejected this session's credentials.",
+        "Station rejected this session's credentials and stopped reconnecting.",
       ),
     ).toBeTruthy();
   });
 
-  test('offers a manual retry when the capability re-probe is exhausted — not a credential story', () => {
+  test('offers a manual retry when the capability re-probe is exhausted — not a credential story', async () => {
     const onRetryCapabilityRecovery = vi.fn();
-    renderAttached({
+    await renderAttached({
       connected: false,
       streamError: new Error('Session history transport failed.'),
       capabilityRecoveryExhausted: true,
@@ -645,9 +735,7 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
       ),
     ).toBeTruthy();
     expect(
-      screen.queryByText(
-        "Station isn't responding right now — retrying automatically.",
-      ),
+      screen.queryByText("Station isn't responding. Retrying automatically."),
     ).toBeNull();
     expect(
       screen.queryByText(/rejected this session's credentials/),
@@ -657,8 +745,8 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     expect(onRetryCapabilityRecovery).toHaveBeenCalledTimes(1);
   });
 
-  test('a terminal credential rejection takes precedence over an also-exhausted capability budget', () => {
-    renderAttached({
+  test('a terminal credential rejection takes precedence over an also-exhausted capability budget', async () => {
+    await renderAttached({
       connected: false,
       streamError: new Error('Session history transport failed.'),
       liveStreamStoppedTerminal: true,
@@ -667,14 +755,14 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
 
     expect(
       screen.getByText(
-        "Station stopped reconnecting — it rejected this session's credentials.",
+        "Station rejected this session's credentials and stopped reconnecting.",
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry now' })).toBeNull();
   });
 
-  test('an upgrade-required stream names the update, never the retrying story', () => {
-    renderAttached({
+  test('an upgrade-required stream names the update, never the retrying story', async () => {
+    await renderAttached({
       connected: false,
       upgradeRequired: true,
       streamError: new Error('capability negotiation failed'),
@@ -687,9 +775,7 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     ).toBeTruthy();
     // Retrying cannot cure an incompatible host (sol).
     expect(
-      screen.queryByText(
-        "Station isn't responding right now — retrying automatically.",
-      ),
+      screen.queryByText("Station isn't responding. Retrying automatically."),
     ).toBeNull();
   });
 
@@ -698,16 +784,15 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     adoptOrchestrationSession.mockRejectedValueOnce(
       new Error('source session is already being continued'),
     );
-    renderAttached();
+    await renderAttached();
 
-    sendFromComposer();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    fireEvent.click(continueButton());
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe(
         "Couldn't start the continuation. Technical detail is under Details.",
       ),
     );
-    expect(screen.queryByText(/isn't responding right now/)).toBeNull();
+    expect(screen.queryByText(/isn't responding/)).toBeNull();
     // The raw cause is also kept under Details.
     expect(
       screen.getByText('source session is already being continued'),
@@ -726,14 +811,13 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
         retryable: true,
       }),
     );
-    renderAttached();
+    await renderAttached();
 
-    sendFromComposer();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    fireEvent.click(continueButton());
     await waitFor(() =>
       expect(
         screen.getByText(
-          "Couldn't start the continuation — Station isn't responding right now.",
+          "Couldn't start the continuation. Station isn't responding.",
         ),
       ).toBeTruthy(),
     );
@@ -741,12 +825,8 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
       screen.getByText('The continuation request could not reach Station.'),
     ).toBeTruthy();
     // Nothing was sent, so there is no outcome to be unsure about.
-    expect(screen.queryByText(/Retry safely/)).toBeNull();
-    expect(
-      screen
-        .getByRole('button', { name: 'Continue and send' })
-        .getAttribute('disabled'),
-    ).toBeNull();
+    expect(screen.queryByText(/continue it twice/)).toBeNull();
+    expect(continueButton().getAttribute('disabled')).toBeNull();
     vi.restoreAllMocks();
   });
 
@@ -759,23 +839,14 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
         retryable: true,
       }),
     );
-    renderAttached();
+    await renderAttached();
 
-    sendFromComposer();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    fireEvent.click(continueButton());
     await screen.findByText(
-      "Couldn't start the continuation — Station isn't responding right now.",
+      "Couldn't start the continuation. Station isn't responding.",
     );
-    expect(
-      screen.getByText(
-        'Retry safely — Station will not duplicate the continuation.',
-      ),
-    ).toBeTruthy();
-    expect(
-      screen
-        .getByRole('button', { name: 'Continue and send' })
-        .getAttribute('disabled'),
-    ).toBeNull();
+    expect(screen.getByText("Retrying won't continue it twice.")).toBeTruthy();
+    expect(continueButton().getAttribute('disabled')).toBeNull();
     vi.restoreAllMocks();
   });
 
@@ -788,18 +859,13 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     adoptOrchestrationSession.mockRejectedValueOnce(
       new TypeError('Failed to fetch'),
     );
-    renderAttached();
+    await renderAttached();
 
-    sendFromComposer();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    fireEvent.click(continueButton());
     await screen.findByText(
-      "Couldn't start the continuation — Station isn't responding right now.",
+      "Couldn't start the continuation. Station isn't responding.",
     );
-    expect(
-      screen.getByText(
-        'Retry safely — Station will not duplicate the continuation.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Retrying won't continue it twice.")).toBeTruthy();
     vi.restoreAllMocks();
   });
 });
@@ -809,8 +875,8 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
 // sentence where the dock and the Station-owned detail translate it.
 test.each(['inspector', 'chat'] as const)(
   '%s: a coded runtime error renders the translated copy, as in chat',
-  (presentation) => {
-    renderAttached({
+  async (presentation) => {
+    await renderAttached({
       presentation,
       events: [
         ev({ method: 'turn.started', turnId: 'r2', prompt: 'Retry the build' }),
@@ -833,8 +899,8 @@ test.each(['inspector', 'chat'] as const)(
 // tool call must not offer Approve/Deny here.
 test.each(['inspector', 'chat'] as const)(
   '%s: a pending tool request offers no answer controls in the read-only transcript',
-  (presentation) => {
-    renderAttached({
+  async (presentation) => {
+    await renderAttached({
       presentation,
       events: [
         ev({ method: 'turn.started', turnId: 'r3', prompt: 'clean up' }),
@@ -877,8 +943,8 @@ describe('AttachedSessionDetail transcript markers (station#3415)', () => {
   ];
 
   for (const presentation of ['chat', 'inspector'] as const) {
-    test(`a mid-turn Codex compaction renders one marker line after its whole turn (${presentation})`, () => {
-      renderAttached({
+    test(`a mid-turn Codex compaction renders one marker line after its whole turn (${presentation})`, async () => {
+      await renderAttached({
         presentation,
         events: turnWith('codex-rollout', 'context-compacted'),
       });
@@ -893,12 +959,14 @@ describe('AttachedSessionDetail transcript markers (station#3415)', () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       // A marker is not a speaker row: no "You" label stands over it.
-      expect(marker.closest('article')).toBeNull();
+      expect(
+        marker.closest('[data-testid="session-transcript-message"]'),
+      ).toBeNull();
     });
   }
 
-  test('an unbound tuple renders nothing and leaves the turn in one row', () => {
-    renderAttached({
+  test('an unbound tuple renders nothing and leaves the turn in one row', async () => {
+    await renderAttached({
       presentation: 'chat',
       events: turnWith('codex-rollout', 'never-seen'),
     });
@@ -911,13 +979,12 @@ describe('a conversation no project claims (#3386)', () => {
   test('a project conversation names no choice and keeps its plain Continue', async () => {
     adoptOrchestrationSession.mockClear();
     adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
-    renderAttached({ presentation: 'chat' });
+    await renderAttached({ presentation: 'chat' });
     fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
       target: { value: 'carry on' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     expect(screen.queryByTestId('attached-continuation-no-project')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    fireEvent.click(continueButton());
     await waitFor(() =>
       expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1),
     );
@@ -926,37 +993,45 @@ describe('a conversation no project claims (#3386)', () => {
     );
   });
 
-  test('the inspector explains the No project chat in the conversation folder before Continue', () => {
+  test('the inspector explains the No project chat in the conversation folder before Continue', async () => {
     adoptOrchestrationSession.mockClear();
-    renderAttached({
+    await renderAttached({
       session: { projectSlug: undefined, cwd: '/work/scratch/app' },
     });
-    // Reading carries no prose about it; the choice is explained in the
-    // one-time confirmation, and nothing is requested before it.
-    expect(screen.queryByTestId('attached-continuation-no-project')).toBeNull();
-    sendFromComposer();
-    const dialog = screen.getByRole('dialog', { name: 'Continue here?' });
-    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+    // The choice is stated beside the one Continue action, before anything
+    // is requested; there is no confirmation to read it in.
+    // The inspector's header carries the action; the choice sits right
+    // under it, in the one notice line.
+    const note = screen.getByTestId('attached-continuation-no-project');
     expect(
-      within(dialog).getByTestId('attached-continuation-no-project')
-        .textContent,
-    ).toBe(
-      'This conversation belongs to no project. Station will continue it as a No project chat that works only in /work/scratch/app.',
+      within(screen.getByTestId('attached-continue-notice')).getByTestId(
+        'attached-continuation-no-project',
+      ),
+    ).toBe(note);
+    expect(
+      within(
+        document.querySelector('.sessions-detail__chat-header') as HTMLElement,
+      ).getByRole('button', { name: 'Continue in Station' }),
+    ).toBeTruthy();
+    expect(note.textContent).toContain(
+      'No project: the agent works only in /work/scratch/app.',
     );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
   });
 
-  test('the No project confirmation offers a Project for that folder as an action', () => {
+  test('the No project note offers a Project for that folder as an action', async () => {
     adoptOrchestrationSession.mockClear();
     window.history.replaceState(null, '', '/');
-    renderAttached({
+    await renderAttached({
       presentation: 'chat',
       session: { projectSlug: undefined, cwd: '/work/scratch/app' },
     });
-    sendFromComposer('keep me');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: 'keep me' },
+    });
     fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Add a project for this folder instead',
-      }),
+      screen.getByRole('button', { name: 'Add a project instead' }),
     );
     expect(window.location.pathname).toBe('/projects/new');
     expect(new URLSearchParams(window.location.search).get('directory')).toBe(
@@ -972,11 +1047,11 @@ describe('a conversation no project claims (#3386)', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  test('confirming continues it as a No project chat in its own folder, and nothing before that', async () => {
+  test('Continue continues it as a No project chat in its own folder, and nothing before that', async () => {
     adoptOrchestrationSession.mockClear();
     adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
     const onAdopted = vi.fn();
-    renderAttached({
+    await renderAttached({
       presentation: 'chat',
       onAdopted,
       session: { projectSlug: undefined, cwd: '/work/scratch/app' },
@@ -984,13 +1059,11 @@ describe('a conversation no project claims (#3386)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
       target: { value: 'carry on' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-    const dialog = screen.getByRole('dialog', { name: 'Continue here?' });
-    expect(dialog.textContent).toContain(
-      'Station will continue it as a No project chat that works only in /work/scratch/app.',
-    );
+    expect(
+      screen.getByTestId('attached-continue-notice').textContent,
+    ).toContain('the agent works only in /work/scratch/app.');
     expect(adoptOrchestrationSession).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    fireEvent.click(continueButton());
     await waitFor(() => expect(onAdopted).toHaveBeenCalled());
     expect(adoptOrchestrationSession).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1000,21 +1073,17 @@ describe('a conversation no project claims (#3386)', () => {
     );
   });
 
-  test('a confirmed continuation closes its dialog and cannot be requested twice', async () => {
+  test('a started continuation cannot be requested twice', async () => {
     adoptOrchestrationSession.mockClear();
     adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
     const onAdopted = vi.fn();
     // Activity's host passes no `continuationCreated`; the view must guard
     // itself until the host swaps it for the continued session.
-    renderAttached({
+    await renderAttached({
       onAdopted,
       session: { projectSlug: undefined, cwd: '/work/scratch/app' },
     });
     sendFromComposer('carry on');
-    const dialog = screen.getByRole('dialog', { name: 'Continue here?' });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Continue and send' }),
-    );
     await waitFor(() => expect(onAdopted).toHaveBeenCalledTimes(1));
     expect(onAdopted).toHaveBeenCalledWith(
       { threadId: 'continued' },
@@ -1024,26 +1093,27 @@ describe('a conversation no project claims (#3386)', () => {
     expect(adoptOrchestrationSession).toHaveBeenCalledWith(
       expect.objectContaining({ target: { kind: 'own-folder' } }),
     );
-    expect(screen.queryByRole('dialog')).toBeNull();
     const composer = screen.getByRole('textbox', {
       name: 'Message',
     }) as HTMLTextAreaElement;
     expect(composer.disabled).toBe(true);
     fireEvent.keyDown(composer, { key: 'Enter' });
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // Continued: the action is gone until the host swaps this reader out.
+    expect(
+      screen.queryByRole('button', { name: 'Continue in Station' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1);
   });
 
-  test('an ambiguous conversation names its candidates, not No project', () => {
-    renderAttached({
+  test('an ambiguous conversation names its candidates, not No project', async () => {
+    await renderAttached({
       session: {
         projectSlug: undefined,
         projectAttribution: { state: 'ambiguous', candidates: ['a', 'b'] },
       },
     });
-    sendFromComposer();
-    expect(screen.getByRole('dialog', { name: 'Continue here?' })).toBeTruthy();
+    expect(continueButton().disabled).toBe(false);
     expect(screen.queryByTestId('attached-continuation-no-project')).toBeNull();
   });
 
@@ -1060,20 +1130,17 @@ describe('a conversation no project claims (#3386)', () => {
         refusal,
       }),
     );
-    renderAttached({
+    await renderAttached({
       presentation: 'chat',
       session: { projectSlug: undefined, cwd: '/work/app' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
       target: { value: 'carry on' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue and send' }));
+    fireEvent.click(continueButton());
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(refusal);
-    const action = screen.getByRole('button', {
-      name: 'Continue and send',
-    }) as HTMLButtonElement;
+    const action = continueButton();
     expect(action.disabled).toBe(true);
     fireEvent.click(action);
     expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1);
@@ -1108,31 +1175,554 @@ describe('a continuation Station settled as not created', () => {
       retrySafe: true,
     });
     try {
-      renderAttached({ presentation: 'chat' });
+      await renderAttached({ presentation: 'chat' });
       fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
         target: { value: 'carry on' },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Continue and send' }),
-      );
+      fireEvent.click(continueButton());
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toBe(
         `Couldn't start the continuation. ${reason}`,
       );
-      expect(screen.queryByText(/isn't responding right now/)).toBeNull();
-      expect(screen.queryByText(/Retry safely/)).toBeNull();
-      expect(
-        (
-          screen.getByRole('button', {
-            name: 'Continue and send',
-          }) as HTMLButtonElement
-        ).disabled,
-      ).toBe(false);
+      expect(screen.queryByText(/isn't responding/)).toBeNull();
+      expect(screen.queryByText(/continue it twice/)).toBeNull();
+      expect(continueButton().disabled).toBe(false);
       expect(starter.launch).toHaveBeenCalledOnce();
     } finally {
       starter.unbound = false;
       vi.restoreAllMocks();
     }
+  });
+});
+
+test('attached continuation uses the shared newline preference and IME guard', async () => {
+  const previous = deviceSettingsStore.get('chatReturnBehavior');
+  deviceSettingsStore.set('chatReturnBehavior', 'newline');
+  adoptOrchestrationSession.mockClear();
+  adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
+  // The test above leaves its retry-safe reservation behind; this one starts
+  // from no saved continuation request.
+  window.localStorage.clear();
+  try {
+    await renderAttached();
+    const editor = screen.getByRole('textbox', { name: 'Message' });
+    fireEvent.change(editor, { target: { value: 'A continuation draft' } });
+    fireEvent.keyDown(editor, { key: 'Enter' });
+    fireEvent.keyDown(editor, {
+      key: 'Enter',
+      ctrlKey: true,
+      isComposing: true,
+    });
+    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
+    await waitFor(() =>
+      expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1),
+    );
+  } finally {
+    deviceSettingsStore.set('chatReturnBehavior', previous);
+  }
+});
+
+// A draft handed over from Activity starts the continuation without a click,
+// so it must meet the same guards the Continue action shows.
+describe('a handed-over draft obeys the Continue guards', () => {
+  test('after a continuation started, a hand-off starts no second one', async () => {
+    adoptOrchestrationSession.mockReset();
+    adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
+    window.localStorage.clear();
+    const onAdopted = vi.fn();
+    await renderAttached({ presentation: 'chat', onAdopted });
+    fireEvent.click(continueButton());
+    await waitFor(() => expect(onAdopted).toHaveBeenCalledTimes(1));
+    act(() =>
+      handOffAttachedContinuation({
+        threadId: 'external:claude:raw-thread-id',
+        draft: 'again',
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1);
+  });
+
+  test('after a refusal Station will repeat, a hand-off asks again for nothing', async () => {
+    adoptOrchestrationSession.mockReset();
+    window.localStorage.clear();
+    adoptOrchestrationSession.mockRejectedValue(
+      new AdoptSessionError({
+        failureClass: 'certain-response',
+        message: 'refused',
+        retryable: false,
+        status: 400,
+        refusal: 'Station will not continue this here.',
+      }),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await renderAttached({
+        presentation: 'chat',
+        session: { projectSlug: undefined, cwd: '/work/app' },
+      });
+      fireEvent.click(continueButton());
+      await screen.findByRole('alert');
+      act(() =>
+        handOffAttachedContinuation({
+          threadId: 'external:claude:raw-thread-id',
+          draft: 'again',
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  test('a double hand-off in one tick starts one continuation', async () => {
+    adoptOrchestrationSession.mockReset();
+    window.localStorage.clear();
+    adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
+    await renderAttached({ presentation: 'chat' });
+    act(() => {
+      handOffAttachedContinuation({
+        threadId: 'external:claude:raw-thread-id',
+        draft: 'one',
+      });
+      handOffAttachedContinuation({
+        threadId: 'external:claude:raw-thread-id',
+        draft: 'two',
+      });
+    });
+    await waitFor(() =>
+      expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(adoptOrchestrationSession).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the Continue action sits with the conversation’s origin', () => {
+  test('a host header slot receives the action; no row of its own is drawn', async () => {
+    const slot = document.createElement('span');
+    document.body.append(slot);
+    try {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      render(
+        <QueryClientProvider client={queryClient}>
+          <PreviewProvider>
+            <ToastProvider>
+              <ConversationHeaderActionSlot.Provider value={slot}>
+                <AttachedSessionDetail
+                  apiBase="http://station.test"
+                  session={
+                    {
+                      threadId: 'external:claude:raw-thread-id',
+                      provider: 'claude',
+                      controlMode: 'read-only-attached',
+                      attachedSource: {
+                        kind: 'claude-transcript',
+                        externalSessionId: 'fixture-native-source',
+                        affinity: {
+                          kind: 'fixture-home',
+                          ref: 'verified-fixture-home',
+                        },
+                      },
+                      createdAt: '2026-06-27T00:00:00.000Z',
+                      updatedAt: '2026-06-27T00:00:00.000Z',
+                      projectSlug: 'station',
+                    } as any
+                  }
+                  onAdopted={vi.fn()}
+                  getSelectionIntent={() => 0}
+                  events={[]}
+                  connected
+                  historyLoaded
+                  visualViewport={{ style: {} } as any}
+                />
+              </ConversationHeaderActionSlot.Provider>
+            </ToastProvider>
+          </PreviewProvider>
+        </QueryClientProvider>,
+      );
+      await waitFor(() =>
+        expect(
+          within(slot).getByRole('button', { name: 'Continue in Station' }),
+        ).toBeTruthy(),
+      );
+      expect(screen.queryByTestId('attached-continue-bar')).toBeNull();
+    } finally {
+      slot.remove();
+    }
+  });
+
+  // The still-running caution is a sentence and two choices: it takes a
+  // full row of the content area, never the header's narrow action slot.
+  test('with the action in a header slot, the still-running caution sits in the content area', async () => {
+    const slot = document.createElement('span');
+    document.body.append(slot);
+    adoptOrchestrationSession.mockReset();
+    try {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const view = render(
+        <QueryClientProvider client={queryClient}>
+          <PreviewProvider>
+            <ToastProvider>
+              <ConversationHeaderActionSlot.Provider value={slot}>
+                <AttachedSessionDetail
+                  apiBase="http://station.test"
+                  session={
+                    {
+                      threadId: 'external:claude:raw-thread-id',
+                      provider: 'claude',
+                      controlMode: 'read-only-attached',
+                      attachedSource: {
+                        kind: 'claude-transcript',
+                        externalSessionId: 'fixture-native-source',
+                        affinity: {
+                          kind: 'fixture-home',
+                          ref: 'verified-fixture-home',
+                        },
+                      },
+                      attachedSourceActivity: { state: 'active' },
+                      createdAt: '2026-06-27T00:00:00.000Z',
+                      updatedAt: '2026-06-27T00:00:00.000Z',
+                      projectSlug: 'station',
+                    } as any
+                  }
+                  onAdopted={vi.fn()}
+                  getSelectionIntent={() => 0}
+                  events={[]}
+                  connected
+                  historyLoaded
+                  visualViewport={{ style: {} } as any}
+                />
+              </ConversationHeaderActionSlot.Provider>
+            </ToastProvider>
+          </PreviewProvider>
+        </QueryClientProvider>,
+      );
+      const action = await within(slot).findByRole('button', {
+        name: 'Continue in Station',
+      });
+      fireEvent.click(action);
+      const warning = await within(view.container).findByTestId(
+        'attached-source-active',
+      );
+      expect(slot.contains(warning)).toBe(false);
+      expect(
+        within(slot).queryByRole('button', { name: 'Not now' }),
+      ).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          within(warning).getByRole('button', { name: 'Continue anyway' }),
+        ),
+      );
+      fireEvent.click(within(warning).getByRole('button', { name: 'Not now' }));
+      await waitFor(() => expect(document.activeElement).toBe(action));
+      expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+    } finally {
+      slot.remove();
+    }
+  });
+
+  test('a disabled Continue names its reason beside it', async () => {
+    await renderAttached({ session: { provider: 'bedrock' } });
+    const action = continueButton();
+    expect(action.disabled).toBe(true);
+    const reason = document.getElementById(
+      action.getAttribute('aria-describedby') ?? '',
+    );
+    expect(reason?.textContent).toBe(
+      'Station has not established independent continuation support for this engine.',
+    );
+    expect(
+      within(screen.getByTestId('attached-continue-notice')).getByText(
+        'Station has not established independent continuation support for this engine.',
+      ),
+    ).toBe(reason);
+  });
+});
+
+describe('a source still running in its own harness', () => {
+  const sourceActiveRefusal = () =>
+    new AdoptSessionError({
+      failureClass: 'certain-response',
+      message:
+        'Still running in Claude Code, so no continuation was created. Continuing now forks it.',
+      retryable: true,
+      status: 409,
+      code: 'continuation_source_active',
+    });
+
+  test('an idle source continues in one click, without the override', async () => {
+    window.localStorage.clear();
+    adoptOrchestrationSession.mockReset();
+    adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
+    await renderAttached({
+      presentation: 'chat',
+      session: { attachedSourceActivity: { state: 'idle' } },
+    });
+    fireEvent.click(continueButton());
+    await waitFor(() =>
+      expect(adoptOrchestrationSession).toHaveBeenCalledOnce(),
+    );
+    expect(adoptOrchestrationSession.mock.calls[0][0]).not.toHaveProperty(
+      'continueWhileSourceActive',
+    );
+    expect(screen.queryByTestId('attached-source-active')).toBeNull();
+  });
+
+  test('an active source warns inline; Not now continues nothing and Continue anyway sends the override', async () => {
+    window.localStorage.clear();
+    adoptOrchestrationSession.mockReset();
+    adoptOrchestrationSession.mockResolvedValue({ threadId: 'continued' });
+    const onAdopted = vi.fn();
+    await renderAttached({
+      presentation: 'chat',
+      onAdopted,
+      session: { attachedSourceActivity: { state: 'active' } },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: 'carry on' },
+    });
+    fireEvent.click(continueButton());
+    const warning = await screen.findByTestId('attached-source-active');
+    expect(warning.textContent).toContain(
+      'Still running in Claude Code. Continuing now forks it',
+    );
+    // Inline, not a modal.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+
+    fireEvent.click(within(warning).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByTestId('attached-source-active')).toBeNull();
+    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+
+    fireEvent.click(continueButton());
+    fireEvent.click(
+      within(await screen.findByTestId('attached-source-active')).getByRole(
+        'button',
+        { name: 'Continue anyway' },
+      ),
+    );
+    await waitFor(() =>
+      expect(adoptOrchestrationSession).toHaveBeenCalledOnce(),
+    );
+    expect(adoptOrchestrationSession.mock.calls[0][0]).toMatchObject({
+      continueWhileSourceActive: true,
+    });
+    await waitFor(() =>
+      expect(onAdopted).toHaveBeenCalledWith(
+        { threadId: 'continued' },
+        expect.any(Number),
+        'carry on',
+      ),
+    );
+  });
+
+  // Review item 3: the caution replaces the button that had focus, so focus
+  // moves to its first action and comes back to Continue when dismissed; the
+  // caution is announced, including when a stale read is refused.
+  test('focus moves into the caution and back, and the caution is announced', async () => {
+    window.localStorage.clear();
+    adoptOrchestrationSession.mockReset();
+    await renderAttached({
+      presentation: 'chat',
+      session: { attachedSourceActivity: { state: 'active' } },
+    });
+    continueButton().focus();
+    fireEvent.click(continueButton());
+    const warning = await screen.findByTestId('attached-source-active');
+    const status = within(warning).getByRole('status');
+    expect(status.textContent).toContain('Still running in Claude Code');
+    const anyway = within(warning).getByRole('button', {
+      name: 'Continue anyway',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(anyway));
+    expect(anyway.getAttribute('aria-describedby')).toBe(status.id);
+
+    fireEvent.click(within(warning).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(document.activeElement).toBe(continueButton()));
+  });
+
+  // Delta review item 5: Continue anyway removes the caution that had focus;
+  // when that request then fails, focus lands on the retry, not the page.
+  test('a failed Continue anyway leaves focus on Continue in Station', async () => {
+    window.localStorage.clear();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    adoptOrchestrationSession.mockReset();
+    adoptOrchestrationSession.mockRejectedValueOnce(
+      new AdoptSessionError({
+        failureClass: 'certain-response',
+        message: 'Station rejected the continuation request (HTTP 500).',
+        retryable: true,
+        status: 500,
+      }),
+    );
+    try {
+      await renderAttached({
+        presentation: 'chat',
+        session: { attachedSourceActivity: { state: 'active' } },
+      });
+      fireEvent.click(continueButton());
+      const warning = await screen.findByTestId('attached-source-active');
+      const anyway = within(warning).getByRole('button', {
+        name: 'Continue anyway',
+      });
+      await waitFor(() => expect(document.activeElement).toBe(anyway));
+      fireEvent.click(anyway);
+      await screen.findByRole('alert');
+      await waitFor(() =>
+        expect(document.activeElement).toBe(continueButton()),
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  // Review: with the caution already showing, Continue again moves focus
+  // back into it rather than doing nothing visible.
+  test('pressing Continue again while the caution shows moves focus into it', async () => {
+    window.localStorage.clear();
+    adoptOrchestrationSession.mockReset();
+    await renderAttached({
+      presentation: 'chat',
+      session: { attachedSourceActivity: { state: 'active' } },
+    });
+    fireEvent.click(continueButton());
+    const warning = await screen.findByTestId('attached-source-active');
+    const anyway = within(warning).getByRole('button', {
+      name: 'Continue anyway',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(anyway));
+    continueButton().focus();
+    expect(document.activeElement).toBe(continueButton());
+    fireEvent.click(continueButton());
+    await waitFor(() => expect(document.activeElement).toBe(anyway));
+    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
+  });
+
+  test('a refusal of a stale read is announced and takes focus', async () => {
+    window.localStorage.clear();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    adoptOrchestrationSession.mockReset();
+    adoptOrchestrationSession.mockRejectedValueOnce(sourceActiveRefusal());
+    try {
+      await renderAttached({
+        presentation: 'chat',
+        session: { attachedSourceActivity: { state: 'idle' } },
+      });
+      fireEvent.click(continueButton());
+      const warning = await screen.findByTestId('attached-source-active');
+      expect(within(warning).getByRole('status')).toBeTruthy();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          within(warning).getByRole('button', { name: 'Continue anyway' }),
+        ),
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  test("Station's own re-check opens the same warning when this read said idle", async () => {
+    window.localStorage.clear();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    adoptOrchestrationSession.mockReset();
+    adoptOrchestrationSession
+      .mockRejectedValueOnce(sourceActiveRefusal())
+      .mockResolvedValueOnce({ threadId: 'continued' });
+    try {
+      await renderAttached({
+        presentation: 'chat',
+        session: { attachedSourceActivity: { state: 'idle' } },
+      });
+      fireEvent.click(continueButton());
+      const warning = await screen.findByTestId('attached-source-active');
+      // The refusal is the warning, not a failure.
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.click(
+        within(warning).getByRole('button', { name: 'Continue anyway' }),
+      );
+      await waitFor(() =>
+        expect(adoptOrchestrationSession).toHaveBeenCalledTimes(2),
+      );
+      expect(adoptOrchestrationSession.mock.calls[1][0]).toMatchObject({
+        continueWhileSourceActive: true,
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  test('a first continuation through Starter Work carries the refusal and the override the same way', async () => {
+    window.localStorage.clear();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    Object.defineProperty(window.navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: async (
+          _name: string,
+          _options: unknown,
+          callback: () => Promise<unknown>,
+        ) => callback(),
+      },
+    });
+    starter.unbound = true;
+    starter.launch.mockReset();
+    starter.launch
+      .mockResolvedValueOnce({
+        state: 'failed',
+        source: { kind: 'session', id: 'external:claude:raw-thread-id' },
+        reason:
+          'Still running in Claude Code, so no continuation was created. Continuing now forks it.',
+        retrySafe: true,
+        code: 'continuation_source_active',
+      })
+      .mockResolvedValueOnce({
+        state: 'continued',
+        source: { kind: 'session', id: 'external:claude:raw-thread-id' },
+        session: { threadId: 'continued' },
+        correlation: { state: 'not_verified', reason: 'fixture' },
+        evidence: { state: 'NOT_VERIFIED', reason: 'fixture' },
+      });
+    try {
+      await renderAttached({ presentation: 'chat' });
+      fireEvent.click(continueButton());
+      const warning = await screen.findByTestId('attached-source-active');
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.click(
+        within(warning).getByRole('button', { name: 'Continue anyway' }),
+      );
+      await waitFor(() => expect(starter.launch).toHaveBeenCalledTimes(2));
+      expect(starter.launch.mock.calls[0][0]).not.toHaveProperty(
+        'continueWhileSourceActive',
+      );
+      expect(starter.launch.mock.calls[1][0]).toMatchObject({
+        continueWhileSourceActive: true,
+        operationId: starter.launch.mock.calls[0][0].operationId,
+      });
+    } finally {
+      starter.unbound = false;
+      vi.restoreAllMocks();
+    }
+  });
+
+  test('a draft handed over from Activity waits at the warning instead of continuing', async () => {
+    window.localStorage.clear();
+    adoptOrchestrationSession.mockReset();
+    handOffAttachedContinuation({
+      threadId: 'external:claude:raw-thread-id',
+      draft: 'From Activity',
+    });
+    await renderAttached({
+      presentation: 'chat',
+      session: { attachedSourceActivity: { state: 'active' } },
+    });
+    await screen.findByTestId('attached-source-active');
+    expect(adoptOrchestrationSession).not.toHaveBeenCalled();
   });
 });

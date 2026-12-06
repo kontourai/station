@@ -1,23 +1,30 @@
+import { MANAGED_POLICY_REMOTE_CLIENTS_CODE } from '@kontourai/station-contracts/managed-policy';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
+import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import { isTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 /**
  * Config Routes - app configuration management
  */
 
+import { normalize } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseEngineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   type AppConfig,
+  appConfigSemanticError,
   describeFirstRunTransitionViolation,
+  describeNewChatDefaultViolation,
   type FirstRunTransitionRequest,
   firstRunStateForTransition,
+  type NewChatDefault,
 } from '@kontourai/station-contracts/config';
 import {
   FLEET_CONTRIBUTION_SCOPE_KEY,
   PROJECT_CONTRIBUTION_SCOPE_KEY_PREFIX,
   parseContributionScopeKey,
 } from '@kontourai/station-contracts/contribution';
+import { PROVIDER_ALLOWANCE_NOTICE_REVISION } from '@kontourai/station-contracts/engine-accounts';
 import {
   PAIRING_SCOPE_INFERENCE_INVOKE,
   pairingScopeIncludes,
@@ -30,9 +37,17 @@ import {
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { readProjectOverrides } from '@kontourai/station-contracts/project-settings-overrides';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import { Hono } from 'hono';
+import { routeWrittenKeyRefusal } from '@kontourai/station-contracts/settings-registry';
+import { type Context, Hono } from 'hono';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import { mergeAppConfigUpdate } from '../../domain/config-loader-app.js';
+import {
+  installedManagedAppSettings,
+  ManagedSettingLockedError,
+  managedSettingRefusalBody,
+  overlayManagedAppSettings,
+  withoutLockedNoOps,
+} from '../../domain/managed-settings.js';
 import { FileStorageNotFoundError } from '../../domain/project-file-transactions.js';
 import {
   buildAppConfigProvenance,
@@ -51,9 +66,18 @@ import {
   mayGrantFullAccess,
 } from '../../security/coding-authority.js';
 import {
+  clampToManagedCeiling,
+  managedCeilingRefuses,
+} from '../../security/managed-approval-ceiling.js';
+import {
+  managedCapabilityRefusalBody,
+  telemetryAllowedByManagedPolicy,
+} from '../../security/managed-capability-limits.js';
+import {
   grantedPairingScope,
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
+import { requestFromPluginPane } from '../../security/plugin-pane-context.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { mayRaiseTelemetryChoice } from '../../security/telemetry-choice-authority.js';
 import {
@@ -62,22 +86,35 @@ import {
   LogLevelEditService,
 } from '../../services/config/log-level-edit-service.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
   TERMINAL_RETENTION_KEYS,
   terminalRetentionProblem,
 } from '../../services/terminal/terminal-retention.js';
 import { defaultTerminalShell } from '../../services/terminal/terminal-shells.js';
+import {
+  type TelemetryConsentOperation,
+  TelemetryConsentRecoveryPendingError,
+  TelemetryConsentRefusedError,
+  type TelemetryConsentRequest,
+} from '../../services/usage-telemetry-service.js';
 import { configOps } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
-import { fullAccessRefusal } from '../orchestration/approval-authority.js';
+import {
+  fullAccessRefusal,
+  managedApprovalCeilingRefusal,
+} from '../orchestration/approval-authority.js';
 
 /** Thrown inside the serialized config mutation; mapped to the 403 below. */
 const FULL_ACCESS_DEFAULT_NOT_GRANTED = 'FULL_ACCESS_DEFAULT_NOT_GRANTED';
+const DEFAULT_ABOVE_MANAGED_CEILING = 'DEFAULT_ABOVE_MANAGED_CEILING';
 
 import {
   COMMAND_NOT_GRANTED_CODE,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
+import { parseTrustedConsentOrigin } from '../../services/consent/consent-origin.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
   appConfigUpdateSchema,
   errorMessage,
@@ -94,12 +131,41 @@ import {
   configurationMutationStatus,
 } from './configuration-activation.js';
 
+/** #4521: a telemetry raise refused because the managed policy turned it off. */
+const MANAGED_TELEMETRY_OFF = 'MANAGED_TELEMETRY_OFF';
+
 /**
  * Legacy-file projection only. New application authority is private SQLite.
  * Credential profiles go through the registry's own projection (#2966): an
  * invalid env overlay, possibly a pasted secret in a hand-edited app.json,
  * is returned only as its value-free `envInvalid` marker.
  */
+/**
+ * #4517: the one refusal for a write to a setting the managed policy locks.
+ * 403, because the caller is not allowed to make this change on this
+ * machine; `key` names the setting so a client can mark the right control.
+ */
+function managedSettingRefusal(c: Context, error: ManagedSettingLockedError) {
+  return c.json(managedSettingRefusalBody(error), 403);
+}
+
+/**
+ * #4518: the config as it applies, with this Station's default approval
+ * mode lowered to the managed ceiling. GET and the PUT response both report
+ * it; the stored value is not changed (a default saved before the policy
+ * stays saved and applies again without it).
+ */
+function withManagedApprovalCeiling<
+  T extends { defaultApprovalMode?: unknown },
+>(config: T): T {
+  return isApprovalMode(config.defaultApprovalMode)
+    ? {
+        ...config,
+        defaultApprovalMode: clampToManagedCeiling(config.defaultApprovalMode),
+      }
+    : config;
+}
+
 function projectPublicAppConfig(config: Record<string, any>) {
   if (!config.agentConnections) return config;
   return {
@@ -242,9 +308,11 @@ export function createConfigRoutes(
   logger: Logger,
   eventBus?: EventBus,
   applyConfigurationMutation?: AgentConfigurationMutationRunner,
-  // Runtime-derived origin of the dedicated MCP-UI frame server, if running.
-  // Injected into GET /app only (never persisted via the update schema).
-  getMcpUiFrameOrigin?: () => string | undefined,
+  // Runtime-derived origin of the dedicated MCP-UI frame server, if running
+  // AND reachable by this request's client (it listens on the host's
+  // loopback only). Injected into GET /app only (never persisted via the
+  // update schema).
+  getMcpUiFrameOrigin?: (c: Context) => string | undefined,
   // archive#1194 (epic archive#1191, slice B): re-applies the built-in default
   // agent's engine binding via the existing bootstrap function whenever an
   // update touches `builtinAgentEngineConnectionId` — Voice is deliberately
@@ -265,12 +333,39 @@ export function createConfigRoutes(
   // that never ask about a project see no behavior change.
   readProject?: (slug: string) => ProjectConfig | undefined,
   authorizeContributionMutation?: (request: Request) => boolean,
-  onAppConfigPersisted?: (config: AppConfig) => void,
+  onAppConfigPersisted?: (
+    config: AppConfig,
+    confirmation?: {
+      via: 'onboarding' | 'settings' | 'cli';
+      publishers: readonly string[];
+    },
+  ) => void | Promise<void>,
   onTelemetryTierLowering?: (
     publisher: TelemetryPublisherId,
     reason?: TelemetryFeedbackReason,
   ) => Promise<void>,
   canSaveAuthorFull?: () => Promise<boolean>,
+  // #3994: why terminal history can't be kept private in a directory, or
+  // null. Production probes the location (Windows ACLs); absent, no probe.
+  terminalHistoryLocationProblem?: (
+    directory: string,
+  ) => Promise<string | null>,
+  routePublicationsEnabled?: () => boolean,
+  // A usage-sharing choice's receipts, applied so they land with its
+  // preference or not at all (see `TelemetryConsentOperation`). Absent, a
+  // write that carries receipts is refused.
+  beginTelemetryConsent?: (
+    request: TelemetryConsentRequest,
+  ) => Promise<TelemetryConsentOperation>,
+  // Runs any other write that may change a usage-sharing tier under the same
+  // per-home lock, after an unfinished choice is undone; `work` gets the
+  // failure when that could not be done. Absent, the write runs as it is.
+  withTelemetryChoiceLock?: <T>(
+    work: (
+      recoveryPending?: TelemetryConsentRecoveryPendingError,
+    ) => Promise<T>,
+  ) => Promise<T>,
+  readDelegationGrants?: (request: Request) => readonly unknown[] | undefined,
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -345,6 +440,8 @@ export function createConfigRoutes(
         operationId: result.receipt.operationId,
       });
     } catch (error) {
+      if (error instanceof ManagedSettingLockedError)
+        return managedSettingRefusal(c, error);
       logger.error('Failed to update log-level setting', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
@@ -390,8 +487,14 @@ export function createConfigRoutes(
           );
         }
       }
-      const config = await configLoader.loadAppConfig();
-      const frameOrigin = getMcpUiFrameOrigin?.();
+      // Provenance tells a stored decision from a managed one, so it reads
+      // the stored config; the body is what every reader sees (#4517).
+      const stored = await configLoader.loadStoredAppConfig();
+      const managed = installedManagedAppSettings();
+      const config = withManagedApprovalCeiling(
+        overlayManagedAppSettings(stored, managed),
+      );
+      const frameOrigin = getMcpUiFrameOrigin?.(c);
       const pluginFrameOrigin = getPluginFrameOrigin?.();
       // #1582 D9: what a terminal would start here with nothing configured,
       // derived from the resolver a spawn actually walks rather than a
@@ -414,10 +517,14 @@ export function createConfigRoutes(
             ? 'COMSPEC'
             : 'SHELL';
       }
+      const delegationGrants = readDelegationGrants?.(c.req.raw);
       return c.json({
         success: true,
         data: {
           ...projectPublicAppConfig(config),
+          ...(delegationGrants?.length ? { delegationGrants } : {}),
+          projectParallelWriterPolicies:
+            config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),
           ...(frameOrigin ? { mcpUiFrameOrigin: frameOrigin } : {}),
           ...(pluginFrameOrigin ? { pluginFrameOrigin } : {}),
@@ -425,8 +532,9 @@ export function createConfigRoutes(
             ? { defaultTerminalShell: terminalShellDefault.shell }
             : {}),
         },
-        provenance: buildAppConfigProvenance(config, {
+        provenance: buildAppConfigProvenance(stored, {
           injected,
+          managed,
           ...(project
             ? { projectOverrides: readProjectOverrides(project) }
             : {}),
@@ -440,6 +548,7 @@ export function createConfigRoutes(
 
   // Update app config
   app.put('/app', validate(appConfigUpdateSchema), async (c) => {
+    let carriesConsent = false;
     let telemetryChanges:
       | Partial<
           Record<
@@ -461,7 +570,55 @@ export function createConfigRoutes(
     };
     try {
       configOps.add(1, { op: 'update_app' });
-      const body = getBody(c);
+      // #4517: a locked setting is the managed policy's. A value equal to
+      // the locked one is dropped (the effective value already is that, and
+      // storing it would write a policy value into the user's file); any
+      // other value is refused before every other rule, so a locked key gets
+      // the same answer whichever setting it is.
+      const managedCheck = withoutLockedNoOps(
+        getBody(c) as Record<string, unknown>,
+      );
+      if (managedCheck.refused) {
+        logRefusal('managed_setting_locked');
+        return managedSettingRefusal(c, managedCheck.refused);
+      }
+      const body = managedCheck.updates;
+      if (Object.hasOwn(body, 'providerAllowanceReceipts')) {
+        if (!isOperatorInPersonNotAgent(c.req.raw)) {
+          logRefusal('provider_allowance_operator_required');
+          return c.json(
+            {
+              success: false,
+              code: COMMAND_NOT_GRANTED_CODE,
+              error:
+                'Only this Station’s operator can change provider allowance choices.',
+            },
+            403,
+          );
+        }
+        const receipts = body.providerAllowanceReceipts;
+        if (
+          !receipts ||
+          typeof receipts !== 'object' ||
+          Array.isArray(receipts) ||
+          Object.entries(receipts).some(
+            ([key, revision]) =>
+              !/^[a-f0-9]{64}$/.test(key) ||
+              (revision !== null &&
+                revision !== PROVIDER_ALLOWANCE_NOTICE_REVISION),
+          )
+        ) {
+          return c.json(
+            {
+              success: false,
+              error:
+                'Use the current provider allowance notice for the selected account.',
+            },
+            400,
+          );
+        }
+      }
+
       if (
         Object.hasOwn(body as object, 'telemetryFeedbackReason') &&
         requestMayBeAnAgent(c.req.raw)
@@ -504,6 +661,65 @@ export function createConfigRoutes(
           );
       }
 
+      // The receipts a choice records, sent with the choice so one request
+      // either lands both or neither (the host rolls the receipts back when
+      // the preference is refused or cannot be written).
+      let consentRequest: TelemetryConsentRequest | undefined;
+      if (Object.hasOwn(body as object, 'telemetryConsent')) {
+        const parsed = parseTelemetryConsent(
+          (body as Record<string, unknown>).telemetryConsent,
+        );
+        if (
+          !parsed ||
+          !Object.hasOwn(body as object, 'telemetryTier') ||
+          !beginTelemetryConsent
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'telemetryConsent needs a telemetryTier choice and a list of acknowledgements and notices.',
+            },
+            400,
+          );
+        // This request confirms a usage-sharing choice and nothing else: no
+        // other setting rides on it, so what commits is exactly the choice and
+        // its receipts.
+        if (
+          Object.keys(body as object).some(
+            (key) => key !== 'telemetryTier' && key !== 'telemetryConsent',
+          )
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'A usage-sharing choice with its receipts cannot change other settings in the same request.',
+            },
+            400,
+          );
+        if (
+          requestMayBeAnAgent(c.req.raw) ||
+          requestFromPluginPane(c.req.raw) ||
+          !mayRaiseTelemetryChoice(
+            c.req.raw,
+            grantedPairingScope(c as unknown as PairingScopeContextStore),
+          )
+        ) {
+          logRefusal('telemetry_choice_not_granted');
+          return c.json(
+            {
+              success: false,
+              error:
+                'Only the operator or a device with access:manage can confirm a usage-sharing choice.',
+            },
+            403,
+          );
+        }
+        consentRequest = parsed;
+        carriesConsent = true;
+      }
+
       for (const field of [
         'publicTelemetryRegistries',
         'telemetryPublisherPolicy',
@@ -536,22 +752,29 @@ export function createConfigRoutes(
             400,
           );
       }
-      // The first-run record is a TRANSITION, not a setting (review M1). Left
-      // on this route it was an ordinary composite: an `orchestration:operate`
-      // peer could re-arm an existing home as `pending` and re-run the guided
-      // chapter on it, or forge `completed` with a timestamp of its choosing
-      // for a run that never happened. Same shape as the `logLevel` refusal
-      // below — the write has its own endpoint, which is where the rule lives.
-      if (Object.hasOwn(body as object, 'firstRun')) {
-        configOps.add(1, { op: 'update_app_first_run_refused' });
+      if (Object.hasOwn(body as object, 'delegationGrants')) {
+        logRefusal('delegation_grants_config_write_refused');
         return c.json(
           {
             success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
             error:
-              'firstRun records a first-run decision and is written through POST /config/first-run; no settings were saved.',
+              'Use the operator delegation grants settings to change grants.',
           },
-          400,
+          403,
         );
+      }
+      // The first-run record is a TRANSITION, not a setting (review M1), and
+      // a first-signed-in default for new chats is recorded once. Left on
+      // this route either rule could be skipped: an `orchestration:operate`
+      // peer could re-arm a home as `pending`, or replace the recorded
+      // default. Each has its own endpoint, which is where its rule lives.
+      const { providerAllowanceReceipts: _allowance, ...genericSettings } =
+        body;
+      const routeWritten = routeWrittenKeyRefusal(genericSettings);
+      if (routeWritten) {
+        configOps.add(1, { op: 'update_app_route_written_refused' });
+        return c.json({ success: false, error: routeWritten }, 400);
       }
 
       // The terminal shell is a program Station will start; changing it is
@@ -759,6 +982,7 @@ export function createConfigRoutes(
 
       const settings = { ...(body as Record<string, unknown>) };
       delete settings.telemetryFeedbackReason;
+      delete settings.telemetryConsent;
       const { accepted, ignored, violations } =
         sanitizeAppConfigUpdate(settings);
       if (violations.length > 0) {
@@ -773,6 +997,34 @@ export function createConfigRoutes(
       }
       if (ignored.length > 0) {
         configOps.add(1, { op: 'update_app_ignored_keys' });
+      }
+      // #4769: the confined network policy is refused here, as written, when
+      // its shape or any allowed host is not one the broker can read; stored,
+      // it would refuse every start that requires confinement. `null` clears it.
+      if (Object.hasOwn(body as object, 'confinedNetwork')) {
+        // #4769: an agent may not change the policy that confines agents,
+        // its own session's included; the operator can, in person.
+        if (requestMayBeAnAgent(c.req.raw)) {
+          logRefusal('confined_network_agent_not_granted');
+          return c.json(
+            {
+              success: false,
+              code: COMMAND_NOT_GRANTED_CODE,
+              error:
+                'An agent cannot change the confined network policy. The operator can, with PUT /config/app or station config set.',
+            },
+            403,
+          );
+        }
+        const value = (body as Record<string, unknown>).confinedNetwork;
+        if (value !== null && value !== undefined) {
+          const problem = appConfigSemanticError({ confinedNetwork: value });
+          if (problem)
+            return c.json(
+              { success: false, error: `${problem} No settings were saved.` },
+              400,
+            );
+        }
       }
       // Terminal history retention: each value's range is the registry's;
       // the rules spanning settings are checked against the merged result.
@@ -810,6 +1062,27 @@ export function createConfigRoutes(
             },
             403,
           );
+        }
+        const directory =
+          typeof merged.terminalHistoryDirectory === 'string'
+            ? merged.terminalHistoryDirectory.trim()
+            : '';
+        if (
+          directory &&
+          terminalHistoryLocationProblem &&
+          changesAny(body as object, current, ['terminalHistoryDirectory'])
+        ) {
+          const location = await terminalHistoryLocationProblem(
+            normalize(directory),
+          );
+          if (location)
+            return c.json(
+              {
+                success: false,
+                error: `terminalHistoryDirectory: ${location} No settings were saved.`,
+              },
+              400,
+            );
         }
       }
 
@@ -856,6 +1129,17 @@ export function createConfigRoutes(
       const writesTelemetryChoice = ['telemetryTier', 'telemetryEnabled'].some(
         (key) => Object.hasOwn(body as object, key),
       );
+      const telemetryChoiceOnly =
+        writesTelemetryChoice &&
+        Object.keys(accepted).every(
+          (key) => key === 'telemetryTier' || key === 'telemetryEnabled',
+        );
+      const publicationChoiceOnly =
+        Object.hasOwn(accepted, 'trustedConsentOrigin') &&
+        Object.keys(accepted).every((key) => key === 'trustedConsentOrigin');
+      const allowanceChoiceOnly =
+        Object.hasOwn(accepted, 'providerAllowanceReceipts') &&
+        Object.keys(accepted).length === 1;
       // Shared with the disclosure read's `capabilities.raise`, so the
       // choice a client offers and the raise this refuses cannot drift.
       const mayRaiseTelemetry = mayRaiseTelemetryChoice(
@@ -876,9 +1160,34 @@ export function createConfigRoutes(
         priorConfig.builtinAgentEngineConnectionId;
       const contributionRequested = Object.hasOwn(accepted, 'contribution');
       const lowerings: TelemetryPublisherId[] = [];
+      // The choice's receipts, staged with a journal, once the request is
+      // accepted; see the call below.
+      let consent: TelemetryConsentOperation | undefined;
+      let consentCommitted = false;
+      // Set when an unfinished choice stands that could not be undone, for a
+      // tier write that is not itself a Home choice (see below).
+      let recoveryPending: TelemetryConsentRecoveryPendingError | undefined;
       const update = async (beginMutation: () => void) => {
         beginMutation();
         const updated = await configLoader.mutateAppConfig(async (current) => {
+          if (Object.hasOwn(accepted, 'projectParallelWriterPolicies')) {
+            const policies = accepted.projectParallelWriterPolicies;
+            if (
+              isDeepStrictEqual(
+                policies,
+                current.projectParallelWriterPolicies ?? {},
+              )
+            ) {
+              delete accepted.projectParallelWriterPolicies;
+            } else {
+              if (!isOperatorInPersonNotAgent(c.req.raw))
+                throw new Error('PARALLEL_WRITER_POLICY_OPERATOR_REQUIRED');
+              const problem = appConfigSemanticError({
+                projectParallelWriterPolicies: policies,
+              });
+              if (problem) throw new Error(problem);
+            }
+          }
           if (
             ['publicTelemetryRegistries', 'telemetryPublisherPolicy'].some(
               (key) =>
@@ -909,7 +1218,7 @@ export function createConfigRoutes(
               const key = publisher as keyof NonNullable<
                 AppConfig['telemetryTier']
               >;
-              const fallback = key.startsWith('publisher:') ? 'off' : 'lite';
+              const fallback = 'off';
               const before =
                 current.telemetryTier?.[key] ?? defaults[key] ?? fallback;
               const after =
@@ -918,6 +1227,20 @@ export function createConfigRoutes(
               if (rank[after] < rank[before]) lowerings.push(key);
               if (rank[after] > rank[before]) raisesTelemetry = true;
             }
+            // #4521: the managed policy turned telemetry off. A raise could
+            // never take effect, so it is refused rather than stored.
+            if (raisesTelemetry && !telemetryAllowedByManagedPolicy())
+              throw new Error(MANAGED_TELEMETRY_OFF);
+            // An unfinished choice that could not be undone is still the
+            // authority over these tiers: a write that changes one is refused,
+            // not saved to be put back later.
+            if (
+              recoveryPending &&
+              Object.values(telemetryChanges).some(
+                (change) => change && change.before !== change.after,
+              )
+            )
+              throw recoveryPending;
             if (
               requestMayBeAnAgent(c.req.raw) ||
               (raisesTelemetry && !mayRaiseTelemetry)
@@ -939,6 +1262,44 @@ export function createConfigRoutes(
             authorizeContributionMutation?.(c.req.raw) !== true
           )
             throw new Error('LAN_DISCOVERY_OPERATOR_REQUIRED');
+          // The name every device shows for this Station is the bound
+          // operator's to change; a paired device, even one allowed to
+          // manage access, cannot rename the Station it only visits.
+          if (
+            Object.hasOwn(accepted, 'stationName') &&
+            accepted.stationName !== current.stationName &&
+            authorizeContributionMutation?.(c.req.raw) !== true
+          )
+            throw new Error('STATION_NAME_OPERATOR_REQUIRED');
+          if (
+            Object.hasOwn(accepted, 'trustedConsentOrigin') &&
+            accepted.trustedConsentOrigin !== current.trustedConsentOrigin
+          ) {
+            if (authorizeContributionMutation?.(c.req.raw) !== true)
+              throw new Error('CONSENT_ORIGIN_OPERATOR_REQUIRED');
+            if (routePublicationsEnabled?.() !== true)
+              throw new FeaturePreviewDisabledError(
+                'dynamic-route-publications',
+                'Dynamic HTTPS routes',
+              );
+            if (typeof accepted.trustedConsentOrigin !== 'string')
+              throw new Error(
+                'Approval origin must be an HTTPS DNS origin or empty for automatic discovery.',
+              );
+            parseTrustedConsentOrigin(accepted.trustedConsentOrigin);
+            if (
+              lanDiscoveryFor(configLoader).managedPolicyRefusal() !== undefined
+            )
+              throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
+          }
+          // #4519: checked after the operator gate, so only the operator
+          // learns what the policy says.
+          if (
+            accepted.lanDiscoveryEnabled === true &&
+            current.lanDiscoveryEnabled !== true &&
+            lanDiscoveryFor(configLoader).managedPolicyRefusal() !== undefined
+          )
+            throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
           // A semantic contribution change needs the BOUND-OPERATOR verdict,
           // whatever scope the presenting credential claims — an absent
           // presented scope is NOT an operator, it is an unscoped caller, so
@@ -959,6 +1320,17 @@ export function createConfigRoutes(
           // cannot land after the operator lowered it. Resending a `never`
           // that still stands (Settings round-trips the whole config) is
           // not a raise.
+          // #4518: a change of the Station default to a posture above the
+          // machine's managed ceiling is refused. Resending the value that
+          // stands is not a change: a default saved before the policy took
+          // effect stays saved, and is lowered to the ceiling where it
+          // applies (`ApprovalPosture`).
+          if (
+            managedCeilingRefuses(accepted.defaultApprovalMode) &&
+            accepted.defaultApprovalMode !== current.defaultApprovalMode
+          ) {
+            throw new Error(DEFAULT_ABOVE_MANAGED_CEILING);
+          }
           if (
             accepted.defaultApprovalMode === 'never' &&
             current.defaultApprovalMode !== 'never' &&
@@ -979,19 +1351,90 @@ export function createConfigRoutes(
               );
             }
           }
+          // The tier this write replaces and the tier it writes, from this
+          // write's own input and under the same serialization, go into the
+          // choice's journal before the write lands: a restart, or a failed
+          // completion, then puts exactly that back.
+          if (consent)
+            await consent.recordTier(
+              (current.telemetryTier as PendingConsentTiers) ?? null,
+              (mergeAppConfigUpdate(current, accepted)
+                .telemetryTier as PendingConsentTiers) ?? null,
+            );
           return accepted;
         });
+        // The preference is durable. A choice that carries receipts completes
+        // here, so the answer to the person is decided by this commit and
+        // nothing after it: what follows is runtime effect, not the choice.
+        // A commit that cannot complete throws; the rollback below puts both
+        // the receipts and this preference back from the journal, or reports
+        // that it could not.
+        const via = c.req.query('telemetryConfirmation');
+        const confirmation:
+          | {
+              via: 'onboarding' | 'settings' | 'cli';
+              publishers: readonly string[];
+            }
+          | undefined = writesTelemetryChoice
+          ? {
+              via: via === 'onboarding' || via === 'cli' ? via : 'settings',
+              publishers: Object.hasOwn(accepted, 'telemetryEnabled')
+                ? ['kontour', 'operator']
+                : Object.keys(accepted.telemetryTier ?? {}),
+            }
+          : undefined;
+        if (consent) {
+          await consent.commit();
+          consentCommitted = true;
+          try {
+            // A send needs the confirmation for this choice; a failure here
+            // leaves it unrecorded, so nothing is sent until the next
+            // refresh derives it.
+            await onAppConfigPersisted?.(updated, confirmation);
+          } catch (error) {
+            logger.warn(
+              'A runtime effect of a committed usage-sharing choice failed.',
+              { error },
+            );
+          }
+          return updated;
+        }
         // Telemetry withdrawal must not wait for unrelated Agent activation.
-        onAppConfigPersisted?.(updated);
-        await lanDiscoveryFor(configLoader).configure(updated);
+        await onAppConfigPersisted?.(updated, confirmation);
+        if (!telemetryChoiceOnly && !allowanceChoiceOnly)
+          await lanDiscoveryFor(configLoader).configure(updated);
         return updated;
       };
-      const mutation = await captureConfigurationMutation(
-        applyConfigurationMutation,
-        update,
-      );
+      // The receipts go in first, under a journal that keeps every send
+      // closed, so the preference's own checks see them; any refusal or
+      // failure before the commit puts them back from the journal.
+      consent = consentRequest
+        ? await beginTelemetryConsent?.(consentRequest)
+        : undefined;
+      const applyMutation = () =>
+        captureConfigurationMutation(
+          telemetryChoiceOnly || publicationChoiceOnly || allowanceChoiceOnly
+            ? undefined
+            : applyConfigurationMutation,
+          update,
+        );
+      const mutation = await (writesTelemetryChoice &&
+      !consent &&
+      withTelemetryChoiceLock
+        ? withTelemetryChoiceLock((pending) => {
+            recoveryPending = pending;
+            return applyMutation();
+          })
+        : applyMutation()
+      ).catch(async (error: unknown) => {
+        if (consent && !consentCommitted) await consent.rollback();
+        throw error;
+      });
       const updated = mutation.value;
-      const publicUpdated = projectPublicAppConfig(updated);
+      // #4518: the response reports the values in effect, as GET does.
+      const publicUpdated = projectPublicAppConfig(
+        withManagedApprovalCeiling(updated),
+      );
       logger.info('App config updated', { config: publicUpdated });
       // archive#1194: this key is the onboarding engine picker's own
       // mutation surface — rebind immediately rather than waiting for some
@@ -1005,7 +1448,10 @@ export function createConfigRoutes(
       if (rebindsBuiltinEngine) {
         await rebindBuiltinAgents?.();
       }
-      eventBus?.emit(SERVER_EVENTS.SYSTEM_STATUS_CHANGED, { source: 'config' });
+      if (!telemetryChoiceOnly && !allowanceChoiceOnly)
+        eventBus?.emit(SERVER_EVENTS.SYSTEM_STATUS_CHANGED, {
+          source: 'config',
+        });
       if (rebindsBuiltinEngine) {
         // archive#1194 review round 2 (HIGH): without this, the browser's
         // cached agent list (engine chip, routing) stays stale until some
@@ -1026,6 +1472,60 @@ export function createConfigRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
+      if (error instanceof TelemetryConsentRecoveryPendingError) {
+        logger.error('A usage-sharing choice could not be undone.', { error });
+        return c.json(
+          {
+            success: false,
+            error:
+              error.scope === 'this'
+                ? 'Station could not undo this usage-sharing choice, so it sends nothing until that is undone.'
+                : 'Station could not undo an earlier usage-sharing choice, so it sends nothing until that is undone.',
+            code: 'telemetry_consent_recovery_pending',
+          },
+          500,
+        );
+      }
+      if (error instanceof TelemetryConsentRefusedError) {
+        logRefusal('telemetry_consent_refused');
+        logger.warn('A usage-sharing choice was refused.', {
+          code: error.code,
+          error,
+        });
+        return c.json(
+          {
+            success: false,
+            error:
+              TELEMETRY_CONSENT_REFUSALS[error.code] ??
+              'This usage-sharing choice could not be saved.',
+            code: error.code,
+          },
+          409,
+        );
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'PARALLEL_WRITER_POLICY_OPERATOR_REQUIRED'
+      ) {
+        logRefusal('parallel_writer_policy_agent_not_granted');
+        return c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              'Only the operator can change a Project’s parallel writer policy.',
+          },
+          403,
+        );
+      }
+      if (error instanceof Error && error.message === MANAGED_TELEMETRY_OFF) {
+        logRefusal('managed_telemetry_off');
+        return c.json(managedCapabilityRefusalBody('usage sharing'), 403);
+      }
+      if (error instanceof ManagedSettingLockedError) {
+        logRefusal('managed_setting_locked');
+        return managedSettingRefusal(c, error);
+      }
       if (
         error instanceof Error &&
         error.message === 'TELEMETRY_CHOICE_NOT_GRANTED'
@@ -1039,6 +1539,14 @@ export function createConfigRoutes(
           },
           403,
         );
+      }
+      if (
+        error instanceof Error &&
+        error.message === DEFAULT_ABOVE_MANAGED_CEILING
+      ) {
+        configOps.add(1, { op: 'update_app_default_above_managed_ceiling' });
+        logRefusal('default_above_managed_ceiling');
+        return managedApprovalCeilingRefusal(c);
       }
       if (
         error instanceof Error &&
@@ -1062,20 +1570,65 @@ export function createConfigRoutes(
           403,
         );
       }
+      const managedRefusal =
+        lanDiscoveryFor(configLoader).managedPolicyRefusal();
       if (
         error instanceof Error &&
-        error.message === 'LAN_DISCOVERY_OPERATOR_REQUIRED'
+        error.message === MANAGED_POLICY_REMOTE_CLIENTS_CODE &&
+        managedRefusal !== undefined
+      ) {
+        return c.json(
+          {
+            success: false,
+            error: managedRefusal,
+            code: MANAGED_POLICY_REMOTE_CLIENTS_CODE,
+          },
+          403,
+        );
+      }
+      if (
+        error instanceof Error &&
+        [
+          'LAN_DISCOVERY_OPERATOR_REQUIRED',
+          'CONSENT_ORIGIN_OPERATOR_REQUIRED',
+        ].includes(error.message)
       ) {
         return c.json(
           {
             success: false,
             error:
-              'Only this Station’s local operator can change nearby discovery.',
+              'Only this Station’s local operator can change nearby discovery or the approval origin.',
           },
           403,
         );
       }
+      if (
+        error instanceof Error &&
+        error.message === 'STATION_NAME_OPERATOR_REQUIRED'
+      ) {
+        return c.json(
+          {
+            success: false,
+            error: 'Only this Station’s local operator can rename the Station.',
+          },
+          403,
+        );
+      }
+      if (error instanceof FeaturePreviewDisabledError)
+        return c.json(error.refusal, 404);
       logger.error('Failed to update app config', { error });
+      // A choice that carries receipts answers a failure of its own with a
+      // fixed sentence and a stable code, never the underlying message.
+      if (carriesConsent)
+        return c.json(
+          {
+            success: false,
+            error:
+              'This usage-sharing choice could not be saved, and nothing was changed. Try again.',
+            code: 'telemetry_consent_failed',
+          },
+          400,
+        );
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
   });
@@ -1114,10 +1667,154 @@ export function createConfigRoutes(
       eventBus?.emit(SERVER_EVENTS.CONFIG_CHANGED, { source: 'config' });
       return c.json({ success: true, data: firstRun });
     } catch (error: unknown) {
+      if (error instanceof ManagedSettingLockedError)
+        return managedSettingRefusal(c, error);
       logger.error('Failed to record the first-run decision', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
   });
 
+  /**
+   * Record the default for new chats (`AppConfig.newChatDefault`).
+   *
+   * `{ agent, reason: 'first-signed-in' }` is written only while no default
+   * exists, checked inside the serialized config write, so two devices
+   * choosing at once, or an engine that becomes ready later, cannot replace
+   * it: the loser gets 409 with the default that stands. `reason: 'chosen'`
+   * always replaces it. The Agent is not looked up: a default whose Agent is
+   * later deleted is kept and passed over at start, and readers handle that.
+   */
+  app.post('/new-chat-default', async (c) => {
+    try {
+      configOps.add(1, { op: 'update_new_chat_default' });
+      const body = await c.req.json().catch(() => undefined);
+      const malformed = describeNewChatDefaultViolation(undefined, body);
+      if (malformed) {
+        configOps.add(1, { op: 'update_new_chat_default_refused' });
+        return c.json({ success: false, error: malformed }, 400);
+      }
+      const next = body as NewChatDefault;
+      let standing: NewChatDefault | undefined;
+      const updated = await configLoader.mutateAppConfig((current) => {
+        if (describeNewChatDefaultViolation(current.newChatDefault, next)) {
+          standing = current.newChatDefault;
+          return {};
+        }
+        return { newChatDefault: { agent: next.agent, reason: next.reason } };
+      });
+      if (standing) {
+        configOps.add(1, { op: 'update_new_chat_default_kept' });
+        return c.json(
+          {
+            success: false,
+            error: 'This Station already has a default for new chats.',
+            data: standing,
+          },
+          409,
+        );
+      }
+      eventBus?.emit(SERVER_EVENTS.CONFIG_CHANGED, { source: 'config' });
+      return c.json({ success: true, data: updated.newChatDefault });
+    } catch (error: unknown) {
+      if (error instanceof ManagedSettingLockedError)
+        return managedSettingRefusal(c, error);
+      logger.error('Failed to record the default for new chats', { error });
+      return c.json({ success: false, error: errorMessage(error) }, 500);
+    }
+  });
+
   return app;
+}
+
+/**
+ * What a refused usage-sharing choice says to the client: a fixed sentence per
+ * stable code, never the underlying error's text (which is logged instead).
+ */
+const TELEMETRY_CONSENT_REFUSALS: Record<string, string> = {
+  telemetry_publisher_invalid: 'That destination is not known.',
+  telemetry_unconfigured: 'This Station has no Kontour destination.',
+  telemetry_detailed_unavailable:
+    'Detailed sharing is not available for Kontour.',
+  telemetry_destination_changed:
+    'The destination changed. Review what is included and try again.',
+  telemetry_disclosure_changed:
+    'What is included changed. Review it and try again.',
+  telemetry_dnt: 'Detailed sharing is confirmed after Do Not Track is off.',
+  telemetry_notice_changed:
+    'What is included changed. Review it and try again.',
+  telemetry_notice_DNT: 'Do Not Track is on, so no notice is recorded.',
+  telemetry_consent_busy:
+    'Another usage-sharing change is in progress. Try again.',
+  telemetry_consent_interrupted:
+    'This choice was interrupted before it was saved. Try again.',
+};
+
+/**
+ * The receipts a usage-sharing choice carries: at most one acknowledgement and
+ * one notice per built-in destination, each naming the revision it was shown
+ * for. Anything else is refused whole.
+ */
+function parseTelemetryConsent(
+  value: unknown,
+): TelemetryConsentRequest | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const { acknowledgements, notices, ...rest } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    Object.keys(rest).length > 0 ||
+    !Array.isArray(acknowledgements) ||
+    !Array.isArray(notices) ||
+    acknowledgements.length > 2 ||
+    notices.length > 2
+  )
+    return undefined;
+  const publisher = (entry: unknown): 'kontour' | 'operator' | undefined =>
+    entry === 'kontour' || entry === 'operator' ? entry : undefined;
+  const parsedAcknowledgements: TelemetryConsentRequest['acknowledgements'] =
+    [];
+  for (const entry of acknowledgements) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+      return undefined;
+    const {
+      publisher: id,
+      destination,
+      inventoryRevision,
+      ...extra
+    } = entry as Record<string, unknown>;
+    const name = publisher(id);
+    if (
+      Object.keys(extra).length > 0 ||
+      !name ||
+      typeof inventoryRevision !== 'string' ||
+      (destination !== undefined && typeof destination !== 'string')
+    )
+      return undefined;
+    parsedAcknowledgements.push({
+      publisher: name,
+      inventoryRevision,
+      ...(destination !== undefined ? { destination } : {}),
+    });
+  }
+  const parsedNotices: TelemetryConsentRequest['notices'] = [];
+  for (const entry of notices) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+      return undefined;
+    const {
+      publisher: id,
+      inventoryRevision,
+      ...extra
+    } = entry as Record<string, unknown>;
+    const name = publisher(id);
+    if (
+      Object.keys(extra).length > 0 ||
+      !name ||
+      typeof inventoryRevision !== 'string'
+    )
+      return undefined;
+    parsedNotices.push({ publisher: name, inventoryRevision });
+  }
+  return { acknowledgements: parsedAcknowledgements, notices: parsedNotices };
 }

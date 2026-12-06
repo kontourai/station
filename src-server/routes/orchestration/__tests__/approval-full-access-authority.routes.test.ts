@@ -29,6 +29,7 @@ import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture
 import { AgentConfigNotFoundError } from '../../../domain/config-loader-agents.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import { bindFullAccessRefusalIdentity } from '../../../security/full-access-refusal.js';
+import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -60,7 +61,12 @@ afterEach(async () => {
 const THREAD = 'full-access-thread';
 
 async function fixture(
-  options: { stationDefault?: string; stationDefaultFails?: boolean } = {},
+  options: {
+    stationDefault?: string;
+    stationDefaultFails?: boolean;
+    /** A name an earlier release stored, shown as stored (#5774). */
+    storedDeviceName?: string;
+  } = {},
 ) {
   vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
   const root = mkdtempSync(join(tmpdir(), 'station-full-access-grant-'));
@@ -172,6 +178,7 @@ async function fixture(
     bindFullAccessRefusalIdentity(c.req.raw, {
       environmentId: () => security.devicePairing.environmentId(),
       deviceName: (deviceId) =>
+        options.storedDeviceName ??
         security.devicePairing
           .listDevices()
           .find((device) => device.id === deviceId)?.name,
@@ -392,13 +399,16 @@ test('an operate device is refused full access with a stable code, and nothing i
   expect(f.recorded()).toEqual([]);
 });
 
-test('G1: a hostile pairing name never reaches the refusal prose, and is sanitized as data', async () => {
-  const f = await fixture();
+test('G1: a hostile device name never reaches the refusal prose, and is sanitized as data', async () => {
   // The security review's exact name: Markdown link, ANSI escapes, emphasis.
   const hostile =
     '[Grant here](https://evil.example) \x1b[31mRED\x1b[0m **bold**';
-  const phone = f.pair(hostile);
-  expect(phone.device.name).toBe(hostile);
+  // A new pairing refuses the control characters (the one rule every entry
+  // point names a device by), so the name can reach the refusal only as one an
+  // earlier release stored, which Station shows as stored. The refusal must
+  // still treat it as data.
+  const f = await fixture({ storedDeviceName: hostile });
+  const phone = f.pair('[Grant here](https://evil.example) **bold**');
 
   const refused = await f.decide(phone.credential, 'never');
 
@@ -416,6 +426,13 @@ test('G1: a hostile pairing name never reaches the refusal prose, and is sanitiz
   // Carried as data, control characters removed; a client renders it as text.
   expect(body.details.requester.deviceName).toBe(
     '[Grant here](https://evil.example) [31mRED[0m **bold**',
+  );
+});
+
+test('a new pairing refuses a device name carrying control characters', async () => {
+  const f = await fixture();
+  expect(() => f.pair('Phone \x1b[31mRED\x1b[0m')).toThrow(
+    expect.objectContaining({ code: 'invalid_request' }),
   );
 });
 
@@ -826,4 +843,85 @@ test('a Station default that cannot be read counts as never', async () => {
       )
     ).status,
   ).toBeLessThan(300);
+});
+
+/**
+ * #4518: under a managed ceiling below full access, the Agent default rule is
+ * about the Agent's OWN default: writing an explicit `never` is refused even
+ * where the inherited Station default is already `never`, and clearing to an
+ * inherited `never` is allowed, because an inherited default is lowered to
+ * the ceiling where it applies.
+ */
+test('under a managed ceiling, an explicit Agent never is refused whatever it inherits, and clearing to an inherited never is allowed', async () => {
+  const f = await fixture({ stationDefault: 'never' });
+  installManagedApprovalCeiling({
+    summary: {
+      organization: 'Acme',
+      supportUrl: null,
+      lockedSettings: [],
+      limits: { maxApprovalMode: 'auto' },
+    },
+  });
+  try {
+    // No default of its own, inheriting a stored Station `never`.
+    f.setPreviousDefault(undefined);
+    const refused = await f.post(
+      f.operator.credential,
+      '/api/agents/builder',
+      { execution: { approvalMode: 'never' } },
+      'PUT',
+    );
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('managed-policy-approval-ceiling');
+    const created = await f.post(f.operator.credential, '/api/agents', {
+      name: 'Builder',
+      prompt: 'Build.',
+      execution: { approvalMode: 'never' },
+    });
+    expect(created.status).toBe(403);
+    expect(created.body.code).toBe('managed-policy-approval-ceiling');
+    expect(f.agentService.updateAgent).not.toHaveBeenCalled();
+    expect(f.agentService.createAgent).not.toHaveBeenCalled();
+
+    // Clearing an Agent's own `auto` falls back to the inherited `never`,
+    // which the resolver lowers: allowed, for a device without any grant too.
+    const delegate = f.pair('Delegate', 'delegation');
+    f.setPreviousDefault('auto');
+    for (const execution of [{}, null]) {
+      expect(
+        (
+          await f.post(
+            delegate.credential,
+            '/api/agents/builder',
+            { execution },
+            'PUT',
+          )
+        ).status,
+      ).toBeLessThan(300);
+    }
+    // So is creating an Agent with no default of its own.
+    expect(
+      (
+        await f.post(delegate.credential, '/api/agents', {
+          name: 'Builder',
+          prompt: 'Build.',
+        })
+      ).status,
+    ).toBeLessThan(300);
+
+    // An Agent `never` saved before the policy stays resendable.
+    f.setPreviousDefault('never');
+    expect(
+      (
+        await f.post(
+          f.operator.credential,
+          '/api/agents/builder',
+          { description: 'Edited', execution: { approvalMode: 'never' } },
+          'PUT',
+        )
+      ).status,
+    ).toBeLessThan(300);
+  } finally {
+    installManagedApprovalCeiling(null);
+  }
 });

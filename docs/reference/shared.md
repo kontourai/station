@@ -21,6 +21,7 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/strict-indexeddb` — one transaction against a single-store IndexedDB database that refuses a `readwrite` the browser would not commit with strict durability, closes on a version change and rejects with the caller's own errors; the browser relay authority and TURN credential custody and Connect's broker routing grants use it
 - `@kontourai/station-shared/git`
 - `@kontourai/station-shared/mcp` — also `setRemoteTransportFetchPolicy`, through which the server pins catalog-supplied remote servers to checked addresses
+- `@kontourai/station-shared/git-no-global-config` — `NO_GLOBAL_GIT_CONFIG_ENV`, the environment (`GIT_CONFIG_GLOBAL` set to the empty string, `GIT_CONFIG_NOSYSTEM=1`) that makes a git step skip the global and system configuration files, as every offline repository-acquisition step and the workspace-package runner's non-content-policy steps use it. The sources a step still reads are the repository's own configuration (`.git/config`, and its worktree and include files) and the command line (`-c`, `GIT_CONFIG_COUNT` pairs the caller set). The empty string, not the null device (which Git for Windows cannot open as config) and not a file (a mutable input). It exports `omitEnv`, `overlayEnv`, `readEnv` and `foldEnvName`, which compare environment names the way the host does (case-insensitively on Windows), so an override replaces every spelling of the name and the child sees exactly one; a single layer that spells a name twice keeps the last spelling, and `readEnv` reports that one
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
@@ -30,7 +31,9 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/authored-input` — browser-safe `isAuthoredInputContent(prompt, attachmentCount)`, the one rule for whether a turn start carries authored input (non-whitespace prompt or an attachment); the event store applies it inside its one input readability rule, which the Session inventory listing runs as a SQLite function and the exact input read applies, and the SDK applies it to that read's response
 - `@kontourai/station-shared/triage-context` — Node-only triage context rules shared by `station triage` and the in-app troubleshoot route: the owner-only run directory under a given root's `cache/triage` (`$STATION_ROOT` by default; the server passes its home), bounded doctor/build/log summaries, both context validators, seed admission that refuses over-limit input, and `redactTroubleshootReportText` for issue text
 - `@kontourai/station-shared/troubleshoot-playbook` — the bundled troubleshooting playbook constant, byte-identical to `troubleshoot-playbook.md` beside it
-- `@kontourai/station-shared/usage-semantics` — provider usage scope, context validation and cache-inclusive token helpers; `usage-fold` retains the same exports alongside event accounting
+- `@kontourai/station-shared/managed-policy` — Node-only reading of the machine's [managed policy](../guides/managed-policy.md): the fixed per-OS file path, the source interface, the macOS configuration-profile source (`/usr/bin/plutil`) and the Windows registry source (advapi32 through `koffi`) with its owner and access-list checks, the no-link, regular-file and (for system sources) root-ownership checks, the 1 MiB bound, the duplicate-key refusal, the bounded fatal message, the `sha256:` fingerprint, the `STATION_MANAGED_POLICY_TEST_FILE` override (refused while a system policy is installed) and `ManagedPolicyInvalidError`, whose message starts with `STATION_MANAGED_POLICY_INVALID`. The document parser and summary live in `@kontourai/station-contracts/managed-policy`
+- `@kontourai/station-shared/managed-policy-templates` — the Group Policy template (`station.admx`, `en-US/station.adml`) generated from the managed policy's control table, and the macOS `.mobileconfig` for a policy document; `station policy templates` writes them
+- `@kontourai/station-shared/usage-semantics` — provider usage scope, the declared-usage-provider and context-occupancy-only checks, context validation and cache-inclusive token helpers; `usage-fold` retains the same exports alongside event accounting; `usage-lineage-fold` folds a conversation's Sessions per engine (`foldLineageUsageEvents`, `EngineUsageAggregate`)
 
 The [export map](../../packages/shared/package.json) selects source files, mostly
 `.ts` with a few `.mjs` Node leaves, and declares Node 24.x. See the
@@ -85,8 +88,10 @@ retention and operator-only counts belong to the
 [Lite receiver](../../packages/telemetry-broker/README.md#lite-observations).
 
 
-`mapRuntimeChannelToTelemetryChannel` maps runtime `beta` to `preview` and
-returns undefined for unmapped labels. Full omits that field; Lite supplies
+`mapRuntimeChannelToTelemetryChannel` preserves labels admitted by the telemetry
+contract and returns undefined for unmapped labels, including retired runtime
+`beta`. The historical `preview` wire dimension remains readable; current RCs
+report Stable identity. Full omits an unmapped field; Lite supplies
 `unknown` at its sender. `parseStationDailyPing` uses the receiver's configured
 release list by default; the sender selects `semver` to admit valid versions
 or `custom` without claiming catalog membership.
@@ -192,6 +197,8 @@ to its source.
 | --- | --- | --- | --- |
 | Claude `AskUserQuestion` | `form` | `src-server/providers/adapters/harness-questions.ts` | ≤4 choice/multi-choice fields with their `header`, custom answer always |
 | Codex `item/tool/requestUserInput` | `form` | `src-server/providers/adapters/harness-questions.ts` | choice, or free text with no options; `header`; `isOther` custom; `isSecret` |
+| Cursor `cursor/ask_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields; options named by id; no header, custom answer or secret |
+| Grok `_x.ai/ask_user_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields, at least one option each, distinct question texts; no header, custom answer or secret |
 | MCP `elicitation/create` (form mode) | `form` | `@kontourai/station-shared/mcp-elicitation` | the MCP restricted schema; no header, custom answer or secret |
 | Tool approvals (every engine) | `decision` | `approvalDecisionBody`, derived at read time | allow once, allow for the session where a grant is offered, deny |
 
@@ -338,14 +345,8 @@ interface AgentSpec {
   project?: string;
   execution?: AgentExecutionConfig;
   delegation?: AgentDelegationPolicy;
-  maxSteps?: number;
+  maxSteps?: number | null;
   guardrails?: AgentGuardrails;
-  /** @deprecated Ignored; accepted so existing agent files load (#3879). */
-  streaming?: {
-    useNewPipeline?: boolean;
-    enableThinking?: boolean;
-    debugStreaming?: boolean;
-  };
   tools?: AgentTools;
   commands?: Record<string, SlashCommand>;
   ui?: AgentUIConfig;
@@ -356,7 +357,6 @@ interface AgentGuardrails {
   temperature?: number;
   topP?: number;
   stopSequences?: string[];
-  maxSteps?: number;
 }
 
 interface AgentTools {
@@ -384,7 +384,6 @@ interface SlashCommandParam {
 
 interface AgentUIConfig {
   component?: string;
-  quickPrompts?: AgentQuickPrompt[];
   workflowShortcuts?: string[];
 }
 
@@ -665,6 +664,9 @@ interface ProjectConfig {
   name: string;
   slug: string;
   icon?: string;
+  iconDisabled?: boolean;
+  derivedIcon?: string; // read-only display fallback
+  repositoryDisplay?: string; // full canonical remote of primary resource
   description?: string;
   workingDirectory?: string;
   defaultProviderId?: string;
@@ -694,7 +696,8 @@ number at most 128 KiB. [`projectIconProblem`](../../packages/contracts/src/proj
 is that rule; `POST /api/projects` and `PUT /api/projects/:slug` refuse any
 other value with 400, so a path or remote URL is never stored, and
 `ProjectService` applies it to a new icon from any other caller. `''` or `null`
-in a request clears the icon, and the stored record then omits it. An update
+in an update request clears the icon, and the stored record then omits it and
+sets `iconDisabled: true`. Choosing an explicit icon enables display again. An update
 that does not name `icon` leaves the stored one alone, including an older value
 the rule now refuses; the UI does not draw such a value.
 
@@ -711,6 +714,10 @@ interface ProjectMetadata {
   slug: string;
   name: string;
   icon?: string;
+  iconDisabled?: boolean;
+  derivedIcon?: string; // read-only display fallback
+  repositoryDisplay?: string; // full canonical remote of primary resource
+  repositorySource?: ProjectRepositorySource;
   description?: string;
   hasWorkingDirectory: boolean;
   workingDirectory?: string;
@@ -718,8 +725,15 @@ interface ProjectMetadata {
   hasKnowledge: boolean;
   defaultProviderId?: string;
   position?: number;
+  lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
+
+Operator Project lists and details may return `derivedIcon` from repository
+artwork under 12 KiB without saving it. Explicit `icon` and `iconDisabled` take
+precedence. `repositoryDisplay` carries the manifest primary Git remote, with
+`repositorySource` as a fallback only when no manifest exists. These display
+fields do not match Projects across Stations.
 
 ### `ProjectRunLocations`
 
@@ -807,9 +821,10 @@ Re-exported from `@kontourai/station-contracts/notification` for compatibility.
 `delivered` is the notification service's record state, not a receipt that a
 browser or phone displayed it. For example, an immediate record receives
 `deliveredAt` when it is stored, before downstream surface delivery.
-Scheduling more than about 24.9 days ahead currently exceeds the service's
-native timer range and can leave a pending row without a live wakeup. This
-known limit is tracked in [#2810](https://github.com/kontourai/station/issues/2810).
+The service preserves scheduled delivery and expiry beyond Node's
+approximately 24.9-day timer range by waking in bounded intervals and
+rechecking the persisted deadline. Replacing a record's schedule retires
+the earlier wakeup.
 
 ```ts
 type NotificationStatus =
@@ -887,6 +902,8 @@ interface SchedulerJob {
   createdBy?: { userId: string };      // read-only
   consecutiveFailures?: number;        // read-only, derived from runs
   lastSuccessAt?: string;              // read-only
+  recentOutcomes?: { outcomes: SchedulerRunOutcome[]; more: boolean }; // read-only, last 12 runs
+  pausedItself?: { failures: number; at: string; reason?: string; reasonsDiffered?: boolean }; // read-only, set by repeated failures
   enabled: boolean;
   retryCount?: number;
   retryDelaySecs?: number;

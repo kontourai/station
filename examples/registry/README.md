@@ -2,7 +2,8 @@
 
 This directory holds the default registry and the fuller checkout catalog. The Registry
 marketplace can also connect this manifest as an additional source through
-Add marketplace → Station JSON manifest, using its absolute path on the host.
+**Add source**, using its absolute path on the host; Station recognizes it as
+a Station manifest from its content.
 Its entries still use the existing plugin preview, consent and installation
 transaction. Source labels and author metadata do not establish verified
 publisher identity or execution qualification.
@@ -60,6 +61,6 @@ verification.
 Read `plugins[].id` in `manifest.json` for the current fixture entries.
 The CLI's `registry install <id>` submits no preview consent; executable or
 lifecycle-bearing entries are refused by the installer. [#2809](https://github.com/kontourai/station/issues/2809)
-tracks that caller. For now use the Registry UI's reviewed preview flow, or
+tracks that caller. For now use Apps › Discover's reviewed preview flow, or
 `./station plugin install ./examples/demo-layout` for the supported local
 target. Setting a local CLI catalog does not configure an unrelated remote host.

@@ -19,7 +19,22 @@ const updateChatSpy = vi.hoisted(() => vi.fn());
 const outboxProps = vi.hoisted(() => vi.fn());
 
 vi.mock('@kontourai/station-sdk', async () => ({
+  useAgentsQuery: (options: { enabled?: boolean }) => {
+    expect(options.enabled).toBe(false);
+    return { data: undefined };
+  },
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  // #3418: the live body names Sessions in Station tool rows.
+  useOrchestrationSessionsQuery: () => ({ data: [] }),
+  // The rewind row's live-continuity read: nothing declared in these chats.
+  useSessionLiveContinuityQuery: () => ({
+    data: { live: false, rewind: 'none', fork: 'none' },
+    refetch: () => {},
+  }),
+  useRewindSessionToTurnMutation: () => ({
+    mutateAsync: async () => ({ kind: 'refused', reason: 'unsupported' }),
+    isPending: false,
+  }),
   useProjectChatDefaultsQuery: () => ({
     data: undefined,
     isFetching: false,
@@ -182,7 +197,6 @@ function session(revision: number): ChatSession {
     attachments: [],
     queuedMessages: [],
     inputHistory: [],
-    hasUnread: false,
     status: 'idle',
     createdAt: 1,
     updatedAt: revision,
@@ -336,7 +350,11 @@ describe('the outbox facts the pending list reads', () => {
         onSendHeld: (turn: typeof closed) => Promise<void>;
       };
       await onSendHeld(closed);
-      expect(send).toHaveBeenCalledExactlyOnceWith('held-closed');
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        'held-closed',
+        undefined,
+        undefined,
+      );
       expect(updateChatSpy).not.toHaveBeenCalledWith(
         'offline-thread',
         expect.objectContaining({ queuedMessages: expect.anything() }),
@@ -425,9 +443,11 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       expect(screen.getByTestId('transcript').textContent).toContain(
         'Saved transcript',
       );
-      expect(screen.queryByText('Loading chat')).toBeNull();
+      expect(document.querySelector('.conversation-loading')).toBeNull();
+      expect(screen.queryByLabelText('Loading chat')).toBeNull();
       expect(screen.queryByText('Loading offline messages')).toBeNull();
-      expect(screen.getByText(/Station unreachable/)).toBeTruthy();
+      expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.queryByText(/Station unreachable/)).toBeNull();
     }
 
     fetchConversationWindow.mockResolvedValue({
@@ -489,7 +509,8 @@ describe('ChatDockBody offline settling (station#2605)', () => {
     );
     // A refresh of a transcript already on screen is not "loading": no
     // skeleton and no "Start new chat" escape under the finished answer.
-    expect(screen.queryByText('Loading chat')).toBeNull();
+    expect(document.querySelector('.conversation-loading')).toBeNull();
+    expect(screen.queryByLabelText('Loading chat')).toBeNull();
     expect(screen.queryByText('Catching up')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start new chat' })).toBeNull();
     expect(transcriptMounts).toHaveBeenCalledTimes(firstTranscriptMounts);
@@ -531,7 +552,8 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       expect(fetchConversationWindow).toHaveBeenCalledTimes(2),
     );
     // B has never loaded: it is loading, and A's transcript is not B's.
-    expect(await screen.findAllByText('Loading chat')).not.toHaveLength(0);
+    expect(await screen.findAllByLabelText('Loading chat')).not.toHaveLength(0);
+    expect(document.querySelector('.conversation-loading')).not.toBeNull();
     expect(screen.queryByText(/Saved transcript/)).toBeNull();
   });
 

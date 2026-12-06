@@ -1,8 +1,12 @@
 import {
   decodeTerminalFrame,
   encodeTerminalFrame,
+  encodeTerminalSize,
   TERMINAL_MAX_OUTSTANDING_OUTPUT_FRAMES,
   TERMINAL_OUTPUT,
+  TERMINAL_RESIZE,
+  TERMINAL_SOCKET_PROTOCOL,
+  TERMINAL_SOCKET_PROTOCOL_V2,
 } from '@kontourai/station-contracts/terminal-transport';
 import { afterEach, expect, test, vi } from 'vitest';
 import { setClientRawEgressPolicyResolver } from '../client/http';
@@ -16,6 +20,8 @@ const target = { projectId: 'alpha', bindingKey: 'project' };
 
 class Socket extends EventTarget {
   readyState = 0;
+  /** The subprotocol the host selected. */
+  protocol = TERMINAL_SOCKET_PROTOCOL;
   binaryType = 'arraybuffer';
   sent: (Record<string, unknown> | Uint8Array)[] = [];
   constructor(readonly protocols: string[]) {
@@ -264,6 +270,84 @@ test('a refused ticket stops every session without retrying; a broker route neve
   expect(broker.sockets).toHaveLength(0);
 });
 
+function resized(
+  socket: Socket,
+  channel: number,
+  seq: number,
+  cols: number,
+  rows: number,
+) {
+  socket.message(
+    encodeTerminalFrame(
+      TERMINAL_RESIZE,
+      channel,
+      seq,
+      encodeTerminalSize(cols, rows),
+    ).buffer as ArrayBuffer,
+  );
+}
+
+test('recorded sizes reach listeners in order with output, are acknowledged, and replay to a late subscriber (#4625)', async () => {
+  vi.useFakeTimers();
+  const f = fixture(ticket);
+  const session = f.store.attach(target, id);
+  await flush();
+  const socket = f.sockets[0]!;
+  // Version 2 is offered first; this host selected it.
+  expect(socket.protocols.slice(0, 2)).toEqual([
+    TERMINAL_SOCKET_PROTOCOL_V2,
+    TERMINAL_SOCKET_PROTOCOL,
+  ]);
+  socket.protocol = TERMINAL_SOCKET_PROTOCOL_V2;
+  socket.open();
+  const channel = attachedReady(socket);
+  const seen: string[] = [];
+  session.subscribe({
+    output: (data) => seen.push(`out:${new TextDecoder().decode(data)}`),
+    resize: (cols, rows, seq) => seen.push(`size:${cols}x${rows}@${seq}`),
+  });
+  output(socket, channel, 1, 'ab');
+  resized(socket, channel, 2, 100, 30);
+  output(socket, channel, 3, 'cd');
+  expect(seen).toEqual(['out:ab', 'size:100x30@2', 'out:cd']);
+  expect(
+    socket
+      .controls()
+      .filter((item) => item.type === 'ack')
+      .map((item) => item.seq),
+  ).toEqual([0, 1, 2, 3]);
+  // maxBufferedBytes is 8: the size was trimmed from the buffer, so a late
+  // subscriber starts from it before the output it still holds.
+  const late: string[] = [];
+  session.subscribe({
+    output: (data) => late.push(`out:${new TextDecoder().decode(data)}`),
+    resize: (cols, rows) => late.push(`size:${cols}x${rows}`),
+  });
+  expect(late).toEqual(['size:100x30', 'out:cd']);
+  // Many sizes stay within the bound, as output does.
+  for (let seq = 4; seq < 200; seq++)
+    resized(socket, channel, seq, 80 + (seq % 2), 24);
+  const bounded: string[] = [];
+  session.subscribe({ resize: (cols) => bounded.push(String(cols)) });
+  expect(bounded.length).toBeLessThanOrEqual(2);
+  expect(bounded[bounded.length - 1]).toBe('81');
+});
+
+test('a resize frame on a version 1 socket is a protocol failure', async () => {
+  vi.useFakeTimers();
+  const f = fixture(ticket);
+  const session = f.store.attach(target, id);
+  await flush();
+  const socket = f.sockets[0]!;
+  socket.open();
+  const channel = attachedReady(socket);
+  const sizes = vi.fn();
+  session.subscribe({ resize: sizes });
+  resized(socket, channel, 1, 100, 30);
+  expect(sizes).not.toHaveBeenCalled();
+  expect(socket.readyState).toBe(3);
+});
+
 test('the ticket rides a subprotocol and the socket keeps the API prefix', async () => {
   vi.useFakeTimers();
   const urls: string[] = [];
@@ -281,4 +365,145 @@ test('the ticket rides a subprotocol and the socket keeps the API prefix', async
   expect(urls).toEqual([
     'wss://phone.example.ts.net/station/api/terminal/socket',
   ]);
+});
+
+// Every session shares one socket. A busy shell's output, progress, replay
+// and reset must reach only its own listeners: a view of another terminal
+// (a dock pane, another tab) is never woken for it.
+test('a session’s events reach only its own listeners', async () => {
+  vi.useFakeTimers();
+  const f = fixture(ticket);
+  const other = '0f8f0d5e-8a8c-4c71-9b52-3c0f4b3cbd7e';
+  const busy = f.store.attach(target, id);
+  const quiet = f.store.attach(target, other);
+  await flush();
+  const socket = f.sockets[0]!;
+  socket.open();
+  const [busyAttach, quietAttach] = socket
+    .controls()
+    .filter((command) => command.type === 'attach');
+  const seen = { busy: [] as string[], quiet: [] as string[] };
+  for (const [name, session] of [
+    ['busy', busy],
+    ['quiet', quiet],
+  ] as const)
+    session.subscribe({
+      output: () => seen[name].push('output'),
+      reset: () => seen[name].push('reset'),
+      change: () => seen[name].push('change'),
+    });
+  for (const [command, terminalId] of [
+    [busyAttach!, id],
+    [quietAttach!, other],
+  ] as const) {
+    socket.message({
+      type: 'attached',
+      requestId: command.requestId,
+      channel: command.channel,
+      terminalId,
+      status: 'running',
+      replayThrough: 0,
+      readOnly: false,
+      maxOutstandingOutputFrames: TERMINAL_MAX_OUTSTANDING_OUTPUT_FRAMES,
+    });
+    socket.message({ type: 'ready', channel: command.channel, seq: 0 });
+  }
+  seen.busy.length = 0;
+  seen.quiet.length = 0;
+
+  const channel = busyAttach!.channel as number;
+  for (let seq = 1; seq <= 50; seq += 1) output(socket, channel, seq, 'x');
+  socket.message({
+    type: 'progress',
+    channel,
+    sentThrough: 50,
+    replayThrough: 50,
+    status: 'exited',
+  });
+  socket.message({ type: 'reset', channel, fromSeq: 50, replayThrough: 50 });
+
+  expect(seen.busy.filter((event) => event === 'output')).toHaveLength(50);
+  expect(seen.busy).toContain('change');
+  expect(seen.busy).toContain('reset');
+  expect(seen.quiet).toEqual([]);
+  expect(quiet.status).toBe('running');
+});
+
+test('credits the host for output only once a listener that consumes it later has', async () => {
+  vi.useFakeTimers();
+  const f = fixture(ticket);
+  const session = f.store.attach(target, id);
+  await flush();
+  const socket = f.sockets[0]!;
+  socket.open();
+  const channel = attachedReady(socket);
+  const acks = () =>
+    socket
+      .controls()
+      .filter((item) => item.type === 'ack')
+      .map((item) => item.seq);
+  const consumed: (() => void)[] = [];
+  const unsubscribe = session.subscribe({
+    output: () =>
+      new Promise<void>((resolve) => {
+        consumed.push(resolve);
+      }),
+  });
+  // A listener that consumes at once does not hold credit back.
+  session.subscribe({ output: () => undefined });
+  for (let seq = 1; seq <= 3; seq += 1) output(socket, channel, seq, `${seq}`);
+  await flush();
+  // Received, not yet consumed: nothing beyond the attach baseline.
+  expect(acks()).toEqual([0]);
+  // Out of order: the newest consumed first still waits for the oldest.
+  consumed[2]!();
+  await flush();
+  expect(acks()).toEqual([0]);
+  consumed[0]!();
+  await flush();
+  expect(acks()).toEqual([0, 1]);
+  consumed[1]!();
+  await flush();
+  // Cumulative: one acknowledgement covers the rest.
+  expect(acks()).toEqual([0, 1, 3]);
+  // A listener that goes away releases what it still owed.
+  output(socket, channel, 4, '4');
+  await flush();
+  expect(acks()).toEqual([0, 1, 3]);
+  unsubscribe();
+  await flush();
+  expect(acks()).toEqual([0, 1, 3, 4]);
+});
+
+test('a new channel acknowledges nothing a consumer finishes from the old one', async () => {
+  vi.useFakeTimers();
+  const f = fixture(ticket);
+  const session = f.store.attach(target, id);
+  await flush();
+  const first = f.sockets[0]!;
+  first.open();
+  const channel = attachedReady(first);
+  const consumed: (() => void)[] = [];
+  session.subscribe({
+    output: () =>
+      new Promise<void>((resolve) => {
+        consumed.push(resolve);
+      }),
+  });
+  output(first, channel, 1, 'a');
+  first.drop(1006);
+  await vi.advanceTimersByTimeAsync(250);
+  const second = f.sockets[1]!;
+  second.open();
+  attachedReady(second, 1);
+  consumed[0]!();
+  await flush();
+  // The resumed channel starts from sequence 1; acknowledging 1 again on it
+  // is refused by the host, so the late release sends nothing.
+  expect(
+    second
+      .controls()
+      .filter((item) => item.type === 'ack')
+      .map((item) => item.seq),
+  ).toEqual([1]);
 });

@@ -188,7 +188,7 @@ describe('chat-model-override helpers', () => {
     const result = await resolveChatAgentModelOverride({
       ctx: {
         activeAgents,
-        agentSpecs: new Map([['writer', { region: 'us-west-2' }]]),
+        agentSpecs: new Map([['writer', { region: 'us-west-2', maxSteps: 3 }]]),
         agentTools: new Map([['writer', [{ name: 'tool-a' }]]]),
         appConfig: { region: 'us-east-1' },
         getAgentConfigurationRevision: () => 0,
@@ -220,6 +220,7 @@ describe('chat-model-override helpers', () => {
     expect(createModel).toHaveBeenCalledWith(
       {
         region: 'us-west-2',
+        maxSteps: 3,
         model: 'resolved-model-id',
         execution: {
           modelId: 'resolved-model-id',
@@ -232,11 +233,14 @@ describe('chat-model-override helpers', () => {
     // conversation, so it has to carry the slug's conversation store or the
     // override silently costs the user their history.
     expect(createTempAgent).toHaveBeenCalledWith({
+      // #4515: a run of Station's agent, gated by the managed engine policy.
+      purpose: 'agent-run',
       agentId: 'writer',
       name: 'writer:bedrock-main:resolved-model-id:7:0:0',
       instructions: 'Be helpful',
       model: { id: 'resolved-model' },
       tools: [{ name: 'tool-a' }],
+      maxSteps: 3,
       memoryAdapter: overrideMemoryAdapter,
       hooks: undefined,
     });

@@ -173,7 +173,7 @@ exact identity ticket, then uses the one reveal authority after ready. The
 source test coverage and packaged-platform limits are recorded in [Native shell
 verification](native-shell-verification.md); physical tray/second-launch
 deferral and diagnostic/relaunch behavior remain **NOT_VERIFIED** on packaged
-Stable, Beta, and Nightly builds.
+Stable and Nightly builds.
 
 ## Desktop alerts while the window is hidden
 
@@ -195,8 +195,9 @@ replay work, so this is not an exactly-once display guarantee.
 Linux can close a notification already posted by this process. The current
 macOS and Windows backends cannot retract an already displayed alert; they can
 only suppress one not yet posted. Clicking an alert focuses Station and passes
-a validated in-app path to the main WebView. It does not open an arbitrary
-external URL. Source and test fixtures establish these owners and limits;
+a validated in-app path to the main WebView, with the Station origin the alert
+came from; the WebView switches to that saved Station first when another one is
+active. It does not open an arbitrary external URL. Source and test fixtures establish these owners and limits;
 OS permission, visible delivery, click behavior, and background operation still
 need evidence from the packaged app on each platform.
 
@@ -223,7 +224,7 @@ recorded there.
 | Linux | `~/.local/share/io.kontourai.station/logs/station.log` (or `$XDG_DATA_HOME` if set) |
 | Windows | `%LOCALAPPDATA%\io.kontourai.station\logs\station.log` |
 
-Beta, Nightly and Dev use their own application identifier in these paths.
+Nightly and Dev use their own application identifier in these paths.
 The [native shell guide](native-shell-verification.md#logs-and-diagnosis-boundary)
 lists the release-channel paths and service-log distinctions.
 
@@ -240,7 +241,11 @@ per-user service when this platform's service manager actually writes one
 (default), `warn`, `error`, or `off` before launching. An unset, blank, or
 unparseable value falls back to `info` — an unparseable value also logs a
 `warn` once at startup naming the invalid value, rather than silently
-swallowing the misconfiguration.
+swallowing the misconfiguration. Whatever the level, the updater plugin's own records are dropped and the HTTP
+client's (`reqwest`) are capped at `info`, because they can contain an update
+feed URL, which a [managed policy's](managed-policy.md#update-control) mirror
+may carry a token in. Station logs every update outcome itself, with each URL
+reduced to its scheme, host and port.
 
 **Rotation**: `RotationStrategy::KeepSome(5)` retains up to five archived files
 plus the active file. The configured 5 MiB threshold triggers rotation; a

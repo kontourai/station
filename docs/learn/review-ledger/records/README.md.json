@@ -14,8 +14,6 @@
 
     "docker-compose.yml",
 
-    "docs/architecture/module-map.md",
-
     "docs/guides/deployment.md",
 
     "docs/guides/nightly.md",
@@ -44,7 +42,13 @@
 
     "src-ui/src/providers/voice/NovaVoiceSessionAdapter.ts",
 
-    "src-ui/src/components/MobileWelcomeBoundary.tsx"
+    "src-ui/src/components/MobileWelcomeBoundary.tsx",
+
+    "docs/guides/deployment-authentication.md",
+
+    "docs/guides/plugins.md",
+
+    "docs/strategy/constitution.md"
   ],
 
   "checks": [

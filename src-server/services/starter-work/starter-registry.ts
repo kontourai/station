@@ -1,5 +1,4 @@
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
-import type { AppConfig } from '@kontourai/station-contracts/config';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import type {
   AdoptedSessionResult,
@@ -135,6 +134,8 @@ export type StarterSessionOwner = {
     operationId: string;
     /** #3386: `adoptSession`'s `target`, passed through unchanged. */
     target?: AdoptSessionTarget;
+    /** `adoptSession`'s `continueWhileSourceActive`, passed through unchanged. */
+    continueWhileSourceActive?: true;
     /**
      * #2493: the launching request's full-access grant. The adopted child's
      * confinement stamp records it (`host` only with one), the same as a
@@ -161,6 +162,8 @@ export type StarterSessionOwner = {
         reason: string;
         retrySafe: boolean;
         receiptId?: string;
+        /** The source is still running; see `ContinueSessionStarterLaunchResult`. */
+        code?: 'continuation_source_active';
       }
   >;
 };
@@ -182,7 +185,7 @@ export class StarterWorkTargetError extends Error {
   }
 }
 export class StarterWorkPrerequisiteError extends Error {
-  constructor(reason = 'Complete Station setup before starting guided work.') {
+  constructor(reason: string) {
     super(reason);
   }
 }
@@ -233,7 +236,6 @@ export class StarterRegistry {
     private readonly dispatcher: TaskDispatcher,
     private readonly readiness: StarterLaunchReadiness,
     private readonly sessions: StarterSessionOwner,
-    private readonly getAppConfig: () => AppConfig,
     private readonly owners?: StarterOwnerAdapter,
     private readonly scheduledChecks?: StarterScheduledCheckOwner,
   ) {}
@@ -247,10 +249,6 @@ export class StarterRegistry {
       id !== 'run-scheduled-check'
     )
       throw new UnknownStarterWorkError();
-  }
-  private assertPrerequisite() {
-    if (this.getAppConfig().firstRun?.status !== 'completed')
-      throw new StarterWorkPrerequisiteError();
   }
   private requireOwners(): StarterOwnerAdapter {
     if (!this.owners)
@@ -271,18 +269,9 @@ export class StarterRegistry {
     return this.module.status(id);
   }
   async list(): Promise<StarterWorkCatalogEntry[]> {
-    const [
-      taskStatus,
-      sessionStatus,
-      approvalStatus,
-      receiptStatus,
-      scheduledCheckStatus,
-    ] = await Promise.all([
+    const [taskStatus, sessionStatus] = await Promise.all([
       this.module.status('start-task'),
       this.module.status('continue-session'),
-      this.module.status('inspect-approval'),
-      this.module.status('inspect-receipt'),
-      this.module.status('run-scheduled-check'),
     ]);
     return [
       {
@@ -291,7 +280,6 @@ export class StarterRegistry {
         description:
           'Create and dispatch one real Station Task, then inspect its receipt.',
         targetKind: 'task',
-        prerequisite: 'first-run-completed',
         status: taskStatus,
       },
       {
@@ -300,41 +288,12 @@ export class StarterRegistry {
         description:
           'Continue one exact read-only Session as a Station-owned child.',
         targetKind: 'session',
-        prerequisite: 'first-run-completed',
         status: sessionStatus,
-      },
-      {
-        id: 'inspect-approval',
-        title: 'Inspect an approval',
-        description:
-          'Open one exact approval request without deciding it automatically.',
-        targetKind: 'approval',
-        prerequisite: 'first-run-completed',
-        status: approvalStatus,
-      },
-      {
-        id: 'inspect-receipt',
-        title: 'Inspect a review receipt',
-        description:
-          'Open one exact independent-review receipt as evidence input.',
-        targetKind: 'receipt',
-        prerequisite: 'first-run-completed',
-        status: receiptStatus,
-      },
-      {
-        id: 'run-scheduled-check',
-        title: 'Run a scheduled readiness check',
-        description:
-          'Create a disabled recurring check and run it once with an exact scheduler receipt.',
-        targetKind: 'receipt',
-        prerequisite: 'first-run-completed',
-        status: scheduledCheckStatus,
       },
     ];
   }
   async bind(input: StarterWorkBindInput) {
     this.assertKnown(input.starterId);
-    this.assertPrerequisite();
     if (input.starterId === 'start-task') {
       if (input.targetRef.kind !== 'task') throw new StarterWorkTargetError();
       const task = await this.tasks.readTaskForOpen(input.targetRef.id);
@@ -382,7 +341,6 @@ export class StarterRegistry {
 
   async candidate(id: string): Promise<StarterInspectionCandidate> {
     this.assertKnown(id);
-    this.assertPrerequisite();
     if (id !== 'inspect-approval' && id !== 'inspect-receipt')
       throw new UnknownStarterWorkError();
     const candidate = await this.requireOwners().candidate(
@@ -405,7 +363,6 @@ export class StarterRegistry {
     input: StarterInspectionLaunchInput,
   ): Promise<StarterInspectionLaunchResult> {
     this.assertKnown(input.starterId);
-    this.assertPrerequisite();
     const expectedKind =
       input.starterId === 'inspect-approval' ? 'approval' : 'receipt';
     if (input.targetRef.kind !== expectedKind)
@@ -448,7 +405,6 @@ export class StarterRegistry {
     input: ScheduledCheckStarterLaunchInput,
   ): Promise<ScheduledCheckStarterLaunchResult> {
     this.assertKnown(input.starterId);
-    this.assertPrerequisite();
     const readiness = await this.readiness.checkScheduled();
     if (readiness.state !== 'ready')
       return {
@@ -525,7 +481,6 @@ export class StarterRegistry {
     clientOrigin?: ClientOrigin,
   ): Promise<StartTaskStarterLaunchResult> {
     this.assertKnown(input.starterId);
-    this.assertPrerequisite();
     const readiness = await this.readiness.check(input);
     if (readiness.state !== 'ready')
       return {
@@ -686,7 +641,6 @@ export class StarterRegistry {
     clientOrigin?: ClientOrigin,
   ): Promise<ContinueSessionStarterLaunchResult> {
     this.assertKnown(input.starterId);
-    this.assertPrerequisite();
     const source = {
       kind: 'session' as const,
       id: input.sourceSessionId,
@@ -706,6 +660,9 @@ export class StarterRegistry {
         sourceSessionId: input.sourceSessionId,
         operationId: input.operationId,
         ...(input.target ? { target: input.target } : {}),
+        ...(input.continueWhileSourceActive
+          ? { continueWhileSourceActive: true as const }
+          : {}),
         fullAccessGrant,
         owner,
         ...(clientOrigin ? { clientOrigin } : {}),

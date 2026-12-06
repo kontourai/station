@@ -6,7 +6,7 @@
  * captures the options the real adapters were built with, and calls the
  * captured closures against a real `config/app.json`.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,18 +14,36 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import type { EngineMcpOAuthResolver } from '../../../services/plugins/engine-mcp-oauth.js';
 
+type Expected = { profileRef: string | null; namespace?: string };
+type Guard = { credentialProfileRef?: string; expectedCredential: Expected };
+
 const hoisted = vi.hoisted(() => ({
   claude: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: Expected) => Promise<unknown>;
+        getConnectionLaunch?: (guard?: Guard) => Promise<unknown>;
         resolveMcpOAuth?: EngineMcpOAuthResolver;
       },
   codex: undefined as
     | undefined
     | {
-        getAppHomeEnv?: (ref?: string) => Promise<unknown>;
+        getAppHomeEnv?: (ref?: string, expected?: Expected) => Promise<unknown>;
+        getConnectionLaunch?: (guard?: Guard) => Promise<unknown>;
         resolveMcpOAuth?: EngineMcpOAuthResolver;
+        resolveSourceHome?: (affinity: {
+          kind: string;
+          ref: string;
+        }) => string | null | Promise<string | null>;
+        resolveSourceHomeEnv?: (
+          home: string,
+        ) => Promise<Record<string, string> | undefined>;
+      },
+  muse: undefined as
+    | undefined
+    | {
+        getAppHomeEnv?: (ref?: string, expected?: Expected) => Promise<unknown>;
+        peekAppHomeEnv?: () => Promise<unknown>;
       },
 }));
 
@@ -91,6 +109,27 @@ vi.mock(
   },
 );
 
+vi.mock(
+  '../../../providers/adapters/muse-adapter.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../../providers/adapters/muse-adapter.js')
+      >();
+    return {
+      ...actual,
+      MuseAdapter: class extends actual.MuseAdapter {
+        constructor(
+          options: ConstructorParameters<typeof actual.MuseAdapter>[0],
+        ) {
+          super(options);
+          hoisted.muse = options;
+        }
+      },
+    };
+  },
+);
+
 vi.mock('../../../services/discord/discord-gateway-service.js', () => ({
   DiscordGatewayService: class {
     constructor() {
@@ -130,6 +169,14 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
               OPENAI_BASE_URL: 'http://127.0.0.1:9000',
             }),
           },
+          // #1942: Muse reads its own connection's profiles.
+          muse: {
+            credentialRecovery: {
+              profiles: [{ ref: 'work' }],
+              group: { profileRefs: ['work'], enrolledProfileRefs: [] },
+              activeProfileRef: 'work',
+            },
+          },
         },
       }),
     );
@@ -156,6 +203,19 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
         ),
       },
     });
+    // #1942: the peek names the active Muse profile without creating it;
+    // the resolver a session uses names the same home.
+    const museHome = credentialProfileAppHomeDir('muse', 'work');
+    await expect(hoisted.muse?.peekAppHomeEnv?.()).resolves.toEqual({
+      profileRef: 'work',
+      env: { XDG_CONFIG_HOME: museHome },
+    });
+    expect(existsSync(museHome)).toBe(false);
+    await expect(hoisted.muse?.getAppHomeEnv?.()).resolves.toEqual({
+      profileRef: 'work',
+      env: { XDG_CONFIG_HOME: museHome },
+    });
+    expect(existsSync(museHome)).toBe(true);
     await expect(hoisted.codex?.getAppHomeEnv?.('proxy')).resolves.toEqual({
       profileRef: 'proxy',
       env: {
@@ -163,6 +223,33 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
         CODEX_HOME: credentialProfileAppHomeDir('codex', 'proxy'),
       },
     });
+    // A session discovered in that profile's home continues there, with the
+    // profile's overlay: the runtime lists the profile home for discovery
+    // (configuredEngineHomes) and maps the home back to its overlay.
+    const profileHome = credentialProfileAppHomeDir('codex', 'proxy');
+    const sessions = join(profileHome, 'sessions', '2026', '11', '15');
+    mkdirSync(sessions, { recursive: true });
+    writeFileSync(
+      join(sessions, 'rollout-profile.jsonl'),
+      `${JSON.stringify({
+        timestamp: '2026-11-15T12:00:00.000Z',
+        type: 'session_meta',
+        payload: { id: 'profile-session', cwd: '/workspace' },
+      })}\n`,
+    );
+    const { deriveConfigHomeAffinity } = await import(
+      '../../../providers/sessions/transcript-file-io.js'
+    );
+    const profileIdentity = deriveConfigHomeAffinity(
+      'codex-config-home',
+      profileHome,
+    )!;
+    await expect(
+      hoisted.codex?.resolveSourceHome?.(profileIdentity.affinity),
+    ).resolves.toBe(profileIdentity.canonicalRoot);
+    await expect(
+      hoisted.codex?.resolveSourceHomeEnv?.(profileIdentity.canonicalRoot),
+    ).resolves.toEqual({ OPENAI_BASE_URL: 'http://127.0.0.1:9000' });
     const input = {
       threadId: 'oauth-session',
       agent: {
@@ -199,6 +286,122 @@ describe('StationRuntime wires the credential profile env resolver per engine (#
       await expect(options?.getAppHomeEnv?.('tampered')).rejects.toBeInstanceOf(
         CredentialProfileEnvUnavailableError,
       );
+    }
+  });
+
+  it('every engine judges a first send’s expectation against the settings it builds the spawn from, and the launch read does too', {
+    timeout: 120_000,
+  }, async () => {
+    const homeDir = makeTempDir('station-runtime-expectation-');
+    ensureStationHomeSchemaSync(homeDir);
+    mkdirSync(join(homeDir, 'config'), { recursive: true });
+    writeFileSync(
+      join(homeDir, 'config', 'app.json'),
+      JSON.stringify({
+        defaultModel: 'model-a',
+        agentConnections: {
+          claude: {},
+          codex: {},
+          muse: {
+            credentialRecovery: {
+              profiles: [{ ref: 'work' }],
+              group: { profileRefs: ['work'], enrolledProfileRefs: [] },
+              activeProfileRef: 'work',
+            },
+          },
+        },
+      }),
+    );
+    const { StationRuntime } = await import('../station-runtime.js');
+    const { selectCredentialFromSettings } = await import(
+      '../../../routes/connections/app-home.js'
+    );
+    expect(() => new StationRuntime({ projectHomeDir: homeDir })).toThrow(
+      'runtime construction stopped at the Discord gateway',
+    );
+
+    for (const [engine, options] of [
+      ['claude', hoisted.claude],
+      ['codex', hoisted.codex],
+    ] as const) {
+      const held = {
+        profileRef: null,
+        namespace: selectCredentialFromSettings(engine, {}).namespace,
+      };
+      // The settings this runtime reads select the default account in the
+      // namespace that was shown: the start goes on, exactly as without one.
+      await expect(options?.getAppHomeEnv?.(undefined, held)).resolves.toEqual({
+        profileRef: null,
+      });
+      for (const stale of [
+        { ...held, namespace: '0'.repeat(32) },
+        { profileRef: 'proxy' },
+      ]) {
+        await expect(
+          options?.getAppHomeEnv?.(undefined, stale),
+        ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+        // The connection launch environment is built from a second read of the
+        // same settings and refuses the same expectation before it is used.
+        await expect(
+          options?.getConnectionLaunch?.({ expectedCredential: stale }),
+        ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      }
+    }
+    // Muse reads its own connection: its active saved account is the one a
+    // start selects, and a default-account expectation is refused.
+    await expect(
+      hoisted.muse?.getAppHomeEnv?.(undefined, { profileRef: 'work' }),
+    ).resolves.toMatchObject({ profileRef: 'work' });
+    await expect(
+      hoisted.muse?.getAppHomeEnv?.(undefined, { profileRef: null }),
+    ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+  });
+
+  it('a launch that authenticates with a proxy key or an explicit credential refuses a first send that was shown the default account, and ordinary starts are unchanged', {
+    timeout: 120_000,
+  }, async () => {
+    const homeDir = makeTempDir('station-runtime-launch-credential-');
+    ensureStationHomeSchemaSync(homeDir);
+    mkdirSync(join(homeDir, 'config'), { recursive: true });
+    writeFileSync(
+      join(homeDir, 'config', 'app.json'),
+      JSON.stringify({
+        defaultModel: 'model-a',
+        agentConnections: {
+          // Runs through a saved proxy, selected after the sheet was shown.
+          claude: { config: { proxyConnectionId: 'proxy' } },
+          // An explicit credential that replaces the CLI login.
+          codex: { config: { env: { CODEX_ACCESS_TOKEN: 'tok-explicit' } } },
+        },
+      }),
+    );
+    const { StationRuntime } = await import('../station-runtime.js');
+    const { selectCredentialFromSettings } = await import(
+      '../../../routes/connections/app-home.js'
+    );
+    expect(() => new StationRuntime({ projectHomeDir: homeDir })).toThrow(
+      'runtime construction stopped at the Discord gateway',
+    );
+
+    for (const [engine, options] of [
+      ['claude', hoisted.claude],
+      ['codex', hoisted.codex],
+    ] as const) {
+      // What the sheet showed, before the connection was switched.
+      const held = {
+        profileRef: null,
+        namespace: selectCredentialFromSettings(engine, {}).namespace,
+      };
+      await expect(
+        options?.getAppHomeEnv?.(undefined, held),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      await expect(
+        options?.getConnectionLaunch?.({ expectedCredential: held }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      // An ordinary start (no expectation) is exactly what it was.
+      await expect(options?.getAppHomeEnv?.(undefined)).resolves.toEqual({
+        profileRef: null,
+      });
     }
   });
 });

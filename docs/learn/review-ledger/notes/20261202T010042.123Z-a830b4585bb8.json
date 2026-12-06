@@ -1,0 +1,9 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Slice 1.10b renamed one heading and changed the engine-setup hook descriptions. The citing pages (integrating-station.md, packages/sdk/AGENTS.md) do not mention those hooks or the preview.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Slice 1.10b renamed one heading and changed the engine-setup hook descriptions. The citing pages (integrating-station.md, packages/sdk/AGENTS.md) do not mention those hooks or the preview.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

@@ -16,6 +16,7 @@ import type { Frame } from './engine/frame';
 import type { EngineSize, SearchState } from './engine/terminal-engine';
 import {
   FocusEscape,
+  isHostChord,
   keyInput,
   modsOf,
   type ViewKeyAction,
@@ -33,6 +34,13 @@ import { ScreenModel, type TerminalTheme } from './render/screen-model';
 import { WebGl2Renderer } from './render/webgl2-renderer';
 import type { TerminalViewSession, TerminalViewSessionState } from './session';
 import { observeThemeChanges, readTerminalTheme } from './theme';
+
+/**
+ * Output a view may have posted to its worker and not yet seen parsed. A
+ * store session waits for each parse, so it stays near one credit window;
+ * this bounds a session that does not wait.
+ */
+const MAX_PENDING_WORKER_BYTES = 4 * 1024 * 1024;
 
 export interface ControllerSnapshot {
   status: 'loading' | 'ready' | 'error';
@@ -52,6 +60,43 @@ export interface ControllerSnapshot {
   cursorCss: { left: number; top: number; height: number } | null;
   stickyCtrl: boolean;
   scrollbar: { total: number; offset: number; length: number };
+}
+
+/**
+ * Snapshot fields rebuilt as a fresh object for every worker frame and every
+ * cursor blink, usually holding the numbers they held before.
+ */
+const FLAT_SNAPSHOT_FIELDS: ReadonlySet<string> = new Set([
+  'cursorCss',
+  'scrollbar',
+]);
+
+/**
+ * Whether a patched field leaves the snapshot as it was. The flat fields are
+ * compared by their own fields, so an unchanged cursor or scrollbar does not
+ * replace the snapshot and re-render the view on every frame.
+ */
+function sameSnapshotValue(
+  key: string,
+  previous: unknown,
+  next: unknown,
+): boolean {
+  if (previous === next) return true;
+  if (
+    !FLAT_SNAPSHOT_FIELDS.has(key) ||
+    typeof previous !== 'object' ||
+    typeof next !== 'object' ||
+    previous === null ||
+    next === null
+  )
+    return false;
+  const fields = Object.keys(previous);
+  return (
+    fields.length === Object.keys(next).length &&
+    fields.every(
+      (field) => Reflect.get(previous, field) === Reflect.get(next, field),
+    )
+  );
 }
 
 export interface ControllerOptions {
@@ -78,6 +123,9 @@ export interface ControllerElements {
   canvas: HTMLCanvasElement;
   input: HTMLTextAreaElement;
 }
+
+/** Every event the controller listens for, on the root, window or document. */
+type ListenedEvents = HTMLElementEventMap & DocumentEventMap & WindowEventMap;
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 const LONG_PRESS_MS = 450;
@@ -107,10 +155,19 @@ export class TerminalController {
   private metrics: CellMetrics | null = null;
   private theme: TerminalTheme | null = null;
   private size: EngineSize | null = null;
+  /**
+   * While earlier output replays, the size it was written for (#4625): the
+   * engine parses it at that size and returns to the box's size after.
+   */
+  private replayGrid: { cols: number; rows: number } | null = null;
+  /** The terminal's last recorded grid survives finishing replay and reconnects. */
+  private latestRecordedGrid: { cols: number; rows: number } | null = null;
   /** False while `size` is a placeholder: the view has had no box to measure. */
   private measured = false;
   private session: TerminalViewSession | null = null;
   private unsubscribeSession: (() => void) | null = null;
+  /** The engine holds output from an earlier attachment. */
+  private drawn = false;
   private readonly cleanups: (() => void)[] = [];
   private pendingFrame: Frame | null = null;
   private rafHandle = 0;
@@ -132,6 +189,14 @@ export class TerminalController {
   private previousLines: string[] = [];
   private mirrorTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
+  private writeId = 0;
+  /** Output posted to the worker and not yet parsed, oldest first. */
+  private pendingWrites: { id: number; bytes: number; resolve: () => void }[] =
+    [];
+  private pendingWorkerBytes = 0;
+  private resyncing = false;
+  /** Times the screen was rebuilt from replay after output fell behind. */
+  resyncs = 0;
   private resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -150,7 +215,8 @@ export class TerminalController {
 
   private update(patch: Partial<ControllerSnapshot>): void {
     const changed = Object.entries(patch).some(
-      ([key, value]) => Reflect.get(this.snapshot, key) !== value,
+      ([key, value]) =>
+        !sameSnapshotValue(key, Reflect.get(this.snapshot, key), value),
     );
     if (!changed) return;
     this.snapshot = { ...this.snapshot, ...patch };
@@ -203,7 +269,13 @@ export class TerminalController {
           this.update({ title: clean });
           this.options.onTitle?.(clean);
         },
-        error: (message) => this.update({ status: 'error', failure: message }),
+        error: (message) => {
+          // A stopped engine parses nothing more; it must not hold credit.
+          this.releaseWrites();
+          this.update({ status: 'error', failure: message });
+        },
+        written: (id) => this.written(id),
+        overflow: () => this.resync(),
       });
       this.engine.send({
         type: 'init',
@@ -259,6 +331,9 @@ export class TerminalController {
 
   dispose(): void {
     this.disposed = true;
+    this.latestRecordedGrid = null;
+    this.replayGrid = null;
+    this.releaseWrites();
     this.unsubscribeSession?.();
     for (const cleanup of this.cleanups.splice(0)) cleanup();
     if (this.rafHandle) cancelAnimationFrame(this.rafHandle);
@@ -277,6 +352,8 @@ export class TerminalController {
     if (session === this.session) return;
     this.unsubscribeSession?.();
     this.unsubscribeSession = null;
+    this.latestRecordedGrid = null;
+    this.endReplayGrid();
     this.session = session;
     this.update({ session: session ? session.state : 'none' });
     if (session && this.engine) this.attachSession(session);
@@ -284,17 +361,21 @@ export class TerminalController {
 
   private attachSession(session: TerminalViewSession): void {
     this.unsubscribeSession?.();
+    this.latestRecordedGrid = null;
+    // A new attachment replays its terminal from the oldest retained output,
+    // so the screen an earlier one drew would show that history twice.
+    if (this.drawn) this.engine?.send({ type: 'reset' });
+    this.drawn = false;
+    this.endReplayGrid();
     this.unsubscribeSession = session.subscribe({
-      output: (bytes, kind) => {
-        // The session owns these bytes: it hands the same array to every view
-        // of the session and keeps it for views that subscribe later.
-        // Transferring it would detach it under them, so the worker gets a copy.
-        const owned = bytes.slice();
-        this.engine?.send({ type: 'write', bytes: owned, mode: kind }, [
-          owned.buffer,
-        ]);
+      output: (bytes, kind) => this.toEngine(bytes, kind),
+      resize: (cols, rows, kind) => this.recordedSize(cols, rows, kind),
+      replayed: () => this.endReplayGrid(),
+      reset: () => {
+        this.latestRecordedGrid = null;
+        this.engine?.send({ type: 'reset' });
+        this.endReplayGrid();
       },
-      reset: () => this.engine?.send({ type: 'clear' }),
       state: (state, detail) => {
         this.update({ session: state });
         if (state === 'exited')
@@ -305,6 +386,111 @@ export class TerminalController {
     });
     if (this.size && this.measured && !session.readOnly)
       session.resize(this.size.cols, this.size.rows);
+  }
+
+  /**
+   * Posts output to the worker. The promise settles once the worker parsed
+   * it, which is when the session may credit the host for it, so a fast
+   * program waits for the emulator instead of queueing in front of it.
+   * Output past `MAX_PENDING_WORKER_BYTES` (a session that does not wait)
+   * is not dropped silently: the view resets and replays what the session
+   * retains.
+   */
+  private toEngine(
+    bytes: Uint8Array,
+    kind: 'replay' | 'live',
+  ): Promise<void> | undefined {
+    const engine = this.engine;
+    if (!engine || this.resyncing || this.disposed) return undefined;
+    if (kind === 'live') this.endReplayGrid();
+    else if (!this.replayGrid) this.restoreRecordedGrid();
+    if (this.pendingWorkerBytes + bytes.byteLength > MAX_PENDING_WORKER_BYTES) {
+      this.resync();
+      return undefined;
+    }
+    // The session owns these bytes: it hands the same array to every view
+    // of the session and keeps it for views that subscribe later.
+    // Transferring it would detach it under them, so the worker gets a copy.
+    const owned = bytes.slice();
+    this.drawn = true;
+    const id = ++this.writeId;
+    return new Promise((resolve) => {
+      this.pendingWrites.push({ id, bytes: owned.byteLength, resolve });
+      this.pendingWorkerBytes += owned.byteLength;
+      engine.send({ type: 'write', id, bytes: owned, mode: kind }, [
+        owned.buffer,
+      ]);
+    });
+  }
+
+  /**
+   * A recorded size (#4625). Replayed output is parsed at the size it was
+   * written for: ConPTY repaints the screen for its size after a resize, and
+   * at another size that repaint lands over lines that had scrolled. Live
+   * output is drawn at this view's own size, as before.
+   */
+  private recordedSize(
+    cols: number,
+    rows: number,
+    kind: 'replay' | 'live',
+  ): void {
+    if (this.disposed) return;
+    this.latestRecordedGrid = { cols, rows };
+    if (kind === 'live') {
+      this.endReplayGrid();
+      return;
+    }
+    this.restoreRecordedGrid();
+  }
+
+  private restoreRecordedGrid(): void {
+    const grid = this.latestRecordedGrid;
+    if (!grid) return;
+    if (!this.engine || !this.size || this.resyncing || this.disposed) return;
+    this.replayGrid = { ...grid };
+    this.engine.send({ type: 'resize', size: { ...this.size, ...grid } });
+  }
+
+  /** Back to the box's size once replay is over; the engine reflows. */
+  private endReplayGrid(): void {
+    if (!this.replayGrid) return;
+    this.replayGrid = null;
+    if (this.engine && this.size)
+      this.engine.send({ type: 'resize', size: this.size });
+  }
+
+  private written(id: number): void {
+    while (this.pendingWrites.length && this.pendingWrites[0]!.id <= id) {
+      const write = this.pendingWrites.shift()!;
+      this.pendingWorkerBytes -= write.bytes;
+      write.resolve();
+    }
+  }
+
+  private releaseWrites(): void {
+    for (const write of this.pendingWrites.splice(0)) write.resolve();
+    this.pendingWorkerBytes = 0;
+  }
+
+  /**
+   * The worker fell behind its bound or dropped output: start this view's
+   * screen over from the session's retained output (as a reattach does)
+   * instead of rendering a stream with a gap in it.
+   */
+  private resync(): void {
+    if (this.resyncing) return;
+    this.resyncing = true;
+    this.releaseWrites();
+    // Not from inside the session's delivery: resubscribing there would
+    // hand this view the chunk being delivered twice.
+    queueMicrotask(() => {
+      this.resyncing = false;
+      const session = this.session;
+      if (!session || this.disposed || !this.engine) return;
+      this.resyncs++;
+      this.drawn = true;
+      this.attachSession(session);
+    });
   }
 
   private toSession(bytes: Uint8Array, source: 'input' | 'reply'): void {
@@ -360,7 +546,11 @@ export class TerminalController {
     this.size = next;
     this.measured = true;
     this.renderer.resize(next.cols, next.rows, this.metrics);
-    this.engine.send({ type: 'resize', size: next });
+    // A replay keeps its recorded grid; the box's size applies after it.
+    this.engine.send({
+      type: 'resize',
+      size: this.replayGrid ? { ...next, ...this.replayGrid } : next,
+    });
     // Resizes go to the PTY at most every 100ms while a drag is in progress.
     if (this.resizeTimer) clearTimeout(this.resizeTimer);
     this.resizeTimer = setTimeout(() => {
@@ -381,12 +571,16 @@ export class TerminalController {
 
   private refreshTheme(): void {
     if (!this.engine || !this.renderer) return;
-    this.theme = readTerminalTheme(this.elements.root);
+    const theme = readTerminalTheme(this.elements.root);
+    // An unchanged palette repaints nothing and posts nothing.
+    if (JSON.stringify(theme) === JSON.stringify(this.theme)) return;
+    this.theme = theme;
     this.renderer.setTheme(this.theme);
     this.engine.send({ type: 'theme', theme: this.engineTheme(this.theme) });
   }
 
   setFont(font: FontSpec): void {
+    if (this.disposed) return;
     this.options = { ...this.options, font };
     if (!this.metrics) return;
     this.metrics = (this.options.measureCell ?? measureCell)(
@@ -394,6 +588,15 @@ export class TerminalController {
       window.devicePixelRatio || 1,
     );
     this.relayout(true);
+  }
+
+  /**
+   * Measures again with the font this view has now. A face that finished
+   * loading changes the glyphs' metrics without changing the spec, and the
+   * spec may have changed since whoever awaited the load last saw it.
+   */
+  refreshFont(): void {
+    this.setFont({ ...this.options.font });
   }
 
   // ─── frames ──────────────────────────────────────────────────────────────
@@ -520,15 +723,16 @@ export class TerminalController {
 
   private installListeners(): void {
     const { root, input } = this.elements;
-    const on = <K extends keyof HTMLElementEventMap>(
+    const on = <K extends keyof ListenedEvents>(
       target: HTMLElement | Window | Document,
-      type: K | string,
-      handler: (event: any) => void,
+      type: K,
+      handler: (event: ListenedEvents[K]) => void,
       options?: AddEventListenerOptions,
     ) => {
-      target.addEventListener(type, handler, options);
+      const listener = handler as EventListener;
+      target.addEventListener(type, listener, options);
       this.cleanups.push(() =>
-        target.removeEventListener(type, handler, options),
+        target.removeEventListener(type, listener, options),
       );
     };
 
@@ -600,16 +804,20 @@ export class TerminalController {
       input.value = '';
     });
     // Soft keyboards often report key 229/Unidentified and deliver text here.
+    // The keyboard's own edit is left to happen: an Android keyboard tracks
+    // what it believes the field holds, and when its insertions were
+    // cancelled it later deletes from an empty field, which fires no event
+    // and loses the Backspace (#3994). The field is emptied when a line is
+    // sent, which the keyboard does see.
     on(input, 'beforeinput', (event: InputEvent) => {
       if (this.composing || event.isComposing) return;
       if (event.inputType === 'insertText' && event.data) {
-        event.preventDefault();
         this.sendText(event.data);
       } else if (event.inputType === 'insertLineBreak') {
         event.preventDefault();
         this.sendText('\r');
+        input.value = '';
       } else if (event.inputType === 'deleteContentBackward') {
-        event.preventDefault();
         this.sendKey('Backspace', 'Backspace');
       }
     });
@@ -646,7 +854,7 @@ export class TerminalController {
       this.runViewAction(action);
       return;
     }
-    if (MODIFIER_KEYS.has(event.key)) return;
+    if (MODIFIER_KEYS.has(event.key) || isHostChord(event)) return;
     // Printable keys without modifiers arrive through beforeinput, which also
     // covers soft keyboards; everything else is encoded here.
     const printable = [...event.key].length === 1;
@@ -667,6 +875,9 @@ export class TerminalController {
     }
     this.typed();
     this.engine?.send({ type: 'key', input: key });
+    // The line is sent: start the keyboard's view of the field afresh.
+    if (key.code === 'Enter' || key.code === 'NumpadEnter')
+      this.elements.input.value = '';
   }
 
   private runViewAction(action: NonNullable<ViewKeyAction>): void {

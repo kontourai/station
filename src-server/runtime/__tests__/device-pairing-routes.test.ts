@@ -82,19 +82,44 @@ vi.mock(
       await importOriginal<
         typeof import('@kontourai/station-shared/windows-path-trust')
       >();
-    const runTrust = (operation: string, run: () => void) => {
+    type TrustRunner = typeof actual.runWindowsTrustCommand;
+    const runTrust = (
+      operation: string,
+      run: TrustRunner,
+      apply: (runner: TrustRunner) => void,
+    ) => {
       const call = ++windowsTrust.hardened;
       const started = performance.now();
-      const report = (event: string) => {
+      const report = (
+        event: string,
+        details?: {
+          preparationMs: number;
+          processMs: number;
+          status: number | null;
+          timedOut: boolean;
+        },
+      ) => {
         if (process.platform === 'win32')
           console.info(
-            `[local-grant-trust] ${JSON.stringify({ event, operation, call, phase: windowsTrust.phase, elapsedMs: Math.round(performance.now() - started) })}`,
+            `[local-grant-trust] ${JSON.stringify({ event, operation, call, phase: windowsTrust.phase, elapsedMs: Math.round(performance.now() - started), ...details })}`,
           );
       };
       report('started');
       let outcome = 'threw';
       try {
-        run();
+        apply((...args) => {
+          const processStarted = performance.now();
+          const result = run(...args);
+          const errorCode = (result.error as NodeJS.ErrnoException | undefined)
+            ?.code;
+          report('process-returned', {
+            preparationMs: Math.round(processStarted - started),
+            processMs: Math.round(performance.now() - processStarted),
+            status: result.status,
+            timedOut: errorCode === 'ETIMEDOUT',
+          });
+          return result;
+        });
         outcome = 'returned';
       } finally {
         report(outcome);
@@ -106,15 +131,19 @@ vi.mock(
         ...args: Parameters<typeof actual.ensureWindowsDirectoriesTrusted>
       ) => {
         if (!windowsTrust.real) return;
-        runTrust('directory', () =>
-          actual.ensureWindowsDirectoriesTrusted(...args),
+        const [run, paths] = args;
+        runTrust('directory', run, (runner) =>
+          actual.ensureWindowsDirectoriesTrusted(runner, paths),
         );
       },
       hardenWindowsPathsTrusted: (
         ...args: Parameters<typeof actual.hardenWindowsPathsTrusted>
       ) => {
         if (!windowsTrust.real) return;
-        runTrust('empty-file', () => actual.hardenWindowsPathsTrusted(...args));
+        const [run, targets] = args;
+        runTrust('empty-file', run, (runner) =>
+          actual.hardenWindowsPathsTrusted(runner, targets),
+        );
       },
     };
   },
@@ -180,12 +209,25 @@ function createHarness(
     devicesReachPairingRoutes?: boolean;
     /** The host's operator CLI, as the runtime composition passes it. */
     operatorCli?: string;
+    /** Reopen an earlier harness's home, as a restart does. */
+    homeDir?: string;
+    /** #4519: the managed limit without remote clients, and its organization. */
+    managedLocalClientsOnly?: string;
   } = {},
 ) {
-  const homeDir = mkdtempSync(join(tmpdir(), 'station-pairing-routes-'));
-  homes.push(homeDir);
-  mkdirSync(join(homeDir, 'security'), { mode: 0o700 });
+  const homeDir =
+    options.homeDir ?? mkdtempSync(join(tmpdir(), 'station-pairing-routes-'));
+  if (!options.homeDir) {
+    homes.push(homeDir);
+    mkdirSync(join(homeDir, 'security'), { mode: 0o700 });
+  }
   const pairing = new DevicePairingService({
+    ...(options.managedLocalClientsOnly
+      ? {
+          localClientsOnly: true,
+          managedOrganization: options.managedLocalClientsOnly,
+        }
+      : {}),
     homeDir,
     environmentId: options.environmentId ?? ENVIRONMENT_ID,
     maxActiveOffers: options.maxActiveOffers,
@@ -335,6 +377,7 @@ function createHarness(
     body: JSON.stringify(body),
   });
   return {
+    homeDir,
     logger,
     pairing,
     relayEnrollment,
@@ -2239,6 +2282,44 @@ describe('device pairing routes', () => {
  * from a differently-versioned client — 400'd. Required keys must still be
  * present and correctly typed; anything else is ignored.
  */
+describe('managed limit without remote clients (#4519)', () => {
+  test('GET /api/pairing/devices reports an earlier device as suspended by the policy, not revoked, and lifting the limit clears it', async () => {
+    const before = createHarness();
+    const phone = await pairDevice(before, 'Casey phone');
+    const auth = { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } };
+
+    const limited = createHarness({
+      homeDir: before.homeDir,
+      managedLocalClientsOnly: 'Acme',
+    });
+    const listed = await limited.request('/api/pairing/devices', auth);
+    expect(listed.status).toBe(200);
+    const { devices } = (await listed.json()) as { devices: PairedDevice[] };
+    expect(devices).toHaveLength(1);
+    expect(devices[0]).toMatchObject({
+      id: phone.device.id,
+      revokedAt: null,
+      revocation: { state: 'not-revoked' },
+      suspended: { by: 'managed-policy', organization: 'Acme' },
+    });
+    // The listing matches what the credential gets.
+    expect(limited.pairing.verifyCredential(phone.credential)).toBe(false);
+    expect(limited.pairing.managedSuspensionInventory()).toEqual({
+      devices: 1,
+      relayAliases: 0,
+      personalTokens: 0,
+    });
+
+    const lifted = createHarness({ homeDir: before.homeDir });
+    const restored = (await (
+      await lifted.request('/api/pairing/devices', auth)
+    ).json()) as { devices: PairedDevice[] };
+    expect(restored.devices[0]?.suspended).toBeUndefined();
+    expect(lifted.pairing.verifyCredential(phone.credential)).toBe(true);
+    expect(lifted.pairing.managedSuspensionInventory().devices).toBe(0);
+  });
+});
+
 describe('device scope change (station#3816)', () => {
   test('the operator narrows a device through the route, and the narrowed scope is what enforcement then sees', async () => {
     const harness = createHarness();
@@ -2602,6 +2683,146 @@ describe('device scope change (station#3816)', () => {
     expect(harness.pairing.identifyDevice(paired.credential)?.scope).toBe(
       paired.device.scope,
     );
+  });
+});
+
+describe('device rename (#5774)', () => {
+  const rename = (
+    harness: ReturnType<typeof createHarness>,
+    deviceId: string,
+    body: unknown,
+    credential?: string,
+  ) =>
+    harness.request(
+      `/api/pairing/devices/${deviceId}/name`,
+      harness.json(body, credential),
+    );
+
+  test('the operator names a device, the list shows it, and the device keeps exactly the access it had', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Windows · Chrome');
+
+    const response = await rename(
+      harness,
+      paired.device.id,
+      { name: 'Kitchen laptop' },
+      MASTER_CREDENTIAL,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: paired.device.id,
+      name: 'Kitchen laptop',
+      scope: paired.device.scope,
+    });
+    const listed = await harness.request('/api/pairing/devices', {
+      headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
+    });
+    expect(
+      ((await listed.json()) as { devices: PairedDevice[] }).devices.map(
+        (device) => device.name,
+      ),
+    ).toEqual(['Kitchen laptop']);
+    expect(harness.pairing.identifyDevice(paired.credential)?.scope).toBe(
+      paired.device.scope,
+    );
+  });
+
+  test('a paired device cannot rename itself or another device', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Phone');
+    const other = await pairDevice(harness, 'Tablet');
+
+    for (const target of [paired, other]) {
+      const response = await rename(
+        harness,
+        target.device.id,
+        { name: 'Taken over' },
+        paired.credential,
+      );
+      expect(response.status).toBe(403);
+    }
+    expect(harness.pairing.listDevices().map((device) => device.name)).toEqual([
+      'Phone',
+      'Tablet',
+    ]);
+    // And a caller with no credential at all is not even asked who it is.
+    expect(
+      (await rename(harness, paired.device.id, { name: 'Anonymous' })).status,
+    ).toBe(401);
+  });
+
+  test('a name already in use is refused with the remedy, not suffixed', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Phone');
+    await pairDevice(harness, 'Tablet');
+
+    const response = await rename(
+      harness,
+      paired.device.id,
+      { name: 'Tablet' },
+      MASTER_CREDENTIAL,
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'device_name_taken' });
+    expect(harness.pairing.listDevices()[0]?.name).toBe('Phone');
+  });
+
+  test('a malformed name, a revoked device and an unknown device are refused', async () => {
+    const harness = createHarness();
+    const paired = await pairDevice(harness, 'Phone');
+    const revoked = await pairDevice(harness, 'Old phone');
+    harness.pairing.revokeDevice(revoked.device.id, 'operator-credential');
+
+    for (const body of [{}, { name: 7 }, { name: '' }, { name: 'a\nb' }]) {
+      expect(
+        (await rename(harness, paired.device.id, body, MASTER_CREDENTIAL))
+          .status,
+      ).toBe(400);
+    }
+    expect(
+      (
+        await rename(
+          harness,
+          revoked.device.id,
+          { name: 'Revived' },
+          MASTER_CREDENTIAL,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await rename(
+          harness,
+          '00000000-0000-4000-8000-000000000000',
+          { name: 'Ghost' },
+          MASTER_CREDENTIAL,
+        )
+      ).status,
+    ).toBe(404);
+    expect(harness.pairing.listDevices().map((device) => device.name)).toEqual([
+      'Phone',
+      'Old phone',
+    ]);
+  });
+
+  test('an operator whose standing lapsed before the commit renames nothing', async () => {
+    let checks = 0;
+    const harness = createHarness({
+      isRequestPrincipalCurrent: () => ++checks === 1,
+    });
+    const paired = await pairDevice(harness, 'Phone');
+
+    const response = await rename(
+      harness,
+      paired.device.id,
+      { name: 'Too late' },
+      MASTER_CREDENTIAL,
+    );
+
+    expect(response.status).toBe(401);
+    expect(harness.pairing.listDevices()[0]?.name).toBe('Phone');
   });
 });
 

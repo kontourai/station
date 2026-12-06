@@ -1,0 +1,43 @@
+{
+  "revision": "53c189904c274b44d548e59b29b48236b41ddf21",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ConversationBody still composes the dock, attached-session and coding-tab surfaces through the same connection. The optional reader key is supplied by the dock only and checks current request scope plus the existing Station/account authority key before it can affect history. It does not alter transport, redaction or write authority.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The navigation store still owns committed destinations and history. The message fragment is retained only for the same chat and does not become a destination or bypass the workspace navigation guard.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"ChatMessageList now takes a scoped row bookmark and stops hidden link reveals, but the same rendered row still uses the originating event and ordinal and submits through the existing scoped form draft store. Bookmark state neither persists UIBlock form values nor changes send acceptance and recovery.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified dock reader bookmark scope, explicit message precedence, link arrival and reply completion behind Inbox, paused cursor restoration, and the transition from a live session to retained messages. The browser journeys cover a virtualized reader exiting behind Inbox and reopening again, plus a missing retained row that cannot be recovered from history. This is in-session evidence, not reload or device evidence.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/TranscriptVirtualizer.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/contexts/navigation-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reader-owned cursor work can stop or request a revalidation without borrowing current authority. The in-memory conversation window retains its existing size and authority key and cannot grant writes; offline storage, outbound transport, and authority checks remain separate.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock admits the named conversation before it applies a linked message fragment. That does not move relationship occurrences, change the child ancestor stack, or replace the child pane guard and exact-opener behavior.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked covered versus selected Chats destinations, ordinary Back and same-chat fragments. The retained reader and Inbox still own visibility and focus; a message reveal cannot select a later-unmatched conversation or propagate its fragment to another selected chat.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/contexts/navigation-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"ConversationBody retains its existing display and authority owners. Bookmark keys are passed only by the dock, not by Activity or Board placement, so their existing transcript follow and shell placement claims do not change.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed ConversationBody and the controller call: only a current scoped request may supply a dock bookmark key, incorporating account, target Station authority and Project. The existing connection still binds snapshot and transport operations; no capability, route or credential fallback was introduced.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/conversation/useConversationController.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the 390x844 test assertions for reply completion, held cursor reads, pending explicit links, and live session exits before and behind Inbox. The exit cases check retained-content visibility, reader offset, and reopening after the virtualized reader becomes a short transcript. These are fixture-backed Chromium journeys, not native-device or live-provider verification.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the phone covered-reader and browser Back path: restored scroll remains local to the transcript, and an open Inbox still has its own region, focus and viewport. Navigation fragment handling imposes no new breakpoint, scroll owner or focus behavior.","inputs":["docs/guides/responsive-ui.md","src-ui/src/contexts/navigation-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The updated matrix adds observable evidence to the existing chat/Inbox reader lane; its fixture focus is one bounded scenario and does not change campaign ownership, scope or the integrated acceptance bar.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock is still an orchestration consumer. Linked-row reveal now runs after the exact destination commits; canonical conversation open and event window reads retain the same transport endpoints and access checks.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock's link target handling does not change attachment retention, reclaimed attachment previews, or the existing refusal to resend a turn with an unavailable attachment.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"QuoteSourceLink delegates its same-chat reveal to the common hash helper after navigation. It still uses the existing source request with Station scope and abort signal; identifiers, text revision and missing/denied response semantics are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/QuoteSourceLink.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"A canceled reader restore or a superseded cursor result cannot replace the current reader. The existing per-reader outcome, authoritative current-history checks, stream sequence and epoch fences remain; an older page still cannot clear a failed head observation.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed New chat admission, dock and Home project independence, and destination updates. Bookmark restoration is a live dock reader behavior; it does not modify setup draft defaults, cross-project selection or the separate offline-copy flow.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/navigation-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The route fragment is limited to its chat, and the dock makes no Board writes. Board layout placement, Home fallback on removal, and scoped Undo do not depend on pending chat links.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Verified that both the bookmark key and the fragment use their existing owning boundaries: the connection remains the authority, ConversationBody owns the transcript, and the navigation store remains the canonical destination and guard seam.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

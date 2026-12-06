@@ -1,5 +1,5 @@
 import {
-  ACP_MODEL_OVERRIDE_PER_TURN,
+  ENGINE_CAPABILITY_MATRICES,
   resolveEngineCapabilityMatrix,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
@@ -19,6 +19,7 @@ import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
 } from '../components/modals/new-chat-modal-utils';
+import type { StationConnection } from '../connections/station-connection';
 import {
   type ChatUIState,
   useActiveChatActions,
@@ -32,10 +33,7 @@ import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
 import type { FileAttachment } from '../types';
-import {
-  composeQuotedReply,
-  type SavedAnswerQuote,
-} from '../utils/answer-quotes';
+import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
 import {
   approvalModeLabel,
@@ -58,7 +56,9 @@ import {
   updateModelRuntimeOption,
 } from '../utils/modelCapabilities';
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
+import { describeStationFailure } from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
+import { readPendingEngineStart } from './orchestration/engineStartWaits';
 import { describeStopTurnOutcome } from './useActiveChatSessionMessaging';
 import { useCancelMessage, useSendMessage } from './useActiveChatSessions';
 import { useAutocompleteState } from './useAutocompleteState';
@@ -125,6 +125,7 @@ function selectComposerSlice(
 }
 
 interface UseChatInputOptions {
+  connection?: StationConnection;
   apiBase: string;
   sessionId: string | null;
   agentSlug: string | null;
@@ -189,6 +190,13 @@ interface UseChatInputOptions {
   mentionAuthority?: string | null;
 }
 
+/** A composer draft as a send carries it (see `prepareOutgoingText`). */
+export interface PreparedOutgoingText {
+  text: string;
+  draft: string;
+  quotes: readonly DraftQuote[];
+}
+
 export function useChatInput({
   apiBase,
   sessionId,
@@ -209,6 +217,7 @@ export function useChatInput({
   workingDirectory,
   mentionRequestScope,
   mentionAuthority,
+  connection,
 }: UseChatInputOptions) {
   const { showToast } = useToast();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -243,8 +252,30 @@ export function useChatInput({
     sessionId || '',
     selectComposerSlice,
   );
-  const currentAgent = useAgent(agentSlug || '');
-  const cancelMessage = useCancelMessage(apiBase);
+  const hostAgent = useAgent(agentSlug || '');
+  const currentAgent = connection ? undefined : hostAgent;
+  const cancelMessage = useCancelMessage(apiBase, connection);
+
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDraftRef = useRef<{ sessionId: string; text: string } | null>(
+    null,
+  );
+  /**
+   * Empties the TEXT of `sid`'s saved draft, including a keystroke of that
+   * chat not yet saved. Its quotes stay: they are the person's, not the
+   * command's. Another chat's pending save is left to land.
+   */
+  const dropSavedDraftText = useCallback(
+    (sid: string) => {
+      if (pendingDraftRef.current?.sessionId === sid) {
+        pendingDraftRef.current = null;
+        if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      setDraft(sid, '');
+    },
+    [setDraft],
+  );
 
   // Slash commands
   const { commands: slashCommands } = useSlashCommands(
@@ -257,7 +288,8 @@ export function useChatInput({
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
-      return handleSlashCommand(sid, command, {
+      if (connection && connection.routeKind !== 'host') return false;
+      const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
         bindingStatus:
@@ -274,14 +306,26 @@ export function useChatInput({
           }),
         autocomplete: {
           openModel,
-          openNewChat: onOpenNewChat || (() => {}),
+          openNewChat: onOpenNewChat,
           closeCommand,
           closeAll,
         },
       });
+      // A command that ran here empties the composer: its line is not unsent
+      // text, so the saved draft keeps none of it. One that did not run
+      // (unknown, refused, unreadable) leaves its line in the composer to be
+      // corrected, and saved with it.
+      if (
+        (result === true || result === 'CLEAR') &&
+        !activeChatsStore.getSnapshot()[sid]?.input
+      )
+        dropSavedDraftText(sid);
+      return result;
     },
     [
       handleSlashCommand,
+      dropSavedDraftText,
+      connection,
       openModel,
       onOpenNewChat,
       closeCommand,
@@ -323,7 +367,7 @@ export function useChatInput({
       // visible.
       const noticeHasVisibleSurface = hasSessionContext && isChatVisible;
       if (!noticeHasVisibleSurface) {
-        showToast(`Error: ${error.message}`, 'error');
+        showToast(`Error: ${describeStationFailure(error).body}`, 'error');
       }
     },
     slashCommandHandler,
@@ -397,21 +441,24 @@ export function useChatInput({
       ? { engineId: 'station' }
       : (runtimeConnection ?? { type: activeChatState?.provider }),
   ).modelSelection;
-  // ACP applies a model only at session start. The server honours a changed
+  // ACP applies a model only at session start. OpenCode can switch its
+  // native session model before the next prompt. The server honours a changed
   // model on the next send by starting a successor session with it
   // (`conversation-lineage.ts` `needsModelRestart`), which is free for a
   // conversation that never ran a turn — nothing to carry over — so only a
   // conversation with engine history keeps the picker closed.
+  const continuationModelSelection =
+    ENGINE_CAPABILITY_MATRICES[activeChatState?.provider ?? '']
+      ?.modelSelection ?? engineModelSelection;
   const continuationOverrideUnsupported =
     Boolean(conversationId) &&
-    activeChatState?.provider === 'acp' &&
-    !ACP_MODEL_OVERRIDE_PER_TURN &&
+    continuationModelSelection.overridePerTurn === false &&
     !conversationAwaitsFirstTurn(
       orchestrationSession,
       activeChatState?.turnInFlight ?? false,
     );
   const modelSelectionReason = continuationOverrideUnsupported
-    ? 'This engine can choose a model for a new chat, but cannot change it in an existing conversation.'
+    ? 'Choose a model and any advertised thinking effort when starting a new chat with this engine.'
     : engineModelSelection.state === 'unsupported'
       ? 'This engine does not support model selection for a chat session.'
       : availableModels.length === 0
@@ -431,10 +478,6 @@ export function useChatInput({
       support.model_selection ||
       runtimeHasSessionOptions);
 
-  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingDraftRef = useRef<{ sessionId: string; text: string } | null>(
-    null,
-  );
   const flushDraft = useCallback(() => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
     draftTimerRef.current = null;
@@ -446,10 +489,9 @@ export function useChatInput({
   useEffect(() => {
     if (!sessionId) return;
     const restored = getDraft(sessionId);
-    if (
-      restored &&
-      activeChatsStore.getSnapshot()[sessionId]?.input !== restored
-    ) {
+    // Only into an empty composer. What the composer already holds is the
+    // newer text, and can be longer than its saved copy, which is capped.
+    if (restored && !activeChatsStore.getSnapshot()[sessionId]?.input) {
       updateChat(sessionId, { input: restored });
     }
   }, [sessionId, getDraft, updateChat]);
@@ -484,35 +526,30 @@ export function useChatInput({
     (files: readonly FileAttachment[]) => Promise<boolean>
   >(async () => false);
 
-  const handleSend = useCallback(
+  /**
+   * The text a send carries, from the composer draft (or `overrideText`):
+   * mentions expanded, quotes composed in, the size limit and the quote's
+   * Station checked. A refusal comes back as `{ refused }` with its reason,
+   * for the caller to show where the person is looking; `null` means the
+   * draft changed while mentions were being read. Every send path that
+   * leaves this composer uses it, so none skips a check.
+   */
+  const prepareOutgoingText = useCallback(
     async (
       overrideText?: string,
-      overrideAttachments?: FileAttachment[],
-      options?: {
-        /**
-         * Ambient, model-facing context (timezone, geolocation, …) delivered
-         * out-of-band (archive#685) — never spliced into the sent/persisted text.
-         */
-        ambientContext?: string;
-        /** Hold this as a follow-up even when the engine can steer. */
-        queueOnBusy?: boolean;
-      },
-    ) => {
-      if (!sessionId || !agentSlug) return;
+    ): Promise<PreparedOutgoingText | { refused: string } | null> => {
+      if (!sessionId) return null;
       // An override lets callers (e.g. context-composing send) supply the exact
       // text to send synchronously, avoiding a stale-closure read of `input`
       // after a just-issued handleInputChange.
       // Explicit overrides bypass the persisted composer value, so sanitize at
       // the shared send boundary as well as on ordinary input updates.
-      const submittedExperienceDraft = activeChatState?.skillExperienceDraft;
       const submittedQuotes = chatDraftsStore.getQuotes(sessionId);
-      if (submittedQuotes.some((quote) => quote.origin !== apiBase)) {
-        showToast(
-          'A quote belongs to another Station. Remove it or return to that Station before sending.',
-          'error',
-        );
-        return;
-      }
+      if (submittedQuotes.some((quote) => quote.origin !== apiBase))
+        return {
+          refused:
+            'A quote belongs to another Station. Remove it or return to that Station before sending.',
+        };
       const canonicalDraft = sanitizeChatInput(
         overrideText !== undefined ? overrideText : input,
       );
@@ -530,27 +567,66 @@ export function useChatInput({
           (overrideText === undefined &&
             activeChatsStore.getSnapshot()[sessionId]?.input !== input)
         )
-          return;
+          return null;
         expanded = expandComposerMentions(
           canonicalDraft,
           workingDirectory,
           mentionAuthority,
         );
       }
-      if (expanded.error) {
-        showToast(expanded.error, 'error');
-        return;
-      }
+      if (expanded.error) return { refused: expanded.error };
       const text = sanitizeChatInput(
         composeQuotedReply(expanded.text ?? canonicalDraft, submittedQuotes),
       );
-      if (text.length > CHAT_INPUT_MAX_CHARS) {
-        showToast(
-          'The reply and quoted context exceed the message limit. Shorten the reply or remove a quote.',
-          'error',
-        );
+      if (text.length > CHAT_INPUT_MAX_CHARS)
+        return {
+          refused:
+            'The reply and quoted context exceed the message limit. Shorten the reply or remove a quote.',
+        };
+      return { text, draft: canonicalDraft, quotes: submittedQuotes };
+    },
+    [
+      sessionId,
+      apiBase,
+      input,
+      workingDirectory,
+      mentionRequestScope,
+      mentionAuthority,
+    ],
+  );
+
+  const handleSend = useCallback(
+    async (
+      overrideText?: string,
+      overrideAttachments?: FileAttachment[],
+      options?: {
+        /**
+         * Ambient, model-facing context (timezone, geolocation, …) delivered
+         * out-of-band (archive#685) — never spliced into the sent/persisted text.
+         */
+        ambientContext?: string;
+        /** Hold this as a follow-up even when the engine can steer. */
+        queueOnBusy?: boolean;
+        requireSteer?: boolean;
+        /** The host holds a queued follow-up's files (`followUpAttachments`). */
+        queueFilesOnBusy?: boolean;
+        /** Called once the send has settled: whether Station admitted it. */
+        onSent?: (admitted: boolean) => void;
+        /** What became of this send at the server: see `useSendMessage`. */
+        onAdmission?: (
+          status: 'accepted' | 'not-invoked' | 'indeterminate',
+        ) => void;
+      },
+    ) => {
+      if (!sessionId || !agentSlug) return;
+      const submittedExperienceDraft = activeChatState?.skillExperienceDraft;
+      const prepared = await prepareOutgoingText(overrideText);
+      if (!prepared) return;
+      if ('refused' in prepared) {
+        showToast(prepared.refused, 'error');
         return;
       }
+      const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;
       let selectedAttachments = overrideAttachments ?? attachments;
       if (
         !text.trim() &&
@@ -656,7 +732,13 @@ export function useChatInput({
               }
             : {}),
           ...(options?.queueOnBusy ? { queueOnBusy: true } : {}),
+          ...(options?.requireSteer ? { requireSteer: true } : {}),
+          ...(options?.queueOnBusy && options.queueFilesOnBusy
+            ? { queueFilesOnBusy: true }
+            : {}),
+          connection,
           onDurable: handOffDraft,
+          ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its
@@ -686,6 +768,7 @@ export function useChatInput({
             .some((quote) => !submittedQuotes.includes(quote))
         ) {
           chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
+          options?.onSent?.(sent === true);
           return;
         }
         pendingDraftRef.current = null;
@@ -693,25 +776,27 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       }
+      // Whether Station admitted the send: one kept in the outbox for its
+      // delivery lookup, or refused, was not.
+      options?.onSent?.(sent === true);
     },
     [
       sessionId,
-      apiBase,
+      mentionRequestScope,
       agentSlug,
       conversationId,
       input,
       attachments,
       attachmentStages,
       sendMessageAction,
+      connection,
       updateChat,
       activeChatState?.skillExperienceDraft,
       addToInputHistory,
       clearDraft,
       setDraft,
       showToast,
-      workingDirectory,
-      mentionRequestScope,
-      mentionAuthority,
+      prepareOutgoingText,
     ],
   );
 
@@ -732,10 +817,10 @@ export function useChatInput({
         [],
         undefined,
         clientTurnId,
-        { preserveComposer: true },
+        { preserveComposer: true, connection },
       );
     },
-    [sessionId, agentSlug, conversationId, sendMessageAction],
+    [sessionId, agentSlug, conversationId, sendMessageAction, connection],
   );
 
   const handleCancel = useCallback(async () => {
@@ -745,7 +830,12 @@ export function useChatInput({
     // Until the authorized conversation window identifies that child, Stop
     // must remain unavailable rather than guessing the legacy/root id and
     // supervising the wrong execution context.
-    if (currentChat?.conversationId && !currentChat.currentSessionId) {
+    // An owned pending first start supplies its own authorized Stop target.
+    if (
+      currentChat?.conversationId &&
+      !currentChat.currentSessionId &&
+      !readPendingEngineStart(apiBase, currentChat.conversationId)
+    ) {
       showToast(
         'Restoring this conversation before Stop is available.',
         'info',
@@ -768,7 +858,7 @@ export function useChatInput({
       role: 'system',
       content: describeStopTurnOutcome(outcome),
     });
-  }, [sessionId, cancelMessage, addEphemeralMessage, showToast]);
+  }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
 
   const handleClearInput = useCallback(() => {
     if (!sessionId) return;
@@ -960,7 +1050,7 @@ export function useChatInput({
       if (!isAlreadyActive) {
         addEphemeralMessage(sessionId, {
           role: 'system',
-          content: `Model changed to **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
+          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
         });
       }
       closeModel();
@@ -1041,7 +1131,7 @@ export function useChatInput({
       const threadId = current?.orchestrationSessionStarted
         ? (current.currentSessionId ?? sessionId)
         : undefined;
-      if (!threadId) {
+      if (!threadId || connection?.routeKind === 'relay') {
         notePickSet();
         return;
       }
@@ -1053,6 +1143,7 @@ export function useChatInput({
         // Compare-and-set: the decision this chat had folded when the user
         // picked. A newer one it has not seen stands instead (#2436).
         basedOnSequence: current?.approvalPostureSequence ?? null,
+        requestScope: connection?.requestScope,
         apiBase,
       })
         .then((result) => {
@@ -1088,38 +1179,24 @@ export function useChatInput({
           notePickSet();
         });
     },
-    [apiBase, sessionId, updateChat, addEphemeralMessage],
+    [apiBase, connection, sessionId, updateChat, addEphemeralMessage],
   );
 
   const handleAcpSessionModeChange = useCallback(
     (modeId: string) => {
       if (!sessionId) return;
-      const previousMode =
-        activeChatState?.requestedProviderOptions?.mode ??
-        activeChatState?.currentModeId;
-      if (previousMode === modeId) return;
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      const requested = current?.requestedProviderOptions;
+      if ((requested?.mode ?? current?.currentModeId) === modeId) return;
       updateChat(sessionId, {
-        currentModeId: modeId,
-        requestedProviderOptions: {
-          ...(activeChatState?.requestedProviderOptions ??
-            activeChatState?.providerOptions ??
-            {}),
-          mode: modeId,
-        },
-      });
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `Session mode changed to **${modeId}**`,
+        requestedProviderOptions: updateModelRuntimeOption(
+          requested ?? current?.providerOptions ?? {},
+          'mode',
+          modeId,
+        ),
       });
     },
-    [
-      activeChatState?.currentModeId,
-      activeChatState?.providerOptions,
-      activeChatState?.requestedProviderOptions,
-      sessionId,
-      updateChat,
-      addEphemeralMessage,
-    ],
+    [sessionId, updateChat],
   );
 
   const handleModelReset = useCallback(() => {
@@ -1202,10 +1279,14 @@ export function useChatInput({
         agentSlug,
         conversationId,
         command.cmd,
+        undefined,
+        undefined,
+        undefined,
+        { connection },
       );
       textareaRef.current?.focus();
     },
-    [sessionId, agentSlug, conversationId, sendMessageAction],
+    [sessionId, agentSlug, conversationId, sendMessageAction, connection],
   );
 
   const handleHistoryUp = useCallback(() => {
@@ -1222,7 +1303,7 @@ export function useChatInput({
     (
       text: string,
       restoredAttachments: FileAttachment[],
-      restoredQuotes: readonly SavedAnswerQuote[] = [],
+      restoredQuotes: readonly DraftQuote[] = [],
     ) => {
       if (!sessionId) return;
       chatDraftsStore.clear(sessionId);
@@ -1269,10 +1350,12 @@ export function useChatInput({
       modelsStale,
       modelQuery,
       commandQuery,
-      slashCommands,
+      slashCommands:
+        connection && connection.routeKind !== 'host' ? [] : slashCommands,
       // Handlers
       handleInputChange,
       handleSend,
+      prepareOutgoingText,
       sendComposedMessage,
       handleCancel,
       handleClearInput,
@@ -1301,6 +1384,7 @@ export function useChatInput({
       closeAll,
     }),
     [
+      connection,
       input,
       quotes,
       quotedDraftText,
@@ -1321,6 +1405,7 @@ export function useChatInput({
       slashCommands,
       handleInputChange,
       handleSend,
+      prepareOutgoingText,
       sendComposedMessage,
       handleCancel,
       handleClearInput,

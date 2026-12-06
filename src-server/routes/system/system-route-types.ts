@@ -2,6 +2,7 @@ import type {
   EngineConnectionId,
   EngineId,
 } from '@kontourai/station-contracts/agent-identity';
+import type { ManagedPolicyUpdatesLimit } from '@kontourai/station-contracts/managed-policy';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import type { StationRoutesResponse } from '@kontourai/station-contracts/station-routes';
 import type {
@@ -17,9 +18,15 @@ import type { RuntimeResourcePostureProbe } from '../../services/infra/resource-
 import type { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
 import type { BootHistoryRecord } from './boot-history.js';
+import type { StatusDiscovery } from './system-status-routes.js';
 import type { WorkloadRouteDeps } from './workload-routes.js';
 
 export interface SystemStatusDeps {
+  /**
+   * The host's one engine discovery, shared with the routes that ask it to look
+   * again. Absent, the status routes keep their own.
+   */
+  discovery?: StatusDiscovery;
   /** Workload budget routes; absent leaves them unmounted (404). */
   workload?: WorkloadRouteDeps;
   /**
@@ -63,11 +70,13 @@ export interface SystemStatusDeps {
    * legitimately falls back to the existential question.
    */
   resolveManagedChatBinding?: () => ManagedChatBinding;
-  checkOllamaAvailability?: () => Promise<boolean>;
+  checkOllamaAvailability?: (signal?: AbortSignal) => Promise<boolean>;
   getAppConfig: () => {
     region?: string;
     defaultModel: string;
     runtime?: string;
+    /** The name the operator saved for this Station, when there is one. */
+    stationName?: string;
   };
   /**
    * Deployment/distribution facts, distinct from Station's static handshake
@@ -90,7 +99,7 @@ export interface SystemStatusDeps {
    * The explicit join makes enabled-state comparisons type-safe instead of
    * depending on two unrelated IDs having the same text.
    */
-  listEngineConnectionStates?: () => Promise<
+  listEngineConnectionStates?: (signal?: AbortSignal) => Promise<
     Array<{
       engineId: EngineId;
       engineConnectionId: EngineConnectionId;
@@ -112,6 +121,11 @@ export interface SystemStatusDeps {
    * capabilities probe builds these deps again and must not start another).
    */
   serverUpdate?: ServerUpdateCoordinator;
+  /**
+   * #4522: the managed policy's `limits.updates`, which the update routes
+   * enforce. Absent or null when no policy limits updates.
+   */
+  managedUpdates?: ManagedPolicyUpdatesLimit | null;
   /** #3851: the running turns a restart would interrupt, as `request` may see them. */
   listRunningTurnsFor?: (c: Context) => Promise<ServerUpdateRunningTurns>;
   appConfig?: { runtime?: string };

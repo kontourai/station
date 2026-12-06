@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSyncBounded } from './bounded-capture.mjs';
 import { createLearningSourceReader } from './learning-source-reader.mjs';
+import { releaseVersioningOutputsBetween } from './release-versioning-review.mjs';
 import { bindingDigest, bindingFile } from './review-binding.mjs';
 import { readGitObjects } from './review-git.mjs';
 import {
@@ -282,6 +283,27 @@ export function deriveReviewHistory(root, state, committedNotes) {
       selectors.set(input, bindingDigest(input, blobs.get(spec)));
     return selectors.get(input);
   };
+  // Resolve each file's value bindings together so the bounded parser cache
+  // does not repeatedly parse one YAML blob while replaying other entries.
+  const pointersByFile = new Map();
+  for (const input of pointers) {
+    const file = bindingFile(input);
+    const grouped = pointersByFile.get(file) ?? [];
+    grouped.push(input);
+    pointersByFile.set(file, grouped);
+  }
+  for (const commit of commits)
+    for (const { file } of commit.changes) {
+      const grouped = pointersByFile.get(file);
+      if (!grouped) continue;
+      const specs = [
+        `${commit.revision}^1:${file}`,
+        `${commit.revision}:${file}`,
+      ];
+      if (specs.some((spec) => blobs.get(spec) === undefined)) continue;
+      for (const spec of specs)
+        for (const input of grouped) digest(input, spec);
+    }
   const json = (spec) =>
     blobs.get(spec) === undefined
       ? undefined
@@ -319,11 +341,28 @@ export function deriveReviewHistory(root, state, committedNotes) {
   const pending = new Map(current.map((entry) => [entry.path, new Set()]));
   for (const commit of commits) {
     const changed = new Set(commit.changes.map(({ file }) => file));
+    // The same release-versioning contract the scoped check applies: a landed
+    // version bump or generated changelog section leaves no review gap.
+    const release = releaseVersioningOutputsBetween(
+      root,
+      `${commit.revision}^1`,
+      commit.revision,
+      commit.changes,
+    );
     for (const entry of current) {
       const outstanding = pending.get(entry.path);
       for (const input of inputs(entry)) {
         const file = bindingFile(input);
         if (!changed.has(file)) continue;
+        if (
+          input === file &&
+          ((input !== entry.path && release.manifests.has(file)) ||
+            (input === entry.path &&
+              !capturePaths.has(entry.path) &&
+              entry.kind === 'historical' &&
+              release.changelogs.has(file)))
+        )
+          continue;
         const a = blobs.get(`${commit.revision}^1:${file}`);
         const b = blobs.get(`${commit.revision}:${file}`);
         if (

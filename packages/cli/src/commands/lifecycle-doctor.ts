@@ -8,6 +8,7 @@ import {
   inspectLock,
   lockOwnerAlive,
 } from '@kontourai/station-shared/lifecycle-events';
+import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
 import {
   isSupportedNodeVersion,
   SUPPORTED_NODE_MAJOR,
@@ -23,6 +24,12 @@ import {
   inspectExactKontourDependencyPins,
   type KontourDependencyState,
 } from '../lib/kontour-dependency-drift.js';
+import { loadInstalledManagedPolicyChecked } from './app-config-schema.js';
+import {
+  confinementDoctorChecks,
+  type DoctorConfinement,
+  describeConfinementTarget,
+} from './doctor-confinement.js';
 import { CWD, LIFECYCLE_CODE_ROOT, PROJECT_HOME } from './helpers.js';
 import {
   collectInstanceStatus,
@@ -31,8 +38,10 @@ import {
 } from './lifecycle.js';
 import {
   type LifecycleCodeRoot,
+  packagedReleaseVersion,
   resolveLifecycleStateLocation,
 } from './lifecycle-code-root.js';
+import { effectiveAppConfigOffline } from './managed-settings-guard.js';
 
 type DoctorCheckStatus = 'pass' | 'warn' | 'fail';
 
@@ -65,6 +74,12 @@ export interface DoctorReport {
   };
   dependencyState: KontourDependencyState;
   fixCommands: DoctorFixCommand[];
+  /**
+   * #4774: the selected Station's confinement preflight, or why it was not
+   * obtained. Absent when the caller supplied no `inspectConfinement` (the
+   * server's own diagnostics callers do not).
+   */
+  confinement?: DoctorConfinement;
 }
 
 export interface DoctorDeps {
@@ -87,6 +102,13 @@ export interface DoctorDeps {
   codeRoot: LifecycleCodeRoot;
   /** The Node.js executing this CLI: an archive runs its bundled one. */
   processRuntime: { version: string; execPath: string };
+  /** The installed managed policy, as server startup accepts it (#4517). */
+  loadManagedPolicy: () => LoadedManagedPolicy | null;
+  /**
+   * #4774: asks the selected Station for its confinement preflight. Without
+   * it, the report has no confinement rows and no `confinement` field.
+   */
+  inspectConfinement?: () => Promise<DoctorConfinement>;
 }
 
 export interface DoctorJsonDocument {
@@ -352,7 +374,7 @@ function buildFixCommands(input: {
   if (input.configuredChatProviderCount === 0) {
     if (input.ollamaReachable) {
       fixes.push({
-        label: 'Save detected Ollama as a model connection',
+        label: 'Save detected Ollama as a provider',
         command:
           'station connections create --data \'{"id":"ollama-local","kind":"model","type":"ollama","name":"Ollama","enabled":true,"capabilities":["llm"],"config":{"baseUrl":"http://127.0.0.1:11434"}}\'',
         reason:
@@ -360,7 +382,7 @@ function buildFixCommands(input: {
       });
     } else if (input.awsConfigured) {
       fixes.push({
-        label: 'Save Bedrock as a model connection',
+        label: 'Save Bedrock as a provider',
         command:
           'station connections create --data \'{"id":"bedrock-default","kind":"model","type":"bedrock","name":"Amazon Bedrock","enabled":true,"capabilities":["llm"],"config":{}}\'',
         reason:
@@ -370,8 +392,7 @@ function buildFixCommands(input: {
       fixes.push({
         label: 'Start a local Ollama runtime',
         command: 'ollama serve',
-        reason:
-          'No chat-capable model connection or local engine was detected.',
+        reason: 'No chat-capable provider or local engine was detected.',
       });
     }
   }
@@ -427,10 +448,29 @@ export function prebuiltArchiveChecks(
       {
         label: 'Prebuilt archive',
         status: 'pass',
-        detail: `${release.ref} (${release.sha.slice(0, 12)}, ${release.releaseChannel} ring, ${release.channel} channel) at ${archive.root}; lifecycle state in ${stateDir}`,
+        detail: `v${packagedReleaseVersion(release)} (${release.sha.slice(0, 12)}, ${release.releaseChannel} ring, ${release.channel} channel) at ${archive.root}; lifecycle state in ${stateDir}`,
       },
     ];
   });
+}
+
+/**
+ * A detected CLI's row: `pass` only when its connection may run it, so the
+ * row agrees with `runtimeReady` and `runtimeState.detected` (#4517).
+ */
+function cliCheck(
+  label: string,
+  version: string | null,
+  allowed: boolean,
+): DoctorCheck {
+  if (!version) return { label, status: 'warn', detail: 'Not found' };
+  if (!allowed)
+    return {
+      label,
+      status: 'warn',
+      detail: `${version}, but its connection is disabled by configuration or the managed policy cannot be used.`,
+    };
+  return { label, status: 'pass', detail: version };
 }
 
 export async function collectDoctorReport(
@@ -450,6 +490,7 @@ export async function collectDoctorReport(
     inspectShellHosts: inspectTerminalShellHosts,
     codeRoot: LIFECYCLE_CODE_ROOT,
     processRuntime: { version: process.version, execPath: process.execPath },
+    loadManagedPolicy: loadInstalledManagedPolicyChecked,
     ...deps,
   };
   const archive =
@@ -463,6 +504,7 @@ export async function collectDoctorReport(
     'config',
     'providers.json',
   );
+  const acpConfigPath = join(runtimeDeps.projectHome, 'config', 'acp.json');
   const awsCredentialsPath = join(homedir(), '.aws', 'credentials');
   const awsConfigPath = join(homedir(), '.aws', 'config');
 
@@ -492,11 +534,29 @@ export async function collectDoctorReport(
   );
   const terminalCapability = runtimeDeps.probeTerminalPty(runtimeDeps.repoRoot);
   const shellHosts = runtimeDeps.inspectShellHosts(runtimeDeps.projectHome);
+  const confinement = await runtimeDeps.inspectConfinement?.();
 
-  const appConfig = runtimeDeps.readJson<Record<string, unknown>>(
+  // #4517: readiness is derived from the settings in effect, with the
+  // managed policy's locks and defaults applied the way the server applies
+  // them, so a connection the policy disables is not reported as ready. A
+  // policy server startup would refuse is a failing check: nothing the
+  // stored file configures runs until it is fixed.
+  const storedAppConfig = runtimeDeps.readJson<Record<string, unknown>>(
     appConfigPath,
     {},
   );
+  let managedPolicyProblem: string | null = null;
+  let appConfig: Record<string, unknown>;
+  try {
+    appConfig = effectiveAppConfigOffline(
+      storedAppConfig,
+      runtimeDeps.loadManagedPolicy,
+    );
+  } catch (error) {
+    managedPolicyProblem =
+      error instanceof Error ? error.message : String(error);
+    appConfig = {};
+  }
   const providers = runtimeDeps.readJson<Array<Record<string, unknown>>>(
     providersPath,
     [],
@@ -514,6 +574,40 @@ export async function collectDoctorReport(
   const enabledRuntimeConnections = Object.entries(agentConnections).filter(
     ([, settings]) => settings?.enabled !== false,
   );
+  // A detected CLI is a usable runtime only while its connection is not
+  // disabled in the effective configuration (a managed policy can disable
+  // it, #4517).
+  // Under a policy startup would refuse, nothing runs: the server does not
+  // start, so no detected CLI is usable either.
+  const runtimeAllowed = (connectionId: string): boolean =>
+    managedPolicyProblem === null &&
+    agentConnections[connectionId]?.enabled !== false;
+  // Kiro is an ACP registry engine, not an `agentConnections` key, so only
+  // an unusable policy gates it here.
+  const kiroUsable = Boolean(kiroVersion) && managedPolicyProblem === null;
+  // ACP engine connections (OpenCode, Kiro, a custom command, …) are saved
+  // in `config/acp.json`, the file the server's ACP adapter reads, each with
+  // its own `enabled` flag; `agentConnections` has no entry for them.
+  const acpConfig = runtimeDeps.readJson<{ connections?: unknown }>(
+    acpConfigPath,
+    {},
+  );
+  const enabledAcpConnections = (
+    Array.isArray(acpConfig?.connections) ? acpConfig.connections : []
+  ).filter(
+    (connection): connection is { id: string; name?: unknown } =>
+      Boolean(connection) &&
+      typeof connection === 'object' &&
+      typeof (connection as { id?: unknown }).id === 'string' &&
+      (connection as { enabled?: unknown }).enabled === true,
+  );
+  const acpConnectionsUsable =
+    managedPolicyProblem === null && enabledAcpConnections.length > 0;
+  const acpConnectionNames = enabledAcpConnections.map((connection) =>
+    typeof connection.name === 'string' && connection.name.trim()
+      ? connection.name.trim()
+      : connection.id,
+  );
   const awsConfigured = Boolean(
     runtimeDeps.env.AWS_ACCESS_KEY_ID ||
       runtimeDeps.env.AWS_PROFILE ||
@@ -522,6 +616,15 @@ export async function collectDoctorReport(
   );
 
   const sourceChecks: DoctorCheck[] = [
+    ...(managedPolicyProblem
+      ? [
+          {
+            label: 'Managed policy',
+            status: 'fail' as const,
+            detail: managedPolicyProblem,
+          },
+        ]
+      : []),
     {
       label: 'Node.js',
       status: isSupportedNodeVersion(nodeVersion) ? 'pass' : 'fail',
@@ -584,12 +687,12 @@ export async function collectDoctorReport(
           : `Managed identity probe failing with a lifecycle lock present for: ${supervisorWedges.join('; ')}. Remedy per instance: station service start --instance=<id> (kickstart).`,
     },
     {
-      label: 'Configured chat model connections',
+      label: 'Configured chat providers',
       status: enabledLlmProviders.length > 0 ? 'pass' : 'warn',
       detail:
         enabledLlmProviders.length > 0
           ? `${enabledLlmProviders.length} enabled chat-capable connection(s)`
-          : 'No enabled chat-capable model connection saved yet.',
+          : 'No enabled chat-capable provider saved yet.',
     },
     {
       label: 'Ollama',
@@ -607,28 +710,29 @@ export async function collectDoctorReport(
         ? 'AWS credential sources detected.'
         : 'No AWS credential source detected.',
     },
-    {
-      label: 'Codex CLI',
-      status: codexVersion ? 'pass' : 'warn',
-      detail: codexVersion ?? 'Not found',
-    },
-    {
-      label: 'Claude CLI',
-      status: claudeVersion ? 'pass' : 'warn',
-      detail: claudeVersion ?? 'Not found',
-    },
+    cliCheck('Codex CLI', codexVersion, runtimeAllowed('codex')),
+    cliCheck('Claude CLI', claudeVersion, runtimeAllowed('claude')),
     {
       label: 'ACP / external runtime',
       status:
-        kiroVersion || enabledRuntimeConnections.some(([id]) => id === 'acp')
+        kiroUsable ||
+        acpConnectionsUsable ||
+        enabledRuntimeConnections.some(([id]) => id === 'acp')
           ? 'pass'
           : 'warn',
-      detail:
-        kiroVersion ??
-        (enabledRuntimeConnections.some(([id]) => id === 'acp')
-          ? 'ACP runtime connection configured.'
-          : 'No ACP runtime detected.'),
+      detail: acpConnectionsUsable
+        ? `${enabledAcpConnections.length} enabled ACP connection(s): ${acpConnectionNames.join(', ')}`
+        : kiroUsable
+          ? (kiroVersion as string)
+          : kiroVersion
+            ? `${kiroVersion}, but the managed policy cannot be used.`
+            : enabledAcpConnections.length > 0
+              ? 'ACP connections are saved, but the managed policy cannot be used.'
+              : enabledRuntimeConnections.some(([id]) => id === 'acp')
+                ? 'ACP runtime connection configured.'
+                : 'No ACP runtime detected.',
     },
+    ...(confinement ? confinementDoctorChecks(confinement) : []),
   ];
   const checks = archive
     ? prebuiltArchiveChecks(
@@ -641,13 +745,28 @@ export async function collectDoctorReport(
       )
     : sourceChecks;
 
+  const codexUsable = Boolean(codexVersion) && runtimeAllowed('codex');
+  const claudeUsable = Boolean(claudeVersion) && runtimeAllowed('claude');
+  // A chat can run on a usable engine with no model connection, the same
+  // rule as the server's `chat.ready` (system-status-routes.ts), so an
+  // installed CLI or an enabled ACP connection makes chat ready here too.
+  const engineChatReady =
+    codexUsable || claudeUsable || kiroUsable || acpConnectionsUsable;
+  // A policy server startup would refuse leaves nothing ready: the server
+  // does not start.
   const chatReady =
-    enabledLlmProviders.length > 0 || ollamaReachable || awsConfigured;
+    managedPolicyProblem === null &&
+    (enabledLlmProviders.length > 0 ||
+      ollamaReachable ||
+      awsConfigured ||
+      engineChatReady);
   const runtimeReady =
-    awsConfigured ||
-    Boolean(codexVersion) ||
-    Boolean(claudeVersion) ||
-    enabledRuntimeConnections.length > 0;
+    managedPolicyProblem === null &&
+    (awsConfigured ||
+      codexUsable ||
+      claudeUsable ||
+      acpConnectionsUsable ||
+      enabledRuntimeConnections.length > 0);
   const configuredProviderLabels = enabledLlmProviders
     .map(providerLabel)
     .filter(Boolean);
@@ -655,11 +774,16 @@ export async function collectDoctorReport(
     ollamaReachable ? 'ollama' : null,
     awsConfigured ? 'bedrock' : null,
   ].filter((value): value is string => Boolean(value));
-  const configuredRuntimes = enabledRuntimeConnections.map(([id]) => id);
+  const configuredRuntimes = [
+    ...enabledRuntimeConnections.map(([id]) => id),
+    ...(acpConnectionsUsable
+      ? enabledAcpConnections.map((connection) => `acp:${connection.id}`)
+      : []),
+  ];
   const detectedRuntimes = [
-    codexVersion ? 'codex-cli' : null,
-    claudeVersion ? 'claude-cli' : null,
-    kiroVersion ? 'kiro-cli' : null,
+    codexUsable ? 'codex-cli' : null,
+    claudeUsable ? 'claude-cli' : null,
+    kiroUsable ? 'kiro-cli' : null,
   ].filter((value): value is string => Boolean(value));
   const fixCommands = buildFixCommands({
     chatReady,
@@ -677,12 +801,14 @@ export async function collectDoctorReport(
   });
   const recommendation =
     enabledLlmProviders.length > 0
-      ? 'Chat looks reachable. Review Connections if you want to change the default path.'
+      ? 'Chat looks reachable. Change the default path in Customize.'
       : ollamaReachable
-        ? 'Ollama is reachable, but no saved model connection exists yet. Add an Ollama connection in Connections.'
+        ? 'Ollama is reachable, but no saved provider exists yet. Add an Ollama connection in Customize → Providers.'
         : awsConfigured
-          ? 'AWS credentials are available. Add or enable a Bedrock model connection in Connections.'
-          : 'No chat-capable path is ready yet. Start Ollama locally or add a model connection first.';
+          ? 'AWS credentials are available. Add or enable a Bedrock provider in Customize → Providers.'
+          : engineChatReady
+            ? 'Chat can run on a connected engine. Add a provider in Customize → Providers if you also want Station-managed models.'
+            : 'No chat-capable path is ready yet. Start Ollama locally or add a provider first.';
 
   return {
     checks,
@@ -701,18 +827,23 @@ export async function collectDoctorReport(
       configured: configuredRuntimes,
       detected: detectedRuntimes,
       effective:
-        configuredRuntimes[0] ??
-        detectedRuntimes[0] ??
-        (awsConfigured ? 'bedrock-credentials' : null),
+        managedPolicyProblem !== null
+          ? null
+          : (configuredRuntimes[0] ??
+            detectedRuntimes[0] ??
+            (awsConfigured ? 'bedrock-credentials' : null)),
     },
     dependencyState,
     fixCommands,
+    ...(confinement ? { confinement } : {}),
   };
 }
 
-export async function doctor(): Promise<void> {
+export async function doctor(
+  reportDeps: Partial<DoctorDeps> = {},
+): Promise<void> {
   console.log('Checking prerequisites and runtime readiness...\n');
-  const report = await collectDoctorReport();
+  const report = await collectDoctorReport(reportDeps);
 
   for (const check of report.checks) {
     console.log(
@@ -738,17 +869,17 @@ export async function doctor(): Promise<void> {
     `  Runtime readiness: ${report.runtimeReady ? 'ready' : 'setup needed'}`,
   );
   console.log(
-    `  Effective model connection: ${report.providerState.effective ?? 'none'}`,
+    `  Effective provider: ${report.providerState.effective ?? 'none'}`,
   );
   console.log(
-    `  Configured model connections: ${
+    `  Configured providers: ${
       report.providerState.configured.length > 0
         ? report.providerState.configured.join(', ')
         : 'none'
     }`,
   );
   console.log(
-    `  Detected model connections: ${
+    `  Detected providers: ${
       report.providerState.detected.length > 0
         ? report.providerState.detected.join(', ')
         : 'none'
@@ -771,6 +902,10 @@ export async function doctor(): Promise<void> {
         : 'none'
     }`,
   );
+  if (report.confinement?.checked)
+    console.log(
+      `  Confinement: host facts from ${describeConfinementTarget(report.confinement.target)}; ${report.confinement.preflight.decidedAtStart.join(', ')} depend on the workspace or conversation and are decided when a Session starts.`,
+    );
   console.log(`\n  Next: ${report.recommendation}`);
 
   if (report.fixCommands.length > 0) {
@@ -798,9 +933,10 @@ export async function doctor(): Promise<void> {
 
 export async function doctorJson(
   deps: Partial<DoctorJsonDeps> = {},
+  reportDeps: Partial<DoctorDeps> = {},
 ): Promise<void> {
   const runtimeDeps: DoctorJsonDeps = {
-    collectReport: collectDoctorReport,
+    collectReport: () => collectDoctorReport(reportDeps),
     now: () => new Date(),
     write: (document) => process.stdout.write(`${document}\n`),
     setExitCode: (code) => {

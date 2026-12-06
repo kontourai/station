@@ -51,6 +51,7 @@ function answerMarkup(markdown = TABLE): string {
 function fixtureHtml(answer: string, desktop = false): string {
   const css = [
     resolveCssImports(resolve(HERE, '../index.css')),
+    resolveCssImports(resolve(HERE, '../components/control-surfaces.css')),
     resolveCssImports(resolve(HERE, '../components/chat/chat.css')),
   ].join('\n');
   assertNoImportsSurvive(css);

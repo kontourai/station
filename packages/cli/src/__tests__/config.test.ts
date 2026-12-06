@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -112,6 +113,7 @@ describe('telemetry commands', () => {
               reason: 'disclosure',
               userChoice: 'full',
               fullAvailable: false,
+              endpointConfigured: false,
             },
             operator: { tier: 'off', reason: 'user', fullAvailable: true },
           },
@@ -126,7 +128,7 @@ describe('telemetry commands', () => {
       '--api-base=http://127.0.0.1:43129',
     ]);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Kontour: Anonymous usage counts (lite); This build has no Station usage destination, so nothing is sent to Kontour',
+      'Kontour: Anonymous usage counts (anonymous); This build has no Station usage destination, so nothing is sent to Kontour',
     );
     expect(consoleLog.mock.calls.flat().join(' ')).not.toContain(
       'waiting for your review',
@@ -148,11 +150,11 @@ describe('telemetry commands', () => {
     const { runTelemetryCommand } = await import('../commands/telemetry.js');
     await runTelemetryCommand(['status', '--api-base=http://127.0.0.1:43129']);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Kontour: Anonymous usage counts (lite)',
+      'Kontour: Anonymous usage counts (anonymous)',
     );
     expect(consoleLog).toHaveBeenCalledTimes(2);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Additional destination: Anonymous usage counts (lite); environment defaults cannot enable detailed sharing. Choose Detailed usage to help improve Station in Privacy & sharing to review and save your choice.',
+      'Additional destination: Anonymous usage counts (anonymous); environment defaults cannot enable detailed sharing. Choose Detailed usage to help improve Station in Privacy & sharing to review and save your choice.',
     );
   });
 
@@ -177,7 +179,7 @@ describe('telemetry commands', () => {
       "Kontour: Don't share (off); Do Not Track is on, so nothing is shared",
     );
     expect(consoleLog).toHaveBeenCalledWith(
-      'Additional destination: Anonymous usage counts (lite); Detailed sharing is waiting for your review in Privacy & sharing',
+      'Additional destination: Anonymous usage counts (anonymous); Detailed sharing is waiting for your review in Privacy & sharing',
     );
   });
   test.each(['operator', 'kontour', 'publisher:writer'] as const)(
@@ -208,7 +210,7 @@ describe('telemetry commands', () => {
         '--api-base=http://127.0.0.1:43129',
       ]);
       expect(fetchMock.mock.calls[0][0]).toBe(
-        'http://127.0.0.1:43129/config/app',
+        'http://127.0.0.1:43129/config/app?telemetryConfirmation=cli',
       );
       expect(fetchMock.mock.calls[0][1]?.method).toBe('PUT');
       expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
@@ -217,7 +219,7 @@ describe('telemetry commands', () => {
       expect(consoleLog).toHaveBeenCalledWith(
         publisher === 'publisher:writer'
           ? "writer: Plugin usage counts (lite); Detailed plugin sharing is waiting for this publisher's confirmation"
-          : `${publisher === 'kontour' ? 'Kontour' : 'Additional destination'}: Anonymous usage counts (lite); Detailed sharing is waiting for your review in Privacy & sharing`,
+          : `${publisher === 'kontour' ? 'Kontour' : 'Additional destination'}: Anonymous usage counts (anonymous); Detailed sharing is waiting for your review in Privacy & sharing`,
       );
     },
   );
@@ -584,6 +586,46 @@ Nothing was sent at another approval mode.`);
     }
   });
 
+  // The bytes the server's own writer produces for this file: two-space
+  // indent, no trailing newline, and (where the platform has modes) owner-only.
+  test('--offline writes app.json in the format the server writer uses', async () => {
+    const { configSet } = await import('../commands/config.js');
+    await configSet('logLevel', 'debug', OFFLINE);
+
+    const appJson = join(tempHome, 'config', 'app.json');
+    expect(readFileSync(appJson, 'utf-8')).toBe(
+      JSON.stringify({ logLevel: 'debug' }, null, 2),
+    );
+    if (process.platform !== 'win32') {
+      expect(statSync(appJson).mode & 0o777).toBe(0o600);
+    }
+  });
+
+  // Every offline write replaces the whole file, so a file that cannot be
+  // read as an object must be refused, not merged into: an array used to be
+  // written back as `[]`, losing the value just "set".
+  test.each<[label: string, content: string, message: RegExp]>([
+    ['is not valid JSON', '{ "logLevel": ', /is not valid JSON/],
+    ['is a JSON array', '[]', /must contain a JSON object/],
+    ['is JSON null', 'null', /must contain a JSON object/],
+  ])(
+    '--offline refuses, and leaves untouched, an app.json that %s',
+    async (_label, content, message) => {
+      markCurrentHome();
+      const configDir = join(tempHome, 'config');
+      const appJson = join(configDir, 'app.json');
+      mkdirSync(configDir, { recursive: true });
+      writeFileSync(appJson, content);
+      const { configSet } = await import('../commands/config.js');
+
+      await expect(configSet('logLevel', 'debug', OFFLINE)).rejects.toThrow(
+        message,
+      );
+
+      expect(readFileSync(appJson, 'utf-8')).toBe(content);
+    },
+  );
+
   // Review round 1 MEDIUM 2(b): a composite-kind field (structurally
   // unvalidated offline — no AJV pass runs outside a live Station) gets an
   // explicit disclosure in the confirmation line, not a silent same-parity
@@ -632,6 +674,33 @@ describe('configGet', () => {
     );
     expect(consoleError).not.toHaveBeenCalledWith(
       expect.stringContaining('overrides'),
+    );
+  });
+
+  test('names the organization whose managed policy supplied the value (#4517)', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { defaultMaxTurns: 40, checkoutStaleAfterDays: 9 },
+        provenance: {
+          defaultMaxTurns: {
+            source: 'managed',
+            locked: true,
+            organization: 'Acme',
+          },
+          checkoutStaleAfterDays: {
+            source: 'managed',
+            locked: false,
+            organization: 'Acme',
+          },
+        },
+      }),
+    );
+    const { configGet } = await import('../commands/config.js');
+    await configGet('defaultMaxTurns', NONE);
+    expect(consoleLog).toHaveBeenCalledWith('40');
+    expect(consoleError).toHaveBeenCalledWith(
+      '  (managed by Acme; it cannot be changed here)',
     );
   });
 

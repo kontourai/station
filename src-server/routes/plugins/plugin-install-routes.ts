@@ -72,6 +72,7 @@ import {
   pluginRegistryTrust,
   RegistryAcquisitionRefused,
   registryAcquisitionRefusalDetails,
+  registryAcquisitionRefusalStatus,
   registryAcquisitionRevision,
   verifyRetainedRegistryAcquisition,
 } from '../../services/plugins/registry-acquisition.js';
@@ -330,6 +331,7 @@ export function registerPluginInstallRoutes(
             version: manifest.version,
             description: manifest.description,
             installationReadiness: catalog.readiness,
+            ...(catalog.activationInFlight ? { activationInFlight: true } : {}),
             // The persisted receipt of the generation this observation bound;
             // a legacy or journal-less installation has no verified claim.
             registryTrust: pluginRegistryTrust(
@@ -744,6 +746,12 @@ export function registerPluginInstallRoutes(
                 `Plugin preview must not install ${id}: /preview stages and reports, it never mutates.`,
               );
             },
+            // #4521: a source-less dependency is resolved and ADMITTED here,
+            // before anything is staged: under `unsignedPackages: false` an
+            // unsigned registry claim refuses before its source is fetched.
+            async resolveSource(id: string) {
+              return (await resolvePluginRegistryInstall(id))?.source ?? null;
+            },
             async listAvailable() {
               const entries = await Promise.all(
                 getPluginRegistryProviders().map((entry) =>
@@ -776,13 +784,16 @@ export function registerPluginInstallRoutes(
                 await deps.registryTrustPolicyAuthority?.captureAdmission();
               if (entry.status === 'installed' && trust?.receipt) {
                 if (!policy) throw new RegistryAcquisitionRefused();
+                const receipt = await verifyRetainedRegistryAcquisition(
+                  policy,
+                  trust.receipt,
+                );
+                entry.registryTrust = pluginRegistryTrust({
+                  state: 'observed',
+                  receipt,
+                });
                 entry.consent.registryTrustRevision =
-                  registryAcquisitionRevision(
-                    await verifyRetainedRegistryAcquisition(
-                      policy,
-                      trust.receipt,
-                    ),
-                  );
+                  registryAcquisitionRevision(receipt);
                 return;
               }
               const required =
@@ -793,6 +804,7 @@ export function registerPluginInstallRoutes(
                 ) === true;
               if (entry.status === 'installed') {
                 if (required) throw new RegistryAcquisitionRefused();
+                entry.registryTrust = pluginRegistryTrust(trust);
                 return;
               }
               const registry =
@@ -820,6 +832,10 @@ export function registerPluginInstallRoutes(
                 evidence.format !== 'agent-plugin-1.0'
               )
                 throw new RegistryAcquisitionRefused();
+              entry.registryTrust = pluginRegistryTrust({
+                state: 'observed',
+                receipt: verified.registryAcquisition ?? null,
+              });
               if (verified.registryAcquisition)
                 entry.consent.registryTrustRevision =
                   registryAcquisitionRevision(verified.registryAcquisition);
@@ -927,7 +943,7 @@ export function registerPluginInstallRoutes(
             components: [],
             conflicts: [],
           },
-          409,
+          registryAcquisitionRefusalStatus(error),
         );
       if (error instanceof PluginPreviewUnsupportedDependencyError) {
         return c.json(
@@ -1107,7 +1123,7 @@ export function registerPluginInstallRoutes(
             success: false,
             ...registryAcquisitionRefusalDetails(error),
           },
-          409,
+          registryAcquisitionRefusalStatus(error),
         );
       // #2998: a refused bundle, a newer build's record and unreadable
       // records are closed outcomes, never the generic 500.

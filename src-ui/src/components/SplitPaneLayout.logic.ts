@@ -10,10 +10,11 @@ import {
 // needs only those does not pull this module's interaction code with it.
 export {
   AGENTS_PANE_ID,
-  CONNECTIONS_ENGINES_PANE_ID,
-  CONNECTIONS_MODELS_PANE_ID,
   clampPaneWidth,
   defaultSplitPaneState,
+  FOLD_SNAP_MIN_DETAIL,
+  FOLD_SNAP_MIN_LIST,
+  foldSnappedListWidth,
   parseSplitPaneState,
   readPersistedPaneCollapsed,
   SPLIT_PANE_DEFAULT_WIDTH,

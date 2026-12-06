@@ -1,7 +1,4 @@
-import type {
-  LiveSurfaceDeviceButton,
-  LiveSurfaceOrientation,
-} from '@kontourai/station-contracts/live-surface';
+import type { LiveSurfaceDeviceButton } from '@kontourai/station-contracts/live-surface';
 import type {
   DeviceHostSummary,
   MobileDevicePlatform,
@@ -29,6 +26,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -58,15 +56,29 @@ import {
 import {
   registerDevicePanePromotion,
   requestFloat,
+  requestFloatInNextChat,
+  useFloatAwaitingChat,
   useFloatHostAvailable,
 } from '../float-over-chat/floatStore';
 import { useAnnounceShownSource } from '../float-over-chat/shownSources';
 import { useActiveProject } from '../hooks/useActiveProject';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { useNarrowViewport } from '../hooks/useNarrowViewport';
 import {
   LiveSurfaceCanvas,
   type LiveSurfaceHeaderApi,
 } from '../live-surface/LiveSurfaceCanvas';
 import { DeviceSetupSlot } from './DeviceSetupSlot';
+import {
+  DeviceFoldControls,
+  DeviceFoldSettings,
+  DevicePostureControl,
+} from './device/DeviceFoldControls';
+import { type DeviceFoldState, useDeviceFold } from './device/DeviceFoldView';
+import {
+  DeviceImmersiveActions,
+  NEXT_ORIENTATION,
+} from './device/DeviceImmersiveActions';
 import type { DeviceToolsView } from './device/DeviceToolsDrawer';
 import {
   type DevicePaneSelection,
@@ -227,15 +239,6 @@ const DEVICE_SELECTION_RETRY_MS = 1_000;
 
 /** How long a Start may take before the pane says it did not finish. */
 const DEVICE_START_LIMIT_MS = 5 * 60_000;
-
-/** The iOS Rotate button turns a quarter clockwise from where it is now. */
-const NEXT_ORIENTATION: Record<LiveSurfaceOrientation, LiveSurfaceOrientation> =
-  {
-    portrait: 'landscape-left',
-    'landscape-left': 'portrait-upside-down',
-    'portrait-upside-down': 'landscape-right',
-    'landscape-right': 'portrait',
-  };
 
 /** Platform hints for an empty group: what to install or create. */
 const EMPTY_GROUP: Record<
@@ -653,7 +656,7 @@ function DeviceWorkspacePaneSurface({
           description={describeReadFailure(inventory.error)}
           action={
             <Button size="sm" onClick={() => void inventory.refetch()}>
-              Try again
+              Retry
             </Button>
           }
         />
@@ -927,6 +930,18 @@ function DeviceStage({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const layout = deviceToolsLayout(useElementWidth(workspaceRef));
   const [toolsView, setToolsView] = useState<DeviceToolsView | null>(null);
+  const mobile = useIsMobile();
+  const coversStage = toolsView !== null && layout === 'overlay' && mobile;
+  const stageRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!coversStage) return;
+    const active = document.activeElement;
+    if (active === document.body || stageRef.current?.contains(active)) {
+      // Keep Escape available while the drawer loads or when a resize covers
+      // the focused stage. The drawer takes focus when it mounts.
+      workspaceRef.current?.focus({ preventScroll: true });
+    }
+  }, [coversStage]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   // Closing the drawer (its Close or Escape) returns focus to the ⋯ button,
   // so a keyboard user is not dropped on <body>.
@@ -937,6 +952,8 @@ function DeviceStage({
   }, [toolsView]);
   const [axOverlay, setAxOverlay] = useState(false);
   const [streamLive, setStreamLive] = useState(false);
+  const foldState = useDeviceFold();
+  const narrow = useNarrowViewport();
   const [captureError, setCaptureError] = useState(false);
   const previews = useFeaturePreviewsQuery(requestScope.apiBase);
   const deviceLoopEnabled =
@@ -1043,7 +1060,6 @@ function DeviceStage({
   };
   // #90 D9: while this device is on screen here, the float-over-chat hides
   // it (and so never streams it a second time).
-  const stageRef = useRef<HTMLDivElement>(null);
   useAnnounceShownSource(deviceFloatSourceKey(target), stageRef);
   // "Float over chat": a chat's floater takes it, and this pane lets go of
   // it (only this viewer's view — the session stays open), so the float,
@@ -1061,18 +1077,18 @@ function DeviceStage({
   // one the person is viewing it from), and says so in the chat if it
   // cannot show it there.
   const floatOverChat = () => {
-    requestFloat(
-      {
-        kind: 'device',
-        hostId: session.hostId,
-        platform,
-        deviceId: session.deviceId,
-        surfaceId: session.surfaceId,
-        projectSlug,
-        name: session.name,
-      },
-      onClose,
-    );
+    const source = {
+      kind: 'device',
+      hostId: session.hostId,
+      platform,
+      deviceId: session.deviceId,
+      surfaceId: session.surfaceId,
+      projectSlug,
+      name: session.name,
+    } as const;
+    // No chat to take it (a phone shows one pane at a time): it floats in
+    // the next chat the person opens, and this pane lets go then.
+    if (!requestFloat(source, onClose)) requestFloatInNextChat(source, onClose);
   };
   const canvas = (
     <LiveSurfaceCanvas
@@ -1086,13 +1102,38 @@ function DeviceStage({
         aspect: DEVICE_PLACEHOLDER_ASPECT[platform],
         cornerRadius: (box) => deviceCornerRadius(platform, box),
       }}
+      fullScreenButton
+      acceptFold
+      onProducerStatus={foldState.reportStatus}
+      // The bar's row keeps the stand picker; Home, Rotate and the fold
+      // settings go behind More controls at phone width.
+      renderImmersiveActions={(api) => (
+        <DevicePostureControl
+          {...foldState.controls}
+          compact={narrow}
+          inputReady={api.inputReady}
+          sendInput={api.sendInput}
+        />
+      )}
+      renderImmersiveMenu={(api) => (
+        <>
+          <DeviceImmersiveActions api={api} platform={platform} />
+          <DeviceFoldSettings
+            {...foldState.controls}
+            inputReady={api.inputReady}
+            sendInput={api.sendInput}
+          />
+        </>
+      )}
       key={session.surfaceId}
       {...(projectSlug ? { projectSlug } : {})}
       label={`${session.name} (${osLabel(session)})`}
       params={{ maxFps: 15, quality: 70, maxWidth: 1600, maxHeight: 1600 }}
+      {...(foldState.projection ? { projection: foldState.projection } : {})}
       renderHeader={(api) => (
         <DeviceToolbar
           api={api}
+          foldState={foldState}
           hostLabel={hostLabel}
           canManage={canManage}
           ending={ending}
@@ -1155,12 +1196,21 @@ function DeviceStage({
     />
   );
   return (
-    <div
+    <section
+      aria-label="Device workspace"
       className="device-pane__workspace"
       data-tools-layout={layout}
+      data-tools-cover-stage={coversStage || undefined}
+      onKeyDown={(event) => {
+        if (coversStage && event.key === 'Escape') {
+          event.stopPropagation();
+          setToolsView(null);
+        }
+      }}
       ref={workspaceRef}
+      tabIndex={coversStage ? -1 : undefined}
     >
-      <div className="device-pane__stage" ref={stageRef}>
+      <div className="device-pane__stage" inert={coversStage} ref={stageRef}>
         {canvas}
         {recordingActive ? (
           <div className="device-pane__recording">
@@ -1263,7 +1313,7 @@ function DeviceStage({
           pending={<SkeletonBlock count={1} label="Loading device tools" />}
         />
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -1296,6 +1346,7 @@ function onToolbarKeyDown(event: KeyboardEvent<HTMLDivElement>) {
 
 function DeviceToolbar({
   api,
+  foldState,
   hostLabel,
   session,
   canManage,
@@ -1322,6 +1373,7 @@ function DeviceToolbar({
   onReconnect,
 }: {
   api: LiveSurfaceHeaderApi;
+  foldState: DeviceFoldState;
   hostLabel: string;
   session: MobileDeviceSession;
   canManage: boolean;
@@ -1350,6 +1402,8 @@ function DeviceToolbar({
   onReconnect: () => void;
 }) {
   const { surface, inputReady, sendInput } = api;
+  const narrow = useNarrowViewport();
+  const floatAwaitingChat = useFloatAwaitingChat();
   const live = surface.status === 'live';
   useEffect(() => onStreamLive(live), [live, onStreamLive]);
   const press = (button: LiveSurfaceDeviceButton) =>
@@ -1438,9 +1492,10 @@ function DeviceToolbar({
       id: 'float',
       label: floatAvailable
         ? 'Float over chat'
-        : 'Float over chat (open a chat first)',
+        : floatAwaitingChat
+          ? 'Floats in the next chat you open'
+          : 'Float in the next chat you open',
       glyph: <FloatGlyph />,
-      disabled: !floatAvailable,
       onSelect: onFloat,
     },
     {
@@ -1518,6 +1573,14 @@ function DeviceToolbar({
           </PaneOverflowMenu>
         </div>
       </div>
+      {foldState.fold ? (
+        <DeviceFoldControls
+          {...foldState.controls}
+          compact={narrow}
+          inputReady={inputReady}
+          sendInput={sendInput}
+        />
+      ) : null}
       {ended ? (
         <ErrorState
           variant="compact"

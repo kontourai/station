@@ -1,3 +1,4 @@
+import { MANAGED_POLICY_CAPABILITY_DISABLED_CODE } from '@kontourai/station-contracts/managed-policy';
 import type {
   PluginInstallationRevision,
   PluginManifest,
@@ -12,6 +13,7 @@ import { observePluginGrantRevisions } from '../../services/plugins/plugin-permi
 import {
   isRegistryAcquisitionRefusal,
   registryAcquisitionRefusalDetails,
+  registryAcquisitionRefusalStatus,
 } from '../../services/plugins/registry-acquisition.js';
 import type { RegistryTrustPolicyAuthority } from '../../services/plugins/registry-trust-policy.js';
 import { isRecord } from '../../utils/is-record.js';
@@ -27,16 +29,22 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { unregisterPluginEngineConnections } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import { PROTOTYPE_AFFECTING_KEYS } from '../../domain/skill-paths.js';
+import { AgentCatalogOwnershipRefusal } from '../../providers/registries/agent-registry-provider.js';
 import { UnsupportedRegistrySkillFormatError } from '../../providers/registries/github-skill-registry.js';
 import { mcpSubregistryIntegrationProviders } from '../../providers/registries/mcp-subregistry-provider.js';
 import {
+  assertRegisteredAgentOwnership,
   getAgentRegistryProvider,
   getIntegrationRegistryProvider,
+  integrationCatalogManagedDenial,
 } from '../../providers/registries/registry.js';
 import {
+  ManagedRegistryRefusal,
   RegistryCatalogRefusal,
+  RegistrySourceInputError,
   readRegistryCatalogSelection,
   registrySourceManager,
+  registrySourceSupplies,
 } from '../../providers/registries/registry-source-manager.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { localSkillRevisionFromDirectory } from '../../services/agents/skill-revision.js';
@@ -58,6 +66,7 @@ import {
 } from '../../services/plugins/plugin-install-consent.js';
 import {
   installPluginFromSource,
+  isRegistryPluginRemovalTarget,
   type PluginLifecycleEventBus,
   readRegistryPluginAvailability,
   resolvePluginRegistryInstall,
@@ -131,6 +140,20 @@ const CATALOG_REFUSAL_MESSAGES: Record<RegistryCatalogRefusal['code'], string> =
     'item-unavailable': 'Selected marketplace item is no longer available.',
     'source-forbidden': 'Selected marketplace is not available to this caller.',
   };
+
+/**
+ * A catalog refusal's fixed outward text, except a managed policy refusal
+ * (#4521), which carries the policy's own sentence and the managed code.
+ */
+function catalogRefusalBody(error: RegistryCatalogRefusal) {
+  return error instanceof ManagedRegistryRefusal
+    ? { success: false, code: error.managedCode, message: error.denial }
+    : {
+        success: false,
+        code: error.code,
+        message: CATALOG_REFUSAL_MESSAGES[error.code],
+      };
+}
 
 /** Remove display-only bracket qualifiers without a lazy wildcard regex.
  * Integration manifests are local project input, so this must make one pass
@@ -212,15 +235,26 @@ export function createRegistryRoutes(
     manageSources(async (c) => {
       try {
         return c.json(
-          { success: true, data: sources.add(await c.req.json()) },
+          { success: true, data: await sources.add(await c.req.json()) },
           201,
         );
-      } catch {
+      } catch (error) {
+        if (error instanceof ManagedRegistryRefusal)
+          return c.json(
+            {
+              success: false,
+              code: error.managedCode,
+              error: error.denial,
+            },
+            403,
+          );
         return c.json(
           {
             success: false,
             error:
-              'Could not add marketplace. Use a unique name and a supported public HTTPS repository/manifest or absolute local path.',
+              error instanceof RegistrySourceInputError
+                ? error.reason
+                : 'Could not add this source. Use a public https:// address or an absolute path on this Station.',
           },
           400,
         );
@@ -241,7 +275,16 @@ export function createRegistryRoutes(
           success: true,
           data: sources.setEnabled(param(c, 'id'), body.enabled),
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof ManagedRegistryRefusal)
+          return c.json(
+            {
+              success: false,
+              code: error.managedCode,
+              error: error.denial,
+            },
+            403,
+          );
         return c.json(
           {
             success: false,
@@ -261,7 +304,16 @@ export function createRegistryRoutes(
           success: true,
           data: await sources.refresh(param(c, 'id')),
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof ManagedRegistryRefusal)
+          return c.json(
+            {
+              success: false,
+              code: error.managedCode,
+              error: error.denial,
+            },
+            403,
+          );
         return c.json(
           { success: false, error: 'Marketplace is unavailable or disabled.' },
           409,
@@ -559,10 +611,16 @@ export function createRegistryRoutes(
 
   // ── Agent Registry ─────────────────────────────────────
 
+  // Agents from every registered catalog and from every source whose content
+  // was detected to list agents. A source's rows carry source-qualified ids,
+  // so the same agent name from two sources stays two choices.
   app.get('/agents', async (c) => {
     registryOps.add(1, { operation: 'list-agents' });
-    const items = await getAgentRegistryProvider().listAvailable();
-    return c.json({ success: true, data: items });
+    const [registered, fromSources] = await Promise.all([
+      getAgentRegistryProvider().listAvailable(),
+      sources.catalog('agents'),
+    ]);
+    return c.json({ success: true, data: [...registered, ...fromSources] });
   });
 
   // #2067: operator-only. Rows carry `installedPluginName` — the installed
@@ -574,8 +632,14 @@ export function createRegistryRoutes(
       'list installed registry agents',
     )(async (c) => {
       registryOps.add(1, { operation: 'list-agents-installed' });
-      const items = await getAgentRegistryProvider().listInstalled();
-      return c.json({ success: true, data: items });
+      const [registered, fromSources] = await Promise.all([
+        getAgentRegistryProvider().listInstalled(),
+        sources.catalog('agents'),
+      ]);
+      return c.json({
+        success: true,
+        data: [...registered, ...fromSources.filter((item) => item.installed)],
+      });
     }),
   );
 
@@ -587,19 +651,33 @@ export function createRegistryRoutes(
       const { id } = body;
       registryOps.add(1, { operation: 'install-agent', item: id });
 
-      // A JSON-manifest registry serves the same catalog through the agent
-      // face and the plugin face (`register-manifest-registry.ts`), so an id
-      // this surface offers can be a PLUGIN — code contributions, a build
-      // step, a consent basis. Installing that through the provider's raw
-      // tree copy skipped all three: the tree landed without `dist/bundle.js`
-      // and its layout components could never register (#765 D1). An id the
-      // plugin registry resolves takes the one complete install path;
-      // anything else remains a plain provider install, exactly as before.
+      // A plain id is installed only when one agent catalog owns it: two
+      // owners (409), or a catalog that could not be read and might be the
+      // second owner (503), refuse before any install path runs. The same
+      // rule guards every package path in `resolvePluginRegistryInstall`;
+      // this face is the strict one. A source-qualified id names its source.
+      if (!readRegistryCatalogSelection(id)) {
+        try {
+          await assertRegisteredAgentOwnership(id, 'agent');
+        } catch (error) {
+          if (!(error instanceof AgentCatalogOwnershipRefusal)) throw error;
+          return c.json(
+            { success: false, code: error.code, message: error.reason },
+            error.status,
+          );
+        }
+      }
+
       if (pluginInstallDeps) {
         let registryPlugin: { source: string } | null = null;
         try {
           registryPlugin = await resolvePluginRegistryInstall(id);
         } catch (error: unknown) {
+          if (isRegistryAcquisitionRefusal(error))
+            return c.json(
+              { success: false, ...registryAcquisitionRefusalDetails(error) },
+              registryAcquisitionRefusalStatus(error),
+            );
           return c.json({ success: false, message: errorMessage(error) }, 500);
         }
         if (registryPlugin) {
@@ -653,9 +731,14 @@ export function createRegistryRoutes(
     // install created. An id the plugin registry does not resolve falls
     // through to the provider, exactly as before.
     if (pluginInstallDeps) {
-      let registryPlugin: { source: string } | null = null;
+      // #4521: a removal lookup, not an acquisition, so no managed limit
+      // refuses it.
+      let registryPlugin = false;
       try {
-        registryPlugin = await resolvePluginRegistryInstall(id);
+        registryPlugin = await isRegistryPluginRemovalTarget(
+          id,
+          pluginInstallDeps.projectHomeDir,
+        );
       } catch (error: unknown) {
         return c.json({ success: false, message: errorMessage(error) }, 500);
       }
@@ -784,7 +867,27 @@ export function createRegistryRoutes(
             definition: (await provider.getToolDef(id)) ?? undefined,
           };
       const result = installed.result;
-      if (!result.success) return c.json(result, 500);
+      if (!result.success) {
+        // #4521: refused catalogs were left out of the provider, so an entry
+        // only they list is not found; say the policy is why.
+        const managedDenial = integrationCatalogManagedDenial();
+        if (
+          managedDenial !== undefined &&
+          !(await provider.listAvailable().catch(() => [])).some(
+            (item) => item.id === id,
+          )
+        )
+          return c.json(
+            {
+              success: false,
+              code: MANAGED_POLICY_CAPABILITY_DISABLED_CODE,
+              error: managedDenial,
+              retryable: false,
+            },
+            403,
+          );
+        return c.json(result, 500);
+      }
 
       // Auto-generate integration.json from provider metadata
       const toolDef = installed.definition;
@@ -886,7 +989,10 @@ export function createRegistryRoutes(
     });
     const sourceStatus = sources
       .list()
-      .filter((source) => source.kind === 'skills' && sourceVisible(c)(source));
+      .filter(
+        (source) =>
+          registrySourceSupplies(source, 'skills') && sourceVisible(c)(source),
+      );
     const failed = sourceStatus.filter(
       (source) => source.enabled && ['error', 'stale'].includes(source.status),
     );
@@ -994,11 +1100,7 @@ export function createRegistryRoutes(
     } catch (error) {
       if (error instanceof RegistryCatalogRefusal)
         return c.json(
-          {
-            success: false,
-            code: error.code,
-            message: CATALOG_REFUSAL_MESSAGES[error.code],
-          },
+          catalogRefusalBody(error),
           error.code === 'source-forbidden' ? 403 : 409,
         );
       if (!(error instanceof UnsupportedRegistrySkillFormatError))
@@ -1048,6 +1150,16 @@ export function createRegistryRoutes(
       configLoader.getProjectHomeDir(),
     );
     if (result.success && reloadSkills) await reloadSkills().catch(() => {});
+    if (result.reason === 'not-owned' && result.writeRefusal)
+      return c.json(
+        {
+          success: false,
+          code: 'skill-not-owned',
+          message: result.writeRefusal.detail,
+          details: result.writeRefusal,
+        },
+        409,
+      );
     return c.json(result, result.success ? 200 : 500);
   });
 
@@ -1116,14 +1228,7 @@ export function createRegistryRoutes(
         error instanceof RegistryCatalogRefusal &&
         error.code === 'source-forbidden'
       )
-        return c.json(
-          {
-            success: false,
-            code: error.code,
-            message: CATALOG_REFUSAL_MESSAGES[error.code],
-          },
-          403,
-        );
+        return c.json(catalogRefusalBody(error), 403);
       return c.json(
         {
           success: false,
@@ -1234,7 +1339,7 @@ export function createRegistryRoutes(
       const data = await sources.catalog('plugins');
       const sourceStatus = sources
         .list()
-        .filter((source) => source.kind === 'plugins');
+        .filter((source) => registrySourceSupplies(source, 'plugins'));
       const failed = sourceStatus.filter(
         (source) =>
           source.enabled && ['error', 'stale'].includes(source.status),
@@ -1428,7 +1533,7 @@ export function createRegistryRoutes(
             success: false,
             ...registryAcquisitionRefusalDetails(error),
           },
-          409,
+          registryAcquisitionRefusalStatus(error),
         );
       if (error instanceof PluginInstallationPending)
         return c.json(

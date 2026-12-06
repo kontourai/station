@@ -1,3 +1,4 @@
+import { MANAGED_POLICY_CAPABILITY_DISABLED_CODE } from '@kontourai/station-contracts/managed-policy-controls';
 import type {
   TelemetryConnectionProbeStatus,
   TelemetryRequestFailureCode,
@@ -11,6 +12,7 @@ import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { formatDateTime } from '../../utils/relativeTime';
 import { settingsRow } from './settings-catalog';
 
 const failures: Record<TelemetryRequestFailureCode, string> = {
@@ -27,8 +29,7 @@ const failures: Record<TelemetryRequestFailureCode, string> = {
   service_stopped: 'Station is stopping.',
   credential_unavailable:
     'The destination key is unavailable or no longer authorized.',
-  restart_required:
-    'Restart Station to activate the saved collector configuration.',
+  restart_required: 'Restart Station to apply the new collector settings.',
 };
 
 function checked(probe: TelemetryConnectionProbeStatus): string {
@@ -38,11 +39,11 @@ function checked(probe: TelemetryConnectionProbeStatus): string {
       ? failures[probe.failure.code]
       : 'Connection check failed.';
   return probe.scope === 'postgres-schema-v1'
-    ? 'Receiver source authority and storage query passed.'
-    : 'Collector accepted the empty metrics and trace requests; downstream storage is unverified.';
+    ? 'Connection and storage check passed.'
+    : 'The collector accepted a test request. Storage beyond it is unverified.';
 }
 
-const when = (value: string) => new Date(value).toLocaleString();
+const when = (value: string) => formatDateTime(value, value);
 
 function ConnectionStatus({
   probe,
@@ -73,16 +74,10 @@ export function TelemetryDelivery() {
   ) : (
     <>
       <p role="status" className="settings__field-hint">
-        Connect to this Station to see its delivery status.
+        Connect to this Station to see delivery status.
       </p>
-      <PageRow
-        {...settingsRow('product-telemetry-delivery')}
-        description="Product delivery status is unavailable until this Station connection has authority."
-      />
-      <PageRow
-        {...settingsRow('otel-delivery')}
-        description="Collector status is unavailable until this Station connection has authority."
-      />
+      <PageRow {...settingsRow('product-telemetry-delivery')} />
+      <PageRow {...settingsRow('otel-delivery')} />
     </>
   );
 }
@@ -110,8 +105,8 @@ function DeliveryForAuthority({
     return (
       <p role="alert" className="settings__field-hint">
         {query.error instanceof StationHttpError && query.error.status === 404
-          ? 'This Station does not provide delivery status yet. Update it to see receiver acknowledgements.'
-          : 'Delivery status is unavailable. Cached success cannot establish current delivery.'}{' '}
+          ? "This Station doesn't report delivery status yet. Update Station to see it."
+          : 'Delivery status unavailable.'}{' '}
         <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>
           Refresh status
         </Button>
@@ -134,18 +129,17 @@ function DeliveryForAuthority({
       ? failures[product.lastFailure.code]
       : 'The latest delivery attempt failed.',
   }[product.phase];
-  const productError = productCheck.isError
-    ? productCheck.error instanceof StationHttpError &&
-      productCheck.error.status === 403
-      ? 'An operator must check this connection.'
-      : 'Connection check is unavailable.'
-    : null;
-  const otelError = otelCheck.isError
-    ? otelCheck.error instanceof StationHttpError &&
-      otelCheck.error.status === 403
-      ? 'An operator must check this connection.'
-      : 'Connection check is unavailable.'
-    : null;
+  const checkError = (check: typeof productCheck) =>
+    !check.isError
+      ? null
+      : check.error instanceof StationHttpError &&
+          check.error.code === MANAGED_POLICY_CAPABILITY_DISABLED_CODE
+        ? check.error.message
+        : check.error instanceof StationHttpError && check.error.status === 403
+          ? 'Only the Station operator can check this connection.'
+          : 'Connection check is unavailable.';
+  const productError = checkError(productCheck);
+  const otelError = checkError(otelCheck);
   return (
     <>
       <PageRow
@@ -153,20 +147,31 @@ function DeliveryForAuthority({
         description="Delivery status for this process. Check connection sends no usage data."
         status={
           <span>
-            {product.sending ? 'Sending observations…' : productSummary}
+            {product.managedDenial
+              ? 'Off: managed policy.'
+              : product.sending
+                ? 'Sending observations…'
+                : productSummary}
           </span>
         }
         control={
           <Button
             size="sm"
             variant="ghost"
-            disabled={!product.endpointConfigured || productCheck.isPending}
+            disabled={
+              !!product.managedDenial ||
+              !product.endpointConfigured ||
+              productCheck.isPending
+            }
             onClick={() => productCheck.mutate()}
           >
             {productCheck.isPending ? 'Checking…' : 'Check connection'}
           </Button>
         }
       >
+        {product.managedDenial && (
+          <p className="settings__field-hint">{product.managedDenial}</p>
+        )}
         <p className="settings__field-hint">
           Queued: {product.queued}. Acknowledged: {product.counts.acknowledged}.
           Dropped on overflow: {product.counts.overflowDropped}. Discarded on
@@ -174,6 +179,12 @@ function DeliveryForAuthority({
           {product.counts.withdrawn + product.counts.shutdownDropped}. Counts
           are for this process.
         </p>
+        {product.phase === 'failed' && product.lastFailure?.detail && (
+          // The receiver's own words: untrusted, so plain text only.
+          <p className="settings__field-hint telemetry-delivery__detail">
+            Receiver’s reason: {product.lastFailure.detail}
+          </p>
+        )}
         {product.lastAttemptAt && (
           <p className="settings__field-hint">
             Last delivery attempt: {when(product.lastAttemptAt)}.
@@ -183,20 +194,22 @@ function DeliveryForAuthority({
       </PageRow>
       <PageRow
         {...settingsRow('otel-delivery')}
-        description="Metrics and traces sent to the operator’s collector."
+        description="Metrics and traces sent to the Station operator’s collector."
         status={
           <span>
-            {otel.phase === 'restart-required'
-              ? 'Saved collector settings require a Station restart; exports from the previous configuration are fenced.'
-              : otel.phase === 'failed'
-                ? 'Exporter initialization failed.'
-                : !otel.endpointConfigured
-                  ? 'No collector is configured.'
-                  : otel.phase === 'stopped'
-                    ? 'Exporter stopped.'
-                    : otel.identity !== 'ready'
-                      ? 'Waiting for installation identity.'
-                      : 'Exporter initialized; downstream delivery unverified.'}
+            {otel.managedDenial
+              ? 'Off: managed policy.'
+              : otel.phase === 'restart-required'
+                ? 'Restart Station to apply the new collector settings.'
+                : otel.phase === 'failed'
+                  ? 'Exporter initialization failed.'
+                  : !otel.endpointConfigured
+                    ? 'No collector is configured.'
+                    : otel.phase === 'stopped'
+                      ? 'Exporter stopped.'
+                      : otel.identity !== 'ready'
+                        ? 'Waiting for installation identity.'
+                        : 'Exporter initialized; downstream delivery unverified.'}
           </span>
         }
         control={
@@ -204,6 +217,7 @@ function DeliveryForAuthority({
             size="sm"
             variant="ghost"
             disabled={
+              !!otel.managedDenial ||
               !otel.endpointConfigured ||
               otel.phase === 'restart-required' ||
               otelCheck.isPending
@@ -214,6 +228,9 @@ function DeliveryForAuthority({
           </Button>
         }
       >
+        {otel.managedDenial && (
+          <p className="settings__field-hint">{otel.managedDenial}</p>
+        )}
         <p className="settings__field-hint">
           Metrics: {otel.metrics.accepted} accepted exports,{' '}
           {otel.metrics.failed} failed. Traces: {otel.traces.accepted} accepted

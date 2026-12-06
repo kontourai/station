@@ -1,4 +1,5 @@
 import { externalSessionContinuationAvailability } from '@kontourai/station-contracts/engine-capability-matrix';
+import { ADOPTION_SOURCE_ACTIVE_CODE } from '@kontourai/station-contracts/provider-failure';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type {
   AdoptedSessionResult,
@@ -13,10 +14,10 @@ import {
   getStarterWork,
   launchContinueSessionStarter,
 } from '@kontourai/station-sdk';
-import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { useMutation } from '@tanstack/react-query';
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -25,10 +26,10 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useToast } from '../../contexts/ToastContext';
-import { conversationPartToContentParts } from '../../hooks/orchestration/conversationTranscriptParts';
 import type { OrchestrationEvent } from '../../hooks/orchestration/types';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import type { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
@@ -40,19 +41,13 @@ import {
   type AttachedSessionContinuationRead,
   browserAttachedSessionContinuationStore,
 } from '../../lib/attached-session-continuation-store';
-import { copyToClipboard } from '../../lib/clipboard';
-import type { ChatMessage } from '../../types';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
 import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import { sessionProjectKeys } from '../../views/sessions/sessions-lane-model';
 import { Button } from '../Button';
-import { MessageBubble } from '../chat/MessageBubble';
-import {
-  TranscriptMarker,
-  transcriptMarkerLabel,
-} from '../chat/TranscriptMarker';
-import { Dialog } from '../Dialog';
-import { useSessionTranscriptScroll } from './useSessionTranscriptScroll';
+import { ConversationBody } from '../conversation/ConversationBody';
+import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
 
 function hasCanonicalEventId(
   event: OrchestrationEvent,
@@ -82,24 +77,6 @@ function reservationFailure(
  * adopt it into a real Station-owned continuation — plus the imported
  * transcript. Split out of `SessionsView` per archive#1204.
  */
-type TranscriptPart = ReturnType<typeof conversationPartToContentParts>[number];
-
-/** A part as a read-only transcript shows it: never answerable from here. */
-function withoutApprovalBinding(part: TranscriptPart): TranscriptPart {
-  const {
-    needsApproval: _needsApproval,
-    approvalId: _approvalId,
-    approvalThreadId: _approvalThreadId,
-    approvalEventId: _approvalEventId,
-    approvalContentEvent: _approvalContentEvent,
-    approvalToolName: _approvalToolName,
-    approvalSessionGrant: _approvalSessionGrant,
-    approvalServerGrant: _approvalServerGrant,
-    ...rest
-  } = part as TranscriptPart & Record<string, unknown>;
-  return rest as TranscriptPart;
-}
-
 export function AttachedSessionDetail({
   draftScope,
   handoffScope,
@@ -197,7 +174,7 @@ export function AttachedSessionDetail({
     ? { kind: 'own-folder' }
     : undefined;
   const ownFolder = session.cwd ? session.cwd : 'its own folder';
-  const noProjectExplanation = `This conversation belongs to no project. Station will continue it as a No project chat that works only in ${ownFolder}.`;
+  const noProjectExplanation = `No project: the agent works only in ${ownFolder}.`;
   const isMobile = useIsMobile();
   /**
    * #3552: the alternative to a No project chat is a Project for this
@@ -233,11 +210,9 @@ export function AttachedSessionDetail({
   if (!continuationStore.current) {
     continuationStore.current = browserAttachedSessionContinuationStore();
   }
-  const messages = projectRuntimeEventsToMessages(
-    events.filter(hasCanonicalEventId),
-  );
-  const [replyRequested, setReplyRequested] = useState(false);
-  const unavailableReasonId = useId();
+  const inheritedConnection = useOptionalConversationConnection();
+  const actionSlot = useContext(ConversationHeaderActionSlot);
+  const connection = inheritedConnection ?? { apiBase };
   const [localDraft, setLocalDraft] = useState('');
   const savedDraft = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     draftScope !== undefined
@@ -276,22 +251,38 @@ export function AttachedSessionDetail({
     };
   }, [handoff]);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const transcriptScrollRef = useRef<HTMLDivElement>(null);
-  const transcriptBodyRef = useRef<HTMLDivElement>(null);
-  const { atLatest, jumpToLatest, pauseFollowing } = useSessionTranscriptScroll(
-    {
-      identity: `${apiBase}\0${session.threadId}`,
-      scrollRef: transcriptScrollRef,
-      contentRef: transcriptBodyRef,
-      ready: events.length > 0 && !upgradeRequired && !streamError,
-      contentVersion: events,
-      preserveReading:
-        events.length > 0 && Boolean(upgradeRequired || streamError),
-    },
-  );
+  // The server's read of whether the harness that wrote this transcript is
+  // still working on it. Continuing then forks it, so the person confirms
+  // first; the server re-checks and refuses without the override, which
+  // opens this same warning when the read here was stale.
+  const sourceActive = session.attachedSourceActivity?.state === 'active';
+  const [sourceActiveWarning, setSourceActiveWarning] = useState(false);
+  // The caution is its own row under the origin, apart from Continue in
+  // Station. Opening it (or pressing Continue again while it shows) moves
+  // focus to Continue anyway; Not now moves it back to Continue. Set beside
+  // the state change; applied once the caution has rendered or gone.
+  const focusAfterSwap = useRef<'caution' | 'continue' | null>(null);
+  // Continue anyway removes the caution that had focus; if that request then
+  // fails, focus goes to the retry rather than the page.
+  const focusContinueOnFailure = useRef(false);
+  const continueActionRef = useRef<HTMLButtonElement>(null);
+  const continueAnywayRef = useRef<HTMLButtonElement>(null);
+  const sourceActiveNoteId = useId();
+  const showSourceActiveWarning = useCallback(() => {
+    // Already showing: nothing re-renders, so focus moves now.
+    if (continueAnywayRef.current) {
+      continueAnywayRef.current.focus();
+      return;
+    }
+    focusAfterSwap.current = 'caution';
+    setSourceActiveWarning(true);
+  }, []);
   const adoption = useMutation({
-    mutationFn: async (_intent: number) => {
+    mutationFn: async ({ override }: { intent: number; override: boolean }) => {
       setServerFailureReason(null);
+      const overrideField = override
+        ? { continueWhileSourceActive: true as const }
+        : {};
       try {
         const persisted = continuationStore.current!.read(session.threadId);
         let operationId: string;
@@ -327,6 +318,7 @@ export function AttachedSessionDetail({
               apiBase,
               intent: adoptionIntent.current,
               ...(adoptionTarget ? { target: adoptionTarget } : {}),
+              ...overrideField,
             });
           const reservation = await continuationStore.current!.reserve(
             session.threadId,
@@ -342,6 +334,7 @@ export function AttachedSessionDetail({
           operationId,
           apiBase,
           ...(adoptionTarget ? { target: adoptionTarget } : {}),
+          ...overrideField,
         });
         if (outcome.state === 'continued') {
           const clearance = await continuationStore.current!.clear(
@@ -363,6 +356,13 @@ export function AttachedSessionDetail({
             );
           return outcome.session;
         }
+        if (outcome.code === ADOPTION_SOURCE_ACTIVE_CODE)
+          throw new AdoptSessionError({
+            failureClass: 'certain-response',
+            message: outcome.reason,
+            retryable: true,
+            code: outcome.code,
+          });
         if (outcome.retrySafe === false) {
           serverRejectedRetryRef.current = true;
           setServerRejectedRetry(true);
@@ -397,9 +397,16 @@ export function AttachedSessionDetail({
         });
       }
     },
-    onSuccess: (child, intent) =>
+    onSuccess: (child, { intent }) =>
       onAdopted(child, intent, confirmedDraft.current),
     onError: (error) => {
+      if (
+        error instanceof AdoptSessionError &&
+        error.code === ADOPTION_SOURCE_ACTIVE_CODE
+      ) {
+        showSourceActiveWarning();
+        return;
+      }
       // Keep the diagnostic available to native/browser developer consoles;
       // the screen deliberately presents a plain-language recovery state.
       console.error('Attached-session continuation failed', error);
@@ -447,6 +454,10 @@ export function AttachedSessionDetail({
       : null;
   const adoptionDidNotReachStation =
     adoptionError?.failureClass === 'certain-not-sent';
+  // Refused only because the source is still running: the warning below says
+  // so and offers the override, so it is not shown as a failure.
+  const adoptionSourceActive =
+    adoptionError?.code === ADOPTION_SOURCE_ACTIVE_CODE;
   const adoptionNonRetryable = adoptionError?.retryable === false;
   const adoptionOutcomeUncertain =
     adoptionError?.failureClass === 'uncertain-no-response';
@@ -474,30 +485,9 @@ export function AttachedSessionDetail({
   // "Worker task · <id>" in the list it was opened from.
   const title = sessionTitle(session);
 
-  const startContinuation = () => {
-    if (
-      !continuationSupported ||
-      adoption.isPending ||
-      serverRejectedRetryRef.current
-    )
-      return;
-    confirmedDraft.current = draft;
-    adoption.mutate(getSelectionIntent());
-  };
-  const continuationAction = (
-    <Button
-      variant="primary"
-      disabled={adoptionDisabled}
-      onClick={startContinuation}
-    >
-      {adoption.isPending || openingContinuation
-        ? 'Continuing…'
-        : 'Continue and send'}
-    </Button>
-  );
   const continuationFeedback = (
     <>
-      {adoption.error && (
+      {adoption.error && !adoptionSourceActive && (
         <p
           className="sessions-detail__adoption-reason sessions-detail__adoption-folder"
           role="alert"
@@ -513,7 +503,7 @@ export function AttachedSessionDetail({
                   : adoptionDidNotReachStation ||
                       adoptionOutcomeUncertain ||
                       adoptionTransportFailed
-                    ? "Couldn't start the continuation — Station isn't responding right now."
+                    ? "Couldn't start the continuation. Station isn't responding."
                     : showHeader
                       ? "Couldn't start the continuation. Technical detail is under Details."
                       : "Couldn't start the continuation. Try again."}
@@ -521,15 +511,51 @@ export function AttachedSessionDetail({
       )}
       {adoptionOutcomeUncertain && !serverRejectedRetry && (
         <p className="sessions-detail__disabled-reason">
-          Retry safely — Station will not duplicate the continuation.
+          Retrying won't continue it twice.
         </p>
       )}
     </>
   );
   const composerDisabled =
-    !continuationSupported || adoption.isPending || continued || handoffPending;
-  const requestSend = async () => {
-    if (!draft.trim() || composerDisabled) return;
+    !continuationSupported ||
+    (connection.station &&
+      connection.station.capabilities.continue.state !== 'allowed') ||
+    adoption.isPending ||
+    continued ||
+    handoffPending;
+  // Continuing needs no message: the continuation opens with this history,
+  // and a typed draft (none is fine) is sent there afterwards by the host.
+  // Every entry (the action, Send, a draft handed over from Activity) comes
+  // through here, so each one gets the same guards the action shows.
+  const adoptionInFlight = useRef(false);
+  const startContinuation = ({ override = false } = {}) => {
+    if (
+      adoptionDisabled ||
+      composerDisabled ||
+      adoptionInFlight.current ||
+      serverRejectedRetryRef.current
+    )
+      return;
+    confirmedDraft.current = currentDraft.current;
+    // The source is still running: ask first, inline, instead of forking it.
+    if (sourceActive && !override) {
+      showSourceActiveWarning();
+      return;
+    }
+    setSourceActiveWarning(false);
+    focusContinueOnFailure.current = override;
+    adoptionInFlight.current = true;
+    adoption.mutate(
+      { intent: getSelectionIntent(), override },
+      {
+        onSettled: () => {
+          adoptionInFlight.current = false;
+        },
+      },
+    );
+  };
+  const requestSend = async ({ allowEmpty = false } = {}) => {
+    if ((!allowEmpty && !draft.trim()) || composerDisabled) return;
     if (onContinueInChat) {
       const held = handoff;
       setHandoffPending(true);
@@ -554,10 +580,12 @@ export function AttachedSessionDetail({
       }
       return;
     }
-    setReplyRequested(true);
+    startContinuation();
   };
-  // A draft handed over from Activity arrives with its confirmation open:
-  // the person already pressed Send there.
+  const startContinuationRef = useRef(startContinuation);
+  startContinuationRef.current = startContinuation;
+  // A draft handed over from Activity continues at once: the person already
+  // chose Continue there, beside the same folder note this reader shows.
   const handsOff = Boolean(onContinueInChat);
   useEffect(() => {
     if (handsOff) return;
@@ -568,9 +596,8 @@ export function AttachedSessionDetail({
       );
       if (handedOver === null) return;
       setDraft(handedOver);
-      // If this reader cannot continue, its reason shows above the composer;
-      // a confirmation whose action is disabled would hide it.
-      if (continuationSupported) setReplyRequested(true);
+      // If this reader cannot continue, its reason shows above the composer.
+      if (continuationSupported) startContinuationRef.current();
     };
     receive();
     return subscribeAttachedContinuationHandoff(receive);
@@ -581,6 +608,128 @@ export function AttachedSessionDetail({
     setDraft,
     handoffScope,
   ]);
+
+  const cautionShown = sourceActiveWarning && !adoption.isPending;
+  useEffect(() => {
+    const target = focusAfterSwap.current;
+    if (target === 'caution' && cautionShown) {
+      focusAfterSwap.current = null;
+      continueAnywayRef.current?.focus();
+    } else if (target === 'continue' && !cautionShown) {
+      focusAfterSwap.current = null;
+      continueActionRef.current?.focus();
+    }
+  }, [cautionShown]);
+  const adoptionFailed = adoption.isError;
+  useEffect(() => {
+    if (!adoptionFailed || !focusContinueOnFailure.current) return;
+    focusContinueOnFailure.current = false;
+    continueActionRef.current?.focus();
+  }, [adoptionFailed]);
+  // Why continuing is unavailable, said once, beside the action it explains.
+  const continueBlockedReason = !continuationSupported
+    ? continuationSupport.reason
+    : connection.station &&
+        connection.station.capabilities.continue.state !== 'allowed'
+      ? connection.station.capabilities.continue.reason ===
+        'permission-required'
+        ? "You don't have permission to continue this conversation."
+        : "This Station can't continue this conversation right now."
+      : undefined;
+  const continueReasonId = useId();
+  const continueAction = continued ? null : (
+    <Button
+      ref={continueActionRef}
+      variant="secondary"
+      size="sm"
+      className="sessions-detail__continue-action"
+      disabled={adoptionDisabled || composerDisabled}
+      aria-describedby={continueBlockedReason ? continueReasonId : undefined}
+      onClick={() => void requestSend({ allowEmpty: true })}
+    >
+      {adoption.isPending || openingContinuation || handoffPending
+        ? 'Continuing…'
+        : 'Continue in Station'}
+    </Button>
+  );
+  const continuationNotice =
+    !continued &&
+    (continueBlockedReason ||
+      outsideProjects ||
+      (adoption.error && !adoptionSourceActive)) ? (
+      <div
+        className="sessions-detail__continue-notice"
+        data-testid="attached-continue-notice"
+      >
+        {continueBlockedReason && (
+          <p id={continueReasonId} className="sessions-detail__continue-note">
+            {continueBlockedReason}
+          </p>
+        )}
+        {outsideProjects && !continueBlockedReason && (
+          <p
+            className="sessions-detail__continue-note"
+            data-testid="attached-continuation-no-project"
+          >
+            {noProjectExplanation}
+            {addProjectForFolder && (
+              <>
+                {' '}
+                <Button
+                  variant="ghost"
+                  tone="link"
+                  disabled={adoption.isPending}
+                  onClick={addProjectForFolder}
+                >
+                  Add a project instead
+                </Button>
+              </>
+            )}
+          </p>
+        )}
+        {continuationFeedback}
+      </div>
+    ) : null;
+  // The source is still running: its caution and two choices take a full
+  // row of the content area, under the header, not the header's action slot
+  // (too narrow for a sentence and two buttons, and on a phone the origin
+  // row is one line). Continue in Station stays where it is.
+  const sourceActiveCaution = cautionShown ? (
+    <div
+      className="sessions-detail__source-active"
+      data-testid="attached-source-active"
+    >
+      <p
+        id={sourceActiveNoteId}
+        role="status"
+        className="sessions-detail__source-active-text"
+      >
+        Still running in {displayProvider(session)}. Continuing now forks it
+      </p>
+      <div className="sessions-detail__source-active-actions">
+        <Button
+          ref={continueAnywayRef}
+          variant="primary"
+          size="sm"
+          aria-describedby={sourceActiveNoteId}
+          disabled={adoptionDisabled || composerDisabled}
+          onClick={() => startContinuation({ override: true })}
+        >
+          Continue anyway
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            focusAfterSwap.current = 'continue';
+            setSourceActiveWarning(false);
+          }}
+        >
+          Not now
+        </Button>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <section
@@ -597,6 +746,7 @@ export function AttachedSessionDetail({
               {session.model && <span> · {session.model}</span>}
             </p>
           </div>
+          {!continued && continueAction}
           <details className="sessions-detail__details">
             <summary>Details</summary>
             <div className="sessions-detail__details-body">
@@ -629,8 +779,8 @@ export function AttachedSessionDetail({
         (stoppedTerminal ? (
           <div className="sessions-detail__connection-state" role="status">
             <strong>
-              Station stopped reconnecting — it rejected this session's
-              credentials.
+              Station rejected this session's credentials and stopped
+              reconnecting.
             </strong>
           </div>
         ) : stoppedRecoverable ? (
@@ -647,227 +797,58 @@ export function AttachedSessionDetail({
           </div>
         ) : (
           <div className="sessions-detail__connection-state" role="status">
-            <strong>
-              Station isn't responding right now — retrying automatically.
-            </strong>
+            <strong>Station isn't responding. Retrying automatically.</strong>
           </div>
         ))
       )}
 
-      <div
-        className="chat-messages"
-        role="log"
-        tabIndex={-1}
-        aria-label="Conversation messages"
-        ref={transcriptScrollRef}
-      >
-        {!atLatest && (
-          <div className="session-transcript__toolbar responsive-surface-actions">
-            <Button variant="secondary" onClick={jumpToLatest}>
-              Jump to latest
-            </Button>
-          </div>
-        )}
-        {onLoadOlder && (
-          <div className="session-history-controls responsive-surface-actions">
-            <Button
-              onClick={() => {
-                pauseFollowing();
-                void onLoadOlder().then(() => {
-                  if (transcriptScrollRef.current)
-                    transcriptScrollRef.current.scrollTop = 0;
-                });
-              }}
-            >
-              Show older messages
-            </Button>
-          </div>
-        )}
+      {!showHeader && !actionSlot && !continued && (
         <div
-          className="sessions-detail__transcript"
-          data-testid="attached-session-transcript"
-          ref={transcriptBodyRef}
+          className="sessions-detail__origin-row"
+          data-testid="attached-continue-bar"
         >
-          {messages.length === 0 ? (
-            // Nothing here claims the conversation is empty until history has
-            // loaded; an upgrade or a credential stop is explained above.
-            upgradeRequired || stoppedTerminal ? null : (
-              <p className="sessions-detail__feed-empty">
-                {historyLoaded
-                  ? 'No messages yet.'
-                  : connected || disconnected
-                    ? 'Waiting for this conversation’s messages…'
-                    : 'Connecting to this Station…'}
-              </p>
-            )
-          ) : (
-            messages.map((message, index) => {
-              // Chat's own mapping, so a runtime error's code (its
-              // translated copy), a file's reference and a cancelled call
-              // render here as they do in the dock — minus the approval
-              // binding: this view is read-only, and a bound part would
-              // offer Approve/Deny that nothing here can answer.
-              const contentParts = message.parts
-                .flatMap(conversationPartToContentParts)
-                .map(withoutApprovalBinding);
-              const marker = transcriptMarkerLabel(contentParts);
-              if (marker)
-                return <TranscriptMarker key={message.id} label={marker} />;
-              return (
-                <MessageBubble
-                  key={message.id}
-                  msg={{
-                    role: message.role,
-                    content: message.parts
-                      .filter((part) => part.type === 'text')
-                      .map((part) => part.text ?? '')
-                      .join('\n\n'),
-                    contentParts: contentParts as ChatMessage['contentParts'],
-                  }}
-                  idx={index}
-                  activeSession={{
-                    id: session.threadId,
-                    agentSlug: session.provider,
-                    agentName: displayProvider(session),
-                    messageCount: messages.length,
-                  }}
-                  agents={[]}
-                  chatFontSize={chatFontSize}
-                  showReasoning={false}
-                  showToolDetails={false}
-                  onCopy={(text) => {
-                    // copyToClipboard also answers false where there is no
-                    // clipboard at all (a plain http:// origin), which the
-                    // direct writeText call threw on instead of toasting.
-                    void copyToClipboard(text).then((copied) => {
-                      if (!copied)
-                        showToast(
-                          'Could not copy this message.',
-                          session.threadId,
-                        );
-                    });
-                  }}
-                />
-              );
-            })
-          )}
+          <span className="sessions-detail__origin-label">
+            Started in {displayProvider(session)}
+          </span>
+          {continueAction}
         </div>
-      </div>
-      <fieldset
-        className="external-chat-composer chat-input"
-        aria-label="Message composer"
-      >
-        {!continuationSupported && (
-          <p className="external-chat-composer__note" id={unavailableReasonId}>
-            {continuationSupport.reason}
-          </p>
-        )}
-        <div className="chat-input__capsule">
-          <div className="chat-input__textarea-wrapper">
-            <textarea
-              ref={composerRef}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              disabled={composerDisabled}
-              aria-label="Message"
-              aria-describedby={
-                continuationSupported ? undefined : unavailableReasonId
-              }
-              placeholder="Type a message…"
-              rows={2}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  requestSend();
-                }
-              }}
-            />
-          </div>
-          <div className="imported-conversation-send-row">
-            <button
-              type="button"
-              aria-label="Send message"
-              className={`chat-input__send-btn ${draft.trim() && !composerDisabled ? 'chat-input__send-btn--active' : 'chat-input__send-btn--inactive'}`}
-              disabled={!draft.trim() || composerDisabled}
-              onClick={requestSend}
-            >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path d="M12 19V5m-7 7 7-7 7 7" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </fieldset>
-      {replyRequested && !continued && (
-        <Dialog
-          title="Continue here?"
-          closeLabel="Cancel continuation"
-          size="sm"
-          dismissible={!adoption.isPending}
-          returnFocusTarget={composerRef.current}
-          onClose={() => {
-            if (!adoption.isPending) setReplyRequested(false);
-          }}
-          footer={
-            <>
-              <Button
-                disabled={adoption.isPending}
-                onClick={() => setReplyRequested(false)}
-              >
-                Cancel
-              </Button>
-              {continuationAction}
-            </>
-          }
-        >
-          <div className="sessions-detail__confirm">
-            <p>
-              {`This conversation started in ${displayProvider(session)}. Station will continue from this history and send your message. The original conversation stays available.`}
-            </p>
-            {outsideProjects && (
-              <p
-                className="sessions-detail__adoption-folder"
-                data-testid="attached-continuation-no-project"
-              >
-                {noProjectExplanation}
-              </p>
-            )}
-            {outsideProjects &&
-              (addProjectForFolder ? (
-                <div className="sessions-detail__confirm-alternative">
-                  <Button
-                    variant="link"
-                    disabled={adoption.isPending}
-                    onClick={() => {
-                      setReplyRequested(false);
-                      addProjectForFolder();
-                    }}
-                  >
-                    Add a project for this folder instead
-                  </Button>
-                </div>
-              ) : (
-                <p className="sessions-detail__adoption-folder">
-                  To continue it in a project instead, add a project for its
-                  folder or repository first.
-                </p>
-              ))}
-            {continuationFeedback}
-          </div>
-        </Dialog>
       )}
+      {actionSlot && !showHeader && continueAction
+        ? createPortal(continueAction, actionSlot)
+        : null}
+      {sourceActiveCaution}
+      {continuationNotice}
+
+      <ConversationBody
+        density="record"
+        connection={connection}
+        session={session}
+        readOnly
+        reader={{
+          agentLabel: displayProvider(session),
+          isStreaming: false,
+          fontSize: chatFontSize,
+        }}
+        source={{
+          events: events.filter(hasCanonicalEventId),
+          settled: historyLoaded ?? (connected && events.length > 0),
+          hasMore: Boolean(onLoadOlder),
+          loadOlder: onLoadOlder,
+          upgradeRequired,
+          error: streamError,
+          retry: onLoadOlder ?? onRetryCapabilityRecovery,
+        }}
+        composer={{
+          // Sending continues the conversation in Station, so the action
+          // reads as the ordinary Send.
+          submitAction: { label: 'Send', placeholder: 'Message…' },
+          input: draft,
+          onInputChange: setDraft,
+          disabled: composerDisabled,
+          onSubmit: () => requestSend(),
+          textareaRef: composerRef,
+        }}
+      />
     </section>
   );
 }

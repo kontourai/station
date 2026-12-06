@@ -6,6 +6,7 @@ import {
   type EngineConnectionId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
+import type { AcpApprovalControl } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
   ExecutionResolutionReceipt,
   ExecutionTarget,
@@ -14,6 +15,7 @@ import type {
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   EXECUTION_RESOLUTION_RECEIPT_SCHEMA_VERSION,
   environmentId,
@@ -22,6 +24,7 @@ import {
 } from '@kontourai/station-contracts/execution-target';
 import {
   type EngineId,
+  isAcpFamilyEngine,
   type ModelLaunchCapabilities,
   type ModelLaunchPlan,
   resolveModelLaunchPlan,
@@ -38,10 +41,28 @@ import {
 } from '@kontourai/station-contracts/workspace-isolation';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
 import {
+  CREDENTIAL_REFUSAL_TEXT,
+  type CredentialRefusalReason,
+} from '../../providers/app-home/credential-expectation.js';
+import {
+  managedEngineRefusalFor,
+  managedEngineRefusalWithReason,
+} from '../../security/managed-engine-limits.js';
+import {
   canonicalPath,
   isCanonicalPathWithin,
 } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
+import { approvalKnobSupported } from '../orchestration/approval-posture.js';
+
+export const CATALOG_REFRESHING_REASON =
+  'Agent catalog is refreshing after a configuration change; retrying automatically.';
+
+export class AgentCatalogRefreshingError extends Error {
+  constructor() {
+    super(CATALOG_REFRESHING_REASON);
+  }
+}
 
 /**
  * Private capability for reaching one Environment. It may contain transport
@@ -72,6 +93,8 @@ export interface ExecutionTargetAgentView extends Partial<AgentSpec> {
   enable?: { engineConnectionId: string };
   available?: boolean;
   unavailableReason?: string;
+  /** The catalog's repair kind; `policy` is a managed engine refusal (#4515). */
+  unavailableFix?: { kind: string; target?: string };
 }
 
 interface ResolvedProjectView {
@@ -95,6 +118,25 @@ export interface ExecutionTargetResolverDependencies {
     access: EnvironmentAccess,
     slug: string,
   ) => Promise<ResolvedProjectView | undefined>;
+  /**
+   * The credential selection this Station would give a session on this engine
+   * connection with no Agent pin: the saved account that is active (`null` for
+   * the default account) and, for the default account, the opaque name of the
+   * credential namespace it runs in. Only the current Station answers; a
+   * composition that does not wire it cannot honour an `expectedCredential`
+   * and refuses one rather than run on an unverified selection.
+   */
+  readCredentialSelection?: (
+    access: EnvironmentAccess,
+    connectionId: EngineConnectionId,
+  ) => Promise<
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
+  >;
   /**
    * #484 phase A: the receiver-side owner of the `project-portable` intent.
    * Receives the portable Project id + resource id EXACTLY as the caller
@@ -147,6 +189,12 @@ export interface ExecutionTargetResolverDependencies {
    * belongs to the adapter declaration; it is not a provider-name policy.
    */
   getProviderAdapter: (provider: EngineId) => ProviderAdapterShape | undefined;
+  /**
+   * #3290: who answers an ACP connection's approvals on this Station
+   * (`acpApprovalControl`). Where Station does (`station` or `requests`), an
+   * ACP Agent takes `approvalMode`; absent, the provider table decides.
+   */
+  acpApprovalControl?: (connectionId: string) => AcpApprovalControl | undefined;
   now?: () => Date;
 }
 
@@ -175,6 +223,13 @@ export interface ResolvedExecutionTarget {
   workspace?: ResolvedWorkspaceTarget;
   /** Private evidence for cross-Environment project-slug disclosure. */
   projectDirectoryExactMatch?: boolean;
+  /**
+   * The credential selection the caller was shown, carried to the provider
+   * start so the adapter judges it against the read its environment is built
+   * from (see `ProviderSessionStartInput.expectedCredential`). A precondition
+   * only; absent for every ordinary start.
+   */
+  expectedCredential?: NonNullable<ExecutionTarget['expectedCredential']>;
   receipt: ExecutionResolutionReceipt;
 }
 
@@ -191,13 +246,22 @@ export function assertConnectionReady(connection: ConnectionConfig): void {
   // ConnectionConfig.status `station connections list` shows, read now.
   if (connection.status !== 'ready') {
     const blockers = describeConnectionBlockers(connection);
+    if (
+      !blockers &&
+      connection.type === 'acp' &&
+      connection.config.acpProbeStatus === 'probing'
+    ) {
+      throw new Error(
+        `Engine connection '${connection.id}' is still checking access (status: ${connection.status}). Wait for the engine check to finish, then retry.`,
+      );
+    }
     throw new Error(
       `Engine connection '${connection.id}' is not ready for execution (status: ${connection.status})${
         blockers
           ? `: ${blockers}`
           : // Readiness evidence can carry remote error text, so the remedy
             // is a fixed next step, never the connection's own free text.
-            `. Check this connection in Connections or run \`station connections test ${connection.id}\``
+            `. Check this connection in Customize → Engines or run \`station connections test ${connection.id}\``
       }`,
     );
   }
@@ -210,7 +274,15 @@ export function assertConnectionReady(connection: ConnectionConfig): void {
 
 function connectionProvider(connection: ConnectionConfig): EngineId {
   if (connection.type === 'acp' || connection.capabilities.includes('acp')) {
-    return 'acp';
+    // A saved ACP connection runs on ACP, or on the ACP-backed engine the
+    // connection projection names (OpenCode, behind its Feature Preview:
+    // `connection-inspector.ts`). Descriptor data, never a provider literal
+    // here; a chat that already has a provider keeps it
+    // (`keepConversationProvider`).
+    const provider = connection.config.provider;
+    return typeof provider === 'string' && isAcpFamilyEngine(provider)
+      ? provider
+      : 'acp';
   }
   const provider = connection.config.provider;
   if (typeof provider !== 'string' || !provider.trim()) {
@@ -221,22 +293,45 @@ function connectionProvider(connection: ConnectionConfig): EngineId {
   return provider;
 }
 
+/** The start's per-invocation engine settings cannot be applied to this Agent. */
+export class UnsupportedModelOptionsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnsupportedModelOptionsError';
+  }
+}
+
+/**
+ * Why an Agent on `provider` cannot take these per-invocation engine
+ * settings, or undefined when it can. An ACP connection whose approvals
+ * Station answers (`acpControl`) also takes `approvalMode`, as an ACP
+ * thread does at the orchestration seam (`approvalKnobSupported`).
+ */
+export function modelOptionsRefusal(
+  provider: EngineId,
+  options: Readonly<Record<string, unknown>> | undefined,
+  agent: string,
+  acpControl?: AcpApprovalControl,
+): string | undefined {
+  if (provider === 'station-agent' && options && Object.keys(options).length)
+    return `Station Agent '${agent}' does not support per-invocation engine settings`;
+  const unsupported = unsupportedModelOptionKeys(provider, options).filter(
+    (key) =>
+      key !== 'approvalMode' || !approvalKnobSupported(provider, acpControl),
+  );
+  return unsupported.length
+    ? unsupportedModelOptionError(provider, unsupported[0]!, agent)
+    : undefined;
+}
+
 function assertModelOptionsSupported(
   provider: EngineId,
   options: Readonly<Record<string, unknown>> | undefined,
   agent: AgentId,
+  acpControl?: AcpApprovalControl,
 ): void {
-  if (provider === 'station-agent' && options && Object.keys(options).length) {
-    throw new Error(
-      `Station Agent '${agent}' does not support per-invocation engine settings`,
-    );
-  }
-  const unsupported = unsupportedModelOptionKeys(provider, options);
-  if (unsupported.length) {
-    throw new Error(
-      unsupportedModelOptionError(provider, unsupported[0], agent),
-    );
-  }
+  const refusal = modelOptionsRefusal(provider, options, agent, acpControl);
+  if (refusal) throw new UnsupportedModelOptionsError(refusal);
 }
 
 const REMOTE_HOME_UNVERIFIED_REASON =
@@ -330,6 +425,21 @@ export class ExecutionEngineChangedError extends Error {
       `Agent '${agentSlug}' now runs on ${name(actual)}, not ${name(expected)} as this request expected. Re-read the Agent and choose again.`,
     );
     this.name = 'ExecutionEngineChangedError';
+  }
+}
+
+/**
+ * The caller's `expectedCredential` precondition did not hold, or could not be
+ * checked. Nothing was started. The message is the reason's one plain sentence
+ * (shared with the adapter-level refusal): it names no Agent, account or path
+ * and already says nothing was sent.
+ */
+class ExecutionCredentialChangedError extends Error {
+  readonly code = EXECUTION_CREDENTIAL_CHANGED_CODE;
+
+  constructor(reason: CredentialRefusalReason) {
+    super(CREDENTIAL_REFUSAL_TEXT[reason]);
+    this.name = 'ExecutionCredentialChangedError';
   }
 }
 
@@ -591,6 +701,7 @@ export function agentExecutionBindingMetadata(
 export async function resolveExecutionTarget(
   target: ExecutionTarget,
   deps: ExecutionTargetResolverDependencies,
+  options?: { stagedAgentChange: true },
 ): Promise<ResolvedExecutionTarget> {
   const resolvedAgentId = agentId(executionProfileAgentId(target.agent));
   const access = await deps.resolveEnvironmentAccess(target);
@@ -602,6 +713,21 @@ export async function resolveExecutionTarget(
     );
   }
   if (agent.available === false) {
+    // #4515: an Agent unavailable because its engine is one the managed
+    // policy does not allow gets the managed refusal (403, its code, the
+    // organization's sentence), not the plain "turned off". Only this
+    // Station's policy applies here; a peer target forwards before
+    // resolution.
+    if (access.kind === 'current' && agent.unavailableFix?.kind === 'policy')
+      throw managedEngineRefusalWithReason(
+        agent.unavailableReason ||
+          `Agent '${resolvedAgentId}' is unavailable under this machine's managed policy`,
+      );
+    if (
+      access.kind === 'current' &&
+      agent.unavailableReason === CATALOG_REFRESHING_REASON
+    )
+      throw new AgentCatalogRefreshingError();
     throw new Error(
       agent.unavailableReason || `Agent '${resolvedAgentId}' is unavailable`,
     );
@@ -624,6 +750,16 @@ export async function resolveExecutionTarget(
     typeof target.agent === 'string'
       ? undefined
       : agentId(executionBindingAgentId(target.agent));
+  if (
+    options?.stagedAgentChange &&
+    executionAgentId &&
+    agent.executionDefault === true &&
+    agent.execution?.agentConnectionId
+  ) {
+    throw new Error(
+      'Choose a different Agent to switch engines for this engine-bound Agent.',
+    );
+  }
   const executionAgent = executionAgentId
     ? await deps.getAgent(access, executionAgentId)
     : agent;
@@ -675,6 +811,52 @@ export async function resolveExecutionTarget(
       resolvedBinding,
     );
   }
+  // A precondition only, like the engine above: the credential selection this
+  // Station would give the session must be the one the caller was shown. It is
+  // judged where the selection is made (the Agent's own pin, then the
+  // connection's active account and its namespace), so a change after the
+  // caller's last look, or a selection that cannot be read, refuses here.
+  const expectedCredential = target.expectedCredential;
+  if (expectedCredential) {
+    const refuse = (reason: CredentialRefusalReason): never => {
+      throw new ExecutionCredentialChangedError(reason);
+    };
+    if (!boundConnectionId || access.kind !== 'current') refuse('unreadable');
+    const pinned =
+      executionAgent.execution?.credentialProfileRef ??
+      agent.execution?.credentialProfileRef;
+    if (pinned && pinned !== expectedCredential.profileRef)
+      refuse('agent-account');
+    let selection: Awaited<
+      ReturnType<NonNullable<typeof deps.readCredentialSelection>>
+    >;
+    try {
+      selection = await deps.readCredentialSelection?.(
+        access,
+        engineConnectionId(String(boundConnectionId)),
+      );
+    } catch {
+      selection = undefined;
+    }
+    if (!selection) refuse('unreadable');
+    else {
+      // A start that names no account runs on the connection's active one,
+      // but the Agent's own saved account wins over it when a session starts.
+      if (
+        (pinned ?? selection.activeProfileRef) !== expectedCredential.profileRef
+      )
+        refuse('other-account');
+      if (!pinned && expectedCredential.profileRef === null && selection.launch)
+        refuse(selection.launch === 'proxy' ? 'proxy' : 'override');
+      if (
+        !pinned &&
+        expectedCredential.profileRef === null &&
+        expectedCredential.namespace !== undefined &&
+        selection.namespace !== expectedCredential.namespace
+      )
+        refuse('namespace');
+    }
+  }
   let engine: ResolvedExecutionEngine;
   let provider: EngineId;
   if (boundConnectionId) {
@@ -689,6 +871,10 @@ export async function resolveExecutionTarget(
       access,
       resolvedEngineConnectionId,
     );
+    if (access.kind === 'current' && connection.kind === 'agent') {
+      const refusal = managedEngineRefusalFor(connectionProvider(connection));
+      if (refusal) throw refusal;
+    }
     assertConnectionReady(connection);
     provider = connectionProvider(connection);
   } else {
@@ -705,7 +891,16 @@ export async function resolveExecutionTarget(
   )?.modelId?.trim();
   const effectiveModelId = overrideModelId || agentModelId || undefined;
 
-  assertModelOptionsSupported(provider, target.model?.options, resolvedAgentId);
+  assertModelOptionsSupported(
+    provider,
+    target.model?.options,
+    resolvedAgentId,
+    provider === 'acp' &&
+      engine.kind === 'connection' &&
+      access.kind === 'current'
+      ? deps.acpApprovalControl?.(engine.connectionId)
+      : undefined,
+  );
   // Session binding is deliberately read after target resolution. This early
   // gate therefore only answers whether this registered adapter can accept an
   // override at any lifecycle; the orchestration seam applies the precise
@@ -773,6 +968,7 @@ export async function resolveExecutionTarget(
             workspaceResolution.projectDirectoryExactMatch,
         }
       : {}),
+    ...(expectedCredential ? { expectedCredential } : {}),
     receipt,
   };
 }

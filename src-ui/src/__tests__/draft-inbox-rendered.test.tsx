@@ -10,7 +10,7 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
@@ -20,6 +20,7 @@ import {
   buildActiveChatTaskItems,
   buildHomeWorkItems,
 } from '../views/home/home-view-model';
+import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 const THREAD = 'grok-build:1790099828990';
 const NOW = Date.parse('2026-09-22T20:00:00.000Z');
@@ -95,7 +96,7 @@ function withQueryClient({ children }: { children: ReactNode }) {
 }
 
 function renderInbox(items: ReturnType<typeof panelItems>) {
-  return render(
+  return renderWithIsolatedConnections(
     <ChatDockInboxPanel
       items={items}
       activeChatSessionId={undefined as never}
@@ -117,25 +118,27 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
     deviceSettingsStore.reloadFromStorage();
   });
 
-  it('AC1: server Draft summary renders under Drafts, not a live group; history row stays live, as Idle', () => {
+  it('keeps never-prompted and idle conversations together in Open with distinct status', () => {
     renderInbox(panelItems([SERVER_DRAFT, HISTORY]));
-    const active = screen.getByRole('region', { name: 'Idle' });
-    const drafts = screen.getByRole('region', { name: 'Drafts' });
-    expect(within(drafts).getByText('Draft')).not.toBeNull();
-    expect(drafts.textContent).toContain('grok-build');
-    expect(active.textContent).not.toContain('grok-build');
-    expect(active.textContent).toContain('claude-code');
+    const open = screen.getByRole('region', { name: 'Open' });
+    expect(within(open).getByText('Draft')).toBeTruthy();
+    expect(open.textContent).toContain('grok-build');
+    // An engine-marked row names its agent in the marks' tooltip.
+    expect(
+      [...open.querySelectorAll('[data-testid="identity-marks"]')].some(
+        (marks) => marks.getAttribute('title')?.includes('claude-code'),
+      ),
+    ).toBe(true);
+    expect(screen.queryByRole('region', { name: 'Drafts' })).toBeNull();
   });
 
-  it('AC2 (render half): refreshed summary moves the row out of Drafts', () => {
+  it('removes the Draft status after the first turn while keeping the conversation Open', () => {
     const view = renderInbox(panelItems([SERVER_DRAFT, HISTORY]));
-    expect(
-      screen.getByRole('region', { name: 'Drafts' }).textContent,
-    ).toContain('grok-build');
+    expect(screen.getByText('Draft')).toBeTruthy();
     view.rerender(
       <ChatDockInboxPanel
         items={panelItems([AFTER_FIRST_TURN_DONE, HISTORY])}
-        activeChatSessionId={undefined as never}
+        activeChatSessionId={null}
         openChatSessionIds={[]}
         onFocusChat={vi.fn()}
         onOpenConversation={vi.fn()}
@@ -145,8 +148,10 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
         now={NOW}
       />,
     );
-    expect(screen.queryByRole('region', { name: 'Drafts' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Idle' }).textContent).toContain(
+    expect(
+      screen.queryByText('Draft', { selector: '.inbox-row__word' }),
+    ).toBeNull();
+    expect(screen.getByRole('region', { name: 'Open' }).textContent).toContain(
       'grok-build',
     );
   });
@@ -173,7 +178,11 @@ describe('#2310 Drafts through the rendered dock inbox', () => {
         } as Partial<ChatUIState>,
       }),
     );
-    const drafts = screen.queryByRole('region', { name: 'Drafts' });
-    expect(drafts?.textContent ?? '').not.toContain('grok-build');
+    expect(
+      screen.queryByText('Draft', { selector: '.inbox-row__word' }),
+    ).toBeNull();
+    expect(screen.getByRole('region', { name: 'Open' }).textContent).toContain(
+      'grok-build',
+    );
   });
 });

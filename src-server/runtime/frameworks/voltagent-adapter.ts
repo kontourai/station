@@ -27,6 +27,7 @@ import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { createPromptOnlyMemoryView } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { resolveMaxSteps } from '../../constants.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { gateStationAgentRuns } from '../../security/managed-engine-limits.js';
 import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
@@ -1163,8 +1164,18 @@ export function createVoltAgentLifecycleHooks(
         } catch {
           /* Releasing turn state never fails the invocation. */
         }
+        // What VoltAgent hands this hook (#5390): a stream that fails before
+        // any content, a person's Stop and a denied tool arrive with `error`
+        // and no output, and are not recorded. VoltAgent's abort listener can
+        // also call this again with no output after a turn completed, so an
+        // abort must never count. A stream whose provider sent an error part
+        // arrives WITH output and `finishReason: 'error'` but no `error`; that
+        // failure is passed on, so it counts only if usage was reported.
         if (!context.conversationId || !output) return;
-        const usage = 'usage' in output ? output.usage : undefined;
+        const failed = output.finishReason === 'error';
+        // `usage` is the final model step's; `totalUsage` sums every step of
+        // a turn that called tools (VoltAgent's own finish usage prefers it).
+        const usage = output.totalUsage ?? output.usage;
         const toolCallCount =
           (context.context.get('toolCallCount') as number) || 0;
         await sharedHooks?.afterInvocation?.({
@@ -1198,6 +1209,9 @@ export function createVoltAgentLifecycleHooks(
               }
             : undefined,
           toolCallCount,
+          ...(failed
+            ? { error: new Error('The model stream ended with an error.') }
+            : {}),
         });
       } finally {
         pendingToolCalls.delete(context);
@@ -1302,11 +1316,7 @@ export class VoltAgentFramework {
             spec.guardrails.maxTokens ??
             config.appConfig.defaultMaxOutputTokens,
         }),
-        // maxSteps controls VoltAgent's agentic loop limit (VoltAgent's own
-        // default is a stingy 10). Priority: agent guardrails > agent spec >
-        // app config > high default (no artificial limit).
         maxSteps: resolveMaxSteps({
-          guardrailsMaxSteps: spec.guardrails?.maxSteps,
           specMaxSteps: spec.maxSteps,
           defaultMaxTurns: config.appConfig.defaultMaxTurns,
         }),
@@ -1351,6 +1361,10 @@ export class VoltAgentFramework {
           return createToolView(addAgentTools(tools, additions));
         },
       );
+      // #4515: a registered Agent is Station's agent. Gated on the inner
+      // Agent, which Station registers as the live chat agent (`raw`) and
+      // which the wrapper and its durable binding call into.
+      gateStationAgentRuns(agent);
       return bindDurableAgent(wrapper, {
         home: config.projectHomeDir,
         memory: opts.memoryAdapter,
@@ -1448,6 +1462,7 @@ export class VoltAgentFramework {
   }
 
   async createTempAgent(opts: {
+    purpose: 'agent-run' | 'utility';
     agentId?: string;
     name: string;
     instructions: string | (() => string);
@@ -1521,6 +1536,8 @@ export class VoltAgentFramework {
           return createToolView(addAgentTools(opts.tools ?? [], additions));
         },
       );
+      // #4515: on the inner Agent, as for a registered one (`raw`).
+      if (opts.purpose === 'agent-run') gateStationAgentRuns(agent);
       return opts.durable
         ? bindDurableAgent(wrapper, {
             ...opts.durable,

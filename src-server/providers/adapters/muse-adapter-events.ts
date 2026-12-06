@@ -12,6 +12,7 @@
 
 import type {
   MuseProviderMode,
+  MuseReasoningEffort,
   MuseToolTaskBinding,
 } from './muse-adapter-types.js';
 
@@ -136,6 +137,10 @@ export const MUSE_BACKGROUND_FOLLOW_UP_CLIENT_ID =
  * terminal carries the outcome (`"completed"`) while `reason` is `null`.
  * `reason` is only consulted when `terminal` is absent, so a future muse build
  * that moves the outcome there still classifies rather than defaulting.
+ *
+ * No output-limit stop maps here: muse's terminal is `completed`, `failed` or
+ * `cancelled` and carries no stop reason (its `maxTokens` stop reason belongs
+ * to the standalone `model/completed` notification, which is not a turn).
  */
 export function mapMuseFinishReason(
   terminal: string | null,
@@ -510,6 +515,12 @@ export function buildMuseExecArgs(input: {
    * argv assertions read.
    */
   provider?: MuseProviderMode;
+  /**
+   * Already narrowed to `MUSE_REASONING_EFFORTS`. Dropped under `echo`
+   * like `--model`: it is muse's "Meta reasoning effort", and echo runs no
+   * model to reason.
+   */
+  reasoningEffort?: MuseReasoningEffort;
 }): string[] {
   const args = ['exec', '--json', '--session-id', input.sessionId];
   if (input.provider) {
@@ -526,6 +537,9 @@ export function buildMuseExecArgs(input: {
   // is passed through unchanged.
   if (input.modelId && input.provider !== 'echo') {
     args.push('--model', input.modelId);
+  }
+  if (input.reasoningEffort && input.provider !== 'echo') {
+    args.push('--reasoning-effort', input.reasoningEffort);
   }
   if (input.cwd) {
     args.push('--workspace', input.cwd);

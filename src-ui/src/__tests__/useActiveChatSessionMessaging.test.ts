@@ -52,9 +52,27 @@ const accountPreferenceFixture = vi.hoisted(() => ({
     | undefined,
   data: {
     schemaVersion: 1,
-    values: { interactiveApprovalModes: {} as Record<string, string> },
+    values: {
+      interactiveApprovalModes: {} as Record<string, string>,
+      interactiveApprovalDefault: undefined as
+        | 'ask'
+        | 'auto'
+        | 'never'
+        | undefined,
+    },
   },
 }));
+// #4518: the managed approval ceiling the connected Station reports.
+const managedCeilingFixture = vi.hoisted(() => ({
+  current: undefined as 'ask' | 'auto' | undefined,
+}));
+vi.mock('../contexts/ManagedPolicyContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../contexts/ManagedPolicyContext')
+  >()),
+  useManagedApprovalCeiling: () => ({ ceiling: managedCeilingFixture.current }),
+}));
+
 vi.mock('../contexts/AccountPreferencesContext', () => ({
   useAccountPreferences: () => accountPreferenceFixture,
 }));
@@ -67,6 +85,7 @@ const getProjectChatDefaultsMock = vi.hoisted(() =>
 );
 
 class CodedOrchestrationError extends Error {
+  readonly stationEnvelope = true;
   constructor(
     readonly status: number,
     readonly serverMessage: string,
@@ -79,9 +98,27 @@ class CodedOrchestrationError extends Error {
 const sendExecutionMessageMock = vi.fn();
 const submitConversationSteerMock = vi.fn();
 const readConversationInboxHeadMock = vi.fn();
-const queueExecutionMessageMock = vi
-  .fn()
-  .mockResolvedValue({ outcome: 'queued', entry: {} });
+const queueExecutionMessageMock = vi.fn().mockImplementation(
+  async (
+    _apiBase: string,
+    request: {
+      conversationId: string;
+      clientTurnId: string;
+      message: string;
+    },
+  ) => ({
+    outcome: 'queued',
+    conversationId: request.conversationId,
+    clientTurnId: request.clientTurnId,
+    entry: {
+      conversationId: request.conversationId,
+      clientTurnId: request.clientTurnId,
+      message: request.message,
+      kind: 'follow-up',
+      state: 'queued',
+    },
+  }),
+);
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   sendExecutionMessage: (...args: unknown[]) =>
@@ -113,6 +150,7 @@ const clearEphemeralMessagesMock = vi.fn((sessionId: string) => {
 });
 
 vi.mock('../contexts/ActiveChatsContext', () => ({
+  activeChatsStore: { getSnapshot: () => activeChatsStore.getSnapshot() },
   useActiveChatActions: () => ({
     updateChat: updateChatMock,
     clearInput: clearInputMock,
@@ -151,6 +189,8 @@ const steerOrchestrationTurnMock = vi.fn();
 // were invalidated. A fresh `vi.fn` per `useInvalidateQuery` call records
 // nothing an assertion can reach.
 const invalidateMock = vi.fn();
+const runSkillMock = vi.fn().mockResolvedValue(undefined);
+const readSkillDetailMock = vi.fn();
 // #2310 review H1: the session-list cache the send path consults. Tests set
 // what the cache holds; the default is an empty list.
 const sessionCache = new QueryClient({
@@ -190,7 +230,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useConfigQuery: () => configQueryMock(),
     // The Agent-record link of the engine-connection chain; this fixture's
     // chats carry their own binding, so the catalog is empty here.
-    useAgentsQuery: () => ({ data: [], error: null }),
+    useAgentsQuery: () => ({ data: cachedAgentCatalog ?? [], error: null }),
+    useRunSkill: () => ({ mutateAsync: runSkillMock }),
+    useSkillDetailReader: () => readSkillDetailMock,
+    agentMcpPromptsQueryKey: actual.agentMcpPromptsQueryKey,
     useInvalidateQuery: () => invalidateMock,
     useQueryClient: () => queryClientMock,
     interruptOrchestrationTurn: (...args: unknown[]) =>
@@ -247,6 +290,7 @@ import {
   useCancelMessage,
   useSendMessage,
 } from '../hooks/useActiveChatSessionMessaging';
+import { useSlashCommandHandler } from '../hooks/useSlashCommandHandler';
 import {
   _resetOutboundQueueStorage,
   _setOutboundQueueStorage,
@@ -265,6 +309,23 @@ function successReceipt(conversationId = sessionId) {
     target: { kind: 'agent', id: 'codex' },
     resolution: {},
   };
+}
+
+function queuedReceipt(clientTurnId: string, message: string) {
+  return {
+    outcome: 'queued',
+    conversationId: sessionId,
+    clientTurnId,
+    entry: {
+      conversationId: sessionId,
+      clientTurnId,
+      kind: 'follow-up',
+      state: 'queued',
+      message,
+      createdAt: '2026-12-02T00:00:00Z',
+      updatedAt: '2026-12-02T00:00:00Z',
+    },
+  } as const;
 }
 
 const stagedAttachment = {
@@ -300,15 +361,20 @@ const stagedSnapshot = {
 describe('useSendMessage canonical ExecutionTarget path', () => {
   function enableSteerOutbox() {
     let entries: unknown;
-    _setOutboundQueueStorage({
+    const storage = {
       getItem: async () => entries,
-      setItem: async (_key, next) => {
+      setItem: async (_key: string, next: unknown) => {
         entries = next;
       },
-      updateItem: async (_key, updater) => {
+      updateItem: async (
+        _key: string,
+        updater: (stored: unknown) => unknown,
+      ) => {
         entries = updater(entries);
       },
-    });
+    };
+    _setOutboundQueueStorage(storage);
+    return storage;
   }
   beforeEach(() => {
     accountPreferenceFixture.requestScope = undefined;
@@ -343,6 +409,150 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     activeChatsStore.removeChat(sessionId);
   });
 
+  const authoredAgent = {
+    slug: 'codex',
+    name: 'Codex',
+    commands: {
+      review: {
+        name: 'review',
+        prompt: 'A={{topic}} again={{topic}} env={{env}} optional={{note}}',
+        params: [
+          { name: 'topic', required: true },
+          { name: 'env', default: 'staging' },
+          { name: 'note' },
+        ],
+      },
+      ping: { name: 'ping', prompt: 'Ping the target' },
+    },
+  };
+
+  async function sendSlashMessage(input: string) {
+    const { result } = renderHook(
+      () => {
+        const handleSlashCommand = useSlashCommandHandler();
+        return useSendMessage(
+          'http://api.test',
+          undefined,
+          undefined,
+          (id, command) =>
+            handleSlashCommand(id, command, {
+              autocomplete: {
+                openModel: () => {},
+                openNewChat: () => {},
+                closeCommand: () => {},
+                closeAll: () => {},
+              },
+            }),
+        );
+      },
+      {
+        wrapper: ({ children }) =>
+          createElement(
+            QueryClientProvider,
+            { client: sessionCache },
+            children,
+          ),
+      },
+    );
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, input);
+    });
+  }
+
+  it.each([
+    [
+      '/review "release notes"',
+      'A=release notes again=release notes env=staging optional=',
+    ],
+    ['/review audit "" ""', 'A=audit again=audit env=staging optional='],
+    ['/review audit prod " "', 'A=audit again=audit env=prod optional= '],
+    ['/ping', 'Ping the target'],
+  ])(
+    'sends the authored expansion of %s through the normal sender',
+    async (input, message) => {
+      cachedAgentCatalog = [authoredAgent];
+      await sendSlashMessage(input);
+      expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
+        'http://api.test',
+        expect.objectContaining({ message }),
+        expect.anything(),
+      );
+      expect(runSkillMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['/review', 'Enter a value for topic'],
+    ['/review ""', 'Enter a value for topic'],
+    ['/review " "', 'Enter a value for topic'],
+    [
+      '/review release notes prod extra',
+      'Use at most 3 arguments. Quote a value that contains spaces',
+    ],
+    ['/ping surplus', 'This command takes no arguments'],
+  ])(
+    'refuses %s without sending or counting a run',
+    async (input, diagnostic) => {
+      cachedAgentCatalog = [authoredAgent];
+      await sendSlashMessage(input);
+      expect(addEphemeralMessageMock).toHaveBeenCalledWith(sessionId, {
+        role: 'system',
+        content: expect.stringContaining(diagnostic),
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(runSkillMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['authored', 'skill'])(
+    'preserves literal argument bytes through the %s send path',
+    async (owner) => {
+      const literal = "literal $$ $& $` $' \\path {{env}}";
+      const quoted = '"' + literal.replaceAll('\\', '\\\\') + '"';
+      if (owner === 'authored') {
+        cachedAgentCatalog = [authoredAgent];
+      } else {
+        sessionCache.setQueryData(
+          ['skills', 'local'],
+          [
+            {
+              name: 'review',
+              installed: true,
+              command: { enabled: true, global: true },
+            },
+          ],
+        );
+        readSkillDetailMock.mockResolvedValue({
+          name: 'review',
+          variables: [{ name: 'topic' }, { name: 'env', default: 'staging' }],
+          body: 'A={{topic}} again={{topic}} env={{env}} optional=',
+        });
+      }
+      await sendSlashMessage('/review ' + quoted);
+      expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
+        'http://api.test',
+        expect.objectContaining({
+          message:
+            'A=' + literal + ' again=' + literal + ' env=staging optional=',
+        }),
+        expect.anything(),
+      );
+      expect(runSkillMock).toHaveBeenCalledTimes(owner === 'skill' ? 1 : 0);
+    },
+  );
+
+  it('forwards engine-owned ACP command text before authored argument validation', async () => {
+    const message = '/review "unterminated';
+    cachedAgentCatalog = [{ ...authoredAgent, engineConnectionType: 'acp' }];
+    await sendSlashMessage(message);
+    expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
+      'http://api.test',
+      expect.objectContaining({ message }),
+      expect.anything(),
+    );
+    expect(runSkillMock).not.toHaveBeenCalled();
+  });
+
   it('refuses the ordinary local send path for an invalid saved remote destination', async () => {
     activeChatsStore.updateChat(sessionId, { peerChatInvalid: true });
     const onError = vi.fn();
@@ -357,7 +567,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(sendExecutionMessageMock).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Send this message from the remote chat composer.',
+        message:
+          'Reconnect to the Station that owns this conversation before sending.',
       }),
     );
   });
@@ -416,6 +627,179 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       input: '/mail:summarize',
       queuedMessages: [],
     });
+  });
+
+  it.each([false, true])(
+    'preserves a newly started turn while a slash command prepares (MCP: %s)',
+    async (mcpPrompt) => {
+      enableSteerOutbox();
+      const command = mcpPrompt ? '/mail:summarize' : '/review';
+      activeChatsStore.updateChat(sessionId, {
+        status: 'idle',
+        conversationId: sessionId,
+        input: command,
+      });
+      let releasePreparation!: () => void;
+      const preparation = new Promise<void>((resolve) => {
+        releasePreparation = resolve;
+      });
+      const handler = vi.fn(async () => {
+        await preparation;
+        return mcpPrompt
+          ? {
+              text: 'Prepared instructions',
+              mcpPromptOrigin: {
+                serverId: 'mail',
+                name: 'summarize',
+                receipt: 'opaque',
+              },
+            }
+          : 'Prepared instructions';
+      });
+      const admission = vi.fn();
+      const { result } = renderHook(() =>
+        useSendMessage('http://api.test', undefined, undefined, handler),
+      );
+      let sending!: Promise<unknown>;
+      act(() => {
+        sending = result.current(
+          sessionId,
+          'codex',
+          sessionId,
+          command,
+          undefined,
+          undefined,
+          'prepared-follow-up',
+          { preserveComposer: true, queueOnBusy: true, onAdmission: admission },
+        );
+      });
+      onTestFinished(async () => {
+        releasePreparation();
+        await sending;
+      });
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+      const activeController = new AbortController();
+      const activeTurn = {
+        status: 'sending' as const,
+        openTurnId: 'new-active-turn',
+        orchestrationTurnOpen: true,
+        pendingClientTurnId: 'new-active-send',
+        sendAwaitingTurnStart: true,
+        abortController: activeController,
+        streamingMessage: {
+          role: 'assistant' as const,
+          content: 'New active answer',
+        },
+      };
+      act(() => activeChatsStore.updateChat(sessionId, activeTurn));
+      await act(async () => {
+        releasePreparation();
+        await sending;
+      });
+      expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
+        ...activeTurn,
+        input: command,
+      });
+      expect(activeController.signal.aborted).toBe(false);
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      if (mcpPrompt) {
+        expect(queueExecutionMessageMock).not.toHaveBeenCalled();
+        expect(admission).toHaveBeenCalledWith('not-invoked');
+        expect(
+          activeChatsStore.getSnapshot()[sessionId].ephemeralMessages,
+        ).toContainEqual(
+          expect.objectContaining({
+            content:
+              'A turn started while preparing this message. Send it after that turn finishes.',
+          }),
+        );
+      } else {
+        expect(queueExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
+          'http://api.test',
+          expect.objectContaining({
+            clientTurnId: 'prepared-follow-up',
+            message: 'Prepared instructions',
+          }),
+          expect.anything(),
+        );
+        expect(admission).toHaveBeenCalledWith('accepted');
+      }
+    },
+  );
+
+  it('preserves a completed answer when an already queued slash command finishes preparation', async () => {
+    enableSteerOutbox();
+    const { handleTurnCompletedEvent } = await import(
+      '../hooks/orchestration/turnHandlers'
+    );
+    activeChatsStore.updateChat(sessionId, {
+      conversationId: sessionId,
+      status: 'sending',
+      orchestrationStatus: 'running',
+      orchestrationTurnOpen: true,
+      openTurnId: 'prior-turn',
+      input: '/review',
+    });
+    let releasePreparation!: () => void;
+    const preparation = new Promise<void>((resolve) => {
+      releasePreparation = resolve;
+    });
+    const handler = vi.fn(async () => {
+      await preparation;
+      return 'Prepared review';
+    });
+    const { result } = renderHook(() =>
+      useSendMessage('http://api.test', undefined, undefined, handler),
+    );
+    let sending!: Promise<unknown>;
+    act(() => {
+      sending = result.current(
+        sessionId,
+        'claude',
+        sessionId,
+        '/review',
+        undefined,
+        undefined,
+        'prepared-review',
+        { preserveComposer: true, queueOnBusy: true },
+      );
+    });
+    onTestFinished(async () => {
+      releasePreparation();
+      await sending;
+    });
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+    act(() =>
+      handleTurnCompletedEvent('http://api.test', {
+        eventId: 'completed-during-preparation',
+        method: 'turn.completed',
+        provider: 'claude',
+        threadId: sessionId,
+        turnId: 'prior-turn',
+        outputText: 'Completed while preparing',
+        createdAt: '2026-12-02T00:00:02Z',
+      }),
+    );
+    const completedAnswer = expect.objectContaining({
+      role: 'assistant',
+      content: 'Completed while preparing',
+      turnId: 'prior-turn',
+    });
+    expect(activeChatsStore.getSnapshot()[sessionId].messages).toContainEqual(
+      completedAnswer,
+    );
+    await act(async () => {
+      releasePreparation();
+      await sending;
+    });
+    expect(queueExecutionMessageMock).toHaveBeenCalledOnce();
+    expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
+      status: 'idle',
+      input: '/review',
+    });
+    expect(activeChatsStore.getSnapshot()[sessionId].messages).toContainEqual(
+      completedAnswer,
+    );
   });
 
   it('keeps shaping instructions across a clarification and reload, then stops when mode is removed', async () => {
@@ -1151,6 +1535,57 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       }
     });
 
+    it.each([
+      {
+        command: '/opt/bin/opencode',
+        stationApprovalRequests: undefined,
+        override: { opencode: 'ask' },
+        expected: 'ask',
+      },
+      {
+        command: 'kiro-cli',
+        stationApprovalRequests: true,
+        override: undefined,
+        expected: 'auto',
+      },
+      {
+        command: 'kiro-cli',
+        stationApprovalRequests: undefined,
+        override: undefined,
+        expected: undefined,
+      },
+    ] as const)(
+      'carries the effective account default for $command ($expected)',
+      async ({ command, override, stationApprovalRequests, expected }) => {
+        accountPreferenceFixture.data.values.interactiveApprovalDefault =
+          'auto';
+        accountPreferenceFixture.data.values.interactiveApprovalModes =
+          override ?? {};
+        cachedAgentCatalog = {
+          agents: [
+            { slug: 'codex', execution: { agentConnectionId: 'custom-acp' } },
+          ],
+        };
+        sessionCache.setQueryData(
+          ['acp-connections'],
+          [{ id: 'custom-acp', command, stationApprovalRequests }],
+        );
+        activeChatsStore.updateChat(sessionId, { projectSlug: undefined });
+        try {
+          const body = await bodyAfterSend();
+          if (expected)
+            expect(body).toMatchObject({ personalApprovalDefault: expected });
+          else expect(body).not.toHaveProperty('personalApprovalDefault');
+          expect(body).not.toHaveProperty('setApprovalMode');
+        } finally {
+          accountPreferenceFixture.data.values.interactiveApprovalDefault =
+            undefined;
+          accountPreferenceFixture.data.values.interactiveApprovalModes = {};
+          sessionCache.removeQueries({ queryKey: ['acp-connections'] });
+        }
+      },
+    );
+
     it('a Station that answered "no Project layer here" (404) gets the default as the pick it always was', async () => {
       const requestScope = {
         apiBase: 'http://api.test',
@@ -1210,6 +1645,30 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
         });
         expect(body).not.toHaveProperty('personalApprovalDefault');
       } finally {
+        accountPreferenceFixture.data.values.interactiveApprovalModes = {};
+      }
+    });
+
+    it('#4518: under a managed ceiling, outside a Project, the default goes as a hint the server lowers, never as a pick', async () => {
+      accountPreferenceFixture.requestScope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'person-a',
+        isCurrent: () => true,
+      };
+      accountPreferenceFixture.data.values.interactiveApprovalModes = {
+        codex: 'never',
+      };
+      cachedAgentCatalog = {
+        agents: [{ slug: 'codex', execution: { agentConnectionId: 'codex' } }],
+      };
+      activeChatsStore.updateChat(sessionId, { projectSlug: undefined });
+      managedCeilingFixture.current = 'auto';
+      try {
+        const body = await bodyAfterSend();
+        expect(body).toMatchObject({ personalApprovalDefault: 'never' });
+        expect(body).not.toHaveProperty('setApprovalMode');
+      } finally {
+        managedCeilingFixture.current = undefined;
         accountPreferenceFixture.data.values.interactiveApprovalModes = {};
       }
     });
@@ -1496,6 +1955,56 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(onAdmission.mock.calls).toEqual([['accepted']]);
   });
 
+  it('a busy follow-up queued with its files leaves them with the held message, not the composer', async () => {
+    activeChatsStore.updateChat(sessionId, {
+      status: 'sending',
+      attachments: [stagedAttachment],
+      attachmentStages: [stagedSnapshot],
+    });
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      expect(
+        await result.current(
+          sessionId,
+          'codex',
+          undefined,
+          'with a file',
+          [stagedAttachment],
+          undefined,
+          undefined,
+          { queueOnBusy: true, queueFilesOnBusy: true },
+        ),
+      ).toBe(true);
+    });
+    expect(queueExecutionMessageMock).toHaveBeenCalledOnce();
+    expect(queueExecutionMessageMock.mock.calls[0]?.[1]).toMatchObject({
+      attachmentRefs: [stagedSnapshot.reference],
+    });
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    expect(chat?.attachments ?? []).toEqual([]);
+    expect(chat?.attachmentStages ?? []).toEqual([]);
+  });
+
+  it('without a host that holds files, a busy send with files stays in the composer', async () => {
+    activeChatsStore.updateChat(sessionId, { status: 'sending' });
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      expect(
+        await result.current(
+          sessionId,
+          'codex',
+          undefined,
+          'with a file',
+          [stagedAttachment],
+          undefined,
+          undefined,
+          { queueOnBusy: true },
+        ),
+      ).toBe(false);
+    });
+    expect(queueExecutionMessageMock).not.toHaveBeenCalled();
+  });
+
   it('reuses the same client turn id from the Retry affordance', async () => {
     sendExecutionMessageMock
       .mockRejectedValueOnce(new Error('temporarily unavailable'))
@@ -1641,8 +2150,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     const notice = activeChatsStore
       .getSnapshot()
       [sessionId]?.ephemeralMessages?.at(-1)?.content;
-    expect(notice).toContain("Can't resume");
-    expect(notice).not.toMatch(/Model connection/i);
+    expect(notice).toContain('This chat can’t continue');
+    expect(notice).not.toMatch(/Provider/i);
     expect(
       activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages?.at(-1)
         ?.action,
@@ -1657,7 +2166,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
   it.each([
     [
       'thread t-1 already has an active writer',
-      /^\*\*The chat didn't start\*\*\n\nthread t-1 already has an active writer\n\n/,
+      /^\*\*The chat didn't start\*\*\n\nStation couldn’t complete this request\./,
     ],
     [
       'OAuth session expired and could not be refreshed',
@@ -1930,7 +2439,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
 
     const chat = activeChatsStore.getSnapshot()[sessionId];
     expect(chat?.error).toBe('Write a message to send.');
-    const notice = chat?.ephemeralMessages?.at(-1)?.content ?? '';
+    const notice = chat?.messages?.at(-1)?.deliveryNotice?.description ?? '';
     expect(notice).toContain('Write a message to send.');
     expect(notice).not.toContain('Validation failed');
   });
@@ -2264,6 +2773,61 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(invalidateMock).toHaveBeenCalledWith(['acp-connections']);
     expect(invalidateMock).toHaveBeenCalledWith(['connections', 'engines']);
   });
+
+  // A send refused because an earlier start on this Session is held (the
+  // REAL fetcher's error). Nothing was sent, nothing failed: the chat is not
+  // marked failed and there is no blind Retry.
+  it.each([
+    'turn_start_held',
+    'turn_start_held_until_restart',
+    'turn_start_busy',
+    'conversation_predecessor_engine_live',
+  ])(
+    'a %s refusal neither marks the chat failed nor offers Retry',
+    async (code) => {
+      const actual = await vi.importActual<
+        typeof import('@kontourai/station-sdk/client')
+      >('@kontourai/station-sdk/client');
+      const previous = globalThis.fetch;
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            success: false,
+            error: `Session already has a turn start in progress: ${sessionId}.`,
+            code,
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        )) as typeof fetch;
+      let refusal: unknown;
+      try {
+        refusal = await actual
+          .sendExecutionMessage('http://api.test', {} as never)
+          .catch((caught: unknown) => caught);
+      } finally {
+        globalThis.fetch = previous;
+      }
+      expect(refusal).toMatchObject({ code });
+      sendExecutionMessageMock.mockRejectedValueOnce(refusal);
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+
+      await act(async () => {
+        await result.current(sessionId, 'station', undefined, 'hello');
+      });
+
+      const chat = activeChatsStore.getSnapshot()[sessionId];
+      expect(chat?.status).not.toBe('error');
+      // The refused text is restored, and the notice says so.
+      expect(chat?.input).toBe('hello');
+      const notice = chat?.ephemeralMessages?.at(-1);
+      expect(notice?.content).toMatch(
+        /Your earlier message may still be running|Another start is still in progress|The previous agent is still stopping/,
+      );
+      expect(notice?.content).toContain(
+        'Your message is back in the composer.',
+      );
+      expect(notice?.action).toBeUndefined();
+    },
+  );
 
   it('restores supervised attachments and stage refs after a definitive rejection', async () => {
     activeChatsStore.updateChat(sessionId, {
@@ -2871,7 +3435,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
     expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
       status: 'error',
-      error: 'Discard failed: disk full',
+      error: 'Discard failed: Try again in a moment.',
     });
   });
 
@@ -2888,9 +3452,41 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
 
     expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
       status: 'error',
-      error: 'Send unavailable: Persistent outbound queue requires IndexedDB',
+      error: 'Try again in a moment.',
     });
   });
+
+  it.each(['idle', 'sending'] as const)(
+    'preserves an explicit steer draft when the conversation is %s and cannot steer',
+    async (status) => {
+      activeChatsStore.updateChat(sessionId, {
+        status,
+        orchestrationProvider: 'muse',
+        input: 'change direction',
+      });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        expect(
+          await result.current(
+            sessionId,
+            'muse',
+            sessionId,
+            'change direction',
+            undefined,
+            undefined,
+            undefined,
+            { requireSteer: true },
+          ),
+        ).toBe(false);
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(queueExecutionMessageMock).not.toHaveBeenCalled();
+      expect(submitConversationSteerMock).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe(
+        'change direction',
+      );
+    },
+  );
 
   it('queues a mid-turn message when the bound adapter cannot steer', async () => {
     activeChatsStore.updateChat(sessionId, {
@@ -3007,12 +3603,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(chat.queuedMessages).toEqual([]);
       expect(chat.input).toBe('keep the draft');
       expect(chat.queueDrainSettling).not.toBe(true);
-      expect(
-        chat.messages?.some(
-          (message) =>
-            message.role === 'user' && message.content === 'keep the draft',
-        ),
-      ).toBe(false);
+      expect(chat.messages?.at(-1)?.deliveryNotice?.state).toBe('not-sent');
+      expect(chat.messages?.at(-1)?.content).toBe('keep the draft');
     },
   );
 
@@ -3040,7 +3632,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       attachments: [stagedAttachment],
       attachmentStages: [stagedSnapshot],
     });
-    expect(chat.ephemeralMessages?.at(-1)?.content).toBeTruthy();
+    expect(chat.messages?.at(-1)?.deliveryNotice?.state).toBe('not-sent');
   });
 
   it('#2324 review J4b: a durable dispatch refused by a provider turn is not also put in the in-memory queue', async () => {
@@ -3083,93 +3675,495 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     }
   });
 
-  it('sends an explicit busy follow-up to the conversation inbox', async () => {
-    activeChatsStore.updateChat(sessionId, {
-      status: 'sending',
-      orchestrationProvider: 'claude',
-      orchestrationDurability: STEERING_ENGINE_DURABILITY,
-      openTurnId: 'turn-open',
-      conversationId: sessionId,
-    });
-    queueExecutionMessageMock.mockResolvedValueOnce({
-      outcome: 'queued',
-      entry: {},
-    });
-    const { result } = renderHook(() => useSendMessage('http://api.test'));
-    await act(async () => {
-      await result.current(
-        sessionId,
-        'claude',
-        sessionId,
-        'wait for this turn',
-        undefined,
-        undefined,
-        undefined,
-        { queueOnBusy: true },
+  it.each([
+    [false, undefined],
+    [true, undefined],
+    [false, 'continue-interrupted:turn-boundary:1'],
+    [true, 'continue-interrupted:turn-boundary:1'],
+  ] as const)(
+    'queues explicit busy follow-ups but not interrupted continuations (preserve composer: %s, key: %s)',
+    async (preserveComposer, turnId) => {
+      if (preserveComposer || turnId)
+        activeChatsStore.updateChat(sessionId, {
+          input: 'My unsent draft',
+          attachments: [stagedAttachment],
+          attachmentStages: [stagedSnapshot],
+        });
+      const draft = activeChatsStore.getSnapshot()[sessionId];
+      activeChatsStore.updateChat(sessionId, {
+        status: 'sending',
+        orchestrationProvider: 'claude',
+        orchestrationDurability: STEERING_ENGINE_DURABILITY,
+        openTurnId: 'turn-open',
+        conversationId: sessionId,
+      });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          'wait for this turn',
+          undefined,
+          preserveComposer ? 'Task shaping context' : undefined,
+          turnId,
+          { queueOnBusy: true, preserveComposer },
+        );
+      });
+      if (turnId) {
+        expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+        expect(queueExecutionMessageMock).not.toHaveBeenCalled();
+      } else
+        expect(queueExecutionMessageMock).toHaveBeenCalledWith(
+          'http://api.test',
+          expect.objectContaining({
+            conversationId: sessionId,
+            message: 'wait for this turn',
+            ...(preserveComposer
+              ? { ambientContext: 'Task shaping context' }
+              : {}),
+            clientTurnId: expect.any(String),
+          }),
+          expect.any(Object),
+        );
+      expect(activeChatsStore.getSnapshot()[sessionId].queuedMessages).toEqual(
+        [],
       );
-    });
-    expect(queueExecutionMessageMock).toHaveBeenCalledWith(
-      'http://api.test',
-      expect.objectContaining({
-        conversationId: sessionId,
-        message: 'wait for this turn',
-        clientTurnId: expect.any(String),
-      }),
-      expect.any(Object),
-    );
-    expect(activeChatsStore.getSnapshot()[sessionId].queuedMessages).toEqual(
-      [],
-    );
-    expect(steerOrchestrationTurnMock).not.toHaveBeenCalled();
-  });
+      expect(steerOrchestrationTurnMock).not.toHaveBeenCalled();
+      if (preserveComposer || turnId) {
+        const state = activeChatsStore.getSnapshot()[sessionId];
+        expect(state.input).toBe(draft.input);
+        expect(state.attachments).toEqual(draft.attachments);
+        expect(state.attachmentStages).toEqual(draft.attachmentStages);
+      }
+    },
+  );
 
-  it('asks Station to queue if a conversation becomes busy after the local snapshot', async () => {
-    activeChatsStore.updateChat(sessionId, {
-      status: 'idle',
-      conversationId: sessionId,
-    });
-    sendExecutionMessageMock.mockRejectedValueOnce(
-      new ForegroundMessageQueuedError({
-        outcome: 'queued',
+  it.each([false, true])(
+    'asks Station to queue if a conversation becomes busy after the local snapshot (composed: %s)',
+    async (preserveComposer) => {
+      if (preserveComposer)
+        activeChatsStore.updateChat(sessionId, {
+          input: 'My unsent draft',
+          attachments: [stagedAttachment],
+          attachmentStages: [stagedSnapshot],
+        });
+      const draft = activeChatsStore.getSnapshot()[sessionId];
+      activeChatsStore.updateChat(sessionId, {
+        status: 'idle',
         conversationId: sessionId,
-        clientTurnId: 'race-key',
-        entry: {
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ForegroundMessageQueuedError({
+          outcome: 'queued',
           conversationId: sessionId,
           clientTurnId: 'race-key',
-          kind: 'follow-up',
-          state: 'queued',
-          message: 'racing follow-up',
-          createdAt: '2026-01-01T00:00:00Z',
-          updatedAt: '2026-01-01T00:00:00Z',
-        },
-      }),
-    );
-    const { result } = renderHook(() => useSendMessage('http://api.test'));
-    await act(async () => {
-      await result.current(
-        sessionId,
-        'claude',
-        sessionId,
-        'racing follow-up',
-        undefined,
-        undefined,
-        'race-key',
+          entry: {
+            conversationId: sessionId,
+            clientTurnId: 'race-key',
+            kind: 'follow-up',
+            state: 'queued',
+            message: 'racing follow-up',
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z',
+          },
+        }),
       );
-    });
-    expect(sendExecutionMessageMock).toHaveBeenCalledWith(
-      'http://api.test',
-      expect.objectContaining({
-        message: 'racing follow-up',
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          'racing follow-up',
+          undefined,
+          preserveComposer ? 'Task shaping context' : undefined,
+          'race-key',
+          { preserveComposer, queueOnBusy: preserveComposer },
+        );
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledWith(
+        'http://api.test',
+        expect.objectContaining({
+          message: 'racing follow-up',
+          conversationId: sessionId,
+          whenBusy: 'queue',
+          ...(preserveComposer
+            ? { ambientContext: 'Task shaping context' }
+            : {}),
+        }),
+        expect.any(Object),
+      );
+      expect(queueExecutionMessageMock).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()[sessionId].queuedMessages).toEqual(
+        [],
+      );
+      if (preserveComposer) {
+        const state = activeChatsStore.getSnapshot()[sessionId];
+        expect(state.input).toBe(draft.input);
+        expect(state.attachments).toEqual(draft.attachments);
+        expect(state.attachmentStages).toEqual(draft.attachmentStages);
+      }
+    },
+  );
+
+  it.each([
+    'started',
+    'completed',
+    'prior-completed',
+    'other-started',
+  ] as const)(
+    'preserves recorded messages and advanced lifecycle when %s arrives before the queued receipt',
+    async (eventOrder) => {
+      enableSteerOutbox();
+      const { handleTurnStartedEvent, handleTurnCompletedEvent } = await import(
+        '../hooks/orchestration/turnHandlers'
+      );
+      const priorBusy = eventOrder === 'prior-completed';
+      activeChatsStore.updateChat(sessionId, {
+        status: priorBusy ? 'sending' : 'idle',
         conversationId: sessionId,
-        whenBusy: 'queue',
-      }),
-      expect.any(Object),
-    );
-    expect(queueExecutionMessageMock).not.toHaveBeenCalled();
-    expect(activeChatsStore.getSnapshot()[sessionId].queuedMessages).toEqual(
-      [],
-    );
-  });
+        orchestrationStatus: priorBusy ? 'running' : 'idle',
+        orchestrationTurnOpen: priorBusy,
+        openTurnId: priorBusy ? 'prior-turn' : undefined,
+        orchestrationHistoryRevision: 0,
+        input: 'My unsent draft',
+        attachments: [stagedAttachment],
+        attachmentStages: [stagedSnapshot],
+      });
+      const receipt = queuedReceipt(
+        'delayed-queue-key',
+        'Task shaping follow-up',
+      );
+      let releaseReceipt!: () => void;
+      const pendingReceipt = new Promise<void>((resolve) => {
+        releaseReceipt = resolve;
+      });
+      if (priorBusy) {
+        queueExecutionMessageMock.mockImplementationOnce(async () => {
+          await pendingReceipt;
+          return receipt;
+        });
+      } else {
+        sendExecutionMessageMock.mockImplementationOnce(async () => {
+          await pendingReceipt;
+          throw new ForegroundMessageQueuedError(receipt);
+        });
+      }
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      let sending!: Promise<unknown>;
+      act(() => {
+        sending = result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          'Task shaping follow-up',
+          undefined,
+          'Task shaping context',
+          'delayed-queue-key',
+          { preserveComposer: true, queueOnBusy: true },
+        );
+      });
+      await vi.waitFor(() => {
+        expect(
+          priorBusy ? queueExecutionMessageMock : sendExecutionMessageMock,
+        ).toHaveBeenCalledOnce();
+      });
+      act(() => {
+        if (!priorBusy) {
+          handleTurnStartedEvent({
+            eventId: 'started-before-receipt',
+            method: 'turn.started',
+            provider: 'claude',
+            threadId: sessionId,
+            turnId: 'new-turn',
+            clientTurnId:
+              eventOrder === 'other-started'
+                ? 'other-client-key'
+                : 'delayed-queue-key',
+            prompt:
+              eventOrder === 'other-started'
+                ? 'Message from another client'
+                : 'Task shaping follow-up',
+            createdAt: '2026-12-02T00:00:01Z',
+          });
+        }
+        if (eventOrder === 'completed' || priorBusy) {
+          handleTurnCompletedEvent('http://api.test', {
+            eventId: 'completed-before-receipt',
+            method: 'turn.completed',
+            provider: 'claude',
+            threadId: sessionId,
+            turnId: priorBusy ? 'prior-turn' : 'new-turn',
+            outputText: 'Completed answer',
+            createdAt: '2026-12-02T00:00:02Z',
+          });
+        }
+        activeChatsStore.updateChat(sessionId, {
+          input: 'A newer unsent draft',
+        });
+      });
+      await act(async () => {
+        releaseReceipt();
+        await sending;
+      });
+      const state = activeChatsStore.getSnapshot()[sessionId];
+      const completed = eventOrder === 'completed' || priorBusy;
+      const recordedInput = state.messages?.find(
+        (message) => message.sourceEventId === 'started-before-receipt',
+      );
+      if (!priorBusy) {
+        expect(recordedInput).toMatchObject({
+          role: 'user',
+          turnId: 'new-turn',
+          content:
+            eventOrder === 'other-started'
+              ? 'Message from another client'
+              : 'Task shaping follow-up',
+        });
+      }
+      expect(state.error).toBeUndefined();
+      expect(state).toMatchObject({
+        status: completed ? 'idle' : 'sending',
+        orchestrationTurnOpen: !completed,
+        orchestrationHistoryRevision: completed ? 1 : 0,
+        input: 'A newer unsent draft',
+        attachments: [stagedAttachment],
+        attachmentStages: [stagedSnapshot],
+      });
+      expect(state.openTurnId).toBe(completed ? undefined : 'new-turn');
+      expect(state.pendingClientTurnId).toBeUndefined();
+      expect(state.sendAwaitingTurnStart).toBeUndefined();
+      expect(state.abortController).toBeUndefined();
+      expect(
+        state.messages?.filter(
+          (message) =>
+            message.clientId === 'delayed-queue-key' && !message.turnId,
+        ),
+      ).toEqual([]);
+      if (completed) {
+        expect(state.messages).toContainEqual(
+          expect.objectContaining({
+            role: 'assistant',
+            content: 'Completed answer',
+            turnId: priorBusy ? 'prior-turn' : 'new-turn',
+          }),
+        );
+      }
+    },
+  );
+
+  it.each([
+    { sameKey: false, firstReceipt: 'foreground' },
+    { sameKey: false, firstReceipt: 'follow-up' },
+  ] as const)(
+    'a queued follow-up preserves the active send through $firstReceipt-first receipts (same key: $sameKey)',
+    async ({ sameKey, firstReceipt }) => {
+      enableSteerOutbox();
+      activeChatsStore.updateChat(sessionId, {
+        status: 'idle',
+        conversationId: sessionId,
+        input: 'Keep my draft',
+        attachments: [stagedAttachment],
+        attachmentStages: [stagedSnapshot],
+      });
+      let releaseForeground!: () => void;
+      let releaseFollowUp!: () => void;
+      const foregroundReceipt = new Promise<void>((resolve) => {
+        releaseForeground = resolve;
+      });
+      const followUpReceipt = new Promise<void>((resolve) => {
+        releaseFollowUp = resolve;
+      });
+      const foregroundKey = 'overlap-foreground';
+      const followUpKey = sameKey ? foregroundKey : 'overlap-follow-up';
+      sendExecutionMessageMock.mockImplementationOnce(async () => {
+        await foregroundReceipt;
+        throw new ForegroundMessageQueuedError(
+          queuedReceipt(foregroundKey, 'Foreground message'),
+        );
+      });
+      queueExecutionMessageMock.mockImplementationOnce(async () => {
+        await followUpReceipt;
+        return queuedReceipt(
+          followUpKey,
+          sameKey ? 'Foreground message' : 'Task shaping follow-up',
+        );
+      });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      let foreground!: Promise<unknown>;
+      let followUp!: Promise<unknown>;
+      act(() => {
+        foreground = result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          'Foreground message',
+          undefined,
+          undefined,
+          foregroundKey,
+          { preserveComposer: true, queueOnBusy: true },
+        );
+      });
+      await vi.waitFor(() =>
+        expect(sendExecutionMessageMock).toHaveBeenCalledOnce(),
+      );
+      const activeSend = activeChatsStore.getSnapshot()[sessionId];
+      act(() => {
+        followUp = result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          sameKey ? 'Foreground message' : 'Task shaping follow-up',
+          undefined,
+          undefined,
+          followUpKey,
+          { preserveComposer: true, queueOnBusy: true },
+        );
+      });
+      await vi.waitFor(() =>
+        expect(queueExecutionMessageMock).toHaveBeenCalledOnce(),
+      );
+      onTestFinished(async () => {
+        releaseForeground();
+        releaseFollowUp();
+        await Promise.all([foreground, followUp]);
+      });
+      const awaiting = activeChatsStore.getSnapshot()[sessionId];
+      expect(awaiting.abortController).toBe(activeSend.abortController);
+      expect(awaiting.pendingClientTurnId).toBe(foregroundKey);
+      expect(awaiting.durableClientTurnId).toBe(activeSend.durableClientTurnId);
+      await act(async () => {
+        if (firstReceipt === 'foreground') {
+          releaseForeground();
+          await foreground;
+        } else {
+          releaseFollowUp();
+          await followUp;
+        }
+      });
+      const between = activeChatsStore.getSnapshot()[sessionId];
+      expect(between.status).toBe(
+        firstReceipt === 'foreground' ? 'idle' : 'sending',
+      );
+      expect(between.pendingClientTurnId).toBe(
+        firstReceipt === 'foreground' ? undefined : foregroundKey,
+      );
+      expect(between.abortController).toBe(
+        firstReceipt === 'foreground' ? undefined : activeSend.abortController,
+      );
+      await act(async () => {
+        releaseForeground();
+        releaseFollowUp();
+        await Promise.all([foreground, followUp]);
+      });
+      const state = activeChatsStore.getSnapshot()[sessionId];
+      expect(state).toMatchObject({
+        status: 'idle',
+        input: 'Keep my draft',
+        attachments: [stagedAttachment],
+        attachmentStages: [stagedSnapshot],
+        messages: [],
+      });
+      expect(state.pendingClientTurnId).toBeUndefined();
+      expect(state.sendAwaitingTurnStart).toBeUndefined();
+      expect(state.abortController).toBeUndefined();
+      expect(state.error).toBeUndefined();
+    },
+  );
+
+  it.each(['available', 'failed', 'stalled'] as const)(
+    'a duplicate queued send preserves the original without transport when storage is %s',
+    async (storageState) => {
+      const storage = enableSteerOutbox();
+      activeChatsStore.updateChat(sessionId, {
+        status: 'idle',
+        conversationId: sessionId,
+        input: 'Keep my draft',
+      });
+      let releaseForeground!: () => void;
+      const receipt = new Promise<void>((resolve) => {
+        releaseForeground = resolve;
+      });
+      sendExecutionMessageMock.mockImplementationOnce(async () => {
+        await receipt;
+        return successReceipt();
+      });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      let foreground!: Promise<unknown>;
+      act(() => {
+        foreground = result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          'Foreground message',
+          undefined,
+          undefined,
+          'duplicate-live-send',
+          { preserveComposer: true, queueOnBusy: true },
+        );
+      });
+      onTestFinished(async () => {
+        releaseForeground();
+        await foreground;
+      });
+      await vi.waitFor(() =>
+        expect(sendExecutionMessageMock).toHaveBeenCalledOnce(),
+      );
+      const activeSend = activeChatsStore.getSnapshot()[sessionId];
+      const durableSend = await outboundDispatch.snapshot();
+      let releaseStorage!: () => void;
+      const storageReady = new Promise<void>((resolve) => {
+        releaseStorage = resolve;
+      });
+      const updateItem = storage.updateItem;
+      const storageWrite = vi.spyOn(storage, 'updateItem');
+      if (storageState === 'failed')
+        storageWrite.mockRejectedValueOnce(new Error('Storage unavailable'));
+      if (storageState === 'stalled')
+        storageWrite.mockImplementationOnce(async (key, updater) => {
+          await storageReady;
+          return updateItem(key, updater);
+        });
+      onTestFinished(() => {
+        storageWrite.mockRestore();
+        releaseStorage();
+      });
+      const admission = vi.fn();
+      await act(async () => {
+        await result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          'Foreground message',
+          undefined,
+          undefined,
+          'duplicate-live-send',
+          { preserveComposer: true, queueOnBusy: true, onAdmission: admission },
+        );
+      });
+      storageWrite.mockRestore();
+      releaseStorage();
+      expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+      expect(queueExecutionMessageMock).not.toHaveBeenCalled();
+      expect(admission).toHaveBeenCalledWith('indeterminate');
+      const state = activeChatsStore.getSnapshot()[sessionId];
+      expect(state).toMatchObject({
+        status: 'sending',
+        input: 'Keep my draft',
+        pendingClientTurnId: 'duplicate-live-send',
+        abortController: activeSend.abortController,
+        durableClientTurnId: activeSend.durableClientTurnId,
+        messages: activeSend.messages,
+      });
+      expect(await outboundDispatch.snapshot()).toEqual(durableSend);
+      await act(async () => {
+        releaseForeground();
+        await foreground;
+      });
+      expect(await outboundDispatch.snapshot()).toEqual([]);
+    },
+  );
 
   it.each(['claude', 'codex', 'station-agent'] as const)(
     'hands a %s steer to the server inbox with a durable claim',
@@ -3465,36 +4459,76 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(steerOrchestrationTurnMock).not.toHaveBeenCalled();
   });
 
-  it('keeps an unanswered busy follow-up in the outbox, not the local chat queue', async () => {
-    activeChatsStore.updateChat(sessionId, {
-      status: 'sending',
-      conversationId: sessionId,
-    });
-    queueExecutionMessageMock.mockRejectedValueOnce(new TypeError('offline'));
-    const { result } = renderHook(() => useSendMessage('http://api.test'));
-    await act(async () => {
-      await result.current(
-        sessionId,
-        'claude',
-        sessionId,
-        'offline follow-up',
-        undefined,
-        undefined,
-        'offline-key',
-        { queueOnBusy: true },
+  it.each(['lost response', 'mismatched inner identity'])(
+    'keeps a busy follow-up in the outbox after a %s',
+    async (failure) => {
+      enableSteerOutbox();
+      const controller = new AbortController();
+      const streamingMessage = {
+        role: 'assistant' as const,
+        content: 'Partial foreground answer',
+      };
+      activeChatsStore.updateChat(sessionId, {
+        status: 'sending',
+        conversationId: sessionId,
+        abortController: controller,
+        pendingClientTurnId: 'foreground-key',
+        sendAwaitingTurnStart: true,
+        streamingMessage,
+      });
+      if (failure === 'lost response') {
+        queueExecutionMessageMock.mockRejectedValueOnce(
+          new TypeError('offline'),
+        );
+      } else {
+        queueExecutionMessageMock.mockResolvedValueOnce({
+          outcome: 'queued',
+          conversationId: sessionId,
+          clientTurnId: 'offline-key',
+          entry: { conversationId: sessionId, clientTurnId: 'other-message' },
+        });
+      }
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(
+          sessionId,
+          'claude',
+          sessionId,
+          'offline follow-up',
+          undefined,
+          undefined,
+          'offline-key',
+          { queueOnBusy: true },
+        );
+      });
+      expect(activeChatsStore.getSnapshot()[sessionId].queuedMessages).toEqual(
+        [],
       );
-    });
-    expect(activeChatsStore.getSnapshot()[sessionId].queuedMessages).toEqual(
-      [],
-    );
-    expect(activeChatsStore.getSnapshot()[sessionId].status).toBe('queued');
-    expect(sendExecutionMessageMock).not.toHaveBeenCalled();
-  });
+      const state = activeChatsStore.getSnapshot()[sessionId];
+      expect(state.status).toBe('sending');
+      expect(state.abortController).toBe(controller);
+      expect(state.pendingClientTurnId).toBe('foreground-key');
+      expect(state.sendAwaitingTurnStart).toBe(true);
+      expect(state.streamingMessage).toBe(streamingMessage);
+      expect(await outboundDispatch.snapshot()).toContainEqual(
+        expect.objectContaining({
+          clientTurnId: 'offline-key',
+          content: 'offline follow-up',
+          status: 'invoking',
+        }),
+      );
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('uses the started receipt when the busy turn ends before the request', async () => {
+    const controller = new AbortController();
     activeChatsStore.updateChat(sessionId, {
       status: 'sending',
       conversationId: sessionId,
+      abortController: controller,
+      pendingClientTurnId: 'foreground-key',
+      sendAwaitingTurnStart: true,
     });
     queueExecutionMessageMock.mockResolvedValueOnce({
       outcome: 'started',
@@ -3518,6 +4552,183 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(activeChatsStore.getSnapshot()[sessionId].queuedMessages).toEqual(
       [],
     );
+    expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
+      status: 'sending',
+      pendingClientTurnId: 'foreground-key',
+      sendAwaitingTurnStart: true,
+    });
+    expect(activeChatsStore.getSnapshot()[sessionId].abortController).toBe(
+      controller,
+    );
+  });
+
+  it('a refused follow-up leaves the active send and partial answer intact', async () => {
+    enableSteerOutbox();
+    const controller = new AbortController();
+    const streamingMessage = {
+      role: 'assistant' as const,
+      content: 'Partial foreground answer',
+    };
+    activeChatsStore.updateChat(sessionId, {
+      status: 'sending',
+      conversationId: sessionId,
+      abortController: controller,
+      pendingClientTurnId: 'foreground-key',
+      sendAwaitingTurnStart: true,
+      streamingMessage,
+      input: 'Keep this draft',
+    });
+    queueExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(409, 'Follow-up refused', 'send_refused'),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(
+        sessionId,
+        'claude',
+        sessionId,
+        'Task shaping follow-up',
+        undefined,
+        undefined,
+        'refused-follow-up',
+        { preserveComposer: true, queueOnBusy: true },
+      );
+    });
+    const state = activeChatsStore.getSnapshot()[sessionId];
+    expect(state).toMatchObject({
+      status: 'sending',
+      pendingClientTurnId: 'foreground-key',
+      sendAwaitingTurnStart: true,
+      input: 'Keep this draft',
+    });
+    expect(state.abortController).toBe(controller);
+    expect(state.streamingMessage).toBe(streamingMessage);
+    expect(state.error).toBeUndefined();
+    expect(state.messages).toContainEqual(
+      expect.objectContaining({
+        clientId: 'refused-follow-up',
+        content: 'Task shaping follow-up',
+        deliveryNotice: expect.objectContaining({ state: 'not-sent' }),
+      }),
+    );
+    expect(await outboundDispatch.snapshot()).toEqual([]);
+  });
+
+  it('a full-access refusal for a follow-up preserves the active turn notices', async () => {
+    enableSteerOutbox();
+    const controller = new AbortController();
+    activeChatsStore.updateChat(sessionId, {
+      status: 'sending',
+      conversationId: sessionId,
+      abortController: controller,
+      pendingClientTurnId: 'foreground-key',
+      sendAwaitingTurnStart: true,
+      input: 'Keep this draft',
+      ephemeralMessages: [{ role: 'system', content: 'Foreground notice' }],
+    });
+    queueExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        403,
+        'Full access was not applied.',
+        'approval-full-access-not-granted',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(
+        sessionId,
+        'claude',
+        sessionId,
+        'Task shaping follow-up',
+        undefined,
+        undefined,
+        'refused-access-follow-up',
+        { preserveComposer: true, queueOnBusy: true },
+      );
+    });
+    const state = activeChatsStore.getSnapshot()[sessionId];
+    expect(state).toMatchObject({
+      status: 'sending',
+      abortController: controller,
+      pendingClientTurnId: 'foreground-key',
+      sendAwaitingTurnStart: true,
+      input: 'Keep this draft',
+    });
+    expect(state.ephemeralMessages).toContainEqual(
+      expect.objectContaining({ content: 'Foreground notice' }),
+    );
+    expect(state.ephemeralMessages).toContainEqual(
+      expect.objectContaining({ fullAccessRefusal: expect.any(Object) }),
+    );
+    expect(queueExecutionMessageMock).toHaveBeenCalledOnce();
+  });
+
+  it('Stop keeps its active-send target while a distinct follow-up awaits admission', async () => {
+    enableSteerOutbox();
+    const controller = new AbortController();
+    activeChatsStore.updateChat(sessionId, {
+      status: 'sending',
+      conversationId: sessionId,
+      currentSessionId: sessionId,
+      abortController: controller,
+      pendingClientTurnId: 'foreground-key',
+      sendAwaitingTurnStart: true,
+    });
+    let releaseReceipt!: () => void;
+    const pendingReceipt = new Promise<void>((resolve) => {
+      releaseReceipt = resolve;
+    });
+    let followUpSignal: AbortSignal | undefined;
+    queueExecutionMessageMock.mockImplementationOnce(
+      async (_apiBase, _input, options) => {
+        followUpSignal = options.signal;
+        await pendingReceipt;
+        return queuedReceipt('waiting-follow-up', 'Task shaping follow-up');
+      },
+    );
+    const { result } = renderHook(() => ({
+      send: useSendMessage('http://api.test'),
+      cancel: useCancelMessage('http://api.test'),
+    }));
+    let sending!: Promise<unknown>;
+    act(() => {
+      sending = result.current.send(
+        sessionId,
+        'claude',
+        sessionId,
+        'Task shaping follow-up',
+        undefined,
+        undefined,
+        'waiting-follow-up',
+        { preserveComposer: true, queueOnBusy: true },
+      );
+    });
+    await vi.waitFor(() =>
+      expect(queueExecutionMessageMock).toHaveBeenCalledOnce(),
+    );
+    onTestFinished(async () => {
+      releaseReceipt();
+      await sending;
+    });
+    await act(async () => {
+      await result.current.cancel(sessionId);
+    });
+    expect(interruptOrchestrationTurnMock).toHaveBeenCalledWith({
+      threadId: sessionId,
+      clientTurnId: 'foreground-key',
+      apiBase: 'http://api.test',
+    });
+    expect(controller.signal.aborted).toBe(true);
+    expect(followUpSignal?.aborted).toBe(false);
+    await act(async () => {
+      releaseReceipt();
+      await sending;
+    });
+    const state = activeChatsStore.getSnapshot()[sessionId];
+    expect(state.status).toBe('idle');
+    expect(state.abortController).toBeUndefined();
+    expect(state.error).toBeUndefined();
+    expect(await outboundDispatch.snapshot()).toEqual([]);
   });
 
   it('retains a busy attachment message in the composer rather than queueing only its text', async () => {
@@ -3747,10 +4958,6 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       activeChatsStore.updateChat(sessionId, {
         status: 'sending',
         conversationId: sessionId,
-      });
-      queueExecutionMessageMock.mockResolvedValueOnce({
-        outcome: 'queued',
-        entry: {},
       });
       const { result } = renderHook(() => useSendMessage('http://api.test'));
       const replay = async (
@@ -4091,6 +5298,45 @@ describe('useCancelMessage', () => {
     );
   });
 
+  it('does not attach a delayed Stop failure or idle write to a replacement execution', async () => {
+    let deny!: (error: Error) => void;
+    interruptOrchestrationTurnMock.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          deny = reject;
+        }),
+    );
+    activeChatsStore.updateChat(sessionId, {
+      currentSessionId: 'old-session',
+      openTurnId: 'old-turn',
+    });
+    const { result } = renderHook(() => useCancelMessage('http://api.test'));
+    let stopped!: Promise<StopTurnOutcome>;
+    await act(async () => {
+      stopped = result.current(sessionId);
+      await Promise.resolve();
+    });
+    activeChatsStore.updateChat(sessionId, {
+      currentSessionId: 'new-session',
+      openTurnId: 'new-turn',
+      status: 'sending',
+      orchestrationTurnOpen: true,
+    });
+    let outcome: StopTurnOutcome | undefined;
+    await act(async () => {
+      deny(new Error('connect ECONNREFUSED 127.0.0.1:3141'));
+      outcome = await stopped;
+    });
+    expect(outcome).toEqual({ kind: 'not-running' });
+    expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
+      currentSessionId: 'new-session',
+      openTurnId: 'new-turn',
+      status: 'sending',
+      orchestrationTurnOpen: true,
+      stopPending: false,
+    });
+  });
+
   it('interrupts the receipted continuation Session instead of the conversation root', async () => {
     activeChatsStore.updateChat(sessionId, {
       currentSessionId: 'server-thread-1:session:child-2',
@@ -4126,7 +5372,7 @@ describe('useCancelMessage', () => {
 
     expect(outcome).toEqual({
       kind: 'failed',
-      reason: 'connect ECONNREFUSED 127.0.0.1:3141',
+      reason: 'Try again in a moment.',
     });
     expect(describeStopTurnOutcome(outcome as StopTurnOutcome)).toContain(
       'Stop failed',

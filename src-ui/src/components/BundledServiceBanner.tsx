@@ -4,6 +4,7 @@ import {
   BANNER_PRIORITY,
   bannerStore,
 } from '../contexts/banner-store';
+import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import type { BundledServerStatus } from '../platform/native';
 
 /** Post-boot desktop local-owner state: informative and actionable, never a gate. */
@@ -60,11 +61,15 @@ export function BundledServiceBanner({
     // message that literally reads "Restarting cannot fix this" — the fix's
     // own principle, one condition short of where it applies.
     const canRestart = status.ownership === 'sidecar' && !status.failClosed;
+    const stoppedMessage =
+      status.message ||
+      (canRestart
+        ? 'Local Station stopped. Restart it to use local server actions.'
+        : 'Local Station is unavailable.');
     const message =
       phase === 'failed'
         ? [
-            status.message ||
-              "Station's local Station stopped. Restart it or connect to a remote Station.",
+            stoppedMessage,
             // ONLY for a non-sidecar owner. There `detail` is a curated
             // sentence naming why ownership could not be established, and
             // dropping it was the same narration-discarding defect this
@@ -74,15 +79,12 @@ export function BundledServiceBanner({
             // has no clamp, so appending it there would paste a crash dump
             // into chrome. Two producers, one field, different kinds of
             // thing.
-            canRestart ? null : status.detail,
+            status.ownership === 'sidecar' ? null : status.detail,
           ]
             .filter(Boolean)
             .join(' ')
         : phase === 'stopped'
-          ? // No service arm: a service-owned home never reaches here (the
-            // early return above takes every non-`failed` phase), and a
-            // branch that cannot run is a branch the next reader trusts.
-            "Station's local Station is stopped. Restart it to use local server actions."
+          ? stoppedMessage
           : phase === 'starting'
             ? 'Starting Station on this device. Settings and saved Stations remain available.'
             : 'Restarting Station on this device. Settings and saved Stations remain available.';
@@ -131,6 +133,25 @@ export function BundledServiceBanner({
           variant: 'secondary',
           onClick: onOpenConnections,
         },
+        // #4470: a stopped or failed local Station can be diagnosed. Offered
+        // when Restart is not, which keeps the row at two actions (#3045) and
+        // covers the case the banner has no fix for. With no Station to
+        // prepare a run on, the start flow falls back to Report a problem and
+        // `station triage`.
+        ...(!canRestart && (phase === 'failed' || phase === 'stopped')
+          ? [
+              {
+                label: 'Troubleshoot',
+                closesDetails: true,
+                variant: 'secondary' as const,
+                onClick: () =>
+                  requestTroubleshoot({
+                    code: `local-station-${phase}`,
+                    message,
+                  }),
+              },
+            ]
+          : []),
       ],
     });
     return () => bannerStore.dismiss(BANNER_IDS.bundledService);

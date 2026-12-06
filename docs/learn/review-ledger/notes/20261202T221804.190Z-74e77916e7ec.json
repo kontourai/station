@@ -1,0 +1,7 @@
+{
+  "revision": "482876c0a0be99f3a51d4f9c7ece5f4f527a0656",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed AboutYouSettings.tsx: the two radio groups use the shared ChoiceTile style, so on a touch layout the whole tile is the 44px press target and a desktop window keeps the native radio. The questions, the saved profile and the Starter Work claims are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/settings/AboutYouSettings.tsx"]}
+  ]
+}

@@ -1,18 +1,27 @@
+import { useCoreUpdateStatusQuery } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { readClientReleaseVersion } from '../../build-info';
+import {
+  coreUpdateScopeFromContext,
+  useConnectedServerUpdateContext,
+} from '../../hooks/useConnectedServerUpdateContext';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { serverIdentityMatchesView } from '../../views/settings/coreUpdatePresentation';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { desktopUpdateControlView } from '../desktop-update/desktopUpdatePresentation';
 import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';
-import { RefreshGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
+import { PostUpdateChangelog } from './PostUpdateChangelog';
+import { UpdateDownloadIcon } from './UpdateDownloadIcon';
 import {
   openUpdates,
   takeOpenUpdatesRequest,
   useOpenUpdatesRequest,
   useUpdateNotices,
 } from './updatesEvents';
+import { usePostUpdateChangelog } from './usePostUpdateChangelog';
 import './Updates.css';
 
 const loadUpdatesPanel = () =>
@@ -26,10 +35,63 @@ export function UpdatesControl({
   onNavigate: (path: string) => void;
 }) {
   const profile = usePlatformProfile();
+  const server = useConnectedServerUpdateContext();
+  const serverReady =
+    server.identityReady &&
+    server.isCurrent() &&
+    server.reachability === 'connected' &&
+    !server.nativeObservationPending &&
+    !server.claimedOwnerUnresolved &&
+    server.kind !== 'embedded-sidecar';
+  const { data: installedServer } = useCoreUpdateStatusQuery(
+    server.apiBase,
+    { enabled: serverReady, staleTime: 60_000 },
+    {
+      scopeKey: coreUpdateScopeFromContext(server),
+      assertCurrent: () => {
+        if (!server.isCurrent()) throw new Error('Connected server changed');
+      },
+    },
+  );
   const { state } = useDesktopUpdateState(profile.isDesktop);
   const desktop = desktopUpdateControlView(state);
   const notices = useUpdateNotices();
+  const progress =
+    desktop.kind === 'downloading'
+      ? {
+          percent: desktop.percent,
+          text: desktop.progressText,
+          label: 'Downloading app update',
+        }
+      : notices.find((notice) => notice.progress)?.progress;
   const request = useOpenUpdatesRequest();
+  const serverKey = `${server.apiBase}:${server.identity?.instanceId ?? ''}`;
+  // Resolve both pending versions before mounting either dialog: child effects
+  // cannot arbitrate focus/history when app and server upgrades arrive together.
+  const appChangelog = usePostUpdateChangelog(
+    profile.isDevBuild
+      ? null
+      : profile.isDesktop
+        ? (state?.currentVersion ?? null)
+        : readClientReleaseVersion(),
+  );
+  const bundleVersion = profile.isDesktop
+    ? state?.currentVersion
+    : readClientReleaseVersion();
+  const duplicateServerNotes =
+    !profile.isTauri &&
+    (installedServer?.currentVersion === bundleVersion ||
+      new URL(server.apiBase, window.location.origin).origin ===
+        window.location.origin);
+  const serverChangelog = usePostUpdateChangelog(
+    !duplicateServerNotes &&
+      serverReady &&
+      installedServer &&
+      serverIdentityMatchesView(installedServer, server.identity)
+      ? (installedServer.currentVersion ?? null)
+      : null,
+    serverKey,
+  );
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -50,9 +112,11 @@ export function UpdatesControl({
             ? desktop.failed
               ? 'App download failed'
               : 'App update available'
-            : notices.length > 0
-              ? 'Update details available'
-              : null;
+            : progress
+              ? `Server downloading ${progress.text}`
+              : notices.some((notice) => notice.updateAvailable)
+                ? 'Update available'
+                : null;
   const close = () => setOpen(false);
   const loadingDialog = (children: ReactNode) => (
     <Dialog
@@ -76,12 +140,32 @@ export function UpdatesControl({
         aria-expanded={open}
         onClick={() => openUpdates()}
       >
-        <RefreshGlyph />
+        <UpdateDownloadIcon progress={progress} />
         {!collapsed && <span>Updates{status && <small>{status}</small>}</span>}
-        {collapsed && status && (
+        {collapsed && status && !progress && (
           <span className="updates-control__indicator" aria-hidden="true" />
         )}
       </button>
+      <PostUpdateChangelog
+        version={appChangelog.pendingVersion}
+        name={
+          profile.isDesktop || profile.isMobile
+            ? 'Station app'
+            : 'Station web app'
+        }
+        nativeApp={profile.isDesktop || profile.isMobile}
+        onClose={appChangelog.dismiss}
+        updatesOpen={open}
+      />
+      <PostUpdateChangelog
+        key={serverKey}
+        version={serverChangelog.pendingVersion}
+        name={server.connectionName ?? 'Station server'}
+        nativeApp={false}
+        paused={!!appChangelog.pendingVersion}
+        onClose={serverChangelog.dismiss}
+        updatesOpen={open}
+      />
       {loaded && (
         <LazyBoundary
           load={loadUpdatesPanel}

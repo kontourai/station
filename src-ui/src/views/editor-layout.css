@@ -527,6 +527,7 @@
   border: none;
   background: transparent;
   color: var(--text-muted);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
@@ -906,6 +907,19 @@
 
 /* Mobile touch targets — 44px minimum */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* Form / Raw JSON toggle: full-width, equal halves, 44px tap targets.
+     Desktop keeps the compact fit-content layout. */
+  .integration__mode-tabs {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .integration__mode-tab {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+  }
+
   .agent-inline-editor .info-tip__trigger {
     position: relative;
     width: 44px;
@@ -1315,6 +1329,12 @@
   width: auto;
   min-height: 44px;
 }
+.agent-tools__approval-patterns {
+  margin: 0;
+  padding-inline-start: var(--k-space-5);
+  overflow-wrap: anywhere;
+}
+
 .agent-tools__advanced {
   border-top: 1px solid var(--k-line);
   margin-top: var(--k-space-2);
@@ -1348,4 +1368,33 @@
 
 .agent-inline-editor .info-tip {
   margin-left: var(--k-space-1);
+}
+
+/* #4520: an engine the managed policy governs. */
+.managed-engine-notice {
+  display: grid;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.managed-engine-notice__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.managed-engine-notice .editor-help {
+  margin: 0;
+}
+
+.managed-engine-notice__help {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--k-action);
+  font-size: var(--k-text-sm);
 }

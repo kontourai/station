@@ -4,6 +4,7 @@
  */
 
 import { Mods } from '../engine/abi';
+import { GHOSTTY_KEY_BY_CODE } from '../engine/keys.generated';
 import type { KeyActionName, KeyInput } from '../engine/terminal-engine';
 
 export function modsOf(event: {
@@ -23,27 +24,53 @@ export function modsOf(event: {
   return mods;
 }
 
+const PUNCTUATION_BY_CODE: Readonly<Record<string, string>> = {
+  Space: ' ',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Backquote: '`',
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+};
+const CODE_BY_PUNCTUATION: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    Object.entries(PUNCTUATION_BY_CODE).map(([code, char]) => [char, code]),
+  );
+
+/** Keys whose `key` value is also their code's name (Enter, ArrowUp, F1…). */
+const NAMED_KEYS: ReadonlySet<string> = new Set(
+  Object.keys(GHOSTTY_KEY_BY_CODE),
+);
+
 /** The key's code point on an unshifted US layout, or 0. */
 function unshiftedCodepoint(code: string, key: string): number {
   if (/^Key[A-Z]$/.test(code)) return code.charCodeAt(3) + 32;
   if (/^Digit\d$/.test(code)) return code.charCodeAt(5);
-  const fixed: Record<string, string> = {
-    Space: ' ',
-    Minus: '-',
-    Equal: '=',
-    BracketLeft: '[',
-    BracketRight: ']',
-    Backslash: '\\',
-    Semicolon: ';',
-    Quote: "'",
-    Backquote: '`',
-    Comma: ',',
-    Period: '.',
-    Slash: '/',
-  };
-  const char = fixed[code];
+  const char = PUNCTUATION_BY_CODE[code];
   if (char) return char.codePointAt(0)!;
   return [...key].length === 1 ? key.toLowerCase().codePointAt(0)! : 0;
+}
+
+/**
+ * The event's physical key. Android soft keyboards send Enter, Backspace and
+ * the like with `key` set and `code` empty; the encoder knows keys only by
+ * code, so such a key would encode to nothing (#3994: the phone's Send key
+ * typed nothing). A named key's `key` value is its code's name; a printable
+ * key maps through the US layout.
+ */
+export function keyCode(event: Pick<KeyboardEvent, 'code' | 'key'>): string {
+  if (event.code && event.code !== 'Unidentified') return event.code;
+  const { key } = event;
+  if (NAMED_KEYS.has(key)) return key;
+  if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
+  if (/^\d$/.test(key)) return `Digit${key}`;
+  return CODE_BY_PUNCTUATION[key] ?? '';
 }
 
 export function keyInput(
@@ -51,12 +78,13 @@ export function keyInput(
   action: KeyActionName,
 ): KeyInput {
   const printable = [...event.key].length === 1;
+  const code = keyCode(event);
   return {
-    code: event.code,
+    code,
     action,
     mods: modsOf(event),
     text: printable ? event.key : '',
-    unshifted: unshiftedCodepoint(event.code, event.key),
+    unshifted: unshiftedCodepoint(code, event.key),
     composing: event.isComposing,
   };
 }
@@ -107,6 +135,81 @@ export class FocusEscape {
     if (event.key !== 'Shift') this.escapedAt = Number.NEGATIVE_INFINITY;
     return null;
   }
+}
+
+/** A chord in Station's shortcut vocabulary: `cmd` is Control off a Mac. */
+export interface TerminalViewChord {
+  key: string;
+  modifiers: ('cmd' | 'ctrl' | 'shift' | 'alt')[];
+}
+
+/** One key the view keeps for itself, as a host lists it. */
+export interface TerminalViewShortcut {
+  id: string;
+  description: string;
+  /** Pressed in order; most are one chord. */
+  chords: TerminalViewChord[];
+}
+
+/**
+ * The keys a focused terminal keeps for itself, in this platform's chords,
+ * so a host can list them beside its own shortcuts. Off a Mac the view's
+ * chords add Shift, leaving plain Control chords to the program.
+ */
+export function terminalViewShortcuts(
+  mac: boolean = isMac(),
+): readonly TerminalViewShortcut[] {
+  const view = (key: string): TerminalViewChord => ({
+    key,
+    modifiers: mac ? ['cmd'] : ['cmd', 'shift'],
+  });
+  return [
+    { id: 'terminal.copy', description: 'Copy selection', chords: [view('c')] },
+    { id: 'terminal.paste', description: 'Paste', chords: [view('v')] },
+    { id: 'terminal.find', description: 'Find', chords: [view('f')] },
+    {
+      id: 'terminal.selectAll',
+      description: 'Select all',
+      chords: [view('a')],
+    },
+    {
+      id: 'terminal.menu',
+      description: 'Open the terminal menu',
+      chords: [{ key: 'F10', modifiers: ['shift'] }],
+    },
+    {
+      id: 'terminal.leave',
+      description: 'Leave the terminal',
+      chords: [
+        { key: 'Escape', modifiers: [] },
+        { key: 'Tab', modifiers: [] },
+      ],
+    },
+  ];
+}
+
+/**
+ * Chords the view leaves to the page, so the host's shortcuts work from a
+ * focused terminal: Command chords on a Mac, which terminals do not send to
+ * programs, and Control+Shift letter chords elsewhere. Checked after the
+ * view's own keys.
+ */
+export function isHostChord(
+  event: Pick<
+    KeyboardEvent,
+    'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'
+  >,
+  mac: boolean = isMac(),
+): boolean {
+  if ([...event.key].length !== 1) return false;
+  if (mac) return event.metaKey;
+  return (
+    event.ctrlKey &&
+    event.shiftKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    /^[a-z]$/i.test(event.key)
+  );
 }
 
 /** Keys the view handles instead of sending to the program. */

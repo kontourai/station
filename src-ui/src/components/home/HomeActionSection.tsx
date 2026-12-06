@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
+import { useProjectNames } from '../../hooks/useProjectNames';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
@@ -12,7 +13,11 @@ import type {
   useHomeViewModel,
 } from '../../views/home/useHomeViewModel';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
-import { agentRunnability } from '../agent-runnability';
+import {
+  ListRefreshActions,
+  ListRefreshPull,
+  ListRefreshStatus,
+} from '../refresh/ListRefresh';
 import { renderHomeWorkRow } from './HomeWorkRow';
 
 type HomeViewModel = ReturnType<typeof useHomeViewModel>;
@@ -99,10 +104,6 @@ export function HomeActionSection({
 }: HomeActionSectionProps) {
   const profile = usePlatformProfile();
   const canChooseFolder = hasLocalStationForProfile(profile);
-  const firstSession = model.firstSession;
-  const hasRunnableAgent = model.agents.some(
-    (agent) => agentRunnability(agent).runnable,
-  );
   const projectSources = canChooseFolder
     ? 'Repository, folder, documents or tools'
     : 'Repository, documents, tools or blank';
@@ -123,40 +124,14 @@ export function HomeActionSection({
         <HomeContinueCard model={model} />
       )}
       <HomeActionCard
-        label={firstSession ? '1 · Choose your AI' : 'Agents'}
-        title={
-          firstSession
-            ? hasRunnableAgent
-              ? 'View available agents'
-              : 'Set up an agent engine'
-            : 'Explore agents'
-        }
-        detail={
-          firstSession
-            ? hasRunnableAgent
-              ? // #4405 (A46): the card opens the Agents page, so it says
-                // what is there — not "pick one in the composer above".
-                'See the agents ready on this Station. Choose one in the composer when you start a chat.'
-              : 'Connect an AI app or configure a model in Connections.'
-            : undefined
-        }
-        onClick={() =>
-          onNavigate({
-            type:
-              firstSession && !hasRunnableAgent
-                ? 'connections-engines'
-                : 'agents',
-          })
-        }
+        label="Agents"
+        title="Explore agents"
+        onClick={() => onNavigate({ type: 'agents' })}
       />
       <HomeActionCard
-        label={firstSession ? '2 · Add a Project, if you need one' : 'Project'}
+        label="Project"
         title="New Project"
-        detail={
-          firstSession
-            ? `Optional: ordinary chats can start without a Project. ${projectSources}`
-            : projectSources
-        }
+        detail={projectSources}
         onClick={() => onNavigate({ type: 'project-new' })}
       />
       {continuation && (
@@ -188,9 +163,10 @@ export function HomeActionSection({
 export function HomeContinueCard({
   model,
   id,
-  onViewActivity,
   childrenById,
+  offerRefresh = false,
 }: {
+  offerRefresh?: boolean;
   model: HomeViewModel;
   childrenById?: HomeWorkLanes['childrenById'];
   id?: string;
@@ -198,7 +174,6 @@ export function HomeContinueCard({
    * Given when Recent work is not shown (Continue holds the only item), so
    * the way to all work stays on the page, beside this heading.
    */
-  onViewActivity?: () => void;
 }) {
   const coarsePointer = useCoarsePointer();
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
@@ -208,7 +183,10 @@ export function HomeContinueCard({
   // The lanes' own row inputs, so the row reads exactly as theirs do.
   const gitLocationByThreadId = useGitLocationByThreadId();
   const projectAccentBySlug = useProjectAccents();
+  const projectNames = useProjectNames();
   const projectIconBySlug = useProjectIcons();
+  const listRef = useRef<HTMLDivElement>(null);
+  const refresh = offerRefresh ? model.refreshWork : undefined;
   const primary = model.primaryWorkItem;
   if (!primary) return null;
   return (
@@ -222,38 +200,50 @@ export function HomeContinueCard({
           here, not under a smaller label. */}
       <div className="home-view__section-heading">
         <h2 id="home-continue-label">Continue</h2>
-        {onViewActivity && (
-          <button
-            type="button"
-            className="home-view__link"
-            onClick={onViewActivity}
-          >
-            View Activity
-          </button>
+        {refresh && (
+          <ListRefreshActions
+            direct
+            label="Recent work actions"
+            refreshLabel="Refresh recent work"
+            refresh={refresh}
+          />
         )}
       </div>
-      <ul className="home-view__task-list home-view__continue-list">
-        {renderHomeWorkRow({
-          task: { ...primary, stableId: `continue:${primary.id}` },
-          isWoken: false,
-          agents: model.agents,
-          onOpen: (item) =>
-            model.continueWork(item.id === primary.id ? primary : item),
-          context: {
-            now: Date.now(),
-            workFacts: model.workFacts,
-            childrenById,
-            expandedFamilies,
-            setExpandedFamilies,
-            detailsFor,
-            setDetailsFor,
-            chrome: coarsePointer ? 'touch' : 'hover',
-            gitLocationByThreadId,
-            projectAccentBySlug,
-            projectIconBySlug,
-          },
-        })}
-      </ul>
+      <div ref={listRef}>
+        <ListRefreshPull surfaceRef={listRef} refresh={refresh}>
+          <ul className="home-view__task-list home-view__continue-list">
+            {renderHomeWorkRow({
+              task: { ...primary, stableId: `continue:${primary.id}` },
+              isWoken: false,
+              agents: model.agents,
+              onOpen: (item) =>
+                model.continueWork(item.id === primary.id ? primary : item),
+              context: {
+                now: Date.now(),
+                workFacts: model.workFacts,
+                childrenById,
+                expandedFamilies,
+                setExpandedFamilies,
+                detailsFor,
+                setDetailsFor,
+                chrome: coarsePointer ? 'touch' : 'hover',
+                gitLocationByThreadId,
+                projectAccentBySlug,
+                projectIconBySlug,
+                projectNames,
+              },
+            })}
+          </ul>
+        </ListRefreshPull>
+        {refresh && (
+          <ListRefreshStatus
+            activity="Refreshing recent work…"
+            phase={refresh.phase}
+            updating={model.workUpdating}
+            dockClearance
+          />
+        )}
+      </div>
     </section>
   );
 }

@@ -518,6 +518,9 @@ test('Lite needs its own notice and sends only bucketed yesterday counts once', 
   ).toBe(true);
   await f.service.flushDaily();
   expect(f.received).toHaveLength(1);
+  vi.setSystemTime(new Date('2026-09-04T12:00:00Z'));
+  await f.service.flushDaily();
+  expect(f.received).toHaveLength(1);
 });
 
 test('Full requires a destination/inventory-bound publisher acknowledgement and uses a monthly publisher ID', async () => {

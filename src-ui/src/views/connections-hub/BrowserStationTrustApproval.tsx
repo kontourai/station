@@ -15,11 +15,24 @@ import {
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { SkeletonBlock } from '../../components/state';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { isRecord } from '../../utils/isRecord';
 
 const MAX_REPORT_BYTES = 4096;
 const REPORT_SCHEMA = 'station.connection-key/v1';
 const KEY_ID = /^[A-Za-z0-9_-]{43}$/u;
+const REPORT_VALIDATION_COPY = {
+  size: 'The Station key report is too large.',
+  json: 'Paste the JSON report from the Station operator.',
+  incomplete: 'This is not a complete Station operator key report.',
+  invalid: 'The Station key report is invalid.',
+  mismatch: 'The Station key ID does not match its public key.',
+} as const;
+class OperatorKeyReportError extends Error {
+  constructor(readonly reason: keyof typeof REPORT_VALIDATION_COPY) {
+    super(REPORT_VALIDATION_COPY[reason]);
+  }
+}
 
 interface OperatorKeyReport {
   readonly trust: ApprovedStationConnectionTrust;
@@ -38,12 +51,12 @@ async function parseOperatorKeyReport(
   text: string,
 ): Promise<OperatorKeyReport> {
   if (new TextEncoder().encode(text).byteLength > MAX_REPORT_BYTES)
-    throw new Error('The Station key report is too large.');
+    throw new OperatorKeyReportError('size');
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error('Paste the JSON report from the Station operator.');
+    throw new OperatorKeyReportError('json');
   }
   if (
     !isRecord(parsed) ||
@@ -55,7 +68,7 @@ async function parseOperatorKeyReport(
     typeof parsed.keyId !== 'string' ||
     !KEY_ID.test(parsed.keyId)
   )
-    throw new Error('This is not a complete Station operator key report.');
+    throw new OperatorKeyReportError('incomplete');
 
   let trust: ApprovedStationConnectionTrust;
   try {
@@ -63,11 +76,10 @@ async function parseOperatorKeyReport(
       parsed.trust as ApprovedStationConnectionTrust,
     );
   } catch {
-    throw new Error('The Station key report is invalid.');
+    throw new OperatorKeyReportError('invalid');
   }
   const keyId = await stationConnectionSigningKeyId(trust);
-  if (keyId !== parsed.keyId)
-    throw new Error('The Station key ID does not match its public key.');
+  if (keyId !== parsed.keyId) throw new OperatorKeyReportError('mismatch');
   const confirmationCode = await stationConnectionKeyConfirmationCode(trust);
   return Object.freeze({ trust, keyId, confirmationCode });
 }
@@ -113,9 +125,9 @@ function decideTrust(
   if (status === 'mismatch')
     return {
       status,
-      label: 'Station enrollment mismatch',
+      label: 'A different setup is stored for this Station',
       detail:
-        'A different enrollment is already stored for this Station ID. This form cannot reset or replace that enrollment.',
+        "This browser already trusts a different setup for this Station ID, and this form can't replace it.",
       canApprove: false,
     };
   if (record.status === 'revoked') {
@@ -128,8 +140,8 @@ function decideTrust(
       status: 'revoked',
       label: 'Station trust is revoked',
       detail: canApprove
-        ? 'This newer key can restore trust after a separate fingerprint comparison.'
-        : 'A revoked key cannot be restored at the same or an older generation. Ask the operator for a higher-generation report with a new signing key.',
+        ? 'This newer key can restore trust after you compare its fingerprint.'
+        : "This key was revoked and can't be approved again. Ask the Station operator for a new key.",
       canApprove,
     };
   }
@@ -137,8 +149,7 @@ function decideTrust(
     return {
       status: 'approved',
       label: 'This Station key is already approved',
-      detail:
-        'The exact enrollment, generation and public key are trusted here.',
+      detail: 'This browser already trusts this exact key.',
       canApprove: false,
     };
   const rotatedKey =
@@ -150,10 +161,10 @@ function decideTrust(
     status: canApprove ? 'untrusted' : 'mismatch',
     label: canApprove
       ? 'A newer Station key needs approval'
-      : 'Station key generation mismatch',
+      : "This key can't replace the trusted one",
     detail: canApprove
-      ? 'Station signing keys changed. Compare this new key ID independently before approving the rotation.'
-      : 'The supplied key does not advance the generation with a new signing key. This form will not replace trust with an older or conflicting key.',
+      ? "The Station's key changed. Compare the new key ID before approving it."
+      : "It isn't newer than the key this browser trusts. Ask the Station operator for a new key.",
     canApprove,
   };
 }
@@ -175,6 +186,7 @@ function approvalError(cause: unknown) {
 export function BrowserStationTrustApproval() {
   const [reportText, setReportText] = useState('');
   const [candidate, setCandidate] = useState<OperatorKeyReport | null>(null);
+  useDecisionSurface('browser-station-trust', candidate !== null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [record, setRecord] = useState<DeviceConnectionTrustRecord | null>();
   const [recordError, setRecordError] = useState<string | null>(null);
@@ -201,12 +213,12 @@ export function BrowserStationTrustApproval() {
       let parsed: OperatorKeyReport;
       try {
         parsed = await parseOperatorKeyReport(reportText.trim());
-      } catch (error) {
+      } catch (cause) {
         if (current)
           setParseError(
-            error instanceof Error
-              ? error.message
-              : 'The Station key report is invalid.',
+            cause instanceof OperatorKeyReportError
+              ? REPORT_VALIDATION_COPY[cause.reason]
+              : REPORT_VALIDATION_COPY.invalid,
           );
         return;
       }
@@ -435,10 +447,8 @@ export function BrowserStationTrustApproval() {
         </p>
       )}
       <p className="connections-computers__note">
-        Rotation requires a higher key generation for the same enrollment.
-        Revoked trust stays revoked until a higher-generation key is approved.
-        This approval only pins the Station transport key on this browser; it
-        does not sign in, approve a Device or grant Project access.
+        Approving trusts this Station's key in this browser only. It doesn't
+        sign you in, approve a device or grant Project access.
       </p>
     </section>
   );

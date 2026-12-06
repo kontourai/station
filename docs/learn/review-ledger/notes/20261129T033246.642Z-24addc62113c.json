@@ -1,0 +1,7 @@
+{
+  "revision": "a9aa252d1ed092e2a9b8a15efdb7599780f5fdeb",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed this branch's follow-up edits against the implementation: guidance re-delivery on ACP resume fallback, delivered-text digest, and the Copilot SDK limitation.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

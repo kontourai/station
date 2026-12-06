@@ -1,13 +1,18 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   readSnoozes,
   snoozesVersion,
   subscribeSnoozes,
 } from '../../utils/activity-snooze-store';
-import { workAttentionCount } from '../../views/home/home-lane-model';
+import {
+  finishedAtOf,
+  workAttentionCount,
+} from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
+import { useInboxPins } from '../inbox-row/useInboxRowIdentityActions';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissals } from './inbox-dismissals';
 import {
@@ -20,7 +25,7 @@ import { useConversationWorkState } from './useConversationWorkState';
  * THE inbox's groups, from its live sources: the items with brief lifecycle
  * churn held (`useHeldLifecycles`) and the snooze map re-read on every
  * snooze write in this tab. The desktop inbox panel renders these, and the
- * inbox toggle's "Show inbox, 3 need you" counts the same Needs-you group,
+ * inbox toggle's "Show chats, 3 need you" counts attention in the Needs attention and Pinned groups,
  * so snoozing a row and then hiding the inbox cannot leave the toggle
  * counting a row the panel no longer shows.
  */
@@ -28,8 +33,28 @@ export function useInboxGroups(
   items: HomeWorkItem[],
   now: number,
   workFacts?: WorkFactsById,
+  query = '',
 ): MobileActivityGroup[] {
-  const { visible, dismissed } = useInboxDismissals(items, workFacts);
+  const { namespace } = useAuthorityPersistence();
+  const { pins } = useInboxPins();
+  const term = query.trim().toLocaleLowerCase();
+  const matchingItems = useMemo(
+    () =>
+      term
+        ? items.filter((item) =>
+            [
+              item.title,
+              item.projectLabel,
+              item.agentLabel,
+              item.environmentLabel,
+              workFacts?.get(item.id)?.station?.label,
+            ].some((value) => value?.toLocaleLowerCase().includes(term)),
+          )
+        : items,
+    [items, term, workFacts],
+  );
+  const includeDismissed = Boolean(term);
+  const { visible, dismissed } = useInboxDismissals(matchingItems, workFacts);
   const state = useConversationWorkState();
   const resolution = useMemo(
     () => (state.supported ? new Set(Object.keys(state.settled)) : undefined),
@@ -42,26 +67,100 @@ export function useInboxGroups(
   );
   // `version` is the dependency that re-reads the map after a write.
   // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal for readSnoozes
-  const snoozed = useMemo(() => readSnoozes(now), [now, version]);
+  const snoozed = useMemo(
+    () => readSnoozes(now, namespace),
+    [now, version, namespace],
+  );
+  const windowed = Boolean(resolution) && !term;
+  const settledAt = state.settled;
   return useMemo(
     () => [
-      ...groupMobileActivity(visible, now, snoozed, workFacts, resolution),
-      ...(dismissed.length
-        ? [{ id: 'dismissed' as const, label: 'Dismissed', items: dismissed }]
+      ...groupMobileActivity(
+        visible,
+        now,
+        snoozed,
+        workFacts,
+        resolution,
+        pins,
+      ).map((group) => (windowed ? windowShelf(group, now, settledAt) : group)),
+      ...(includeDismissed && dismissed.length
+        ? [
+            {
+              id: 'dismissed' as const,
+              // Rows marked done on this device, or hidden on the host.
+              label: 'Marked done',
+              items: dismissed,
+            },
+          ]
         : []),
     ],
-    [visible, now, snoozed, workFacts, dismissed, resolution],
+    [
+      visible,
+      now,
+      snoozed,
+      pins,
+      workFacts,
+      dismissed,
+      resolution,
+      includeDismissed,
+      windowed,
+      settledAt,
+    ],
   );
 }
 
-/** How many rows the inbox's Needs-you group holds, from `useInboxGroups`. */
+/** How far back the Settled and Third-party shelves reach before "Show older". */
+export const INBOX_SHELF_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * When a row joined its shelf: a conversation's settlement record, else
+ * (Tasks, or no record) when its work ended. A third-party Session's last
+ * activity.
+ */
+function shelfTime(
+  group: MobileActivityGroup,
+  item: HomeWorkItem,
+  settledAt: Readonly<Record<string, string>>,
+) {
+  if (group.id === 'external') return item.updatedAt;
+  const record = settledAt[item.conversationId ?? item.id];
+  const parsed = record === undefined ? Number.NaN : Date.parse(record);
+  return Number.isFinite(parsed) ? parsed : finishedAtOf(item);
+}
+
+function windowShelf(
+  group: MobileActivityGroup,
+  now: number,
+  settledAt: Readonly<Record<string, string>>,
+): MobileActivityGroup {
+  if (group.id !== 'settled' && group.id !== 'external') return group;
+  const items: HomeWorkItem[] = [];
+  const older: HomeWorkItem[] = [];
+  for (const item of group.items)
+    (now - shelfTime(group, item, settledAt) > INBOX_SHELF_WINDOW_MS
+      ? older
+      : items
+    ).push(item);
+  return older.length ? { ...group, items, older } : group;
+}
+
+/** Counts visible Inbox work that needs attention, including pinned work. */
 export function useInboxNeedsYouCount(
   items: HomeWorkItem[],
   now: number,
+  workFacts?: WorkFactsById,
 ): number {
-  const groups = useInboxGroups(items, now);
-  const group = groups.find((group) => group.id === 'needsYou');
-  return group ? workAttentionCount(group.items, now, group.childrenById) : 0;
+  // The same facts the inbox reads: without them this count's dismissal read
+  // would see an engine-opened turn as waking a row, and restore it.
+  const groups = useInboxGroups(items, now, workFacts);
+  return groups.reduce(
+    (count, group) =>
+      group.id === 'needsYou' || group.id === 'pinned'
+        ? count +
+          workAttentionCount(group.items, now, group.childrenById, workFacts)
+        : count,
+    0,
+  );
 }
 
 /**

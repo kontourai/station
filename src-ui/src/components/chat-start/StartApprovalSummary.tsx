@@ -3,14 +3,21 @@ import { useRef, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
+import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
+import { personalApprovalMode } from '../../lib/account-preference-values';
 import {
   type ApprovalMode,
+  acpApprovalFor,
+  approvalChoiceIndicators,
   approvalModeChipLabel,
   approvalModeDescription,
+  approvalModeKnobSupported,
   approvalModeSourceNote,
+  nonAcpApprovalEngine,
   resolveEffectiveApprovalMode,
 } from '../../utils/approvalMode';
 import { ComposerChoice } from '../ComposerChoice';
+import { ShieldGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 
 /** The chat composer's own picker, loaded only when opened (ApprovalModeChip). */
@@ -28,6 +35,7 @@ const loadComposerModeSheet = () =>
 export function StartApprovalSummary({
   agent,
   executionAgentId,
+  acpConnections,
   projectDefault,
   projectDefaultUnavailable = false,
   pick,
@@ -35,6 +43,11 @@ export function StartApprovalSummary({
 }: {
   agent: AgentData;
   executionAgentId?: string;
+  acpConnections?: readonly {
+    id: string;
+    command?: string | null;
+    stationApprovalRequests?: true;
+  }[];
   /** The selected Project's approval layer, as the server resolved it. */
   projectDefault?: ProjectChatApprovalDefault;
   /** A Project is selected but its layer could not be read. */
@@ -44,36 +57,42 @@ export function StartApprovalSummary({
   onPick?: (mode: ApprovalMode) => void;
 }) {
   const account = useAccountPreferences();
+  const managed = useManagedApprovalCeiling();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const config = useConfig();
   const actual = useAgents().find(
     (entry) => entry.slug === (executionAgentId ?? agent.slug),
   );
-  const engine = actual?.execution?.agentConnectionId;
-  const personalDefault =
-    engine === 'codex'
-      ? account.data?.values.interactiveApprovalModes?.codex
-      : engine === 'claude'
-        ? account.data?.values.interactiveApprovalModes?.claude
-        : engine === 'muse'
-          ? account.data?.values.interactiveApprovalModes?.muse
-          : undefined;
+  const connectionId = actual?.execution?.agentConnectionId;
+  const acp = acpApprovalFor(
+    acpConnections?.find((connection) => connection.id === connectionId),
+  );
+  const engine = acp ? acp.engineId : nonAcpApprovalEngine(connectionId);
   const resolved = resolveEffectiveApprovalMode({
-    engineConnectionId: engine,
+    engineConnectionId: engine ?? undefined,
+    acpControl: acp?.control,
     sessionOverride: pick,
     agentDefault: actual?.execution?.approvalMode,
     projectDefault,
     projectDefaultUnavailable,
-    personalDefault,
+    personalDefault: personalApprovalMode(account.data?.values, engine),
     stationDefault: config?.defaultApprovalMode,
   });
-  if (engine !== 'codex' && engine !== 'claude' && engine !== 'muse')
-    return null;
+  if (!approvalModeKnobSupported(engine, acp?.control)) return null;
+  // #4518: an inherited default above the managed ceiling starts the chat at
+  // the ceiling (the server lowers it), so the chip and the open picker show
+  // that. This start's own pick is shown as picked: above the ceiling the
+  // picker does not offer it, and the server refuses it.
+  const startMode =
+    resolved.source === 'session override'
+      ? resolved.mode
+      : managed.clamp(resolved.mode);
+  const lowered = startMode !== resolved.mode;
   const label =
     resolved.source === 'project unavailable'
       ? 'Set at start'
-      : approvalModeChipLabel(resolved.mode);
+      : approvalModeChipLabel(startMode);
   const title = `${
     resolved.source === 'session override'
       ? 'Chosen for this chat.'
@@ -83,7 +102,9 @@ export function StartApprovalSummary({
           ? engine === 'codex'
             ? approvalModeDescription('connection-default', 'codex')
             : 'The engine has not reported its active approval mode yet.'
-          : `Requested at startup, from ${resolved.source}.`
+          : lowered && managed.summary
+            ? `Requested at startup, from ${resolved.source}, lowered by ${managed.summary.organization}'s policy.`
+            : `Requested at startup, from ${resolved.source}.`
   }${
     resolved.source !== 'session override' &&
     projectDefault?.fallback === 'no-history'
@@ -98,7 +119,12 @@ export function StartApprovalSummary({
     return (
       <ComposerChoice
         className="start-composer__chip"
+        {...approvalChoiceIndicators({
+          mode: startMode,
+          override: resolved.source === 'session override',
+        })}
         caption="Permissions"
+        icon={<ShieldGlyph />}
         value={label}
         aria-label={`${visible}. ${title}`}
         title={title}
@@ -115,7 +141,12 @@ export function StartApprovalSummary({
         aria-label={`${visible}. ${title}`}
         title={title}
         onClick={() => setIsSheetOpen((open) => !open)}
+        {...approvalChoiceIndicators({
+          mode: startMode,
+          override: resolved.source === 'session override',
+        })}
         caption="Permissions"
+        icon={<ShieldGlyph />}
         value={label}
       />
       {isSheetOpen && (
@@ -123,8 +154,8 @@ export function StartApprovalSummary({
           load={loadComposerModeSheet}
           componentProps={{
             triggerRef,
-            effectiveMode: resolved.mode,
-            engineConnectionId: engine,
+            effectiveMode: startMode,
+            engineConnectionId: engine ?? undefined,
             onClose: () => setIsSheetOpen(false),
             onSelect: onPick,
             sourceNote:

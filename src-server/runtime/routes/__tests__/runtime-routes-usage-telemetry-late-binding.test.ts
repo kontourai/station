@@ -15,7 +15,11 @@
  */
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { ProductTelemetryBatch } from '@kontourai/station-contracts/product-telemetry';
-import { PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION } from '@kontourai/station-shared/product-telemetry';
+import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  LITE_TELEMETRY_INVENTORY_REVISION,
+  PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION,
+} from '@kontourai/station-shared/product-telemetry';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { bindOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
@@ -24,6 +28,7 @@ import { ConfigLoader } from '../../../domain/config-loader.js';
 import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { FileSecretBindingAdministration } from '../../../services/secrets/secret-binding-administration.js';
+import { TelemetryLocalState } from '../../../services/telemetry-local-state.js';
 import {
   FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
   USAGE_TELEMETRY_EVENTS,
@@ -154,8 +159,8 @@ const NO_CAPABILITIES = {
   recordNotice: false,
   lower: false,
   raise: false,
-  // Not caller-specific: the write baseline for destinations with no choice.
-  defaults: { kontour: 'lite', operator: 'lite' },
+  // Destinations without a confirmed choice compare against Off.
+  defaults: { kontour: 'off', operator: 'off' },
 };
 
 function loopbackEnv() {
@@ -193,6 +198,21 @@ function configurationRuntime(
 }
 
 const makeTempDir = trackTempDirs();
+// The routes open the home's project room databases; on Windows an open
+// SQLite file keeps its home from being removed (EPERM). Registered after the
+// tracker, so it runs before the homes are removed.
+const openRoutes: { projectRoomRuntime: { close(): Promise<void> } }[] = [];
+afterEach(async () => {
+  for (const routes of openRoutes.splice(0))
+    await routes.projectRoomRuntime.close();
+});
+function configureRuntimeRoutes(
+  context: Parameters<typeof configureRuntimeRoutesProduction>[0],
+) {
+  const result = configureRuntimeRoutesProduction(context);
+  openRoutes.push(result);
+  return result;
+}
 
 const disclosure: Awaited<ReturnType<UsageTelemetryService['disclosure']>> = {
   acknowledged: false,
@@ -222,7 +242,7 @@ describe('configureRuntimeRoutes — late-bound usage telemetry disclosure', () 
     // Exactly the production lifecycle: `configureRuntimeRoutes` runs first
     // and the service does not exist yet.
     let usageTelemetry: UsageTelemetryService | undefined;
-    const result = configureRuntimeRoutesProduction(
+    const result = configureRuntimeRoutes(
       runtimeContext(app, homeDir, {
         usageTelemetry: undefined,
         getUsageTelemetry: () => usageTelemetry,
@@ -504,7 +524,7 @@ describe('persisted telemetry configuration during Agent activation', () => {
       const app = new Hono();
       bindOperatorPrincipal(app);
       let live: UsageTelemetryService | undefined;
-      const mounted = configureRuntimeRoutesProduction(
+      const mounted = configureRuntimeRoutes(
         runtimeContext(app, homeDir, {
           configLoader: loader,
           usageTelemetry: undefined,
@@ -1059,7 +1079,7 @@ describe('product telemetry constructed after a persisted startup edit', () => {
     }
     const app = new Hono();
     bindOperatorPrincipal(app);
-    const mounted = configureRuntimeRoutesProduction(
+    const mounted = configureRuntimeRoutes(
       runtimeContext(app, homeDir, {
         configLoader: loader,
         usageTelemetry: undefined,
@@ -1320,6 +1340,180 @@ describe('product telemetry constructed after a persisted startup edit', () => {
       await runtime.usageTelemetry?.shutdown();
       if (diagnosticFailure)
         diagnosticFailure.message += `\nAfter cleanup: ${JSON.stringify(checkpoint())}`;
+    }
+  });
+});
+
+test('runtime telemetry construction carries daily accounting through to the emitted Lite ping', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime('2026-10-12T12:00:00Z');
+  vi.stubEnv('DO_NOT_TRACK', '0');
+  const home = makeTempDir('runtime-daily-accounting-');
+  const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
+  const config = {
+    defaultModel: '',
+    invokeModel: '',
+    structureModel: '',
+    productTelemetryEndpoint: 'https://receiver.test/lite',
+    telemetryTier: { operator: 'lite', kontour: 'off' },
+  } satisfies AppConfig;
+  const payloads: unknown[] = [];
+  vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+    payloads.push(JSON.parse(String(init.body)));
+    return new Response('{}');
+  });
+  const runtime = configurationRuntime(
+    loader,
+    { debug() {}, info() {}, warn() {}, error() {} },
+    config,
+  );
+  runtime.buildProvenanceSnapshot = null;
+  runtime.orchestrationEventStore = {
+    createPackageMcpAdmissionJournal: () => ({
+      selectedInstallations: () => ({ state: 'observed', installations: [] }),
+    }),
+  };
+  runtime.environmentSecurityService = {
+    devicePairing: { listDevices: () => [] },
+  };
+  let sourceRevision = 1;
+  const readDailyUsage = vi.fn((day: string, _scope: unknown) => [
+    {
+      sourceEventId: 'runtime-turn',
+      provider: 'claude',
+      messages: 0,
+      inputTokens: day === '2026-10-12' ? 10_000 * sourceRevision : 0,
+    },
+  ]);
+  runtime.orchestrationService = {
+    setUsageTelemetry() {},
+    listDailyUsage: readDailyUsage,
+  };
+  runtime.eventBus = new EventBus();
+  try {
+    await loader.loadAppConfig();
+    await loader.updateAppConfig(config);
+    await runtime.initializeUsageTelemetry();
+    await runtime.usageTelemetry.recordLiteNotice(
+      'operator',
+      LITE_TELEMETRY_INVENTORY_REVISION,
+    );
+    await runtime.usageTelemetry.track('engine_turn', {
+      engine: 'claude',
+      outcome: 'completed',
+    });
+    sourceRevision = 2;
+    vi.setSystemTime('2026-10-13T12:00:00Z');
+    await runtime.usageTelemetry.flushDaily();
+    expect(readDailyUsage).toHaveBeenCalledWith(
+      '2026-10-12',
+      INTERNAL_SESSION_READ_SCOPE,
+    );
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      engine_tokens_today: [{ engine: 'claude', bucket: '10k-100k' }],
+    });
+  } finally {
+    await runtime.usageTelemetry?.shutdown();
+    loader.dispose();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  }
+});
+
+describe('a sharing tier saved while the usage-telemetry service is not built yet', () => {
+  const loaders: ConfigLoader[] = [];
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const loader of loaders.splice(0)) {
+      await loader.dispose();
+      await loader.whenWatcherClosed();
+    }
+  });
+
+  test('is refused while an unfinished choice stands, so startup recovery cannot put the earlier tier back over it', async () => {
+    const homeDir = makeTempDir('station-boot-tier-');
+    const loader = new ConfigLoader({
+      projectHomeDir: homeDir,
+      watchFiles: false,
+    });
+    loaders.push(loader);
+    // The earlier run chose Don't share: the preference landed (off), and the
+    // run ended before the choice completed. Its journal names Anonymous as
+    // the tier to put back.
+    const landed = await loader.updateAppConfig({
+      telemetryTier: { operator: 'off', kontour: 'off' },
+    });
+    const local = new TelemetryLocalState(homeDir);
+    await local.createConsentJournal({
+      version: 1,
+      id: 'earlier-run',
+      startedAt: '2026-11-20T10:00:00.000Z',
+      tier: {
+        prior: { operator: 'lite', kontour: 'lite' },
+        intended: { operator: 'off', kontour: 'off' },
+      },
+      records: [],
+    });
+    let telemetry: UsageTelemetryService | undefined;
+    const app = new Hono();
+    bindOperatorPrincipal(app);
+    const mounted = configureRuntimeRoutes(
+      runtimeContext(app, homeDir, {
+        configLoader: loader,
+        usageTelemetry: undefined,
+        getUsageTelemetry: () => telemetry,
+      }),
+    );
+    await mounted.kitLifecycleReady;
+    const put = (body: unknown) =>
+      app.request(
+        '/config/app',
+        {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        loopbackEnv(),
+      );
+    const tiers = async () => (await loader.loadAppConfig()).telemetryTier;
+
+    // Boot: HTTP answers, the service does not exist, a journal stands.
+    const refused = await put({ telemetryTier: { operator: 'lite' } });
+    expect(refused.status, 'a tier was saved over a standing journal').toBe(
+      500,
+    );
+    expect(await refused.json()).toMatchObject({
+      code: 'telemetry_consent_recovery_pending',
+    });
+    expect(await tiers()).toEqual(landed.telemetryTier);
+    expect(local.pendingConsent()).toBe(true);
+    // A write that changes no tier is not held up.
+    expect((await put({ telemetryTier: { operator: 'off' } })).status).toBe(
+      200,
+    );
+
+    // The service is built and recovers; the same save then goes through the
+    // lock, after the earlier choice is undone, and is the last word.
+    telemetry = new UsageTelemetryService({
+      homeDir,
+      appConfig: landed,
+      version: '1.2.3',
+      logger: { debug() {}, warn() {} },
+      env: { STATION_STDOUT_HANDSHAKE: '1' },
+      configStore: loader,
+      fetch: vi.fn(),
+    });
+    try {
+      expect((await put({ telemetryTier: { operator: 'off' } })).status).toBe(
+        200,
+      );
+      expect(local.pendingConsent()).toBe(false);
+      expect((await tiers())?.operator).toBe('off');
+    } finally {
+      await telemetry.shutdown();
     }
   });
 });

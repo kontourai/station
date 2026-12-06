@@ -1,0 +1,7 @@
+{
+  "revision": "b0abeac5410a3aa228db2258b2dc89d7eaf0d1a6",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Rechecked the one row citing FoundEngines.tsx: it names it as the owner of what Home shows; round 2 only changes how the chooser returns focus, so the row holds.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}

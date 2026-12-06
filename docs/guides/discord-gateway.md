@@ -8,7 +8,7 @@ conversation the channel is bound to, and posts the reply back to the channel.
 It is off by default. There is no Settings editor, CLI command or environment
 variable for configuring it yet: an operator writes one private JSON file in
 the Station home and restarts Station. With the Chat apps preview on, the
-operator can inspect gateway capability status in [Connections](connections.md#integration-capability-status).
+operator can inspect gateway capability status in [Customize › Tools](connections.md#integration-capability-status).
 
 The runtime starts the gateway in
 [station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts). The
@@ -218,6 +218,9 @@ Station answers in the channel when it cannot run a turn:
 - **Hosted Stations:** a Station running in hosted tenant mode cannot start
   turns from Discord; every message receives "Station could not start this
   turn."
+- **Managed policy:** under a [managed policy](managed-policy.md#network-exposure)
+  that allows no remote clients, the gateway does not connect, and its status
+  is `unavailable` with the policy's sentence. The configuration is kept.
 
 ## Monitoring
 

@@ -87,6 +87,7 @@ vi.mock('../contexts/NavigationContext', () => {
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
   useIsMobile: () => false,
+  useStackedListDetail: () => false,
   MOBILE_MEDIA_QUERY: '(max-width: 768px)',
 }));
 
@@ -108,8 +109,6 @@ const CSS_PATHS = [
   resolve(HERE, '../components/badges/EngineChip.css'),
   resolve(HERE, '../components/icons/BrandIcon.css'),
   resolve(HERE, '../components/status/StatusGlyph.css'),
-  resolve(HERE, '../views/activity/ActivityRowMenu.css'),
-  resolve(HERE, '../views/SessionsView.css'),
 ];
 
 Object.defineProperty(window, 'matchMedia', {

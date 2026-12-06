@@ -41,6 +41,7 @@ export interface SessionContextCardProps {
   /** The inbox row's status line for this chat (the ladder), or none yet. */
   status: { text: string; tone: WorkStatusTone } | null;
   backgroundTasksRunning: number;
+  backgroundTasksLimited?: boolean;
   onOpenBackgroundTasks?: () => void;
   /** The composer queue's own count ("N pending messages"). */
   pendingMessages: number;
@@ -55,6 +56,21 @@ export interface SessionContextCardProps {
   inventory?: {
     onOpen: (trigger: HTMLElement) => void;
   };
+  /**
+   * Where this chat came from (a delegating Task), as the dock words it. A
+   * fact, not a command, so it is a row here rather than a disabled row of
+   * the More menu.
+   */
+  origin?: string;
+  /**
+   * The chat's clipboard commands (Copy chat ID, session ID, folder path).
+   * They live here, beside the facts they copy, rather than in the More menu.
+   */
+  copyActions?: readonly {
+    key: string;
+    label: string;
+    onSelect: (trigger: HTMLElement) => void;
+  }[];
 }
 
 /** A folder Station made for this chat, named instead of shown as its hash path. */
@@ -71,22 +87,33 @@ function Row({
   icon,
   children,
   onSelect,
-  actionLabel,
+  actionHint,
 }: {
   label: string;
   icon?: ReactNode;
   children: ReactNode;
   onSelect?: () => void;
-  /** The row's accessible name when it is a button. */
-  actionLabel?: string;
+  /**
+   * Where a button row goes, said to a screen reader after the words it shows.
+   * The row is named by those words and not by a label of its own, so the name
+   * always carries what is on screen (Label in Name); the spaces keep the
+   * words apart in that name.
+   */
+  actionHint?: string;
 }) {
   const body = (
     <>
       <span className="session-context-card__label">
         {icon}
         {label}
-      </span>
+      </span>{' '}
       <span className="session-context-card__value">{children}</span>
+      {onSelect && actionHint ? (
+        <>
+          {' '}
+          <span className="sr-only">{actionHint}</span>
+        </>
+      ) : null}
     </>
   );
   return (
@@ -95,7 +122,6 @@ function Row({
         <button
           type="button"
           className="session-context-card__action"
-          aria-label={actionLabel}
           onClick={onSelect}
         >
           {body}
@@ -123,11 +149,7 @@ function PullRequestsRow({
     <Row
       label="Pull requests"
       onSelect={onOpenChatDetails}
-      actionLabel={
-        links.error
-          ? 'Pull requests unavailable — open chat details'
-          : `${observed.length} linked pull request${observed.length === 1 ? '' : 's'} — open chat details`
-      }
+      actionHint="Open chat details"
     >
       {links.error ? (
         <span className="session-context-card__gap">
@@ -174,11 +196,14 @@ export function SessionContextRows({
   onOpenChanges,
   status,
   backgroundTasksRunning,
+  backgroundTasksLimited,
   onOpenBackgroundTasks,
   pendingMessages,
   conversationId,
   onOpenChatDetails,
   inventory,
+  origin,
+  copyActions,
   wrap = (action) => action(),
   inventoryTrigger,
 }: SessionContextCardProps & {
@@ -200,11 +225,7 @@ export function SessionContextRows({
             label="Workspace"
             icon={<FolderGlyph className="session-context-card__glyph" />}
             onSelect={run(workspace.action?.onSelect)}
-            actionLabel={
-              workspace.action
-                ? `${workspace.action.label} — ${workspace.projectName ?? (workspace.managed ? MANAGED_WORKSPACE_LABEL : workspace.directory)}`
-                : undefined
-            }
+            actionHint={workspace.action?.label}
           >
             <span
               className="session-context-card__primary"
@@ -248,11 +269,7 @@ export function SessionContextRows({
             label="Branch"
             icon={<BranchGlyph className="session-context-card__glyph" />}
             onSelect={run(onOpenChanges)}
-            actionLabel={
-              onOpenChanges
-                ? `Changed files — ${changed} on ${gitStatus.branch}`
-                : undefined
-            }
+            actionHint="Open changed files"
           >
             <span className="session-context-card__primary">
               {gitStatus.branch}
@@ -270,18 +287,7 @@ export function SessionContextRows({
           <Row
             label="Activity"
             onSelect={run(onOpenBackgroundTasks)}
-            actionLabel={
-              onOpenBackgroundTasks
-                ? [
-                    status?.text,
-                    backgroundTasksRunning > 0
-                      ? `Background tasks — ${backgroundTasksRunning} running`
-                      : 'Background tasks',
-                  ]
-                    .filter(Boolean)
-                    .join(', ')
-                : undefined
-            }
+            actionHint="Open background tasks"
           >
             {status ? (
               <span
@@ -293,7 +299,7 @@ export function SessionContextRows({
             ) : null}
             <span className="session-context-card__secondary">
               {backgroundTasksRunning > 0
-                ? `Background tasks — ${backgroundTasksRunning} running`
+                ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
                 : 'No background tasks running'}
             </span>
             {pendingMessages > 0 ? (
@@ -302,6 +308,11 @@ export function SessionContextRows({
                 {pendingMessages === 1 ? '' : 's'}
               </span>
             ) : null}
+          </Row>
+        ) : null}
+        {origin ? (
+          <Row label="From">
+            <span className="session-context-card__primary">{origin}</span>
           </Row>
         ) : null}
         {conversationId ? (
@@ -314,19 +325,35 @@ export function SessionContextRows({
       {conversationId ? (
         <SessionScheduledSection conversationId={conversationId} wrap={wrap} />
       ) : null}
-      {inventory ? (
+      {inventory || copyActions?.length ? (
         <div className="session-context-card__footer">
-          <button
-            type="button"
-            className="session-context-card__link"
-            aria-haspopup="dialog"
-            onClick={(event) => {
-              const trigger = inventoryTrigger ?? event.currentTarget;
-              wrap(() => inventory.onOpen(trigger));
-            }}
-          >
-            Chat inventory
-          </button>
+          {inventory ? (
+            <button
+              type="button"
+              className="session-context-card__link"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                const trigger = inventoryTrigger ?? event.currentTarget;
+                wrap(() => inventory.onOpen(trigger));
+              }}
+            >
+              Chat inventory
+            </button>
+          ) : null}
+          {copyActions?.map((action) => (
+            <button
+              key={action.key}
+              type="button"
+              className="session-context-card__link"
+              data-kind="copy"
+              onClick={(event) => {
+                const trigger = inventoryTrigger ?? event.currentTarget;
+                wrap(() => action.onSelect(trigger));
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
         </div>
       ) : null}
     </>

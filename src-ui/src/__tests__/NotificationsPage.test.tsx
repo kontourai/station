@@ -7,13 +7,15 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const clearActivity = vi.fn();
 const dismiss = vi.fn();
@@ -26,73 +28,140 @@ let notifications: Notification[] = [];
 let notificationsError: Error | null = null;
 let attention: AttentionProjection = { items: [], pendingCount: 0 };
 let sessions: OrchestrationSessionSummary[] = [];
+// The person's own feed (#4799), at the SDK boundary.
+let personFeed: Notification[] = [];
+let personFeedPending = false;
+let hostScope = true;
+const markPersonRead = vi.fn(async () => 'read');
 
 // Snooze is a Feature Preview; off unless a test turns it on.
 let snoozePreviews: { id: string; enabled: boolean }[] = [];
 const snoozeAttention = vi.fn();
 const unsnoozeAttention = vi.fn();
 const snoozeNotification = vi.fn();
+let useRealUnsnooze = false;
 
+import { undoLatestAction } from '../components/undo/UndoableActionShortcut';
+import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
 import { chooseRowAction } from './helpers/row-menu';
 
-vi.mock('@kontourai/station-sdk', () => ({
-  useNotificationsQuery: () => ({
-    data: notifications,
-    error: notificationsError,
-    isLoading: false,
-  }),
-  useAttentionQuery: () => ({ data: attention, isLoading: false }),
-  useDevicePresentation: () => undefined,
-  useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
-  useSnoozeAttentionItemMutation: () => ({
-    mutate: snoozeAttention,
-    isPending: false,
-  }),
-  useUnsnoozeAttentionItemMutation: () => ({
-    mutate: unsnoozeAttention,
-    isPending: false,
-  }),
-  useSnoozeNotificationMutation: () => ({
-    mutate: snoozeNotification,
-    isPending: false,
-  }),
-  useOrchestrationSessionsQuery: () => ({ data: sessions, isSuccess: true }),
-  useQueryClient: () => ({ invalidateQueries }),
-  sendOrchestrationTurn: vi.fn(),
-  useClearNotificationActivityMutation: () => ({
-    mutate: clearActivity,
-  }),
-  useDismissNotificationMutation: () => ({
-    isPending: false,
-    mutate: dismiss,
-  }),
-  useNotificationActionMutation: () => ({
-    isPending: false,
-    mutate: action,
-  }),
-  DevicePairingRequestActionError: class extends Error {},
-  useConfirmDevicePairingRequestMutation: () => ({
-    isPending: false,
-    error: null,
-    mutate: confirmPairing,
-  }),
-  useSystemStatusForApiBaseQuery: () => ({ data: undefined }),
-  useDenyDevicePairingRequestMutation: () => ({
-    isPending: false,
-    error: null,
-    mutate: denyPairing,
-  }),
-  useAcknowledgeAttentionItemMutation: () => ({
-    isPending: false,
-    mutate: acknowledgeAttentionItem,
-  }),
-  acknowledgeAttentionItem: sdkMocks.acknowledgeAttentionItem,
+afterEach(() => resetUndoableActionsForTest());
+
+/**
+ * Mark done on the page holds its write behind the notice's Undo; closing
+ * the notice (its window ends, or it is dismissed) is what commits it.
+ */
+async function commitMarkDone() {
+  await act(async () => {
+    for (const toast of toastStore.getSnapshot())
+      if (toast.id.startsWith('undoable-')) toastStore.dismiss(toast.id);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [],
 }));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [] }),
+}));
+
+vi.mock('@kontourai/station-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof import('@kontourai/station-sdk')>();
+  return {
+    useNotificationsQuery: () => ({
+      data: notifications,
+      error: notificationsError,
+      isLoading: false,
+    }),
+    useAttentionQuery: () => ({ data: attention, isLoading: false }),
+    useDevicePresentation: () => undefined,
+    useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
+    // The page's Mark done writes through the plain function after its Undo
+    // window; the row hooks write through the mutation below.
+    dismissNotification: (id: string) => {
+      dismiss(id);
+      return Promise.resolve();
+    },
+    useSnoozeAttentionItemMutation: (apiBase?: string) => {
+      const mutation = sdk.useSnoozeAttentionItemMutation(apiBase);
+      return useRealUnsnooze
+        ? mutation
+        : { mutate: snoozeAttention, isPending: false };
+    },
+    useUnsnoozeAttentionItemMutation: (apiBase?: string) => {
+      const mutation = sdk.useUnsnoozeAttentionItemMutation(apiBase);
+      return useRealUnsnooze
+        ? mutation
+        : { mutate: unsnoozeAttention, isPending: false };
+    },
+    useSnoozeNotificationMutation: () => ({
+      mutate: snoozeNotification,
+      isPending: false,
+    }),
+    useOrchestrationSessionsQuery: () => ({ data: sessions, isSuccess: true }),
+    useQueryClient: () => ({ invalidateQueries }),
+    sendOrchestrationTurn: vi.fn(),
+    useClearNotificationActivityMutation: () => ({
+      mutate: clearActivity,
+    }),
+    useDismissNotificationMutation: () => ({
+      isPending: false,
+      mutate: dismiss,
+    }),
+    useNotificationActionMutation: () => ({
+      isPending: false,
+      mutate: action,
+    }),
+    DevicePairingRequestActionError: class extends Error {},
+    useConfirmDevicePairingRequestMutation: () => ({
+      isPending: false,
+      error: null,
+      mutate: confirmPairing,
+    }),
+    useSystemStatusForApiBaseQuery: () => ({ data: undefined }),
+    useDenyDevicePairingRequestMutation: () => ({
+      isPending: false,
+      error: null,
+      mutate: denyPairing,
+    }),
+    useAcknowledgeAttentionItemMutation: () => ({
+      isPending: false,
+      mutate: acknowledgeAttentionItem,
+    }),
+    acknowledgeAttentionItem: sdkMocks.acknowledgeAttentionItem,
+    usePersonNotificationsQuery: () =>
+      personFeedPending
+        ? {
+            data: undefined,
+            isError: false,
+            isSuccess: false,
+            refetch: vi.fn(),
+          }
+        : {
+            data: personFeed,
+            isError: false,
+            isSuccess: true,
+            refetch: vi.fn(),
+          },
+    useMarkPersonNotificationReadMutation: () => ({
+      mutateAsync: markPersonRead,
+    }),
+  };
+});
 
 const acknowledgeAttentionItem = sdkMocks.acknowledgeAttentionItem;
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useHostRequestAuthorityScope: () =>
+    hostScope
+      ? {
+          apiBase: 'http://station.test',
+          authorityKey: 'host',
+          isCurrent: () => true,
+        }
+      : undefined,
 }));
 
 const navigate = vi.fn();
@@ -100,7 +169,9 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
 }));
 
+import userEvent from '@testing-library/user-event';
 import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
+import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { NotificationsPage } from '../pages/NotificationsPage';
 
@@ -183,6 +254,10 @@ describe('NotificationsPage', () => {
     notificationsError = null;
     attention = { items: [], pendingCount: 0 };
     sessions = [];
+    personFeed = [];
+    personFeedPending = false;
+    hostScope = true;
+    markPersonRead.mockClear();
     clearActivity.mockReset();
     dismiss.mockReset();
     action.mockReset();
@@ -208,7 +283,7 @@ describe('NotificationsPage', () => {
             notificationId: 'notif-1',
             notificationSource: 'approval-inbox',
           },
-          actions: [{ id: 'accept', label: 'Allow Once', variant: 'primary' }],
+          actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
         },
       ],
     };
@@ -216,7 +291,7 @@ describe('NotificationsPage', () => {
     renderPage();
 
     expect(screen.getAllByText('Approval request').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByText('Allow Once'));
+    fireEvent.click(screen.getByText('Allow once'));
     expect(action).toHaveBeenCalledWith(
       { actionId: 'accept', id: 'notif-1' },
       { onSuccess: expect.any(Function) },
@@ -425,12 +500,7 @@ describe('NotificationsPage', () => {
     };
     renderPage();
     expect(
-      screen.getByText(/That approval request isn’t available/i),
-    ).toBeTruthy();
-    // The load-bearing promise, and the reason this message exists at all:
-    // Station declines to substitute a different approval (archive#3965).
-    expect(
-      screen.getByText(/won’t open a different one in its place/i),
+      screen.getByText('That approval request is no longer available.'),
     ).toBeTruthy();
     expect(document.activeElement).not.toBe(
       screen.getByTestId('attention-item'),
@@ -470,12 +540,7 @@ describe('NotificationsPage', () => {
     );
     renderPage();
     expect(
-      screen.getByText(/That approval request isn’t available/i),
-    ).toBeTruthy();
-    // The load-bearing promise, and the reason this message exists at all:
-    // Station declines to substitute a different approval (archive#3965).
-    expect(
-      screen.getByText(/won’t open a different one in its place/i),
+      screen.getByText('That approval request is no longer available.'),
     ).toBeTruthy();
     expect(screen.queryByText('All caught up')).toBeNull();
   });
@@ -493,6 +558,109 @@ describe('NotificationsPage', () => {
       screen.getByRole('button', { name: 'Dismiss eligible items' }),
     ).toHaveProperty('disabled', true);
   });
+
+  // #4799: a mention in the person's own feed, in the exact stored shape.
+  test.each([
+    { inbox: 'empty', key: '{Enter}' },
+    { inbox: 'non-empty', key: ' ' },
+  ])(
+    'For you shows an unread mention with a $inbox host inbox, never beside All caught up, and opens it from the keyboard',
+    async ({ inbox, key }) => {
+      const id = 'c1000000-0000-4000-8000-000000000001';
+      const messageId = 'a1000000-0000-4000-8000-000000000009';
+      const path = `/projects/room-live?section=room&message=${messageId}`;
+      const at = '2026-11-15T12:00:00.000Z';
+      personFeed = [
+        {
+          id,
+          source: 'project-room',
+          category: 'room-mention',
+          title: 'Lin mentioned you in #general',
+          body: '@Ada the pricing copy is ready.',
+          priority: 'normal',
+          status: 'delivered',
+          scheduledAt: null,
+          deliveredAt: at,
+          metadata: {
+            projectSlug: 'room-live',
+            messageId,
+            envelope: {
+              v: 1,
+              source: { kind: 'system', subsystem: 'project-room' },
+              audience: {
+                kind: 'principal',
+                principalId: 'human:local:ada',
+                projectId: 'project-room-live',
+              },
+              urgency: 'attention',
+              target: { kind: 'path', path },
+              interrupt: 'default',
+            },
+          },
+          createdAt: at,
+          updatedAt: at,
+        } as Notification,
+      ];
+      if (inbox === 'non-empty')
+        notifications = [
+          {
+            id: 'activity-1',
+            source: 'scheduler',
+            category: 'turn-completed',
+            title: 'Your agent finished',
+            priority: 'normal',
+            status: 'delivered',
+            scheduledAt: null,
+            deliveredAt: at,
+            createdAt: at,
+            updatedAt: at,
+          } as Notification,
+        ];
+      const open = vi
+        .spyOn(navigationStore, 'navigate')
+        .mockImplementation(() => {});
+      try {
+        renderPage();
+        const forYou = screen.getByRole('region', { name: 'For you' });
+        const row = within(forYou).getByRole('button', {
+          name: /Lin mentioned you in #general, unread/,
+        });
+        expect(screen.queryByText('All caught up')).toBeNull();
+        row.focus();
+        await userEvent.keyboard(key);
+        await waitFor(() =>
+          expect(markPersonRead).toHaveBeenCalledWith(
+            expect.objectContaining({ id }),
+          ),
+        );
+        expect(open).toHaveBeenCalledWith(path);
+      } finally {
+        open.mockRestore();
+      }
+    },
+  );
+
+  // The cases above all used a settled person feed with a host scope, so none
+  // could see what an empty host inbox shows while the feed is still loading
+  // or when no host scope exists to read it. "All caught up" may be claimed
+  // only after a successful feed answered with no mentions.
+  test.each([
+    { name: 'person feed still loading', pending: true, scope: true },
+    { name: 'no host scope to read it', pending: false, scope: false },
+  ])(
+    'an empty host inbox with the $name never claims All caught up',
+    ({ pending, scope }) => {
+      personFeedPending = pending;
+      hostScope = scope;
+      renderPage();
+      expect(screen.queryByText('All caught up')).toBeNull();
+      expect(screen.queryByRole('region', { name: 'For you' })).toBeNull();
+      if (pending)
+        expect(
+          screen.getByRole('status', { name: 'Loading notifications' }),
+        ).toBeTruthy();
+    },
+  );
 
   test('filters both inbox sections and stores shareable filters in the URL', () => {
     const timestamp = '2026-08-11T12:00:00.000Z';
@@ -590,7 +758,7 @@ describe('NotificationsPage', () => {
     renderPage();
 
     expect(screen.getByText('Unable to load notifications')).toBeTruthy();
-    expect(screen.getByText('Notification service unavailable')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(invalidateQueries).toHaveBeenCalledWith({
@@ -635,7 +803,7 @@ describe('NotificationsPage', () => {
             notificationId: 'active',
             notificationSource: 'approval-inbox',
           },
-          actions: [{ id: 'accept', label: 'Allow Once' }],
+          actions: [{ id: 'accept', label: 'Allow once' }],
         },
       ],
     };
@@ -775,7 +943,7 @@ describe('NotificationsPage', () => {
             notificationId: 'notif-approval',
             notificationSource: 'approval-inbox',
           },
-          actions: [{ id: 'accept', label: 'Allow Once' }],
+          actions: [{ id: 'accept', label: 'Allow once' }],
         },
       ],
     };
@@ -837,7 +1005,7 @@ describe('NotificationsPage', () => {
             notificationId: 'notif-approval',
             notificationSource: 'approval-inbox',
           },
-          actions: [{ id: 'accept', label: 'Allow Once' }],
+          actions: [{ id: 'accept', label: 'Allow once' }],
         },
       ],
     };
@@ -947,7 +1115,7 @@ describe('NotificationsPage', () => {
     await waitFor(() =>
       expect(
         within(screen.getByRole('dialog')).getByText(
-          /1 of 2 could not be dismissed: Could not record dismissal/,
+          /1 of 2 could not be dismissed: Try again in a moment/,
         ),
       ).toBeTruthy(),
     );
@@ -1034,7 +1202,7 @@ describe('NotificationsPage', () => {
   // for `status === 'delivered'` — an `expired` (or still-`pending`)
   // notification, exactly the stale-pairing-request shape the issue
   // reported, had no dismiss affordance at all.
-  test('an expired notification still offers a Dismiss button', () => {
+  test('an expired notification still offers a Dismiss button', async () => {
     notifications = [
       {
         id: 'notif-expired',
@@ -1052,6 +1220,9 @@ describe('NotificationsPage', () => {
 
     expect(screen.getByText('Pairing request expired')).toBeTruthy();
     chooseRowAction('Dismiss');
+    // Held behind its Undo until the notice closes.
+    expect(dismiss).not.toHaveBeenCalled();
+    await commitMarkDone();
     expect(dismiss).toHaveBeenCalledWith('notif-expired');
   });
 
@@ -1080,7 +1251,7 @@ describe('NotificationsPage', () => {
 
   // archive#1914: a `session-failed` attention item's "Dismiss" acknowledges
   // it (a stored ack, not a notification delete) rather than doing nothing.
-  test('dismissing a session-failed attention item acknowledges it', () => {
+  test('dismissing a session-failed attention item acknowledges it', async () => {
     const timestamp = new Date().toISOString();
     attention = {
       pendingCount: 1,
@@ -1101,10 +1272,144 @@ describe('NotificationsPage', () => {
     renderPage();
 
     expect(screen.getByText('Needs attention (1)')).toBeTruthy();
-    chooseRowAction('Dismiss');
+    chooseRowAction('Mark done');
+    await commitMarkDone();
     expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
       'session-failed:thread-boom',
+      expect.any(String),
     );
+  });
+
+  // One failed run, one row: the failed Session's attention row stands for
+  // the same thread's failed-turn notification.
+  describe('one failed run, one row', () => {
+    const timestamp = new Date().toISOString();
+    const failedSession = (acknowledgedAt?: string) => ({
+      id: 'session-failed:thread-boom',
+      kind: 'session-failed' as const,
+      title: 'Upgrade the test runner',
+      body: 'Engine exited with code 1',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      ...(acknowledgedAt ? { acknowledgedAt } : {}),
+      openHref: '/?surface=activity&session=thread-boom',
+      source: { threadId: 'thread-boom' },
+    });
+    const turnFailed = (id: string, threadId: string): Notification => ({
+      id,
+      source: 'turn-completion',
+      category: 'turn-failed',
+      title: 'Your agent needs attention',
+      priority: 'high',
+      status: 'delivered',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      metadata: { sessionId: threadId, threadId, turnId: `${id}-turn` },
+    });
+    beforeEach(() => {
+      attention = { pendingCount: 1, items: [failedSession()] };
+      notifications = [
+        turnFailed('pair', 'thread-boom'),
+        turnFailed('other', 'thread-other'),
+      ];
+    });
+
+    test('lists the pair once, and Mark done marks its notification done too', async () => {
+      renderPage();
+      // The pair's notification is not a second row; another thread's is.
+      expect(screen.getAllByText('Your agent needs attention')).toHaveLength(1);
+      expect(screen.getByText('Showing 1 of 1 activity items')).toBeTruthy();
+      chooseRowAction('Mark done');
+      // The row leaves at once; the write waits behind the notice's Undo.
+      expect(screen.queryByText('Upgrade the test runner')).toBeNull();
+      expect(acknowledgeAttentionItem).not.toHaveBeenCalled();
+      await commitMarkDone();
+      expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
+        'session-failed:thread-boom',
+        expect.any(String),
+      );
+      expect(dismiss).toHaveBeenCalledWith('pair');
+      expect(dismiss).not.toHaveBeenCalledWith('other');
+    });
+
+    test('offers a category chip only for rows the page lists', () => {
+      // `pair` is folded into its Session row; `other` is its own row.
+      renderPage();
+      const chips = () =>
+        screen
+          .getAllByRole('button', { pressed: false })
+          .map((button) => button.textContent)
+          .filter((label) => /failed/i.test(label ?? ''));
+      expect(chips()).toContain('Turn failed');
+
+      // With only the folded notification left, a Turn failed chip would lead
+      // to "Needs attention (0 of 1)" and "No matching activity".
+      notifications = [turnFailed('pair', 'thread-boom')];
+      cleanup();
+      renderPage();
+      expect(chips()).toContain('Session failed');
+      expect(chips()).not.toContain('Turn failed');
+    });
+
+    test('the heading stops counting a row hidden behind its Undo, and counts it again on Undo', () => {
+      renderPage();
+      const heading = () =>
+        screen.getByRole('heading', { name: /^Needs attention/ }).textContent;
+      expect(heading()).toContain('(1)');
+      chooseRowAction('Mark done');
+      expect(heading()).not.toContain('(1)');
+      act(() => {
+        expect(undoLatestAction()).toBe(true);
+      });
+      expect(heading()).toContain('(1)');
+    });
+
+    test('Undo (and ⌘Z) takes Mark done back before anything is written', async () => {
+      renderPage();
+      chooseRowAction('Mark done');
+      expect(screen.queryByText('Upgrade the test runner')).toBeNull();
+      act(() => {
+        expect(undoLatestAction()).toBe(true);
+      });
+      expect(screen.getByText('Upgrade the test runner')).toBeTruthy();
+      await commitMarkDone();
+      expect(acknowledgeAttentionItem).not.toHaveBeenCalled();
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    test('a run already marked done does not come back as its notification', () => {
+      attention = {
+        pendingCount: 0,
+        items: [failedSession(timestamp)],
+      };
+      notifications = [
+        { ...turnFailed('pair', 'thread-boom'), status: 'dismissed' },
+        turnFailed('other', 'thread-other'),
+      ];
+      renderPage();
+      expect(screen.getAllByText('Your agent needs attention')).toHaveLength(1);
+      expect(screen.getByText('Showing 1 of 1 activity items')).toBeTruthy();
+    });
+
+    test('the bulk action marks the paired notification done with its row', async () => {
+      renderPage();
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Dismiss eligible items/ }),
+      );
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: /^Dismiss eligible items/,
+        }),
+      );
+      await waitFor(() =>
+        expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
+          'session-failed:thread-boom',
+          expect.any(String),
+        ),
+      );
+      await waitFor(() => expect(dismiss).toHaveBeenCalledWith('pair'));
+      expect(dismiss).not.toHaveBeenCalledWith('other');
+    });
   });
 });
 
@@ -1307,7 +1612,7 @@ describe('NotificationsPage attention count scope', () => {
    * with the acknowledgement recorded, exactly as the invalidation-driven
    * refetch does.
    */
-  test('acknowledging an item moves the heading and the badge together', () => {
+  test('acknowledging an item moves the heading and the badge together', async () => {
     attention = {
       pendingCount: 2,
       items: [
@@ -1319,9 +1624,11 @@ describe('NotificationsPage attention count scope', () => {
     const page = renderPage();
     expect(attentionHeading()).toBe('Needs attention (2)');
 
-    chooseRowAction('Dismiss');
+    chooseRowAction('Mark done');
+    await commitMarkDone();
     expect(acknowledgeAttentionItem).toHaveBeenCalledWith(
       'session-failed:boom',
+      expect.any(String),
     );
 
     attention = {
@@ -1471,6 +1778,166 @@ describe('NotificationsPage snoozed items (Feature Preview)', () => {
     ];
   });
 
+  describe('Wake now through the SDK HTTP mutation', () => {
+    beforeEach(() => {
+      useRealUnsnooze = true;
+      snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
+      act(() => {
+        toastStore.clear();
+        toastStore.clearHistory();
+      });
+    });
+
+    afterEach(() => {
+      useRealUnsnooze = false;
+      snoozePreviews = [];
+      vi.unstubAllGlobals();
+      act(() => {
+        toastStore.clear();
+        toastStore.clearHistory();
+      });
+    });
+
+    test('a rejected Wake now keeps the item, explains the failure and leaves retry available', async () => {
+      const request = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          expect(String(input)).toBe(
+            'http://station.test/api/attention/session-failed%3Ab/snooze',
+          );
+          expect(init?.method).toBe('DELETE');
+          return Response.json(
+            { success: false, error: 'Snooze storage is unavailable' },
+            { status: 503 },
+          );
+        },
+      );
+      vi.stubGlobal('fetch', request);
+      renderPage();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Wake now' }));
+
+      await waitFor(() =>
+        expect(
+          screen.getByText(/Couldn't wake it:.*Try again in a moment/),
+        ).toBeTruthy(),
+      );
+      expect(screen.getByText('Snoozed failure')).toBeTruthy();
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(
+        screen
+          .getByRole('button', { name: 'Wake now' })
+          .hasAttribute('disabled'),
+      ).toBe(false);
+    });
+
+    test('Wake now serializes requests while only the active row reports pending', async () => {
+      attention.items.push({
+        id: 'session-failed:c',
+        kind: 'session-failed',
+        title: 'Another snoozed failure',
+        createdAt: stamp,
+        updatedAt: stamp,
+        openHref: '/?surface=activity&session=c',
+        source: { threadId: 'c' },
+        snoozedUntil: later,
+      });
+      let respond!: (response: Response) => void;
+      const response = new Promise<Response>((resolve) => {
+        respond = resolve;
+      });
+      const request = vi.fn(
+        (_input: RequestInfo | URL, _init?: RequestInit) => response,
+      );
+      vi.stubGlobal('fetch', request);
+      renderPage();
+      const buttons = screen.getAllByRole('button', { name: 'Wake now' });
+      expect(buttons).toHaveLength(2);
+      const [button, otherButton] = buttons;
+
+      fireEvent.click(button);
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+      try {
+        await waitFor(() => expect(button.hasAttribute('disabled')).toBe(true));
+        expect(button.textContent).toBe('Waking…');
+        expect(otherButton.textContent).toBe('Wake now');
+        expect(otherButton.hasAttribute('disabled')).toBe(true);
+        fireEvent.click(button);
+        fireEvent.click(otherButton);
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(String(request.mock.calls[0]?.[0])).toBe(
+          'http://station.test/api/attention/session-failed%3Ab/snooze',
+        );
+      } finally {
+        await act(async () => {
+          respond(Response.json({ success: true }));
+          await response;
+        });
+      }
+    });
+
+    test('Undo retains its action until the wake response settles and can retry a rejection', async () => {
+      let rejectUndo!: (response: Response) => void;
+      const undoResponse = new Promise<Response>((resolve) => {
+        rejectUndo = resolve;
+      });
+      let deleteRequests = 0;
+      const request = vi.fn(
+        async (_input: RequestInfo | URL, init?: RequestInit) => {
+          if (init?.method === 'POST') {
+            return Response.json({
+              success: true,
+              data: { snoozedUntil: later },
+            });
+          }
+          expect(init?.method).toBe('DELETE');
+          deleteRequests += 1;
+          if (deleteRequests > 1) {
+            return Response.json({ success: true });
+          }
+          return undoResponse;
+        },
+      );
+      vi.stubGlobal('fetch', request);
+      renderPage();
+      chooseRowAction('In 1 hour');
+      await waitFor(() => expect(toastStore.getSnapshot().length).toBe(1));
+      const notice = toastStore.getSnapshot()[0];
+      expect(notice.actions?.[0].label).toBe('Undo');
+
+      act(() => toastStore.runAction(notice.id, 0));
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+      try {
+        expect(
+          toastStore.getSnapshot().find((item) => item.id === notice.id)
+            ?.pendingAction,
+        ).toBe(0);
+      } finally {
+        await act(async () => {
+          rejectUndo(
+            Response.json(
+              { success: false, error: 'Snooze storage is unavailable' },
+              { status: 503 },
+            ),
+          );
+          await undoResponse;
+        });
+      }
+      await waitFor(() =>
+        expect(
+          toastStore.getSnapshot().find((item) => item.id === notice.id)
+            ?.actionError,
+        ).toBe('Action failed. Try again.'),
+      );
+      act(() => toastStore.runAction(notice.id, 0));
+      await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+      await waitFor(() =>
+        expect(
+          toastStore.getSnapshot().some((item) => item.id === notice.id),
+        ).toBe(false),
+      );
+    });
+  });
+
   test('with the preview on, snoozed rows leave their lists for one Snoozed section', () => {
     snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
     renderPage();
@@ -1485,8 +1952,26 @@ describe('NotificationsPage snoozed items (Feature Preview)', () => {
     // The activity count describes the activity shown, not the snoozed row.
     expect(screen.getByText(/Showing 1 of 1 activity items/)).toBeTruthy();
 
-    fireEvent.click(within(snoozed).getByRole('button', { name: 'Unsnooze' }));
-    expect(unsnoozeAttention).toHaveBeenCalledWith('session-failed:b');
+    fireEvent.click(within(snoozed).getByRole('button', { name: 'Wake now' }));
+    expect(unsnoozeAttention.mock.calls.at(-1)?.[0]).toBe('session-failed:b');
+    snoozePreviews = [];
+  });
+
+  test('page row menus put the clearing action before the snooze choices', () => {
+    snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
+    renderPage();
+    const triggers = screen.getAllByRole('button', { name: 'More actions' });
+    expect(triggers.length).toBeGreaterThan(1);
+    for (const trigger of triggers) {
+      fireEvent.click(trigger);
+      const names = screen
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent ?? '');
+      expect(names[0]).toMatch(/^(Mark done|Dismiss)$/);
+      expect(names[1]).toMatch(/^In 1 hour/);
+      fireEvent.click(trigger);
+      expect(screen.queryByRole('menu')).toBeNull();
+    }
     snoozePreviews = [];
   });
 
@@ -1495,10 +1980,10 @@ describe('NotificationsPage snoozed items (Feature Preview)', () => {
     renderPage();
     expect(screen.queryByRole('region', { name: /Snoozed/ })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]);
-    expect(screen.queryByRole('menuitem', { name: /^1 hour/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^In 1 hour/ })).toBeNull();
   });
 
-  test('when everything is snoozed, filters stay reachable and clearing restores Unsnooze', () => {
+  test('when everything is snoozed, filters stay reachable and clearing restores Wake now', () => {
     snoozePreviews = [{ id: 'attention-snooze', enabled: true }];
     attention = {
       pendingCount: 0,
@@ -1507,15 +1992,15 @@ describe('NotificationsPage snoozed items (Feature Preview)', () => {
     notifications = [];
     renderPage();
     expect(screen.queryByText('All caught up')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Unsnooze' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
       target: { value: 'no matching work' },
     });
-    expect(screen.queryByRole('button', { name: 'Unsnooze' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Wake now' })).toBeNull();
     expect(screen.getByRole('searchbox', { name: 'Search' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Unsnooze' }));
-    expect(unsnoozeAttention).toHaveBeenCalledWith('session-failed:b');
+    fireEvent.click(screen.getByRole('button', { name: 'Wake now' }));
+    expect(unsnoozeAttention.mock.calls.at(-1)?.[0]).toBe('session-failed:b');
     snoozePreviews = [];
   });
 

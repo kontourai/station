@@ -1,13 +1,18 @@
 import { ACCOUNT_PREFERENCE_KEYS } from '@kontourai/station-contracts/account-preferences';
+import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settings-registry';
+import { DEFAULT_UPDATE_DOWNLOAD_POLICY } from '@kontourai/station-contracts/system-status';
 import { useSystemStatusForApiBaseQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { SettingsGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { ChangelogPreference } from '../../components/updates/ChangelogPreference';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
+import { useThisStationName } from '../../hooks/useActiveStationName';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { AppConfig } from '../../types';
@@ -17,7 +22,10 @@ import {
 } from './BuildProvenance';
 import { ConnectedServerUpdates } from './ConnectedServerUpdates';
 import { DesktopUpdateCheck } from './DesktopUpdateCheck';
+import { DownloadPolicyOptions } from './DownloadPolicyOptions';
+import { ManagedFieldset, ManagedSettingBadge } from './SettingRowStatus';
 import { SettingsSection } from './SettingsSection';
+import { StationNameControl } from './StationNameControl';
 import { settingsRow } from './settings-catalog';
 import { buildDeviceResetPlan } from './station-reset';
 
@@ -29,6 +37,7 @@ export function SystemSection({
   onImport,
   onResetToDefaults,
   hasUnsavedChanges = false,
+  provenance,
 }: {
   apiBase: string;
   config: AppConfig;
@@ -43,8 +52,11 @@ export function SystemSection({
    * agrees with the server.
    */
   hasUnsavedChanges?: boolean;
+  /** #4517: per-setting provenance, for the managed policy's badge and lock. */
+  provenance?: Record<string, SettingProvenanceEntry>;
 }) {
   const [buildDetailsOpen, setBuildDetailsOpen] = useState(false);
+  const stationName = useThisStationName() ?? '';
   const platformProfile = usePlatformProfile();
   // #2144 slice 6 item F. Local state and local hooks: unlike the Station
   // reset, this needs neither the draft config nor a server request, so
@@ -76,12 +88,17 @@ export function SystemSection({
           {...settingsRow('desktop-app-updates')}
           tabIndex={-1}
         >
-          <span className="settings__field-label">
-            {settingsRow('desktop-app-updates').title}
-          </span>
-          <DesktopUpdateCheck />
+          <DesktopUpdateCheck title="Desktop app updates" />
         </div>
       )}
+
+      <div {...settingsRow('station-name')} tabIndex={-1}>
+        <StationNameControl currentName={stationName} />
+      </div>
+
+      <div {...settingsRow('show-release-notes')} tabIndex={-1}>
+        <ChangelogPreference />
+      </div>
 
       {/* The card's own "Server · {name}" heading labels this row; a row
           title above it would name the same server twice. */}
@@ -91,41 +108,52 @@ export function SystemSection({
         aria-labelledby="core-app-updates-heading"
         tabIndex={-1}
       >
-        <ConnectedServerUpdates headingId="core-app-updates-heading" />
-      </section>
-
-      <div
-        className="settings__field"
-        {...settingsRow('server-update-download-policy')}
-        tabIndex={-1}
-      >
-        <label
-          className="settings__field-label"
-          htmlFor="serverUpdateDownloadPolicy"
-        >
-          {settingsRow('server-update-download-policy').title}
-        </label>
-        <select
-          id="serverUpdateDownloadPolicy"
-          value={config.serverUpdateDownloadPolicy ?? 'after-24h'}
-          onChange={(event) =>
-            onChange({
-              ...config,
-              serverUpdateDownloadPolicy: event.target
-                .value as AppConfig['serverUpdateDownloadPolicy'],
-            })
+        <ConnectedServerUpdates
+          headingId="core-app-updates-heading"
+          downloadPolicy={
+            <div
+              className="settings__field"
+              {...settingsRow('server-update-download-policy')}
+              tabIndex={-1}
+            >
+              <label
+                className="settings__field-label"
+                htmlFor="serverUpdateDownloadPolicy"
+              >
+                {settingsRow('server-update-download-policy').title}
+              </label>
+              <ManagedSettingBadge
+                provenance={provenance?.serverUpdateDownloadPolicy}
+              />
+              <ManagedFieldset
+                provenance={provenance?.serverUpdateDownloadPolicy}
+              >
+                <Select
+                  id="serverUpdateDownloadPolicy"
+                  value={
+                    config.serverUpdateDownloadPolicy ??
+                    DEFAULT_UPDATE_DOWNLOAD_POLICY
+                  }
+                  onChange={(event) =>
+                    onChange({
+                      ...config,
+                      serverUpdateDownloadPolicy: event.target
+                        .value as AppConfig['serverUpdateDownloadPolicy'],
+                    })
+                  }
+                >
+                  <DownloadPolicyOptions />
+                </Select>
+              </ManagedFieldset>
+              <span className="settings__field-hint">
+                For a Station service installed from a release archive: when it
+                downloads an available update by itself. It never restarts
+                without you.
+              </span>
+            </div>
           }
-        >
-          <option value="never">Never</option>
-          <option value="after-24h">After 24 hours</option>
-          <option value="immediately">Immediately</option>
-        </select>
-        <span className="settings__field-hint">
-          For a Station service installed from a release archive: when it
-          downloads an available update by itself. It never restarts without
-          you.
-        </span>
-      </div>
+        />
+      </section>
 
       <details
         {...settingsRow('deployed-build')}
@@ -150,22 +178,25 @@ export function SystemSection({
         <label className="settings__field-label" htmlFor="logLevel">
           {settingsRow('log-level').title}
         </label>
-        <select
-          id="logLevel"
-          value={config.logLevel || 'info'}
-          onChange={(event) =>
-            onChange({
-              ...config,
-              logLevel: event.target.value as AppConfig['logLevel'],
-            })
-          }
-        >
-          <option value="error">Error</option>
-          <option value="warn">Warning</option>
-          <option value="info">Info</option>
-          <option value="debug">Debug</option>
-          <option value="trace">Trace</option>
-        </select>
+        <ManagedSettingBadge provenance={provenance?.logLevel} />
+        <ManagedFieldset provenance={provenance?.logLevel}>
+          <select
+            id="logLevel"
+            value={config.logLevel || 'info'}
+            onChange={(event) =>
+              onChange({
+                ...config,
+                logLevel: event.target.value as AppConfig['logLevel'],
+              })
+            }
+          >
+            <option value="error">Error</option>
+            <option value="warn">Warning</option>
+            <option value="info">Info</option>
+            <option value="debug">Debug</option>
+            <option value="trace">Trace</option>
+          </select>
+        </ManagedFieldset>
         <span className="settings__field-hint">
           Choose how much detail Station logs.
         </span>
@@ -269,14 +300,12 @@ export function SystemSection({
           Reset Station settings
         </button>
         <span className="settings__field-hint">
-          Clear the stored Station settings on this page that a reset may touch,
-          so Station uses its defaults again. The confirmation lists exactly
-          which. Settings on this device are not affected. Cannot be undone.
+          Restores most Station settings to their defaults. Device settings are
+          kept.
         </span>
         {hasUnsavedChanges && (
           <span className="settings__field-hint">
-            Save or discard your unsaved changes first. Discard is always
-            available.
+            Save or discard your changes first.
           </span>
         )}
       </div>

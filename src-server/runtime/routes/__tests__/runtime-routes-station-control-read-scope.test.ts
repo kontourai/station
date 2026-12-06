@@ -31,9 +31,17 @@ import { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import {
+  AGENT_AUDIENCE_VERSION,
+  MEMBER_AGENT_VIEW_VERSION,
+} from '@kontourai/station-contracts/agent';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { terminalScopeAllows } from '@kontourai/station-contracts/terminal-transport';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -42,10 +50,13 @@ import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-r
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { NodePtyAdapter } from '../../../adapters/node-pty-adapter.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
+import { STATION_CONTROL_MCP_PATH } from '../../../routes/mcp/station-control-mcp-route.js';
 import { UI_NAVIGATE_AUDIENCE_FIELD } from '../../../routes/projects/ui-commands.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { AgentService } from '../../../services/agents/agent-service.js';
 import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -193,7 +204,17 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     vi.restoreAllMocks();
   });
 
-  async function setup(terminalProof = false) {
+  async function setup(
+    terminalProof = false,
+    /** Runs before the routes are built (a record a restart would find). */
+    beforeRoutes?: (fixture: {
+      home: string;
+      terminalA: string;
+      aProjectId: string;
+      bProjectId: string;
+    }) => Promise<void>,
+    observeAgentRead?: (request: Request) => void,
+  ) {
     __resetStationServerSelfAttestationForTests();
     const home = makeTempDir('station-control-read-scope-');
     const terminalA = join(home, 'terminal-a'),
@@ -409,6 +430,35 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const eventBus = new EventBus();
     const monitoringEvents = new EventEmitter();
     const app = new Hono();
+    const logger = { debug() {}, info() {}, warn() {}, error() {} };
+    const catalog = observeAgentRead
+      ? new ConfigLoader({ projectHomeDir: home })
+      : undefined;
+    if (catalog) {
+      closers.push(() => catalog.dispose());
+      await catalog.createAgent({
+        name: 'Control Proof',
+        prompt: 'Generated fixture Agent.',
+        project: bProject.slug,
+        audience: {
+          version: AGENT_AUDIENCE_VERSION,
+          kind: 'project-permission',
+          permission: 'view',
+        },
+      });
+      await catalog.createAgent({
+        name: 'Operator Only',
+        prompt: 'Generated private fixture.',
+        project: bProject.slug,
+      });
+      expect(
+        (await catalog.listAgents()).map(({ slug }) => slug).sort(),
+      ).toEqual(['control-proof', 'operator-only']);
+      app.use('/agents', async (c, next) => {
+        if (c.req.method === 'GET') observeAgentRead?.(c.req.raw);
+        await next();
+      });
+    }
     const scopedTerminals: Parameters<
       typeof configureRuntimeRoutes
     >[0]['scopedTerminals'] = {};
@@ -430,9 +480,20 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         loadAppConfig: () =>
           terminalProof ? { terminalShell: '/bin/sh' } : {},
       },
-      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      logger,
       activeAgents: new Map(),
-      agentService: { listAgents: () => [] },
+      ...(catalog
+        ? {
+            agentService: new AgentService(
+              catalog,
+              storage,
+              new Map(),
+              new Map(),
+              new Map(),
+              logger,
+            ),
+          }
+        : { agentService: { listAgents: () => [] } }),
       agentMetadataMap: new Map(),
       agentFixedTokens: new Map(),
       agentTools: new Map(),
@@ -503,6 +564,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const base = `http://127.0.0.1:${await listening}`;
     process.env.STATION_API_BASE = base;
     Reflect.set(context, 'port', Number(new URL(base).port));
+    await beforeRoutes?.({
+      home,
+      terminalA,
+      aProjectId: aProject.id,
+      bProjectId: bProject.id,
+    });
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
@@ -526,6 +593,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       eventBus,
       monitoringEvents,
       knowledge,
+      orchestration,
+      home,
       memory,
       aProject,
       bProject,
@@ -652,6 +721,68 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     },
   );
 
+  // #492: the production restore resolves each binding as it is NOW. Project
+  // B's shell was recorded in terminal-a; B now lives in terminal-b, so a
+  // restart must not reopen it there. Project A still lives in terminal-a.
+  test('production restore refuses a shell whose Project moved, with the reason', async () => {
+    const ids = { moved: crypto.randomUUID(), kept: crypto.randomUUID() };
+    const { base } = await setup(true, async (fixture) => {
+      const cwd = await realpath(fixture.terminalA);
+      const shell = (terminalId: string, projectId: string) => ({
+        projectId,
+        bindingKey: 'project',
+        terminalId,
+        cwd,
+        cols: 80,
+        rows: 24,
+        status: 'running',
+        createdAt: Date.parse(NOW),
+        ordinal: 1,
+      });
+      writeFileSync(
+        join(fixture.home, 'terminal-sessions.json'),
+        JSON.stringify([
+          shell(ids.moved, fixture.bProjectId),
+          shell(ids.kept, fixture.aProjectId),
+        ]),
+      );
+    });
+    const list = async (slug: string) => {
+      const response = await fetch(
+        `${base}/api/projects/${slug}/terminal-sessions?bindingKey=project`,
+        {
+          headers: {
+            authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+            origin: base,
+          },
+        },
+      );
+      expect(response.status).toBe(200);
+      return (
+        (await response.json()) as {
+          data: {
+            terminalId: string;
+            status: string;
+            restoreRefused?: { reason: string };
+          }[];
+        }
+      ).data;
+    };
+    const [moved] = await list('b-project');
+    expect(moved).toMatchObject({
+      terminalId: ids.moved,
+      status: 'exited',
+      restoreRefused: {
+        reason: 'its directory is no longer inside its Project or chat',
+      },
+    });
+    // The control: its binding still resolves where it was, so it is not
+    // refused (it reopens; on a host without /bin/sh its spawn fails).
+    const [kept] = await list('a-project');
+    expect(kept?.terminalId).toBe(ids.kept);
+    expect(kept?.restoreRefused).toBeUndefined();
+  });
+
   // #3994 owner decision: the operator's own paired device (tied to no
   // person) is the operator; the same device tied to a member is not.
   test.each([
@@ -742,6 +873,72 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     });
     return response.json();
   }
+
+  test('the public MCP client reads a cataloged Agent and reports a missing slug under its caller credential', async () => {
+    const { token } = mintStationControlMcpToken(
+      'b-agent',
+      'http-header-token',
+      undefined,
+      undefined,
+      ['get_agent'],
+    );
+    const forwarded: boolean[] = [];
+    const { base } = await setup(false, undefined, (request) => {
+      forwarded.push(
+        request.headers.get(STATION_CONTROL_CALLER_TOKEN_HEADER) === token,
+      );
+    });
+    const client = new Client({
+      name: 'station-control-agent-read-proof',
+      version: '1',
+    });
+    const transport = new StreamableHTTPClientTransport(
+      new URL(STATION_CONTROL_MCP_PATH, base),
+      {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      },
+    );
+    try {
+      await client.connect(transport);
+      const found = await client.callTool({
+        name: 'get_agent',
+        arguments: { slug: 'control-proof' },
+      });
+      expect(forwarded).toEqual([true]);
+      const foundContent = found.content[0];
+      if (foundContent?.type !== 'text')
+        throw new Error('Expected text in the Agent tool result');
+      expect(found.isError, foundContent.text).not.toBe(true);
+      expect(JSON.parse(foundContent.text)).toEqual({
+        success: true,
+        data: {
+          version: MEMBER_AGENT_VIEW_VERSION,
+          kind: 'member-agent',
+          slug: 'control-proof',
+          name: 'Control Proof',
+          project: 'b-project',
+        },
+      });
+
+      for (const slug of ['absent-agent', 'operator-only']) {
+        const unavailable = await client.callTool({
+          name: 'get_agent',
+          arguments: { slug },
+        });
+        expect(unavailable.isError).toBe(true);
+        const content = unavailable.content[0];
+        if (content?.type !== 'text')
+          throw new Error('Expected text in the unavailable Agent result');
+        expect(JSON.parse(content.text)).toEqual({
+          success: false,
+          error: `Agent '${slug}' not found`,
+        });
+      }
+      expect(forwarded).toEqual([true, true, true]);
+    } finally {
+      await client.close();
+    }
+  });
 
   test('companion host prerequisites require the operator in person through the production auth boundary', async () => {
     const { base } = await setup();
@@ -1153,7 +1350,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       ...B_CALLERS,
       'delegated-custody operator': DELEGATED_OPERATOR,
       'bound operator agent': BOUND_OPERATOR,
-      'raw token': 'raw-token' as const,
     })) {
       expect([label, await asTool(caller, '/api/diagnostics/logs')]).toEqual([
         label,
@@ -1162,6 +1358,11 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         }),
       ]);
     }
+    // Slice D: the raw token never reaches the route at all.
+    expect(await asTool('raw-token', '/api/diagnostics/logs')).toMatchObject({
+      success: false,
+      code: 'station_control_caller_required',
+    });
     // The operator credential carries no home-possession: redacted, as before.
     expect(apiKeys(await asOperatorUi(base, '/api/diagnostics/logs'))).toEqual([
       '[REDACTED]',
@@ -1367,6 +1568,62 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         await (await knowledge.adapterFor(privateRoot.id)).listByType('raw')
       ).map((record) => record.title),
     ).toEqual(['A-PROJECT-NOTE']);
+  });
+
+  test('private knowledge refuses an agent with only a pending start owner', async () => {
+    const { knowledge, orchestration, home } = await setup();
+    const root = await knowledge.createRoot({
+      scope: { kind: 'personal' },
+      readPolicy: { kind: 'author-private', ownerId: B },
+      adapterId: 'kit-default-store',
+      storeRoot: join(home, 'knowledge', 'b-private'),
+      displayName: 'B private',
+    });
+    const adapter = await knowledge.adapterFor(root.id);
+    const recordId = await adapter.create({
+      type: 'raw',
+      title: 'B private record',
+      body: 'B private body',
+      category: 'reference',
+      provenance: { agent: 'fixture' },
+    });
+    const pending = orchestration as unknown as {
+      sessionAuthz: { bindStartOwner(threadId: string, ownerId: string): void };
+    };
+    pending.sessionAuthz.bindStartOwner('b-pending-agent', B);
+    const caller: Caller = {
+      session: 'b-pending-agent',
+      channel: 'sdk-in-process',
+    };
+    const roots = await asTool(caller, '/api/knowledge/roots');
+    expect(roots).toMatchObject({ code: 'station_control_role_required' });
+    const path = `/api/knowledge/roots/${encodeURIComponent(root.id)}/records`;
+    expect((await asTool(caller, `${path}?type=raw`)).code).toBe(
+      'station_control_role_required',
+    );
+    expect(
+      (await asTool(caller, `${path}/${encodeURIComponent(recordId)}`)).code,
+    ).toBe('station_control_role_required');
+    expect(
+      (
+        await asTool(caller, path, {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'raw',
+            title: 'Attempt',
+            body: 'Attempt',
+            category: 'reference',
+            provenance: { agent: 'fixture' },
+          }),
+        })
+      ).code,
+    ).toBe('station_control_role_required');
+    expect(await adapter.listByType('raw')).toHaveLength(1);
+    const durable = await asTool(
+      B_CALLERS['bound B'],
+      `${path}/${encodeURIComponent(recordId)}`,
+    );
+    expect(durable.data.body).toBe('B private body');
   });
 
   test('Knowledge member ingress reads its owner’s store and refuses all record writes', async () => {
@@ -1630,9 +1887,18 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect(answer).toMatchObject({ success: false });
   });
 
-  test('a caller-less request still reads what belongs to no person', async () => {
+  test('slice D: a caller-less request reads nothing, not even what belongs to no person', async () => {
     await setup();
-    expect((await asTool('raw-token', '/agents')).code).toBeUndefined();
-    expect((await asTool('raw-token', '/config/app')).code).toBeUndefined();
+    for (const path of ['/agents', '/config/app'])
+      expect([path, (await asTool('raw-token', path)).code]).toEqual([
+        path,
+        'station_control_caller_required',
+      ]);
+    // The control: a verified caller still reads them.
+    for (const path of ['/agents', '/config/app'])
+      expect([path, (await asTool(C_BEARER, path)).code]).toEqual([
+        path,
+        undefined,
+      ]);
   });
 });

@@ -3,7 +3,9 @@ import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SKILL_EXPERIENCE_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import {
   type CanonicalRuntimeEvent,
+  type EngineStartAdmissionIntent,
   isProviderTriggeredTurn,
+  type TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
 import type { SkillExperienceInvocationReferenceV1 } from '@kontourai/station-contracts/skill-experience';
 
@@ -48,6 +50,56 @@ function withClientTurnId(
   return { ...event, clientTurnId };
 }
 
+/**
+ * #4512: stamps the origin Station classified at admission on the
+ * `turn.started` that send produced. Only Station sets it; `apply` drops an
+ * adapter-supplied value before this runs.
+ */
+/**
+ * #4827: stamps that the turn's prompt is a server-verified MCP prompt
+ * expansion rather than what the sender typed. Only Station sets it; `apply`
+ * drops an adapter-supplied value before this runs.
+ */
+function withPromptSource(
+  event: CanonicalRuntimeEvent,
+  promptSource: 'mcp-prompt' | undefined,
+): CanonicalRuntimeEvent {
+  if (event.method !== 'turn.started' || promptSource === undefined)
+    return event;
+  return { ...event, promptSource };
+}
+
+/**
+ * #4827: stamps that a person typed the turn's prompt. Only Station sets it,
+ * from the entry point that admitted the send; `apply` drops an
+ * adapter-supplied value before this runs.
+ */
+function withAuthoredBy(
+  event: CanonicalRuntimeEvent,
+  authoredBy: 'person' | undefined,
+): CanonicalRuntimeEvent {
+  if (event.method !== 'turn.started' || authoredBy === undefined) return event;
+  return { ...event, authoredBy };
+}
+
+function withDispatchOrigin(
+  event: CanonicalRuntimeEvent,
+  dispatchOrigin: TurnDispatchOrigin | undefined,
+): CanonicalRuntimeEvent {
+  if (event.method !== 'turn.started' || dispatchOrigin === undefined)
+    return event;
+  return { ...event, dispatchOrigin };
+}
+
+function withResourceAdmissionIntent(
+  event: CanonicalRuntimeEvent,
+  intent: EngineStartAdmissionIntent | undefined,
+): CanonicalRuntimeEvent {
+  return event.method === 'turn.started' && intent !== undefined
+    ? { ...event, resourceAdmissionIntent: intent }
+    : event;
+}
+
 /** What a turn-start reserves for its eventual `turn.started` event. */
 interface TurnAttribution {
   invocationId?: string;
@@ -59,10 +111,22 @@ interface TurnAttribution {
    * client can match its message to the turn exactly instead of by text.
    */
   clientTurnId?: string;
+  /** #4512: the send's server-classified origin. */
+  dispatchOrigin?: TurnDispatchOrigin;
+  resourceAdmissionIntent?: EngineStartAdmissionIntent;
+  /** #4827: the prompt is a verified MCP prompt expansion. */
+  promptSource?: 'mcp-prompt';
+  /** #4827: a person typed the prompt into one of Station's clients. */
+  authoredBy?: 'person';
 }
 
 function hasAttribution(attribution: TurnAttribution): boolean {
-  return reservesTurn(attribution) || attribution.clientTurnId !== undefined;
+  return (
+    reservesTurn(attribution) ||
+    attribution.clientTurnId !== undefined ||
+    attribution.dispatchOrigin !== undefined ||
+    attribution.resourceAdmissionIntent !== undefined
+  );
 }
 
 /**
@@ -71,12 +135,20 @@ function hasAttribution(attribution: TurnAttribution): boolean {
  * relays) keep their events flowing exactly as before, and their key is
  * stamped only when the start arrives after acceptance. User sends always
  * carry an origin or principal, so theirs is held and stamped.
+ *
+ * #4512: a classified dispatch origin other than `unknown` is held too.
+ * Stamped only on a start that arrives after acceptance, a delegated or
+ * Task turn whose engine reported its start early would read as `unknown`,
+ * and boot recovery decides on that field.
  */
 function reservesTurn(attribution: TurnAttribution): boolean {
   return (
     attribution.clientOrigin !== undefined ||
     attribution.principal !== undefined ||
-    attribution.experience !== undefined
+    attribution.experience !== undefined ||
+    (attribution.dispatchOrigin !== undefined &&
+      attribution.dispatchOrigin !== 'unknown') ||
+    attribution.resourceAdmissionIntent !== undefined
   );
 }
 
@@ -106,14 +178,28 @@ export class ClientOriginTurnPropagation {
     string,
     Pick<
       TurnAttribution,
-      'principal' | 'clientOrigin' | 'invocationId' | 'clientTurnId'
+      | 'principal'
+      | 'clientOrigin'
+      | 'invocationId'
+      | 'clientTurnId'
+      | 'dispatchOrigin'
+      | 'resourceAdmissionIntent'
+      | 'promptSource'
+      | 'authoredBy'
     >
   >();
   readonly #legacyAccepted = new Map<
     string,
     Pick<
       TurnAttribution,
-      'principal' | 'clientOrigin' | 'invocationId' | 'clientTurnId'
+      | 'principal'
+      | 'clientOrigin'
+      | 'invocationId'
+      | 'clientTurnId'
+      | 'dispatchOrigin'
+      | 'resourceAdmissionIntent'
+      | 'promptSource'
+      | 'authoredBy'
     >
   >();
   readonly #legacyEarly = new Map<string, CanonicalRuntimeEvent>();
@@ -124,12 +210,20 @@ export class ClientOriginTurnPropagation {
     principal?: PrincipalRef,
     experience?: SkillExperienceInvocationReferenceV1,
     clientTurnId?: string,
+    dispatchOrigin?: TurnDispatchOrigin,
+    promptSource?: 'mcp-prompt',
+    authoredBy?: 'person',
+    resourceAdmissionIntent?: EngineStartAdmissionIntent,
   ): boolean {
     const attribution: TurnAttribution = {
       clientOrigin,
       principal,
       experience,
       clientTurnId,
+      dispatchOrigin,
+      resourceAdmissionIntent,
+      promptSource,
+      authoredBy,
     };
     if (!reservesTurn(attribution) || this.#inFlight.has(threadId)) {
       return false;
@@ -137,11 +231,20 @@ export class ClientOriginTurnPropagation {
     if (this.#inFlight.size >= ClientOriginTurnPropagation.MAX_PENDING)
       return false;
     this.#inFlight.set(threadId, attribution);
-    if (principal !== undefined || clientOrigin !== undefined)
+    if (
+      principal !== undefined ||
+      clientOrigin !== undefined ||
+      (dispatchOrigin !== undefined && dispatchOrigin !== 'unknown') ||
+      resourceAdmissionIntent !== undefined
+    )
       this.#legacyPending.set(threadId, {
         principal,
         clientOrigin,
         clientTurnId,
+        dispatchOrigin,
+        resourceAdmissionIntent,
+        promptSource,
+        authoredBy,
       });
     return true;
   }
@@ -161,6 +264,8 @@ export class ClientOriginTurnPropagation {
     experience?: SkillExperienceInvocationReferenceV1,
     clientTurnId?: string,
     invocationId?: string,
+    dispatchOrigin?: TurnDispatchOrigin,
+    resourceAdmissionIntent?: EngineStartAdmissionIntent,
   ): CanonicalRuntimeEvent | undefined {
     const reserved = this.#inFlight.get(threadId);
     const attribution: TurnAttribution = {
@@ -169,6 +274,11 @@ export class ClientOriginTurnPropagation {
       principal: principal ?? reserved?.principal,
       experience: experience ?? reserved?.experience,
       clientTurnId: clientTurnId ?? reserved?.clientTurnId,
+      dispatchOrigin: dispatchOrigin ?? reserved?.dispatchOrigin,
+      resourceAdmissionIntent:
+        resourceAdmissionIntent ?? reserved?.resourceAdmissionIntent,
+      promptSource: reserved?.promptSource,
+      authoredBy: reserved?.authoredBy,
     };
     this.#inFlight.delete(threadId);
     const legacy = this.#legacyPending.get(threadId);
@@ -203,6 +313,27 @@ export class ClientOriginTurnPropagation {
     if (event.clientTurnId !== undefined) {
       const { clientTurnId: _untrusted, ...unkeyed } = event;
       event = unkeyed;
+    }
+    // #4512: likewise the origin; boot recovery acts on it.
+    if (event.dispatchOrigin !== undefined) {
+      const { dispatchOrigin: _untrusted, ...unclassified } = event;
+      event = unclassified;
+    }
+    if (event.resourceAdmissionIntent !== undefined) {
+      const { resourceAdmissionIntent: _untrustedAdmission, ...unclassified } =
+        event;
+      event = unclassified;
+    }
+    // #4827: likewise the prompt's source; the approval guardian reads it.
+    if (event.promptSource !== undefined) {
+      const { promptSource: _untrusted, ...unsourced } = event;
+      event = unsourced;
+    }
+    // #4827: and who wrote it; the approval guardian reads it as the
+    // person's own words.
+    if (event.authoredBy !== undefined) {
+      const { authoredBy: _untrusted, ...unauthored } = event;
+      event = unauthored;
     }
     // #2324: a turn the engine opened on its own is no send's turn. Holding
     // it for an in-flight reservation would attribute that send's origin to
@@ -263,6 +394,28 @@ export class ClientOriginTurnPropagation {
     this.#legacyEarly.delete(key);
     this.#legacyAccepted.delete(key);
     return this.#routeLegacy(event, routing);
+  }
+
+  /**
+   * #4830: whether a turn start on `threadId` is not yet what the store
+   * holds: a send in flight (its acceptance not returned), an accepted send
+   * whose `turn.started` has not arrived, or a start held for either. While
+   * this is true the store's newest start is not the turn now running.
+   * False is not proof of the opposite: a concurrent steer's cancel or
+   * settle removes another send's reservation, and an invocationless legacy
+   * start can leave an accepted key that reads true until session exit
+   * (#4850 review; the fix is a turn-bound credential, #4882).
+   */
+  holdsTurnStart(threadId: string): boolean {
+    if (this.#inFlight.has(threadId)) return true;
+    const prefix = `${threadId.length}:${threadId}:`;
+    for (const key of [
+      ...this.#early.keys(),
+      ...this.#accepted.keys(),
+      ...this.#legacyEarly.keys(),
+    ])
+      if (key.startsWith(prefix)) return true;
+    return false;
   }
 
   clearThread(threadId: string): void {
@@ -359,15 +512,33 @@ export class ClientOriginTurnPropagation {
     event: CanonicalRuntimeEvent,
     routing: Pick<
       TurnAttribution,
-      'principal' | 'clientOrigin' | 'clientTurnId'
+      | 'principal'
+      | 'clientOrigin'
+      | 'clientTurnId'
+      | 'dispatchOrigin'
+      | 'resourceAdmissionIntent'
+      | 'promptSource'
+      | 'authoredBy'
     >,
   ): CanonicalRuntimeEvent {
-    const result = withClientTurnId(
-      withPrincipal(
-        withClientOrigin(event, routing.clientOrigin),
-        routing.principal,
+    const result = withResourceAdmissionIntent(
+      withAuthoredBy(
+        withPromptSource(
+          withDispatchOrigin(
+            withClientTurnId(
+              withPrincipal(
+                withClientOrigin(event, routing.clientOrigin),
+                routing.principal,
+              ),
+              routing.clientTurnId,
+            ),
+            routing.dispatchOrigin,
+          ),
+          routing.promptSource,
+        ),
+        routing.authoredBy,
       ),
-      routing.clientTurnId,
+      routing.resourceAdmissionIntent,
     );
     this.#trusted.add(result);
     return result;
@@ -377,12 +548,24 @@ export class ClientOriginTurnPropagation {
     event: CanonicalRuntimeEvent,
     attribution: TurnAttribution,
   ): CanonicalRuntimeEvent {
-    const attributed = withClientTurnId(
-      withPrincipal(
-        withClientOrigin(event, attribution.clientOrigin),
-        attribution.principal,
+    const attributed = withResourceAdmissionIntent(
+      withAuthoredBy(
+        withPromptSource(
+          withDispatchOrigin(
+            withClientTurnId(
+              withPrincipal(
+                withClientOrigin(event, attribution.clientOrigin),
+                attribution.principal,
+              ),
+              attribution.clientTurnId,
+            ),
+            attribution.dispatchOrigin,
+          ),
+          attribution.promptSource,
+        ),
+        attribution.authoredBy,
       ),
-      attribution.clientTurnId,
+      attribution.resourceAdmissionIntent,
     );
     const result =
       attribution.experience && attributed.method === 'turn.started'

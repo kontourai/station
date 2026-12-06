@@ -17,7 +17,6 @@ import {
   type OllamaFixtureStream,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
-import { dismissSetupLauncher } from './helpers/orchestration';
 
 /**
  * The archive#4518 journey: the merge-gating suite never actually sent a real chat
@@ -316,12 +315,8 @@ test.describe('Paired-device chat round trip', () => {
         const browserHealth = await monitorBrowserHealth(peer);
 
         try {
-          // 4. The paired device opens the app. A device with a real session
-          // never sees the onboarding gate (paired-device-presentation.spec.ts's
-          // premise); dismiss it defensively in case that ever changes so this
-          // spec fails on the chat journey, not a stray launcher.
+          // 4. The paired device opens the app.
           await peer.goto(baseURL);
-          await dismissSetupLauncher(peer).catch(() => undefined);
           await expect(
             peer.getByText(PRINCIPAL_UNRESOLVED_PATTERN),
           ).toHaveCount(0);
@@ -402,7 +397,6 @@ test.describe('Paired-device chat round trip', () => {
             const sharedUrl = new URL(peer.url());
             sharedUrl.searchParams.set('chat', receipt.conversationId);
             await viewer.goto(sharedUrl.toString());
-            await dismissSetupLauncher(viewer);
             await ensureChatDockOpen(viewer);
             const hostTranscript = viewer.getByRole('log', {
               name: 'Conversation transcript',
@@ -466,7 +460,7 @@ test.describe('Paired-device chat round trip', () => {
               .getByRole('button', { name: '1 pending approval' })
               .click();
             await viewer
-              .getByRole('button', { name: 'Allow Once', exact: true })
+              .getByRole('button', { name: 'Allow once', exact: true })
               .click();
             await expect
               .poll(() => streams.length, { timeout: 30_000 })

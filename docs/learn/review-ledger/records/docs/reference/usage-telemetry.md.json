@@ -98,8 +98,6 @@
 
     "src-ui/src/components/UsageSharingPrompt.tsx",
 
-    "src-ui/src/hooks/useTelemetryNotice.ts",
-
     "packages/cli/src/commands/lifecycle.ts",
 
     "src-server/routes/system/__tests__/config-telemetry-paired.routes.test.ts",
@@ -142,7 +140,13 @@
 
     "src-server/services/plugin-telemetry-transport.ts",
 
-    "src-server/security/plugin-pane-context.ts"
+    "src-server/security/plugin-pane-context.ts",
+
+    "docs/decisions/telemetry-tiers.md",
+
+    "src-server/domain/__tests__/telemetry-publisher-schema.test.ts",
+
+    "deploy/telemetry-worker/test/station-sender.test.ts"
   ],
 
   "checks": [

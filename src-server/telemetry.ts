@@ -6,23 +6,17 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { platform } from 'node:os';
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { AwsInstrumentation } from '@opentelemetry/instrumentation-aws-sdk';
-import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import {
-  defaultResource,
-  resourceFromAttributes,
-} from '@opentelemetry/resources';
-import {
-  AggregationTemporality,
-  PeriodicExportingMetricReader,
-} from '@opentelemetry/sdk-metrics';
-import { core, NodeSDK } from '@opentelemetry/sdk-node';
+  type ManagedPolicySummary,
+  managedPolicyDenial,
+  managedTelemetryAllowed,
+} from '@kontourai/station-contracts/managed-policy';
+import type { NodeSDK } from '@opentelemetry/sdk-node';
 import { ensureStationHomeSchemaSync } from './domain/home-schema-gate.js';
 import { observeOtelBootstrapConfig } from './domain/telemetry-bootstrap-config.js';
 import { resolveOtelTelemetryConfiguration } from './domain/telemetry-configuration.js';
 import { assertHostedPersistenceBeforeSchemaSync } from './runtime/bootstrap/hosted-persistence-boundary.js';
+import { bootManagedPolicy } from './runtime/bootstrap/managed-policy-boot.js';
 import {
   isSupervisedEnvironment,
   whenHomeAccessAllowed,
@@ -33,7 +27,9 @@ import {
   beginOtelExport,
   beginOtelTelemetryDelivery,
   failOtelTelemetryBootstrap,
+  markOtelTelemetryManagedOff,
 } from './telemetry-delivery-state.js';
+import { loadOtelSdkDependencies } from './telemetry-sdk.cjs';
 import { resolveHomeDir } from './utils/paths.js';
 
 export const OTEL_INSTALLATION_ID_ATTRIBUTE = 'service.installation.id';
@@ -54,6 +50,14 @@ export interface InitializeTelemetryOptions {
   ) => TelemetrySdk;
   log?: (message: string) => void;
   /**
+   * #4521: the managed policy this process loaded, or null for none. Read
+   * before anything else, because `limits.telemetry: false` means no
+   * exporter whatever the saved settings, environment or Do Not Track say.
+   * Defaults to the process's one policy load; a load that fails (Station
+   * will refuse to start) registers nothing.
+   */
+  managedPolicy?: () => { summary: ManagedPolicySummary } | null;
+  /**
    * Holds the home writes (schema gate, installation identity) until this
    * settles; providers still register synchronously. A supervised generation
    * passes its promotion, since it loads while another generation owns the
@@ -67,6 +71,18 @@ function createSdk(
   endpoint: string,
   delivery: ReturnType<typeof beginOtelTelemetryDelivery>,
 ): NodeSDK {
+  const {
+    OTLPMetricExporter,
+    OTLPTraceExporter,
+    AwsInstrumentation,
+    HttpInstrumentation,
+    defaultResource,
+    resourceFromAttributes,
+    AggregationTemporality,
+    PeriodicExportingMetricReader,
+    core,
+    NodeSDK,
+  } = loadOtelSdkDependencies();
   const exportAuthority = new AsyncLocalStorage<{
     key?: string;
     assertCurrent: () => void;
@@ -207,6 +223,21 @@ export async function initializeTelemetry(
 ): Promise<void> {
   const env = options.env ?? process.env;
   const homeDir = options.homeDir ?? resolveHomeDir();
+  let managed: { summary: ManagedPolicySummary } | null;
+  try {
+    managed = (options.managedPolicy ?? bootManagedPolicy)();
+  } catch {
+    // An unusable policy stops Station in `main()`; until then, export
+    // nothing a policy might have forbidden.
+    failOtelTelemetryBootstrap();
+    return;
+  }
+  if (managed && !managedTelemetryAllowed(managed.summary.limits)) {
+    markOtelTelemetryManagedOff(
+      managedPolicyDenial(managed.summary, 'usage sharing: it is turned off'),
+    );
+    return;
+  }
   let saved: Pick<AppConfig, 'otelTelemetryEndpoint' | 'otelTelemetryKeyRef'>;
   try {
     assertHostedPersistenceBeforeSchemaSync(homeDir, env);

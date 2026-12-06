@@ -10,10 +10,14 @@ import {
   useEffect,
   useSyncExternalStore,
 } from 'react';
+import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { ErrorState } from '../components/state';
+import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
+import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { type LocaleContextValue, useLocale } from '../i18n/LocaleContext';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
+import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { RoutePendingSkeleton } from './RoutePendingSkeleton';
 import { routeTransitionStore } from './route-transition-store';
 
@@ -44,6 +48,22 @@ export function classifyRouteFailure(error: unknown): RouteFailureKind {
     }
   }
   return 'view';
+}
+
+/**
+ * The failure's code and message for the Troubleshoot action. The HTTP
+ * status is the code a Station error has; anything else uses its error name.
+ * The start flow keeps only the message's first line and redacts it.
+ */
+export function routeFailureTroubleshootRequest(error: unknown): {
+  code?: string;
+  message?: string;
+} {
+  if (error instanceof StationHttpError)
+    return { code: `HTTP ${error.status}`, message: error.message };
+  if (error instanceof Error)
+    return { code: error.name || 'Error', message: error.message };
+  return { code: 'view-failed' };
 }
 
 interface RouteErrorBoundaryState {
@@ -130,7 +150,7 @@ class RouteErrorBoundary extends Component<
    * It is deliberately NOT offered for a rejected chunk import: React caches
    * a `lazy` rejection for the life of the module, so mounting the same
    * lazy component replays the same rejected promise (the reason
-   * `LazyBoundary` has to construct a fresh one). Offering "Try again" there
+   * `LazyBoundary` has to construct a fresh one). Offering "Retry" there
    * would be a button that cannot work.
    */
   retry = () => {
@@ -148,17 +168,34 @@ class RouteErrorBoundary extends Component<
             title={this.props.message('route.authority.title')}
             description={this.props.message('route.authority.description')}
             action={
-              <>
-                <Button
-                  variant="primary"
-                  onClick={() => openConnectionsModal()}
-                >
-                  {this.props.message('route.authority.reviewAction')}
-                </Button>
-                <Button variant="secondary" onClick={this.retry}>
-                  {this.props.message('route.retryAction')}
-                </Button>
-              </>
+              // #4470: two labelled actions at most (#3045); troubleshooting
+              // a refusal is the less likely remedy, so it is in the menu.
+              <ActionRow
+                overflowLabel={this.props.message('route.moreActions')}
+                primary={
+                  <Button
+                    variant="primary"
+                    onClick={() => openConnectionsModal()}
+                  >
+                    {this.props.message('route.authority.reviewAction')}
+                  </Button>
+                }
+                secondary={
+                  <Button variant="secondary" onClick={this.retry}>
+                    {this.props.message('route.retryAction')}
+                  </Button>
+                }
+                overflow={[
+                  {
+                    key: 'troubleshoot',
+                    label: this.props.message('route.troubleshootAction'),
+                    onSelect: () =>
+                      requestTroubleshoot(
+                        routeFailureTroubleshootRequest(this.state.error),
+                      ),
+                  },
+                ]}
+              />
             }
           />
         );
@@ -168,9 +205,21 @@ class RouteErrorBoundary extends Component<
           title={this.props.message('route.generic.title')}
           description={this.props.message('route.generic.description')}
           action={
-            <Button variant="primary" onClick={this.retry}>
-              {this.props.message('route.retryAction')}
-            </Button>
+            <ActionRow
+              overflowLabel={this.props.message('route.moreActions')}
+              primary={
+                <Button variant="primary" onClick={this.retry}>
+                  {this.props.message('route.retryAction')}
+                </Button>
+              }
+              secondary={
+                <TroubleshootAction
+                  request={routeFailureTroubleshootRequest(this.state.error)}
+                >
+                  {this.props.message('route.troubleshootAction')}
+                </TroubleshootAction>
+              }
+            />
           }
         />
       );
@@ -196,16 +245,50 @@ class RouteErrorBoundary extends Component<
 function RouteViewPending({
   surfaceId,
   body,
+  stationUnavailable,
 }: {
   surfaceId: string | null;
   body: ReactNode;
+  stationUnavailable: boolean;
 }) {
+  const { message } = useLocale();
+  const pending = useDegradedQueryState({ isPending: true });
+  const online = useSyncExternalStore(
+    subscribeOnline,
+    browserOnline,
+    () => true,
+  );
   useEffect(() => {
     if (!surfaceId) return;
     routeTransitionStore.setPending(surfaceId);
     return () => routeTransitionStore.clearPending(surfaceId);
   }, [surfaceId]);
-  return <>{body}</>;
+  if (pending === 'loading') return <>{body}</>;
+  const reviewConnection = stationUnavailable || !online;
+  return (
+    <ErrorState
+      className="route-pending-recovery"
+      title={
+        reviewConnection
+          ? message('route.pending.connectionTitle')
+          : message('route.pending.title')
+      }
+      action={
+        <Button
+          variant="primary"
+          onClick={
+            reviewConnection
+              ? () => openConnectionsModal()
+              : () => window.location.reload()
+          }
+        >
+          {reviewConnection
+            ? message('route.authority.reviewAction')
+            : message('route.chunk.action')}
+        </Button>
+      }
+    />
+  );
 }
 
 export function RouteViewBoundary({
@@ -213,6 +296,7 @@ export function RouteViewBoundary({
   routeKey,
   pendingSurfaceId = null,
   pendingBody = <RoutePendingSkeleton />,
+  stationUnavailable = false,
 }: {
   children: ReactNode;
   routeKey: string;
@@ -231,6 +315,7 @@ export function RouteViewBoundary({
    * placeholder, which is what this boundary has always shown.
    */
   pendingBody?: ReactNode;
+  stationUnavailable?: boolean;
 }) {
   const { message } = useLocale();
   return (
@@ -245,6 +330,7 @@ export function RouteViewBoundary({
             key={routeKey}
             surfaceId={pendingSurfaceId}
             body={pendingBody}
+            stationUnavailable={stationUnavailable}
           />
         }
       >

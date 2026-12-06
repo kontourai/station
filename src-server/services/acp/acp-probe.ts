@@ -6,12 +6,18 @@ import {
 } from '@agentclientprotocol/sdk/unstable';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { acpTerminalFactsHandler } from '../../providers/adapters/acp-terminal-facts.js';
 import { acpProbeCleanupRetention } from '../../telemetry/metrics.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
+import { installEngineHostAuthResponders } from '../engine-host-auth/responder.js';
 import type { ACPClientCallbacks } from './acp-bridge-types.js';
-import { registryLaunchEnvFor } from './acp-engine-descriptors.js';
+import {
+  ManagedRuntimeNotInstalledError,
+  registryLaunchEnvFor,
+} from './acp-engine-descriptors.js';
 import {
   type AcpDeclaredHandshake,
   parseAcpSessionModelState,
@@ -19,7 +25,9 @@ import {
 } from './acp-handshake-facts.js';
 import {
   type AcpInboundExtensionHandler,
+  AcpInboundExtensionRegistry,
   createAcpInboundExtensionRequestHandler,
+  REVIEWED_INBOUND_EXTENSION_REQUESTS,
 } from './acp-inbound-extension-policy.js';
 import {
   acquireProbeSession,
@@ -28,17 +36,41 @@ import {
 import {
   ACPCommandNotFoundError,
   ACPProcess,
+  type ACPSpawnedLaunch,
   type AcpSessionModelState,
   assertACPProviderRouteSupported,
   type InitializeResult,
 } from './acp-process.js';
 import {
+  ACP_SESSION_LISTING_BOUNDS,
+  type AcpSessionListing,
+  acpSessionListingEnabled,
+  advertisesSessionListing,
+  hasDedicatedSessionSource,
+  MAX_REMEMBERED_PROBE_SESSIONS,
+  probeSessionLedgerPath,
+  readAcpSessionListing,
+  readProbeSessionIds,
+  sameFolder,
+  writeProbeSessionIds,
+} from './acp-session-listing.js';
+import {
+  invalidateEngineStatus,
   isAcpAuthRequired,
   recordEngineSignInRefused,
+  stderrSaysSignedOut,
 } from './engine-auth-status.js';
 import { engineCredentialEnvFor } from './engine-credentials.js';
+import {
+  engineUpdateRequired,
+  engineUpdateRequiredMessage,
+} from './engine-version-floor.js';
 import { prepareManagedAcpWorkspace } from './managed-acp-workspace.js';
-import { engineFacingProbeMessage } from './probe-messages.js';
+import {
+  createStderrTail,
+  engineFacingProbeMessage,
+  STDERR_SETTLE_MS,
+} from './probe-messages.js';
 
 /**
  * The minimum shape needed to destroy a process with escalation. `ACPProcess`
@@ -180,16 +212,10 @@ export type ACPProbeInitiator = 'request' | 'background';
  *   + cleanup ≤ max(operationTimeoutMs, 5,000) + 2,000 settle = 12,000ms
  *   = 72,000ms for a background first-contact probe.
  *
- * Every other probe — every `'request'`-initiated one, and every re-probe of
- * a connection that has handshaked before — is bounded at
- * `operationTimeoutMs` + 12,000ms = 22,000ms by default. Stated precisely,
- * because the earlier wording ("BELOW both client deadlines") was arithmetic
- * that does not hold: the HANDSHAKE is 10,000ms, comfortably under the 20s
- * desktop broker bound and the 30s SDK one, and the remaining 12,000ms is
- * cleanup that only costs anything when a destroy MISSES its deadline — the
- * archive#1863 pathology, not the ordinary path, where destroy settles in
- * milliseconds. A request that hits both the full handshake budget and a
- * missed cleanup does exceed the 20s desktop bound.
+ * Request-initiated probes share a 10s handshake budget by default, plus up
+ * to 12s for cleanup. A warm background probe allows up to 10s for
+ * initialize and up to 30s for session creation. Requests leave that
+ * background run to finish on its own.
  *
  * A REQUEST is not the same thing as a probe, and archive#3404 has to say so:
  * `removeConnection` (PUT / DELETE / an idempotent re-POST) awaits
@@ -417,6 +443,23 @@ export const MAX_CLEANUP_RETRY_ATTEMPTS = 5;
  */
 export const MAX_PENDING_CLEANUP_SIZE = MAX_CLEANUP_RETRY_ATTEMPTS - 1;
 
+/** Probe failures a surface may name in its own words. */
+export type AcpProbeFailureCode =
+  | 'managed-runtime-not-installed'
+  /** The installed engine is older than its built-in entry's `minimumVersion`. */
+  | 'engine-update-required';
+
+/**
+ * The typed code for a probe failure Station can name: a managed engine that
+ * is not installed yet. Surfaces translate the code; they do not render the
+ * probe's free text.
+ */
+function probeFailureCode(err: unknown): { code?: AcpProbeFailureCode } {
+  return err instanceof ManagedRuntimeNotInstalledError
+    ? { code: 'managed-runtime-not-installed' }
+    : {};
+}
+
 /**
  * A probe failure reduced to text that may cross an API boundary.
  *
@@ -436,9 +479,12 @@ export const MAX_PENDING_CLEANUP_SIZE = MAX_CLEANUP_RETRY_ATTEMPTS - 1;
 function probeErrorMessage(
   err: unknown,
   engine?: { name: string; command: string },
+  lastStderrLine?: string,
 ): string {
   return redactSecrets(
-    engine ? engineFacingProbeMessage(err, engine) : errorMessage(err),
+    engine
+      ? engineFacingProbeMessage(err, engine, lastStderrLine)
+      : errorMessage(err),
   );
 }
 
@@ -532,6 +578,15 @@ export class ACPProbe {
   /** #352: the probe session's `models` list; `null` when it sent none. */
   cachedSessionModels: AcpSessionModelState | null = null;
   /**
+   * The agent's own `session/list` answer from the last successful probe,
+   * when listing is opted into and the agent advertises it; `null` otherwise.
+   * Read by `AcpSessionListSource`; the probe's own sessions are left out.
+   */
+  cachedSessionListing: AcpSessionListing | null = null;
+  /** Probe sessions this probe minted, so a listing never reports one. */
+  private readonly mintedProbeSessionIds = new Set<string>();
+  private probeSessionLedgerLoaded = false;
+  /**
    * archive#1549: the instant of the last SUCCESSFUL `initialize` handshake,
    * NOT `lastProbeAt`. The two differ exactly where it matters: a failed
    * probe still bumps `lastProbeAt` while deliberately retaining the previous
@@ -561,6 +616,9 @@ export class ACPProbe {
    */
   lastHandshakeObservedAt = 0;
   lastProbeAt = 0;
+  lastProbeDurationMs: number | undefined;
+  deadlineMissStreak = 0;
+  private lastFailureWasDeadline = false;
   lastSuccess = false;
   /**
    * Why the most recent probe failed, as a message plus the phase it failed in
@@ -569,9 +627,12 @@ export class ACPProbe {
    * caused it. The message is redacted at capture (see `probeErrorMessage`),
    * which is what makes it projectable — not the absence of a stack.
    */
-  lastError: { message: string; phase: string } | null = null;
-  /** Whether the most recent failed run ran out of its handshake budget. */
-  private lastFailureWasDeadline = false;
+  lastError: {
+    message: string;
+    phase: string;
+    /** A failure Station can name: see {@link probeFailureCode}. */
+    code?: AcpProbeFailureCode;
+  } | null = null;
   /**
    * ONE inbound-extension handler for the whole probe's lifetime, not one
    * per probe run. `acp-manager.ts` re-probes every connection every 60s
@@ -582,6 +643,7 @@ export class ACPProbe {
    * referenced by nothing else.
    */
   private readonly inboundExtensionPolicy: AcpInboundExtensionHandler;
+  private readonly inboundExtensionPolicyWithoutHostAuth: AcpInboundExtensionHandler;
   /** Survivor → destroy attempts already spent on it. See {@link MAX_CLEANUP_RETRY_ATTEMPTS}. */
   private readonly pendingCleanup = new Map<ACPProcess, number>();
   /**
@@ -600,6 +662,7 @@ export class ACPProbe {
    */
   private cleanupRetryFlight: Promise<void> | null = null;
   private probeFlight: Promise<boolean> | null = null;
+  private warmBackgroundProbeInFlight = false;
   /** Monotonic epoch separating pre- and post-provider-mutation observations. */
   private providerMutationGeneration = 0;
   private providerRoutingObservationGeneration = 0;
@@ -689,10 +752,41 @@ export class ACPProbe {
       config: ACPConnectionConfig,
     ) => void,
   ) {
-    this.inboundExtensionPolicy = createAcpInboundExtensionRequestHandler({
-      logger: this.logger,
-      connectionId: `probe:${this.config.id}`,
-    });
+    // This probe's own registries, shared with nobody. A built-in launch that
+    // delegates its sign-in to the host (the Kiro bundle) asks for a token
+    // before `initialize` answers, so the probe must answer it too, unless a
+    // managed policy pin replaced what that launch runs (then the responders'
+    // launch facts no longer describe the process, and it gets none).
+    // Kiro's agent service asks `_kiro/terminal/shell_type` during the
+    // probe's own session/new, and a -32601 there fails it. The
+    // probe answers it as the chat client does; it is the only reviewed
+    // request that needs no person or session.
+    const terminalFacts = acpTerminalFactsHandler();
+    const policyFor = (withHostAuth: boolean) => {
+      const registry = new AcpInboundExtensionRegistry();
+      if (withHostAuth)
+        installEngineHostAuthResponders(registry, { connection: this.config });
+      if (terminalFacts)
+        for (const entry of REVIEWED_INBOUND_EXTENSION_REQUESTS)
+          if (entry.handler === 'client.terminal-facts')
+            registry.register(entry.method, terminalFacts);
+      return createAcpInboundExtensionRequestHandler({
+        registry,
+        logger: this.logger,
+        connectionId: `probe:${this.config.id}`,
+      });
+    };
+    this.inboundExtensionPolicy = policyFor(true);
+    this.inboundExtensionPolicyWithoutHostAuth = policyFor(false);
+  }
+
+  /** The client for one launch: no host-auth responders for a replaced one. */
+  private clientFor(launch: ACPSpawnedLaunch) {
+    return createProbeClient(
+      launch.launchReplacedByPolicy
+        ? this.inboundExtensionPolicyWithoutHostAuth
+        : this.inboundExtensionPolicy,
+    );
   }
 
   /**
@@ -769,26 +863,56 @@ export class ACPProbe {
 
   /**
    * `initiator` selects the deadline budget — see {@link ACPProbeInitiator}.
-   * A caller that joins an already-in-flight probe gets THAT probe's budget,
-   * not its own: the dedupe exists so two callers cannot spawn two engines
-   * for one connection, and abandoning the join to honour a shorter budget
-   * would report failure for a handshake that is still running and may be
-   * about to succeed.
+   * A request leaves a warm background check running on its own budget.
    */
   async probe(initiator: ACPProbeInitiator = 'request'): Promise<boolean> {
     if (this.disposed) return false;
-    if (this.probeFlight) return this.probeFlight;
+    if (this.probeFlight) {
+      if (initiator === 'request' && this.warmBackgroundProbeInFlight) {
+        // A request waits only its own budget for the longer background
+        // check, so Retry reports a check that answers in time, and never
+        // holds a client past its deadline.
+        const flight = this.probeFlight;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            flight,
+            new Promise<false>((resolve) => {
+              timer = setTimeout(() => resolve(false), this.operationTimeoutMs);
+              timer.unref?.();
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      return this.probeFlight;
+    }
 
-    const operation = this.runProbe(initiator);
+    this.warmBackgroundProbeInFlight =
+      initiator === 'background' && this.lastHandshakeObservedAt > 0;
+    const operation = this.runProbe(
+      this.warmBackgroundProbeInFlight,
+      initiator,
+    );
     this.probeFlight = operation;
     try {
       return await operation;
     } finally {
-      if (this.probeFlight === operation) this.probeFlight = null;
+      this.probeFlight = null;
+      this.warmBackgroundProbeInFlight = false;
     }
   }
 
-  private async runProbe(initiator: ACPProbeInitiator): Promise<boolean> {
+  private async runProbe(
+    warmBackground: boolean,
+    initiator: ACPProbeInitiator,
+  ): Promise<boolean> {
+    const startedAt = performance.now();
+    const recordProbeTiming = () => {
+      this.lastProbeAt = Date.now();
+      this.lastProbeDurationMs = Math.round(performance.now() - startedAt);
+    };
     // Captured before any await. A provider mutation completing while this
     // probe is in flight makes this generation stale by construction, so its
     // eventual result can never be projected as post-mutation live evidence.
@@ -854,12 +978,14 @@ export class ACPProbe {
     try {
       cwd = await this.probeCwd();
     } catch (error) {
-      this.lastProbeAt = Date.now();
+      recordProbeTiming();
       this.lastSuccess = false;
       this.lastError = {
         message: probeErrorMessage(error, this.config),
         phase: 'workspace preparation',
+        ...probeFailureCode(error),
       };
+      this.deadlineMissStreak = 0;
       this.lastFailureWasDeadline = false;
       this.logger.warn(
         'ACPProbe workspace preparation failed; skipping spawn',
@@ -875,16 +1001,25 @@ export class ACPProbe {
     // before either deadline-labelled phase.
     let probePhase = 'spawn';
     let process: ACPProcess;
+    const stderrTail = createStderrTail();
     try {
       process = this.processFactory({
         command: this.config.command,
         args: this.config.args,
         cwd,
         launchEnv: registryLaunchEnvFor(this.config),
+        connection: this.config,
         credentialEnv: () => engineCredentialEnvFor(this.config),
-        createClient: () => createProbeClient(this.inboundExtensionPolicy),
+        createClient: (launch) => this.clientFor(launch),
         clientCapabilities: {},
         logger: this.logger,
+        // Piped rather than inherited so a startup failure can quote the
+        // engine; still passed through to Station's own stderr as before.
+        onStderr: (chunk) => {
+          stderrTail.push(chunk);
+          globalThis.process.stderr.write(chunk);
+        },
+        onStderrEnd: stderrTail.end,
       });
     } catch (err) {
       // Mark the probe failed, not merely annotated. Recording a reason while
@@ -892,28 +1027,29 @@ export class ACPProbe {
       // healthy connection report AVAILABLE while carrying a non-null
       // `lastError` -- a reason contradicting the status beside it, which is
       // the exact shape this field exists to remove.
-      this.lastProbeAt = Date.now();
+      recordProbeTiming();
       this.lastSuccess = false;
       this.lastError = {
         message: probeErrorMessage(err, this.config),
         phase: probePhase,
+        ...probeFailureCode(err),
       };
+      this.deadlineMissStreak = 0;
       this.lastFailureWasDeadline = false;
       throw err;
     }
     this.pendingCleanup.set(process, 0);
 
-    // ONE deadline for the whole handshake, shared by both phases, rather
-    // than a fresh `probeBudgetMs` each. A per-phase allowance makes the
-    // handshake cost TWICE the number the budget names, and that total is
-    // what an awaiting client and the serialized agent-configuration queue
-    // actually pay. `remainingHandshakeMs` is clamped at 0 so a phase that
-    // starts after the budget is already spent fails immediately instead of
-    // arming a timer with a negative delay (which fires at once anyway, but
-    // would report a negative duration in the failure message).
+    // Cold and request runs share one deadline across both phases. The
+    // request path pays that budget while holding the configuration queue.
     const handshakeDeadlineAt = Date.now() + probeBudgetMs;
     const remainingHandshakeMs = () =>
       Math.max(0, handshakeDeadlineAt - Date.now());
+    // Warm background checks give the session step up to 30s at the
+    // default operation budget. Initialize keeps its original deadline.
+    const sessionBudgetMs = warmBackground
+      ? this.operationTimeoutMs * 3
+      : probeBudgetMs;
 
     try {
       probePhase = 'initialize';
@@ -944,8 +1080,8 @@ export class ACPProbe {
             ),
         }),
         'session creation',
-        remainingHandshakeMs(),
-        probeBudgetMs,
+        warmBackground ? sessionBudgetMs : remainingHandshakeMs(),
+        sessionBudgetMs,
       );
       this.probeSessionReattachSuspended = false;
       this.retainedProbeSession =
@@ -999,11 +1135,44 @@ export class ACPProbe {
       this.lastHandshakeObservedAt = Date.now();
       this.lastSuccess = true;
       this.lastError = null;
+      this.deadlineMissStreak = 0;
       this.lastFailureWasDeadline = false;
       try {
         this.onHandshakeObserved?.(this.config);
       } catch {
         // Best-effort enrichment never fails a successful handshake.
+      }
+      const listing =
+        acpSessionListingEnabled() &&
+        advertisesSessionListing(initResult.agentCapabilities) &&
+        !hasDedicatedSessionSource(this.config);
+      this.rememberProbeSession(sessionResult.sessionId, listing);
+      if (listing) {
+        // One bounded read on the process the probe already runs; it never
+        // fails the probe, whose capabilities are recorded above.
+        // Probe sessions from earlier Station processes are left out too: by
+        // folder when the probe ran in its own managed workspace, and by the
+        // ids remembered under Station home otherwise.
+        const managedWorkspace = this.config.cwd ? undefined : cwd;
+        this.cachedSessionListing = await readAcpSessionListing(
+          (method, params) => process.extMethod(method, params),
+          {
+            deadlineMs: remainingHandshakeMs(),
+            ...(initiator === 'background'
+              ? { minDeadlineMs: ACP_SESSION_LISTING_BOUNDS.minDeadlineMs }
+              : {}),
+            exclude: this.mintedProbeSessionIds,
+            ...(managedWorkspace
+              ? {
+                  excludeFolder: (folder: string) =>
+                    sameFolder(folder, managedWorkspace),
+                }
+              : {}),
+          },
+        );
+        if (this.disposed) return false;
+      } else {
+        this.cachedSessionListing = null;
       }
       if (sessionResult.disposition === 'delete') {
         // The capabilities are already recorded; a failed delete costs one
@@ -1032,15 +1201,60 @@ export class ACPProbe {
         this.lastSuccess = false;
         return false;
       }
-      // The engine's own "sign in first" answer is sign-in evidence.
-      if (isAcpAuthRequired(err)) recordEngineSignInRefused(this.config);
-      this.lastError = {
-        message: probeErrorMessage(err, this.config),
-        // `process.start()` both launches and initializes; a command that
-        // never launched failed at spawn, not while initializing.
-        phase: isLaunchFailure(err) ? 'spawn' : probePhase,
-      };
-      this.lastFailureWasDeadline = err instanceof ACPProbeDeadlineError;
+      const missedDeadline = err instanceof ACPProbeDeadlineError;
+      const aliveAtDeadline = missedDeadline && process.isAlive;
+      const closedBeforeAnswering =
+        errorMessage(err) === 'ACP connection closed';
+      if (closedBeforeAnswering) {
+        await stderrTail.settled(STDERR_SETTLE_MS);
+        if (this.disposed) {
+          this.lastSuccess = false;
+          return false;
+        }
+      }
+      const lastStderrLine = stderrTail.lastLine();
+      // The engine's own "sign in first" answer is sign-in evidence, whether
+      // an ACP `auth_required` or its vendor's signed-out text on stderr.
+      const signInRefused =
+        isAcpAuthRequired(err) ||
+        (closedBeforeAnswering &&
+          stderrSaysSignedOut(this.config, lastStderrLine));
+      if (signInRefused) recordEngineSignInRefused(this.config);
+      // An engine that stopped during startup may have been signed out since
+      // the last status read; let the next sign-in read run its command again.
+      else invalidateEngineStatus(this.config.id);
+      // An install older than its built-in entry needs fails in no way of
+      // its own (an old Antigravity CLI has no `acp` command), so name it.
+      const updateRequired =
+        signInRefused || isLaunchFailure(err)
+          ? undefined
+          : await engineUpdateRequired(this.config);
+      if (this.disposed) {
+        this.lastSuccess = false;
+        return false;
+      }
+      this.lastError = updateRequired
+        ? {
+            message: engineUpdateRequiredMessage(
+              this.config.name,
+              updateRequired,
+            ),
+            phase: probePhase,
+            code: 'engine-update-required',
+          }
+        : {
+            message: probeErrorMessage(err, this.config, lastStderrLine),
+            // `process.start()` both launches and initializes; a command that
+            // never launched failed at spawn, not while initializing.
+            phase: isLaunchFailure(err) ? 'spawn' : probePhase,
+            ...probeFailureCode(err),
+          };
+      this.lastFailureWasDeadline =
+        missedDeadline && !signInRefused && !updateRequired;
+      this.deadlineMissStreak =
+        aliveAtDeadline && this.lastFailureWasDeadline
+          ? this.deadlineMissStreak + 1
+          : 0;
       // archive#3404: "has this connection ever handshaked" is
       // `lastHandshakeObservedAt > 0`, NOT `lastSuccess`. `lastSuccess` holds
       // the PREVIOUS run's outcome here (nothing resets it at run entry), so
@@ -1067,10 +1281,11 @@ export class ACPProbe {
         this.cachedProviderRouting = null;
         this.cachedDeclaredHandshake = null;
         this.cachedSessionModels = null;
+        this.cachedSessionListing = null;
       }
       this.lastSuccess = false;
     } finally {
-      this.lastProbeAt = Date.now();
+      recordProbeTiming();
       // Drop it only once it is actually gone. This is the primary reaping
       // path -- a survivor removed here never reaches retryPendingCleanup at
       // all, which is how a live owner ended up holding engines it had no
@@ -1208,6 +1423,52 @@ export class ACPProbe {
   getModes() {
     return this.cachedModes;
   }
+  getSessionListing(): AcpSessionListing | null {
+    return this.cachedSessionListing;
+  }
+
+  /**
+   * Remembers a session this probe minted. With listing on, the ids are also
+   * kept under Station home so a later Station process leaves them out; a
+   * failed write costs only that exclusion, never the probe.
+   */
+  private rememberProbeSession(sessionId: string, persist: boolean): void {
+    const startedAt = beginSyncWork();
+    try {
+      if (persist && !this.probeSessionLedgerLoaded) {
+        this.probeSessionLedgerLoaded = true;
+        for (const id of readProbeSessionIds(this.probeSessionLedger()))
+          this.mintedProbeSessionIds.add(id);
+      }
+      const known = this.mintedProbeSessionIds.has(sessionId);
+      this.mintedProbeSessionIds.delete(sessionId);
+      this.mintedProbeSessionIds.add(sessionId);
+      // Bounded: the oldest ids are the ones an agent has most likely dropped.
+      while (this.mintedProbeSessionIds.size > MAX_REMEMBERED_PROBE_SESSIONS) {
+        const oldest = this.mintedProbeSessionIds.values().next().value;
+        if (oldest === undefined) break;
+        this.mintedProbeSessionIds.delete(oldest);
+      }
+      if (!persist || known) return;
+      try {
+        writeProbeSessionIds(this.probeSessionLedger(), [
+          ...this.mintedProbeSessionIds,
+        ]);
+      } catch (error) {
+        this.logger.warn('ACPProbe could not remember its probe session', {
+          err: error,
+          id: this.config.id,
+        });
+      }
+    } finally {
+      endSyncWork('acp.probe-session-bookkeeping', startedAt);
+    }
+  }
+
+  private probeSessionLedger(): string {
+    return probeSessionLedgerPath(this.managedWorkspaceHomeDir, this.config.id);
+  }
+
   getConfigOptions() {
     return this.cachedConfigOptions;
   }
@@ -1268,8 +1529,9 @@ export class ACPProbe {
       args: this.config.args,
       cwd,
       launchEnv: registryLaunchEnvFor(this.config),
+      connection: this.config,
       credentialEnv: () => engineCredentialEnvFor(this.config),
-      createClient: () => createProbeClient(this.inboundExtensionPolicy),
+      createClient: (launch) => this.clientFor(launch),
       clientCapabilities: {},
       logger: this.logger,
     });

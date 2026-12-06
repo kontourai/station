@@ -8,6 +8,10 @@ import {
 } from '@kontourai/station-contracts/product-telemetry';
 import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
 import {
+  managedCapabilityDenial,
+  telemetryAllowedByManagedPolicy,
+} from '../security/managed-capability-limits.js';
+import {
   resolveEnvironmentValue,
   resolveSettingEnvironment,
 } from './settings-environment.js';
@@ -36,7 +40,22 @@ export function resolveTelemetryConfiguration(
     >
   > = {},
   publisherIds: TelemetryPublisherId[] = [],
+  /**
+   * Ignore the managed policy's `limits.telemetry` (#4521). Only for the
+   * choice baseline, which, like Do Not Track, it blocks without changing.
+   */
+  ignoreManagedPolicy = false,
 ): ResolvedTelemetryConfiguration {
+  const authorEndpoint = STATION_AUTHOR_TELEMETRY_ENDPOINT || undefined;
+  const authorFullAvailable =
+    authorEndpoint !== undefined &&
+    !new URL(authorEndpoint).pathname.startsWith('/v1/lite/');
+  // #4521: a managed `limits.telemetry: false` turns every publisher off,
+  // whatever the saved choice, environment or Do Not Track say.
+  const managedOff = !ignoreManagedPolicy && !telemetryAllowedByManagedPolicy();
+  const managedDenial = managedOff
+    ? managedCapabilityDenial('usage sharing')
+    : undefined;
   const tierEnvironment = resolveEnvironmentValue<TelemetryTier>(
     'STATION_TELEMETRY_TIER',
     [],
@@ -53,7 +72,9 @@ export function resolveTelemetryConfiguration(
   const resolvePublisher = (
     publisher: TelemetryPublisherId,
   ): ResolvedTelemetryConfiguration['publishers']['operator'] => {
-    const acknowledged = disclosures[publisher] === true;
+    const acknowledged =
+      disclosures[publisher] === true &&
+      (publisher !== 'kontour' || authorFullAvailable);
     const userChoice =
       config.telemetryTier?.[publisher] ??
       (!publisher.startsWith('publisher:') &&
@@ -84,6 +105,7 @@ export function resolveTelemetryConfiguration(
       userChoice,
       doNotTrack: environment.DO_NOT_TRACK,
       hasFullDisclosure: acknowledged,
+      managedOff,
     });
     const source =
       userChoice !== undefined
@@ -98,17 +120,39 @@ export function resolveTelemetryConfiguration(
         ? { reason: 'environment' as const }
         : {}),
       source,
+      ...(userChoice !== undefined
+        ? { confirmationTier: userChoice }
+        : tierEnvironment.value !== undefined &&
+            !publisher.startsWith('publisher:')
+          ? {
+              confirmationTier:
+                tierEnvironment.value === 'full'
+                  ? ('lite' as const)
+                  : tierEnvironment.value,
+            }
+          : {}),
       ...(userChoice !== undefined ? { userChoice } : {}),
+      ...(managedDenial !== undefined ? { managedDenial } : {}),
     };
   };
+  const kontour = resolvePublisher('kontour');
   const publishers: ResolvedTelemetryConfiguration['publishers'] = {
     ...Object.fromEntries(publisherIds.map((id) => [id, resolvePublisher(id)])),
-    kontour: resolvePublisher('kontour'),
+    kontour: {
+      ...kontour,
+      ...(authorEndpoint &&
+      !authorFullAvailable &&
+      kontour.reason === 'disclosure'
+        ? { reason: 'policy' }
+        : {}),
+      endpointConfigured: authorEndpoint !== undefined,
+      fullAvailable: authorFullAvailable,
+    },
     operator: resolvePublisher('operator'),
   };
   return {
     publishers,
-    authorEndpoint: STATION_AUTHOR_TELEMETRY_ENDPOINT || undefined,
+    authorEndpoint,
     // Compatibility projection for clients of the former operator-only resolver.
     source: publishers.operator.source,
     notices: [...tierEnvironment.notices, ...legacyEnvironment.notices],
@@ -119,7 +163,8 @@ export function resolveTelemetryConfiguration(
  * The tier each destination's usage-sharing write is compared against when it
  * has no saved choice: its default with Do Not Track ignored, because DNT
  * blocks sending without changing the choice. `PUT /config/app` decides
- * whether a write RAISES a tier against this, and the disclosure read reports
+ * whether a write RAISES a tier against this. An outstanding confirmation
+ * compares against Off. The disclosure read reports
  * it so a client offers the same direction. One function, so the two cannot
  * disagree.
  */
@@ -134,11 +179,12 @@ export function telemetryChoiceDefaults(
     {},
     {},
     [...publisherIds],
+    true,
   ).publishers;
   return Object.fromEntries(
     publisherIds.map((id) => [
       id,
-      resolved[id]?.tier ?? (id.startsWith('publisher:') ? 'off' : 'lite'),
+      resolved[id]?.confirmationTier ? resolved[id].tier : 'off',
     ]),
   );
 }

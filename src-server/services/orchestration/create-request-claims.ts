@@ -1,8 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
+import os from 'node:os';
 import { join } from 'node:path';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
+import type { ParallelWriterDecision } from '@kontourai/station-contracts/workspace-isolation';
 import {
   acquireFileMutationLockAsync,
   inspectLock,
@@ -23,11 +25,17 @@ import type {
   ForegroundMessageHandle,
   ForegroundMessageInput,
 } from '../execution-target/execution-target-execution.js';
+import {
+  bindDelegationToolIntent,
+  captureInheritedDelegationToolContext,
+} from './delegation-tool-policy.js';
 import { chatTurnSubmissionDigest } from './turn-submission-digest.js';
 
 const MAX_CLAIMS = 1024;
 const MAX_LEDGER_BYTES = 4 * 1024 * 1024;
 const MAX_RECEIPT_BYTES = 3 * 1024;
+// Starting, completion and retention fields must fit after invocation.
+const RECEIPT_BOOKKEEPING_BYTES = 256;
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const MISSING = Symbol('missing-create-claims');
 type CreateHandle = DelegatedTaskHandle | ForegroundMessageHandle;
@@ -35,16 +43,35 @@ interface Claim {
   kind: 'delegation' | 'foreground';
   digest: string;
   sessionId: string;
+  sessionIdentityOrigin?: 'server' | 'provided';
+  parallelWriterIsolation?: ParallelWriterDecision;
   starting?: true;
   startedAt?: number;
   tombstoneAt?: number;
   completedAt?: number;
+  retention?: { remainingMs: number; observedUptimeMs: number };
   result?: CreateHandle;
 }
-function claimExpired(claim: Claim, now: number): boolean {
-  if (claim.tombstoneAt !== undefined) return false;
-  const since = claim.result ? claim.completedAt : claim.startedAt;
-  return since !== undefined && now - since >= RETENTION_MS;
+// Persist elapsed host uptime, never wall-clock deltas. Uptime reset (reboot)
+// conservatively preserves the remaining window; legacy rows start a full one.
+function observeRetention(claim: Claim, uptimeMs: number): void {
+  if (
+    claim.tombstoneAt !== undefined ||
+    (claim.result ? claim.completedAt : claim.startedAt) === undefined
+  )
+    return;
+  const previous = claim.retention;
+  claim.retention = {
+    remainingMs: Math.max(
+      0,
+      (previous?.remainingMs ?? RETENTION_MS) -
+        (previous ? Math.max(0, uptimeMs - previous.observedUptimeMs) : 0),
+    ),
+    observedUptimeMs: uptimeMs,
+  };
+}
+function claimExpired(claim: Claim): boolean {
+  return claim.tombstoneAt === undefined && claim.retention?.remainingMs === 0;
 }
 
 interface Ledger {
@@ -124,8 +151,26 @@ const activeCreate = new AsyncLocalStorage<{
   open: boolean;
   sessionId: string;
   mark: () => Promise<void>;
+  parallelWriterIsolation?: ParallelWriterDecision;
+  reserveParallelWriterIsolation: (
+    decision: ParallelWriterDecision,
+  ) => Promise<void>;
   refused: () => Promise<void>;
 }>();
+export function reservedParallelWriterIsolation():
+  | ParallelWriterDecision
+  | undefined {
+  const active = activeCreate.getStore();
+  return active?.open ? active.parallelWriterIsolation : undefined;
+}
+
+export async function reserveParallelWriterIsolation(
+  decision: ParallelWriterDecision,
+): Promise<void> {
+  const active = activeCreate.getStore();
+  if (active?.open) await active.reserveParallelWriterIsolation(decision);
+}
+
 /** Called immediately before session start or an initial turn on an existing session. */
 export async function markCreateRequestStarting(
   sessionId: string,
@@ -195,6 +240,9 @@ export class CreateRequestClaims {
         ) ||
         typeof claim.sessionId !== 'string' ||
         !claim.sessionId ||
+        (claim.sessionIdentityOrigin !== undefined &&
+          claim.sessionIdentityOrigin !== 'server' &&
+          claim.sessionIdentityOrigin !== 'provided') ||
         !['delegation', 'foreground'].includes(claim.kind) ||
         (claim.starting !== undefined && claim.starting !== true) ||
         (claim.tombstoneAt !== undefined &&
@@ -204,6 +252,12 @@ export class CreateRequestClaims {
         (claim.startedAt !== undefined && !Number.isFinite(claim.startedAt)) ||
         (claim.completedAt !== undefined &&
           !Number.isFinite(claim.completedAt)) ||
+        (claim.retention !== undefined &&
+          (!Number.isFinite(claim.retention.remainingMs) ||
+            claim.retention.remainingMs < 0 ||
+            claim.retention.remainingMs > RETENTION_MS ||
+            !Number.isFinite(claim.retention.observedUptimeMs) ||
+            claim.retention.observedUptimeMs < 0)) ||
         (claim.result !== undefined &&
           !isCreateRequestHandle(claim.result, claim))
       )
@@ -226,6 +280,9 @@ export class CreateRequestClaims {
   }
   async #update<T>(change: (ledger: Ledger) => T | Promise<T>): Promise<T> {
     return this.#withLockedLedger(async (ledger) => {
+      const uptimeMs = os.uptime() * 1000;
+      for (const row of Object.values(ledger.claims))
+        observeRetention(row, uptimeMs);
       const result = await change(ledger);
       await publishJsonFileWithOwnedLock(this.#file, ledger, {
         maxBytes: MAX_LEDGER_BYTES,
@@ -247,12 +304,18 @@ export class CreateRequestClaims {
       sessionId?: string;
       hasSessionStartRecord: (sessionId: string) => Promise<boolean> | boolean;
     },
-    effect: (sessionId: string) => Promise<T>,
+    effect: (
+      sessionId: string,
+      canAdoptUnstartedWorktree: boolean,
+    ) => Promise<T>,
   ): Promise<T> {
     if (!input.authority.userId || !input.requestKey)
       throw new Error(
         'Create requires authenticated caller scope and a request key.',
       );
+    const { kind } = input;
+    const requestedSessionId = input.sessionId ?? undefined;
+    const digest = chatTurnSubmissionDigest(input.intent);
     const callerSessionId =
       input.callerSessionId ?? (await createRequestCallerSession());
     const scope = [
@@ -263,15 +326,29 @@ export class CreateRequestClaims {
       callerSessionId ?? null,
     ];
     const key = createHash('sha256')
-      .update(JSON.stringify([input.kind, scope, input.requestKey]))
+      .update(JSON.stringify([kind, scope, input.requestKey]))
       .digest('hex');
-    const digest = chatTurnSubmissionDigest(input.intent);
     // Reject changed input before waiting for the live request's ownership lock.
-    const known = await this.#withLockedLedger((ledger) => ledger.claims[key]);
+    const known = await this.#update((ledger) => ledger.claims[key]);
+    let reclaimable = false;
     if (
       known &&
-      (!known.result || !claimExpired(known, Date.now())) &&
-      known.digest !== digest
+      !known.result &&
+      !known.starting &&
+      known.tombstoneAt === undefined
+    ) {
+      try {
+        const owner = inspectLock(`${this.#file}.${key}.owner`);
+        reclaimable = !owner || !lockOwnerAlive(owner.owner);
+      } catch {
+        // Unreadable ownership is not proof of a dead owner.
+      }
+    }
+    if (
+      known &&
+      (!known.result || !claimExpired(known)) &&
+      known.digest !== digest &&
+      !reclaimable
     )
       throw new CreateRequestConflictError();
 
@@ -280,13 +357,22 @@ export class CreateRequestClaims {
       `${this.#file}.${key}.owner`,
     );
     try {
+      let canAdoptUnstartedWorktree = false;
       const claim = await this.#update(async (ledger) => {
+        const prior = ledger.claims[key];
+        canAdoptUnstartedWorktree =
+          kind === 'delegation' &&
+          prior?.sessionIdentityOrigin === 'server' &&
+          prior.digest === digest &&
+          !prior.starting &&
+          !prior.result &&
+          prior.tombstoneAt === undefined;
         const now = Date.now();
         for (const [id, row] of Object.entries(ledger.claims)) {
           const unmarked =
             !row.result && !row.starting && row.tombstoneAt === undefined;
-          if (unmarked && id === key) continue;
-          if (!unmarked && !claimExpired(row, now)) continue;
+          if (unmarked && id === key && row.digest === digest) continue;
+          if (!unmarked && !claimExpired(row)) continue;
           if (!row.result && id !== key) {
             const owner = inspectLock(`${this.#file}.${id}.owner`);
             if (owner && lockOwnerAlive(owner.owner)) continue;
@@ -300,9 +386,11 @@ export class CreateRequestClaims {
             row.tombstoneAt = now;
             delete row.starting;
             delete row.startedAt;
+            delete row.retention;
           } else if (id === key) {
             delete row.starting;
             delete row.startedAt;
+            delete row.retention;
           } else delete ledger.claims[id];
         }
         const existing = ledger.claims[key];
@@ -312,12 +400,15 @@ export class CreateRequestClaims {
           return existing;
         }
         const row: Claim = {
-          kind: input.kind,
+          kind,
           digest,
           sessionId:
-            input.sessionId ??
-            `${input.kind === 'delegation' ? 'task' : 'conversation'}:${randomUUID()}`,
+            requestedSessionId ??
+            `${kind === 'delegation' ? 'task' : 'conversation'}:${randomUUID()}`,
         };
+        if (kind === 'delegation')
+          row.sessionIdentityOrigin =
+            requestedSessionId === undefined ? 'server' : 'provided';
         ledger.claims[key] = row;
         const capacity = (): 'records' | 'bytes' | undefined => {
           if (Object.keys(ledger.claims).length > MAX_CLAIMS) return 'records';
@@ -326,7 +417,7 @@ export class CreateRequestClaims {
             Object.values(ledger.claims).filter(
               (r) => !r.result && r.tombstoneAt === undefined,
             ).length *
-              (MAX_RECEIPT_BYTES + 128);
+              (MAX_RECEIPT_BYTES + RECEIPT_BOOKKEEPING_BYTES);
           return reservedBytes > MAX_LEDGER_BYTES ? 'bytes' : undefined;
         };
         let limit = capacity();
@@ -364,10 +455,19 @@ export class CreateRequestClaims {
         const active = {
           open: true,
           sessionId: claim.sessionId,
+          parallelWriterIsolation: claim.parallelWriterIsolation,
+          reserveParallelWriterIsolation: async (
+            decision: ParallelWriterDecision,
+          ) => {
+            await this.#update((ledger) => {
+              ledger.claims[key].parallelWriterIsolation = decision;
+            });
+          },
           refused: async () => {
             await this.#update((ledger) => {
               delete ledger.claims[key].starting;
               delete ledger.claims[key].startedAt;
+              delete ledger.claims[key].retention;
             });
             starting = false;
           },
@@ -376,6 +476,8 @@ export class CreateRequestClaims {
             await this.#update((ledger) => {
               ledger.claims[key].starting = true;
               ledger.claims[key].startedAt = Date.now();
+              delete ledger.claims[key].retention;
+              observeRetention(ledger.claims[key], os.uptime() * 1000);
             });
             starting = true;
           },
@@ -383,7 +485,7 @@ export class CreateRequestClaims {
         let result: T;
         try {
           result = await activeCreate.run(active, () =>
-            effect(claim.sessionId),
+            effect(claim.sessionId, canAdoptUnstartedWorktree),
           );
         } finally {
           active.open = false;
@@ -398,6 +500,7 @@ export class CreateRequestClaims {
           await this.#update((ledger) => {
             ledger.claims[key].starting = true;
             ledger.claims[key].startedAt ??= Date.now();
+            observeRetention(ledger.claims[key], os.uptime() * 1000);
           });
           starting = true;
           throw new CreateRequestIndeterminateError(
@@ -408,6 +511,8 @@ export class CreateRequestClaims {
         await this.#update((ledger) => {
           ledger.claims[key].result = receipt as T;
           ledger.claims[key].completedAt = Date.now();
+          delete ledger.claims[key].retention;
+          observeRetention(ledger.claims[key], os.uptime() * 1000);
         });
         return receipt as T;
       } catch (error) {
@@ -431,7 +536,10 @@ export async function runDelegationCreate(
   input: DelegateTaskInput,
   authority: SessionReadAuthority,
   existingAttemptSessionId: string | undefined,
-  create: (sessionId: string) => Promise<DelegatedTaskHandle>,
+  create: (
+    sessionId: string,
+    canAdoptUnstartedWorktree: boolean,
+  ) => Promise<DelegatedTaskHandle>,
   hasSessionStartRecord: (sessionId: string) => Promise<boolean>,
 ): Promise<DelegatedTaskHandle> {
   const claims = input.delegationAttemptClaimStore?.createRequests;
@@ -444,14 +552,17 @@ export async function runDelegationCreate(
       authority,
       callerSessionId: input.createRequestCallerSessionId,
       requestKey: input.clientTurnId!,
-      intent: input.createRequestIntent ?? {
-        prompt: input.prompt,
-        attemptId: input.delegationAttemptId ?? null,
-        target: input.target,
-        parentTaskId: input.parentTaskId ?? null,
-        sessionId: input.sessionId ?? null,
-        attachments: input.taskRoomAttachments ?? null,
-      },
+      intent: bindDelegationToolIntent(
+        input.createRequestIntent ?? {
+          prompt: input.prompt,
+          attemptId: input.delegationAttemptId ?? null,
+          target: input.target,
+          parentTaskId: input.parentTaskId ?? null,
+          sessionId: input.sessionId ?? null,
+          attachments: input.taskRoomAttachments ?? null,
+        },
+        input.delegation,
+      ),
       sessionId: existingAttemptSessionId ?? input.sessionId,
       hasSessionStartRecord,
     },
@@ -476,19 +587,27 @@ export async function runForegroundCreateClaim(
       );
     return result;
   }
-  if (!claims || !input.clientTurnId)
+  const requestKey = input.clientTurnId;
+  if (!claims || !requestKey)
     throw new Error('Durable foreground create claims are unavailable.');
+  const captured = {
+    ...input,
+    delegation: captureInheritedDelegationToolContext(input.delegation),
+  };
   return claims.run(
     {
       kind: 'foreground',
       principal: input.principal,
       authority,
       callerSessionId,
-      requestKey: input.clientTurnId,
-      intent,
+      requestKey,
+      intent: bindDelegationToolIntent(intent, captured.delegation),
       hasSessionStartRecord,
     },
     async (conversationId) =>
-      (await execute({ ...input, conversationId })) as ForegroundMessageHandle,
+      (await execute({
+        ...captured,
+        conversationId,
+      })) as ForegroundMessageHandle,
   );
 }

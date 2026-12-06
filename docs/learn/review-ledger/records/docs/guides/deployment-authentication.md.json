@@ -86,17 +86,19 @@
 
     "src-server/security/relay-management-authority.ts",
 
-    "pnpm-lock.yaml#/packages",
-
-    "pnpm-lock.yaml#/snapshots",
-
     "src-server/routes/tool-library.ts",
 
     "src-server/runtime/routes/tool-library-runtime.ts",
 
     "packages/contracts/src/deployment-authentication.ts",
 
-    "src-server/runtime/routes/task-relationship-authority.ts"
+    "src-server/runtime/routes/task-relationship-authority.ts",
+
+    "src-ui/src/views/account/MemberPasskeys.tsx",
+
+    "package.json#/dependencies/better-auth",
+
+    "package.json#/dependencies/@better-auth~1passkey"
   ],
 
   "checks": [

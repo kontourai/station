@@ -41,8 +41,6 @@ export interface PageFrameSpec extends PageHeaderContent {
   flush?: boolean;
   /** Extra class on the frame root, for a route that still needs a hook. */
   className?: string;
-  /** `data-first-run-anchor` for the frame root. */
-  firstRunAnchor?: string;
 }
 
 /**
@@ -151,7 +149,6 @@ function FramedPage({
     <PageFrameContext.Provider value={context}>
       <div
         className={className}
-        data-first-run-anchor={spec.firstRunAnchor}
         inert={mobileDetailSheetCount > 0 || undefined}
       >
         <div className="page-frame__header">

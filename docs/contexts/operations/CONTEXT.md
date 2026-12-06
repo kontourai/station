@@ -62,7 +62,7 @@ _Avoid_: logging when the signal is intended for metrics
 
 Disclosed Full product observations are a separate optional path with their own
 inventory, destination, source credential and commit receipt. Identifier-free
-built-in Lite daily aggregates use independent per-publisher sinks and a shown notice. Plugin publishers default Off and require opt-in; plugin-chosen counts can encode identifiers, so plugin Lite is not identifier-free;
+built-in Lite daily aggregates use independent per-publisher sinks and send only after a confirmed choice. Plugin publishers default Off and require opt-in; plugin-chosen counts can encode identifiers, so plugin Lite is not identifier-free;
 the bounded local ledger is diagnostic accounting, not a receiver commit receipt. They do not
 become a person's usage accounting; that uses canonical usage receipts.
 Current-process delivery health and content-free connection checks describe
@@ -81,7 +81,7 @@ context file.
 _Avoid_: docs-only check if type/unit failures can block it
 
 **Full verification gate**:
-The canonical `npm run full:regression` promotion lane qualifies exact source revisions for coalesced main pushes, scheduled main and tagged Preview/Stable. Nightly has a separate exact-source usability and artifact gate. The [testing guide](../../guides/testing.md) defines focused evidence, local diagnostic lanes, and hosted PR/merge-queue qualification.
+The canonical `npm run full:regression` promotion lane qualifies exact source revisions for coalesced main pushes, scheduled main and tagged Stable RC/final releases. Nightly has a separate exact-source usability and artifact gate. The [testing guide](../../guides/testing.md) defines focused evidence, local diagnostic lanes, and hosted PR/merge-queue qualification.
 _Avoid_: quick test
 
 **Generated artifact**:

@@ -125,6 +125,8 @@ const agentRegistry = vi.hoisted(() => ({
 }));
 vi.mock('../../../providers/registries/registry.js', () => ({
   getAgentRegistryProvider: () => agentRegistry.provider,
+  // The mocked agent catalog offers nothing, so no plain id is refused.
+  assertRegisteredAgentOwnership: async () => undefined,
   getIntegrationRegistryProvider: vi.fn().mockReturnValue({
     getToolDef: vi.fn().mockResolvedValue(null),
     install: vi.fn(),
@@ -132,6 +134,9 @@ vi.mock('../../../providers/registries/registry.js', () => ({
     listInstalled: vi.fn().mockResolvedValue([]),
   }),
   getPluginRegistryProviders: vi.fn().mockReturnValue([]),
+  // No managed policy here: nothing is refused.
+  getRegisteredPluginRegistryProviders: vi.fn().mockReturnValue([]),
+  pluginRegistryAllowedByManagedPolicy: () => true,
   getSkillRegistryProviders: () => [],
   replacePluginProvidersForSource: vi.fn(),
   pluginProviderSourceGeneration: () => 0,

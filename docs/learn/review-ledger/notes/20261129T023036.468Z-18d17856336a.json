@@ -1,0 +1,9 @@
+{
+  "revision": "9bf7ec3dd244f217ceaed146e44280096fc7bf47",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked for provider identity, credential access, quota/allowance and provider-terms claims after the provider-honesty change: handshakes identify as Station, credential reads are confined to auth and app-home modules, the Claude and Codex allowance readers are per-account operator opt-ins that start off, and docs make no provider-terms claims. Stale claims were corrected in this branch; nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked for provider identity, credential access, quota/allowance and provider-terms claims after the provider-honesty change: handshakes identify as Station, credential reads are confined to auth and app-home modules, the Claude and Codex allowance readers are per-account operator opt-ins that start off, and docs make no provider-terms claims. Stale claims were corrected in this branch; nothing else this document says is affected by this source change.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]}
+  ]
+}

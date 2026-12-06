@@ -7,6 +7,8 @@
 
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';
+import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
+import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import './AddMachineModal.css';
@@ -19,30 +21,23 @@ interface AddMachineGoalOption {
   goal: AddMachineGoal;
   title: string;
   detail: string;
-  unlocks: string;
 }
 
 export const ADD_MACHINE_GOAL_OPTIONS: readonly AddMachineGoalOption[] = [
   {
     goal: 'control',
-    title: 'Control this Station from another device',
-    detail:
-      'Pair a phone, browser, or command line. You can then use this Station from that device.',
-    unlocks: 'That device can control this Station.',
+    title: 'Connect a device',
+    detail: 'Connect a phone, browser or terminal.',
   },
   {
     goal: 'station',
     title: 'Connect a Station',
-    detail:
-      'Choose a Station, then approve access for this device, remote work, or both.',
-    unlocks: 'Use another Station, or send work to it.',
+    detail: 'Use another Station or send work to it.',
   },
   {
     goal: 'delegate',
     title: 'Run work on another computer over SSH',
-    detail: 'Connect a computer over SSH so this Station can send work to it.',
-    unlocks:
-      'Tasks run there with that computer’s own agents and project files.',
+    detail: 'Run Tasks on another computer over SSH.',
   },
 ];
 
@@ -63,6 +58,9 @@ export function AddMachineModal({
   returnFocusTarget,
 }: AddMachineModalProps) {
   const [goal, setGoal] = useState<AddMachineGoal | null>(null);
+  // #4519: pairing this Station with another device is refused under the
+  // managed limit, so that choice is disabled and says why.
+  const pairingLimit = useManagedRemoteClientsLimit();
   const { isTauri } = usePlatformProfile();
 
   function close() {
@@ -115,24 +113,38 @@ export function AddMachineModal({
     >
       <div className="add-machine-modal__body">
         <div className="add-machine-modal__options">
-          {ADD_MACHINE_GOAL_OPTIONS.map((option) => (
-            <button
-              key={option.goal}
-              type="button"
-              className="add-machine-modal__option"
-              onClick={() => chooseGoal(option.goal)}
-            >
-              <span className="add-machine-modal__option-title">
-                {option.title}
-              </span>
-              <span className="add-machine-modal__option-detail">
-                {option.detail}
-              </span>
-              <span className="add-machine-modal__option-unlocks">
-                {option.unlocks}
-              </span>
-            </button>
-          ))}
+          {ADD_MACHINE_GOAL_OPTIONS.map((option) =>
+            option.goal === 'control' && pairingLimit ? (
+              // #4519: not a button, so the policy's help link can be one.
+              <div
+                key={option.goal}
+                className="add-machine-modal__option add-machine-modal__option--refused"
+                aria-disabled="true"
+              >
+                <span className="add-machine-modal__option-title">
+                  {option.title}
+                </span>
+                <ManagedRemoteClientsNote
+                  summary={pairingLimit}
+                  className="add-machine-modal__option-detail"
+                />
+              </div>
+            ) : (
+              <button
+                key={option.goal}
+                type="button"
+                className="add-machine-modal__option"
+                onClick={() => chooseGoal(option.goal)}
+              >
+                <span className="add-machine-modal__option-title">
+                  {option.title}
+                </span>
+                <span className="add-machine-modal__option-detail">
+                  {option.detail}
+                </span>
+              </button>
+            ),
+          )}
           {isTauri && (
             <button
               type="button"
@@ -143,12 +155,8 @@ export function AddMachineModal({
                 Save an encrypted broker route
               </span>
               <span className="add-machine-modal__option-detail">
-                Save where the Station is reached and which identity it must
-                use.
-              </span>
-              <span className="add-machine-modal__option-unlocks">
-                The route stays unconnected until its transport and account
-                setup are available.
+                Save how to reach a Station through a broker. It connects once
+                setup is complete.
               </span>
             </button>
           )}

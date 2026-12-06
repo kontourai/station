@@ -2,16 +2,70 @@ export type EngineAccountAuthState =
   | 'authenticated'
   | 'unauthenticated'
   | 'unknown';
+/** The engines with credential-profile accounts (an app-home channel). */
+export type EngineAccountEngine = 'claude' | 'codex' | 'muse';
+export type EngineAccountSignInUnavailable =
+  | 'own-folder'
+  | 'connect-through'
+  | 'connection-key';
+export const PROVIDER_ALLOWANCE_NOTICE_REVISION = '1';
+export interface ProviderAllowanceChoice {
+  accountKey: string;
+  provider: 'Anthropic' | 'OpenAI';
+  notice: string;
+  noticeRevision: string;
+  enabled: boolean;
+}
+
 export interface EngineAccount {
   ref: string | null;
   label: string;
   authState: EngineAccountAuthState;
   login: 'device-code' | 'browser-code' | 'unavailable';
+  /**
+   * The default account only: whether the engine's own command, run in a
+   * terminal on the host, signs in the account this entry's state is read from.
+   * False when sessions run under a config home of their own, which the bare
+   * command does not reach.
+   */
+  terminalSignIn?: boolean;
+  /**
+   * The default account only, when Station does not sign it in from here: why.
+   * `own-folder`: sessions run under a config home or credential store of their own.
+   * `connect-through`: a saved proxy's key authenticates the launch.
+   * `connection-key`: an explicit credential in the connection's settings does.
+   * Absent where Station signs the account in from here, and for Muse or an unknown engine.
+   */
+  signInUnavailable?: EngineAccountSignInUnavailable;
+  /**
+   * Whether this caller may start, answer and cancel this account's sign-in:
+   * the default account and a saved profile are admitted by different checks,
+   * so each says its own. Absent from an older Station, where the default
+   * account's answer is `EngineAccounts.allowed` and a screen falls back to
+   * the caller's grant for a profile.
+   */
+  signInAllowed?: boolean;
+  /**
+   * For the default account: an opaque name for the credential namespace its
+   * sessions and its sign-in use (an engine's own home, or Station's app home
+   * for the connection). It carries no path, and changes when the connection is
+   * switched to another namespace, so a start held for a sign-in can tell that
+   * the account it was asked for is no longer the one chats would run on.
+   */
+  namespace?: string;
+  providerAllowance?: ProviderAllowanceChoice;
 }
 export interface EngineAccounts {
-  engine: 'claude' | 'codex';
+  engine: EngineAccountEngine;
   accounts: EngineAccount[];
   activeProfileRef: string | null;
+  /**
+   * What this caller may do, decided by the same check the login routes admit
+   * with: whether it may start, answer and cancel the default account's
+   * sign-in. Absent from an older Station, where a screen falls back to the
+   * caller's grant.
+   */
+  allowed?: { signIn: boolean };
 }
 export interface EngineAccountUsageWindow {
   id: string;
@@ -133,7 +187,7 @@ export type EngineAccountUsage =
       history?: EngineAccountUsageHistory;
     };
 export interface EngineAccountLogin {
-  engine: 'claude' | 'codex';
+  engine: EngineAccountEngine;
   mechanism: 'browser-code' | 'device-code';
   phase:
     | 'starting'

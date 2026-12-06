@@ -20,6 +20,17 @@ attachment path. Have the host administrator repair the narrow executable
 policy and verify a sandboxed launch. Do not disable the sandbox or global
 AppArmor restrictions to make a readiness check pass.
 
+Station's own confinement of Claude on Linux (#4770) uses the same
+mechanism: a workspace full-access Claude session runs inside a bubblewrap
+sandbox, and is refused, naming bubblewrap's reason, where `/usr/bin/bwrap`
+is missing, older than 0.8.0, or cannot create its user namespace. Install
+the distribution's `bubblewrap` package, 0.8.0 or later (Debian 12 ships
+0.8.0). Where Ubuntu restricts unprivileged user namespaces,
+give `/usr/bin/bwrap` an AppArmor profile that allows them, as for the
+browser (see [the browser workspace guide](browser-workspace.md)), rather
+than turning the restriction off. `station doctor` reports whether the
+sandbox applies on the Station's host.
+
 Station's generated Linux user service uses `PrivateTmp=false` and retains
 `NoNewPrivileges=true`. On Ubuntu, a user service's private temporary mount
 namespace can inherit AppArmor's `unprivileged_userns` confinement, preventing
@@ -42,6 +53,14 @@ commands and desktop control from the scheduled task's actual session: an
 engine login check does not verify either capability. A headless service can
 have different runner-pipe and desktop access.
 
+Every child process the server, CLI, packages and scripts launch passes
+`windowsHide: true`. Node defaults it to `false`, and on Windows each such
+launch opens a console window over the user's work.
+[`npm run windows-hide:ratchet`](../../scripts/windows-hide-ratchet.mjs) runs
+before push and in `verification:policy:gate`; it fails a new `child_process`
+call whose options visibly omit the key. It cannot see options passed through a
+parameter or spread, so a wrapper still sets the key itself.
+
 ### Unbound Codex workspaces
 
 A confined [Codex chat](../../src-server/providers/adapters/codex-adapter.ts)
@@ -55,6 +74,15 @@ that already runs in its own scratch folder, `<Station home>/scratch/<conversati
 both folders go through the same preparation, so the chat gets one private
 folder. With **Chats without a project** set to **Home folder**, the chat is
 still unbound and a confined Codex session uses the private folder here.
+
+On Windows, newly prepared scratch and managed engine folders use
+`~/.station-workspaces/<hash of Station home>/` in place of `<Station home>`.
+PowerShell reads ancestor attributes to establish its location; private Station
+data denies those reads, making relative commands start at `C:\` even when the
+process cwd is correct. Workspace placement preserves the data home's ACL and
+the engine's filesystem profile. Existing conversations keep their recorded
+folders. These Windows workspace files are external to Station home archives
+and resets; back them up and retire them separately, as with Project folders.
 
 The user home is too broad a writable sandbox root: Windows sandbox setup can
 recursively change ACLs throughout it, delaying commands and granting sandbox
@@ -73,12 +101,20 @@ resolves and checks that package-manager pin. On Linux,
 `make`, `python3`) when the `node-pty` terminal module must be compiled.
 macOS and Windows normally use the supported prebuild paths. The Linux
 [prebuild manifest](../../packaging/node-pty-prebuilds/manifest.json) is currently
-empty. Its future artifact channel needs the libc compatibility admission in
+empty. Managed installation removes unapproved bundled Linux prebuilds before
+running the approved hook, so their presence cannot silently replace compilation.
+Its future artifact channel needs the libc compatibility admission in
 [#2813](https://github.com/kontourai/station/issues/2813) before it can replace
 source builds on supported hosts. `npm_config_build_from_source=true` opts out
 of prebuild staging. Other native dependencies retain their own platform
 requirements. Rust and platform SDKs are needed for native builds/checks; a server/UI-only
 loop need not run them.
+
+Station pins node-pty `1.2.0-beta.18` for its synchronized Windows native handle
+registry. The prerelease supplies ConPTY rather than the removed WinPTY backend.
+Windows process publication waits for connection readiness and a valid PID;
+a startup exit is an error. Keep the exact package/hook/artifact review aligned
+when changing this pin; macOS checks do not qualify Windows or ARM64 behavior.
 
 Scoped terminal process-group cleanup on POSIX also needs `ps` with PID, PPID
 and process-group columns. A missing or failed census is a cleanup error, not
@@ -163,6 +199,52 @@ Agent and contributor smoke runs should use unique ports and `--temp-home`
 unless the task explicitly needs the selected channel's default runtime home.
 See [release channel ports](release-channel-ports.md) for the canonical map.
 
+A concrete `--host` keeps the public API bound to that interface and adds a
+separate `127.0.0.1` API listener on the same port for lifecycle readiness and
+the UI proxy. Both listeners serve the same authorization middleware and share
+terminal capacity. The supervisor retains both sockets across generation
+handoff. A private LAN peer does not become a local operator: internal lifecycle
+credentials still require a loopback socket. If either bind fails, startup
+fails rather than falling back to a wildcard listener.
+
+When a launcher supplies a readiness file, the UI also requires a private
+snapshot declaring the expected SHA ready before authenticating the backend's
+boot identity. POSIX files must belong to the current user with no group or
+other permissions. On Windows, synthetic mode bits are not ACL evidence: a
+bounded [asynchronous verifier](../../packages/cli/src/commands/windows-readiness-reader.ts)
+checks the [shared current-user-only DACL policy](../../packages/shared/src/windows-path-trust.ts)
+on the same open handle used to read the snapshot, rejects reparse paths, and
+compares the final path's file identity. It checks each new observation rather
+than caching an ACL verdict by `ctime` or `mtime`. Concurrent requests share
+the next pending observation, not an earlier result. The verifier is owned by
+the UI listener inside the existing [parent-bound Windows Job guard](../../packages/shared/src/windows-command-guard.ts).
+Stop waits for the guard's empty-Job acknowledgment and process closure before
+allowing a replacement; unconfirmed cleanup fences further verification.
+Parent loss closes the owned Job without a PID-based tree kill. Startup warms
+the verifier before binding so a cold PowerShell launch does not consume the
+HTTP identity budget. Installed Windows runtimes use their digest-verified
+staged guard; source checkouts compile the existing guard when needed. The
+verifier's startup deadline cancels pending compilation and owner-identity
+lookup, and a cancelled lookup cannot subsequently start a worker. Failed or
+timed-out file verification leaves the original file unchanged and reports unavailable;
+a connected backend that misses its identity deadline remains degraded, not
+ready. A private file alone never substitutes for the authenticated matching boot.
+
+Windows lifecycle instance records use the shared native private-file owner,
+not synthetic POSIX mode bits. The state directory and each record must be
+current-user-only; an inherited owner-only ACL can be protected in place, but
+an ACL granting unrelated access is refused before record contents are read.
+Publication and removal retain file identity checks, including rollback when
+publication fails. Native handles are transferred to real runtime descriptors
+when Node filesystem calls or child stdio require one; the descriptor owns
+the handle's lifetime.
+
+An existing explicit log directory must be execution-safe. Station leaves its
+ACL unchanged, preserves existing log bytes, and repairs a current-user-owned
+log file to a protected current-user-only ACL before writing. The server gets
+an append-only descriptor, so child output does not overwrite earlier logs.
+An untrusted directory or a log owned by another user is refused, not repaired.
+
 ### Handing a running instance to the operator
 
 Starting the app is not the whole handoff. The UI signs in through a
@@ -173,7 +255,36 @@ screen. Mint the link at handoff time — an earlier link may already be
 consumed or name a boot that has since restarted — and open it in the
 operator's browser rather than asking them to retype a URL. Pairing is stored
 per browser profile in the instance home, so once paired, ordinary stop and
-start on the same home needs no new link.
+start on the same home needs no new link. Each link pairs its own Device, so
+opening one on a phone leaves a desktop browser signed in, on either origin;
+a browser that already holds a session keeps its Device. Sign one browser out
+by revoking its Device. Each fresh profile that redeems a link adds a Device
+toward the identityless-Device quota, so revoke ones you no longer use.
+
+### Use a dev UI with a running local Station
+
+Choose an unused IPv4 loopback port for the dev UI. The target Station must
+already admit that exact origin through its startup options, for example
+`--allowed-origin=http://127.0.0.1:40493`. Use this option only with a worktree
+you trust. If the target is already running without that origin, use its
+installed UI or arrange an operator-approved restart with the explicit option.
+
+From the dev worktree, start Vite with the target's **actual UI listener** as
+its proxy destination. Then select the running target's home when opening
+the dev UI:
+
+```bash
+STATION_DEV_API_PORT=38000 npm run dev:ui -- --port 40493 --strictPort
+./station open --home=<target-home> --dev-ui-port=40493
+```
+
+The example uses the default Nightly UI port. Custom installations can use
+different ports. The open command probes both paths before minting a link and
+refuses a proxy that identifies a different Station. Use the command without
+`--print` to keep the one-time credential out of terminal output. Use the
+operator's browser for the installed UI on the target Station's own ports.
+The Browser pane blocks those ports and can open the explicitly admitted dev
+origin on its separate port.
 
 ### Running a second Station in development mode
 
@@ -229,6 +340,22 @@ just dev --watch --instance=hot --temp-home --port=3342 --ui-port=3374
   server runs under `scripts/dev-server-watch.mts` (`tsx watch` cannot poll).
   Polling costs some CPU; leave it off where native watching works.
 
+### Free scripted turns
+
+Do not pay for a model just to watch a turn render.
+`node scripts/dev-scripted-model.mjs --port=4417` starts a loopback-only,
+Ollama-compatible server whose models are scripted scenarios:
+`scripted-showcase` (Markdown with a list, table and code block),
+`scripted-echo`, `scripted-long`, `scripted-truncated` (finish reason
+`length`) and `scripted-error` (fails mid-stream). In the dev instance, add an
+Ollama connection under Customize › Providers with base URL `http://127.0.0.1:4417` and
+pick a scenario as the model. The turn then runs through the real Ollama
+adapter, orchestration, persistence and live stream; only the model is
+replaced. It offers no tools, so a scripted turn never asks Station to run
+anything. Add the connection only to an isolated dev home, never your own.
+`--delay-ms` sets the pause between streamed pieces (default 25). Use a real
+provider's cheapest model when the test needs real model behavior.
+
 ### Linux service workload budgets
 
 When the server runs inside a `station-*.service` user unit on Linux,
@@ -241,10 +368,12 @@ receive their own scopes. This separates their memory accounting and OOM failure
 domain from the control server. It does not isolate filesystem or network access.
 
 Each scope has a hard memory limit and a thread/process limit. A shared slice
-bounds their combined memory, swap, CPU and thread/process usage. There is no
-soft memory threshold: sustained reclaim throttling can otherwise stall a
-workload before it reaches its hard limit. Configure these trusted server
-environment variables before starting the service:
+bounds their combined memory, swap, CPU and thread/process usage.
+Station uses the slice's hard `MemoryMax` ceiling because `MemoryHigh`
+throttling can delay containment of a runaway engine.
+`GET /api/system/workload` and `workload_status` report the ceiling in `slice`.
+
+Configure these trusted server environment variables before starting the service:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -254,6 +383,8 @@ environment variables before starting the service:
 | `STATION_WORKLOAD_CPU_PERCENT` | Logical CPUs × `75` | Combined CPU quota; `100` is one core |
 | `STATION_WORKLOAD_TASKS_MAX` | `512` | Per-scope processes and threads |
 | `STATION_WORKLOAD_TOTAL_TASKS_MAX` | `2048` | Combined processes and threads |
+| `STATION_WORKLOAD_PRESSURE_PERCENT` | `85` | Share of a scope's memory limit (50–99) at which Station reports it near the limit |
+| `STATION_WORKLOAD_IDLE_RECYCLE_MIB` | `2048` | Recycle threshold for an idle engine's working set (256–65536 MiB) |
 
 The per-scope default grows with the host: a 16 GiB host has an 8 GiB total
 and about 4.8 GiB per engine, while an 8 GiB host keeps the earlier 3 GiB. One
@@ -271,9 +402,9 @@ environment total, or the default), and a saved total below
 read at start; a file that is unreadable, malformed or out of range is
 reported (`settingsError`) and ignored, so the environment and defaults apply.
 
-While enforcement runs, a save applies without a restart. The total is the
-slice's `MemoryMax`, which binds every running engine at once, so a total
-below what the slice uses now is refused. A new per-engine budget reaches only
+While enforcement runs, a save applies without a restart. The total sets the
+slice's `MemoryMax` across all running scopes, so Station refuses a total
+below what the slice uses now. A new per-engine budget reaches only
 scopes launched after the save; running scopes keep the limit they started
 with, and `GET /api/system/workload` lists each running scope with its own
 limit. Saves are serialized; the slice is changed before the file is replaced,
@@ -299,7 +430,22 @@ its limit, the kernel OOM killer kills one process in it, normally the largest
 command (a build, a linter, a browser), and the engine keeps running and sees
 that command fail (SIGKILL, exit 137) within the same turn. Only when the
 engine itself is the process killed does the engine end. Aggregate exhaustion
-can kill any workload in the slice, including a sibling engine.
+can kill any workload in the slice. Station raises a settled engine leader's
+`oom_score_adj` by 600 points (up to the kernel maximum) and restores its
+baseline when another turn starts. This biases the kernel toward idle
+engine leaders over engines running turns and the server. The kernel also
+considers each process's memory usage. Where the manager accepts the runtime
+property, Station sets `ManagedOOMPreference=avoid` during turns and
+`none` at rest. Host-level systemd-oomd policy determines whether the
+preference applies.
+
+The idle sweep checks every five minutes by default. A resumable Session with
+no turn, running child work, or open request can park before its usual
+30-minute idle timeout when its engine scope's working set exceeds the recycle
+threshold. The next turn resumes the Session in place. Invalid threshold
+values use the default. On macOS the sweep can sample the resident memory of an
+attributed engine process on a best-effort basis. See the
+[macOS engine memory decision](../decisions/engine-workload-memory-on-macos.md).
 
 Under host pressure caused by those workloads, the server's own unit is
 favoured:
@@ -394,7 +540,80 @@ decides which), and keeps systemd's own `systemdResult` (`success` under
 `continue`). Its `oomKillsSource` is `close` for the exact read before the
 stop, or `last-poll` when systemd had already collected the scope (a terminal
 whose shell exited on hangup, since only engine scopes have holders): then a
-kill in the scope's final second can be missing.
+kill after the last poll can be missing.
+
+The same poll logs every rise in a running scope's count at once, as "A
+process in a workload scope was killed for memory", for every engine and
+command scope, whether or not an engine adapter listens and whether or not
+the engine survived: the kernel can kill several processes, the engine last,
+between two polls. The line names the scope, its Session, the count and the
+new kills, and its three largest remaining processes (`largestRemaining`,
+read from `cgroup.procs` and each pid's `/proc/<pid>/status` `Name` and
+`VmRSS`, at most 512 processes and 500 ms, or omitted). The killed process
+is already gone, so when the scope was near its limit beforehand the line
+also carries that earlier snapshot (`largestAtPressure`), which normally
+names the culprit. `GET /api/system/workload` keeps the latest snapshot as
+`lastOomKillProcesses`. The `station.workload.scope.oom_kills` metric counts
+each kill once, `source: live` when a poll saw it and `close` when only the
+close-time read did.
+
+The monitor checks live OOM counters and leader identity in batches, with a
+one-second delay after each pass. A scope qualifies for five-second pressure
+sampling after 60 seconds of consecutive samples with no active pressure and
+a raw memory charge more than five percentage points below the warning
+threshold. A new OOM kill prompts an immediate pressure sample and restarts
+the quiet window.
+
+A scope is near its limit when its working set, `memory.current` less
+`memory.stat` `inactive_file`, reaches `STATION_WORKLOAD_PRESSURE_PERCENT` of
+its `memory.max`. Station then logs "A workload scope is near its memory
+limit" once, with the three largest processes and the `memory.events` `max`
+count, and logs at info once the working set falls 5 points below the
+threshold; nothing in between. A rising `memory.events` `max` alone is not
+pressure: it also counts routine page-cache reclaim at the limit, which a
+scope that reads many files hits continually. While the scope is near its
+limit, `GET /api/system/workload` and `/api/system/resource-posture` list its
+`pressure`, and the engine's own `workload_status` read returns it with the
+largest processes. The
+`station.workload.scope.memory_pressure` metric counts `enter` and `exit`
+transitions.
+
+Station also tells the engine whose scope it is (#5113). Entering pressure,
+leaving it, and a kill announced while the engine lives each become one short
+notice, such as "This session's memory is at 91% of its 7.0 GiB limit;
+largest: fallow 5.1 GiB. Stop or serialize memory-heavy commands before the
+kernel kills one." It names only kernel command names (`comm`, sanitized),
+sizes and counts, at most 360 characters. The transcript shows it at once as a
+`runtime.warning` (`workload-memory-pressure`,
+`workload-memory-pressure-cleared` or `workload-command-oom-killed`). When the
+engine sees it depends on the adapter:
+
+- **Claude**: with the result of its next tool call, as the
+  `additionalContext` of Station's `PostToolUse` or `PostToolUseFailure` hook,
+  which Claude Code adds as a system reminder. When no tool runs first, it
+  arrives with the next prompt (`UserPromptSubmit`). A tool call in a subagent
+  delivers it to that subagent.
+- **Codex**: through a `turn/steer` into the running turn, which Codex reads at
+  its next model request. With no turn running, or a steer refused, it arrives
+  as an extra text item of the next `turn/start`.
+
+Undelivered notices are coalesced. Entering and leaving pressure before the
+engine hears of either says nothing, and kills add up into one notice. A
+notice still undelivered after 10 minutes is dropped, and none is delivered
+after the session ends. `station.engine.workload_notices` counts each one by
+`provider_family`, `kind` and `outcome`.
+
+Each poll also favours commands as OOM victims within an active engine's
+scope. An unprivileged process can adjust `oom_score_adj` down to its inherited
+floor. Station raises other processes in the engine scope, apart from the
+holder, to the active engine score plus 300 (up to 1000). In a scope OOM the
+kernel adds `oom_score_adj` thousandths of `memory.max` to a process's size,
+so an active engine is favoured over a command of comparable size. A command
+inherits its parent's score until the next poll can raise it. When the engine runs behind a launcher process (a
+shim that starts the real engine as its child), the launcher is the one
+protected. A refused write is logged once and that scope is not retried.
+`OOMPolicy=continue` deliberately leaves `memory.oom.group` off: a group kill
+would end the engine along with the command.
 
 Codex reports both cases. A kill while Codex runs publishes a live warning
 (`workload-command-oom-killed`, naming the budget) and a transcript marker
@@ -406,9 +625,16 @@ an `oom_kill` no listener was told about, or a scope systemd reports as
 and peak and `session.exited` reason `memory-exhausted`. A signal alone does
 not prove OOM; an unknown count (a scope systemd already collected) leaves
 the cause unknown, and the turn and interrupted tool/child rows still settle.
-Claude Code runs in the same scopes and is told its budget, but its adapter
-does not yet read these counts: a Claude command kill is reported only by
-Claude, and Claude's own memory death is not classified as such.
+Claude Code runs in the same scopes and is told its budget. A Claude command
+kill is reported only by Claude. Claude's own death is classified the same way
+as Codex's: `engine-memory-exhausted` and reason `memory-exhausted` for a
+memory kill, otherwise `claude-engine-exited` and reason `process-exit`. The
+adapter observes the `claude` process's exit itself, because the SDK's message
+stream (streaming input mode) neither ends nor throws after a SIGKILL. An exit
+without a stop closes a stream still open 2 seconds later, then settles open
+work as interrupted, publishes the failure on the turn its work belongs to
+(the newest dispatched turn when a background subagent outlived it), and
+publishes `session.exited`.
 
 #### What engines are told
 
@@ -441,7 +667,7 @@ calls never reported a result (secrets redacted, set as code, and labelled as
 a record of the previous engine's commands rather than an instruction from the
 user), the peak and the limit, and the instruction to check their partial
 results and run heavy steps one at a time. The chat shows "The engine ran out
-of memory and was restarted — continuing", with **Stop** while it runs.
+of memory and was restarted. Continuing.", with **Stop** while it runs.
 
 Automatic continuation is withheld when the turn was interrupted, when a
 request (approval or question) was still open at the kill, when the
@@ -474,6 +700,15 @@ Station without the route answers 404 and the client sends the short
 continuation as an ordinary message. Ordinary connection recovery still treats
 a memory kill as manual and never replays the prompt.
 
+Any other engine end with work still running (a stop, a Station shutdown, a
+crash) gets a lighter note on the next turn, whether that turn runs in a
+successor Session or in the same Session restarted in place. It lists the
+calls the ended engine settled as `unresolved` (a backgrounded subagent is named
+by its description) and tells the agent that they are not running, that no
+completion notice will arrive, and to check what they left behind. Without it,
+the resumed conversation still shows a backgrounded subagent as started, and
+the agent reports it as running and waits for it.
+
 `npm run lint:check` and `lint:fix` share one Biome slot per OS user across
 worktrees and use at most two Biome worker threads. This prevents overlapping
 repository-wide lint runs inside one engine's memory budget. The holder keeps
@@ -496,6 +731,22 @@ scopes whose owner PID and birth fingerprint are no longer live. This work does
 not make running turns survive server restarts; the
 [process supervisor proposal](../design/process-supervisor.md) owns that design.
 
+A scope whose cleanup fails (systemctl cannot inspect, kill or stop it) stays
+tracked and is retried with jittered exponential backoff from 2 seconds up to
+5 minutes. After 10 failed attempts Station abandons it and stops retrying.
+When systemctl cannot reach the user manager's bus at all (`Failed to connect
+to user scope bus`), every attempt waits the full 5 minutes and the scope is
+abandoned after 3. Each scope logs one warning on its first failure and one
+when abandoned; the attempts between are debug lines. Shutdown still tries
+every scope once more, abandoned ones included, and reports any that do not
+settle. `GET /api/system/workload` and the resource-posture route list pending
+and abandoned scopes under `cleanup` (at most 256 abandoned are kept, with a
+count of any dropped). Settings › Advanced › Host options lists the abandoned
+ones, with a restart hint, whether or not the workload budget preview is on.
+Attempts are counted by
+`station.workload.scope_cleanup.attempts`, and the backlog is observed by
+`station.workload.scope_cleanup.backlog`.
+
 The [process fixture](../../src-server/services/infra/__tests__/workload-resources.process.test.ts)
 exercises the manager from a disposable service, including real OOMs and PTY
 behavior when the native dependency is available. It is not a live provider,
@@ -510,7 +761,7 @@ npm run dev:ui
 # http://127.0.0.1:5173
 ```
 
-It listens on IPv4 loopback, and the Tauri development shell uses that same endpoint. Direct LAN or other non-loopback exposure of the root Vite server is unsupported. When developing on a remote machine, keep Vite on loopback and forward it explicitly from your local machine:
+It listens on IPv4 loopback, and the Tauri development shell uses that same endpoint. Direct LAN or other non-loopback exposure of the root Vite server is unsupported. Under a [managed policy](managed-policy.md#network-exposure) without `remote` clients, Vite refuses to start with a non-loopback `--host`. When developing on a remote machine, keep Vite on loopback and forward it explicitly from your local machine:
 
 ```bash
 ssh -L 5173:127.0.0.1:5173 user@remote-host
@@ -530,11 +781,9 @@ homes under one `STATION_ROOT` (`~/.station` by default):
 +-- cache/
 +-- installs/
 |   +-- stable/
-|   +-- beta/
 |   +-- nightly/
 +-- instances/
     +-- stable/       # runtime home: config, projects, agents, plugins, logs...
-    +-- beta/
     +-- nightly/
     +-- dev/<worktree-id>/
 ```
@@ -571,6 +820,33 @@ inspected, and owner exclusion is always **not proven**. A future recovery
 transaction must independently validate mappings, preserve original evidence,
 and obtain the existing lifecycle authorities. Preserving history must never
 implicitly reactivate sessions, scheduled jobs, grants, or account selection.
+
+### Seeding a dev home from real data
+
+An empty home is a poor test. `node scripts/seed-dev-home.mjs --target=<dir>`
+builds a dev home from a read-only snapshot of your real one
+(`$STATION_ROOT/instances/default`, or `--source=<home>`), then start a dev
+instance on it with `--home=<dir>`. Data flows one way: no source file is
+written, and SQLite stores are copied with `VACUUM INTO` from a read-only
+connection, so it is safe while your Station runs. (Like any SQLite reader, that
+connection can create or update a store's `-shm` index and an empty `-wal`,
+which hold no data.)
+
+It keeps Projects, Agents, layouts, Tasks, selected settings and the
+conversation history in `data/orchestration.sqlite`. It is fail-closed: only
+the roots, `config/` files and orchestration tables the script names are
+carried, and everything else, including roots or tables added later, is
+dropped or emptied. That leaves out credentials and sign-in state
+(`providers.json`, `security`, `authentication`, browser profiles, app homes),
+scheduled jobs and pending work (`scheduler`, `automation`, wake-ups, recovery
+intents, prepared turns, outboxes, native session bindings), links to other
+machines (`devices`, `environments`, `integrations`), plugin code and grants,
+and telemetry queues, so the dev instance cannot resume, schedule or report
+anything as you. Symbolic links are skipped. Add connections again in the dev
+instance. Projects still name their real working directories, so a turn you
+start there edits that checkout. `dev-home-seed.json` in the target records
+what was kept and dropped; `--force` replaces only an earlier seed with no
+instance record. Expect the copy to be roughly the size of your history.
 
 ## Packages
 
@@ -652,6 +928,16 @@ loudly rather than silently restoring the default. Lifecycle hooks keep their
 separate two-minute bound — the earlier `node-pty` compile measurement was about 27 seconds on that
 handset. Re-measure the current graph and host rather than treating it as a
 present build-time guarantee.
+
+An interrupted install retains `.station-dependency-install` with its receipt
+and any incomplete `node_modules` tree. A retry refuses while that guard
+exists. Recover the checkout only when you control it and have confirmed that
+the installer and its child processes stopped. Preserve any incomplete tree
+in an owned inspection directory while the guard still holds. Move the
+failed guard to the same directory last, then run `npm run dependencies:ci`
+to install and verify a fresh tree. Use a fresh sibling checkout when the
+original install's state is uncertain.
+
 
 ## Project Structure
 
@@ -810,10 +1096,42 @@ prose that drifts:
 gh api repos/kontourai/station/rules/branches/main
 ```
 
+- **Iterate as a draft; mark it ready once, to land.** While a PR is a draft,
+  and for the automation app's `changeset-release/main` PR, the heavy platform
+  jobs (`build-ios-verification`, `Windows PR portable floor`, and the Gallery
+  capture) skip on PR events and report `skipped`. Marking the PR ready for
+  review runs them on its head, and every later push to the ready PR runs them
+  again, so open the PR as a draft (`gh pr create --draft`) and run
+  `gh pr ready <n> --repo kontourai/station` when you intend to land it. Let
+  the ready run's checks appear on the PR before arming auto-merge: until they
+  do, the newest check on that head is the draft's `skipped`, which GitHub
+  counts as passing, so arming at once can enqueue without the PR-level run.
+  The merge queue is the gate either way; the post-ready run is early
+  feedback. The
+  merge queue runs the Windows floor, and the iOS build when native inputs
+  changed, for every candidate either way; the Gallery capture runs on ready
+  PRs only. Pre-landing iOS builds
+  cover native inputs only; a change confined to the rest of `src-ui/` or
+  the bundled packages gets its iOS build from the main push, and a red one
+  opens a `Main pipeline red: PR: iOS build` tracker.
+- **Push once per fix round.** Every push restarts the PR's checks and
+  cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
+  median of about 9 minutes apart: a newer push cancelled all eight of its
+  `PR: CI` runs, and the branch's workflows used 607 runner-minutes in
+  total.
 - **Arm auto-merge; do not merge by hand.**
   `gh pr merge <n> --repo kontourai/station --auto`. Auto-merge is opt-in per
   PR: a green PR that nobody armed sits forever, which is the usual reason a
   ready PR has not landed.
+- **With `STATION_PR_HEAVY_CHECKS=when-armed`, arming starts the heavy
+  checks.** An unarmed push then runs only the cheap part of `PR: CI`, and
+  `Source verification policy` stays pending with "heavy checks run once
+  armed" until the run that arming starts (`PR armed`) passes on that head;
+  a push to an armed PR runs everything. Arm at your final push as before. For
+  a full run before arming, add the `full-checks` label and push or use
+  **Re-run all jobs** (**Re-run failed jobs** repeats the old decision).
+  Unset or `every-push` (the default), every push runs everything. See
+  [heavy checks when armed](testing.md#heavy-checks-when-armed).
 - **Pass no merge-method flag.** The `merge_queue` rule's `merge_method` owns
   the strategy, and `gh pr merge --squash` is refused with `The merge strategy
   for main is set by the merge queue`. The `pull_request` rule's
@@ -822,7 +1140,7 @@ gh api repos/kontourai/station/rules/branches/main
   line that looks like a failure while the PR is queued anyway, and a second
   attempt then reports `already queued to merge`. `autoMergeRequest` is `null`
   for an entry already in the queue. The merge queue has no REST endpoint, so
-  confirm once with this GraphQL query, then stop:
+  confirm once with this GraphQL query:
 
   ```bash
   gh api graphql -f query='{ repository(owner:"kontourai", name:"station") {
@@ -832,6 +1150,15 @@ gh api repos/kontourai/station/rules/branches/main
 
   Never poll the queue; a red or conflicted dequeue shows only on the PR
   itself. A red entry is removed and the entries behind it rebuild.
+- **Done means `MERGED`.** Arming and queueing are not completion: work that
+  opens a pull request is done only when that PR's state reads `MERGED`
+  (`gh pr view <n> --repo kontourai/station --json state`). Watch it with the
+  host's pull-request tooling, such as a PR subscription or notification,
+  rather than a polling loop over the PR or the queue. A host without PR
+  tooling reports the PR as armed, with its link, and stops there instead of
+  reporting done. If it is dequeued,
+  conflicted, or otherwise cannot merge, report exactly what blocks it instead
+  of reporting done.
 - **Branches need not be up to date** (`strict_required_status_checks_policy`
   is `false`), but two independently green PRs can still break `main` in
   combination. `.github/workflows/main-health.yml` files a P1 when that
@@ -842,6 +1169,36 @@ gh api repos/kontourai/station/rules/branches/main
   trailer.
 - **Do not arm another lane's in-flight PR.** Coordinate with the owning
   session first; green checks do not make its merge yours.
+
+## Conversation database retention
+
+The retention preview joins the runtime's activity checks with durable
+ownership, request, and turn facts in
+[`EventStore`](../../src-server/services/orchestration/event-store.ts).
+The hot write lock covers eligibility, archive copy, and the hot commit.
+[`ConversationRetention`](../../src-server/services/orchestration/conversation-retention.ts)
+commits a complete cold copy before removing the hot rows and publishing the
+archive marker. A crash before that hot commit leaves the original readable.
+Reopen restores the original event ids, sequences, and content in a hot
+transaction. Maintenance then reclaims redundant cold copies. Routine Station
+home backups require all instances to stop, so they capture both databases
+together.
+
+The preview keeps conversations that exceed the 64 MiB or 100,000-row move
+budget in the hot database. Windowed usage reports and message-search
+drilldowns read only hot rows. Archived conversations are missing from both
+until reopened.
+
+Retention copies `tool.progress` rows unchanged. Draft [#5156](https://github.com/kontourai/station/pull/5156)
+would compact superseded `tool.progress` rows from settled calls before
+archival. The two changes are compatible and can ship independently. Each
+mutation takes the same SQLite writer lock. Archive restore preserves the
+rows that were present when the copy committed.
+
+The promotion checks include large-history write latency during a move,
+compaction interrupted by new runtime activity, exact archive replay after
+restart, and archived history in analytics and search. See the
+[configuration reference](../reference/config.md#conversation-database-retention).
 
 ## Verification
 
@@ -865,18 +1222,42 @@ receipt does not certify completion. Do not repeatedly launch `npm test`,
 `test:full`, `verify:static`, `verify:local`, or full E2E while editing; those
 host-coordinated lanes consume shared CPU and mutable-output leases.
 
+`test:focused`, `test:changed`, `typecheck`, the code-health gate
+(`node scripts/code-health-gate.mjs`) and the fallow audits wait for one
+[host heavy-check slot](testing.md#host-heavy-check-slots) shared by every
+worktree, so concurrent runs from several agents serialize instead of sharing
+one memory limit. Let them wait rather than working around the queue.
+
+To check a branch's committed changes with Veritas readiness, go through
+Station's wrapper:
+
+```bash
+node scripts/run-veritas-readiness.mjs --changed-from origin/main --changed-to HEAD
+```
+
+Veritas diffs `--changed-from A --changed-to B` as the two-point range `A..B`.
+Once `origin/main` moves past the branch's base, that range includes files
+from newer `main` that the worktree doesn't have, and readiness fails with
+`ENOENT`. The wrapper replaces a `--changed-from` ref that is not an ancestor
+of `--changed-to` with their `git merge-base` (the `A...B` base) and passes an
+ancestor such as an explicit base SHA through unchanged. Calling
+`npx --no @kontourai/veritas readiness --changed-from origin/main` directly
+skips that step, so pass `$(git merge-base origin/main HEAD)` there instead.
+
 `npm run ci:fast` runs affected tests
 against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
-Hosted CI splits that work: `fast-checks-plan` selects once, zero to four planned
+Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
 `fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
 the fixed invariants plus browser/performance smoke and the UI bundle budget.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
-redacted Vitest JSON report. Local `ci:fast` remains unsharded; see the
+redacted Vitest JSON report. After its summary line the shard log lists each
+failed test as `file > name`, then failed suites and infrastructure errors,
+because a job log shows an annotation's message but not its file or title. Local `ci:fast` remains unsharded; see the
 [testing guide](testing.md#what-counts-as-tested) for evidence interpretation.
 Ordinary pull requests use focused local evidence, normal push hooks, and required hosted checks.
 Follow the [local feedback rule](testing.md#what-counts-as-tested).
@@ -884,16 +1265,26 @@ GitHub's merge queue verifies the synthesized latest-main candidate.
 Do not run `npm run full:regression`
 locally merely because `main` moved.
 
+Prefer live acceptance before arming auto-merge for a change to a user journey
+or integration when the affected runtime is available. Exercise a representative
+changed path on the candidate revision with the actual app, engine, service,
+or device. Use an isolated Station instance for local acceptance. Record the
+revision, environment, path, and observed result in the PR. If access,
+credentials, a device, or a reproducible provider condition is unavailable,
+state which live case remains open and what the available checks exercised.
+Keep the normal required checks and merge queue.
+
 The reusable hosted workflow `.github/workflows/full-regression.yml` qualifies
 one exact source SHA through every canonical phase and the Android viewport suite.
 `Main: Qualification` runs after main pushes (one admitted push and one
-replaceable pending push), every six hours or manually. Scheduled/manual
+replaceable pending push; a push that changes only the deploy ledger starts no
+run), every six hours or manually. Scheduled/manual
 requests retain distinct admission groups and cannot be displaced by a push. Push runs qualify
 source only; scheduled/manual success then runs all five packaging/platform
 validation families. Replaced pending revisions have no qualification claim. Optional
 PR delivery families run in sequence after core fast checks, selected by a
 trusted base-owned diff planner; required integration contexts stay unchanged.
-Scheduled main qualification and tagged Preview/Stable require full qualification with bounded exact-source reuse.
+Scheduled main qualification and tagged Stable RC/final releases require full qualification with bounded exact-source reuse; a scheduled run does not repeat a corpus that already failed tests on the same source within 24 hours (see [releasing](releasing.md)).
 
 Nightly runs independently: an hourly eligibility decision enforces a six-hour
 default publication minimum before source tests or builds. Eligible sources
@@ -930,7 +1321,7 @@ Every Playwright spec must be assigned to exactly one bucket in `tests/e2e-manif
 
 Dependency updates retain lock and compatibility checks. Feature PRs, merge
 queues and Nightly builds do not run advisory audits; the central scheduled
-scan tracks disclosures, and Preview/Stable publication enforces a fresh
+scan tracks disclosures, and RC/final publication enforces a fresh
 exact-source floor. See [Dependency security](dependency-security.md) for graph
 views, accountable ownership, trusted release policy and exception contracts.
 
@@ -1043,3 +1434,28 @@ npm run docs:pages:build
 ```
 
 The generated `dist-pages/` directory is disposable and should not be edited by hand.
+
+### UI component catalog
+
+Run `npm run dev:ui -- --host 127.0.0.1 --port 4178 --strictPort` and open
+`/component-catalog.html` on that development server. The catalog lists UI
+source files in Station and its UI packages, including files that still
+need a story or coverage through a composed example. The first stories use
+the shared button, disclosure, and loading, empty, and error primitives.
+The control stories also exercise action overflow, editable and disabled
+switches, icon buttons, and settings provenance. Use the source filter and **Unmapped only** to check coverage.
+
+Open **Inbox Task rows** in the catalog to compare the current row with
+the proposed layout. The Inbox storyboard also has a direct entry at
+`/inbox-storyboard.html`. It uses
+Station’s Task row, status rendering, theme tokens, buttons, and swipe hook.
+Compare the shipping row anatomy and the proposed attention actions with the
+same fixtures. Toggle phone width and swipe left on a proposed row to reveal
+actions. Replies, approvals, retries, acknowledgements, and snoozes use
+temporary fixture state. They make no Station API requests.
+
+When adding a story, give it a stable section ID and list the source files
+it actually exercises in the catalog. For composed flows, use the same
+fixtures for current and proposed views. Import the production components
+and keep fixtures local. Catalog and storyboard entries run through Vite
+in development and are outside the product build inputs.

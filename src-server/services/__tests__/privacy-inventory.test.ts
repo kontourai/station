@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TELEMETRY_CHANNELS } from '@kontourai/station-contracts/product-telemetry';
+import {
+  mapRuntimeChannelToTelemetryChannel,
+  renderLiteTelemetryInventory,
+  renderUsageTelemetryEnvelopeInventory,
+  renderUsageTelemetryInventory,
+} from '@kontourai/station-shared/product-telemetry';
 import { describe, expect, test } from 'vitest';
 import type { PrivacyInventoryEntry } from '../privacy-inventory.js';
 import {
@@ -46,6 +53,21 @@ describe('privacy inventory', () => {
         readFileSync(join(process.cwd(), path)),
       );
     }
+  });
+
+  test('discloses exactly the Full channels the build mapping sends and omits retired beta (#5087)', () => {
+    const match = renderPrivacyPolicy().match(
+      /Full sends only an? ([a-z-]+(?:, [a-z-]+)* or [a-z-]+) channel and omits any other value, including the retired beta channel\./,
+    );
+    expect(match, 'Full channel disclosure sentence is missing').not.toBeNull();
+    const disclosed = (match?.[1] ?? '').split(/, | or /);
+    expect(disclosed).toEqual([...TELEMETRY_CHANNELS]);
+    for (const channel of disclosed)
+      expect(mapRuntimeChannelToTelemetryChannel(channel)).toBe(channel);
+    for (const channel of ['beta', 'unknown', 'private-build-label'])
+      expect(mapRuntimeChannelToTelemetryChannel(channel)).toBeUndefined();
+    for (const rendered of [renderPrivacyPolicy(), renderPlayDataSafety()])
+      expect(rendered).not.toMatch(/maps beta/i);
   });
 
   const flagPairs = [
@@ -141,6 +163,36 @@ describe('privacy inventory', () => {
       'Regeneration does not publish the page or update a store listing.',
     );
     expect(policy).not.toContain('this repository is private');
+  });
+
+  test('declares the owner-linked private-memory preview and its pending exclusion', () => {
+    const policy = renderPrivacyPolicy();
+    expect(policy).toContain(
+      '| `private-memory` | Other User Content | true | false | App Functionality |',
+    );
+    expect(policy).toContain(
+      'Pending proposals are excluded from ordinary record lists and index rebuilds.',
+    );
+    expect(renderPlayDataSafety()).toContain(
+      'Does this inventory declare any data as linked to a user identity?** Yes.',
+    );
+  });
+
+  test('keeps the usage telemetry reference aligned with the Lite, Full and envelope inventories', () => {
+    const reference = readFileSync(
+      join(process.cwd(), 'docs/reference/usage-telemetry.md'),
+      'utf8',
+    );
+    const sections = reference
+      .split(/\n(?=## )/)
+      .map((section) => section.trim());
+    for (const render of [
+      renderLiteTelemetryInventory,
+      renderUsageTelemetryEnvelopeInventory,
+    ]) {
+      expect(sections, render.name).toContain(render());
+    }
+    expect(reference).toContain(renderUsageTelemetryInventory());
   });
 
   test('covers the real telemetry inventory', () => {
@@ -243,3 +295,42 @@ describe('privacy inventory', () => {
     );
   });
 });
+
+test('privacy disclosure scopes throughput to Station conversations and states the cumulative-reset undercount', () => {
+  const policy = renderPrivacyPolicy();
+  expect(policy).toContain('conversations run in Station');
+  expect(policy).toContain('outside CLI use is excluded');
+});
+
+test('privacy disclosure retains the conservative dated-usage limit on cumulative resets', () => {
+  expect(renderPrivacyPolicy()).toContain(
+    'Cumulative resets or corrections can undercount daily tokens',
+  );
+});
+
+test.each([
+  ['privacy policy', renderPrivacyPolicy],
+  ['Play data safety', renderPlayDataSafety],
+])(
+  '%s discloses repeated-start and adoption baselines without understating the undercount',
+  (_name, render) => {
+    const disclosure = render();
+    expect(disclosure).toContain(
+      'Every repeated cumulative-engine session start',
+    );
+    expect(disclosure).toContain(
+      'including a fresh start after a lost native session',
+    );
+    expect(disclosure).toContain(
+      'native resume withholds the whole first reported figure of each token component',
+    );
+    // Adopted outside Codex sessions never report usage, so they add nothing.
+    expect(disclosure).toContain(
+      'Conversations taken over from an outside Codex CLI session currently contribute no tokens',
+    );
+    expect(disclosure).not.toContain('resume or adoption withholds');
+    expect(disclosure).toContain(
+      'the whole first turn when the engine reports once per turn, or part of it when it reports more often',
+    );
+  },
+);

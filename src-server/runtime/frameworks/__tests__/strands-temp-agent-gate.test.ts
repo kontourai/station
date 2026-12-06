@@ -157,6 +157,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
     const beforeToolCall = vi.fn().mockResolvedValue(true);
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default',
       instructions: 'Help',
       model: {},
@@ -179,7 +180,13 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
       ),
     });
     try {
-      await scheduler.addJob({ name: 'strands-job', prompt: 'scheduled work' });
+      // #2377 slice D: a job records the owner its runs act as (the create
+      // route resolves it from the request).
+      await scheduler.addJob({
+        name: 'strands-job',
+        prompt: 'scheduled work',
+        createdBy: { userId: 'human:local:operator' },
+      });
       const identity = (await scheduler.listJobs())[0]!.unattendedPrincipal;
 
       await expect(scheduler.runJob('strands-job')).resolves.toMatchObject({
@@ -204,6 +211,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
   test('forwards a scheduler cancellation signal to the real Strands invoke options', async () => {
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default',
       instructions: 'Help',
       model: {},
@@ -222,6 +230,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
     const execute = vi.fn();
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default',
       instructions: 'Help',
       model: {},
@@ -254,6 +263,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
 
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default:model-override',
       instructions: 'Help',
       model: {},
@@ -290,6 +300,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
 
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default',
       instructions: 'Help',
       model: {},
@@ -328,6 +339,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
     const beforeToolCall = vi.fn().mockResolvedValue(true);
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default',
       instructions: 'Help',
       model: {},
@@ -366,6 +378,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
     const beforeToolCall = vi.fn().mockResolvedValue(true);
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default',
       instructions: 'Help',
       model: {},
@@ -408,6 +421,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
 
     const framework = new StrandsFramework();
     const tempAgent = await framework.createTempAgent({
+      purpose: 'agent-run',
       name: 'default',
       instructions: 'Help',
       model: {},

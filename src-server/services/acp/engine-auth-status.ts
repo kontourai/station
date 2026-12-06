@@ -26,10 +26,13 @@ import {
   findCliBinaryAsync,
   runCliCommand,
 } from '../../providers/auth/cli-auth.js';
+import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
+import { engineHostAuth } from '../engine-host-auth/service.js';
 import {
   namesSameExecutable,
   registryAuthFor,
   registryLaunchEnvFor,
+  stationOwnsEngineSignIn,
 } from './acp-engine-descriptors.js';
 import { engineCredentialEnvFor } from './engine-credentials.js';
 
@@ -157,6 +160,26 @@ export function resetEngineAuthStatus(): void {
   engineEvidence.clear();
 }
 
+/**
+ * Whether an engine's own last words before it stopped are its vendor's
+ * documented signed-out text: the descriptor's `statusRule.signedOutText`,
+ * the same fragments its status command is read by. Kiro CLI signed out
+ * refuses to start with "Not logged in. … run `kiro-cli login` first." on
+ * stderr rather than an ACP `auth_required`, so this is the only refusal it
+ * gives. An engine with no declared text never matches.
+ */
+export function stderrSaysSignedOut(
+  connection: ConnectionLike,
+  line: string | undefined,
+): boolean {
+  if (!line) return false;
+  const fragments = registryAuthFor(connection)?.auth.statusRule?.signedOutText;
+  const lower = line.toLowerCase();
+  return (fragments ?? []).some((fragment) =>
+    lower.includes(fragment.toLowerCase()),
+  );
+}
+
 /** The engine refused a chat because it needs a sign-in. */
 export function recordEngineSignInRefused(connection: ConnectionLike): void {
   engineEvidence.set(connection.id, {
@@ -221,6 +244,9 @@ async function statusCommandFor(
 async function runStatusCommand(
   connection: ConnectionLike,
 ): Promise<Observation | null> {
+  // #4515: an ACP engine the managed policy does not allow is never run,
+  // not even for its sign-in status.
+  if (!engineAllowedByManagedPolicy('acp')) return null;
   const auth = registryAuthFor(connection)?.auth;
   const rule = auth?.statusRule;
   const target = await statusCommandFor(connection);
@@ -254,10 +280,13 @@ export function engineStatusCheckable(connection: ConnectionLike): boolean {
 async function commandObservation(
   connection: ConnectionLike,
   refresh: boolean,
+  detectOnly = false,
 ): Promise<Observation | null> {
   // A changed command means a different program; never reuse its answer.
   const key = executionKey(connection);
   const cached = commandResults.get(connection.id);
+  // Detect only: what an earlier run recorded, however old, and never a run.
+  if (detectOnly) return cached?.key === key ? cached.observation : null;
   if (
     !refresh &&
     cached &&
@@ -289,14 +318,41 @@ async function commandObservation(
  * `commandOnly` leaves out what the engine said: readiness gates chats on
  * this answer, and a refusal is cleared only by a later answered prompt, so
  * gating on it could keep a person who signed in elsewhere locked out.
+ * `detectOnly` never runs the status command: it answers from the Station
+ * vault, a status an earlier run recorded, or what the engine itself said,
+ * for a connection that is turned off or not added.
  */
 export async function engineSignInStatus(
   connection: ConnectionLike,
-  options: { refresh?: boolean; commandOnly?: boolean } = {},
+  options: {
+    refresh?: boolean;
+    commandOnly?: boolean;
+    detectOnly?: boolean;
+  } = {},
 ): Promise<EngineSignInStatus> {
+  // An engine Station signs in itself: its status is the vault's, read
+  // without running anything.
+  if (stationOwnsEngineSignIn(connection)) {
+    const vault = engineHostAuth()?.status({
+      connectionId: connection.id,
+      credentialProfileRef: 'default',
+    });
+    if (!vault || vault.state === 'unknown')
+      return { state: 'unknown', source: 'none', checkable: false };
+    return {
+      state: vault.state === 'signed-in' ? 'authenticated' : 'unauthenticated',
+      source: 'station-vault',
+      observedAt: new Date(now()).toISOString(),
+      checkable: false,
+    };
+  }
   const checkable = engineStatusCheckable(connection);
   const fromCommand = checkable
-    ? await commandObservation(connection, options.refresh === true)
+    ? await commandObservation(
+        connection,
+        options.refresh === true,
+        options.detectOnly === true,
+      )
     : null;
   const evidence = engineEvidence.get(connection.id);
   const chosen =

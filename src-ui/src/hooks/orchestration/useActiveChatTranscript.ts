@@ -22,20 +22,26 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { withoutRepeatedRestartNotice } from '../../components/chat/message-bubble/visibleContent';
+import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
+import { chatBelongsToStation } from '../../connections/station-state';
+import { useChatStationConnection } from '../../connections/use-chat-station-connection';
+import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
+import { retainChatTranscript } from '../../lib/retained-chat-transcript';
 import type { ChatMessage, ChatSession } from '../../types';
 import { projectedRuntimeErrorRaw } from '../../utils/chatErrorTranslation';
 import { serverTurnLive } from '../../utils/conversation-activity';
 import { isSessionExecutionActive } from '../../utils/execution';
 import { CHAT_ERROR_MARKER_PREFIX } from '../../utils/sessionFailure';
 import {
-  conversationPartToContentParts,
+  conversationMessageToChatMessage,
   stitchWindowWithLiveEvents,
 } from './conversationTranscriptParts';
 import { requestReplayHistory, useReplayHistory } from './replay/history';
 import { isReplayThread } from './replay/replay-registry';
 import {
   readSequencedLiveEvents,
+  readSequencedLiveFloor,
   readSequencedLiveTruncation,
   subscribeSequencedLiveEvents,
 } from './sequencedLiveEvents';
@@ -200,6 +206,52 @@ function storedMemoryKillMarkers(
   ];
 }
 
+/**
+ * The failed-turn card for the newest turn, rebuilt from its stored
+ * `runtime.error` when no marker for it survived (a reload, another device,
+ * an engine whose conversation store keeps none). It is the marker the live
+ * path appends, so the card keeps its Send again and Troubleshoot this.
+ * Only the newest turn: a failure the person has moved past is not offered
+ * for resending. A memory kill keeps its own server-authorized path above.
+ */
+function storedNewestFailureMarker(
+  turns: readonly ProjectedTurnFailure[],
+  markers: readonly ChatMessage[],
+): ChatMessage[] {
+  const turn = turns.at(-1);
+  if (
+    !turn?.failure ||
+    isEngineMemoryExhaustedFailure(turn.failure) ||
+    markers.some(
+      (marker) =>
+        isLiveFailureMarker(marker) &&
+        (marker.turnId === turn.turnId ||
+          // A marker no turn adopted still owns this failure when it says
+          // the same thing (the text fallback the arbitration below keeps).
+          (marker.turnId === undefined &&
+            failureMarkerReason(marker) === turn.failure?.message.trim())),
+    )
+  )
+    return [];
+  const { code, message } = turn.failure;
+  return [
+    {
+      id: `stored-failure:${turn.turnId}`,
+      role: 'user',
+      turnId: turn.turnId,
+      timestamp: turn.endedAt,
+      content: `${CHAT_ERROR_MARKER_PREFIX}${code ? `:${code}` : ''}] ${message}`,
+    },
+  ];
+}
+
+/** The failure a `[CHAT_ERROR…]` marker reports, without its tag. */
+function failureMarkerReason(message: ChatMessage): string {
+  return transcriptMessageText(message)
+    .replace(/^\s*\[SYSTEM_EVENT\]\s*\[CHAT_ERROR(?::[\w-]+)?\]\s*/, '')
+    .trim();
+}
+
 function isLiveSupplementalMessage(message: ChatMessage): boolean {
   return Boolean(
     message.ephemeral ||
@@ -297,26 +349,33 @@ export function isUnmatchedPendingRowStillPending(
 
 function mergeTranscriptMessages(...groups: ChatMessage[][]): ChatMessage[] {
   const seenIds = new Set<string>();
-  return groups
-    .flat()
-    .filter((message) => {
+  // A row with no usable time (none, or an unparseable date) keeps its place
+  // after the row before it in its own group, instead of sinking to the end
+  // or, as NaN, breaking the comparator. A group's leading untimed rows still
+  // sort last.
+  const timed = groups.flatMap((group) => {
+    let previous: number | undefined;
+    return group.map((message) => {
+      const own = message.timestamp;
+      if (typeof own === 'number' && Number.isFinite(own)) previous = own;
+      return { message, time: previous };
+    });
+  });
+  return timed
+    .filter(({ message }) => {
       if (!message.id) return true;
       if (seenIds.has(message.id)) return false;
       seenIds.add(message.id);
       return true;
     })
-    .map((message, inputIndex) => ({ message, inputIndex }))
+    .map((row, inputIndex) => ({ ...row, inputIndex }))
     .sort((left, right) => {
-      const leftTimestamp = left.message.timestamp;
-      const rightTimestamp = right.message.timestamp;
-      if (leftTimestamp === undefined && rightTimestamp === undefined) {
+      if (left.time === undefined && right.time === undefined) {
         return left.inputIndex - right.inputIndex;
       }
-      if (leftTimestamp === undefined) return 1;
-      if (rightTimestamp === undefined) return -1;
-      return (
-        leftTimestamp - rightTimestamp || left.inputIndex - right.inputIndex
-      );
+      if (left.time === undefined) return 1;
+      if (right.time === undefined) return -1;
+      return left.time - right.time || left.inputIndex - right.inputIndex;
     })
     .map(({ message }) => message);
 }
@@ -327,13 +386,41 @@ function mergeTranscriptMessages(...groups: ChatMessage[][]): ChatMessage[] {
  * unbounded conversation endpoint for a Station-owned thread. The app-wide
  * orchestration stream remains the only live authority.
  */
-export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
+export function useActiveChatTranscript(
+  apiBase: string,
+  session: ChatSession,
+  readerPositionProject?: string | null,
+) {
+  const contextTarget = useOptionalConversationConnection();
+  const { connection, unavailable, resolving } = useChatStationConnection(
+    session,
+    contextTarget?.station,
+  );
+  const target = useMemo(
+    () =>
+      connection
+        ? {
+            apiBase: connection.targetApiBase,
+            requestScope: {
+              ...connection.requestScope,
+              isCurrent: connection.isCurrent,
+            },
+            station: connection,
+          }
+        : contextTarget,
+    [connection, contextTarget],
+  );
+  apiBase = target?.apiBase ?? apiBase;
   // A replay has no server record. Its canonical fold owns the transcript;
   // querying the synthetic ID would replace settled replay rows with an empty page.
   const replay = isReplayThread(session.id);
   const replayHistory = useReplayHistory(session.id);
   const enabled = Boolean(
-    session.orchestrationSessionStarted && (!replay || replayHistory),
+    (session.orchestrationSessionStarted ||
+      session.conversationOpenState?.status === 'fresh-context-ready') &&
+      (!replay || replayHistory) &&
+      !unavailable &&
+      !resolving,
   );
   const serverWindow = useSessionEventWindow(
     apiBase,
@@ -342,6 +429,18 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     enabled && !replay ? (session.conversationId ?? session.id) : null,
     session.orchestrationHistoryRevision,
     session.currentSessionId ?? session.id,
+    target,
+    session.conversationId &&
+      !session.replay &&
+      !replay &&
+      !unavailable &&
+      !resolving &&
+      readerPositionProject !== undefined
+      ? {
+          conversationId: session.conversationId,
+          project: readerPositionProject,
+        }
+      : undefined,
   );
   const retryHistory = useCallback(() => {
     invalidateSessionEventWindowCapabilityCache(apiBase);
@@ -358,6 +457,11 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
             loadOlder: () => requestReplayHistory(session.id),
             loadTurn: async () => false,
             reload: () => requestReplayHistory(session.id),
+            // A replay's tape is read whole; there is no window to keep.
+            setReaderPlace: serverWindow.setReaderPlace,
+            readerPositionKey: undefined,
+            // A replay's tape is never painted from the reopen cache.
+            revalidating: false,
           }
         : { ...serverWindow, reload: retryHistory },
     [replayHistory, serverWindow, session.id, retryHistory],
@@ -379,8 +483,19 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
   const windowWatermark = replay
     ? Number.MAX_SAFE_INTEGER
     : serverWindow.watermark;
-  const liveGap =
+  // A failed read that holds nothing has no rows for live events to gap
+  // against: its failure is the state to show, not a catch-up that never ends
+  // (the gap reload waits on the error, so it would never clear).
+  const windowFailedEmpty = Boolean(
+    serverWindow.error && serverWindow.events.length === 0,
+  );
+  const truncatedPastWindow =
     !replay && windowWatermark < readSequencedLiveTruncation(apiBase);
+  const liveGap = truncatedPastWindow && !windowFailedEmpty;
+  // The same failed, empty window must not draw the buffered live tail as
+  // its transcript either: past the truncation that tail starts mid-chat.
+  // Its rows are withheld (not its events) without counting as a catch-up.
+  const failedTailWithheld = windowFailedEmpty && truncatedPastWindow;
   const gapReloadKey = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (
@@ -399,6 +514,101 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     session.id,
     windowWatermark,
     liveGap,
+    serverWindow.settled,
+    serverWindow.loading,
+    serverWindow.error,
+    serverWindow.reload,
+  ]);
+  // A stream snapshot delivers no events, so a window served before the
+  // snapshot's cursor is the only source for anything up to it. The cursor is
+  // the Station's head and the watermark this conversation's newest event in
+  // the window, so the two compare only through the conversation's own head:
+  // behind the cursor AND behind what the stream reports for this conversation
+  // means events may sit between the two reads. Re-read once per watermark,
+  // without the `liveGap` hold: nothing on screen is known to be wrong.
+  const readLiveFloor = useCallback(
+    () => readSequencedLiveFloor(apiBase),
+    [apiBase],
+  );
+  const liveFloor = useSyncExternalStore(
+    subscribeLive,
+    readLiveFloor,
+    readLiveFloor,
+  );
+  const viewKey = JSON.stringify([
+    apiBase,
+    target?.station?.runtimeKey ?? target?.requestScope?.authorityKey,
+    session.conversationId ?? session.id,
+  ]);
+  // Frames buffered before this view opened belong to its history even if
+  // the live store can still supply them while the server page loads.
+  const initialSequence = Math.max(
+    liveFloor,
+    liveEvents.at(-1)?.sequence ?? 0,
+    session.conversationActivity?.asOfSequence ?? 0,
+  );
+  const [entryView, setEntryView] = useState(() => ({
+    key: viewKey,
+    sequence: initialSequence,
+  }));
+  if (entryView.key !== viewKey) {
+    setEntryView({ key: viewKey, sequence: initialSequence });
+  }
+  const previousArrivals = useRef<readonly OrchestrationSequencedEvent[]>([]);
+  const arrivals = useMemo(() => {
+    const threadIds = new Set([
+      session.id,
+      session.currentSessionId,
+      ...(window.sessionLineage ?? []).map((entry) => entry.sessionId),
+    ]);
+    const next = replay
+      ? []
+      : liveEvents.filter(
+          ({ sequence, event }) =>
+            sequence > entryView.sequence &&
+            threadIds.has(event.threadId) &&
+            (event.method === 'turn.started' ||
+              (TURN_TERMINAL_METHODS.includes(event.method) &&
+                !isDeferredRetriableTurnError(event))),
+        );
+    const prior = previousArrivals.current;
+    if (
+      next.length === prior.length &&
+      next.every((event, index) => event === prior[index])
+    )
+      return prior;
+    previousArrivals.current = next;
+    return next;
+  }, [
+    entryView.sequence,
+    liveEvents,
+    replay,
+    session.id,
+    session.currentSessionId,
+    window.sessionLineage,
+  ]);
+  const behindSnapshot =
+    !replay &&
+    windowWatermark < liveFloor &&
+    windowWatermark < (session.conversationActivity?.asOfSequence ?? 0);
+  const snapshotReloadKey = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (
+      !behindSnapshot ||
+      !serverWindow.settled ||
+      serverWindow.loading ||
+      serverWindow.error
+    )
+      return;
+    const key = `${apiBase}\0${session.id}\0${windowWatermark}`;
+    if (snapshotReloadKey.current === key) return;
+    snapshotReloadKey.current = key;
+    void serverWindow.reload();
+  }, [
+    apiBase,
+    session.id,
+    windowWatermark,
+    behindSnapshot,
     serverWindow.settled,
     serverWindow.loading,
     serverWindow.error,
@@ -461,25 +671,23 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
   const checkpointRevision = session.orchestrationHistoryRevision ?? 0;
 
   useEffect(() => {
-    // A restored conversation may have continued in another client. The
-    // conversation read is authoritative for which child session receives
-    // subsequent Stop/approval/live-event routing; no route-local workspace
-    // reconstruction is involved.
-    const currentSessionId = window.currentSessionId;
+    const read = serverWindow.executionRead;
     const latest = activeChatsStore.getSnapshot()[session.id];
+    // A settled head read may advance the binding it began with. An /open
+    // response or live Session start applied since then supersedes it.
     if (
-      currentSessionId &&
-      session.currentSessionId !== currentSessionId &&
-      latest?.currentSessionId === session.currentSessionId
+      !serverWindow.revalidating &&
+      read &&
+      latest &&
+      read.priorSessionId === (latest.currentSessionId ?? session.id) &&
+      read.sessionId !== read.priorSessionId
     ) {
       activeChatsStore.updateChat(session.id, {
-        currentSessionId,
+        currentSessionId: read.sessionId,
         ...(session.conversationId
           ? {
               conversationOpenPending: true,
               conversationOpenFailed: false,
-              // Retire the predecessor shell at the boundary. Subsequent
-              // live events and open revalidation now address the new child.
               orchestrationTurnOpen: false,
               openTurnId: undefined,
               streamingMessage: undefined,
@@ -489,9 +697,9 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     }
   }, [
     session.conversationId,
-    session.currentSessionId,
     session.id,
-    window.currentSessionId,
+    serverWindow.executionRead,
+    serverWindow.revalidating,
   ]);
   // #2304: seed the open turn's server start when this client attached to a
   // turn already running (fresh load, reconnect), so the "Working for" clock
@@ -551,7 +759,7 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     session.conversationActivity,
     window.events,
   ]);
-  const checkpointKey = `${apiBase}\0${session.id}\0${checkpointRevision}`;
+  const checkpointKey = `${apiBase}\0${target?.station?.runtimeKey ?? target?.requestScope?.authorityKey ?? 'host'}\0${session.id}\0${checkpointRevision}`;
   const [changedFilesState, setChangedFilesState] = useState<{
     key: string;
     byTurn: Map<string, NonNullable<ChatMessage['changedFiles']>>;
@@ -575,8 +783,11 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     // this call 401'd (`credential_missing`) on every native client and the
     // changed-files data silently dropped.
     void getJson(
-      `${apiBase}/api/orchestration/sessions/${encodeURIComponent(session.id)}/checkpoints?revision=${checkpointRevision}`,
-      { signal: controller.signal },
+      `${apiBase}/api/orchestration/sessions/${encodeURIComponent(session.currentSessionId ?? session.id)}/checkpoints?revision=${checkpointRevision}`,
+      {
+        signal: controller.signal,
+        ...(target ? { requestScope: target.requestScope } : {}),
+      },
     )
       .then((response) =>
         readEnvelopeOrThrow<
@@ -608,7 +819,16 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
         }
       });
     return () => controller.abort();
-  }, [apiBase, checkpointKey, checkpointRevision, enabled, replay, session.id]);
+  }, [
+    apiBase,
+    checkpointKey,
+    checkpointRevision,
+    enabled,
+    replay,
+    session.id,
+    session.currentSessionId,
+    target,
+  ]);
   const messages = useMemo(() => {
     if (!enabled) return session.messages;
     const agentBySessionId = new Map(
@@ -619,6 +839,18 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     const agentPresentationBySessionId = new Map(
       (window.sessionLineage ?? []).map((entry) => [entry.sessionId, entry]),
     );
+    const newInputs = new Set<string>();
+    const newTurns = new Set<string>();
+    const newTerminals = new Set<string>();
+    for (const { event } of arrivals) {
+      const key = JSON.stringify([event.threadId, event.turnId]);
+      if (event.method === 'turn.started') {
+        if (event.eventId) newInputs.add(event.eventId);
+        if (event.turnId && event.inputKind !== 'steer') newTurns.add(key);
+      } else if (event.turnId) {
+        newTerminals.add(key);
+      }
+    }
     const projectedRows = projectRuntimeEventsToMessages(
       stitchedEvents
         .map((item) => item.event)
@@ -661,58 +893,34 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
             message.metadata?.turnId === session.openTurnId
           ),
       )
-      .map<ChatMessage>((message) => ({
-        id: message.id,
-        role: message.role,
-        content: message.parts
-          .filter((part) => part.type === 'text')
-          .map((part) => part.text ?? '')
-          .join(''),
-        contentParts: message.parts.flatMap(conversationPartToContentParts),
-        timestamp: message.metadata?.timestamp,
-        model: message.metadata?.model ?? undefined,
-        modelOptions: message.metadata?.modelOptions,
-        turnId: message.metadata?.turnId,
-        sessionId: message.metadata?.sessionId,
-        agentSlug: message.metadata?.sessionId
-          ? agentBySessionId.get(message.metadata.sessionId)
-          : undefined,
-        agentDisplayName: message.metadata?.sessionId
-          ? agentPresentationBySessionId.get(message.metadata.sessionId)
-              ?.agentDisplayName
-          : undefined,
-        agentIcon: message.metadata?.sessionId
-          ? agentPresentationBySessionId.get(message.metadata.sessionId)
-              ?.agentIcon
-          : undefined,
-        sourceEventId: message.metadata?.sourceEventId,
-        ...(message.metadata?.steerInterruptedRun
-          ? { steerInterruptedRun: true }
-          : {}),
-        ...(message.metadata?.stationCheckBack
-          ? { stationCheckBack: true }
-          : {}),
-        ...(message.metadata?.stationMemoryContinuation
-          ? { stationMemoryContinuation: true }
-          : {}),
-        ...(message.metadata?.interruptedTurnBoundaryId
-          ? {
-              interruptedTurnBoundaryId:
-                message.metadata.interruptedTurnBoundaryId,
-            }
-          : {}),
-        ...(message.metadata?.sender
-          ? { sender: message.metadata.sender }
-          : {}),
-        answerEligible: message.metadata?.answerEligible,
-        provenance: message.metadata?.provenance,
-        ...(message.metadata?.hostImages
-          ? { hostImages: message.metadata.hostImages }
-          : {}),
-        turnEnded: message.metadata?.turnEnded,
-        turnEndedReason: message.metadata?.turnEndedReason,
-        turnStoppedBy: message.metadata?.turnStoppedBy,
-      }));
+      .map<ChatMessage>((message) => {
+        const row = conversationMessageToChatMessage(message);
+        const key = JSON.stringify([row.sessionId, row.turnId]);
+        const isArrival =
+          row.role === 'user'
+            ? row.sourceEventId !== undefined &&
+              newInputs.has(row.sourceEventId)
+            : newTurns.has(key) ||
+              (row.turnEnded !== undefined && newTerminals.has(key)) ||
+              (openTurnProjected &&
+                row.turnEnded === undefined &&
+                row.sessionId === projectedOpenThread &&
+                row.turnId === projectedOpenTurn?.turnId);
+        const agent = row.sessionId
+          ? agentPresentationBySessionId.get(row.sessionId)
+          : undefined;
+        return {
+          ...row,
+          ...(!replay && row.role !== 'system' && !isArrival
+            ? { historyEntry: true }
+            : {}),
+          agentSlug: row.sessionId
+            ? agentBySessionId.get(row.sessionId)
+            : undefined,
+          agentDisplayName: agent?.agentDisplayName,
+          agentIcon: agent?.agentIcon,
+        };
+      });
     // A turn Station's restart cut off says so once, on its own row.
     const projected = withoutRepeatedRestartNotice(projectedRows);
     // #2309: the server's record when it sent one; the legacy fold otherwise.
@@ -872,17 +1080,25 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
       session.messages,
       projectedFailures,
     );
+    const adoptedMarkerTurnIds = new Set(
+      adoptedMarkers
+        .filter((message) => isLiveFailureMarker(message))
+        .map((message) => message.turnId)
+        .filter((turnId): turnId is string => typeof turnId === 'string'),
+    );
     const markerMessages = [
       ...adoptedMarkers,
       ...storedMemoryKillMarkers(
         rawFailures,
-        new Set(
-          adoptedMarkers
-            .filter((message) => isLiveFailureMarker(message))
-            .map((message) => message.turnId)
-            .filter((turnId): turnId is string => typeof turnId === 'string'),
-        ),
+        adoptedMarkerTurnIds,
         serverWindow.memoryContinuation,
+      ),
+      ...storedNewestFailureMarker(
+        // The stored event's own words, else the projected part's.
+        rawFailures.map((turn, index) =>
+          turn.failure ? turn : (projectedFailures[index] ?? turn),
+        ),
+        adoptedMarkers,
       ),
     ];
     const markerFailureTurnIds = new Set(
@@ -925,9 +1141,7 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
       // A turn-identified marker owns its failure's one visible element —
       // the projected copy for that turn was stripped above.
       if (message.turnId !== undefined) return true;
-      const reason = transcriptMessageText(message)
-        .replace(/^\s*\[SYSTEM_EVENT\]\s*\[CHAT_ERROR(?::[\w-]+)?\]\s*/, '')
-        .trim();
+      const reason = failureMarkerReason(message);
       return reason.length === 0 || !projectedFailureText.includes(reason);
     });
     const handoffBoundaries: ChatMessage[] = window.handoffs.map((handoff) => ({
@@ -1014,6 +1228,10 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     session.sendAwaitingTurnStart,
     session.stopSettledTurnId,
     changedFilesByTurn,
+    arrivals,
+    replay,
+    projectedOpenThread,
+    projectedOpenTurn?.turnId,
     window.events,
     serverWindow.memoryContinuation,
     stitchedEvents,
@@ -1023,14 +1241,70 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     window.contextBoundaries,
   ]);
 
+  const retainingTurnInFlight = isTurnInFlight(session);
+  useEffect(() => {
+    if (
+      !connection ||
+      connection.binding.affinity.kind === 'host' ||
+      contextTarget?.record ||
+      !enabled ||
+      replay ||
+      !window.settled ||
+      window.loading ||
+      window.error ||
+      serverWindow.catchingUp ||
+      liveGap ||
+      retainingTurnInFlight ||
+      !session.conversationId ||
+      !messages.length
+    )
+      return;
+    const latest = activeChatsStore.getSnapshot()[session.id];
+    if (
+      !latest ||
+      latest.conversationId !== session.conversationId ||
+      !chatBelongsToStation(latest, connection)
+    )
+      return;
+    const copy = retainChatTranscript(
+      connection.binding,
+      session.conversationId,
+      messages,
+    );
+    if (JSON.stringify(copy) !== JSON.stringify(latest.retainedTranscript))
+      activeChatsStore.updateChat(session.id, { retainedTranscript: copy });
+  }, [
+    connection,
+    contextTarget?.record,
+    enabled,
+    replay,
+    window.settled,
+    window.loading,
+    window.error,
+    serverWindow.catchingUp,
+    liveGap,
+    retainingTurnInFlight,
+    session.id,
+    session.conversationId,
+    messages,
+  ]);
+
   return {
     ...window,
+    ...(unavailable
+      ? { error: new Error('The owning Station connection is unavailable.') }
+      : {}),
+    loading: resolving || window.loading,
+    // Events stay stitched (a live approval in the tail stays answerable),
+    // as they do while catching up; only the rows are withheld.
     events: stitchedEvents,
     enabled,
     catchingUp: !replay && (serverWindow.catchingUp || liveGap),
     openTurnProjected,
     messages:
-      enabled && !replay && (serverWindow.catchingUp || liveGap)
+      enabled &&
+      !replay &&
+      (serverWindow.catchingUp || liveGap || failedTailWithheld)
         ? EMPTY_MESSAGES
         : enabled
           ? messages

@@ -120,7 +120,7 @@ test('a saved collector change reports restart activation and cannot retain init
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(status)));
   mount();
   await screen.findByText(
-    'Saved collector settings require a Station restart; exports from the previous configuration are fenced.',
+    'Restart Station to apply the new collector settings.',
   );
   expect(
     screen.queryByText(/Exporter initialized; downstream delivery unverified/),
@@ -152,9 +152,7 @@ test('the operator checks a connection through the SDK and refreshes process cou
   fireEvent.click(
     screen.getAllByRole('button', { name: 'Check connection' })[0],
   );
-  await screen.findByText(
-    'Receiver source authority and storage query passed.',
-  );
+  await screen.findByText('Connection and storage check passed.');
   expect(
     fetch.mock.calls.some(
       ([url, init]) =>
@@ -193,11 +191,11 @@ test.each([403, 404, 503])(
     expect(screen.queryByText(/Receiver acknowledged/)).toBeNull();
     if (code === 404)
       expect(screen.getByRole('alert').textContent).toContain(
-        'does not provide delivery status yet',
+        "doesn't report delivery status yet",
       );
     else
       expect(screen.getByRole('alert').textContent).toContain(
-        'Delivery status is unavailable',
+        'Delivery status unavailable.',
       );
   },
 );
@@ -250,9 +248,7 @@ test('same-origin authority replacement discards pending probe and cached succes
       }),
     );
   });
-  expect(
-    screen.queryByText('Receiver source authority and storage query passed.'),
-  ).toBeNull();
+  expect(screen.queryByText('Connection and storage check passed.')).toBeNull();
   expect(screen.queryByText(/Receiver acknowledged/)).toBeNull();
 });
 
@@ -262,7 +258,124 @@ test('missing Station authority sends no status or connection request', () => {
   vi.stubGlobal('fetch', fetch);
   mount();
   expect(
-    screen.getByText('Connect to this Station to see its delivery status.'),
+    screen.getByText('Connect to this Station to see delivery status.'),
   ).toBeTruthy();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test('#4521: under the managed limit the product check is disabled and sends nothing', async () => {
+  const denial =
+    "Acme's policy manages usage sharing: it is turned off. Contact your administrator for help.";
+  const status = delivery();
+  status.product.phase = 'disabled';
+  status.product.managedDenial = denial;
+  status.otel.phase = 'unconfigured';
+  status.otel.endpointConfigured = false;
+  status.otel.managedDenial = denial;
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockImplementation(async () => reply(status));
+  vi.stubGlobal('fetch', fetch);
+  mount();
+  await waitFor(() => expect(screen.getAllByText(denial)).toHaveLength(2));
+  expect(screen.getAllByText('Off: managed policy.')).toHaveLength(2);
+  const [productCheck, otelCheck] = screen.getAllByRole('button', {
+    name: 'Check connection',
+  }) as HTMLButtonElement[];
+  expect(productCheck?.disabled).toBe(true);
+  expect(otelCheck?.disabled).toBe(true);
+  // Neither a click nor Enter on the focused button sends the check.
+  fireEvent.click(productCheck!);
+  productCheck!.focus();
+  fireEvent.keyDown(productCheck!, { key: 'Enter' });
+  fireEvent.keyUp(productCheck!, { key: 'Enter' });
+  await act(async () => {});
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
+    false,
+  );
+});
+
+// An older host reports no product `managedDenial`, so the check stays
+// enabled; its 403 still shows the policy sentence, not a generic error.
+test('#4521: a managed policy explains OTel and a refused connection check in its own words', async () => {
+  const denial =
+    "Acme's policy manages usage sharing: it is turned off. Contact your administrator for help.";
+  const status = delivery();
+  status.otel.phase = 'unconfigured';
+  status.otel.endpointConfigured = false;
+  status.otel.managedDenial = denial;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof globalThis.fetch>().mockImplementation(async (_url, init) =>
+      init?.method === 'POST'
+        ? Response.json(
+            {
+              success: false,
+              code: 'managed-policy-capability-disabled',
+              error: denial,
+              retryable: false,
+            },
+            { status: 403 },
+          )
+        : reply(status),
+    ),
+  );
+  mount();
+  await screen.findByText(denial);
+  const [productCheck, otelCheck] = screen.getAllByRole('button', {
+    name: 'Check connection',
+  }) as HTMLButtonElement[];
+  expect(otelCheck?.disabled).toBe(true);
+  fireEvent.click(productCheck!);
+  await waitFor(() => expect(screen.getAllByText(denial)).toHaveLength(2));
+  expect(
+    screen.queryByText('Only the Station operator can check this connection.'),
+  ).toBeNull();
+});
+
+function refusedStatus(detail?: string) {
+  const status = delivery();
+  status.product.phase = 'failed';
+  status.product.lastAcknowledged = null;
+  status.product.lastFailure = {
+    at: status.product.observedAt,
+    code: 'http_refused',
+    httpStatus: 400,
+    ...(detail ? { detail } : {}),
+  };
+  return status;
+}
+
+test('a refused batch shows the receiver’s reason as plain text beside the failure', async () => {
+  const detail =
+    '<a href="https://evil.example">schema</a> <b>version 3</b> is unsupported';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(reply(refusedStatus(detail))),
+  );
+  const { container } = mount();
+  await screen.findByText('The destination refused the request.');
+  expect(screen.getByText(`Receiver’s reason: ${detail}`)).toBeTruthy();
+  expect(container.querySelector('a, b')).toBeNull();
+});
+
+test('an older host without a refusal reason shows only the failure', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(refusedStatus())));
+  mount();
+  await screen.findByText('The destination refused the request.');
+  expect(screen.queryByText(/Receiver’s reason/)).toBeNull();
+});
+
+test('a reason from an earlier refusal is not shown once delivery recovers', async () => {
+  const status = refusedStatus('schema version 3 is unsupported');
+  status.product.phase = 'acknowledged';
+  status.product.lastAcknowledged = {
+    at: status.product.observedAt,
+    storedAt: status.product.observedAt,
+    eventCount: 5,
+  };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(status)));
+  mount();
+  await screen.findByText(/Receiver acknowledged 5 observations/);
+  expect(screen.queryByText(/Receiver’s reason/)).toBeNull();
 });

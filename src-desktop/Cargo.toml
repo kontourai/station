@@ -1,6 +1,6 @@
 [package]
 name = "station"
-version = "0.1.11"
+version = "0.2.0"
 description = "Station — local-first AI agent system"
 authors = ["you"]
 edition = "2021"
@@ -22,6 +22,8 @@ default = []
 webdriver = ["dep:tauri-plugin-wdio-webdriver"]
 # Release inspection is opt-in for Nightly diagnostics. Debug builds retain it without this feature.
 native-devtools = ["tauri/devtools"]
+# The AppImage overlay places the desktop runtime outside linuxdeploy's usr/lib scan.
+appimage-runtime = []
 
 [build-dependencies]
 tauri-build = { version = "=2.7.1", features = [] }
@@ -45,7 +47,7 @@ dunce = "1"
 # dependency table, not the desktop-only one below: web push cannot reach the
 # native shell (Android WebView has no PushManager), so mobile is the whole
 # reason this is here (#910).
-tauri-plugin-notification = "=2.7.0"
+tauri-plugin-notification = "=2.8.0"
 # Mobile haptic feedback (station#1954). Official Tauri plugin — listed in the
 # shared table so capability ACL generation can resolve `haptics:*` permissions
 # on every target; `lib.rs` only `.plugin()`-inits it under `cfg(mobile)`.
@@ -75,6 +77,7 @@ hpke = { version = "=0.13.0", default-features = false, features = ["alloc", "p2
 serde_jcs = "=0.2.0"
 tauri-plugin-dialog = "=2.7.3"
 tauri-plugin-opener = "=2.5.5"
+tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 # Self-update (#575). Desktop-only, matching this plugin's own supported
@@ -91,6 +94,11 @@ tauri-plugin-opener = "=2.5.5"
 # crash guard.
 notify-rust = "=4.18.0"
 tauri-plugin-updater = "=2.14.0"
+# The updater plugin's own HTTP client, named only for its redirect policy
+# (#4522): under a managed mirror, `configure_client` confines every hop to
+# the mirror's origin. Same version and no features of its own, so it is the
+# plugin's instance and adds nothing to the build.
+reqwest = { version = "0.13", default-features = false }
 # The one JS-reachable way to relaunch the process after an update installs.
 # Config-free, so unlike the updater plugin above it is always registered.
 tauri-plugin-process = "=2.4.0"
@@ -104,7 +112,7 @@ tauri-plugin-process = "=2.4.0"
 tauri-plugin-single-instance = { version = "=2.4.4", features = ["deep-link"] }
 # Loopback-only embedded WebDriver for the real-shell E2E harness. Optional and
 # feature-gated so production artifacts do not carry an automation server.
-tauri-plugin-wdio-webdriver = { version = "=1.4.0", optional = true }
+tauri-plugin-wdio-webdriver = { version = "=1.5.1", optional = true }
 
 # The maintained Keyring 4 ecosystem moved its application API into
 # `keyring-core`; the `keyring` crate itself is now a sample/CLI crate and
@@ -126,7 +134,7 @@ security-framework = "=3.7.0"
 
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-native-keyring-store = "=1.1.0"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_Threading"] }
 
 [target."cfg(target_os = \"linux\")".dependencies]
 zbus-secret-service-keyring-store = { version = "=1.0.1", features = ["crypto-rust"] }
@@ -141,7 +149,9 @@ tauri-plugin-keyring-store = { version = "=0.2.0", default-features = false }
 # (docs/design/notification-delivery.md). The iOS native half is compiled
 # only with STATION_IOS_LIVE_ACTIVITY=1 (plugins/agent-activity/build.rs).
 tauri-plugin-station-agent-activity = { path = "plugins/agent-activity" }
-tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
+# Clipboard image paste (Android and iOS) and the Android image share target
+# (docs/design/native-capabilities.md#clipboard-images-and-the-share-target).
+tauri-plugin-station-media-intake = { path = "plugins/media-intake" }
 
 [target."cfg(target_os = \"android\")".dependencies]
 # Android's per-UID resolver is the authority for VPN DNS (including
@@ -150,6 +160,10 @@ jni = "0.21"
 ndk-context = "0.1"
 
 [target."cfg(target_os = \"ios\")".dependencies]
+# Hinge geometry and posture for foldable iPhones (iOS 27.1+), read by the
+# WebView's fold store (src-ui/src/platform/fold). iOS-only: Android and
+# desktop WebViews use the CSS Viewport Segments API where they have it.
+tauri-plugin-station-fold = { path = "plugins/station-fold" }
 block2 = "=0.6.2"
 dispatch2 = "=0.3.1"
 objc2 = "=0.6.4"

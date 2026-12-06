@@ -15,23 +15,29 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Toggle } from '../../components/Toggle';
+import { useQueryCacheReconnectSync } from '../../hooks/useQueryCacheReconnectSync';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import {
   readModelPickerPreferences,
   updateModelPickerPreferences,
 } from '../../settings/modelPickerPreferences';
 import { AccountPreferencesSection } from '../../views/settings/AccountPreferencesSection';
+import { resetAboutYouWritesForTests } from '../../views/settings/about-you-writes';
 import { SettingsPageRow } from '../../views/settings/SettingsPageRow';
 import { settingsRow } from '../../views/settings/settings-catalog';
+import { useAccountPreferences } from '../AccountPreferencesContext';
 import { AccountPreferencesProvider } from '../AccountPreferencesProvider';
 import { activeChatsStore } from '../active-chats-store';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../DeviceSettingsContext';
+import { toastStore } from '../ToastContext';
 
 const fixture = vi.hoisted(() => ({
   namespace: 'person-a' as string | null,
@@ -39,16 +45,60 @@ const fixture = vi.hoisted(() => ({
   refused: false,
   get: vi.fn<(...args: unknown[]) => Promise<AccountPreferencesView>>(),
   patch: vi.fn<(...args: unknown[]) => Promise<AccountPreferencesView>>(),
-  scope: { isCurrent: () => true, apiBase: 'https://station.test' },
+  // The shape the real scope has: About you reads Station's config through it.
+  scope: {
+    isCurrent: () => true,
+    apiBase: 'https://station.test',
+    authorityKey: 'session-a',
+  },
+  /** What `GET /config/app` answers: the Station-wide read About you makes. */
+  configRead: 'ok' as 'ok' | 'refused',
 }));
 vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk/client')>()),
   getAccountPreferences: (...args: unknown[]) => fixture.get(...args),
   patchAccountPreferences: (...args: unknown[]) => fixture.patch(...args),
 }));
+// About you sits in this section and reads Station's own config (`GET
+// /config/app`), a different request from the account preferences read. It
+// answers on its own here, so an account-preferences failure is the only alert
+// unless a test sets `configRead` to refused.
+vi.mock('@kontourai/station-sdk', async (original) => {
+  const actual = await original<typeof import('@kontourai/station-sdk')>();
+  return {
+    ...actual,
+    getJson: (url: string, ...rest: unknown[]) =>
+      url.endsWith('/config/app')
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify(
+                fixture.configRead === 'ok'
+                  ? { success: true, data: {} }
+                  : { success: false, error: 'unavailable' },
+              ),
+              { status: fixture.configRead === 'ok' ? 200 : 503 },
+            ),
+          )
+        : (actual.getJson as (...args: unknown[]) => Promise<Response>)(
+            url,
+            ...rest,
+          ),
+  };
+});
 vi.mock('../ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://station.test' }),
   useHostRequestAuthorityScope: () => fixture.scope,
+}));
+vi.mock('@kontourai/station-connect', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-connect')>()),
+  useConnections: () => ({ activeConnection: null }),
+  useConnectionStatus: () => ({
+    status: 'connected',
+    checking: false,
+    reason: null,
+    blocked: false,
+    recheck: vi.fn(),
+  }),
 }));
 vi.mock('../AuthorityPersistenceContext', () => ({
   useAuthorityPersistence: () => ({
@@ -89,6 +139,11 @@ function Probe() {
     </>
   );
 }
+function ReconnectingSection() {
+  useQueryCacheReconnectSync();
+  return <AccountPreferencesSection />;
+}
+
 function tree(client: QueryClient) {
   return (
     <QueryClientProvider client={client}>
@@ -109,6 +164,9 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ schemaVersion: 1, values: { theme: 'dark' } });
   fixture.patch.mockReset();
+  fixture.configRead = 'ok';
+  // About you keeps one owner per Station and session: start each test clean.
+  resetAboutYouWritesForTests();
 });
 afterEach(() => {
   onlineManager.setOnline(true);
@@ -123,6 +181,11 @@ function client() {
 }
 
 test('a real preference control saves account scope and preserves device storage; failure keeps the saved value', async () => {
+  fixture.get.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { theme: 'dark' },
+    revision: 'initial',
+  });
   const qc = client();
   const view = render(tree(qc));
   await screen.findByRole('button', { name: 'Choose light' });
@@ -136,6 +199,7 @@ test('a real preference control saves account scope and preserves device storage
     expect(screen.getByLabelText('Current theme').textContent).toBe('light'),
   );
   expect(fixture.patch.mock.calls[0]?.[1]).toEqual({ theme: 'light' });
+  expect(fixture.patch.mock.calls[0]?.[2]).not.toHaveProperty('headers');
   expect(localStorage.getItem('station-device-settings-v1')).toBe(local);
   fixture.patch.mockRejectedValueOnce(new Error('Offline'));
   fireEvent.change(screen.getByLabelText('New Codex chats approval mode'), {
@@ -153,6 +217,253 @@ test('a real preference control saves account scope and preserves device storage
   view.unmount();
 });
 
+test('an initial preference read failure explains loading and retries without writing choices', async () => {
+  fixture.get.mockRejectedValueOnce(new Error('Preferences unavailable'));
+  const deviceRecord = localStorage.getItem('station-device-settings-v1');
+  const view = render(tree(client()));
+  try {
+    const failure = await screen.findByRole('alert');
+    expect(failure.textContent).not.toContain('Couldn’t confirm the save.');
+    expect(
+      screen.getByLabelText('New Codex chats approval mode'),
+    ).toHaveProperty('disabled', true);
+    expect(fixture.patch).not.toHaveBeenCalled();
+    fixture.get.mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: {
+        theme: 'dark',
+        interactiveApprovalModes: { codex: 'auto' },
+      },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry loading preferences' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('New Codex chats approval mode'),
+      ).toHaveProperty('value', 'auto'),
+    );
+    expect(
+      screen.getByLabelText('New Codex chats approval mode'),
+    ).toHaveProperty('disabled', false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(fixture.get).toHaveBeenCalledTimes(2);
+    expect(fixture.patch).not.toHaveBeenCalled();
+    expect(localStorage.getItem('station-device-settings-v1')).toBe(
+      deviceRecord,
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test('About you and the account preferences read fail on their own: two alerts, each with its own Retry', async () => {
+  // Two stores: the account's preferences, and Station's own config (About
+  // you, scope Station). One failing says nothing about the other, so each
+  // alert names its own failure and retrying one leaves the other alone.
+  fixture.get.mockRejectedValueOnce(new Error('Preferences unavailable'));
+  fixture.configRead = 'refused';
+  const view = render(tree(client()));
+  try {
+    const alerts = await screen.findAllByRole('alert');
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    const account = screen
+      .getAllByRole('alert')
+      .find((alert) => alert.textContent?.includes('account preferences'));
+    const aboutYou = screen
+      .getAllByRole('alert')
+      .find((alert) => alert.textContent?.includes('your answers'));
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(account).toBeTruthy();
+    expect(aboutYou).toBeTruthy();
+    expect(account).not.toBe(aboutYou);
+
+    // Retrying About you reads Station's config again and leaves the account
+    // preferences failure where it was.
+    fixture.configRead = 'ok';
+    fireEvent.click(
+      within(aboutYou as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
+    expect(screen.getByRole('alert').textContent).toContain(
+      'account preferences',
+    );
+    expect(fixture.get).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+  }
+});
+
+test.each(['local recovery', 'another control'] as const)(
+  'cold-connect recovery preserves context and respects %s focus after user Retry',
+  async (focusOwner) => {
+    const recovered: AccountPreferencesView = {
+      schemaVersion: 1,
+      values: { interactiveApprovalModes: { codex: 'auto' } },
+    };
+    let finishReconnect!: (value: AccountPreferencesView) => void;
+    let failReconnect!: (error: Error) => void;
+    const reconnectRead = new Promise<AccountPreferencesView>(
+      (resolve, reject) => {
+        finishReconnect = resolve;
+        failReconnect = reject;
+      },
+    );
+    let finishRetry!: (value: AccountPreferencesView) => void;
+    const retryRead = new Promise<AccountPreferencesView>((resolve) => {
+      finishRetry = resolve;
+    });
+    fixture.get
+      .mockRejectedValueOnce(new Error('Preferences unavailable'))
+      .mockImplementationOnce(() => reconnectRead)
+      .mockImplementationOnce(() => retryRead);
+    const deviceRecord = localStorage.getItem('station-device-settings-v1');
+    const view = render(
+      <QueryClientProvider client={client()}>
+        <button type="button">Outside account preferences</button>
+        <AccountPreferencesProvider>
+          <ReconnectingSection />
+        </AccountPreferencesProvider>
+      </QueryClientProvider>,
+    );
+    const outside = screen.getByRole('button', {
+      name: 'Outside account preferences',
+    });
+    const scrollDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    outside.focus();
+    try {
+      await waitFor(() => expect(fixture.get).toHaveBeenCalledTimes(2));
+      await act(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Couldn’t load your account preferences.',
+      );
+      const pending = screen.getByRole('button', {
+        name: 'Loading preferences…',
+      });
+      expect(pending.getAttribute('aria-busy')).toBe('true');
+      expect(pending).toHaveProperty('disabled', true);
+      fireEvent.click(pending);
+      expect(
+        screen.getByLabelText('New Codex chats approval mode'),
+      ).toHaveProperty('disabled', true);
+      expect(fixture.get).toHaveBeenCalledTimes(2);
+      expect(fixture.patch).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(outside);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      await act(async () => failReconnect(new Error('Still unavailable')));
+      const retry = await screen.findByRole('button', {
+        name: 'Retry loading preferences',
+      });
+      fireEvent.click(screen.getByText('About these preferences'));
+      const disclosure = screen
+        .getByText('About these preferences')
+        .closest('details');
+      expect(disclosure).toHaveProperty('open', true);
+      retry.focus();
+      expect(document.activeElement).toBe(retry);
+      fireEvent.click(retry);
+      if (focusOwner === 'another control') outside.focus();
+      await waitFor(() => expect(fixture.get).toHaveBeenCalledTimes(3));
+      await act(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
+      const recovery =
+        focusOwner === 'local recovery'
+          ? screen.getByRole('region', { name: 'Account preference recovery' })
+          : null;
+      const expectedFocus = recovery ?? outside;
+      expect(document.activeElement).toBe(expectedFocus);
+      if (recovery) {
+        expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+          block: 'nearest',
+          inline: 'nearest',
+          behavior: 'instant',
+        });
+      } else {
+        expect(scrollIntoView).not.toHaveBeenCalled();
+      }
+      expect(disclosure).toHaveProperty('open', true);
+      const loading = screen.getByRole('button', {
+        name: 'Loading preferences…',
+      });
+      expect(loading.getAttribute('aria-busy')).toBe('true');
+      expect(loading).toHaveProperty('disabled', true);
+      if (recovery) {
+        expect(within(recovery).getByRole('alert')).toBeTruthy();
+        expect(
+          within(recovery).getByRole('button', {
+            name: 'Loading preferences…',
+          }),
+        ).toBe(loading);
+      }
+      fireEvent.click(loading);
+      expect(fixture.get).toHaveBeenCalledTimes(3);
+      expect(fixture.patch).not.toHaveBeenCalled();
+
+      await act(async () => finishRetry(recovered));
+      await waitFor(() =>
+        expect(
+          screen.getByLabelText('New Codex chats approval mode'),
+        ).toHaveProperty('value', 'auto'),
+      );
+      expect(
+        screen.getByLabelText('New Codex chats approval mode'),
+      ).toHaveProperty('disabled', false);
+      expect(screen.queryByRole('alert')).toBeNull();
+      if (recovery) {
+        expect(
+          screen.getByRole('region', { name: 'Account preference recovery' }),
+        ).toBe(recovery);
+        expect(within(recovery).getByRole('status').textContent).toBe(
+          'Your devices share these preferences on this Station.',
+        );
+      }
+      expect(
+        screen.getAllByText(
+          'Your devices share these preferences on this Station.',
+        ),
+      ).toHaveLength(1);
+      expect(document.activeElement).toBe(expectedFocus);
+      expect(disclosure).toHaveProperty('open', true);
+      expect(fixture.get).toHaveBeenCalledTimes(3);
+      expect(fixture.patch).not.toHaveBeenCalled();
+      expect(localStorage.getItem('station-device-settings-v1')).toBe(
+        deviceRecord,
+      );
+      expect(scrollIntoView).toHaveBeenCalledTimes(recovery ? 1 : 0);
+    } finally {
+      view.unmount();
+      finishReconnect(recovered);
+      finishRetry(recovered);
+      if (scrollDescriptor) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'scrollIntoView',
+          scrollDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
+    }
+  },
+);
 test('switching accounts quarantines a late read and cannot import the previous account into the next', async () => {
   let finishA!: (value: AccountPreferencesView) => void;
   fixture.get.mockImplementationOnce(
@@ -527,4 +838,187 @@ test('a held appearance belongs to its account: switching person drops it', asyn
   expect(seen()).toEqual({ theme: 'system', colorTheme: 'station' });
   expect(deviceSettingsStore.getAppearanceSource()).not.toBe('cache');
   other.unmount();
+});
+
+function PinsProbe() {
+  const account = useAccountPreferences();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <>
+      <output aria-label="Outcome">{outcome}</output>
+      <button
+        type="button"
+        onClick={() =>
+          account.save(
+            { customizePinOp: { op: 'pin', id: 'tools' } },
+            false,
+            (saved) => setOutcome(String(saved)),
+          )
+        }
+      >
+        Pin Tools and report
+      </button>
+      <output aria-label="Refused">{String(account.pinsRefused)}</output>
+      <output aria-label="Pins">
+        {(account.data?.values.customizePins ?? []).join(',')}
+      </output>
+      <button
+        type="button"
+        onClick={() =>
+          account.save({ customizePinOp: { op: 'pin', id: 'tools' } })
+        }
+      >
+        Pin Tools
+      </button>
+    </>
+  );
+}
+
+function pinsTree(qc: QueryClient) {
+  return (
+    <QueryClientProvider client={qc}>
+      <AccountPreferencesProvider>
+        <PinsProbe />
+      </AccountPreferencesProvider>
+    </QueryClientProvider>
+  );
+}
+
+test('a pin is saved as one operation, shown at once, and settles on the list the Station answers with', async () => {
+  fixture.get.mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: ['agents'] },
+  });
+  // Another device pinned Engines since this one read; the answer has it.
+  fixture.patch.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { customizePins: ['agents', 'engines', 'tools'] },
+  });
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  expect(screen.getByLabelText('Pins').textContent).toBe('agents,tools');
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(
+      'agents,engines,tools',
+    ),
+  );
+  expect(fixture.patch.mock.calls[0]?.[1]).toEqual({
+    customizePinOp: { op: 'pin', id: 'tools' },
+  });
+  view.unmount();
+});
+
+test('a refused pin drops the guess and reads what the Station holds now', async () => {
+  fixture.get
+    .mockReset()
+    .mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: { customizePins: ['agents'] },
+    })
+    .mockResolvedValue({
+      schemaVersion: 1,
+      values: { customizePins: ['agents', 'engines'] },
+    });
+  fixture.patch.mockRejectedValueOnce(new StationHttpError(422));
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe('agents,engines'),
+  );
+  expect(fixture.get.mock.calls.length).toBeGreaterThanOrEqual(2);
+  view.unmount();
+});
+
+test('a 400 that is not a schema refusal of the pin leaves pins available, and says so with a toast', async () => {
+  const toast = vi.spyOn(toastStore, 'show');
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(
+    new StationHttpError(400, 'bad', { code: 'something_else' }),
+  );
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('false'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() => expect(toast).toHaveBeenCalled());
+  expect(screen.getByLabelText('Refused').textContent).toBe('false');
+  toast.mockRestore();
+  view.unmount();
+});
+
+test('a schema refusal of a pin operation marks this Station as unable to save pins, for the session, with no toast', async () => {
+  const toast = vi.spyOn(toastStore, 'show');
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(
+    new StationHttpError(400, 'refused', {
+      code: 'invalid_account_preferences',
+    }),
+  );
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('false'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('true'),
+  );
+  expect(toast).not.toHaveBeenCalled();
+  // Remembered for the session: a remount of the provider still knows.
+  view.unmount();
+  const again = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Refused').textContent).toBe('true'),
+  );
+  toast.mockRestore();
+  again.unmount();
+});
+
+test('a pin write reports once whether the Station confirmed it: true when it did', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { customizePins: ['tools'] },
+  });
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(''),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools and report' }));
+  expect(screen.getByLabelText('Outcome').textContent).toBe('none');
+  await waitFor(() =>
+    expect(screen.getByLabelText('Outcome').textContent).toBe('true'),
+  );
+  view.unmount();
+});
+
+test('a pin write that fails reports false, and never true', async () => {
+  fixture.get.mockReset().mockResolvedValue({
+    schemaVersion: 1,
+    values: { customizePins: [] },
+  });
+  fixture.patch.mockRejectedValueOnce(new Error('Offline'));
+  const view = render(pinsTree(client()));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Pins').textContent).toBe(''),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pin Tools and report' }));
+  await waitFor(() =>
+    expect(screen.getByLabelText('Outcome').textContent).toBe('false'),
+  );
+  view.unmount();
 });

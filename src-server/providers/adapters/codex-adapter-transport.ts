@@ -12,16 +12,26 @@ import type {
   ProviderRuntimeErrorEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import {
+  type ChildWorkloadNotice,
   type ChildWorkloadOomKill,
   type ChildWorkloadOutcome,
   childWorkloadMemoryExhausted,
   childWorkloadOutcome,
-  watchChildWorkloadOomKills,
+  watchChildWorkloadNotices,
 } from '@kontourai/station-shared/child-workload';
 import {
   WORKLOAD_COMMAND_OOM_KILLED_TYPE,
   WORKLOAD_TRANSCRIPT_NAMESPACE,
 } from '@kontourai/station-shared/extension-transcript-markers';
+import {
+  toolRequestNeedsPerson,
+  toolRequestSessionGrantFromPayload,
+} from '@kontourai/station-shared/tool-request-preview';
+import {
+  assertEngineAllowedByManagedPolicy,
+  managedEngineBinaryPath,
+  managedEngineLaunch,
+} from '../../security/managed-engine-limits.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
   releaseOwnedChildAfterGroupExit,
@@ -40,6 +50,7 @@ import {
   settleOpenCodexChildren,
 } from './codex-adapter-child-work.js';
 import {
+  codexApprovalOffersSessionWideGrant,
   deriveApprovalToolName,
   extractThreadId,
   hasId,
@@ -70,6 +81,10 @@ import {
 } from './codex-approval-delivery.js';
 import { terminateCodexProcess } from './codex-process-termination.js';
 import { CodexRpcError } from './codex-rpc-error.js';
+import {
+  EngineWorkloadNotices,
+  workloadNoticeWarning,
+} from './engine-workload-notices.js';
 
 type JsonRpcRequest = {
   id?: JsonRpcId;
@@ -289,12 +304,16 @@ export class CodexAdapterTransport {
     const workloadOutcome = childWorkloadOutcome(record.process);
     // OOMPolicy=continue: the kernel kills one process in Codex's scope,
     // normally a command, and Codex keeps running. The command's own failure
-    // is Codex's to report; Station adds that memory was the cause.
-    const stopWatchingOomKills = watchChildWorkloadOomKills(
+    // is Codex's to report; Station adds that memory was the cause. #5113:
+    // near-cap pressure is announced the same way, and Codex is told both.
+    const stopWatchingWorkload = watchChildWorkloadNotices(
       record.process,
-      (kill) => this.publishCommandOomKill(record, kill),
+      (notice) => this.receiveWorkloadNotice(record, notice),
     );
-    record.process.once('exit', () => stopWatchingOomKills?.());
+    record.process.once('exit', () => {
+      stopWatchingWorkload?.();
+      record.workloadNotices?.end();
+    });
     record.process.on('exit', (code, signal) => {
       this.closeBoundChannel(record);
       // An intentional stop (stopSession/stopAll) already settled pending
@@ -856,6 +875,7 @@ export class CodexAdapterTransport {
       return;
     }
     record.stopped = true;
+    record.workloadNotices?.end();
     this.closeBoundChannel(record);
     this.settleAcknowledgementWatches(record);
 
@@ -1009,7 +1029,10 @@ export class CodexAdapterTransport {
                   : error instanceof Error &&
                       error.message === 'bound-tool-session-restart-required'
                     ? 'Bound tool unavailable; restart the Session'
-                    : 'Bound tool refused';
+                    : error instanceof Error &&
+                        error.message === 'bound-catalog-withdrawn'
+                      ? 'This Station tool is not served on this channel in this Session; use the station-control MCP tool of the same name'
+                      : 'Bound tool refused';
               this.sendErrorResponse(record, request.id, message);
             }
           },
@@ -1055,9 +1078,20 @@ export class CodexAdapterTransport {
     // tools never re-prompt; denies are never cached. A
     // data-collecting elicitation has no truthful auto-acceptance, so it
     // always re-prompts even under a grant.
+    const allowOnce = toolName
+      ? resolveSessionGrantAutoApproval(request.method, payload)
+      : null;
+    const allOffered =
+      event.requestType === 'approval' &&
+      !record.denyApprovals &&
+      codexApprovalOffersSessionWideGrant(request.method, payload) &&
+      !toolRequestNeedsPerson(toolName, event.payload?.toolKind) &&
+      toolRequestSessionGrantFromPayload(event.payload) !== 'none' &&
+      allowOnce !== null;
     const grantedAutoApproval =
-      toolName && record.approvedTools.has(toolName)
-        ? resolveSessionGrantAutoApproval(request.method, payload)
+      (allOffered && record.allGranted) ||
+      (toolName && record.approvedTools.has(toolName))
+        ? allowOnce
         : null;
     if (grantedAutoApproval !== null) {
       this.sendResponse(record, requestId, grantedAutoApproval);
@@ -1066,6 +1100,7 @@ export class CodexAdapterTransport {
 
     record.pendingApprovals.set(canonicalRequestId, {
       openedEventId: event.eventId,
+      allOffered,
       ...(event.blocking === false ? { blocking: false } : {}),
       rpcRequestId: requestId,
       method: request.method,
@@ -1074,7 +1109,11 @@ export class CodexAdapterTransport {
       payload,
       ...(toolName ? { toolName } : {}),
     });
-    this.publish(event);
+    this.publish(
+      allOffered
+        ? { ...event, payload: { ...event.payload, sessionGrantAll: true } }
+        : event,
+    );
   }
 
   private handleNotification(
@@ -1500,6 +1539,59 @@ export class CodexAdapterTransport {
    * one synthesis they were relying on.
    */
   /**
+   * #5113: a transition in Codex's own workload scope. The transcript shows
+   * it at once (a `runtime.warning`); Codex itself is told by a `turn/steer`
+   * into the running turn, which it reads at its next model request (after
+   * the tool call in progress returns), or, with no turn running or a steer
+   * refused, as an extra text item of the next `turn/start`.
+   */
+  private receiveWorkloadNotice(
+    record: CodexSessionRecord,
+    notice: ChildWorkloadNotice,
+  ): void {
+    if (record.stopped) return;
+    if (notice.kind === 'oom-kill')
+      this.publishCommandOomKill(record, notice.kill);
+    else
+      this.publish(
+        {
+          eventId: crypto.randomUUID(),
+          provider: 'codex',
+          threadId: record.externalThreadId,
+          createdAt: this.now().toISOString(),
+          method: 'runtime.warning',
+          ...(record.activeTurnId ? { turnId: record.activeTurnId } : {}),
+          ...workloadNoticeWarning(notice),
+        },
+        record,
+      );
+    record.workloadNotices ??= new EngineWorkloadNotices('codex');
+    record.workloadNotices.receive(notice);
+    void this.steerWorkloadNotices(record);
+  }
+
+  private async steerWorkloadNotices(
+    record: CodexSessionRecord,
+  ): Promise<void> {
+    const turnId = record.activeTurnId;
+    const notices = record.workloadNotices;
+    if (!turnId || record.stopped || !notices) return;
+    const batch = notices.take();
+    if (!batch) return;
+    try {
+      await this.sendRequest(record, 'turn/steer', {
+        threadId: record.codexThreadId,
+        input: [{ type: 'text', text: batch.text, text_elements: [] }],
+        expectedTurnId: turnId,
+      });
+      notices.delivered(batch, 'mid-turn');
+    } catch {
+      // The turn ended or refuses steering: the next turn/start carries it.
+      notices.restore(batch);
+    }
+  }
+
+  /**
    * A process in Codex's own scope was killed by the kernel OOM killer while
    * Codex kept running. Station does not know which command it was, so it
    * reports only that: a live warning naming the budget, and a transcript
@@ -1641,17 +1733,34 @@ function memoryExhaustedMessage(outcome: ChildWorkloadOutcome): string {
   return `Codex ran out of memory and was stopped, along with the commands it was running.${budget} When the chat continues, Station tells Codex which commands were interrupted and to run memory-heavy steps one at a time.`;
 }
 
-function spawnCodexProcess(
+/** Exported for the #4520 spawn-level test; the transport is its caller. */
+export function spawnCodexProcess(
   extraEnv?: Record<string, string>,
   extraArgs?: string[],
   /** A session's own Station-owned TMPDIR (`session-tmpdir.ts`), never env-supplied. */
   tmpDir?: string,
 ): ChildProcessWithoutNullStreams {
-  const binary = findCliBinary('codex') ?? 'codex';
-  const invocation = cliInvocation(binary, [
-    'app-server',
-    ...(extraArgs ?? []),
-  ]);
+  // #4515: every `codex app-server` child (sessions, model listing) starts
+  // here, so an engine the managed policy does not allow is refused before
+  // anything is resolved or spawned.
+  assertEngineAllowedByManagedPolicy('codex');
+  // #4520: a managed policy's pinned binary, arguments and environment are
+  // merged into every Codex launch (`managedEngineLaunch`).
+  const launch = managedEngineLaunch(
+    'codex',
+    {
+      command:
+        managedEngineBinaryPath('codex') ?? findCliBinary('codex') ?? 'codex',
+      args: ['app-server', ...(extraArgs ?? [])],
+      env: {
+        ...process.env,
+        PATH: resolveAugmentedPathSync(),
+        ...extraEnv,
+      } as Record<string, string | undefined>,
+    },
+    'station',
+  );
+  const invocation = cliInvocation(launch.command, [...launch.args]);
   // archive#1195: `extraArgs` carries `-c mcp_servers.<id>....` session-layer
   // config overrides (codex-mcp-passthrough.ts) — appended AFTER
   // `app-server` on the spawn argv itself, never written to any config
@@ -1691,8 +1800,7 @@ function spawnCodexProcess(
     {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: childProcessEnvironment({
-        PATH: resolveAugmentedPathSync(),
-        ...extraEnv,
+        ...launch.env,
         TMPDIR: tmpDir ?? ensureEngineSpawnTmpDir(),
       }),
     },

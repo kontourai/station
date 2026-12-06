@@ -9,8 +9,8 @@
  *
  * Mounts the real `ChatWorkspacePane` (so the `ChatDock` line that hands the
  * recovery to `ConversationPickerRecovery`, and its `lastCallerAccess`
- * wiring, are both in the path), with the same context stubs as
- * `ChatDockColdChatHydration.test.tsx`; only the SDK open read is scripted.
+ * wiring, are both in the path). The connected Station reports an unrelated
+ * Inbox read failure, so both surfaces offer Retry during the test.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
@@ -42,6 +43,12 @@ vi.mock('@kontourai/station-sdk/conversation-open', () => ({
 }));
 const fetchConversationById = vi.hoisted(() => vi.fn());
 const openConversationAction = vi.hoisted(() => vi.fn());
+const stationScope = vi.hoisted(() => ({
+  apiBase: 'http://test.local',
+  authorityKey: 'test-station-picker-recovery',
+  isCurrent: () => true,
+  requiresEnrolledCredential: false,
+}));
 
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
@@ -55,8 +62,8 @@ vi.mock('../contexts/useShowSurface', () => ({
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://test.local' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useApiBase: () => ({ apiBase: stationScope.apiBase }),
+  useHostRequestAuthorityScope: () => stationScope,
 }));
 
 vi.mock('../contexts/AgentsContext', () => {
@@ -122,7 +129,6 @@ vi.mock('../contexts/open-chats-store', () => ({
     items: [],
     currentSessionIdByConversation: new Map(),
   }),
-  countOpenChatAttention: () => 0,
 }));
 
 // The conversation fetch the cold open delegates to: it hands back the tab
@@ -139,6 +145,7 @@ vi.mock('../hooks/useActiveProject', () => ({
 }));
 
 vi.mock('../hooks/useBackgroundTasks', () => ({
+  useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => 0,
 }));
 
@@ -224,6 +231,21 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useAcknowledgeConversationMutation: () => ({ mutate: () => {} }),
     useEngineConnectionsQuery: () => ({ data: [] }),
     useConversationInventoryQuery: () => ({ data: [] }),
+    useTasksQuery: () => ({
+      data: undefined,
+      status: 'error',
+      isPending: false,
+      isError: true,
+      error: new Error('Inbox task read failed'),
+      refetch: vi.fn(),
+    }),
+    useRemoteSessionsQuery: () => ({
+      data: { environments: [] },
+      status: 'success',
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    }),
     useGenerateSessionSummaryMutation: () => ({ mutate: () => {} }),
     useInvalidateQuery: () => () => {},
     useOrchestrationSessionsQuery: () => ({
@@ -299,6 +321,11 @@ async function pick(picked: { id: string } = conversation) {
   });
 }
 
+async function conversationRecovery() {
+  await screen.findByText("Couldn't check this chat.");
+  return within(screen.getByRole('status'));
+}
+
 describe('ChatDock picker recovery follows the server on Start new chat', () => {
   test('a caller the server refused a new chat is not offered one, even after a failed Retry', async () => {
     resolveConversationOpen.mockResolvedValueOnce(
@@ -307,7 +334,14 @@ describe('ChatDock picker recovery follows the server on Start new chat', () => 
     mountChat();
     await pick();
 
-    const retry = await screen.findByRole('button', { name: 'Retry' });
+    const inbox = await screen.findByRole('complementary', {
+      name: 'Chats',
+    });
+    expect(
+      await within(inbox).findByRole('button', { name: 'Retry' }),
+    ).toBeTruthy();
+    const recovery = await conversationRecovery();
+    const retry = recovery.getByRole('button', { name: 'Retry' });
     expect(screen.queryByRole('button', { name: 'Start new chat' })).toBeNull();
 
     // The retry's read fails outright: it says nothing new about access.
@@ -318,7 +352,9 @@ describe('ChatDock picker recovery follows the server on Start new chat', () => 
     await waitFor(() =>
       expect(resolveConversationOpen).toHaveBeenCalledTimes(2),
     );
-    expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(
+      (await conversationRecovery()).getByRole('button', { name: 'Retry' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start new chat' })).toBeNull();
   });
 
@@ -330,7 +366,9 @@ describe('ChatDock picker recovery follows the server on Start new chat', () => 
     );
     mountChat();
     await pick();
-    await screen.findByRole('button', { name: 'Retry' });
+    expect(
+      (await conversationRecovery()).getByRole('button', { name: 'Retry' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start new chat' })).toBeNull();
 
     resolveConversationOpen.mockRejectedValueOnce(new Error('offline'));

@@ -24,13 +24,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   autoFloat: undefined as boolean | undefined,
   tone: 'agent' as 'you' | 'agent' | 'other' | 'none',
   claim: vi.fn(async () => {}),
+  enterImmersive: vi.fn(),
   opener: vi.fn(),
   openerAvailable: true,
 }));
@@ -54,6 +55,7 @@ vi.mock('../../live-surface/LiveSurfaceCanvas', () => ({
     hostControls?: boolean;
     inputRequiresLease?: boolean;
     onControlState?: (state: unknown) => void;
+    overlay?: ReactNode;
   }) => {
     const { onControlState } = props;
     useEffect(() => {
@@ -61,6 +63,8 @@ vi.mock('../../live-surface/LiveSurfaceCanvas', () => ({
         status: 'live',
         tone: h.tone,
         claimControl: h.claim,
+        immersive: false,
+        enterImmersive: h.enterImmersive,
       });
     }, [onControlState]);
     return (
@@ -69,11 +73,15 @@ vi.mock('../../live-surface/LiveSurfaceCanvas', () => ({
         data-surface={props.surfaceId}
         data-host-controls={String(Boolean(props.hostControls))}
         data-input-requires-lease={String(Boolean(props.inputRequiresLease))}
-      />
+      >
+        {/* As the real canvas does: the host's overlay over the stage. */}
+        {props.overlay}
+      </div>
     );
   },
 }));
 
+import { CONTROLS_AUTO_HIDE_MS } from '../../live-surface/LiveSurfaceViewerControls';
 import FloatOverChat from '../FloatOverChat';
 import {
   FLOAT_NARROW_WIDTH,
@@ -196,6 +204,11 @@ function renderFloat(
       sessions = sessions.map(({ pendingDialog: _answered, ...rest }) => rest);
       return Response.json({ success: true, data: sessions[0] });
     }
+    if (
+      init?.method === 'POST' &&
+      url.pathname === `/api/browser/sessions/${SESSION}/viewport`
+    )
+      return Response.json({ success: true, data: sessions[0] });
     if (url.pathname === '/api/browser/projects/alpha/access')
       return Response.json(accessReply.body ?? { success: false }, {
         status: accessReply.status,
@@ -297,6 +310,7 @@ beforeEach(() => {
   h.autoFloat = undefined;
   h.tone = 'agent';
   h.claim.mockClear();
+  h.enterImmersive.mockClear();
   h.opener.mockReset();
   h.openerAvailable = true;
 });
@@ -307,6 +321,52 @@ afterEach(() => {
   vi.restoreAllMocks();
   client.clear();
   document.body.innerHTML = '';
+});
+
+test('phone chat opens the conversation’s live browser before any agent input', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(max-width: 479px)',
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  try {
+    h.opener.mockReturnValue({ ok: false, reason: 'region-unavailable' });
+    h.autoFloat = false;
+    sessions = [
+      session({
+        browserSessionId: OTHER,
+        threadId: 'other-conversation',
+        surfaceId: 'browser:11111111-2222-4333-8444-555555555555:g1',
+        updatedAt: '2026-09-22T12:01:00.000Z',
+      }),
+      session({ activity: { agentDriven: false } }),
+    ];
+    const { area } = chatArea({ width: 393, height: 700 });
+    renderFloat(area);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open browser' }),
+    );
+    const viewer = await screen.findByRole('dialog', { name: 'Browser' });
+    expect(within(viewer).getByTestId('float-canvas').dataset.surface).toBe(
+      SURFACE,
+    );
+    fireEvent.click(
+      within(viewer).getByRole('button', { name: 'Close browser' }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Browser' })).toBeNull();
+    h.opener.mockClear();
+    h.opener.mockReturnValue({ ok: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Open browser' }));
+    expect(h.opener).toHaveBeenCalledWith({
+      projectId: 'p-alpha',
+      browserSessionId: SESSION,
+    });
+    expect(screen.queryByRole('dialog', { name: 'Browser' })).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 describe('a dialog the page holds for the person driving from the float', () => {
@@ -556,7 +616,7 @@ describe('the control indicator', () => {
     expect(
       within(
         screen.getByRole('toolbar', { name: 'Floating browser' }),
-      ).getByText('An agent is driving'),
+      ).getByRole('img', { name: 'An agent is driving' }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Take control' }));
     expect(h.claim).toHaveBeenCalledTimes(1);
@@ -567,15 +627,15 @@ describe('the control indicator', () => {
     const { area } = chatArea();
     renderFloat(area);
     await screen.findByTestId('float-canvas');
-    const dot = screen.getByRole('button', {
+    const dot = await screen.findByRole('button', {
       name: 'Floating browser controls. You are in control.',
     });
     expect(dot.dataset.tone).toBe('you');
-    openPill();
+    fireEvent.click(dot);
     expect(
       within(
         screen.getByRole('toolbar', { name: 'Floating browser' }),
-      ).getByText('You are in control'),
+      ).getByRole('img', { name: 'You are in control' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Take control' })).toBeNull();
   });
@@ -601,7 +661,8 @@ function drivenAgo(agoMs: number, skewMs = 0): BrowserSessionView {
 function pillText() {
   return screen
     .getByRole('toolbar', { name: 'Floating browser' })
-    .querySelector('.float-over-chat__controller')?.textContent;
+    .querySelector('.float-over-chat__pill-status')
+    ?.getAttribute('aria-label');
 }
 
 describe('who is driving, when no one holds the lease (owner decision, D9)', () => {
@@ -723,7 +784,7 @@ describe('who is driving, when no one holds the lease (owner decision, D9)', () 
     renderFloat(chatArea().area);
     await screen.findByTestId('float-canvas');
     expect(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: 'Floating browser controls. No one is in control.',
       }),
     ).toBeTruthy();
@@ -785,7 +846,7 @@ describe('who is driving, when no one holds the lease (owner decision, D9)', () 
 });
 
 describe('pill actions', () => {
-  test('Open in right panel opens the Browser pane attached to this session and steps aside, without dismissing it', async () => {
+  test('Open in Browser pane opens the Browser pane attached to this session and steps aside, without dismissing it', async () => {
     h.opener.mockReturnValue({
       ok: true,
       region: 'right',
@@ -797,7 +858,7 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     expect(h.opener).toHaveBeenCalledWith(
       { projectId: 'p-alpha', browserSessionId: SESSION },
@@ -831,7 +892,7 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     await refetch();
     expect(player()).toBeNull();
@@ -856,7 +917,7 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     expect(h.opener).toHaveBeenLastCalledWith({
       projectId: 'p-alpha',
@@ -872,20 +933,20 @@ describe('pill actions', () => {
     await screen.findByTestId('float-canvas');
     openPill();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open in right panel' }),
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
     );
     expect(screen.getByRole('status').textContent).toBe('Refused: refused');
     expect(player()).not.toBeNull();
   });
 
-  test('with no region model mounted, Open in right panel is disabled rather than inert', async () => {
+  test('with no region model mounted, Open in Browser pane is disabled rather than inert', async () => {
     h.openerAvailable = false;
     const { area } = chatArea();
     renderFloat(area);
     await screen.findByTestId('float-canvas');
     openPill();
     const open = screen.getByRole('button', {
-      name: 'Open in right panel',
+      name: 'Open in Browser pane',
     }) as HTMLButtonElement;
     expect(open.disabled).toBe(true);
   });
@@ -1063,7 +1124,7 @@ describe('placement, keyboard and narrow widths', () => {
     openPill();
     for (const name of [
       /^Move floating browser/,
-      /^Open in right panel$/,
+      /^Open in Browser pane$/,
       /^Close floating browser$/,
       /^Take control$/,
     ]) {
@@ -1215,4 +1276,226 @@ describe('which sessions float here, and how the list is read', () => {
     expect(floatReadDelay(null, 0, 5_000)).toBe(5_000);
     expect(floatReadDelay(null, 0, false)).toBe(false);
   });
+});
+
+describe('on a touch screen (pointerType touch)', () => {
+  const touch = (pointerId: number, clientX: number, clientY: number) => ({
+    pointerId,
+    pointerType: 'touch',
+    button: 0,
+    clientX,
+    clientY,
+  });
+
+  function frameOf() {
+    const section = player() as HTMLElement;
+    return {
+      x: Number.parseFloat(section.style.left),
+      y: Number.parseFloat(section.style.top),
+      width: Number.parseFloat(section.style.width),
+      height: Number.parseFloat(section.style.height),
+    };
+  }
+
+  function stored() {
+    return JSON.parse(
+      window.localStorage.getItem('station:float-over-chat:frame:v1') ?? 'null',
+    );
+  }
+
+  function pill() {
+    return screen.queryByRole('toolbar', { name: 'Floating browser' });
+  }
+
+  /** A finger down on the picture, dragged, and lifted. */
+  function drag(from: { x: number; y: number }, to: { x: number; y: number }) {
+    const picture = screen.getByTestId('float-canvas');
+    fireEvent.pointerDown(picture, touch(1, from.x, from.y));
+    fireEvent.pointerMove(picture, touch(1, from.x + 4, from.y));
+    fireEvent.pointerMove(picture, touch(1, to.x, to.y));
+    fireEvent.pointerUp(picture, touch(1, to.x, to.y));
+  }
+
+  function coarsePointer() {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          addEventListener() {},
+          removeEventListener() {},
+        }) as unknown as MediaQueryList,
+    );
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  test('one finger anywhere on the picture drags the player, and the place is kept for this device', async () => {
+    const { area } = chatArea();
+    renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    const start = frameOf();
+    drag({ x: 700, y: 100 }, { x: 600, y: 300 });
+    expect(frameOf()).toEqual({ ...start, x: start.x - 100, y: start.y + 200 });
+    expect(stored().position).toEqual({ x: start.x - 100, y: start.y + 200 });
+    // A drag is not a tap: the controls stay put away.
+    expect(pill()).toBeNull();
+  });
+
+  test('a tap on the picture shows the controls, and they hide again on their own', async () => {
+    const { area } = chatArea();
+    renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    vi.useFakeTimers();
+    const start = frameOf();
+    const picture = screen.getByTestId('float-canvas');
+    fireEvent.pointerDown(picture, touch(1, 700, 100));
+    fireEvent.pointerUp(picture, touch(1, 700, 100));
+    expect(pill()).not.toBeNull();
+    expect(frameOf()).toEqual(start);
+    act(() => {
+      vi.advanceTimersByTime(CONTROLS_AUTO_HIDE_MS + 10);
+    });
+    expect(pill()).toBeNull();
+  });
+
+  test('a touch’s enter/leave around a tap neither opens nor closes the pill; the 44px corner dot does', async () => {
+    const { area } = chatArea();
+    renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    const chrome = document.querySelector(
+      '.float-over-chat__chrome',
+    ) as HTMLElement;
+    fireEvent.pointerEnter(chrome, { pointerType: 'touch' });
+    expect(pill()).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Floating browser controls/ }),
+    );
+    fireEvent.pointerLeave(chrome, { pointerType: 'touch' });
+    expect(pill()).not.toBeNull();
+    // A mouse still opens it on hover.
+    fireEvent.pointerLeave(chrome, { pointerType: 'mouse' });
+    expect(pill()).toBeNull();
+    fireEvent.pointerEnter(chrome, { pointerType: 'mouse' });
+    expect(pill()).not.toBeNull();
+  });
+
+  test('a press the live view takes (a pinch, or the driver’s own input) never moves the player', async () => {
+    const { area } = chatArea();
+    renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    const start = frameOf();
+    const picture = screen.getByTestId('float-canvas');
+    // As the real canvas does: it claims the second finger of a pinch.
+    picture.addEventListener('pointerdown', (event) => {
+      if ((event as PointerEvent).pointerId === 2) event.preventDefault();
+    });
+    fireEvent.pointerDown(picture, touch(1, 700, 100));
+    fireEvent.pointerDown(picture, touch(2, 760, 100));
+    fireEvent.pointerMove(picture, touch(1, 600, 300));
+    fireEvent.pointerUp(picture, touch(1, 600, 300));
+    fireEvent.pointerUp(picture, touch(2, 800, 100));
+    expect(frameOf()).toEqual(start);
+    // The driver's own press: the live view takes it (as the real canvas
+    // does while this person holds control), so it drives the page, not
+    // the player.
+    picture.addEventListener('pointerdown', (event) => {
+      if ((event as PointerEvent).pointerId === 3) event.preventDefault();
+    });
+    fireEvent.pointerDown(picture, touch(3, 700, 100));
+    fireEvent.pointerMove(picture, touch(3, 600, 300));
+    fireEvent.pointerUp(picture, touch(3, 600, 300));
+    expect(frameOf()).toEqual(start);
+  });
+
+  test('Minimize tucks it into a tab on the nearer side: the live view closes, the tab survives a reload and brings the player back', async () => {
+    const { area } = chatArea();
+    renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    const start = frameOf();
+    openPill();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Minimize floating browser' }),
+    );
+    expect(screen.queryByTestId('float-canvas')).toBeNull();
+    expect(player()?.getAttribute('data-tucked')).toBe('right');
+    expect(stored().tucked).toBe('right');
+    cleanup();
+    resetFloatStoreForTests();
+    renderFloat(area);
+    const tab = await screen.findByRole('button', {
+      name: 'Show floating browser',
+    });
+    expect(screen.queryByTestId('float-canvas')).toBeNull();
+    fireEvent.click(tab);
+    await screen.findByTestId('float-canvas');
+    expect(frameOf()).toEqual(start);
+    expect(stored().tucked).toBeUndefined();
+  });
+
+  test('a drag carried past a side tucks it there', async () => {
+    const { area } = chatArea();
+    renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    // The player (568..888 of a 900 chat) carried 250 right: its centre
+    // would sit past the edge.
+    drag({ x: 700, y: 100 }, { x: 950, y: 100 });
+    expect(player()?.getAttribute('data-tucked')).toBe('right');
+    expect(screen.queryByTestId('float-canvas')).toBeNull();
+  });
+
+  test('matches the client viewport and changes floating size independently', async () => {
+    const { area } = chatArea();
+    const { transport } = renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    openPill();
+    const before = player()?.style.width;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Make floating window larger' }),
+    );
+    expect(player()?.style.width).not.toBe(before);
+    expect(
+      transport.mock.calls.some(([url]) => String(url).endsWith('/viewport')),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Match my viewport' }));
+    await waitFor(() => {
+      const resize = transport.mock.calls.find(([url]) =>
+        String(url).endsWith('/viewport'),
+      );
+      expect(JSON.parse(String(resize?.[1]?.body))).toMatchObject({
+        generation: 1,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      });
+    });
+  });
+
+  test('on a touch screen the pill offers both Full screen and Open in Browser pane', async () => {
+    coarsePointer();
+    const { area } = chatArea();
+    renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    openPill();
+    expect(
+      screen.getByRole('button', { name: 'Open in Browser pane' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    expect(h.enterImmersive).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('two float hosts share one browser viewer and transfer it on unmount', async () => {
+  const first = renderFloat(chatArea().area);
+  await screen.findByTestId('float-canvas');
+  renderFloat(chatArea().area);
+  await waitFor(() =>
+    expect(screen.getAllByTestId('float-canvas')).toHaveLength(1),
+  );
+  first.unmount();
+  await waitFor(() =>
+    expect(screen.getAllByTestId('float-canvas')).toHaveLength(1),
+  );
 });

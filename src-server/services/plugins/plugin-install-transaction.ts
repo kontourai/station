@@ -62,8 +62,11 @@ import {
 } from '../../providers/provider-interfaces.js';
 import type { PluginProviderReadView } from '../../providers/registries/registry.js';
 import {
+  assertRegisteredAgentOwnership,
   getIntegrationRegistryProvider,
   getPluginRegistryProviders,
+  getRegisteredPluginRegistryProviders,
+  pluginRegistryAllowedByManagedPolicy,
 } from '../../providers/registries/registry.js';
 import {
   type RegistryInstallAliases,
@@ -71,9 +74,14 @@ import {
   readRegistryInstallAliases,
   writeRegistryInstallAliases,
 } from '../../providers/registries/registry-install-aliases.js';
+import { ManagedRegistryRefusal } from '../../providers/registries/registry-source-configuration.js';
 import { assertPluginBundleAssetsContained } from '../../routes/plugins/plugin-bundles.js';
 import { loadPluginProviders } from '../../routes/plugins/plugin-loader.js';
 import { errorMessage } from '../../routes/schemas/schemas.js';
+import {
+  managedCapabilityDenial,
+  managedPolicyRequiresSignedPackages,
+} from '../../security/managed-capability-limits.js';
 import { ContextSafetyError } from '../../services/orchestration/context-safety.js';
 import { pluginInstalls, pluginUninstalls } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
@@ -270,12 +278,38 @@ function assertNoSymlinkTree(
   }
 }
 
-async function resolveSinglePluginRegistryProvider(id: string): Promise<{
+/**
+ * #4521: only registries `limits.registries` refuses list `id`, so they were
+ * not asked. Its message is the managed sentence.
+ */
+class ManagedPluginRegistryLookupRefusal extends Error {}
+
+/**
+ * Why a caller resolves a registry entry. `acquire` (install, preview,
+ * update, dependency preflight and installation, acquisition capture) first
+ * requires a settled agent catalog owner for a plain id, so no acquisition
+ * path can skip it. `lookup` (removal and alias migration) only reads what is
+ * already installed or recorded, and skips it.
+ */
+type RegistryResolutionPurpose = 'acquire' | 'lookup';
+
+/**
+ * The one resolver every registry catalog-item resolution goes through. The
+ * purpose is required, so a new caller has to choose.
+ */
+async function resolveSinglePluginRegistryProvider(
+  id: string,
+  purpose: RegistryResolutionPurpose,
+): Promise<{
   provider: IPluginRegistryProvider;
   source: string | null;
   claim?: unknown;
   fresh?: boolean;
 }> {
+  // A plain id may name an agent package; a source-qualified selection
+  // names its owner already.
+  if (purpose === 'acquire' && !readRegistryCatalogSelection(id))
+    await assertRegisteredAgentOwnership(id, 'package');
   const { resolveSelectedPluginCatalog } = await import(
     '../../providers/registries/registry-source-manager.js'
   );
@@ -314,7 +348,9 @@ async function resolveSinglePluginRegistryProvider(id: string): Promise<{
       fresh: true,
     };
   }
-  const entries = getPluginRegistryProviders() as Array<{
+  // Refused registries too, to say why nothing matched; they are skipped
+  // below before they are asked anything.
+  const entries = getRegisteredPluginRegistryProviders() as Array<{
     source?: string;
     provider: IPluginRegistryProvider;
   }>;
@@ -327,7 +363,19 @@ async function resolveSinglePluginRegistryProvider(id: string): Promise<{
     fresh?: boolean;
   }> = [];
 
+  // #4521: a provider outside `limits.registries.allowedUrls` supplies
+  // nothing; the catalog path refuses the same sources in the manager.
+  let managedDenial: string | undefined;
   for (const [providerIndex, entry] of entries.entries()) {
+    if (
+      !pluginRegistryAllowedByManagedPolicy({
+        provider: entry.provider,
+        source: entry.source ?? '',
+      })
+    ) {
+      managedDenial ??= managedCapabilityDenial('this marketplace');
+      continue;
+    }
     if (entry.provider.resolvePackage) {
       const resolved = await entry.provider.resolvePackage(id);
       if (resolved)
@@ -407,6 +455,8 @@ async function resolveSinglePluginRegistryProvider(id: string): Promise<{
 
   const [providerMatch] = uniqueProviderMatches.values();
   if (!providerMatch) {
+    if (managedDenial !== undefined)
+      throw new ManagedPluginRegistryLookupRefusal(managedDenial);
     throw new Error(`No plugin registry provider could install ${id}`);
   }
   return providerMatch;
@@ -443,7 +493,7 @@ export async function ensureCanonicalRegistryInstallAliases(
         ReturnType<typeof resolveSinglePluginRegistryProvider>
       >;
       try {
-        match = await resolveSinglePluginRegistryProvider(id);
+        match = await resolveSinglePluginRegistryProvider(id, 'lookup');
       } catch (error) {
         throw new RegistryInstallAliasFormatError(
           `Pre-ownership registry install '${id}' cannot be assigned to exactly one registry source: ${errorMessage(error)}. Remove the ambiguity, then retry to migrate config/registry-installs.json.`,
@@ -1233,7 +1283,7 @@ function createDependencyLifecycle(options: {
       if (!source && policy.configuration?.profiles.length) {
         try {
           registryKey = (
-            await resolveSinglePluginRegistryProvider(dependencyId)
+            await resolveSinglePluginRegistryProvider(dependencyId, 'acquire')
           ).provider.registryKey;
         } catch (error) {
           if (!errorMessage(error).startsWith('No plugin registry provider'))
@@ -2861,6 +2911,10 @@ async function inspectRetainedPluginRecovery(
   const captures: Array<
     NonNullable<ReturnType<typeof captureLocalPluginInstallation>>
   > = [];
+  const dependencyTrust = new Map<
+    string,
+    ReturnType<typeof pluginRegistryTrust>
+  >();
   const approvals: Array<{
     id: string;
     expectedInstallation: PluginInstallationRevision;
@@ -2943,6 +2997,7 @@ async function inspectRetainedPluginRecovery(
           ),
         );
       }
+      dependencyTrust.set(dependency.id, pluginRegistryTrust(childTrust));
       approvals.push({
         id: dependency.id,
         expectedInstallation,
@@ -3022,7 +3077,10 @@ async function inspectRetainedPluginRecovery(
         autoGranted: basis.autoGranted,
         pendingConsent: basis.pendingConsent,
       },
-      dependencies: approvals,
+      dependencies: approvals.map((approval) => ({
+        ...approval,
+        registryTrust: dependencyTrust.get(approval.id),
+      })),
       skip: plan.skipped ?? [],
     },
   };
@@ -3382,11 +3440,15 @@ async function installPluginFromSourceUnderContext(
             throw new Error(`Dependency preflight cannot install '${id}'`);
           },
           async resolveSource(id: string) {
-            const selected = await resolveSinglePluginRegistryProvider(id);
+            const selected = await resolveSinglePluginRegistryProvider(
+              id,
+              'acquire',
+            );
             if (!selected.source)
               throw new Error(
                 `Plugin dependency '${id}' has no inspectable source`,
               );
+            admitRegistryAcquisition(selected);
             return selected.source;
           },
           async listAvailable() {
@@ -4047,8 +4109,12 @@ async function installPluginFromSourceUnderContext(
             pluginsDir,
             () => ({
               async resolveSource(id: string) {
-                const entry = await resolveSinglePluginRegistryProvider(id);
+                const entry = await resolveSinglePluginRegistryProvider(
+                  id,
+                  'acquire',
+                );
                 if (entry.source) {
+                  admitRegistryAcquisition(entry);
                   if (!entry.provider.registryKey) {
                     throw new Error(
                       `Plugin registry provider for '${id}' has no source identity`,
@@ -4071,7 +4137,11 @@ async function installPluginFromSourceUnderContext(
                 id: string,
                 installOptions?: { expectedInstalledPluginName?: string },
               ) {
-                const entry = await resolveSinglePluginRegistryProvider(id);
+                const entry = await resolveSinglePluginRegistryProvider(
+                  id,
+                  'acquire',
+                );
+                admitRegistryAcquisition(entry);
                 return entry.provider.install(id, installOptions);
               },
             }),
@@ -5221,11 +5291,38 @@ async function uninstallPluginUnderPublication(
   }
 }
 
-export async function resolvePluginRegistryInstall(
+function registryClaimCarriesSignature(claim: unknown): boolean {
+  if (typeof claim !== 'object' || claim === null) return false;
+  const signature = Object.getOwnPropertyDescriptor(claim, 'signature')?.value;
+  return typeof signature === 'object' && signature !== null;
+}
+
+/**
+ * #4521: ACQUISITION admission for a resolved registry entry, run before any
+ * package byte is fetched. Under `unsignedPackages: false` an entry whose
+ * registry claim carries no signature is refused. A signed claim is checked
+ * against the host's trusted keys after the fetch
+ * (capturePluginRegistryAcquisition), because the signature covers the
+ * package bytes. Lookups for removal never call this.
+ */
+function admitRegistryAcquisition(match: { claim?: unknown }): void {
+  if (
+    managedPolicyRequiresSignedPackages() &&
+    !registryClaimCarriesSignature(match.claim)
+  )
+    throw new RegistryAcquisitionRefused('managed-signature-required');
+}
+
+/**
+ * The registry entry `id` names, found through the registries the managed
+ * policy lets Station read. A lookup only: it admits nothing.
+ */
+async function lookupPluginRegistryInstall(
   id: string,
-): Promise<{ source: string; registryKey: string } | null> {
+  purpose: RegistryResolutionPurpose,
+): Promise<{ source: string; registryKey: string; claim?: unknown } | null> {
   try {
-    const match = await resolveSinglePluginRegistryProvider(id);
+    const match = await resolveSinglePluginRegistryProvider(id, purpose);
     if (!match.source) {
       return null;
     }
@@ -5237,11 +5334,48 @@ export async function resolvePluginRegistryInstall(
     return {
       source: match.source,
       registryKey: match.provider.registryKey,
+      claim: match.claim,
     };
   } catch (error) {
     if (errorMessage(error).startsWith('No plugin registry provider')) {
       return null;
     }
+    throw error;
+  }
+}
+
+/**
+ * The registry entry `id` names, admitted for ACQUISITION: install, preview,
+ * update. Lookups for removal use {@link isRegistryPluginRemovalTarget}.
+ */
+export async function resolvePluginRegistryInstall(
+  id: string,
+): Promise<{ source: string; registryKey: string } | null> {
+  const match = await lookupPluginRegistryInstall(id, 'acquire');
+  if (!match) return null;
+  admitRegistryAcquisition(match);
+  return { source: match.source, registryKey: match.registryKey };
+}
+
+/**
+ * Whether `id` names a registry plugin that the shared uninstall removes
+ * (#4521). Removal only narrows what this Station runs, so no managed limit
+ * blocks it: no signature admission applies, and when the policy refuses
+ * every registry that could list `id`, that registry is not contacted and
+ * the local install record (`config/registry-installs.json`) answers.
+ */
+export async function isRegistryPluginRemovalTarget(
+  id: string,
+  projectHomeDir: string,
+): Promise<boolean> {
+  try {
+    return (await lookupPluginRegistryInstall(id, 'lookup')) !== null;
+  } catch (error) {
+    if (
+      error instanceof ManagedPluginRegistryLookupRefusal ||
+      error instanceof ManagedRegistryRefusal
+    )
+      return Object.hasOwn(readRegistryInstallAliases(projectHomeDir), id);
     throw error;
   }
 }
@@ -5292,7 +5426,7 @@ export async function capturePluginRegistryAcquisition(
   )
     throw new RegistryAcquisitionRefused();
   const registryObservation = registryId
-    ? await resolveSinglePluginRegistryProvider(registryId)
+    ? await resolveSinglePluginRegistryProvider(registryId, 'acquire')
     : undefined;
   if (registryObservation?.claim !== undefined && !policyAdmission)
     throw new RegistryAcquisitionRefused('policy-unavailable');
@@ -5318,6 +5452,16 @@ export async function capturePluginRegistryAcquisition(
         previous: previous,
       })
     : undefined;
+  // #4521: a managed `unsignedPackages: false` turns every registry install
+  // into one that needs a signature from a key the host's own
+  // `registryTrust` lists. It adds no key: with no trust policy, or none for
+  // this registry, there is no signer and the install is refused.
+  if (
+    managedPolicyRequiresSignedPackages() &&
+    (registryId !== undefined || registryKey !== undefined) &&
+    !registryAcquisition?.signer
+  )
+    throw new RegistryAcquisitionRefused('managed-signature-required');
   return { policyAdmission, registryAcquisition };
 }
 

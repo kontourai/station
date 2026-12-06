@@ -6,15 +6,8 @@
  * asks that provider how much of the account's quota is spent, and normalizes
  * the two providers' differing shapes into one.
  *
- * ## Why Station does not identify as the CLI
- *
- * The reference implementation for this feature (CLIProxyAPIPlus's management
- * UI) sends `Originator: Codex Desktop` and a `claude-cli/<version>`
- * User-Agent. Both were tested against these endpoints and **neither is
- * load-bearing**: Codex answers 200 on `Authorization` + `Chatgpt-Account-Id`
- * alone, and Claude answers 200 on a bare bearer. Station therefore sends
- * neither. Reading your own account's usage is not the inference path, and it
- * does not need to borrow anyone's identity to work.
+ * Two disclosed exceptions to provider honesty. The current per-account
+ * receipt is required before credential access and again before transmission.
  *
  * ## Unknown is not zero
  *
@@ -39,14 +32,14 @@ import { readFile } from 'node:fs/promises';
 import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-
 import type {
   EngineAccountUsage as CredentialUsage,
   EngineAccountUsageWindow as CredentialUsageWindow,
+  EngineAccountEngine,
 } from '@kontourai/station-contracts/engine-accounts';
+import { PROVIDER_ALLOWANCE_NOTICE_REVISION } from '@kontourai/station-contracts/engine-accounts';
+import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
 import { projectUsageMetadata } from './credential-usage-metadata.js';
-
-export type { CredentialUsage };
 
 export interface UsageFetchDeps {
   fetch: typeof globalThis.fetch;
@@ -89,7 +82,7 @@ async function readClaudeSecureCredentials(
   return undefined;
 }
 
-export function defaultUsageFetchDeps(namespace?: {
+function defaultUsageFetchDeps(namespace?: {
   dir: string;
   defaultNamespace: boolean;
 }): UsageFetchDeps {
@@ -107,6 +100,10 @@ export function defaultUsageFetchDeps(namespace?: {
 const CLAUDE_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 const CODEX_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage';
 const REQUEST_TIMEOUT_MS = 10_000;
+
+function hasCurrentAllowanceConsent(revision: unknown): boolean {
+  return revision === PROVIDER_ALLOWANCE_NOTICE_REVISION;
+}
 
 const unknown = (deps: UsageFetchDeps, reason: string): CredentialUsage => ({
   status: 'unknown',
@@ -146,14 +143,18 @@ function isoFromIsoString(value: unknown): string | undefined {
 
 async function getJson(
   deps: UsageFetchDeps,
-  url: string,
+  currentConsent: () => Promise<unknown>,
+  url: typeof CLAUDE_USAGE_URL | typeof CODEX_USAGE_URL,
   headers: Record<string, string>,
 ): Promise<{ ok: true; body: unknown } | { ok: false; reason: string }> {
+  if (!hasCurrentAllowanceConsent(await currentConsent()))
+    return { ok: false, reason: 'Provider allowance permission changed.' };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await deps.fetch(url, {
-      headers,
+      headers: { ...headers, 'User-Agent': 'Station' },
+      redirect: 'error',
       signal: controller.signal,
     });
     if (!response.ok) {
@@ -286,18 +287,22 @@ function withCredentialStorage(
     : usage;
 }
 
-export async function readClaudeUsage(
+async function readClaudeUsage(
   configDir: string,
-  deps: UsageFetchDeps = defaultUsageFetchDeps(),
+  deps: UsageFetchDeps,
+  currentConsent: () => Promise<unknown>,
 ): Promise<CredentialUsage> {
+  // #4515: a disallowed engine's credentials are not read (no Keychain, no
+  // credentials file) and its vendor is not called.
+  const managed = managedEngineRefusalFor('claude');
+  if (managed) return unknown(deps, managed.message);
   const auth = await claudeAccessToken(deps, configDir);
   if (!auth) {
     return unknown(deps, 'No signed-in credential was found for this account.');
   }
-  const result = await getJson(deps, CLAUDE_USAGE_URL, {
+  const result = await getJson(deps, currentConsent, CLAUDE_USAGE_URL, {
     Authorization: `Bearer ${auth.token}`,
-    // The OAuth-scoped read requires the beta opt-in; it is a capability
-    // header, not a client identity, and is the only header sent beyond auth.
+    // The OAuth-scoped read requires the provider's beta header.
     'anthropic-beta': 'oauth-2025-04-20',
     Accept: 'application/json',
   });
@@ -429,15 +434,19 @@ const CODEX_PLAN_LABELS: Record<string, string> = {
   team: 'Team',
 };
 
-export async function readCodexUsage(
+async function readCodexUsage(
   configDir: string,
-  deps: UsageFetchDeps = defaultUsageFetchDeps(),
+  deps: UsageFetchDeps,
+  currentConsent: () => Promise<unknown>,
 ): Promise<CredentialUsage> {
+  // #4515: as for Claude above.
+  const managed = managedEngineRefusalFor('codex');
+  if (managed) return unknown(deps, managed.message);
   const auth = await codexAuth(deps, configDir);
   if (!auth) {
     return unknown(deps, 'No signed-in credential was found for this account.');
   }
-  const result = await getJson(deps, CODEX_USAGE_URL, {
+  const result = await getJson(deps, currentConsent, CODEX_USAGE_URL, {
     Authorization: `Bearer ${auth.token}`,
     ...(auth.accountId ? { 'Chatgpt-Account-Id': auth.accountId } : {}),
     Accept: 'application/json',
@@ -620,13 +629,24 @@ function normalizeCodex(deps: UsageFetchDeps, raw: unknown): CredentialUsage {
   };
 }
 
-/** Dispatch by the engine a credential belongs to. */
-export async function readCredentialUsage(
-  engine: 'claude' | 'codex',
+export async function readOptedInCredentialUsage(
+  engine: EngineAccountEngine,
   configDir: string,
-  deps: UsageFetchDeps = defaultUsageFetchDeps(),
-): Promise<CredentialUsage> {
+  currentConsent: () => Promise<unknown>,
+  options?: {
+    claudeNamespace?: { dir: string; defaultNamespace: boolean };
+    deps?: UsageFetchDeps;
+  },
+): Promise<CredentialUsage | undefined> {
+  if (
+    engine === 'muse' ||
+    managedEngineRefusalFor(engine) ||
+    !hasCurrentAllowanceConsent(await currentConsent())
+  ) {
+    return undefined;
+  }
+  const deps = options?.deps ?? defaultUsageFetchDeps(options?.claudeNamespace);
   return engine === 'claude'
-    ? readClaudeUsage(configDir, deps)
-    : readCodexUsage(configDir, deps);
+    ? readClaudeUsage(configDir, deps, currentConsent)
+    : readCodexUsage(configDir, deps, currentConsent);
 }

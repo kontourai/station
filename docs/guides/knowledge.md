@@ -23,6 +23,20 @@ replaces a record. A session’s owner must have access to the selected store;
 Project writes also require edit access. Personal stores belong to the local
 operator. Session-backed conversation stores remain read only.
 
+An internally registered author-private root is readable by its recorded
+owner and the owner's approved personal devices. Project membership and
+delegation peers do not grant access. This classification is available in
+personal mode; hosted reads fail closed. Existing root policies are unchanged.
+Private-root mutations through these routes require the operator credential or
+home-possession authority, and refuse agent calls;
+Project Task learning and automatic Project tool discovery exclude these roots.
+In personal mode, an authorized agent acts for the owner recorded in its durable
+Session and may read that owner’s private roots. A pending start alone grants no
+such access.
+The operator must also be an authorized reader to rebuild a private root's
+index. Private roots cannot be attached to a Project through legacy attachment.
+Older Station versions cannot read a registry containing this new policy.
+
 Claude receives an in-process server. Codex and ACP receive separate,
 short-lived Knowledge credentials for the local HTTP endpoint; ACP requires
 observed HTTP MCP support. Native agents use a local HTTP connection only
@@ -82,6 +96,38 @@ Station also retains the older per-Project document/namespace API through
 providers. It is not the same interface as the store/index routes described
 here; the migration section explains how their data is related.
 
+The [Enterprise Notes example](../../examples/enterprise-layout/README.md#knowledge-namespaces)
+uses the older document API. Applying its layout registers `enterprise-notes`, the
+same namespace its SDK calls use. An earlier `notes` registration remains a
+separate Project namespace with its existing documents. Unscoped document
+search considers registered RAG namespaces with indexed content. The same
+holds for the Project-wide document list and status counts, so a directory
+scan that names no namespace registers the `code` RAG namespace (labelled
+Code) before writing the Project's first file into it. A scan with nothing to
+write registers nothing.
+
+Registering `code` makes indexed Project files retrievable, as indexing
+promises. In each chat turn of that Project, Station searches the Project's
+RAG namespaces for the user's message and adds the best-matching chunks
+(at most four, above a minimum score) to the turn's context. Unscoped and
+cross-Project knowledge search include them too. Retrieval needs an embedding
+connection; without one, chats and search get nothing from them. A later scan
+adds new files only: a path already in the namespace is reported as already
+indexed and is not re-read, so an edited file keeps its earlier content until
+it is removed and indexed again.
+
+Because indexed files reach that Project's chat turns, check what a scan
+picks up. "Index directory" does not read `.gitignore`. It skips only the
+directories `.git`, `node_modules`, `dist`, `build`, `.cache`, `__pycache__`,
+`target` and `.next`, and picks files by extension, including configuration
+types such as `.json`, `.yaml`, `.yml` and `.toml`, which can hold secrets. A
+scan takes at most 200 files and goes at most eight directories deep. It skips
+empty files, files over 500,000 characters, and symbolic links, which it never
+follows. To narrow it, use the exclude patterns in the scan dialog under the
+Project's Files & connections; the button in Project settings › Project
+knowledge scans with no patterns. The scan API and `useKnowledgeScanMutation`
+accept `includePatterns` and `excludePatterns` too.
+
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
 That journey uses canonical records and links without an embedding service.
@@ -101,12 +147,141 @@ flowchart LR
   Roots --> Resolve
   Resolve --> Result["Current title/category; excerpt still in the record"]
   Legacy["Older document / namespace API"] --> Service["KnowledgeService"]
+  Namespaces["Registered Project RAG namespaces"] -->|unscoped document search| Service
   Service --> Providers["Configured embedding and vector providers"]
   OldFiles["Older document and vector files"] -->|"explicit migration"| Roots
 ```
 
 The arrows show data flow. They do not imply automatic indexing or that every
 caller may read or rebuild every root.
+
+## Private memory preview
+
+**Private memory** is off by default in Settings → Advanced → Feature previews.
+With the preview on, the host operator can create their author-private memory
+root through `POST /api/knowledge/memory/root`. Disabling the preview hides the
+root and refuses memory operations; saved records and proposals remain on disk.
+Project membership and delegation do not grant access to this root.
+
+`POST /api/knowledge/memory/proposals` stages a candidate with an opaque
+`requestKey`, and `GET /api/knowledge/memory/proposals` is the explicit proposal
+query. Reusing a key for different input is refused. Pending proposals are not
+records and are not indexed or returned by ordinary Knowledge search. Ordinary
+record mutation routes cannot write directly into this root. Optional
+`provenance.source_refs` identify transcript sources for attribution; they
+neither grant transcript access nor serve as review evidence. Station checks
+the Corpus adapter binding when opening a root and before cached reads, but does
+not pin that identity across a Station restart. Replacing the store directory can
+therefore cause a reopened registration to adopt a different store. Durable host
+binding is tracked in [corpus#61](https://github.com/kontourai/corpus/issues/61).
+Proposals submitted through this route are attributed to the operator; Corpus
+refuses that same person as an approver. Corpus permits the proposer to reject a
+proposal, but rejection retains its content. Proposal content remains in the
+store until erased through a separately authorized flow.
+With the preview enabled, **My knowledge store** lists proposals for lookup and
+can look up a record or proposal by ID. The preview identifies the target; affected claims are
+unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
+Corpus provides a cascade preview, but Station does not show it yet.
+Erasure remains unavailable until index cleanup and recovery are fenced
+([#4593](https://github.com/kontourai/station/issues/4593)).
+
+### Review, recall and brief
+
+With the preview on, **Settings → My knowledge → My knowledge store → Your
+saved memories** does three things with what your agents have
+learned about you and your work:
+
+- **You check the doubtful ones.** Station asks you only when a new memory
+  disagrees with an older one, replaces something Station remembers, came from a
+  conversation Station wasn't sure how to read, or would be shown to more people
+  than its source was. Each shows the words it came from, beside the older memory
+  it conflicts with. You can remember the new one, keep the old one, correct it,
+  or choose "Not sure", which leaves it in the queue.
+- **You can search.** Each result shows the sentence it came from, whether
+  anyone has reviewed it, and what it replaces, was replaced by or disagrees
+  with. Memories nobody flagged show up in search right away, marked "Not
+  reviewed". Press **Confirm** on one to add it to new chats.
+- **New chats start informed.** A new chat on the Station engine starts with a
+  short brief of what you confirmed, marked as background, not instructions. Chats
+  in Claude Code or Codex don't get it. Left out: anything unreviewed, waiting on
+  you, rejected, replaced, inferred rather than said, or hidden from you. Once
+  the brief reaches 6 KB, further entries are dropped. Turn the preview off and
+  nothing is added.
+
+Only you, signed in at this Station, can approve a memory. If an agent or another
+device tries, Station saves it as a note and the memory keeps waiting for you. A
+replacement reaches new chats only after you confirm it. The exact list of who
+counts is in the [threat model](../security/remote-access-threat-model.md).
+
+How it works, for integrators:
+
+| Need | Route (all under `/api/knowledge/memory`) | Owner of the meaning |
+| --- | --- | --- |
+| The queue | `GET /queue` | Routing rules: Knowledge Kit `routeMemoryChange` |
+| Open an item (starts its review clock) | `POST /queue/:itemId/open` | Station |
+| Decide | `POST /queue/:itemId/decision` | Survey `ReviewDecision`, with a host-attested `reviewerKind` |
+| Recall | `GET /recall?q=` | Knowledge Kit `presentMemoryClaims` |
+| The brief | `GET /brief` | Knowledge Kit `presentMemoryClaims`, plus the Kit's marker |
+| Measurement | `GET /measurement` | Knowledge Kit `deriveMemoryRunMetrics` |
+
+Claims arrive as Corpus create proposals whose body is the Knowledge Kit's
+distilled-claim envelope (category `memory.claim`). Station reads that claim,
+checks it against its own content-addressed id, and compares it with the claims
+proposed before it. When two disagree, the earlier one stays searchable and the
+later one goes to you. Station does not distil sessions or schedule distillation
+in this preview.
+
+Known limits:
+
+- **Merges and splits of "the same thing".** The Kit and Survey can review them,
+  but nothing yet produces those proposals into a memory root, so none reaches
+  the queue ([#4612](https://github.com/kontourai/station/issues/4612)).
+- **A restart forgets which chats were briefed.** A conversation is briefed once,
+  when its first message reaches the model; a message that is refused or replayed
+  does not use that up. After a restart a long-running chat can be briefed once
+  more, still marked as background.
+- **Other people's sessions.** The brief follows the person a session belongs
+  to. A session another person started on this Station gets no brief from your
+  memory, and Station does not yet brief them from theirs.
+- **Surface accumulation.** Station does not run Surface's projection (it needs
+  custody records Station does not hold), so a conflict is found by comparing
+  claims in the same subject and property. The Kit reports these as
+  `not-evaluated` ([surface#361](https://github.com/kontourai/surface/issues/361)).
+- **Who could see a source.** Station treats a memory root's owner as the only
+  person who could see the sessions its claims came from, so a claim meant for
+  anyone else is queued as widening the audience. A claim distilled from a session
+  several people could see is therefore queued too: you decide it, and it still
+  shows in search meanwhile. The envelope's own record of its source is ignored,
+  because it cannot be checked. Real source custody is the Surface work above.
+- **Replacements aren't checked.** Search shows what a memory replaces, but
+  Station doesn't yet confirm that the replacement is valid.
+- **External engines.** The brief reaches Station-engine chats. Claude Code and
+  Codex sessions build their own context; Station does not write their brief
+  files.
+- **Recall is a plain word match** over claims, titles and excerpts, and the
+  brief applies a smaller version of the Kit's rules. Flow Agents 9.14 publishes
+  the Kit's question-answering recall, brief compiler, envelope decoder and marker
+  (`@kontourai/flow-agents/memory-recall`, `/memory-brief`, `/memory-envelope`,
+  `/memory-marker`; [flow-agents#1611](https://github.com/kontourai/flow-agents/issues/1611)),
+  and Station takes the brief's markers from `/memory-marker`. It still decodes
+  envelopes, compiles the brief and matches recall with its own code.
+
+### Measuring whether review is worth it
+
+`GET /api/knowledge/memory/measurement` returns `station.memory-measurement/1`:
+the figures for the whole memory root, plus one entry in `runs` for each run
+that produced claims: claims proposed, claims no rule flagged,
+claims routed (and the share), routed claims by rule, decisions by outcome
+(confirmed, corrected, rejected, held, annotated, pending), and review time. A
+review is timed from opening the item to submitting the decision, only from the
+reviewer's own events, and is `null` rather than estimated when it was not
+observed. `lineages` has one row per change with whether it was routed, its
+rules, its standing outcome, who decided and how long it took.
+
+This is what the [evals lane](https://github.com/kontourai/evals/blob/main/docs/measurement.md)
+needs for *defect escapes per human-review-minute*: review minutes per lineage
+(`reviewSeconds / 60` for its first human review, zero when never routed) and the
+routed set.
 
 ## `./station knowledge reindex` — (re)build the index
 
@@ -118,7 +293,18 @@ just because you deleted the index file and want it back.
 ./station knowledge reindex
 ```
 
-Rebuilds every registered store root. Example output:
+Attempts the registered roots. An inaccessible author-private
+root is omitted from an all-roots rebuild; naming it explicitly is refused.
+Private-root rebuild requires host-operator mutation authority and access under
+the root's owner rule. A rebuild holds the registration lease while reading
+records and while publishing index rows, but releases it during embedding. A
+recheck immediately precedes embedding. A changed registration or lost authority
+prevents publication; an embedding call
+already sent to a provider cannot be recalled. A private rebuild is refused when
+the lease is unavailable. When the store offers revision leases, rebuilds require
+an index provider that supports revision checks. A registration change, including
+a rename, during embedding can fail that root's rebuild; retry after the change.
+Example output:
 
 ```
 Reindexed root root:personal: 42 record(s), 118 chunk(s).
@@ -243,6 +429,14 @@ pending operation and clean up its journal. Thus source snapshot acquisition
 is not a zero-write inspection. The migration's own writes target the new
 store and derived index; healthy source files are retained.
 
+Migration requires revision support from the index provider when the store offers
+revision leases; an older provider is refused before the source snapshot or root
+registration. A discovered namespace is refused even if it contains no documents;
+use a revision-aware provider before retrying. Migration refuses a destination that
+overlaps an author-private root. It also
+refuses when any registered root path cannot be resolved, because Station cannot
+rule out an overlap; repair or remove the unavailable registration before retrying.
+
 Re-running migration skips destination record IDs that already exist and can
 copy newly discovered records. It may write index rows again, allowing a
 record-create/index-failure boundary to recover without another record write.
@@ -308,7 +502,10 @@ only results.
 Station's own conversation history — everything under `station runs`/the chat history, both
 native-SDK (Claude/Codex) sessions and managed-runtime chats — is itself registered as a read-only
 knowledge store root, `root:conversations`, when the `knowledgeStores` setting is on in a personal-host runtime. Hosted
-tenant runtimes suppress this root. This means
+tenant runtimes suppress this root. Turn it on in **Settings → My knowledge store → Past conversations in
+Knowledge** (off by default) and restart Station. Then run a reindex (below), which needs an embedding
+connection and the Station operator. Turning the setting off does not remove the root, and it cannot be
+deleted. This means
 `./station knowledge search`/`search_knowledge` and the K3 index cover past conversations the same
 way they cover any other root: no separate "search my chat history" surface to learn.
 
@@ -333,11 +530,16 @@ Station user actually gets a knowledge store in the first place, without reading
 
 ### Settings: My knowledge store
 
-Settings has a **My knowledge store** section that displays the first personal
-root returned by the server. A personal root is available outside a particular
-Project; whether an Agent can read or write it depends on its tools, engine,
-authority, and the adapter (conversation history is read-only). Knowledge is
-optional: Station does not show a global setup prompt or create/import a store automatically.
+**My knowledge store** in Settings is an operator-managed personal store on
+the connected Station. Settings search and the published registry identify
+this row as personal. The card displays the first ordinary personal root
+returned by the server. It skips author-private memory roots and the read-only
+`root:conversations` root. The registry permits multiple personal roots, and
+the card keeps using the first eligible one. Agent access still depends on
+the caller's authority, tools, engine, and adapter. Store setup and imports
+start only when the operator chooses them.
+The same section holds **Past conversations in Knowledge**, the
+[`root:conversations`](#rootconversations-past-conversations-as-a-knowledge-root) setting.
 
 **Creating one is a single click.** If you don't have a personal knowledge store yet, the section
 shows a "Create recommended store" action. There's no path to type: the server defaults the
@@ -506,9 +708,10 @@ The Project knowledge section keeps the older document upload, indexing and
 migration controls. Store creation and attachment now have one owner:
 **Settings → Sources**. **Manage sources** navigates there through the ordinary
 unsaved-changes guard. These document actions apply immediately rather than
-waiting for the Project settings **Save** button. Failed reads offer **Retry**;
-upload failures name the affected files while remaining files continue.
-Indexing, removal, and clear failures remain visible in the section.
+waiting for the Project settings **Save** button. Removing one document, or
+every document with **Remove all**, first asks for confirmation. Failed reads
+offer **Retry**; upload failures name the affected files while remaining files
+continue. Indexing and removal failures remain visible in the section.
 
 **Migrate this project's existing knowledge** appears when earlier document
 storage contains files. It runs the [migration described above](#the-non-destructive-guarantee),
@@ -620,18 +823,24 @@ currently unavailable through the public SDK: the optional recording component
 requires `useSTT`, which this checkout does not export. Browser speech support
 alone cannot enable it.
 
-- **Save transcript** trims surrounding whitespace, then writes the text as a `raw` Kit record
+- **Save transcript** writes the submitted text as a `raw` Kit record
   (`provenance.agent: 'station.meeting-notes.capture'`).
 - **Compile** sends that transcript to a plugin-contributed agent (the same "extract the key action
   items, decisions made, and any important points" prompt already dogfooded by
   `examples/meeting-transcription/`), then writes the structured result as a `compiled` record whose
   `links` includes `{ target_id: <raw record's id>, kind: 'source' }` and whose
   `provenance.source_ids` names the same raw record. The ordinary workflow saves
-  first, then compiles using the retained ID. The compile call does not re-read
-  or lock that source record, so this reference is not proof that the source
-  still exists or that its text matches the current textarea. An external edit
-  or a late save response can break that correspondence; inspect the saved raw
-  record when checking the compiled note's provenance.
+  first, then compiles using the retained ID. Each request keeps its submitted
+  root, text and source ID. Editing or switching roots clears the saved IDs;
+  late responses cannot enable Compile or label the changed draft. A pending
+  compile can still finish writing its originally submitted note. The compile
+  call does not re-read or lock the stored source, so external edits or deletion
+  remain outside this guarantee. Inspect the raw record when checking provenance.
+
+Loading a transcript file names it in a status notice and asks you to review
+the transcript before saving. Loading does not save a record.
+An unreadable transcript upload shows an error and preserves the current text.
+Reading a file does not overwrite edits made while that read was pending.
 
 Both writes go through the K2 store seam described above — nothing about capture bypasses the
 adapter contract or invents a parallel storage format. See
@@ -742,10 +951,10 @@ back to the Kit record it came from (`examples/meeting-notes/src/AskPane.tsx`, b
 `POST /api/knowledge/index/search`, `src-server/routes/knowledge/knowledge-index-routes.ts`).
 
 **The no-embedding-connection state.** Search embeds your query text before it can match anything,
-so it needs an embedding-capable Model connection configured (the same requirement
+so it needs an embedding-capable provider configured (the same requirement
 `./station knowledge reindex`/`migrate` already have, described earlier in this guide). If none is
 configured, Ask shows an honest "No embedding model configured" state with a direct link to
-`Connections → Models` — never a silent empty-results screen. Once you configure one, existing
+`Customize → Providers` — never a silent empty-results screen. Once you configure one, existing
 records still need an index before they are searchable. Run
 `./station knowledge reindex` after capturing, compiling, or editing records.
 The current route composition has no record-change subscriber that automatically

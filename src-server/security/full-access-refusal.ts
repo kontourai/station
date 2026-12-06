@@ -92,7 +92,7 @@ const FULL_ACCESS_GRANT_UI_STEPS: readonly string[] = [
  * an alternative. People is reachable wherever the operator is signed in.
  */
 const GROUP_GRANT_UI_STEPS: readonly string[] = [
-  'As the operator, open Settings, then Devices, then People.',
+  'As the operator, open the Station page, then People.',
   'Find the person this device is tied to and set their group to Admin.',
 ];
 
@@ -220,7 +220,7 @@ function messageFor(
       : 'the device you are using';
   if (groupLimited)
     return (
-      `Full access was not applied. ${who.charAt(0).toUpperCase()}${who.slice(1)} belongs to a person in the Member group, which does not allow full access. The operator can make them Admin under Settings, Devices, People` +
+      `Full access was not applied. ${who.charAt(0).toUpperCase()}${who.slice(1)} belongs to a person in the Member group, which does not allow full access. The operator can make them Admin on the Station page, under People` +
       (grant.groupLimited?.cli
         ? `, then on the Station's host run: ${grant.groupLimited.cli}`
         : '.')

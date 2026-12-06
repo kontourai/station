@@ -247,6 +247,18 @@ async function runProducersCommand(parsed: ParsedCoreArgs): Promise<void> {
 }
 
 export async function runTelemetryCommand(args: string[]): Promise<void> {
+  const tierFlag = args.indexOf('--tier');
+  if (
+    tierFlag !== -1 &&
+    args[tierFlag + 1] &&
+    !args[tierFlag + 1].startsWith('--')
+  ) {
+    args = [
+      ...args.slice(0, tierFlag),
+      `--tier=${args[tierFlag + 1]}`,
+      ...args.slice(tierFlag + 2),
+    ];
+  }
   const publisherFlag = args.indexOf('--publisher');
   if (
     publisherFlag !== -1 &&
@@ -264,15 +276,29 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
     await runProducersCommand(parsed);
     return;
   }
-  const [action = 'status', publisher, tier, ...extra] = parsed.positionals;
-  if (action === 'set') {
+  const [action = 'status', publisher, inputTier, ...extra] =
+    parsed.positionals;
+  const builtIn = publisher === 'kontour' || publisher === 'operator';
+  const tier = builtIn && inputTier === 'anonymous' ? 'lite' : inputTier;
+  const confirmationTier = parsed.flags.tier ?? 'lite';
+  if (action === 'confirm') {
+    if (
+      publisher !== undefined ||
+      (confirmationTier !== 'lite' && confirmationTier !== 'off') ||
+      Object.keys(parsed.flags).some(
+        (flag) =>
+          !['tier', 'api-base', 'credential', 'station', 'json'].includes(flag),
+      )
+    )
+      throw new Error('Usage: station telemetry confirm [--tier lite|off]');
+  } else if (action === 'set') {
     if (
       !isTelemetryPublisherId(publisher) ||
       !TELEMETRY_TIERS.some((value) => value === tier) ||
       extra.length
     )
       throw new Error(
-        'Usage: station telemetry set <kontour|operator|publisher:id> <off|lite|full>',
+        'Usage: station telemetry set <kontour|operator> <off|anonymous|lite|full> | station telemetry set publisher:<id> <off|lite|full>',
       );
     if (parsed.flags.offline)
       throw new Error(
@@ -289,7 +315,7 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
       );
   } else if (action !== 'status' || publisher !== undefined) {
     throw new Error(
-      'Usage: station telemetry status | station telemetry set <publisher> <tier> | station telemetry producers <create|list|revoke>',
+      'Usage: station telemetry status | station telemetry confirm [--tier lite|off] | station telemetry set <publisher> <tier> | station telemetry producers <create|list|revoke>',
     );
   }
   const resolved = resolveApiBaseDetailed(parsed);
@@ -308,13 +334,32 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
     );
     return;
   }
+  if (action === 'confirm')
+    await requestJson(
+      resolved.apiBase,
+      '/config/app?telemetryConfirmation=cli',
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          telemetryTier: {
+            kontour: confirmationTier,
+            operator: confirmationTier,
+          },
+        }),
+      },
+    );
   if (action === 'set')
-    await requestJson(resolved.apiBase, '/config/app', {
-      method: 'PUT',
-      body: JSON.stringify({ telemetryTier: { [publisher]: tier } }),
-    });
+    await requestJson(
+      resolved.apiBase,
+      '/config/app?telemetryConfirmation=cli',
+      {
+        method: 'PUT',
+        body: JSON.stringify({ telemetryTier: { [publisher]: tier } }),
+      },
+    );
   const status = await requestJson<{
     publishers: Record<TelemetryPublisherId, TelemetryPublisherStatus>;
+    liteConfirmations?: Partial<Record<TelemetryPublisherId, unknown>>;
   }>(resolved.apiBase, '/api/usage-telemetry/status');
   if (!('publishers' in status))
     throw new Error('Telemetry status unavailable');
@@ -340,20 +385,33 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
             full: 'Detailed usage to help improve Station',
           }[value.tier];
       const notice =
-        value.reason === 'DNT'
-          ? '; Do Not Track is on, so nothing is shared'
-          : name === 'kontour' && value.fullAvailable === false
-            ? '; This build has no Station usage destination, so nothing is sent to Kontour'
-            : value.reason === 'disclosure'
-              ? plugin
-                ? "; Detailed plugin sharing is waiting for this publisher's confirmation"
-                : '; Detailed sharing is waiting for your review in Privacy & sharing'
-              : '';
+        value.reason === 'managed'
+          ? `; ${value.managedDenial ?? 'A managed policy turns usage sharing off.'}`
+          : value.reason === 'DNT'
+            ? '; Do Not Track is on, so nothing is shared'
+            : name === 'kontour' && value.endpointConfigured === false
+              ? '; This build has no Station usage destination, so nothing is sent to Kontour'
+              : value.reason === 'disclosure'
+                ? plugin
+                  ? "; Detailed plugin sharing is waiting for this publisher's confirmation"
+                  : '; Detailed sharing is waiting for your review in Privacy & sharing'
+                : !plugin &&
+                    value.tier === 'lite' &&
+                    status.liteConfirmations &&
+                    !Object.hasOwn(status.liteConfirmations, name)
+                  ? '; waiting for confirmation'
+                  : '';
       const environment =
         name === 'operator' && value.reason === 'environment'
           ? '; environment defaults cannot enable detailed sharing. Choose Detailed usage to help improve Station in Privacy & sharing to review and save your choice.'
           : '';
-      console.log(`${label}: ${choice} (${value.tier})${notice}${environment}`);
+      const displayTier =
+        (name === 'kontour' || name === 'operator') && value.tier === 'lite'
+          ? 'anonymous'
+          : value.tier;
+      console.log(
+        `${label}: ${choice} (${displayTier})${notice}${environment}`,
+      );
     }
   }
 }

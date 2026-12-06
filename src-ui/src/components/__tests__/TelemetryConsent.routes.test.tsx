@@ -7,14 +7,7 @@ import {
 } from '@kontourai/station-contracts';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  fireEvent,
-  getConfig,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Hono } from 'hono';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -34,6 +27,8 @@ const bridge = vi.hoisted(() => ({
   config: {} as AppConfig,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  // #4519: the connected Station has no managed policy.
+  useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
   getJson: (...args: unknown[]) => bridge.scopedRead(...args),
   mutateJson: (url: string, method: string, _options: unknown, body: unknown) =>
     bridge.request(url, {
@@ -73,18 +68,9 @@ vi.mock('../../contexts/ConfigContext', () => ({
     recordFirstRunDecision: vi.fn().mockResolvedValue(undefined),
   }),
 }));
-vi.mock('../../contexts/onboarding-setup-store', () => ({
-  useOnboardingSetupState: () => ({ launcherWouldShow: false }),
-  firstRunChapterPresence: { set: vi.fn() },
-}));
 vi.mock('../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ isFetching: false }),
 }));
-vi.mock('../first-run/EnginesStep', () => ({
-  useFirstRunEngineOptions: () => ({ options: [], settled: true }),
-  FirstRunEnginesChapter: () => null,
-}));
-vi.mock('../first-run/AboutYouStep', () => ({ AboutYouStep: () => null }));
 vi.mock('../../../../src-server/telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
   usageTelemetryOutcomes: { add: vi.fn() },
@@ -119,7 +105,6 @@ const { setGrantedPairingScope } = await import(
 
 import type { RecoveryScope } from '../../contexts/RecoveryQueryBoundary';
 import { StationConfigSection } from '../../views/settings/StationConfigSection';
-import { FirstRunHomeChapter } from '../first-run/FirstRunHomeChapter';
 import { firstRunStore } from '../first-run/first-run-store';
 import { SHARING_LABELS } from '../UsageSharingChoices';
 import {
@@ -204,7 +189,13 @@ async function publisherFixture(
         undefined,
         undefined,
         undefined,
-        (updated: AppConfig) => service.reconfigure(updated),
+        async (
+          updated: AppConfig,
+          via?: Parameters<typeof service.refreshLiteConfirmations>[0],
+        ) => {
+          service.reconfigure(updated);
+          if (via) await service.refreshLiteConfirmations(via);
+        },
         (publisher: 'kontour' | 'operator', reason: 'privacy' | 'skip') =>
           service.recordTierLowering(publisher, reason),
         () => service.canSaveAuthorFull(),
@@ -272,8 +263,50 @@ function mountChoice(client: QueryClient, advance = vi.fn(), dialog = false) {
   );
 }
 
+const sharingAction = (tier: 'off' | 'lite' | 'full') =>
+  ({
+    off: 'Turn off',
+    lite: 'Share anonymous counts',
+    full: 'Share detailed usage',
+  })[tier];
+
 const calls = (suffix: string) =>
-  bridge.request.mock.calls.filter(([url]) => String(url).endsWith(suffix));
+  bridge.request.mock.calls.filter(([url]) => {
+    const { pathname, search } = new URL(String(url));
+    return (suffix.includes('?') ? pathname + search : pathname).endsWith(
+      suffix,
+    );
+  });
+
+test('first run offers anonymous counts and Off when Kontour has a Lite-only receiver', async () => {
+  build.endpoint = 'https://telemetry.kontourai.io/v1/lite/station';
+  const { client, loader, service } = await publisherFixture();
+  const advance = vi.fn();
+  const view = mountChoice(client, advance);
+  try {
+    const save = await screen.findByRole('button', {
+      name: 'Share anonymous counts',
+    });
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    expect(
+      screen.getByRole('radio', { name: SHARING_LABELS.full }),
+    ).toHaveProperty('disabled', true);
+    expect(
+      screen.getByRole('radio', { name: SHARING_LABELS.off }),
+    ).toHaveProperty('disabled', false);
+    expect(
+      screen.getByRole('radio', { name: SHARING_LABELS.lite }),
+    ).toHaveProperty('checked', true);
+    fireEvent.click(save);
+    await waitFor(() => expect(advance).toHaveBeenCalledOnce());
+    expect((await loader.loadAppConfig()).telemetryTier?.kontour).toBe('lite');
+    expect(calls('/acknowledgements')).toHaveLength(0);
+  } finally {
+    view.unmount();
+    client.clear();
+    await service.shutdown();
+  }
+});
 
 test.each(['off', 'lite', 'full'] as const)(
   'the shared choice saves %s through real routes; detailed consent precedes activation',
@@ -287,6 +320,14 @@ test.each(['off', 'lite', 'full'] as const)(
         name: /^Anonymous usage counts/,
       });
       expect(anonymous).toHaveProperty('checked', true);
+      expect(anonymous.getAttribute('aria-describedby')).toBeTruthy();
+      const description = document.getElementById(
+        anonymous.getAttribute('aria-describedby')!,
+      )?.textContent;
+      expect(description).toContain('Daily counts');
+      expect(description).toContain(
+        'coarse tokens per engine from conversations run in Station',
+      );
       fireEvent.click(
         screen.getByRole('radio', { name: SHARING_LABELS[tier] }),
       );
@@ -297,10 +338,12 @@ test.each(['off', 'lite', 'full'] as const)(
       bridge.request.mockClear();
       await waitFor(() =>
         expect(
-          screen.getByRole('button', { name: 'Save choice' }),
+          screen.getByRole('button', { name: sharingAction(tier) }),
         ).toHaveProperty('disabled', false),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: sharingAction(tier) }),
+      );
       await waitFor(() => expect(advance).toHaveBeenCalledOnce());
       const saved = await loader.loadAppConfig();
       expect(saved.telemetryTier).toEqual({
@@ -315,7 +358,11 @@ test.each(['off', 'lite', 'full'] as const)(
         ).toBeGreaterThanOrEqual(0);
         expect(
           ordered.findIndex((url) => url.endsWith('/acknowledgements')),
-        ).toBeLessThan(ordered.findIndex((url) => url.endsWith('/config/app')));
+        ).toBeLessThan(
+          ordered.findIndex((url) =>
+            new URL(url).pathname.endsWith('/config/app'),
+          ),
+        );
       } else expect(calls('/acknowledgements')).toHaveLength(0);
       expect((await service.telemetryStatus()).publishers.operator.tier).toBe(
         tier,
@@ -359,10 +406,12 @@ test.each([
       bridge.request.mockClear();
       await waitFor(() =>
         expect(
-          screen.getByRole('button', { name: 'Save choice' }),
+          screen.getByRole('button', { name: sharingAction(tier) }),
         ).toHaveProperty('disabled', false),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: sharingAction(tier) }),
+      );
       await waitFor(() => expect(advance).toHaveBeenCalledOnce());
       expect((await loader.loadAppConfig()).telemetryTier).toEqual({
         kontour: tier,
@@ -409,7 +458,11 @@ test.each([undefined, '1'])(
 test.each(['hidden', 'covered', 'offscreen'] as const)(
   'dismissal cannot record a notice from an unseen %s surface',
   async (hidden) => {
-    const { client, loader, service } = await publisherFixture();
+    const { client, loader, service } = await publisherFixture(
+      undefined,
+      undefined,
+      { choices: {} },
+    );
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       top: hidden === 'offscreen' ? -400 : 100,
       bottom: hidden === 'offscreen' ? -200 : 300,
@@ -426,11 +479,15 @@ test.each(['hidden', 'covered', 'offscreen'] as const)(
     const cover = document.createElement('div');
     cover.setAttribute('aria-modal', 'true');
     if (hidden === 'covered') document.body.append(cover);
-    const view = mountChoice(client, vi.fn(), true);
+    const advance = vi.fn();
+    const view = mountChoice(client, advance);
     try {
-      await screen.findByRole('dialog');
-      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+      expect(advance).toHaveBeenCalledOnce();
+      expect((await service.telemetryStatus()).liteConfirmations).toEqual({});
+      expect(
+        calls('/config/app').filter(([, init]) => init?.method === 'PUT'),
+      ).toHaveLength(0);
       expect((await service.telemetryStatus()).liteNotices).toEqual({});
       expect(calls('/lite-notices')).toHaveLength(0);
     } finally {
@@ -480,7 +537,9 @@ test.each([false, true])(
       fireEvent.click(detailed);
       await screen.findByText('Shared with Kontour at: kontour.test');
       bridge.request.mockClear();
-      fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Share detailed usage' }),
+      );
       if (refuse) {
         await screen.findByRole('alert', { name: 'Sharing choice error' });
         expect(advance).not.toHaveBeenCalled();
@@ -506,12 +565,20 @@ test.each([false, true])(
           kontour: 'full',
           operator: 'full',
         });
-        const order = bridge.request.mock.calls.map(([url]) => String(url));
+        const order = bridge.request.mock.calls;
+        const choiceWrite = order.findIndex(
+          ([url, init]) =>
+            new URL(String(url)).pathname === '/config/app' &&
+            init?.method === 'PUT',
+        );
+        expect(choiceWrite).toBeGreaterThanOrEqual(0);
         expect(
-          order.lastIndexOf(
-            'http://station.test/api/usage-telemetry/disclosure/acknowledgements',
-          ),
-        ).toBeLessThan(order.indexOf('http://station.test/config/app'));
+          order
+            .slice(0, choiceWrite)
+            .filter(([url]) =>
+              new URL(String(url)).pathname.endsWith('/acknowledgements'),
+            ),
+        ).toHaveLength(2);
         await service.track('station_started', {
           version: '1.2.3',
           platform: process.platform,
@@ -528,70 +595,36 @@ test.each([false, true])(
   },
 );
 
-test('a counts choice under Do Not Track still needs a visible notice when tracking protection ends', async () => {
-  const { client, loader, service, env } = await publisherFixture('1');
+test('a saved Lite choice under Do Not Track stays confirmed after it is turned off', async () => {
+  const { client, loader, service, env } = await publisherFixture(
+    '1',
+    undefined,
+    { choices: {} },
+  );
   const advance = vi.fn();
   const view = mountChoice(client, advance);
   try {
     await screen.findByRole('region', { name: 'Do Not Track' });
-    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
-    await waitFor(() => expect(advance).toHaveBeenCalledOnce());
-    view.unmount();
-    expect((await service.telemetryStatus()).liteNotices).toEqual({});
-    delete env.DO_NOT_TRACK;
-    await service.reconfigure(await loader.loadAppConfig());
-    client.clear();
-    const next = mountChoice(client, vi.fn(), true);
-    await screen.findByRole('dialog', { name: 'Usage sharing' });
-    expect(
-      screen.getByRole('radio', { name: SHARING_LABELS.lite }),
-    ).toHaveProperty('checked', true);
-    next.unmount();
-  } finally {
-    view.unmount();
-    client.clear();
-    loader.dispose();
-  }
-});
-
-test('a stale persisted notice requires visible presentation of the current revision', async () => {
-  const { client, loader, service, home } = await publisherFixture();
-  await service.recordLiteNotice(
-    'operator',
-    (await service.telemetryStatus()).liteInventoryRevision,
-  );
-  const path = join(home, 'config', 'telemetry-daily.json');
-  const daily = JSON.parse(await readFile(path, 'utf8'));
-  daily.notices.operator.inventoryRevision = 'old-revision';
-  await writeFile(path, JSON.stringify(daily));
-  const rect = vi
-    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    .mockReturnValue({
-      top: 100,
-      bottom: 300,
-      height: 200,
-      left: 0,
-      right: 390,
-      width: 390,
-      x: 0,
-      y: 100,
-      toJSON: () => ({}),
-    });
-  const view = mountChoice(client, vi.fn(), true);
-  try {
-    await screen.findByRole('dialog', { name: 'Usage sharing' });
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    await waitFor(async () =>
-      expect(
-        (await service.telemetryStatus()).liteNotices.operator
-          ?.inventoryRevision,
-      ).toBe((await service.telemetryStatus()).liteInventoryRevision),
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Share anonymous counts' }),
     );
+    await waitFor(() => expect(advance).toHaveBeenCalledOnce());
+    expect((await service.telemetryStatus()).publishers.operator.tier).toBe(
+      'off',
+    );
+    delete env.DO_NOT_TRACK;
+    service.reconfigure(await loader.loadAppConfig());
+    expect(
+      (await service.telemetryStatus()).liteConfirmations.operator,
+    ).toMatchObject({
+      tier: 'lite',
+      via: 'onboarding',
+    });
   } finally {
     view.unmount();
     client.clear();
     loader.dispose();
-    rect.mockRestore();
+    await service.shutdown();
   }
 });
 
@@ -630,20 +663,27 @@ test('a Detailed choice saved under DNT requires a fresh explicit confirmation a
     fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.full }));
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Save choice' }),
+        screen.getByRole('button', { name: 'Share detailed usage' }),
       ).toHaveProperty('disabled', false),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Share detailed usage' }),
+    );
     await waitFor(() => expect(advance).toHaveBeenCalledOnce());
     view.unmount();
     delete env.DO_NOT_TRACK;
     await service.reconfigure(await loader.loadAppConfig());
+    bridge.config = await loader.loadAppConfig();
+    expect(bridge.config.telemetryTier).toEqual({
+      kontour: 'full',
+      operator: 'full',
+    });
     client.clear();
     bridge.request.mockClear();
     const next = mountChoice(client, vi.fn(), true);
     await screen.findByRole('dialog', { name: 'Usage sharing' });
     expect(
-      screen.getByRole('radio', { name: SHARING_LABELS.lite }),
+      screen.getByRole('radio', { name: SHARING_LABELS.full }),
     ).toHaveProperty('checked', true);
     expect((await service.disclosure()).acknowledged).toBe(false);
     expect((await service.telemetryStatus()).publishers.operator.tier).toBe(
@@ -656,7 +696,9 @@ test('a Detailed choice saved under DNT requires a fresh explicit confirmation a
       ).toHaveProperty('disabled', false),
     );
     fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.full }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Share detailed usage' }),
+    );
     await waitFor(async () =>
       expect((await service.telemetryStatus()).publishers.operator.tier).toBe(
         'full',
@@ -677,7 +719,8 @@ test.each(['acknowledgements', 'config/app'])(
     const dispatch = bridge.request.getMockImplementation();
     if (!dispatch) throw new Error('Missing route fixture');
     bridge.request.mockImplementation((url: string, init?: RequestInit) =>
-      String(url).endsWith(`/${suffix}`) && init?.method !== undefined
+      new URL(String(url)).pathname.endsWith(`/${suffix}`) &&
+      init?.method !== undefined
         ? new Response(JSON.stringify({ success: false }), { status: 403 })
         : dispatch(url, init),
     );
@@ -692,10 +735,12 @@ test.each(['acknowledgements', 'config/app'])(
       fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.full }));
       await waitFor(() =>
         expect(
-          screen.getByRole('button', { name: 'Save choice' }),
+          screen.getByRole('button', { name: 'Share detailed usage' }),
         ).toHaveProperty('disabled', false),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Share detailed usage' }),
+      );
       await screen.findByRole('alert');
       expect(advance).not.toHaveBeenCalled();
       expect((await loader.loadAppConfig()).telemetryTier.operator).toBe(
@@ -716,6 +761,7 @@ test('an environment-configured additional destination discloses only its host, 
   const { client, loader, service } = await publisherFixture(
     undefined,
     'https://receiver.test:8443/private-path',
+    { choices: {} },
   );
   const view = mountChoice(client, vi.fn(), true);
   try {
@@ -908,7 +954,7 @@ test('outbox uses recovery scope and tolerates an unsent null payload', async ()
 test.each([undefined, '1'])(
   'reopened mixed choices remain unchanged until a radio is selected (DNT %s)',
   async (dnt) => {
-    const choices = { kontour: 'off', operator: 'lite' } as const;
+    const choices = { kontour: 'off', operator: 'full' } as const;
     const { client, loader } = await publisherFixture(dnt, undefined, {
       choices,
     });
@@ -925,12 +971,10 @@ test.each([undefined, '1'])(
       ).toHaveLength(0);
       await waitFor(() => expect(document.activeElement).toBe(first));
       expect(screen.getByText(/current choices differ/i)).toBeTruthy();
-      const save = screen.getByRole('button', { name: 'Save choice' });
-      expect(save).toHaveProperty('disabled', true);
       bridge.request.mockClear();
       fireEvent.keyDown(first, { key: 'Enter', code: 'Enter' });
-      fireEvent.click(save);
-      await waitFor(() => expect(client.isMutating()).toBe(0));
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(calls('/config/app')).toHaveLength(0);
       expect((await loader.loadAppConfig()).telemetryTier).toEqual(choices);
     } finally {
@@ -961,7 +1005,9 @@ test('reopened Detailed with stale confirmation keeps Detailed selected and rene
       kontour: 'full',
       operator: 'full',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Share detailed usage' }),
+    );
     await waitFor(async () =>
       expect((await service.disclosure()).acknowledged).toBe(true),
     );
@@ -996,158 +1042,54 @@ test('fresh choices preselect Anonymous and initially focus that radio', async (
   }
 });
 
-test.each(['off', 'dismiss'] as const)(
-  'reading a visible dialog past the daily flush does not send; interaction %s',
+test.each(['off', 'dismiss', 'lite'] as const)(
+  'an active day stays paused until an explicit choice, with action %s',
   async (action) => {
-    vi.useFakeTimers({
-      toFake: [
-        'Date',
-        'setInterval',
-        'clearInterval',
-        'requestAnimationFrame',
-        'cancelAnimationFrame',
-      ],
-    });
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2026-10-12T10:00:00Z');
-    const { client, loader, service, sent } = await publisherFixture();
-    await service.track('client_connected', {
-      surface: 'web',
-      device_class: 'other',
-      version: 'custom',
-    });
-    vi.setSystemTime('2026-10-13T10:00:00Z');
-    await service.track('client_connected', {
-      surface: 'web',
-      device_class: 'other',
-      version: 'custom',
-    });
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      top: 100,
-      bottom: 300,
-      height: 200,
-      left: 0,
-      right: 390,
-      width: 390,
-      x: 0,
-      y: 100,
-      toJSON: () => ({}),
-    });
-    const request = bridge.request.getMockImplementation()!;
-    let disclosureFrame: number | undefined;
-    let releaseDisclosure: (() => void) | undefined;
-    // A cold disclosure reply must settle even while this case owns the clock.
-    const disclosureReady = new Promise<void>((resolve) => {
-      releaseDisclosure = resolve;
-      disclosureFrame = requestAnimationFrame(() => resolve());
-    });
-    bridge.request.mockImplementation(
-      async (url: string, init?: RequestInit) => {
-        if (
-          url.endsWith('/disclosure') &&
-          (init?.method === undefined || init.method === 'GET')
-        )
-          await disclosureReady;
-        return request(url, init);
-      },
+    const { client, loader, service, sent } = await publisherFixture(
+      undefined,
+      undefined,
+      { choices: {} },
     );
     const view = mountChoice(client, vi.fn(), true);
-    let resumeChoice: (() => void) | undefined;
     try {
-      await vi.waitFor(
-        async () => {
-          await act(async () => {
-            await vi.advanceTimersByTimeAsync(16);
-          });
-          expect(screen.getByRole('dialog')).toBeTruthy();
-        },
-        { timeout: getConfig().asyncUtilTimeout },
-      );
-      await vi.waitFor(() => expect(client.isFetching()).toBe(0));
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(40);
+      await service.track('client_connected', {
+        surface: 'web',
+        device_class: 'other',
+        version: 'custom',
       });
       vi.setSystemTime('2026-10-13T10:00:00Z');
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(12_000);
-      });
-      expect(calls('/lite-notices')).toHaveLength(0);
-      expect((await service.telemetryStatus()).liteNotices).toEqual({});
-      expect(sent).toHaveLength(0);
-      if (action === 'off') {
-        const gate = new Promise<void>((resolve) => {
-          resumeChoice = resolve;
-        });
-        let started!: () => void;
-        const entered = new Promise<void>((resolve) => {
-          started = resolve;
-        });
-        let writeResponse: Promise<Response> | undefined;
-        const request = bridge.request.getMockImplementation()!;
-        bridge.request.mockImplementation((url: string, init?: RequestInit) => {
-          if (url.endsWith('/config/app') && init?.method === 'PUT') {
-            started();
-            writeResponse = (async () => {
-              await gate;
-              return request(url, init);
-            })();
-            return writeResponse;
-          }
-          return request(url, init);
-        });
+      await screen.findByRole('dialog', { name: 'Usage sharing' });
+      await service.flushDaily();
+      expect(sent).toEqual([]);
+      expect((await service.telemetryStatus()).liteConfirmations).toEqual({});
+
+      // Off is one deliberate choice away: pick it, then confirm.
+      if (action === 'off')
         fireEvent.click(
           screen.getByRole('radio', { name: SHARING_LABELS.off }),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
-        await entered;
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(12_000);
-        });
-        expect((await service.telemetryStatus()).liteNotices).toEqual({});
-        expect(sent).toHaveLength(0);
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Close usage sharing' }),
-        );
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(12_000);
-        });
-        expect((await service.telemetryStatus()).liteNotices).toEqual({});
-        expect(sent).toHaveLength(0);
-        resumeChoice!();
-        expect((await writeResponse!).status).toBe(200);
-      } else fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-      const now = new Date();
-      vi.useRealTimers();
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(now);
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      await waitFor(async () =>
-        expect(
-          Object.keys((await service.telemetryStatus()).liteNotices),
-        ).toHaveLength(2),
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: action === 'dismiss' ? 'Not now' : sharingAction(action),
+        }),
       );
-      expect(
-        Object.keys((await service.telemetryStatus()).liteNotices).sort(),
-      ).toEqual(['kontour', 'operator']);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await service.flushDaily();
-      expect(sent).toHaveLength(action === 'off' ? 0 : 1);
-      expect((await loader.loadAppConfig()).telemetryTier).toEqual({
-        kontour: action === 'off' ? 'off' : 'lite',
-        operator: action === 'off' ? 'off' : 'lite',
-      });
+      expect(sent).toHaveLength(action === 'lite' ? 1 : 0);
+      expect(calls('/lite-notices')).toHaveLength(0);
+      expect((await loader.loadAppConfig()).telemetryTier).toEqual(
+        action === 'dismiss' ? {} : { kontour: action, operator: action },
+      );
     } finally {
-      if (disclosureFrame !== undefined) cancelAnimationFrame(disclosureFrame);
-      releaseDisclosure?.();
-      bridge.request.mockImplementation(request);
-      resumeChoice?.();
       view.unmount();
       client.clear();
       loader.dispose();
       await service.shutdown();
-      vi.useRealTimers();
     }
   },
 );
-
 test.each([
   [false, false],
   [true, false],
@@ -1164,16 +1106,16 @@ test.each([
       undefined,
       { choices },
     );
-    const view = mountChoice(client, vi.fn(), true);
+    const view = mountChoice(client);
     try {
-      await screen.findByRole('dialog');
+      await screen.findByRole('radio', { name: SHARING_LABELS.full });
       fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.full }));
       expect(
         screen.getByRole('region', { name: "What's included" }).textContent,
       ).toContain('retry code');
-      expect(screen.getByRole('dialog').textContent).not.toMatch(
-        /\b(Lite|Full|publisher|operator|inventory|receipt)\b/i,
-      );
+      expect(
+        screen.getByTestId('first-run-disclosure').textContent,
+      ).not.toMatch(/\b(Lite|Full|publisher|operator|inventory|receipt)\b/i);
       view.unmount();
       const status = await service.telemetryStatus();
       const disclosure = await service.disclosure();
@@ -1228,55 +1170,14 @@ test.each([
   },
 );
 
-test('notice failure after Save preserves the preference and reports only the notice failure', async () => {
-  const { client, loader, service, sent } = await publisherFixture();
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-    top: 100,
-    bottom: 300,
-    height: 200,
-    left: 0,
-    right: 390,
-    width: 390,
-    x: 0,
-    y: 100,
-    toJSON: () => ({}),
-  });
-  const request = bridge.request.getMockImplementation()!;
-  bridge.request.mockImplementation((url: string, init?: RequestInit) =>
-    url.endsWith('/lite-notices')
-      ? Promise.resolve(new Response(null, { status: 503 }))
-      : request(url, init),
-  );
-  const view = mountChoice(client, vi.fn(), true);
-  try {
-    await screen.findByRole('dialog');
-    fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.off }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
-    await screen.findByText(
-      /Your sharing choice was saved, but the notice could not be saved/,
-    );
-    expect((await loader.loadAppConfig()).telemetryTier).toEqual({
-      kontour: 'off',
-      operator: 'off',
-    });
-    expect((await service.telemetryStatus()).liteNotices).toEqual({});
-    await service.flushDaily();
-    expect(sent).toHaveLength(0);
-    expect(
-      screen.queryByText('Your sharing choice could not be saved. Try again.'),
-    ).toBeNull();
-  } finally {
-    view.unmount();
-    client.clear();
-    loader.dispose();
-    await service.shutdown();
-  }
-});
-
 test.each(['close', 'escape', 'backdrop'] as const)(
-  'guided first-run %s records an explicit visible dismissal and preserves choices',
+  'guided first-run %s dismisses without choosing a tier',
   async (exit) => {
-    const { client, loader, service } = await publisherFixture();
+    const { client, loader, service } = await publisherFixture(
+      undefined,
+      undefined,
+      { choices: {} },
+    );
     bridge.config = { ...bridge.config, firstRun: { status: 'pending' } };
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       x: 0,
@@ -1291,7 +1192,7 @@ test.each(['close', 'escape', 'backdrop'] as const)(
     });
     const view = render(
       <QueryClientProvider client={client}>
-        <FirstRunHomeChapter intentFirst />
+        <UsageTelemetryDisclosure firstRun />
       </QueryClientProvider>,
     );
     try {
@@ -1302,19 +1203,14 @@ test.each(['close', 'escape', 'backdrop'] as const)(
       await waitFor(() => expect(document.activeElement).toBe(anonymous));
       expect(calls('/lite-notices')).toHaveLength(0);
       if (exit === 'close')
-        fireEvent.click(screen.getByRole('button', { name: 'Close setup' }));
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Close usage sharing' }),
+        );
       else if (exit === 'escape') fireEvent.keyDown(dialog, { key: 'Escape' });
       else fireEvent.pointerDown(screen.getByRole('presentation'));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      await waitFor(async () =>
-        expect(
-          Object.keys((await service.telemetryStatus()).liteNotices),
-        ).toHaveLength(2),
-      );
-      expect((await loader.loadAppConfig()).telemetryTier).toEqual({
-        kontour: 'lite',
-        operator: 'lite',
-      });
+      expect((await service.telemetryStatus()).liteConfirmations).toEqual({});
+      expect((await loader.loadAppConfig()).telemetryTier).toEqual({});
       expect(
         calls('/config/app').filter(([, init]) => init?.method === 'PUT'),
       ).toHaveLength(0);
@@ -1344,11 +1240,12 @@ test.each(['full', 'lite'] as const)(
         await screen.findByRole('radio', { name: SHARING_LABELS.off }),
       );
       await waitFor(() =>
-        expect(
-          screen.getByRole('button', { name: 'Save choice' }),
-        ).toHaveProperty('disabled', false),
+        expect(screen.getByRole('button', { name: 'Turn off' })).toHaveProperty(
+          'disabled',
+          false,
+        ),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
       await waitFor(() => expect(advance).toHaveBeenCalledOnce());
       expect(reconfigure).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1470,6 +1367,7 @@ test.each([
     // capability's doing, not a fixture that never reaches the dialog.
     const control = await publisherFixture(dnt, undefined, {
       callerScope: DEFAULT_GRANT_PAIRING_SCOPE,
+      choices: {},
     });
     const shown = mountChoice(control.client, vi.fn(), true);
     try {
@@ -1484,6 +1382,7 @@ test.each([
 
     const { client, loader } = await publisherFixture(dnt, undefined, {
       callerScope,
+      choices: {},
     });
     const view = await mountDialogUntilSettled(client);
     try {
@@ -1528,7 +1427,7 @@ test('under DNT a standard paired device is prompted, may keep or lower, and is 
       'This device can keep or reduce sharing. More sharing is chosen on the host computer.',
     );
     fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.off }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     await waitFor(async () =>
       expect((await loader.loadAppConfig()).telemetryTier).toEqual({
         kontour: 'off',
@@ -1654,17 +1553,11 @@ async function pairedSettings(
 }
 
 test('under DNT with no saved choice, Settings offers a standard device exactly what the route accepts', async () => {
-  // DNT forces the EFFECTIVE tier to Off, but the route compares against the
-  // saved choice or the DNT-ignored default (Anonymous counts here). Using
-  // the effective tier as the baseline disabled the checked choice.
   const f = await pairedSettings(STANDARD_SCOPE, '1', {});
   try {
     const lite = screen.getByRole('radio', { name: SHARING_LABELS.lite });
     expect(lite).toHaveProperty('checked', true);
-    expect(lite, 'disabled the choice the device already has').toHaveProperty(
-      'disabled',
-      false,
-    );
+    expect(lite).toHaveProperty('disabled', true);
     expect(
       screen.getByRole('radio', { name: SHARING_LABELS.full }),
     ).toHaveProperty('disabled', true);
@@ -1673,16 +1566,15 @@ test('under DNT with no saved choice, Settings offers a standard device exactly 
         .getByRole('combobox', { name: 'Kontour telemetry' })
         .querySelector<HTMLOptionElement>('option[value="lite"]')?.disabled,
       'Advanced Anonymous counts disabled',
-    ).toBe(false);
-    // The same device's write of that choice is accepted by the real route.
-    const keep = await bridge.request('http://station.test/config/app', {
+    ).toBe(true);
+    const raise = await bridge.request('http://station.test/config/app', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         telemetryTier: { kontour: 'lite', operator: 'lite' },
       }),
     });
-    expect(keep.status).toBe(200);
+    expect(raise.status).toBe(403);
   } finally {
     f.cleanup();
   }

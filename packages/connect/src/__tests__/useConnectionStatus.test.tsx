@@ -10,6 +10,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordinator';
 import { ConnectionStore } from '../core/ConnectionStore';
 import type { StorageAdapter } from '../core/types';
 import { ConnectionsProvider } from '../react/ConnectionsContext';
@@ -138,6 +139,79 @@ describe('useConnectionStatus', () => {
     await waitFor(() => expect(result.current.header.status).toBe('connected'));
     expect(result.current.banner.status).toBe('connected');
     expect(checkHealth).toHaveBeenCalledOnce();
+  });
+
+  it('shares fresh outcomes with a later consumer after StrictMode subscription replay', async () => {
+    vi.useFakeTimers();
+    let denyRecheck = false;
+    let finishRecheck!: (result: ConnectionHealthCheckResult) => void;
+    const signals: AbortSignal[] = [];
+    const probeEndpoint = vi.fn(
+      (
+        _url: string,
+        _credential: string | undefined,
+        _environment: string | null,
+        signal: AbortSignal,
+      ): Promise<ConnectionHealthCheckResult> => {
+        signals.push(signal);
+        return denyRecheck
+          ? new Promise((resolve) => {
+              finishRecheck = resolve;
+            })
+          : Promise.resolve({ ok: true });
+      },
+    );
+    const checkHealth = vi.fn().mockResolvedValue(false);
+    const store = storeWithUrl('https://strict-shared-station.example.test');
+    const Provider = wrapper(store);
+    const options = { checkHealth, probeEndpoint, pollInterval: 60_000 };
+    const first = renderHook(() => useConnectionStatus(options), {
+      wrapper: Provider,
+      reactStrictMode: true,
+    });
+    let unmountSecond: (() => void) | undefined;
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(signals[0]?.aborted).toBe(true);
+      expect(first.result.current.status).toBe('connected');
+      const initialChecks = probeEndpoint.mock.calls.length;
+      expect(initialChecks).toBeGreaterThan(0);
+      const second = renderHook(() => useConnectionStatus(options), {
+        wrapper: Provider,
+      });
+      unmountSecond = second.unmount;
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(second.result.current.status).toBe('connected');
+      expect(probeEndpoint).toHaveBeenCalledTimes(initialChecks);
+
+      denyRecheck = true;
+      act(() => first.result.current.recheck());
+      expect(probeEndpoint).toHaveBeenCalledTimes(initialChecks + 1);
+      await act(async () => {
+        finishRecheck({ ok: false, reason: 'authentication-failed' });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      for (const consumer of [first, second]) {
+        expect(consumer.result.current).toMatchObject({
+          status: 'error',
+          checking: false,
+          reason: 'authentication-failed',
+          blocked: true,
+        });
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+      expect(probeEndpoint).toHaveBeenCalledTimes(initialChecks + 1);
+      second.unmount();
+      unmountSecond = undefined;
+      first.unmount();
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(probeEndpoint).toHaveBeenCalledTimes(initialChecks + 1);
+      expect(checkHealth).not.toHaveBeenCalled();
+    } finally {
+      unmountSecond?.();
+      first.unmount();
+      vi.useRealTimers();
+    }
   });
 
   it('starts as connecting, resolves to connected when health check passes', async () => {
@@ -462,6 +536,158 @@ describe('useConnectionStatus', () => {
     expect(
       checkHealth.mock.calls.every(([url]) => url !== 'http://127.0.0.1:3142'),
     ).toBe(true);
+  });
+
+  it('cues onHealthyProbe once per completed healthy probe on a probed endpoint, never for a failed one', async () => {
+    const outcomes = [true, true, false, true];
+    let calls = 0;
+    const checkHealth = vi.fn(() => {
+      const outcome = outcomes[calls];
+      calls += 1;
+      // After the scripted runs, a probe never completes, so the count is final.
+      return outcome === undefined
+        ? new Promise<boolean>(() => {})
+        : Promise.resolve(outcome);
+    });
+    const onHealthyProbe = vi.fn();
+    const store = storeWithUrl('http://probe-cue-server:3141');
+
+    const { result, unmount } = renderHook(
+      () =>
+        useConnectionStatus({
+          checkHealth,
+          pollInterval: POLL,
+          onHealthyProbe,
+        }),
+      { wrapper: wrapper(store) },
+    );
+
+    await waitFor(() => expect(result.current.completedProbes).toBe(4), {
+      timeout: 3000,
+    });
+    await waitFor(() => expect(onHealthyProbe).toHaveBeenCalledTimes(3));
+    unmount();
+  });
+
+  it('cues onHealthyProbe once per completed run on a managed-loopback endpoint, whose runs publish checking true and false in one pass', async () => {
+    const checkHealth = vi.fn().mockResolvedValue(false);
+    const onHealthyProbe = vi.fn();
+    const store = new ConnectionStore({ storage: memoryAdapter() });
+
+    const { result, unmount } = renderHook(
+      () =>
+        useConnectionStatus({
+          checkHealth,
+          pollInterval: POLL,
+          onHealthyProbe,
+        }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <ConnectionsProvider
+            store={store}
+            defaultUrl="http://localhost:3141"
+            seedDefault={false}
+            injectedConnection={{
+              id: 'managed-loopback-cue',
+              name: 'Station on this device',
+              url: 'http://127.0.0.1:3143',
+              source: 'managed-loopback',
+            }}
+          >
+            {children}
+          </ConnectionsProvider>
+        ),
+      },
+    );
+
+    await waitFor(
+      () => expect(result.current.completedProbes).toBeGreaterThanOrEqual(4),
+      { timeout: 3000 },
+    );
+    unmount();
+    // Unmounted, so no further run can land between these two reads.
+    expect(onHealthyProbe.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(onHealthyProbe.mock.calls.length).toBe(
+      result.current.completedProbes,
+    );
+  });
+
+  it('a connection switch sets a new probe baseline instead of cueing for a probe that completed before it', async () => {
+    const checkHealth = vi.fn().mockResolvedValue(false);
+    const injected = (id: string, port: number) => ({
+      id,
+      name: 'Station on this device',
+      url: `http://127.0.0.1:${port}`,
+      source: 'managed-loopback' as const,
+    });
+    const providerFor =
+      (store: ConnectionStore, current: () => ReturnType<typeof injected>) =>
+      ({ children }: { children: React.ReactNode }) => (
+        <ConnectionsProvider
+          store={store}
+          defaultUrl="http://localhost:3141"
+          seedDefault={false}
+          injectedConnection={current()}
+        >
+          {children}
+        </ConnectionsProvider>
+      );
+    // Another consumer keeps connection B probing before the switch, so its
+    // coordinator's count is ahead of A's.
+    const b = injected('switch-cue-b', 3145);
+    const other = renderHook(
+      () => useConnectionStatus({ checkHealth, pollInterval: POLL }),
+      {
+        wrapper: providerFor(
+          new ConnectionStore({ storage: memoryAdapter() }),
+          () => b,
+        ),
+      },
+    );
+    await waitFor(
+      () =>
+        expect(other.result.current.completedProbes).toBeGreaterThanOrEqual(5),
+      { timeout: 3000 },
+    );
+
+    let active = injected('switch-cue-a', 3144);
+    const onHealthyProbe = vi.fn();
+    const view = renderHook(
+      () =>
+        useConnectionStatus({
+          checkHealth,
+          pollInterval: POLL,
+          onHealthyProbe,
+        }),
+      {
+        wrapper: providerFor(
+          new ConnectionStore({ storage: memoryAdapter() }),
+          () => active,
+        ),
+      },
+    );
+    await waitFor(() => expect(onHealthyProbe).toHaveBeenCalled());
+    expect(view.result.current.completedProbes).toBeLessThan(
+      other.result.current.completedProbes,
+    );
+
+    // Read, switch and re-read in one synchronous run: no probe can complete
+    // in between, so any cue here comes from the switch itself.
+    const cuesAtSwitch = onHealthyProbe.mock.calls.length;
+    active = b;
+    view.rerender();
+    const atSwitch = view.result.current.completedProbes;
+    expect(onHealthyProbe.mock.calls.length).toBe(cuesAtSwitch);
+    await waitFor(() =>
+      expect(view.result.current.completedProbes).toBeGreaterThanOrEqual(
+        atSwitch + 2,
+      ),
+    );
+    view.unmount();
+    other.unmount();
+    expect(onHealthyProbe.mock.calls.length - cuesAtSwitch).toBe(
+      view.result.current.completedProbes - atSwitch,
+    );
   });
 
   // station#1286: a native shell page (e.g. Tauri's tauri://localhost) must

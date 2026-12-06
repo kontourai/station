@@ -14,10 +14,16 @@ import {
   type ChildWorkUsage,
   childWorkForReporter,
   createEmptyChildWorkRegistry,
+  isReportableChildWorkToolName,
   parseChildWorkTranscriptRef,
 } from '@kontourai/station-contracts/child-work';
 import type { ProviderRuntimeEvent as CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
+  isCodexWebSearchCompletion,
+  markNativeWebRead,
+} from '../../services/plugins/native-web-read-marks.js';
+import {
+  deriveToolName,
   extractString,
   extractTokenFigure,
   isRecord,
@@ -95,6 +101,7 @@ interface CodexChildFacts {
   depth?: number;
   totalTokens?: number;
   lastAgentMessage?: string;
+  latestToolTurnId?: string;
   stopRequested?: boolean;
   /**
    * The child's OWN stream has ended (`turn/completed` or `thread/closed`).
@@ -416,6 +423,7 @@ function settleChild(
   status: ChildWorkTerminalStatus,
   extra: {
     summary?: string;
+    source?: ChildWorkResult['source'];
     durationMs?: number;
     endedBy?: ChildWorkEndedBy;
   } = {},
@@ -430,7 +438,7 @@ function settleChild(
     ...(extra.durationMs !== undefined ? { durationMs: extra.durationMs } : {}),
   };
   const result: ChildWorkResult | undefined = extra.summary
-    ? { summary: extra.summary }
+    ? { summary: extra.summary, source: extra.source ?? 'provider-summary' }
     : undefined;
   const changed = emit(context, {
     kind: 'settle',
@@ -477,7 +485,14 @@ function syncChildStopControl(
     turnId && new TextEncoder().encode(turnId).length <= 512
       ? turnId
       : undefined;
-  if (hasTarget === hasControl && existing.controls?.steer?.turnId === steer)
+  const images =
+    !!steer &&
+    context.record.childModelAcceptsImages?.(existing.model?.id) !== false;
+  if (
+    hasTarget === hasControl &&
+    existing.controls?.steer?.turnId === steer &&
+    !!existing.controls?.steer?.images === images
+  )
     return;
   emit(context, {
     kind: 'upsert',
@@ -485,7 +500,14 @@ function syncChildStopControl(
       ...existing,
       controls: {
         ...(hasTarget ? { stop: 'provider-task-stop' as const } : {}),
-        ...(steer ? { steer: { turnId: steer } } : {}),
+        ...(steer
+          ? {
+              steer: {
+                turnId: steer,
+                ...(images ? { images: true as const } : {}),
+              },
+            }
+          : {}),
       },
     },
   });
@@ -772,6 +794,13 @@ export function routeCodexChildNotification(
   threadId: string,
   notification: CodexChildNotification,
 ): void {
+  // #4828: a subagent's web search is read back into its parent, so it
+  // marks the parent's conversation, whatever becomes of the child's row.
+  if (
+    threadId !== context.record.codexThreadId &&
+    isCodexWebSearchCompletion(notification)
+  )
+    markNativeWebRead([context.record.externalThreadId]);
   const state = stateOf(context.record);
   if (state.closed || context.record.stopped) return;
   if (threadId === context.record.codexThreadId) return;
@@ -833,10 +862,16 @@ export function codexRunningChildTurnId(
   return stateOf(record).children.get(childId)?.activeTurnId;
 }
 
+export function refreshCodexChildSteerControls(context: ChildWorkContext) {
+  for (const child of runningChildren(context.record))
+    syncChildStopControl(context, child.childId);
+}
+
 export function codexChildSteerTarget(
   record: CodexSessionRecord,
   childId: string,
   turnId: string,
+  withImages = false,
 ): 'ready' | 'unsupported' | 'no-active-task' {
   const facts = stateOf(record).children.get(childId);
   if (
@@ -846,8 +881,14 @@ export function codexChildSteerTarget(
   )
     return 'no-active-task';
   if (facts.protocol !== 'v1') return 'unsupported';
-  if (itemFor(record, childId)?.controls?.steer?.turnId !== turnId)
-    return 'no-active-task';
+  const child = itemFor(record, childId);
+  if (
+    withImages &&
+    (!child?.controls?.steer?.images ||
+      record.childModelAcceptsImages?.(child.model?.id) === false)
+  )
+    return 'unsupported';
+  if (child?.controls?.steer?.turnId !== turnId) return 'no-active-task';
   return 'ready';
 }
 
@@ -906,7 +947,22 @@ function handleKnownChildNotification(
         ? extractString(params.turn.id)
         : null;
       if (turnId) {
+        const previousTurn = facts.activeTurnId;
         facts.activeTurnId = turnId;
+        if (previousTurn && previousTurn !== turnId)
+          facts.lastAgentMessage = undefined;
+        if (facts.latestToolTurnId && facts.latestToolTurnId !== turnId) {
+          facts.latestToolTurnId = undefined;
+          const existing = itemFor(context.record, childId);
+          if (existing?.status === 'running' && existing.latestTool) {
+            // An explicit empty value clears through the contract normalizer;
+            // an omitted update would retain the previous observation.
+            emit(context, {
+              kind: 'upsert',
+              item: { ...existing, latestTool: '' },
+            });
+          }
+        }
         syncChildStopControl(context, childId);
       }
       return;
@@ -932,6 +988,20 @@ function handleKnownChildNotification(
     case 'item/completed': {
       if (!isRecord(params.item)) return;
       const item = params.item;
+      const toolTurn = extractString(params.turnId);
+      const latestTool = deriveToolName(item)?.trim();
+      const existing = itemFor(context.record, childId);
+      if (
+        notification.method === 'item/started' &&
+        latestTool &&
+        isReportableChildWorkToolName(latestTool) &&
+        existing?.status === 'running' &&
+        toolTurn &&
+        (!facts.activeTurnId || toolTurn === facts.activeTurnId)
+      ) {
+        facts.latestToolTurnId = toolTurn;
+        emit(context, { kind: 'upsert', item: { ...existing, latestTool } });
+      }
       if (
         notification.method === 'item/completed' &&
         item.type === 'agentMessage'
@@ -974,7 +1044,15 @@ function handleKnownChildNotification(
             ? (finalAgentMessage(turn.items) ?? facts.lastAgentMessage)
             : undefined;
       settleChild(context, childId, status, {
-        ...(summary ? { summary } : {}),
+        ...(summary
+          ? {
+              summary,
+              source:
+                status === 'failed'
+                  ? ('provider-error' as const)
+                  : ('child-message' as const),
+            }
+          : {}),
         ...(durationMs !== undefined ? { durationMs } : {}),
       });
       pruneFacts(context.record);
@@ -1005,7 +1083,7 @@ function handleKnownChildNotification(
   }
 }
 
-/** The turn's final answer: a `final_answer` agentMessage, else the last one. */
+/** Reported child text, preferring an explicit final-answer phase. */
 function finalAgentMessage(items: unknown): string | undefined {
   if (!Array.isArray(items)) return undefined;
   const messages = items.filter(

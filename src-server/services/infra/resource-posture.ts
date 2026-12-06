@@ -1,7 +1,12 @@
 import {
   PROVIDER_FAILURE_KINDS,
+  RESOURCE_ENGINE_START_CANCELLED_CODE,
   RESOURCE_ENGINE_START_CAPACITY_CODE,
 } from '@kontourai/station-contracts/provider-failure';
+import type {
+  EngineStartAdmissionIntent,
+  TurnDispatchOrigin,
+} from '@kontourai/station-contracts/runtime-events';
 import { ProviderRefusalError } from '../../providers/provider-failure.js';
 /**
  * Server-owned host CPU diagnostics.
@@ -11,12 +16,15 @@ import { ProviderRefusalError } from '../../providers/provider-failure.js';
  */
 
 import { cpus } from 'node:os';
+import { abortError, throwIfAborted } from '../../utils/bounded-async.js';
 import { sleep } from '../../utils/sleep.js';
 
 const RUNTIME_RESOURCE_POSTURE_DEGRADED_BUSY_PERCENT = 85;
 const RUNTIME_RESOURCE_POSTURE_CRITICAL_BUSY_PERCENT = 95;
 const RUNTIME_RESOURCE_POSTURE_CACHE_MS = 2_000;
 const RUNTIME_RESOURCE_POSTURE_SAMPLE_GAP_MS = 500;
+const ENGINE_START_WAIT_TIMEOUT_MS = 60_000;
+const ENGINE_START_MAX_WAITERS = 32;
 
 type CpuSnapshot = ReturnType<typeof cpus>;
 type CpuTimes = { idle: number; total: number; cpuCount: number };
@@ -59,6 +67,14 @@ export interface RuntimeResourcePostureProbe {
 export interface RuntimeResourcePostureController
   extends RuntimeResourcePostureProbe {
   reserveEngineStart(): RuntimeEngineStartLease;
+  /**
+   * `onWaiting` runs once, only when this start is queued behind the held
+   * lease (never for an immediate grant or refusal).
+   */
+  waitForEngineStart(
+    signal?: AbortSignal,
+    options?: { onWaiting?: () => void },
+  ): Promise<RuntimeEngineStartLease>;
 }
 
 export interface RuntimeEngineStartLease {
@@ -72,12 +88,7 @@ interface RuntimeResourcePostureProbeOptions {
   cacheMs?: number;
 }
 
-export type RuntimeEngineStartIntent =
-  | 'interactive_user'
-  | 'queued_background'
-  | 'delegated_background'
-  | 'webhook'
-  | 'recovery';
+export type RuntimeEngineStartIntent = EngineStartAdmissionIntent;
 
 function sumCpuTimes(snapshot: CpuSnapshot): CpuTimes | undefined {
   if (!snapshot.length) return undefined;
@@ -175,6 +186,22 @@ export function deriveRuntimeResourcePosture(
   };
 }
 
+/**
+ * #4568: a person's Stop cancelled their engine start, while it waited for
+ * the start lease or during preparation before its provider call. This is a
+ * pre-start refusal, not a failure of the retained Session.
+ */
+export class EngineStartCancelledError extends ProviderRefusalError {
+  readonly code = RESOURCE_ENGINE_START_CANCELLED_CODE;
+  constructor() {
+    super(
+      'The engine start was cancelled before it began.',
+      PROVIDER_FAILURE_KINDS[RESOURCE_ENGINE_START_CANCELLED_CODE],
+    );
+    this.name = 'EngineStartCancelledError';
+  }
+}
+
 export class ConcurrentEngineStartCapacityError extends ProviderRefusalError {
   readonly code = RESOURCE_ENGINE_START_CAPACITY_CODE;
   constructor() {
@@ -196,6 +223,21 @@ export function createRuntimeResourcePostureController(
   let refreshedAt: number | undefined;
   let inFlight: Promise<RuntimeResourcePosture> | undefined;
   let engineStartReserved = false;
+  const waiters: Array<(lease: RuntimeEngineStartLease) => void> = [];
+
+  const lease = (): RuntimeEngineStartLease => {
+    engineStartReserved = true;
+    let released = false;
+    return Object.freeze({
+      release() {
+        if (released) return;
+        released = true;
+        const next = waiters.shift();
+        if (next) next(lease());
+        else engineStartReserved = false;
+      },
+    });
+  };
 
   const withAge = (
     posture: RuntimeResourcePosture,
@@ -235,15 +277,43 @@ export function createRuntimeResourcePostureController(
     },
     reserveEngineStart() {
       if (engineStartReserved) throw new ConcurrentEngineStartCapacityError();
-      engineStartReserved = true;
-      let released = false;
-      return Object.freeze({
-        release() {
-          if (released) return;
-          released = true;
-          engineStartReserved = false;
+      return lease();
+    },
+    async waitForEngineStart(signal, options) {
+      throwIfAborted(signal);
+      if (!engineStartReserved) return lease();
+      if (waiters.length >= ENGINE_START_MAX_WAITERS)
+        throw new ConcurrentEngineStartCapacityError();
+      const waiting = new Promise<RuntimeEngineStartLease>(
+        (resolve, reject) => {
+          const cleanup = () => {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', abort);
+          };
+          const remove = () => {
+            const index = waiters.indexOf(accept);
+            if (index >= 0) waiters.splice(index, 1);
+            cleanup();
+          };
+          const abort = () => {
+            remove();
+            reject(abortError(signal));
+          };
+          const accept = (next: RuntimeEngineStartLease) => {
+            cleanup();
+            resolve(next);
+          };
+          const timer = setTimeout(() => {
+            remove();
+            reject(new ConcurrentEngineStartCapacityError());
+          }, ENGINE_START_WAIT_TIMEOUT_MS);
+          timer.unref?.();
+          waiters.push(accept);
+          signal?.addEventListener('abort', abort, { once: true });
         },
-      });
+      );
+      options?.onWaiting?.();
+      return await waiting;
     },
   };
 }
@@ -255,18 +325,41 @@ export function createEnvironmentRuntimeResourcePostureProbe(
 }
 
 /**
+ * #4568: the start intent of an engine start a turn needs (a cold follow-up's
+ * respawn, a credential-profile restart of that turn), from Station's own
+ * classification of who caused the turn. Only a person's turn waits; every
+ * other origin keeps background admission's immediate retryable refusal.
+ */
+export function engineStartIntentForTurnOrigin(
+  origin: TurnDispatchOrigin,
+): RuntimeEngineStartIntent {
+  return origin === 'interactive' ? 'interactive_user' : 'recovery';
+}
+
+/**
  * Preserve start-intent plumbing and the real one-at-a-time start invariant.
  * Host diagnostics are deliberately neither sampled nor consulted here.
  */
 export async function admitEngineStartForIntent(
   probe: RuntimeResourcePostureProbe | undefined,
   _logger: unknown,
-  _intent: RuntimeEngineStartIntent,
-  _input: { binding: string },
+  intent: RuntimeEngineStartIntent,
+  input: {
+    binding: string;
+    signal?: AbortSignal;
+    /** Called only when an interactive start is queued behind the lease. */
+    onWaiting?: () => void;
+  },
 ): Promise<RuntimeEngineStartLease | undefined> {
+  throwIfAborted(input.signal);
   const controller = probe as
     | Partial<RuntimeResourcePostureController>
     | undefined;
+  if (intent === 'interactive_user' && controller?.waitForEngineStart)
+    return controller.waitForEngineStart(
+      input.signal,
+      input.onWaiting ? { onWaiting: input.onWaiting } : undefined,
+    );
   return typeof controller?.reserveEngineStart === 'function'
     ? controller.reserveEngineStart()
     : undefined;

@@ -1,6 +1,21 @@
 # Integrated terminal
 
-Status: In progress under #3994. The scoped in-process foundation, the same-origin gateway, operator-device ticket admission, the SDK session store, the Ghostty `TerminalView`, the Coding cutover onto it and the plugin terminal target are implemented. The legacy `port + 1` stack is removed. Supervisor workloads and the layout remain proposed.
+Status: In progress under #3994. Implemented: the scoped session service, supervisor workloads (introduced in protocol 1.3) with the in-process fallback, command sessions for agent terminals, retention settings and restore after a restart, the same-origin gateway with operator-device ticket admission, the SDK session store, the Ghostty `TerminalView` (with a screen reader mode setting, its keys listed in the shortcut list, and replay on reattach), the Coding cutover onto it, and the plugin terminal target. The legacy `port + 1` stack is removed. Also implemented: the script runner, agent terminal tools with per-run approval, and Add to chat as a composer chip (see [Agent integration](#agent-integration)). Proposed and not implemented: splits and groups, terminal layout shortcuts, a standalone terminal route, and the browser broker (DataChannel) route, which is intentionally unsupported. See [Verification](#verification) for what is not verified.
+
+Guided engine installers use server-owned terminal launches with a persisted
+operation id and finite lifetime. They run under the reserved `.engine-install`
+scope. Anyone may be allowed to watch one, but `TerminalSessions` denies
+`operate` for that scope at the service seam, so no client can type into an
+installer, and only the Station operator in person is admitted to attach. Stop is the installer route's own close: it checks its caller again inside the service's queue, after the record is selected and before the process is stopped, and the launch must still be the attempt the caller named. A launch whose output could not be written is marked failed, but it stays active until its process tree is confirmed gone (the shell exiting is not that, and a cleanup that ended in an error is not either), and the installer route counts it as running until then. A pane that is only being read shows no shell-ended strip when its page already says how it ended (`quietEnd`), and no phone key bar.
+Every installer starts with a replacement environment
+(`ShellLaunch.environment: 'replace'`) built from a per-system allow-list, at
+both the in-process and the supervised shell host. Protocol 1.4 adds
+workload-host capability negotiation and deadline enforcement while the core is
+absent; unsupported hosts refuse before launch. The final spawn boundary
+rechecks authorization. Unbounded interactive terminals keep their existing
+behavior. See
+[bounded setup commands](process-supervisor.md#bounded-setup-commands-protocol-14)
+and the [ACP setup journey](../guides/acp.md#set-up-an-engine-from-chat).
 
 > **Reading status: proposal (2026-10-17).** Replaces the current terminal
 > stack end to end. The bounded implementation below precedes that replacement; the current Coding UI behavior is
@@ -20,6 +35,12 @@ workload. [InProcessShellHost](../../src-server/services/terminal/shell-host.ts)
 `workloads` (protocol 1.3), the supervisor's workload host owns the PTY and its
 journal, and the core reads it through the workload protocol (see Shell host
 below); otherwise the service owns both.
+
+The adapter admits a Windows launch only after node-pty publishes a positive
+PID on its pinned output-pipe readiness signal. This works without application
+output. Early exit, pipe failure, or the five-second startup bound rejects the
+launch before PID tracking; cancellation closes its owned native allocation and
+pipes. The dependency's worker callback fences late readiness after cancellation.
 
 A personal-operator HTTP control seam at
 `/api/projects/:slug/terminal-sessions` exercises the production service without
@@ -42,7 +63,9 @@ close endpoint still used the legacy service; Delivery 6 removed it.
 Session metadata and journal output survive disposal and a new service instance.
 In-process shells do not survive server exit, and restored sessions are ended
 and never execute their old input again. Supervisor workloads do survive (see
-Shell host). Opening with a legacy terminal id imports
+Shell host). Disposal waits for in-process stops already in progress before
+flushing journals and persisting; a failed or timed-out stop is reported.
+Opening with a legacy terminal id imports
 a provenance-bound history filename once and retains the mapping in the durable
 record. The legacy writer emits a receipt only for a fresh file or a previously
 verified receipt; it records the Project id captured when the shell opened,
@@ -82,21 +105,23 @@ Incomplete/corrupt disk segments make that journal unavailable. A 1 MiB writer
 queue bounds pending output. NodePtyProcess forwards node-pty pause/resume;
 a backend that ignores backpressure or an explicitly undersized queue can
 still exceed that hard bound. Such overload is latched and uses the same owned
-HUP-to-KILL escalation as close. This is distinct from an ordinary burst under
+termination path as close. This is distinct from an ordinary burst under
 default limits. The real PTY suite sends 8 MiB through disk and memory modes,
 checks continued shell life and retained bounds (memory mode need not pause), then recreates the disk-backed
 service and reads its journal after clean disposal. This provides
 filesystem persistence across service recreation, not power-loss qualification.
 
-The Settings controls for persistence/location, age and aggregate retention,
-clear-history actions, doctor reporting, and restart and command sessions in
-the UI remain follow-ups within phase 1. The server side of command sessions
-and explicit restart is implemented (see Session kinds and Sessions below). `terminal:observe` is
+The retention settings, clear-history actions and doctor reporting have since
+shipped (see [Journal](#journal) and [Migration](#migration)). Restart and
+command sessions have their server side (see Session kinds and Sessions below);
+the UI offers Restart shell for an exited shell and runs package scripts as
+command sessions with their own tabs; ACP command sessions have no UI.
+`terminal:observe` is
 governed by the Admin ceiling; no preset gains it. Its description names future
 remote-watch admission. The complete scope vocabulary uses 253 of the parser's
 256 characters, leaving three characters. Part b1 adds the personal-operator socket
-below. Part b2 retains remote egress changes, SDK runtime and Coding cutover. Ghostty remains
-phase 3; no interim TerminalView is introduced.
+below; part b2 adds device admission, the SDK runtime and the Coding cutover;
+phase 3 adds the Ghostty view.
 
 ## Transport implementation boundary (#3994, part b1)
 
@@ -142,7 +167,8 @@ The [real-socket suite](../../src-server/services/terminal/__tests__/terminal-ga
 uses injected identities and current grants with real PTYs. Its observer and
 revocation evidence qualifies that gateway/service boundary, not live pairing.
 The listener integration suite proves the registered gateway mounts and stops
-on the API listener. Windows/ConPTY and remote/native routes remain unqualified.
+on the API listener. Remote and native routes remain unqualified; the suite
+also runs on ConPTY (see [Verification](#verification)).
 
 The gateway evidence stops at b1. The public SDK's output-only
 [`TerminalOutputSession`](../../packages/sdk/src/client/terminal-output-session.ts)
@@ -225,8 +251,9 @@ records the admission and its residual risks.
 The real-socket evidence is in the
 [admission suite](../../src-server/services/terminal/__tests__/terminal-gateway-admission.test.ts)
 (platform-independent, real sockets and the SDK store, scripted PTY) and the
-POSIX [real-PTY suite](../../src-server/services/terminal/__tests__/terminal-gateway.process.test.ts).
-Physical iOS, Android and Desktop devices, Windows/ConPTY and a browser broker
+[real-PTY suite](../../src-server/services/terminal/__tests__/terminal-gateway.process.test.ts),
+which runs on POSIX PTYs and on ConPTY (see [Verification](#verification)).
+Physical iOS, Android and Desktop devices and a browser broker
 (DataChannel) route are not qualified: the broker route has no socket path and
 stays refused at the client. The legacy listener, port discovery and
 `TerminalService` are removed (Delivery 6).
@@ -247,6 +274,37 @@ pool of 16 records, with output capped per command, apart from every other
 session. A pool only expires its own ended records, so a busy agent can never
 expire a person's shell history, and commands get no shell number and are
 never restored.
+
+Stopping a command, or its output cap, ends what it started, not only the
+command: [termination](../../src-server/services/terminal/command-process.ts)
+resolves once none of it remains, and fails otherwise. On POSIX the command
+leads its own process group, signaled SIGTERM then SIGKILL; after the leader
+exits, the group is checked continuously while termination runs and signaled
+only right after a check shows members, and once seen empty it is never
+signaled again, so a reused group id is not. On Windows the command runs in a
+kill-on-close Job Object with no breakaway limit (#4624), created by the
+Station Job guard
+([`windows-command-guard.ts`](../../src-server/services/terminal/windows-command-guard.ts),
+the guard's `--session` mode) while the command is still suspended, so every
+process it starts is in the Job, including one whose parent has already
+exited. The guard hands the command its own stdin, stdout and stderr pipes,
+so a command tab still takes typing. Stop and the output cap end the whole
+Job, and the guard reports success only once the Job holds no live process;
+otherwise Stop fails. The command is found and quoted as Node would start it
+directly. The guard retains custody after a natural leader exit until the
+parent's bounded output accounting finishes. It releases the Job only when
+output is uncapped and complete and no termination was requested; background
+children then keep running, as on POSIX. Incomplete output ends the Job even
+after a natural leader exit. If the server process dies, the guard ends the
+Job. The guard is the archive's staged, digest-checked
+`station-windows-owned-guard.exe`, or one compiled with the .NET Framework
+compiler from the source tree the server runs from. Without either (an
+install that has neither), the command runs outside a Job as before: it is
+ended at once, then each process proven to descend from it (parent pid plus
+birth order, the owned-process sweep's rule) by pid until the process table
+shows none, and a descendant whose parent had already exited is not reached.
+A process the command asks another, already running program to start (a
+document opened through the shell, a scheduled task) is not in the Job.
 
 When a slot is needed, the oldest ended or failed record in the same pool,
 eligible for the caller's operate authority, expires: its journal and cache entry are discarded
@@ -269,8 +327,47 @@ The census accepts only concrete `ttysN` or `pts/N` device names. Missing,
 unknown or changed tty identity refuses all census signals; the adapter kills
 its owned shell handle and reports the cleanup failure instead of guessing
 at descendant custody. Adapters without this operation retain the owned handle's HUP/KILL fallback.
-The real PTY tests qualify macOS cleanup of the tested descendants. Windows,
-other POSIX hosts and already-daemonized workloads are not newly qualified;
+Before any census signal, a new POSIX child may still be attaching its
+controlling tty. The adapter retains the native fork's device name and waits
+within the existing census/deadline bounds for that exact binding. A different
+concrete device, an unknown binding after admission, or an ownership change
+still refuses signals; a missing binding never becomes successful cleanup.
+The backend is pinned to node-pty `1.2.0-beta.18`, whose Windows native handle
+registry is synchronized across spawn and exit threads. This pin is a published
+prerelease. Managed Linux installs retain the approved source-build path;
+upstream Linux prebuilds are not selected by directory presence. On Windows the operation ends the shell's process tree with `taskkill /T /F`
+before the ConPTY closes, as the supervisor's workload host does: closing a
+ConPTY ends only processes attached to its console, so before this a
+descendant started detached from every console outlived close and a core
+stop (#3994). After a successful `taskkill` both hosts wait for the exit.
+A session whose cleanup misses its six second deadline reports the tree kill
+and its result, the exit event, the last output and whether output was paused.
+The adapter invokes the System32 `taskkill.exe` through the shared Windows
+utility resolver, not PATH lookup. Its diagnostic receipt distinguishes helper
+spawn, exit and stdio-close observations from the PTY exit, identifies the
+utility and helper PID, and retains the last 2,048 characters of each helper
+output stream. A rejected tree kill also reports its error code, signal and
+whether Node issued a kill. These bounded diagnostics do not extend the five
+second helper timeout or six second session deadline, and do not establish the
+cause or resolution of the intermittent Windows settlement failure (#5627).
+After an admitted shell exits, the adapter releases it at most once and closes
+its owned pipes, including for a silent or paused process. Its console process
+listing is answered empty: after exit the listing helper cannot attach, and its
+delayed fallback could signal a reused shell PID (#3994). A PID-zero startup
+failure already released by the producer does not receive a second native kill;
+positive-PID failure cleanup retains one release owner. Before exit, public
+`kill()` remains only the reported fallback for a tree `taskkill` that could not
+end the shell.
+`taskkill` follows
+parent links, so a descendant whose parent already exited is not found
+(from its documented behavior; not exercised here).
+Station pins published `node-pty@1.2.0-beta.18` because its native Windows prebuilds include the [PTY-handle locking repair](https://github.com/microsoft/node-pty/pull/922). The 1.1.0 backend concurrently erased and read its global handle vector without synchronization; patching only JavaScript cannot repair that native race. This does not identify a hosted worker crash without its native dump.
+
+The [managed Windows lifecycle patch](../../patches/node-pty-1.2.0-beta.18.patch) observes socket close independently of pipe readiness and cancels pending startup or releases the native console without waiting for first output. Since the new backend starts asynchronously, the adapter waits for a positive PID before workload tracking, pauses reads until its first data subscriber, and retains an observed exit for a late subscriber. Startup failures reject and release the owned worker. The [adapter tests](../../src-server/adapters/__tests__/node-pty-adapter.test.ts) exercise initial output/exit, invalid-directory refusal, and real first-output notification held across termination. The process-group cleanup deadline remains unchanged.
+
+The real PTY tests qualify macOS cleanup of the tested descendants and, on
+ConPTY, of an attached, a `windowsHide` and a detached descendant. Other POSIX
+hosts and already-daemonized workloads are not newly qualified;
 supervisor workload custody remains the route to stronger survival/cleanup.
 A fully detached `setsid` job that has lost both ancestry and its controlling
 tty is outside this census. A real-PTY negative control observes that survivor
@@ -342,8 +439,75 @@ plain-text formatting of scrollback and screen (emulator rows, not bytes) and
 is kept only in screen reader mode; announcements are coalesced to one per
 second with a length cap; Escape then Tab leaves the terminal. Browsers expose
 no screen-reader signal, so the mode follows the host's setting or an explicit
-`detectScreenReader` callback. Shell-integration marks, images and ligatures
-remain deferred.
+`detectScreenReader` callback. Station's setting is the device preference
+Settings › Appearance › Terminal screen reader mode (`terminalScreenReader`),
+off by default and restored by Restore device defaults. Shell-integration
+marks, images and ligatures remain deferred.
+
+Output reaches the worker under the socket's credit: the SDK store
+acknowledges output only after each view's worker reports it parsed, so a
+flooding program waits for the emulator instead of queueing in front of it.
+A view holds at most 4 MiB it has not seen parsed, and the worker at most
+4 MiB before it starts; past either bound the view resets and replays the
+session's retained output instead of rendering a stream with a gap.
+
+A view handed a different session while mounted (Reconnect terminal, a
+read-only change) resets its emulator to a fresh terminal (RIS plus
+scrollback) before the new attachment replays, since a fresh attachment
+replays from the oldest retained output; a retention `reset` does the same.
+The [controller suite](../../packages/sdk/src/__tests__/terminal-view/controller.test.ts)
+fails when the reset is removed.
+
+The view keeps Copy, Paste, Find and Select all (⌘ on a Mac, Ctrl+Shift
+elsewhere), Shift+F10 and the Escape-then-Tab exit. Other ⌘ chords on a Mac and
+other Ctrl+Shift letter chords elsewhere are left to the page, so Station's
+command palette, Settings and shortcut list work from a focused terminal; the
+rest go to the program. The shortcuts sheet (`?` or ⌘/) lists the view's keys
+under "In a terminal" from the SDK's `terminalViewShortcuts`.
+
+Phone keyboards (#3994). Gboard on Android Chrome, recorded on an emulator,
+sends each letter as a keydown with keyCode 229 and then a
+`beforeinput insertText`, and its Send (Enter) and Backspace keys as keydowns
+whose `key` is set and whose `code` is empty. The view derives a missing code
+from the key, since the encoder knows keys only by code: Send had typed
+nothing, so a command never ran. The keyboard's own insertions and deletions
+are left in the hidden input, which is emptied when a line is sent, so the
+keyboard's view of the field stays true: cancelling them had left Gboard
+deleting from a field it believed held text, which fires no event, and
+Backspace was lost.
+
+Selection gestures carry only the options Ghostty accepts for their type: a
+press takes a time and a repeat window (500 ms and a cell's width), and a drag
+takes the grid geometry. Sending both to both made every pointer selection
+fail, which on a phone's long press stopped the terminal ("could not start").
+A double click selects a word, and so does the double press a long touch
+sends; the long press also opens the terminal menu on that selection.
+
+A hidden view (another tab, a put-away region, the page in the background)
+gives its WebGL context back. Shown again, it restores it through the
+`WEBGL_lose_context` handle taken while the context was live (a lost context
+answers `getExtension` with null, so the view had stayed blank) and uploads
+the whole glyph atlas into the new texture (otherwise only the cursor was
+drawn). A context the browser does not give back within 1.5 s, or one it takes
+from a shown view, is replaced by the Canvas 2D renderer. The
+[renderer suite](../../packages/sdk/src/__tests__/terminal-view/webgl2-renderer.test.ts),
+the [engine suite](../../packages/sdk/src/__tests__/terminal-view/terminal-engine.test.ts)
+and the Android keyboard cases in the
+[controller suite](../../packages/sdk/src/__tests__/terminal-view/controller.test.ts)
+fail when any of these is removed.
+
+A view refits on every change to its box through one `ResizeObserver`:
+renderer and emulator at once, the PTY with the latest size at most every
+100 ms. A real browser on an isolated Station (#3994) confirmed `tput cols`
+and `tput lines` match the drawn grid after splitter drags, collapse and
+expand, a reload (the lower panel's height persists), 1440/1024/390 widths, a
+shorter viewport standing in for the phone keyboard, rotation, a
+devicePixelRatio change and moving between the bottom panel and the right
+dock, and that `vi` redraws to fill after a drag. The scrollbar sits in the
+inset; as a flex item it had taken two columns when scrollback first
+appeared. The [controller suite](../../packages/sdk/src/__tests__/terminal-view/controller.test.ts)
+and the [key-row geometry suite](../../src-ui/src/components/coding-layout/__tests__/TerminalKeyRow.geometry.test.tsx)
+fail when the observer, the PTY resize or the inset scrollbar is removed.
 
 ## Why
 
@@ -465,8 +629,10 @@ is replayed, not lost. `ShellHost.attach` and `HostedShellProcess` are the
 only additions to the host interface. Write, resize, signal and terminate
 stay on the process handle, and reads on its journal. The
 [supervisor design](process-supervisor.md) covers the protocol, kill-tree
-escalation and the evidence. Windows job objects per workload, Settings
-controls for the host, and the UI for command sessions are not implemented.
+escalation and the evidence. A command session runs in a Windows Job Object
+of its own ([custody](#whole-store-retention-and-process-custody)); an
+interactive shell does not. Settings controls for the host and the UI for
+ACP command sessions are not implemented.
 
 The supervisor survives a core server restart or upgrade, not a machine
 reboot. After a reboot, Station restores instead.
@@ -481,10 +647,17 @@ output stays above the divider and nothing is re-run. A shell the supervisor
 still runs is reattached, never restored over (#4412); one that ended by
 itself while its host kept running (`attach` answers `'ended'`) stays ended.
 Only shells restore: agent and server-owned launches are programs, so they
-stay ended. A shell restores only while its Project exists and its directory
-still resolves to the same path. There is no group or split record (owner
-decision, 2026-10-31); tabs come back because the binding's session list
-does.
+stay ended. A shell restores only inside its binding as it resolves at that
+start (#492): the Project's directory, or a chat's directory read as the
+chat's recorded owner, since no request exists then. Its recorded directory
+must still exist, resolve to the same path and lie inside that root, so a
+Project or chat that moved from one directory to another never reopens a
+shell where it used to be. A shell that is not reopened stays ended with the
+reason recorded on it (`restoreRefused`) and written below its earlier
+output ("not restored after restart: its directory is no longer inside its
+Project or chat", or "its Project no longer exists"), and it is not tried
+again. There is no group or split record (owner decision, 2026-10-31); tabs
+come back because the binding's session list does.
 
 #### Session kinds
 
@@ -531,6 +704,26 @@ a session; reattaching the engine that started it is not implemented, so its
 ACP connection does not survive. Hosted hosts have no terminal sessions and
 keep plain child processes for agent terminals.
 
+**Implemented (#2497, agent command authority).** The engine chooses an ACP
+command's program, so it runs only under its session's execution authority,
+never as a server-owned launch. That authority is the session's
+server-derived confinement (#2493): the start's, then the one each turn
+carries, so a revoked full-access grant also covers the session's next
+command. Station has no confinement provider for agent terminal commands (an
+ACP engine has no process sandbox), so a command runs on this computer only
+in a `host` session, one started by a caller who may grant full access (the
+operator in person, or a device holding `approval:full-access`). A
+`workspace` session's `terminal/create` is answered with `-32600` and the
+reason, and nothing is recorded or started. Where Station's terminal tools
+are offered, the agent can ask through `terminal_run` instead, which the
+operator approves per run. On a personal host
+[`TerminalSessions.openAgentCommand`](../../src-server/services/terminal/terminal-sessions.ts)
+enforces this: the session must be host-confined, the scope must be its own
+`thread:<id>` binding, and the host's agent-command check (its Project still
+exists) must allow it, before the record is written and again at the spawn.
+A host without terminal sessions applies the same confinement rule before it
+starts a plain child process. Owner-run sessions keep working as before.
+
 ### Sessions
 
 Every session has a server-generated `terminalId` that is unique across the
@@ -546,6 +739,17 @@ can never act on a session it was not granted.
 Restart and cwd changes are explicit operations. They end the shell and open
 a new journal segment; earlier segments stay readable.
 
+Deleting a Project ends its running sessions in every binding (#3994); their
+records and history stay until retention expires them, and they are never
+restored. In a dock region, a related terminal pane renders only under the
+dock's own Project, so the region already holds a deleted Project's pane
+back; the pane also resolves its Project by id and shows "That Project is
+gone" rather than attaching. The
+[session suite](../../src-server/services/terminal/__tests__/terminal-sessions.process.test.ts),
+the [Project route suite](../../src-server/routes/projects/__tests__/projects.routes.test.ts)
+and the [pane suite](../../src-ui/src/workspace-panes/__tests__/TerminalSessionPane.test.tsx)
+cover it.
+
 **Implemented (#3994, server side).** `TerminalSessions.restart`, the socket's
 `restart` command and `POST …/terminal-sessions/:id/restart` require operate
 authority. The session keeps its id; its program is resolved again (an agent
@@ -556,8 +760,12 @@ the journal is sealed so the next run starts a new segment (a journal reopened
 by a supervisor workload starts one too), and the record carries
 `restart: {count, afterSeq, at}`. The new run drops the previous run's end
 time and `hostStopped` marker, so its own exit dates age expiry and decides
-whether it is restored after a host restart. Command sessions and server-owned
-launches are refused: no program is stored for them.
+whether it is restored after a host restart. A package script is resolved
+again by name; other command sessions and server-owned launches are refused:
+no program is stored for them. The Coding terminal
+offers Restart shell when its shell has exited, and Restart for an ended script
+(`TerminalSession.restart()`); Reconnect stays for a lost connection, and a
+watch-only view offers neither.
 
 ### Journal
 
@@ -568,6 +776,28 @@ and bytes) and appends segments to disk; compaction trims segments past the
 retention limit. Attach asks for `fromSeq`: served from the tail when
 covered, from disk when not, and a fresh snapshot otherwise.
 
+A shell's journal also records its size (#4625): a resize record (empty
+`data`, `resize: {cols, rows}`) when it starts and whenever its PTY is
+resized, appended in the same turn as the resize so the output the PTY
+writes for the new size follows it, and again at the start of each segment,
+since compaction drops whole segments. A size equal to the last one adds
+nothing; a command session records none. ConPTY repaints its whole screen
+for a new size, and replayed at another size that repaint lands on lines that
+had scrolled; the view therefore parses replayed output at its recorded size
+and then returns to its own. Journals written before resize records replay as
+before, at the view's size. An older Station cannot read a journal with
+resize records. Resize metadata counts against the pending-write, memory and
+read budgets. With history off, the tail evicts whole older replay windows
+and restates the effective size before retained output, so replay keeps its
+recorded grid even after the original resize has been evicted. An incremental
+reconnect resumes after the last applied sequence, which may omit the size
+record effective there. The view retains that size across the disconnect and
+applies it before replay output, including when the program exited or failed
+while offline; replay completion restores the viewer's size. A reset, session
+replacement or full rebuild from retained history discards the cached size
+and reconstructs it in history order. An unsized prefix uses the viewer's
+size until a recorded size arrives.
+
 Retention is configurable in Settings › Host options (implemented, #3994):
 
 | Setting (`AppConfig` key) | Default | Range | Notes |
@@ -575,8 +805,8 @@ Retention is configurable in Settings › Host options (implemented, #3994):
 | Keep terminal history (`terminalHistoryEnabled`) | On | | Off: terminals opened afterwards keep only the in-memory tail and write nothing to disk |
 | Terminal history location (`terminalHistoryDirectory`) | `<home>/terminal-journals` | absolute path | Ended terminals' journals move there; a running one moves after it ends |
 | Terminal history maximum age (`terminalHistoryMaxAgeDays`) | 30 days | 1–3650 | An ended terminal's journal is deleted this long after it ended |
-| Terminal history per terminal (`terminalHistoryMaxTerminalMiB`) | 16 MiB | 1–1024 | Oldest segments are compacted away first |
-| Terminal history total (`terminalHistoryMaxTotalMiB`) | 1024 MiB | 16–1048576, at least the per-terminal size | The oldest ended terminals are expired first; running ones are pinned |
+| Maximum history per terminal (`terminalHistoryMaxTerminalMiB`) | 16 MiB | 1 MiB–1 GiB | Oldest segments are compacted away first |
+| Maximum total history (`terminalHistoryMaxTotalMiB`) | 1024 MiB | 16 MiB–1 TiB, at least the per-terminal maximum | The oldest ended terminals are expired first; running ones are pinned |
 
 The service reads them before each open and each usage read, and on start,
 so a change applies without a restart. Settings shows usage per Project
@@ -587,33 +817,57 @@ its range, a relative location and a total below the per-terminal size are
 refused with the setting's name, not clamped; an agent cannot move the
 location. Defaults are starting points to tune once real usage is measured.
 
+Journals are private to the user Station runs as. On POSIX their directories
+are 0700 and files 0600. On Windows those modes set no ACL, and a journal
+would inherit its location's (on a non-system drive or a shared folder this
+commonly admits Authenticated Users or Users), so before anything is written
+the [journal privacy](../../src-server/services/terminal/terminal-journal-privacy.ts)
+establishes the protected current-user DACL Station uses for its other
+private files. A location Station owns (the default, or one it created) is
+protected once and its journals inherit that; an existing folder the person
+chose keeps its own ACL and each journal directory in it is protected
+instead, and so is a journal moved there. A location where this cannot be
+established (a drive without Windows permissions) is refused when it is
+chosen in Settings, and a terminal is refused rather than journaled there.
+The [privacy suite](../../src-server/services/terminal/__tests__/terminal-journal-privacy.process.test.ts)
+reads the real DACLs on Windows.
+
 ### Transport
 
 One authenticated WebSocket per client at `/api/terminal/socket` on the main
 origin, multiplexing every terminal the client has open as channels. This
 costs one of the browser's per-origin HTTP/1.1 connections (see
 [ADR 0018](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md))
-and retires `port + 1` and `GET /api/system/terminal-port`. Auth uses the
-existing first-frame gate and pairing scopes, with `terminal:operate` joined
-by a new `terminal:observe`.
+and retires `port + 1` and `GET /api/system/terminal-port`. Auth is a
+single-use ticket minted over HTTP and redeemed before the upgrade (part b2;
+the first-frame gate is gone), with `terminal:operate` joined by a new
+`terminal:observe`.
 
 - Control messages are small JSON frames (attach, detach, resize, restart,
   close, list, error).
 - Output and input are binary frames: a fixed header (kind, channel, sequence)
   followed by raw bytes. No JSON-escaping of terminal data.
+- A journal's resize record reaches a client offering `station.terminal.v2`
+  as a resize frame with its own sequence (#4625), acknowledged like output
+  and free of output credit; a version 1 client gets that sequence as empty
+  output.
 - Input is coalesced per animation frame on the client.
 - Flow control is a per-channel credit window acknowledged by the client, so
   a flooding shell cannot starve other channels or grow server memory.
 - Reconnect is automatic with backoff, and every channel resumes from its
   last acknowledged sequence.
 
-A decision record will supersede the terminal exception in ADR 0018 when the
-transport lands.
+[A decision record](../decisions/terminal-same-origin-only.md) supersedes the
+terminal exception in ADR 0018.
 
 #### Remote devices
 
-Terminals work fully over every route Station serves, including the relay
-and broker, governed only by permissions. A paired device or principal gets
+Terminals work over the same-origin routes Station serves (a UI or API
+port, a same-origin proxy, a tailnet name, the relay's HTTP route and the
+native shells), governed only by permissions. The browser broker
+(DataChannel) route is intentionally unsupported: it has no socket path, and
+the SDK refuses it with `raw-egress-unavailable` before dialing. The rest of
+this section is the original proposal. A paired device or principal gets
 what its scopes grant: `terminal:observe` to watch, `terminal:operate` to
 type, resize, restart, and close, each checked per project. The relay and
 broker carry the terminal socket like any other authenticated stream; their
@@ -683,13 +937,16 @@ this, so the Ghostty surface had to ship with an equivalent:
 - **Announcements.** New output is announced through a polite live region,
   coalesced and rate-limited so a flooding command does not drown the
   reader. Bell, shell exit, and a finished script run are announced.
-- **Screen reader mode** in terminal settings, defaulting on when the
-  operating system reports a screen reader. When off, the mirror is not
-  kept, so sighted users pay nothing for it.
+- **Screen reader mode** in Settings. Implemented as a device preference,
+  off by default: browsers report no screen reader, so it cannot default on
+  when one is active. When off, the mirror is not kept, so sighted users pay
+  nothing for it.
 - **Keyboard parity.** Everything in the context menu, find, links, splits,
   and the drawer is reachable from the keyboard, with visible focus and
   shortcuts listed in the shortcut registry. Focus can always leave the
   terminal with a documented key, since the terminal otherwise captures Tab.
+  Implemented for the view's own keys (listed in the shortcuts sheet); splits
+  and drawer shortcuts do not exist yet.
 - **Contrast and motion.** Theme colors meet the design system's contrast
   rules in light and dark; cursor blink follows reduced-motion settings.
 - **Mobile.** The mirror works with VoiceOver and TalkBack in the mobile
@@ -717,7 +974,9 @@ this, so the Ghostty surface had to ship with an equivalent:
   infers a process from equal pane keys.
 - Default shortcuts: toggle drawer, new terminal, split, split vertical,
   close, find. Registered in the shortcut registry so they appear in the
-  shortcut list.
+  shortcut list. Not implemented: only the view's own keys are listed (see
+  the [emulator boundary](#emulator-implementation-boundary-3994-phase-3)),
+  and there are no splits or groups (owner decision, 2026-10-31).
 
 ### Plugins
 
@@ -767,7 +1026,7 @@ is the sample plugin.
 ### Agent integration
 
 - **Add to chat** attaches a selection with its line range and cwd, through
-  the existing credential scan.
+  the existing credential scan. Implemented, without the line range.
 - **Script runner** runs project scripts and chat code blocks in a visible
   terminal, opening a new one if the active terminal is busy, and reports
   exit codes through the end marker.
@@ -779,6 +1038,39 @@ is the sample plugin.
 
   Both are recorded in the thread's activity.
 
+**Implemented (#3994).**
+
+- **Script runner.** The Coding terminal's New terminal list offers the
+  binding directory's `package.json` scripts. Choosing one runs it by name as a
+  command session (`launch: {kind: 'script', name}`, no PTY), through the
+  package manager its `packageManager` field or lockfile names. The script's
+  tab shows Running, Exit N (positive for 0) or Failed. Restart resolves the script again
+  by name under the same id, so the earlier run stays above the new one. An
+  ended run keeps its tab until it is closed or the script runs again. The
+  view starts a new line at each bare line feed, since a program without a
+  PTY writes no carriage returns; the journal keeps its bytes. Script runs are
+  retained with shells, not in the agent command pool. Running scripts from
+  chat code blocks and the end-marker busy check remain open.
+- **Agent tools.** `terminal_run` records a request and returns at once; the
+  person sees a card above the composer with the exact command and the
+  absolute directory, and approves (Run) or declines that one run; for a
+  minute after an approved run ends, a note says how it ended. Owner
+  decision: ask each time, with no remembered approval. An approved run starts
+  as a command session in the agent's `thread:<id>` binding as the approving
+  person, under their terminal authority, and is refused if its directory no
+  longer resolves to the one shown. `terminal_read` follows a run's state and
+  pages its output by sequence. An unanswered request expires after ten
+  minutes, at most three wait per chat and 64 across all chats (expired ones
+  are swept before another is admitted), at most 512 are retained, and
+  requests live in memory. Reading a
+  terminal the person shares with the thread is not implemented; an agent
+  reads only its own runs.
+- **Add to chat.** The terminal menu's Add to chat puts the selection in the
+  chat's composer as a terminal chip, after the credential scan. It names the
+  shell's directory when the host can read it; a supervisor workload's cannot
+  be read, so that chip names none. The chip is sent with the next message as
+  a literal fenced block. Line ranges are not recorded.
+
 ## Migration
 
 | Current surface | Outcome |
@@ -786,7 +1078,7 @@ is the sample plugin.
 | `port + 1` WebSocket, `GET /api/system/terminal-port`, SDK `fetchTerminalPort` | Removed ([decision](../decisions/terminal-same-origin-only.md)) |
 | `DELETE /api/projects/:slug/terminals/:terminalId` | Kept, backed by the new session store; the server rejects an id whose session is not in `:slug` |
 | Project-scoped terminal ids | Mapped once to new instance-unique ids when their history and stored tabs are imported |
-| `/api/orchestration/processes/terminals*` and `TerminalProcessSummary`/`Detail` | Re-pointed at the journal; contract shapes kept |
+| `/api/orchestration/processes/terminals*` and `TerminalProcessSummary`/`Detail` | Re-pointed at the journal; contract shapes kept, except `cwd` is null for a caller who may only observe |
 | `POST /api/coding/exec` fallback | Kept for hosts without node-pty |
 | `PAIRING_SCOPE_TERMINAL_OPERATE` | Kept; `terminal:observe` added |
 | `terminalShell` setting, `TerminalCapability`, system-status `terminal` | Kept |
@@ -839,14 +1131,197 @@ verification.
   merges.
 - End to end: open, reload, restart the server, and confirm the same shell
   (same PID) and no lost output; repeat on the mobile webview and Windows.
+  On Windows this runs as
+  [`tests/live/terminal-restart-journey.mjs`](../../tests/live/terminal-restart-journey.mjs)
+  (`npm run test:live:terminal-restart -- --out <dir>`):
+  real Chromium against an isolated `station start` (own temp home and
+  ports), switching on terminal screen reader mode in Settings and reading
+  the rendered text from its mirror. See the Windows/ConPTY item for the run.
 - Retention and restore (#3994): the
   [retention suite](../../src-server/services/terminal/__tests__/terminal-retention.process.test.ts)
-  runs real POSIX PTYs for restore after a host restart (new PID, same
+  runs real PTYs for restore after a host restart (new PID, same
   directory, divider, no re-run), no restore over a reattached or
   self-ended shell, age expiry, location migration, history off, the total
   budget, usage and clearing, stable ordinals, and a two-client race on a
-  real loopback server that yields one shell. ConPTY is not qualified there.
+  real loopback server that yields one shell.
+- Windows/ConPTY (#3994): the session, real-socket and retention suites type
+  into cmd.exe on ConPTY through a
+  [shared shell fixture](../../src-server/services/terminal/__tests__/fixtures/real-shell.ts),
+  beside the supervisor-host, command-session and
+  [real-supervisor handoff](../../src-server/services/terminal/__tests__/supervisor-terminal.real.test.ts)
+  suites that already did, and the command-process suite; the required
+  Windows PR check runs all seven
+  (`npm run test:windows:portable`), with the script-runner and agent-run
+  suite (below). Cases built on POSIX job control (fork, `setsid`, HUP, `ps`)
+  stay POSIX-only. ConPTY is a renderer, not a byte pipe, and the suites assert the
+  differences: the journal records ConPTY's rendering (cursor moves at
+  wrapped rows, a title reset after each program, a whole-screen repaint
+  after a resize), so a newline-free 8 MiB stream becomes about 105,000 rows
+  and the 5000-line retention keeps the newest of them; and cmd's `type`
+  never hands ConPTY a file's 8-bit C1 controls. ConPTY may also write a title update or a
+  cursor show between two characters of one printed word, so on Windows a
+  check of printed text reads the characters with their ECMA-48 control
+  functions removed, while checks of the link filters read the bytes.
+
+  Run on Windows 11 Pro 26200 (Ryzen 5 7600X, Node 24.18.0, node-pty 1.1.0,
+  cmd.exe, Chromium 156): the vitest command of `test:windows:portable` (its 13
+  files, `--maxWorkers=1 --no-file-parallelism`) passed 157 tests (31
+  POSIX-only skipped) at revision `76af54e`, on a saturated host. Fault injection,
+  each reverted with `git checkout` and rerun green: removing the Windows
+  tree kill, making ConPTY resize a no-op, skipping restore, starting a
+  resumed channel one record late, disabling the open-or-adopt reservation
+  and writing the old restore divider each failed the case that names the
+  behavior.
+  `node tests/live/terminal-restart-journey.mjs` passed at `8d1c4f9` (the
+  same code; only this document uncommitted): a reload and
+  `station restart` (a supervisor handoff) kept the shell's PID, a program
+  printing 40 numbered lines across both lost none and the journal's
+  sequence stayed contiguous; a full stop and start restored the same
+  terminal under a new PID in the same directory, with the earlier output
+  and the divider above it in the rendered terminal.
+
+  Fixed on the way (#3994): the in-process host's close and core stop left a
+  shell's descendants without a console running (see
+  [whole-store retention](#whole-store-retention-and-process-custody)); and a
+  restored shell's divider and earlier output were erased from the rendered
+  terminal by the new ConPTY's first frame, which clears the screen and
+  paints from its top-left. On Windows the divider is now followed by a
+  screenful of line feeds, so both move into scrollback first. And on a
+  loaded host, close followed `taskkill` with node-pty's `kill()` when the
+  exit event was late, which signalled the dead shell's pid five seconds on,
+  and a first fix that skipped `kill()` left every closed shell's ConPTY open
+  (see the same section). The adapter suite closes real ConPTY shells by
+  `taskkill` and by `exit`, and fails on a leaked output-reader thread or a
+  later signal to the old pid; the supervisor-host suite holds the exit back
+  past the old grace and fails if the host calls `kill()`.
+- Execution authority (#2497, #492): the
+  [authority suite](../../src-server/services/terminal/__tests__/terminal-execution-authority.test.ts)
+  runs on every platform with a fake shell host. It covers a shell kept ended,
+  with its recorded and journaled reason, when its binding moved, moved
+  beneath a subdirectory, or no longer resolves, and one reopened when the
+  binding still resolves where it was. It also covers an agent command
+  refused for a `workspace` or unstamped session, for another binding, for a
+  session re-confined before the spawn, and without the host's check. The
+  [adapter suite](../../src-server/providers/__tests__/acp-adapter-terminal-authority.test.ts)
+  drives `terminal/create` through the callbacks `AcpAdapter` builds for a
+  live session, with and without terminal sessions: a `host` session runs,
+  a `workspace` one gets `-32600`, and a turn that re-confines the session
+  refuses its next command.
+- Phone (#3994, 2026-11-04, revision `031fed73e8`): real Android Chrome
+  124.0.6367.219 with Gboard on the Android 35 x86_64 emulator (Medium Phone,
+  1080×2400), typed through taps on Gboard's keys and `adb shell input`,
+  against an isolated Station on Windows 11 (cmd.exe). Verified: tapping the
+  terminal raises the keyboard; typing, Backspace and Send run the command;
+  the key bar's ^C (interrupting `ping -t`), Esc, Tab completion, ↑ history
+  and sticky Ctrl with a Gboard letter; the cursor row and key bar stay inside
+  the visual viewport with the keyboard open or closed and in landscape; a
+  reload keeps the same shell; `exit` then Restart shell; a second shell's tab
+  and closing it; Home and back redraws the screen; a long press selects a
+  word, Add to chat puts it in the open chat's composer, and the sent message
+  reaches the model with the output as a fenced block. Before the fixes above,
+  Send and Backspace typed nothing, the screen stayed blank after Home and
+  back, and a long press stopped the terminal. The
+  [phone keyboard journey](../../tests/terminal-mobile-keyboard.spec.ts) (Pixel 7
+  emulation, a real shell on an isolated Station, `smoke-live` and the PR
+  smoke contract) passed on macOS and failed with all the fixes, the renderer
+  fix or the selection fix reverted.
+- Desktop (#3994, same revision): Chromium at 1440×900 on the same Station
+  typed and ran a command, selected by drag and double click without stopping
+  the terminal, and opened the menu with Copy and Add to chat enabled.
+- Windows host (#3994, 2026-11-04, Windows 11 26200): the Desktop app's
+  WebDriver debug build (`--features webdriver`, which compiles on Windows only
+  with `tauri-plugin-wdio-webdriver` 1.5.1) started its bundled Station, opened
+  the Coding terminal, and a command typed through WebView2's DevTools input
+  ran; the plugin's own keystrokes are synthetic DOM events, which produce no
+  `beforeinput`, so they cannot type into a terminal. On the isolated Station,
+  PowerShell 7.6, Windows PowerShell 5.1 and Git Bash each ran a command,
+  stopped a long one with Ctrl+C, reported the width the view sized them to
+  after a resize, and restarted after `exit`. The
+  [script-runner and agent-run suite](../../src-server/services/terminal/__tests__/terminal-runs.process.test.ts)
+  runs on Windows (and in `test:windows:portable`): package managers' batch
+  shims run through cmd.exe, an approved command reaches cmd with its quotes
+  as shown, and both fail when their fix is reverted.
+- Windows command custody and resize replay (#4624, #4625; Windows 11 26200,
+  Node 24.18, revision `cd72116f20`): the
+  [command-process suite](../../src-server/services/terminal/__tests__/command-process.process.test.ts),
+  now in `test:windows:portable`, starts real commands through the Job guard.
+  Stop and the output cap end a detached grandchild whose parent had already
+  exited; typed input reaches a command in its Job; arguments arrive as Node
+  passes them; a command that exits by itself leaves its detached child
+  running; and a guard that does not confirm the Job ended makes Stop fail.
+  (Node ends a non-detached child together with its parent through libuv's own
+  kill-on-close job, so only a detached descendant can be orphaned this way.)
+  The [retention suite](../../src-server/services/terminal/__tests__/terminal-retention.process.test.ts)
+  resizes a real ConPTY cmd.exe from 80x24 to 80x10 after 40 rows, checks the
+  journal's resize records and their order, and replays the records through
+  the SDK's Ghostty fixture in a 100x30 view: every row survives. The
+  [controller suite](../../packages/sdk/src/__tests__/terminal-view/controller.test.ts)
+  replays a ConPTY-style repaint through the real engine; without the recorded
+  sizes the lines that had scrolled are overwritten. Fault injection, each
+  restored to its original bytes: starting commands without the guard failed
+  both orphan cases, a guard that keeps its Job after a natural exit failed the
+  background-child case, a journal without resize records failed the resize
+  case, and the view or store ignoring sizes failed their cases; the restored
+  suites passed.
+
 - Fault injection for each isolation check and for the query stripping.
+- Listener isolation (#3994): each store session notifies only its own
+  subscribers and output never enters React state; the
+  [store suite](../../packages/sdk/src/__tests__/terminal-session-store.test.ts)
+  and the [panel suite](../../src-ui/src/components/coding-layout/__tests__/TerminalPanel.test.tsx)
+  fail when a channel's events reach another session or output re-renders a
+  panel.
+
+**NOT_VERIFIED.** No journey has run on a physical phone, the iOS shell, or
+the Desktop app on macOS or Linux. The Android shell was not exercised: the CI debug APK of
+`470f8b49` installed on the emulator but stopped at "Station couldn't finish
+starting: saved mobile Station metadata is missing after initialization;
+refusing to recreate it", also after its data was cleared. An agent's
+`terminal_run` was not approved from a phone: a Station-native agent's call
+was refused as unattended in a chat started from the composer, and a Claude
+Code chat in a Project was not offered the tool. Desktop copy to the system
+clipboard was not read back. On Windows, a Station with no Job guard (the
+Desktop app's bundled server stages none yet) still runs commands without a
+Job, so there Stop does not reach a descendant whose parent already exited.
+Replay at recorded sizes was checked with cmd.exe on ConPTY and a synthetic
+repaint, not with full-screen programs or other shells. Earlier Windows floors
+lost a forked worker without an assertion or diagnostic. Issue #4626 now records
+the captured access violation (`0xc0000005`) and a controlled reproduction in
+node-pty 1.1's unsynchronized native handle-table removal. The exact
+1.2.0-beta.18 dependency includes the upstream locking and cancellation fixes;
+the Windows adapter suite checks positive-PID admission, an isolated concurrent
+exit/resize child, paused silent exit cleanup, and late vendor readiness after
+cancellation. Qualification of a specific run remains tied to its recorded
+source and installed binary.
+
+The floor ([`scripts/windows-portable-floor.mjs`](../../scripts/windows-portable-floor.mjs))
+continues to run every isolated terminal suite, fails any crash, and never
+retries it. Coordinator PID/code/signal records remain in the Windows artifact.
+A failed invocation also retains how each worker ended and whether Vitest had
+asked it to stop (its normal SIGTERM teardown), any Node fatal-error report,
+and the Application log's crash entries. Vitest itself reports only "Worker
+exited unexpectedly".
+
+Separately, "Terminal process-group cleanup did not settle" (a shell's cleanup
+missing its six second deadline) failed the retention suite on two other
+branches and the socket suite's credit-backpressure case on this one. The
+error now names the step still pending: the tree kill and its result,
+node-pty's exit event, the last output and whether output was paused. The cause
+of those cleanup-deadline failures remains unestablished; the native race
+evidence does not attribute them. The screen reader mode has not been used with real
+assistive technology (VoiceOver, NVDA, TalkBack; the Windows machine above
+has no NVDA), and the manual screen reader pass listed above has not
+happened. The browser broker (DataChannel) route is unsupported by design,
+not untested.
+
+Still open after the execution-authority work: a `workspace` session's
+agent command is refused, not run confined. A confined terminal for Project
+members and shared agents, with its receipt, remains #2497's. Hosted terminal,
+file and artifact authority across tenants, revocation and restart races
+remains #492's; restore is bound to the current binding, but terminal records
+still carry no tenant or principal ownership. Restore against a moved binding
+is proved with a fake host; real PTYs, on POSIX and on ConPTY, cover only a
+removed Project.
 
 ## Open questions
 

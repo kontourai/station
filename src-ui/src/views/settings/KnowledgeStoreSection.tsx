@@ -1,8 +1,9 @@
 /**
  * Settings card for the first registered personal Knowledge root.
- * The scope tag also includes read-only conversation roots; this UI selection
- * is not a server-enforced one-writable-store invariant. Obsidian connection
- * still requires validation of the exact currently entered path.
+ * The scope tag also covers the read-only conversation root and private
+ * memory roots, which this selection skips; it is not a server-enforced
+ * one-writable-store invariant. Obsidian connection still requires validation
+ * of the exact currently entered path.
  */
 import {
   useCreateKnowledgeRootMutation,
@@ -10,18 +11,22 @@ import {
   useKnowledgeRootsQuery,
   useValidateKnowledgeRootMutation,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ArchiveGlyph, BrainGlyph } from '../../components/icons/Glyph';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './KnowledgeStoreSection.css';
+import { MemoryErasurePreview } from './MemoryErasurePreview';
+import { MemoryReview } from './MemoryReview';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 
 const PERSONAL_DEFAULT_ADAPTER_ID = 'kit-default-store';
 const OBSIDIAN_ADAPTER_ID = 'kit-obsidian-store';
+/** `root:conversations`: personal-scoped but read-only, so not the person's store. */
+const CONVERSATION_ADAPTER_ID = 'conversation-store';
 
 /** The connection form appears only while this UI's first-personal-root lookup is empty. */
 function ConnectObsidianVault() {
@@ -138,7 +143,12 @@ function ConnectObsidianVault() {
   );
 }
 
-export function KnowledgeStoreSection() {
+/** `children`: this card's Station setting rows; `SettingsView` owns their draft and save. */
+export function KnowledgeStoreSection({
+  children,
+}: {
+  children?: ReactNode;
+} = {}) {
   const { navigate } = useNavigation();
   const rootsQuery = useKnowledgeRootsQuery({ keepPreviousData: false });
   const adaptersQuery = useKnowledgeAdaptersQuery({ keepPreviousData: false });
@@ -154,6 +164,8 @@ export function KnowledgeStoreSection() {
       title="My knowledge store"
       id="section-knowledge"
     >
+      <MemoryReview />
+      <MemoryErasurePreview />
       <div {...settingsRow('personal-knowledge-store')} tabIndex={-1}>
         <p className="knowledge-store-section__intro">
           Optional. Add a personal knowledge store when you want agents to keep
@@ -166,7 +178,7 @@ export function KnowledgeStoreSection() {
           <button
             type="button"
             className="button button--link"
-            onClick={() => navigate('/connections/knowledge')}
+            onClick={() => navigate('/customize/knowledge')}
           >
             Open Knowledge infrastructure
           </button>
@@ -193,7 +205,10 @@ export function KnowledgeStoreSection() {
         ) : (
           (() => {
             const personalRoot = (rootsQuery.data ?? []).find(
-              (root) => root.scope.kind === 'personal',
+              (root) =>
+                root.scope.kind === 'personal' &&
+                root.readPolicy === undefined &&
+                root.adapterId !== CONVERSATION_ADAPTER_ID,
             );
 
             if (!personalRoot) {
@@ -267,6 +282,7 @@ export function KnowledgeStoreSection() {
           })()
         )}
       </div>
+      {children}
     </SettingsSection>
   );
 }

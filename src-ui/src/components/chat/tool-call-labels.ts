@@ -16,6 +16,11 @@
  * this doesn't invent a second naming scheme.
  */
 import {
+  type StationToolPhase,
+  stationToolOf,
+  stationToolPhrase,
+} from '@kontourai/station-contracts/station-tool-phrases';
+import {
   displayLines,
   displayText,
   hiddenLinesMarker,
@@ -33,6 +38,8 @@ export type ToolCallKind =
   | 'delete'
   | 'exec'
   | 'search'
+  /** #3418: one of Station's own tools, worded by its phrase. */
+  | 'station'
   | 'other';
 
 interface KindVerbs {
@@ -72,6 +79,8 @@ const KIND_VERBS: Record<ToolCallKind, KindVerbs> = {
     progressiveVerb: 'Searching',
     pendingVerb: 'Search',
   },
+  // Only reached for a Station tool the phrase table does not word.
+  station: { verb: 'Used', progressiveVerb: 'Using', pendingVerb: 'Use' },
   other: { verb: 'Used', progressiveVerb: 'Using', pendingVerb: 'Use' },
 };
 
@@ -400,6 +409,7 @@ function stringField(args: Record<string, unknown>, keys: string[]) {
 const FILE_PATH_KEYS = [
   'file_path',
   'path',
+  'Path',
   'filePath',
   'filepath',
   'notebook_path',
@@ -548,7 +558,7 @@ function hasCallTarget(args: unknown): boolean {
 function hasCommandArgument(args: unknown): boolean {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return false;
   const a = args as Record<string, unknown>;
-  const command = a.command ?? a.cmd ?? a.cmdline;
+  const command = a.command ?? a.cmd ?? a.cmdline ?? a.CommandLine;
   return (
     (typeof command === 'string' && command.trim().length > 0) ||
     (Array.isArray(command) && command.length > 0)
@@ -578,6 +588,16 @@ export interface ToolCallIdentity {
   toolName?: string;
   toolKind?: unknown;
   args?: unknown;
+  /** The MCP server, when the engine reports it apart from a bare name. */
+  server?: unknown;
+}
+
+/** The Station tool a call is, by its name and the engine's server field. */
+function stationToolOfCall(call: { toolName?: unknown; server?: unknown }) {
+  return stationToolOf(
+    typeof call.toolName === 'string' ? call.toolName : undefined,
+    typeof call.server === 'string' ? call.server : undefined,
+  );
 }
 
 /**
@@ -586,7 +606,7 @@ export interface ToolCallIdentity {
  * 1. a command argument: whatever the call is called, if it carries a
  *    command it runs one, and the row must say so and show it — a `read`
  *    kind on `bash {command: 'rm -rf ~'}` must never read "Read bash";
- * 2. the engine's own `toolKind` (ACP engines report one per call);
+ * 2. the engine's own specific `toolKind` (ACP engines report one per call);
  * 3. a tool NAME — any single token, including dotted or colon-scoped MCP
  *    names (`fs.write_file`, `filesystem:edit_file`, `shell.exec`) — by its
  *    words; a write shown as a read on an approval card is the unsafe
@@ -598,10 +618,16 @@ export interface ToolCallIdentity {
  * > gsd.mjs` guessed a read in one render and a search in another.
  */
 export function classifyToolCall(call: ToolCallIdentity): ToolCallKind {
+  // #3418: Station tools first, so `terminal_run` (#3994) reads "Asked to
+  // run …", never "Ran …".
+  if (stationToolOfCall(call)) return 'station';
   if (hasCommandArgument(call.args)) return 'exec';
-  if (typeof call.toolKind === 'string' && call.toolKind in ENGINE_KIND) {
-    return ENGINE_KIND[call.toolKind]!;
-  }
+  const engineKind =
+    typeof call.toolKind === 'string' &&
+    Object.hasOwn(ENGINE_KIND, call.toolKind)
+      ? ENGINE_KIND[call.toolKind]
+      : undefined;
+  if (engineKind && call.toolKind !== 'other') return engineKind;
   const name = call.toolName?.trim();
   if (name && !/\s/.test(name)) {
     const byName = classifyToolName(name);
@@ -612,7 +638,7 @@ export function classifyToolCall(call: ToolCallIdentity): ToolCallKind {
     }
     if (byName !== 'other') return byName;
   }
-  return classifyToolArgs(call.args);
+  return engineKind ?? classifyToolArgs(call.args);
 }
 
 /** Every displayed target passes through here: sanitised (`displayText`)
@@ -851,7 +877,7 @@ function extractTarget(
   }
 
   if (kind === 'exec') {
-    const command = a.command ?? a.cmd ?? a.cmdline;
+    const command = a.command ?? a.cmd ?? a.cmdline ?? a.CommandLine;
     if (typeof command === 'string' && command.trim()) {
       return commandTarget(command, trimEnv);
     }
@@ -891,10 +917,29 @@ export function runningCallLabelParts(
   args: unknown,
   label: string,
 ): { verb: string; target: string } | undefined {
+  // A Station phrase is not a verb and a target.
+  if (kind === 'station') return undefined;
   const target = extractTarget(kind, args, true);
   const verb = KIND_VERBS[kind].progressiveVerb;
   return target && label === `${verb} ${target}` ? { verb, target } : undefined;
 }
+
+/** What a Station call's phrase may read beyond the call itself (#3418). */
+export interface StationCallNaming {
+  /** The MCP server, when the engine reports it apart from a bare name. */
+  server?: unknown;
+  /** A Session's title by its id, when the reader knows it. */
+  sessionTitle?: (sessionId: string) => string | undefined;
+}
+
+/** Only an observed success takes the past tense; anything unsettled is bare. */
+const STATION_PHASE: Record<ToolCallPhase, StationToolPhase> = {
+  done: 'done',
+  running: 'running',
+  proposed: 'pending',
+  failed: 'pending',
+  unresolved: 'pending',
+};
 
 /** e.g. "Read app.tsx" (done), "Running npm run build:ui" (in flight),
  * "Edit approved.txt" (proposed, awaiting approval), "Edit config.json"
@@ -905,11 +950,24 @@ export function callLabel(
   toolName: string,
   args: unknown,
   phase: ToolCallPhase | boolean,
+  station?: StationCallNaming,
 ): string {
   const cfg = KIND_VERBS[kind];
   // Boolean form kept for the batch classifier's in-progress flag.
   const resolved: ToolCallPhase =
     typeof phase === 'boolean' ? (phase ? 'running' : 'done') : phase;
+  if (kind === 'station') {
+    const tool = stationToolOfCall({ toolName, server: station?.server });
+    const phrase =
+      tool &&
+      stationToolPhrase(tool.tool, STATION_PHASE[resolved], {
+        args,
+        ...(station?.sessionTitle
+          ? { sessionTitle: station.sessionTitle }
+          : {}),
+      });
+    if (phrase) return phrase;
+  }
   const verb =
     resolved === 'running'
       ? cfg.progressiveVerb

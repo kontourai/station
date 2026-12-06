@@ -44,8 +44,12 @@
  * linked too for a `worktree add`. Before the copy is removed, the creation
  * owner validates the new registration and canonicalizes its `.git` pointer:
  * older Git versions can name the temporary copy's linked worktrees path. The copy's `packed-refs`
- * is a link, which a rewrite would replace in the copy alone, so no
- * operation that repacks or deletes refs runs this way.
+ * is a link (a copy where links need privilege), which a rewrite would
+ * replace in the copy alone, so no operation that repacks or deletes refs
+ * runs this way. Task worktree finalization (#4507) deletes its branch with
+ * `update-ref` against the repository's real git directory instead, with
+ * hooks off as for every call (`spawnGit` sets `core.hooksPath` to the null
+ * device), and then checks the ref is gone.
  *
  * WHAT A SWAP CAN STILL DO. `objects` and `refs` are links to PATHS, and
  * git opens them when it runs. A member can swap `.git`, or a folder above
@@ -92,6 +96,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { execGit } from '../../utils/git-exec.js';
+import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import {
   type GitDirectoryCheckOptions,
   gitDirectoryInsideProject,
@@ -142,6 +147,12 @@ export interface ProjectRepositoryReadOptions {
   timeoutMs?: number;
   /** See `GitDirectoryCheckOptions.storage`. */
   storage?: GitDirectoryCheckOptions['storage'];
+  /**
+   * The environment of the discovery calls. A caller that already owns the
+   * checkout and needs no account configuration passes
+   * `NO_GLOBAL_GIT_CONFIG_ENV`.
+   */
+  env?: NodeJS.ProcessEnv;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -158,7 +169,7 @@ const refused = (reason: string): ProjectRepositoryForRead => ({
 });
 
 function within(path: string, root: string): boolean {
-  return path === root || path.startsWith(root + sep);
+  return isCanonicalPathWithin(root, path);
 }
 
 /** The runner marks a child it killed on its deadline. */
@@ -179,7 +190,11 @@ type Discovery =
  * anything but exactly three lines (a path holding a line break) is
  * `unparseable` and is never guessed at.
  */
-async function discover(cwd: string, timeoutMs: number): Promise<Discovery> {
+async function discover(
+  cwd: string,
+  timeoutMs: number,
+  env?: NodeJS.ProcessEnv,
+): Promise<Discovery> {
   let stdout: string;
   try {
     ({ stdout } = await execGit(
@@ -190,7 +205,7 @@ async function discover(cwd: string, timeoutMs: number): Promise<Discovery> {
         '--git-dir',
         '--git-common-dir',
       ],
-      { cwd, encoding: 'utf-8', timeout: timeoutMs },
+      { cwd, encoding: 'utf-8', timeout: timeoutMs, ...(env ? { env } : {}) },
     ));
   } catch (error) {
     if (timedOut(error)) throw error;
@@ -270,7 +285,7 @@ export async function resolveProjectRepositoryForRead(
   options: ProjectRepositoryReadOptions = {},
 ): Promise<ProjectRepositoryForRead> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const found = await discover(folder, timeoutMs);
+  const found = await discover(folder, timeoutMs, options.env);
   if (!found.found) {
     return found.unparseable ? refused(UNPARSEABLE) : NOT_A_REPOSITORY;
   }
@@ -286,7 +301,7 @@ export async function resolveProjectRepositoryForRead(
   if (within(projectRoot, top)) {
     const confirmed = within(found.gitDir, projectRoot)
       ? null
-      : await discover(top, timeoutMs);
+      : await discover(top, timeoutMs, options.env);
     if (
       !confirmed?.found ||
       confirmed.top !== top ||
@@ -325,7 +340,7 @@ export async function resolveProjectRepositoryForRead(
 export async function requireProjectRepository(
   folder: string,
   projectRoot: string,
-  options: Pick<ProjectRepositoryReadOptions, 'storage'> = {},
+  options: Pick<ProjectRepositoryReadOptions, 'storage' | 'env'> = {},
 ): Promise<Extract<ProjectRepositoryForRead, { ok: true }>> {
   let root: string;
   let target: string;

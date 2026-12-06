@@ -32,6 +32,8 @@ import { KNOWN_ENVIRONMENT_SCHEMA_VERSION } from '@kontourai/station-contracts';
  */
 export function savedConnectionToKnownEnvironment(
   connection: SavedConnection,
+  /** The name a Station is shown by, where the host knows a better one. */
+  labelFor?: (connection: SavedConnection) => string | undefined,
 ): KnownEnvironment | null {
   if (connection.injected) return null;
   const hasHostTunnel = connection.accessMethods.some(
@@ -55,7 +57,7 @@ export function savedConnectionToKnownEnvironment(
     ...(connection.environmentId
       ? { environmentId: connection.environmentId }
       : {}),
-    label: connection.name,
+    label: labelFor?.(connection) ?? connection.name,
     source: hasHostTunnel ? 'ssh' : 'paired',
     endpoints,
     createdAt: now,
@@ -65,9 +67,12 @@ export function savedConnectionToKnownEnvironment(
 
 export function savedConnectionsToKnownEnvironments(
   connections: readonly SavedConnection[],
+  labelFor?: (connection: SavedConnection) => string | undefined,
 ): KnownEnvironment[] {
   return connections
-    .map(savedConnectionToKnownEnvironment)
+    .map((connection) =>
+      savedConnectionToKnownEnvironment(connection, labelFor),
+    )
     .filter(
       (environment): environment is KnownEnvironment => environment !== null,
     );

@@ -1,0 +1,23 @@
+{
+  "revision": "98cd0e49cca159043af019cc69fd728281a44bda",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the busy conversation wait against the shared open-phase owner and shell and connection guidance. The retry key uses the session's canonical conversation-open resolution. Automatic retries read the existing connection's open state while the visible busy wait remains active; they do not dispatch a message or grant write authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Reviewed managed Companion recovery. A successful current status read can settle the background check when the operation lock and pending receipts clear. Failed reads keep reconciliation pending. Read retries keep the existing authority scope and do not retry Companion mutations.","inputs":["src-ui/src/views/developer/CompanionManaged.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed managed Companion recovery. A successful current status read can settle the background check when the operation lock and pending receipts clear. Failed reads keep reconciliation pending. Read retries keep the existing authority scope and do not retry Companion mutations.","inputs":["src-ui/src/views/developer/CompanionManaged.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed managed Companion recovery. A successful current status read can settle the background check when the operation lock and pending receipts clear. Failed reads keep reconciliation pending. Read retries keep the existing authority scope and do not retry Companion mutations.","inputs":["src-ui/src/views/developer/CompanionManaged.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed managed Companion recovery. A successful current status read can settle the background check when the operation lock and pending receipts clear. Failed reads keep reconciliation pending. Read retries keep the existing authority scope and do not retry Companion mutations.","inputs":["src-ui/src/views/developer/CompanionManaged.tsx"]}
+  ]
+}

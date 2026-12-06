@@ -164,7 +164,6 @@ vi.mock('../contexts/open-chats-store', () => ({
     items: [],
     currentSessionIdByConversation: new Map(),
   }),
-  countOpenChatAttention: () => 0,
 }));
 
 vi.mock('../hooks/useActiveChatSessions', () => ({
@@ -177,6 +176,7 @@ vi.mock('../hooks/useActiveProject', () => ({
 }));
 
 vi.mock('../hooks/useBackgroundTasks', () => ({
+  useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => fixture.backgroundRunning,
 }));
 
@@ -269,7 +269,7 @@ vi.mock('../views/home/useInboxWorkItems', async (importOriginal) => {
 });
 
 vi.mock('../components/chat-dock/useChatDockActiveChatSync', () => ({
-  useChatDockActiveChatSync: () => {},
+  useChatDockActiveChatSync: () => ({ pendingChat: null }),
 }));
 
 vi.mock('../components/chat/ShareIntakeController', () => ({
@@ -752,7 +752,7 @@ describe('each row opens the existing surface', () => {
     await waitFor(() => expect(card()).not.toBeNull());
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Changed files — 2 on feature\/parser/,
+        name: /^Branch feature\/parser\s*2 changed files/,
       }),
     );
     expect(
@@ -775,7 +775,7 @@ describe('each row opens the existing surface', () => {
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open project — Demo project' }),
+      screen.getByRole('button', { name: /^Workspace Demo project/ }),
     );
     await waitFor(() =>
       expect(navigationStore.getSnapshot().pathname).toMatch(/demo/),
@@ -899,7 +899,7 @@ describe('the chip opens the rows as a sheet', () => {
     await screen.findByRole('dialog', { name: 'This chat' });
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Changed files — 2 on feature\/parser/,
+        name: /^Branch feature\/parser\s*2 changed files/,
       }),
     );
     await waitFor(() =>
@@ -1003,6 +1003,51 @@ describe('the card is not re-rendered by dock renders that change none of its fa
   });
 });
 
+describe('the card owns what it shows, so the More menu drops it', () => {
+  const menuRows = () => {
+    fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
+    const rows = screen
+      .getAllByRole('menuitem')
+      .map((row) => row.textContent ?? '');
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    return rows;
+  };
+
+  test("beside the transcript: Copy and Background tasks are the card's, not the menu's", async () => {
+    fixture.surfaceWidth = 1200;
+    renderDock();
+    await waitFor(() => expect(card()).not.toBeNull());
+    expect(
+      within(card()!).getByRole('button', { name: 'Copy chat ID' }),
+    ).toBeTruthy();
+    const rows = menuRows();
+    expect(rows).not.toContain('Copy chat ID');
+    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(false);
+  });
+
+  test('folded behind the chip: Copy leaves the menu, Background tasks stays with its count', async () => {
+    fixture.surfaceWidth = 919;
+    renderDock();
+    await waitFor(() => expect(chip()).not.toBeNull());
+    const rows = menuRows();
+    expect(rows).not.toContain('Copy chat ID');
+    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(true);
+    expectMoreCarriesRunning(2);
+  });
+
+  test('a card chunk that failed to load leaves every row in the menu', async () => {
+    fixture.cardChunk = 'failed';
+    fixture.surfaceWidth = 1200;
+    renderDock();
+    await screen.findByText('Unable to load this part of Station.');
+    const rows = menuRows();
+    expect(rows).toContain('Copy chat ID');
+    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(true);
+  });
+});
+
 describe('the Chat inventory footer', () => {
   test('is absent while no host has registered (no authority yet), never a standing loading label', async () => {
     fixture.authority = undefined;
@@ -1045,13 +1090,13 @@ describe('linked pull requests', () => {
     ];
     renderDock();
     const row = await screen.findByRole('button', {
-      name: '1 linked pull request — open chat details',
+      name: /^Pull requests\s*#42/,
     });
     expect(row.textContent).toContain('#42');
     expect(row.textContent).toContain('Parser fix');
     showSurfaceStub.mockClear();
     fireEvent.click(row);
-    expect(showSurfaceStub).toHaveBeenCalledWith('activity', {
+    expect(showSurfaceStub).toHaveBeenCalledWith('chat', {
       session: 'thread-1',
     });
   });
@@ -1112,7 +1157,7 @@ describe('on a phone', () => {
     await screen.findByRole('dialog', { name: 'This chat' });
     fireEvent.click(
       screen.getByRole('button', {
-        name: /^Changed files — 2 on feature\/parser/,
+        name: /^Branch feature\/parser\s*2 changed files/,
       }),
     );
     await waitFor(() =>

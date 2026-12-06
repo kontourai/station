@@ -5,6 +5,7 @@
  */
 import {
   applyChildWorkDelta,
+  CHILD_WORK_SUMMARY_MAX_CHARS,
   type ChildWorkDelta,
   type ChildWorkItem,
   type ChildWorkRegistryState,
@@ -320,7 +321,7 @@ describe('#2457 Claude child work, replayed from real captures', () => {
     'progress-summary',
     'subagent-permission',
   ] as const)(
-    '#1892 %s: both terminals settle, the child settles once, and the result survives',
+    '#1892 %s: terminal reports settle once and retain result provenance',
     (name) => {
       const { events } = replayClaudeTaskCapture(name);
       const deltas = deltasOf(events);
@@ -328,8 +329,12 @@ describe('#2457 Claude child work, replayed from real captures', () => {
         const settles = deltas.filter(
           (delta) => delta.kind === 'settle' && delta.childId === childId,
         );
-        // task_updated then task_notification: two settles on the wire…
-        expect(settles.length).toBe(2);
+        // task_updated and task_notification; a foreground return adds a report.
+        expect(settles.length).toBe(
+          name === 'task-subagents' && childId === agentTaskIds(name)[0]
+            ? 3
+            : 2,
+        );
         // …one terminal transition in the fold…
         expect(statusHistory(deltas, childId)).toEqual([
           'running',
@@ -340,6 +345,11 @@ describe('#2457 Claude child work, replayed from real captures', () => {
           (candidate) => candidate.childId === childId,
         );
         expect(item?.result?.summary).toBeTruthy();
+        expect(item?.result?.source).toBe(
+          name === 'task-subagents' && childId === agentTaskIds(name)[0]
+            ? 'tool-return'
+            : 'provider-summary',
+        );
         expect(item?.result?.handle).toMatchObject({ kind: 'transcript-file' });
         expect(item?.usage?.totalTokens).toBeGreaterThan(0);
       }
@@ -376,6 +386,34 @@ describe('#2457 Claude child work, replayed from real captures', () => {
       durationMs: 3677,
     });
     expect(item?.usageProvisional).toBeUndefined();
+  });
+
+  test('native task_updated failure text retains provider-error provenance', () => {
+    const { events } = replayClaudeTaskCapture('background-agent', {
+      rewrite: (lines) =>
+        lines.map((line) => {
+          const message = line.message;
+          if (message?.type !== 'system' || message.subtype !== 'task_updated')
+            return line;
+          return {
+            message: {
+              ...message,
+              patch: {
+                ...message.patch,
+                status: 'failed' as const,
+                error: 'Native task failure',
+              },
+            },
+          };
+        }),
+    });
+    const item = itemsOf(events).find(
+      (candidate) => candidate.result?.summary === 'Native task failure',
+    );
+    expect(item?.result).toMatchObject({
+      summary: 'Native task failure',
+      source: 'provider-error',
+    });
   });
 
   test('#1878 stop-task: Query.stopTask settles the child cancelled, never completed', () => {
@@ -462,6 +500,68 @@ describe('#2457 Claude child work, replayed from real captures', () => {
     ]);
     // Each run keeps its own spawning call.
     expect(items[1].parent?.toolCallId).not.toBe(items[2].parent?.toolCallId);
+  });
+
+  test('a backgrounded agent woken again under its ORIGINAL tool_use_id is a new running child each time', () => {
+    // A backgrounded agent that ends its turn waiting on its own background
+    // command settles; the command's notification then wakes it under the
+    // tool_use_id that started it. The second such wake collided with the
+    // first re-run's key and was dropped, so the agent worked on while
+    // Station listed no running child (and an idle park stopped its engine).
+    const lines = loadClaudeTaskCapture('nested-agent');
+    const [, inner, rerun] = expectedChildIds('nested-agent');
+    const rerunCall = rerun.slice(inner.length + 1);
+    const taskFrame = (line: (typeof lines)[number]) =>
+      line.message as
+        | { subtype?: string; task_id?: string; tool_use_id?: string }
+        | undefined;
+    const restartAt = lines.findIndex(
+      (line) =>
+        taskFrame(line)?.subtype === 'task_started' &&
+        taskFrame(line)?.tool_use_id === rerunCall,
+    );
+    const terminals = lines.filter(
+      (line, index) =>
+        index > restartAt &&
+        taskFrame(line)?.task_id === inner &&
+        (taskFrame(line)?.subtype === 'task_notification' ||
+          taskFrame(line)?.subtype === 'task_updated'),
+    );
+    // Premise, from the capture: the re-run starts and settles.
+    expect(restartAt).toBeGreaterThan(0);
+    expect(terminals.length).toBeGreaterThan(0);
+    const lastTerminal = lines.lastIndexOf(terminals.at(-1)!);
+    const wake = lines[restartAt];
+    const appendWakes = (captured: typeof lines) => [
+      ...captured.slice(0, lastTerminal + 1),
+      wake,
+      ...terminals,
+      wake,
+      ...terminals,
+      ...captured.slice(lastTerminal + 1),
+    ];
+    const { events } = replayClaudeTaskCapture('nested-agent', {
+      rewrite: appendWakes,
+    });
+    const deltas = deltasOf(events);
+    for (const woken of [`${rerun}:2`, `${rerun}:3`]) {
+      expect(statusHistory(deltas, woken)).toEqual(['running', 'completed']);
+    }
+    // Mid-wake (before its terminal), the woken run is the running child,
+    // and a stop addressed to it reaches the engine as the SDK task_id.
+    const { events: midWake, record } = replayClaudeTaskCapture(
+      'nested-agent',
+      { rewrite: appendWakes, stopAfterLine: lastTerminal + 1 },
+    );
+    expect(
+      itemsOf(midWake)
+        .filter((item) => item.status === 'running')
+        .map((item) => item.childId),
+    ).toContain(`${rerun}:2`);
+    expect(resolveClaudeChildStop(record, `${rerun}:2`)).toEqual({
+      taskId: inner,
+      childId: `${rerun}:2`,
+    });
   });
 
   test('#2457 R4: a stop addressed to a re-run reaches the engine as its SDK task_id', () => {
@@ -1339,5 +1439,189 @@ describe('#3163 Claude subagent model and transcript identity', () => {
         transcript: { kind: 'claude-subagent', agentId: outer },
       },
     });
+  });
+});
+
+test('#1879 the structured Agent return replaces a notification summary, not the last utterance', () => {
+  const { events } = replayClaudeTaskCapture('task-subagents', {
+    rewrite: (lines) =>
+      lines.map((line) => {
+        if (
+          line.message?.type === 'system' &&
+          line.message.subtype === 'task_notification'
+        )
+          return {
+            message: {
+              ...line.message,
+              summary: 'Now I will inspect the logs.',
+            },
+          };
+        return line;
+      }),
+  });
+  const [foreground, background] = agentTaskIds('task-subagents');
+  expect(
+    itemsOf(events).find((item) => item.childId === foreground)?.result,
+  ).toMatchObject({
+    summary: 'FOREGROUND DONE',
+    source: 'tool-return',
+    handle: { kind: 'transcript-file' },
+  });
+  expect(
+    itemsOf(events).find((item) => item.childId === background)?.result,
+  ).toMatchObject({
+    summary: 'Now I will inspect the logs.',
+    source: 'provider-summary',
+  });
+});
+
+test.each([
+  'foreign-agent',
+  'async-launch',
+  'missing-content',
+  'multiple-results',
+  'tool-error',
+  'missing-raw',
+] as const)('#1879 %s cannot establish a returned child result', (defect) => {
+  const { events } = replayClaudeTaskCapture('task-subagents', {
+    rewrite: (lines) =>
+      lines.map((line) => {
+        const message = line.message;
+        if (message?.type !== 'user' || message.parent_tool_use_id !== null)
+          return line;
+        const raw = message.tool_use_result;
+        if (
+          !raw ||
+          typeof raw !== 'object' ||
+          !('agentId' in raw) ||
+          !('status' in raw) ||
+          raw.status !== 'completed'
+        )
+          return line;
+        const content = message.message.content;
+        return {
+          message: {
+            ...message,
+            ...((defect === 'multiple-results' || defect === 'tool-error') &&
+            Array.isArray(content)
+              ? {
+                  message: {
+                    ...message.message,
+                    content:
+                      defect === 'multiple-results'
+                        ? [...content, ...content]
+                        : content.map((block) => ({
+                            ...block,
+                            is_error: true,
+                          })),
+                  },
+                }
+              : {}),
+            tool_use_result:
+              defect === 'missing-raw'
+                ? undefined
+                : {
+                    ...raw,
+                    ...(defect === 'foreign-agent'
+                      ? { agentId: 'foreign-child' }
+                      : {}),
+                    ...(defect === 'async-launch'
+                      ? { status: 'async_launched' }
+                      : {}),
+                    ...(defect === 'missing-content' ? { content: [] } : {}),
+                  },
+          },
+        };
+      }),
+  });
+  const [foreground] = agentTaskIds('task-subagents');
+  expect(
+    itemsOf(events).find((item) => item.childId === foreground)?.result,
+  ).toMatchObject({
+    summary: 'FOREGROUND DONE',
+    source: 'provider-summary',
+  });
+});
+
+test('#1879 long structured text is bounded and flagged without copying the Agent trailer', () => {
+  const { events } = replayClaudeTaskCapture('task-subagents', {
+    rewrite: (lines) =>
+      lines.map((line) => {
+        const message = line.message;
+        if (message?.type !== 'user') return line;
+        const raw = message.tool_use_result;
+        if (
+          !raw ||
+          typeof raw !== 'object' ||
+          !('status' in raw) ||
+          raw.status !== 'completed'
+        )
+          return line;
+        return {
+          message: {
+            ...message,
+            tool_use_result: {
+              ...raw,
+              content: [
+                {
+                  type: 'text',
+                  text: 'x'.repeat(CHILD_WORK_SUMMARY_MAX_CHARS),
+                },
+                { type: 'text', text: 'tail' },
+              ],
+            },
+          },
+        };
+      }),
+  });
+  const [foreground] = agentTaskIds('task-subagents');
+  expect(
+    itemsOf(events).find((item) => item.childId === foreground)?.result,
+  ).toMatchObject({
+    summary: 'x'.repeat(CHILD_WORK_SUMMARY_MAX_CHARS),
+    source: 'tool-return',
+    summaryTruncated: true,
+  });
+});
+
+test('#1879 a late return cannot attach to a different known child', () => {
+  const [foreground, background] = agentTaskIds('task-subagents');
+  const { events } = replayClaudeTaskCapture('task-subagents', {
+    rewrite: (lines) => {
+      const late = lines.find(
+        (line) =>
+          line.message?.type === 'user' &&
+          typeof line.message.tool_use_result === 'object' &&
+          line.message.tool_use_result !== null &&
+          'agentId' in line.message.tool_use_result &&
+          line.message.tool_use_result.agentId === foreground &&
+          'status' in line.message.tool_use_result &&
+          line.message.tool_use_result.status === 'completed',
+      );
+      if (late?.message?.type !== 'user')
+        throw new Error('missing captured return');
+      const raw = late.message.tool_use_result;
+      if (!raw || typeof raw !== 'object')
+        throw new Error('missing structured output');
+      return [
+        ...lines.filter((line) => line !== late),
+        {
+          message: {
+            ...late.message,
+            tool_use_result: { ...raw, agentId: background },
+          },
+        },
+      ];
+    },
+  });
+  const children = itemsOf(events);
+  expect(
+    children.find((item) => item.childId === foreground)?.result?.source,
+  ).toBe('provider-summary');
+  expect(
+    children.find((item) => item.childId === background)?.result,
+  ).toMatchObject({
+    summary: 'The output is:\n\n```\nbackground-ok\n```',
+    source: 'provider-summary',
   });
 });

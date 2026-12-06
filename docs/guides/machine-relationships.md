@@ -1,6 +1,7 @@
 # Computer relationships: pairing vs. remote work
 
-Station's Connections hub has one **Add computer** entry point. It routes to
+Station's Computers page (`/connections/computers`, hidden for the first release; devices are on
+the Station page at `/station`) has one **Add computer** entry point. It routes to
 device invitations, a Station connection, remote work over SSH, or native
 saved broker-route preparation based on what the user wants to do. The flows differ in **direction**
 (who reaches whom), **trust model**, and **what becomes possible afterward**.
@@ -24,7 +25,7 @@ Station; peer enrollment stores its credential only on the controlling server.
 The peer ceremony requires that server's operator authority and the receiver's
 trusted approval. It does not elevate an ordinary paired device.
 
-**Pair a device** — device reaches Station. Another device (a phone, a
+**Connect a device** — device reaches Station. Another device (a phone, a
 browser, a CLI) is granted a scoped credential and drives **this** Station.
 You go work *on* this Station from that device: full interactivity, limited
 to the access you grant. Station never stores the other device's private
@@ -44,6 +45,19 @@ The remote sessions that show up in the home work list are a **read-only
 visibility layer** over the second relationship — not a third kind of
 access. The list does not control the work. The remote Station owns execution
 and applies its own policy to the delegated request.
+
+That list includes the external Claude, Codex, OpenCode and Grok sessions the
+remote Station found on its own computer. Each Station finds sessions only on
+the computer it runs on, while it is running. There is no separate
+per-computer daemon, and this Station never reads another computer's provider
+files itself. Opening a remote row shows its history read-only, labeled with
+the computer it lives on, and pages older turns on request. The composer stays
+disabled with the reason: to continue the session, open Station on that
+computer. A host without the `remoteSessionHistory` handshake flag says it
+cannot show remote sessions rather than opening an empty transcript. Only the
+Station's owner, in person, sees remote sessions: the connection's credential
+belongs to the whole Station, so other people's paired devices and agents are
+refused. A hosted Station offers neither the list nor the reader.
 
 The current SSH creator calls the server's environment probe and create APIs.
 It saves an SSH host alias, remote project path, and optional remote Station
@@ -72,9 +86,15 @@ The source keeps a dock tab; the receiver owns the conversation, providers and
 credits. Replies, Stop and request answers go to that receiver. The bridge uses
 its saved credential server-side and refuses agent-originated onward hops.
 
-This path is text only and polls bounded history. It does not grant portable
-Project execution or change Task placement consent. Preview-off and SSH starts
-retain the existing Task launcher. See [starting work](../user/getting-started.md#start-your-first-chat)
+The dock uses the ordinary conversation body and live receiver events. Its header
+says **Via <Station>**. A separately paired direct route is preferred for new chats;
+existing relay chats retain their principal and pending delivery keys. Attachments
+use receiver staging and a separate upload grant; they grant no wider access.
+Full access, folder selection and local integrations are unavailable over relay.
+Turning the preview off retains readable text and drafts while stopping remote
+operations. Legacy chats require confirmed **Reconnect chat** before adoption.
+This does not grant portable Project execution or change Task placement consent.
+See [Station connections](../design/station-connection.md) and [starting work](../user/getting-started.md#start-your-first-chat)
 and the [bridge design](../design/chat-composer.md#paired-station-foreground-chats).
 
 ### What a paired device may do, and full access
@@ -120,7 +140,7 @@ use `coding:exec`, `approval:full-access`, `access:approve`, `access:devices` an
 back to Admin restores it. Moving a person to Member re-authenticates their
 devices' live terminal and voice connections and takes back any full access
 they had given, as removing the scope does. The operator changes a group
-on the People page (Settings, then Devices) or with
+under **People** on the Station page (open it from **Settings → Devices**) or with
 `PUT /api/pairing/people/:principalId/group`; there is no CLI command for it
 yet. When a Member's device asks for full access, the refusal says the group
 is what stops it and points the operator at People, adding the device's own
@@ -135,7 +155,10 @@ operator channel. The CLI reports this policy refusal distinctly.
 chat, an Agent's default, or a Project's new-chat approval mode at approval mode
 `never`: the agent runs with no
 sandbox and no approval prompts, as the operator. A device without it that
-asks for full access is refused (`approval-full-access-not-granted`). The
+asks for full access is refused (`approval-full-access-not-granted`). On a
+machine whose [managed policy](managed-policy.md#approval-mode-ceiling) caps
+approval below full access, no device or operator has it, and the refusal is
+the policy's (`managed-policy-approval-ceiling`). The
 refusal names the device (its short id, and its name shown as plain text),
 the Station that refused, and the exact command above, and it separates what
 the caller asked for from what only the operator can grant. In a chat the
@@ -190,7 +213,7 @@ as a device, so revoking a device does not reset it.
 ### People, groups and access tokens
 
 A device approved with a person's verified identity or account is tied to that
-person (#3557). **Settings → Devices → People**, shown only to the operator,
+person (#3557). **People** on the Station page (open it from **Settings → Devices**), shown only to the operator,
 lists everyone with a tied device, a group or a token, what each tied device
 may use, and their personal access tokens.
 
@@ -227,7 +250,7 @@ account-tied people cannot hold tokens. See the [API reference](../reference/api
 |---|---|---|---|---|
 | **Paired device** | Device → this Station (the other device drives this Station) | A scoped, revocable device credential. Station never stores the device's private key. | That device can control this Station, within its actual granted scopes. | State lives on this Station. The paired device reaches it; it is not a copy of it. |
 | **Remote computer (SSH)** | This Station → remote Station (delegated execution) | OpenSSH uses the configured agent or key file to authenticate the tunnel; protected Station APIs still require a separately enrolled scoped credential. | This Station can run delegated tasks on that machine, using that machine's own agents, credentials, and workspace. | Execution and its event-store record live on the **remote** machine — persistence follows execution, not the Station that requested it. |
-| **Remote session (home work list)** | Read-only view of sessions on a connected remote Station, including work started there independently | The same authenticated peer credential over the connected SSH tunnel; forwarding alone grants no read authority. | Visibility into remote work; this list does not start or control it. | The session's authoritative record stays on the remote machine; the home list reflects it. |
+| **Remote session (home work list)** | Read-only view of sessions on a connected remote Station, including work started there independently and external sessions that Station found on its own computer | The same authenticated peer credential over the connected SSH tunnel; forwarding alone grants no read authority. | Visibility into remote work; this list does not start or control it. | The session's authoritative record stays on the remote machine; the home list reflects it. |
 
 ## A third thing that is not delegation: fleet inference
 
@@ -279,7 +302,8 @@ flow already provides restricted Project catalogue/detail views and bounded,
 read-only access to explicitly published shared Task lists, history, and
 documents. Current membership and publication are rechecked through response
 delivery. A collaborator does not need to contribute a computer, checkout, or
-provider credentials to read that shared work.
+provider credentials to read that shared work. A Commenter can also reply when
+their browser has the **Participate in shared Projects** grant.
 
 The guest entry also mounts Project access controls. Administration requires
 the appropriate current membership plus a separately approved Device
@@ -337,5 +361,5 @@ remain separate acceptance work.
   and [runtime composition](../../src-server/runtime/routes/runtime-routes.ts)
   — generation without tools and the separately stored serve receipt.
 - [docs/reference/connect.md](../reference/connect.md) — device pairing protocol, offers, credentials, revocation.
-- Connections hub → **Add computer** — the single entry point that asks which
+- Computers → **Add computer** — the single entry point that asks which
   relationship you want, then opens the matching flow.

@@ -199,6 +199,31 @@ describe('TerminalEngine over libghostty-vt', () => {
     expect(mirror.slice(-4)).toEqual(rendered);
   });
 
+  it('resets to a fresh terminal for a replay, keeping the theme', async () => {
+    const { e } = await engine(10, 2);
+    const ansi = Array.from({ length: 16 }, (_, i) => 0x101010 * (i % 15));
+    e.setTheme({
+      foreground: 0x123456,
+      background: 0xfedcba,
+      cursor: null,
+      ansi,
+      scheme: 'light',
+    });
+    e.write(text('a\r\nb\r\nc\r\n\x1b[?1049h\x1b[1;31mfull-screen'));
+    e.reset();
+    e.write(text('fresh'));
+    // Primary screen, no scrollback, and no style left over from the program.
+    expect(e.plainText().split('\n')).toEqual(['fresh']);
+    const frame = e.frame()!;
+    expect(frame.dirty[0]!.attrs[0]! & Attr.BOLD).toBeFalsy();
+    expect(frame.dirty[0]!.fg[0]).toBe(DEFAULT_COLOR);
+    expect(frame.colors).toMatchObject({
+      foreground: 0x123456,
+      background: 0xfedcba,
+    });
+    expect(frame.colors.palette[1]).toBe(ansi[1]);
+  });
+
   it('includes scrollback in the accessible text', async () => {
     const { e } = await engine(10, 2);
     e.write(text('a\r\nb\r\nc\r\nd'));
@@ -224,6 +249,35 @@ describe('TerminalEngine over libghostty-vt', () => {
     expect(e.selectionText()).toBe('0123456789abc\nnext');
     e.clearSelection();
     expect(e.selectionText()).toBe('');
+  });
+
+  // #3994: Ghostty refuses a press that carries drag geometry and a drag that
+  // carries a time, so a pointer selection threw and stopped the terminal.
+  it('selects by dragging the pointer across cells', async () => {
+    const { e } = await engine(20, 3);
+    e.write(text('echo select me'));
+    // Left of the first cell's middle and right of the last one's.
+    const at = (x: number, edge: number) => ({
+      cell: { x, y: 0 },
+      pixel: { x: x * 8 + edge, y: 8 },
+    });
+    const start = at(5, 1);
+    const end = at(10, 7);
+    e.selectionGesture('press', start.cell, start.pixel, 1000);
+    e.selectionGesture('drag', end.cell, end.pixel, 1050);
+    e.selectionGesture('release', end.cell, end.pixel, 1100);
+    expect(e.selectionText()).toBe('select');
+  });
+
+  it('selects a word on the double press a long touch sends', async () => {
+    const { e } = await engine(20, 3);
+    e.write(text('echo select me'));
+    const cell = { x: 7, y: 0 };
+    const pixel = { x: 7 * 8 + 2, y: 8 };
+    e.selectionGesture('press', cell, pixel, 400_000.5);
+    e.selectionGesture('press', cell, pixel, 400_001.5);
+    e.selectionGesture('release', cell, pixel, 400_200);
+    expect(e.selectionText()).toBe('select');
   });
 
   it('reads OSC 8 hyperlinks from cells', async () => {

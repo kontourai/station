@@ -9,9 +9,14 @@
  * and the same settled-page definition. Anything suite-specific — console
  * budgets, screenshots, failure accounting — stays in the suites.
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { arch, cpus, platform, release, totalmem } from 'node:os';
 import { join } from 'node:path';
+import {
+  pluginLifecycleUnapplied,
+  readPluginLifecycleResponse,
+} from '../../../packages/contracts/src/plugin.ts';
 
 /**
  * Marks requests a SUITE issues through api() so a console budget can tell
@@ -65,6 +70,27 @@ export function runStation(root, args, { timeoutMs, env }) {
   });
 }
 
+/**
+ * The checkout revision and host a live result came from: a measurement or
+ * journey result means little without them.
+ */
+export function runProvenance(root) {
+  const git = (args) =>
+    execFileSync('git', args, { cwd: root, windowsHide: true })
+      .toString()
+      .trim();
+  return {
+    revision: git(['rev-parse', 'HEAD']),
+    uncommittedChanges: git(['status', '--porcelain']) !== '',
+    environment: {
+      platform: `${platform()} ${release()} ${arch()}`,
+      cpus: `${cpus().length} × ${cpus()[0]?.model ?? 'unknown'}`,
+      memoryGiB: Math.round(totalmem() / 2 ** 30),
+      node: process.version,
+    },
+  };
+}
+
 export async function poll(description, timeoutMs, probe) {
   const deadline = Date.now() + timeoutMs;
   let lastError;
@@ -111,14 +137,75 @@ export async function api(page, method, path, body) {
   return result;
 }
 
-export async function apiOk(page, method, path, body) {
+/**
+ * `acceptSaved`: a plugin lifecycle route's designed `202` (saved, not
+ * applied) is returned rather than thrown. Only a caller that then takes the
+ * step that applies it (for a plugin activation, recovery) and checks the
+ * result may pass it; the contract's reader decides what counts as saved.
+ */
+export async function apiOk(
+  page,
+  method,
+  path,
+  body,
+  { acceptSaved = false } = {},
+) {
   const { status, payload } = await api(page, method, path, body);
+  if (
+    acceptSaved &&
+    readPluginLifecycleResponse(status, payload).state === 'saved'
+  )
+    return payload;
   if (status >= 400 || payload?.success === false) {
+    const verdict =
+      status === 202 && pluginLifecycleUnapplied(payload)
+        ? 'was saved but not applied'
+        : 'failed';
     throw new Error(
-      `${method} ${path} failed: HTTP ${status} ${JSON.stringify(payload)?.slice(0, 400)}`,
+      `${method} ${path} ${verdict}: HTTP ${status} ${JSON.stringify(payload)?.slice(0, 400)}`,
     );
   }
   return payload;
+}
+
+/**
+ * Station does not resume an activation that did not complete: the plugin
+ * reads Needs recovery until a person recovers it. A live suite takes that
+ * documented step once, approving exactly what the recovery review shows, and
+ * fails with the plugin's readiness named if it is still not active.
+ */
+export async function recoverPluginOnce(page, name) {
+  const path = `/api/plugins/${encodeURIComponent(name)}`;
+  const review = await apiOk(page, 'GET', `${path}/recovery-preview`);
+  await apiOk(
+    page,
+    'POST',
+    `${path}/recover`,
+    {
+      recoveryRevision: review.recoveryRevision,
+      consent: {
+        contentDigest: review.contentDigest,
+        grantRevision: review.grantRevision,
+        ...(review.registryTrustRevision
+          ? { registryTrustRevision: review.registryTrustRevision }
+          : {}),
+        permissions: review.permissions?.required ?? [],
+        dependencies: (review.dependencies ?? []).map((entry) => entry.id),
+        dependencyApprovals: (review.dependencies ?? []).map(
+          ({ id, consent }) => ({ id, ...consent }),
+        ),
+      },
+    },
+    { acceptSaved: true },
+  );
+  const listed = await apiOk(page, 'GET', '/api/plugins');
+  const row = listed?.plugins?.find((entry) => entry?.name === name);
+  const readiness =
+    row?.installationReadiness?.state ?? (row ? 'ready' : 'absent');
+  if (readiness !== 'ready')
+    throw new Error(
+      `${name} was installed but is not active (readiness ${readiness}) after one recovery`,
+    );
 }
 
 /**
@@ -307,7 +394,7 @@ export async function countVisibleLoadingMarkers(page) {
  */
 export async function settlePageReason(page, timeoutMs) {
   const landmarkVisible = await page
-    .locator('main, [data-testid="setup-launcher"]')
+    .locator('main')
     .first()
     .waitFor({ state: 'visible', timeout: timeoutMs })
     .then(
@@ -315,7 +402,7 @@ export async function settlePageReason(page, timeoutMs) {
       () => false,
     );
   if (!landmarkVisible) {
-    return 'no <main> or setup launcher became visible';
+    return 'no <main> became visible';
   }
   // A transient empty shell between route mounts is not settled content.
   let clearObservations = 0;

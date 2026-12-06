@@ -336,7 +336,19 @@ describe('portable Nightly publication workflow: token, secret and effect scope'
     expect(publish.environment).toBe('portable-nightly-signing');
     for (const [id, job] of Object.entries(publication.jobs)) {
       if (id === 'publish') continue;
-      expect(referencesCredential(job), id).toBe(false);
+      const inspected = structuredClone(job);
+      if (id === 'plan') {
+        expect(inspected.permissions).toEqual({ contents: 'read' });
+        const historySteps = (inspected.steps ?? []).filter(
+          (step) =>
+            step.name ===
+            'Refuse a Nightly base at or below a published RC or final',
+        );
+        expect(historySteps).toHaveLength(1);
+        expect(historySteps[0].env?.GH_TOKEN).toBe(`\${{ github.token }}`);
+        delete historySteps[0].env?.GH_TOKEN;
+      }
+      expect(referencesCredential(inspected), id).toBe(false);
     }
     const secretSteps = (publish.steps ?? []).filter((step) =>
       /\bsecrets\./.test(JSON.stringify(step)),
@@ -622,9 +634,15 @@ describe('Nightly caller', () => {
 });
 
 describe('portable Nightly helpers', () => {
-  it('derives X.Y.Z-nightly.<version code> and refuses anything else', () => {
+  it('derives the UTC date and two-digit build from the reserved native code', () => {
     expect(portableNightlyVersion('0.1.11', '245600')).toBe(
-      '0.1.11-nightly.245600',
+      '0.1.11-nightly.2026092200',
+    );
+    expect(portableNightlyVersion('0.1.11', 249900)).toBe(
+      '0.1.11-nightly.2026110400',
+    );
+    expect(portableNightlyVersion('0.1.11', 249901)).toBe(
+      '0.1.11-nightly.2026110401',
     );
     for (const [marketing, code] of [
       ['0.1.11-nightly.1', '1'],
@@ -633,6 +651,7 @@ describe('portable Nightly helpers', () => {
       ['0.1.11', '01'],
       ['0.1.11', ''],
       ['0.1.11', '2.1'],
+      ['0.1.11', '2100000001'],
     ])
       expect(() => portableNightlyVersion(marketing, code)).toThrow();
   });

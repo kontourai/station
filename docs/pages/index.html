@@ -3,166 +3,206 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Station | The agent workspace where work ships with receipts</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Station: Code from anywhere. On your own, or with your team.</title>
     <meta
       name="description"
-      content="Station is Kontour's open-source, local-first agent workspace. Bring your agents, projects, and devices together and keep gates, evidence, and receipts beside the work."
+      content="Code from anywhere. On your own, or with your team. Talk with your team in Project channels, bring your agents into the conversation, and carry the work through Tasks. Open source and self-hosted."
     />
+    <link rel="canonical" href="https://kontourai.github.io/station/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Station" />
+    <meta property="og:title" content="Station: Code from anywhere. On your own, or with your team." />
+    <meta
+      property="og:description"
+      content="Code from anywhere. On your own, or with your team. Talk with your team in Project channels, bring your agents into the conversation, and carry the work through Tasks. Open source and self-hosted."
+    />
+    <meta property="og:url" content="https://kontourai.github.io/station/" />
+    <meta property="og:image" content="https://kontourai.github.io/station/media/room-long-light-desktop.png" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="900" />
+    <meta
+      property="og:image:alt"
+      content="A Station Project channel, #general, where three people and the agent Scout discuss a release."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Station: Code from anywhere. On your own, or with your team." />
+    <meta
+      name="twitter:description"
+      content="Code from anywhere. On your own, or with your team. Talk with your team in Project channels, bring your agents into the conversation, and carry the work through Tasks. Open source and self-hosted."
+    />
+    <meta name="twitter:image" content="https://kontourai.github.io/station/media/room-long-light-desktop.png" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header class="site-header">
       <a class="brand" href="./index.html">Station</a>
       <nav aria-label="Primary">
-        <a href="#platform">Platform</a>
-        <a href="#use-cases">Use cases</a>
+        <a class="nav-wide" href="#how">How it works</a>
+        <a href="#self-host">Self-host</a>
         <a href="#get-station">Get Station</a>
-        <a href="#developers">Developers</a>
+        <a class="nav-wide" href="#developers">Developers</a>
         <a href="./docs/">Docs</a>
         <a href="https://github.com/kontourai/station">GitHub</a>
       </nav>
     </header>
 
     <main>
-      <section class="hero">
+      <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="eyebrow">Open source · local-first · by Kontour</p>
-          <h1>The agent workspace where work ships with receipts.</h1>
-          <p class="lede">
-            Bring your agents, projects, and devices together. Hand a Task to
-            the agent you choose, and keep the gates, evidence, and receipts
-            beside the work so "done" means proven rather than asserted.
-          </p>
+          <p class="eyebrow">Open source · Runs on your own machine</p>
+          <h1 id="hero-title">Code from anywhere. On your own, or with your team.</h1>
+          <p class="lede">Station gives each Project a place to talk, a seat for your agents, and Tasks that carry the work through. Run it on your own computer or server.</p>
           <div class="hero-actions">
-            <a class="button primary" href="./docs/user/getting-started.html">Get started</a>
-            <a class="button secondary" href="https://github.com/kontourai/station">View source</a>
-            <a class="button secondary" href="https://station.kontourai.io">Product tour</a>
-          </div>
-          <p class="status-line">
-            Active development under Apache-2.0. Run from source on macOS or
-            Linux, or try the macOS Nightly desktop build. A verified installer
-            ships with the first stable release.
-          </p>
-        </div>
-        <div class="hero-panel" aria-label="Platform capability summary">
-          <div class="panel-row">
-            <span>Agents</span>
-            <strong>Station agents + External agents</strong>
-          </div>
-          <div class="panel-row">
-            <span>Connections</span>
-            <strong>Model connections + Engines</strong>
-          </div>
-          <div class="panel-row">
-            <span>Work</span>
-            <strong>Projects, Tasks, Sessions</strong>
-          </div>
-          <div class="panel-row">
-            <span>Trust</span>
-            <strong>Gates, evidence, receipts</strong>
+            <a class="button primary" href="./docs/user/getting-started.html#quickstart">Get started</a>
+            <a class="text-link" href="https://github.com/kontourai/station/blob/main/docs/learn/walkthroughs.md">Product tour</a>
           </div>
         </div>
+        <figure class="hero-stage">
+          <picture class="stage-desktop">
+            <source media="(prefers-color-scheme: dark)" srcset="./media/room-long-dark-desktop.png" />
+            <img
+              src="./media/room-long-light-desktop.png"
+              width="1440"
+              height="900"
+              alt="A Station Project, Onboarding revamp, open on its #general channel. Jonas Berg, Maya Chen and Priya Natarajan discuss a release, and the agent Scout, marked Agent, reports that all 12 onboarding checks pass. Jonas has replied to Scout in a thread."
+            />
+          </picture>
+          <picture class="stage-phone">
+            <source media="(prefers-color-scheme: dark)" srcset="./media/room-long-dark-mobile.png" />
+            <img
+              src="./media/room-long-light-mobile.png"
+              width="390"
+              height="844"
+              alt="The same #general channel on a phone, full screen, with Scout's message and its one reply."
+            />
+          </picture>
+          <figcaption>A Project channel with three people and an agent, at desktop and phone sizes. Captured by Station’s automated UI gallery with sample data.</figcaption>
+        </figure>
       </section>
 
-      <section id="platform" class="section">
+      <section id="how" class="section" aria-labelledby="how-title">
         <div class="section-heading">
-          <p class="eyebrow">Platform</p>
-          <h2>One workspace from task to evidence.</h2>
+          <h2 id="how-title">Three things you do in Station.</h2>
+        </div>
+        <ol class="steps" aria-label="What you do in Station">
+          <li><a href="#talk"><span>1</span> Talk with your team</a></li>
+          <li><a href="#agents"><span>2</span> Bring your agents in</a></li>
+          <li><a href="#done"><span>3</span> Get the project done</a></li>
+        </ol>
+      </section>
+
+      <section id="talk" class="section story" aria-labelledby="talk-title">
+        <div class="story-copy">
+          <p class="eyebrow">1 · Talk with your team</p>
+          <h2 id="talk-title">Every Project has its own channels.</h2>
+          <p>A Project’s Room starts with <code>#general</code>. Add channels for design, a launch, or anything else, then rename or archive them as the work moves. Each channel keeps its own history and shared note.</p>
+          <ul class="checks">
+            <li>Messages group by person and by day, and a reply opens a thread.</li>
+            <li>The sidebar lists each Project’s channels and Tasks, with unread counts.</li>
+            <li>On a phone, a channel opens full screen with the composer at the bottom.</li>
+          </ul>
+          <p class="fine-print">Inviting other people uses Project sharing, which is still in development. Today, an invited person’s browser opens shared Projects read-only. <a href="https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md">Read the setup and current limits</a>.</p>
+        </div>
+        <figure class="story-media phone">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/channel-nav-list-dark-mobile.png" />
+            <img
+              src="./media/channel-nav-list-light-mobile.png"
+              width="390"
+              height="1200"
+              loading="lazy"
+              alt="The Onboarding revamp Project on a phone. Its channels, general, design and launch-plan, are listed with unread counts, followed by its Tasks."
+            />
+          </picture>
+        </figure>
+      </section>
+
+      <section id="agents" class="section story reverse" aria-labelledby="agents-title">
+        <div class="story-copy">
+          <p class="eyebrow">2 · Bring your agents in</p>
+          <h2 id="agents-title">Agents answer where everyone can read.</h2>
+          <p>Choose <strong>Bring an Agent</strong> in a channel to ask one of your agents a question. Its answer comes back to that channel, marked as an agent, so the whole team reads it and replies in the same thread.</p>
+          <ul class="checks">
+            <li><strong>Recap Project</strong> prepares a request for an agent to summarize the Project, its Tasks and the discussion.</li>
+            <li>Run a Station agent on a local or hosted model, or connect supported agent CLIs and compatible custom engines.</li>
+            <li>Agent requests run on your Station, with the agents and connections you set up there.</li>
+          </ul>
+          <a class="text-link" href="./docs/user/concepts.html">Understand agents and connections</a>
+        </div>
+        <figure class="story-media phone crop-thread">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="./media/channel-nav-thread-dark-mobile.png" />
+            <img
+              src="./media/channel-nav-thread-light-mobile.png"
+              width="390"
+              height="844"
+              loading="lazy"
+              alt="A thread in #general on a phone. The agent Scout traces a Safari sign-in bug: the return URL loses its query string after sign-in, and the session cookie is set after the redirect. Priya Natarajan replies that both fixes are in the branch, and Jonas Berg that he is shipping it after lunch."
+            />
+          </picture>
+        </figure>
+      </section>
+
+      <section id="done" class="section story wide" aria-labelledby="done-title">
+        <div class="story-copy">
+          <p class="eyebrow">3 · Get the project done</p>
+          <h2 id="done-title">Turn the conversation into a Task.</h2>
+          <p>A Task keeps its plan, the agent work chats, and the recorded results together. Reopen it later, or from another device, and the record is still there.</p>
+          <ul class="checks">
+            <li>Start a Task from a chat with <strong>New Task from this</strong>, or from a GitHub issue on the Project’s Tasks board.</li>
+            <li>Configured workflows can attach gate results, missing evidence and receipts. Completing a Task doesn’t mean a review or gate passed.</li>
+            <li>Pair a phone, tablet or laptop with scoped, revocable access, or send work to another computer you own over SSH.</li>
+          </ul>
+          <a class="text-link" href="./docs/user/concepts.html">Understand Projects, Tasks and Sessions</a>
+        </div>
+        <figure class="story-media task-figure">
+          <picture>
+            <!-- Each source states its own size: the box is reserved from the
+                 capture that loads, so a phone capture can't grow the page
+                 under a jump to a later anchor. -->
+            <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="./media/task-capabilities-dark-mobile.png" width="390" height="844" />
+            <source media="(max-width: 640px)" srcset="./media/task-capabilities-light-mobile.png" width="390" height="844" />
+            <source media="(prefers-color-scheme: dark)" srcset="./media/task-capabilities-dark-desktop.png" width="1440" height="900" />
+            <img
+              src="./media/task-capabilities-light-desktop.png"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="A Station Task, Review the documentation change. Its overview lists three steps, Plan, Work chats, and Artifacts and receipts, above the Project tools available to the Task."
+            />
+          </picture>
+        </figure>
+      </section>
+
+      <section id="self-host" class="section" aria-labelledby="self-host-title">
+        <div class="section-heading">
+          <p class="eyebrow">Open source · Self-hosted</p>
+          <h2 id="self-host-title">Yours to run, read and change.</h2>
         </div>
         <div class="feature-grid">
           <article>
-            <h3>Supported engines, one workspace</h3>
-            <p>Run Station agents on a local or hosted model, or connect supported agent CLIs and compatible custom engines as External agents. Each engine keeps its own behavior and tool loop; Station supplies the context, the gates, and the record.</p>
-            <a href="./docs/user/concepts.html">Understand agents and connections</a>
-          </article>
-          <article>
-            <h3>Work that outlives a chat</h3>
-            <p>Projects, Tasks, Sessions, changed files, artifacts, and receipts stay linked. Reopen a Task later with its workspace binding and evidence intact.</p>
-            <a href="./docs/user/concepts.html">Understand Projects, Tasks, and Sessions</a>
-          </article>
-          <article>
-            <h3>See why work can advance</h3>
-            <p>Gate outcomes, missing evidence, route-backs, exceptions, and readiness stay visible beside the work they describe. A confident answer is never mistaken for a verified outcome.</p>
-            <a href="./docs/user/concepts.html">Understand gates and receipts</a>
-          </article>
-          <article>
-            <h3>Local-first ownership</h3>
-            <p>Station data lives on your machine by default. Hosted Model connections, Engines, paired devices, remote computers, and export endpoints carry your data only when you configure and use them; desktop builds also check their release feed for updates.</p>
+            <h3>Runs on your own machine</h3>
+            <p>Station stores its data on the computer that runs it. Connected model services, engines, devices and integrations can send and receive data outside it. Desktop builds also check for updates.</p>
             <a href="./docs/user/getting-started.html">Get started</a>
           </article>
           <article>
-            <h3>Your devices, your Station</h3>
-            <p>Pair a phone, tablet, or laptop to your Station with scoped, revocable access. Delegate work to another computer you own over SSH and let it run with that machine's own agents and credentials.</p>
-            <a href="https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md">Read about computer relationships</a>
-          </article>
-          <article>
-            <h3>Built to extend</h3>
-            <p>Plugins add layouts, agents, tools, knowledge, connections, skills, and purpose-built work surfaces on the same SDK the core uses.</p>
-            <a href="https://github.com/kontourai/station/blob/main/docs/guides/plugins.md">Read the plugin guide</a>
-          </article>
-        </div>
-      </section>
-
-      <section id="use-cases" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">Use cases</p>
-          <h2>What people use it for.</h2>
-        </div>
-        <div class="feature-grid">
-          <article>
-            <h3>Ship a change you can stand behind</h3>
-            <p>Open the repository as a Project, create a Task, pick an agent, and keep the commands that ran, their results, and the review receipts with the change.</p>
-          </article>
-          <article>
-            <h3>Keep a long piece of work alive</h3>
-            <p>A Task spans as many Sessions as it needs. Follow it from a paired device and come back to the same context, files, and evidence.</p>
-          </article>
-          <article>
-            <h3>Use agents without a cloud account</h3>
-            <p>Point a Station agent at a local model server. Inference stays on this machine, and every other data-carrying connection is one you add yourself.</p>
-          </article>
-          <article>
-            <h3>Coordinate several agents</h3>
-            <p>Delegate bounded work from one agent to another, or run it on a remote computer over SSH with that machine's own agents, credentials, and workspace.</p>
-          </article>
-          <article>
-            <h3>Run it on a server you control</h3>
-            <p>Build the container image from the checkout, run it behind your own authenticated ingress, and pair devices with scoped, revocable access. A published image is not yet available for anonymous pulls.</p>
+            <h3>Or on a server you control</h3>
+            <p>Build the container image from the checkout and run it behind your own authenticated ingress. A published image is not yet available for anonymous pulls.</p>
             <a href="https://github.com/kontourai/station/blob/main/docs/guides/deployment.md">Read the deployment guide</a>
           </article>
           <article>
-            <h3>Build a purpose-built work surface</h3>
-            <p>Write a plugin: a review workbench, a release console, a domain-specific layout. Plugins get the same primitives as the core.</p>
+            <h3>Open source under Apache-2.0</h3>
+            <p>Read the code, file issues and contribute. Station is in active development, and v1 is coming soon.</p>
+            <a href="https://github.com/kontourai/station">View the source</a>
           </article>
         </div>
       </section>
 
-      <section class="section split">
-        <div>
-          <p class="eyebrow">Who it is for</p>
-          <h2>From a personal project to governed agent work.</h2>
-        </div>
-        <div class="use-case-list">
-          <article>
-            <h3>Individuals</h3>
-            <p>Keep your preferred connections, project context, reusable skills, and agent work in one local workspace you own.</p>
-          </article>
-          <article>
-            <h3>Teams</h3>
-            <p>A trusted group can run one Station on a machine it controls and use separate device grants with scoped access, keeping verification evidence attached to the work. Station does not yet provide per-person membership, roles, or person-level attribution; those are on the roadmap.</p>
-          </article>
-          <article>
-            <h3>Organizations</h3>
-            <p>Self-host on infrastructure you control, keep data local by default, and make readiness, policy depth, and receipts visible. Person-level access control and hosted multi-tenant operation are delivery targets, not available today.</p>
-          </article>
-        </div>
-      </section>
-
-      <section id="get-station" class="section">
+      <section id="get-station" class="section" aria-labelledby="get-station-title">
         <div class="section-heading">
-          <p class="eyebrow">Get Station</p>
-          <h2>Two ways to run it today.</h2>
-          <p class="section-note">Station is open source and under active development. A signed stable release ring has not been published yet, so the verified installer is not available yet.</p>
+          <h2 id="get-station-title">Choose how to try Station.</h2>
+          <p class="section-note">Nightly is a testing channel; the setup guide owns platform requirements and release availability.</p>
         </div>
         <div class="feature-grid">
           <article>
@@ -172,26 +212,25 @@
           </article>
           <article>
             <h3>Nightly desktop build</h3>
-            <p>macOS on Apple silicon. A rolling pre-release published from the main branch for testers. It installs alongside a stable Station and updates through its own channel. Not a stable release.</p>
+            <p>A rolling desktop pre-release for macOS Apple silicon and Windows x64. Check the setup guide for signing, runtime requirements, and platform limitations.</p>
             <a href="https://github.com/kontourai/station/releases/tag/nightly-desktop">Nightly desktop pre-release</a>
           </article>
           <article>
-            <h3>Coming: verified installer</h3>
-            <p>Arrives with the first stable release. The bootstrap verifies the release's build attestation and checksum before installing, and upgrades in place when run again. Not available until a signed release ring is published.</p>
+            <h3>Nightly server install</h3>
+            <p>Install a signed Nightly server archive using the documented installer. Follow the setup guide for macOS, Linux, or Windows PowerShell, verification, updates, and removal.</p>
             <a href="./docs/user/getting-started.html">Read the install guide</a>
           </article>
         </div>
       </section>
 
-      <section id="developers" class="section">
+      <section id="developers" class="section" aria-labelledby="developers-title">
         <div class="section-heading">
-          <p class="eyebrow">Developers</p>
-          <h2>Build on it, script it, integrate it.</h2>
+          <h2 id="developers-title">Build on Station.</h2>
         </div>
         <div class="feature-grid">
           <article>
             <h3>Plugins and the SDK</h3>
-            <p>Layouts, agents, tools, knowledge, and connections ship as plugins on a published SDK. Start from the scaffold, then use the full reference and runnable examples.</p>
+            <p>Use the published SDK to add layouts, agents, MCP tools, model providers, knowledge, and skills. Start from the scaffold, then read the reference and runnable examples.</p>
             <a href="https://github.com/kontourai/station/blob/main/docs/guides/build-your-first-plugin.md">Build your first plugin</a>
           </article>
           <article>
@@ -231,9 +270,9 @@
         </p>
       </section>
 
-      <section class="section cta">
-        <h2>Start with one connection and one project.</h2>
-        <p>Run Station, connect a model or an engine, open a project, and keep the first Task's evidence with the work from the beginning.</p>
+      <section class="section cta" aria-labelledby="cta-title">
+        <h2 id="cta-title">Start with one Project.</h2>
+        <p>Run Station, connect an agent, and open your project. Talk it through in <code>#general</code>, then start a Task.</p>
         <a class="button primary" href="./docs/user/getting-started.html">Get started</a>
       </section>
     </main>

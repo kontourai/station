@@ -1,6 +1,15 @@
-import type { EngineConnectionId } from './agent-identity.js';
+import {
+  type AgentId,
+  agentId,
+  type EngineConnectionId,
+  parseEngineConnectionId,
+} from './agent-identity.js';
 import type { ContributionConfig } from './contribution.js';
 import type { DistributionProfileSelection } from './distribution.js';
+import {
+  type ConfinedNetworkSetting,
+  parseConfinedNetworkSetting,
+} from './execution-confinement.js';
 import type { FleetContributionConfig } from './fleet-contribution.js';
 import type { TelemetryTierChoices } from './product-telemetry.js';
 import type { ApprovalMode } from './provider.js';
@@ -8,7 +17,10 @@ import type { RegistryTrustConfiguration } from './registry-trust.js';
 import type { ServerUpdateDownloadPolicy } from './system-status.js';
 import type { AgentConnectionSettings } from './tool.js';
 import type { UserProfileSettings } from './user-profile.js';
-import type { WorkspaceIsolationMode } from './workspace-isolation.js';
+import type {
+  ParallelWriterPolicy,
+  WorkspaceIsolationMode,
+} from './workspace-isolation.js';
 
 /** #4389: where a chat with no Project runs (`AppConfig.noProjectChatFolder`). */
 export const NO_PROJECT_CHAT_FOLDERS = ['private', 'home'] as const;
@@ -22,6 +34,8 @@ export interface ApprovalGuardianConfig {
 }
 
 export interface AppConfig {
+  /** Operator-owned shared-folder writer policy by Project slug. Absent entries isolate. */
+  projectParallelWriterPolicies?: Record<string, ParallelWriterPolicy>;
   reviewGuidesEnabled?: boolean;
   reviewGuideModel?: string;
   reviewGuideInstructions?: string;
@@ -108,8 +122,13 @@ export interface AppConfig {
   /** Default on, but nothing is sent unless an endpoint is configured. */
   /** Per-publisher explicit choices; absent publishers default to Lite. */
   telemetryTier?: TelemetryTierChoices;
+  /** Operator receipts keyed by the account binding. Null removes a receipt in a patch. */
+  providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
+  /** What this Station is called on every device; absent reads as the computer's name. */
+  stationName?: string;
+  trustedConsentOrigin?: string;
   /** Operator classification of public catalog source keys; absent means none. */
   publicTelemetryRegistries?: string[];
   /** Lower publisher defaults only; never grants Full or replaces user choice. */
@@ -162,8 +181,31 @@ export interface AppConfig {
    * address as a typed failure rather than a boot error.
    */
   mobileDeviceHubUrl?: string;
+  /**
+   * The Android SDK directory Station's device tools use on this machine.
+   * Read when each device operation runs, so a saved change applies without
+   * restarting Station. Precedence: this value, then `ANDROID_HOME`, then
+   * `ANDROID_SDK_ROOT`, then Android Studio's default location.
+   */
+  androidSdkPath?: string;
+  /**
+   * The Java runtime folder (a JAVA_HOME) Android's SDK tools run on. Read
+   * when each device operation runs, so a saved change applies without a
+   * restart. Precedence: this value, then `JAVA_HOME`, then a `java` on
+   * PATH, then Android Studio's bundled runtime, then system JDKs.
+   */
+  javaHomePath?: string;
   disableDefaultSkillRegistries?: boolean;
   approvalGuardian?: ApprovalGuardianConfig;
+  /**
+   * #4769: the network a confined session may reach. Absent or `full`: open,
+   * as before. `restricted`: every start that requires confinement reaches
+   * only Station's loopback egress broker, which admits the engine's own
+   * model endpoint and `allowedHosts`. A start whose mechanism cannot
+   * restrict the network is refused. The operator's own `host` sessions are
+   * not confined and are unaffected. A managed policy can lock it.
+   */
+  confinedNetwork?: ConfinedNetworkSetting;
   /**
    * Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host).
    * **Default on** — set `false` to opt out, which makes a successfully-resolved
@@ -321,6 +363,83 @@ export interface AppConfig {
    * derivation.
    */
   firstRun?: FirstRunState;
+  /**
+   * The Agent every new chat on this Station starts with when nothing closer
+   * names one. Written through `POST /config/new-chat-default` only; see
+   * {@link NewChatDefault}.
+   */
+  newChatDefault?: NewChatDefault;
+}
+
+/**
+ * Why the default for new chats is what it is.
+ *
+ * - `first-signed-in` — Station chose the first engine that could run a chat,
+ *   in fixed order. Recorded once: an engine that becomes ready later does
+ *   not replace it.
+ * - `chosen` — a person chose it.
+ */
+export type NewChatDefaultReason = 'first-signed-in' | 'chosen';
+
+/**
+ * The Station's default for new chats: an Agent (an engine's own Agent, or
+ * Station's), never a model. A new chat uses that Agent's engine with the
+ * model the engine currently reports, so a model the engine retires is never
+ * pinned here.
+ *
+ * Precedence, closest first: the person's own choice in this tab, the Agent
+ * they last chose or chatted with in that context, the Project's default
+ * Agent, the view's default Agent, then this. An Agent that cannot start
+ * right now (signed out, deleted) is passed over for that chat and the
+ * record is kept, so it applies again once the engine is back.
+ */
+export interface NewChatDefault {
+  agent: AgentId;
+  reason: NewChatDefaultReason;
+}
+
+/**
+ * Why this default may not be recorded, or `undefined` when it may.
+ *
+ * A `first-signed-in` record is written only while none exists, so a second
+ * engine becoming ready, or a second device racing the first, never replaces
+ * it. A `chosen` record always replaces the current one.
+ */
+export function describeNewChatDefaultViolation(
+  current: NewChatDefault | undefined,
+  next: unknown,
+): string | undefined {
+  if (!next || typeof next !== 'object' || Array.isArray(next)) {
+    return 'A default for new chats must be an object with an agent and a reason.';
+  }
+  const extra = Object.keys(next).filter(
+    (key) => key !== 'agent' && key !== 'reason',
+  );
+  if (extra.length > 0) {
+    return `A default for new chats has only "agent" and "reason"; a request may not set ${extra
+      .map((key) => `"${key}"`)
+      .join(', ')}.`;
+  }
+  const { agent, reason } = next as { agent?: unknown; reason?: unknown };
+  if (typeof agent !== 'string' || !isCleanAgentId(agent)) {
+    return 'The default for new chats must name an Agent by its id.';
+  }
+  if (reason !== 'first-signed-in' && reason !== 'chosen') {
+    return 'The reason must be "first-signed-in" or "chosen".';
+  }
+  if (reason === 'first-signed-in' && current !== undefined) {
+    return 'This Station already has a default for new chats.';
+  }
+  return undefined;
+}
+
+function isCleanAgentId(value: string): boolean {
+  try {
+    agentId(value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -430,6 +549,58 @@ export interface TemplateVariable {
   format?: string;
 }
 
+const templateDateTimeStringOptions = new Set([
+  'calendar',
+  'dateStyle',
+  'day',
+  'dayPeriod',
+  'era',
+  'formatMatcher',
+  'hour',
+  'hourCycle',
+  'localeMatcher',
+  'minute',
+  'month',
+  'numberingSystem',
+  'second',
+  'timeStyle',
+  'timeZone',
+  'timeZoneName',
+  'weekday',
+  'year',
+]);
+
+/** Parse authored Intl options without coercing JSON values or ignoring typos. */
+export function parseTemplateDateTimeFormat(
+  type: 'date' | 'time' | 'datetime',
+  format: unknown,
+  name: string,
+): Intl.DateTimeFormatOptions | undefined {
+  if (format === undefined || format === '') return undefined;
+  try {
+    if (typeof format !== 'string') throw new TypeError();
+    const options: unknown = JSON.parse(format);
+    if (!options || typeof options !== 'object' || Array.isArray(options))
+      throw new TypeError();
+    for (const [key, value] of Object.entries(options)) {
+      const valid =
+        (key === 'hour12' && typeof value === 'boolean') ||
+        (key === 'fractionalSecondDigits' && Number.isInteger(value)) ||
+        (templateDateTimeStringOptions.has(key) && typeof value === 'string');
+      if (!valid) throw new TypeError();
+    }
+    const date = new Date(0);
+    if (type === 'date') date.toLocaleDateString('en-US', options);
+    else if (type === 'time') date.toLocaleTimeString('en-US', options);
+    else date.toLocaleString('en-US', options);
+    return options;
+  } catch {
+    throw new Error(
+      `Format for "${name}" must be a JSON object with valid ${type} Intl.DateTimeFormat options.`,
+    );
+  }
+}
+
 /** Validate the JSON date/time options used by template-variable consumers. */
 export function templateVariableFormatError(
   variables: unknown,
@@ -438,23 +609,17 @@ export function templateVariableFormatError(
   for (const value of variables) {
     if (!value || typeof value !== 'object') continue;
     const variable = value as Record<string, unknown>;
-    const type = variable.type;
+    const { type, format, key } = variable;
     if (type !== 'date' && type !== 'time' && type !== 'datetime') continue;
-    if (variable.format === undefined || variable.format === '') continue;
     try {
-      if (typeof variable.format !== 'string')
-        throw new Error('invalid format');
-      const options: unknown = JSON.parse(variable.format);
-      if (!options || typeof options !== 'object' || Array.isArray(options))
-        throw new Error('invalid options');
-      const date = new Date(0);
-      if (type === 'date') date.toLocaleDateString(undefined, options);
-      else if (type === 'time') date.toLocaleTimeString(undefined, options);
-      else date.toLocaleString(undefined, options);
-    } catch {
-      const name =
-        typeof variable.key === 'string' ? variable.key : 'template variable';
-      return `Format for "${name}" must be a JSON object with valid ${type} options.`;
+      parseTemplateDateTimeFormat(
+        type,
+        format,
+        typeof key === 'string' ? key : 'template variable',
+      );
+    } catch (error) {
+      if (error instanceof Error) return error.message;
+      throw error;
     }
   }
   return undefined;
@@ -472,4 +637,213 @@ export interface LanDiscoveryStatus {
   serviceName?: string;
   port?: number;
   addresses?: string[];
+}
+
+// ---------------------------------------------------------------------------
+// The loader's seed (moved here from `src-server/domain/app-config-seed.ts`
+// for #4517, so `station policy check` builds the same validation probe as
+// server startup; the server module re-exports it unchanged).
+// ---------------------------------------------------------------------------
+
+/**
+ * The values `loadAppConfigFile` WRITES INTO `config/app.json` on the
+ * operator's behalf when the file does not carry them.
+ *
+ * This is a leaf module on purpose. Two modules need these constants and
+ * neither should have to import the other: `config-loader-app.ts` writes
+ * them (and brings `node:fs`, the file-mutation lock and the AJV validator
+ * with it), and `settings-registry-server.ts` compares against them to
+ * decide whether a loaded value is a DECISION or the seed. Importing the
+ * loader from the provenance builder would work today and would be a cycle
+ * the first time the loader wants provenance.
+ *
+ * Why the comparison exists at all: the loader's seeding is invisible to
+ * every later reader. `config/app.json` after a boot with no `systemPrompt`
+ * is byte-identical to one where somebody typed the default prompt in, so
+ * provenance reported `source: 'file'` for a value nobody chose — and
+ * "Reset Station settings", whose plan is built from exactly that
+ * distinction, named the prompt among the values it would clear, cleared
+ * it, and then saw it re-seeded and named again on the next read. A reset
+ * that can never reach "nothing is stored" is the label-versus-derivation
+ * defect in miniature.
+ *
+ * A value that is byte-equal to the seed is therefore reported as
+ * `'default'`. That is lossy in exactly one direction: an operator who types
+ * the factory prompt back in character-for-character is told it is the
+ * default, which is true of the value even though it understates the
+ * deliberateness. The opposite error — claiming a decision that was never
+ * made — is the one worth avoiding.
+ */
+
+export const APP_CONFIG_SEED = {
+  systemPrompt: [
+    'You are {{AGENT_NAME}}, a helpful AI assistant.',
+    '',
+    'Be concise and direct. When you lack information, say so rather than guessing.',
+    '',
+    '## Environment',
+    'Date: {{date}}',
+    'Time: {{time}}',
+  ].join('\n'),
+  templateVariables: [
+    { key: 'AGENT_NAME', type: 'static' as const, value: 'Station' },
+  ],
+  defaultModel: '',
+  invokeModel: '',
+  structureModel: '',
+} as const;
+
+/**
+ * Keys whose loaded value the loader may have written itself, paired with
+ * the seed to compare against. Read by `buildAppConfigProvenance`.
+ *
+ * `defaultModel`, `invokeModel` and `structureModel` seed to `''`, which
+ * provenance already treats as the absence of a decision, so they never
+ * reach the seeded branch today. They are listed for forward compatibility:
+ * the day one of them seeds a real model id, the comparison is already in
+ * place rather than being a second bug to find.
+ */
+export const SEEDED_APP_CONFIG_KEYS = [
+  'systemPrompt',
+  'templateVariables',
+  'defaultModel',
+  'invokeModel',
+  'structureModel',
+] as const satisfies readonly (keyof typeof APP_CONFIG_SEED)[];
+
+/**
+ * Whether `value` equals what the loader seeds for `key`.
+ *
+ * Structural equality for `templateVariables`: a seed entry whose keys were
+ * reordered (by a hand edit or another serializer) is still the seed, so a
+ * managed default still fills it (#4517). An operator's list that merely CONTAINS
+ * the seeded `AGENT_NAME` entry alongside their own is not equal and is
+ * correctly reported as a decision — the loader appends rather than
+ * replaces, so "seed plus their entries" is a file they shaped.
+ */
+export function isSeededAppConfigValue(
+  key: (typeof SEEDED_APP_CONFIG_KEYS)[number],
+  value: unknown,
+): boolean {
+  return sameJsonValue(value, APP_CONFIG_SEED[key]);
+}
+
+/** SDK consumers compile contracts for ES2020, which lacks `Object.hasOwn`. */
+function hasOwnKey(value: object, key: string): boolean {
+  // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK consumers target ES2020, which lacks Object.hasOwn.
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+/**
+ * Structural JSON equality: object key order is ignored (a hand-edited or
+ * re-serialized `app.json` may reorder keys), array order is not.
+ */
+function sameJsonValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (
+    typeof a !== 'object' ||
+    typeof b !== 'object' ||
+    a === null ||
+    b === null
+  )
+    return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b))
+    return (
+      a.length === b.length && a.every((item, i) => sameJsonValue(item, b[i]))
+    );
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  return (
+    aKeys.length === bKeys.length &&
+    aKeys.every(
+      (k) =>
+        hasOwnKey(b, k) && sameJsonValue(Reflect.get(a, k), Reflect.get(b, k)),
+    )
+  );
+}
+
+/**
+ * Whether a value is a DECISION rather than the absence of one.
+ *
+ * archive#1557 review fix (M4): the resolvers trim and treat a whitespace-only
+ * string as absent. Provenance used a bare truthiness test, so `AWS_REGION="  "`
+ * made Settings report "Set by operator: AWS_REGION" for a value the resolver
+ * discards. `null` IS a decision: `builtinAgentEngineConnectionId: null` is
+ * the stored choice "no built-in Agent engine connection".
+ *
+ * Lives here (#4517 round 2) so the server's resolver, provenance and managed
+ * overlay and the CLI's offline overlay share one definition of "absent".
+ */
+export function isStoredValue(value: unknown): boolean {
+  if (value === undefined) return false;
+  if (typeof value === 'string') return value.trim().length > 0;
+  return true;
+}
+
+/**
+ * Whether stored `config/app.json` carries a Station decision for `key`: a
+ * stored value ({@link isStoredValue}) that is not byte-equal to the seed the
+ * loader wrote for it ({@link isSeededAppConfigValue}). A managed default
+ * fills a key only when this is false. One implementation for the server
+ * overlay and the CLI's offline readers (#4517), so they cannot disagree
+ * about an explicit `null` or a factory seed.
+ */
+export function hasAppConfigStationDecision(
+  stored: object,
+  key: string,
+): boolean {
+  const value: unknown = Reflect.get(stored, key);
+  if (!isStoredValue(value)) return false;
+  return !(
+    (SEEDED_APP_CONFIG_KEYS as readonly string[]).includes(key) &&
+    isSeededAppConfigValue(
+      key as (typeof SEEDED_APP_CONFIG_KEYS)[number],
+      value,
+    )
+  );
+}
+
+/**
+ * The rules `validateAppConfig` applies beyond `schemas/app.schema.json`,
+ * or undefined when `config` passes them. One implementation for server
+ * startup (`validator.ts`) and `station policy check`, so the two cannot
+ * disagree about a managed value.
+ */
+export function appConfigSemanticError(config: unknown): string | undefined {
+  if (!config || typeof config !== 'object') return undefined;
+  const { templateVariables, builtinAgentEngineConnectionId, confinedNetwork } =
+    config as Partial<AppConfig>;
+  // #4769: every allowed host as the broker reads it, so a value that would
+  // refuse every confined start is refused when it is written.
+  if (
+    confinedNetwork !== undefined &&
+    !parseConfinedNetworkSetting(confinedNetwork)
+  )
+    return 'confinedNetwork: each allowedHosts entry must be host, host:port, *.domain or an IP literal (IPv6 in brackets), with an optional port.';
+  const policies = (config as Partial<AppConfig>).projectParallelWriterPolicies;
+  if (
+    policies !== undefined &&
+    (!policies ||
+      typeof policies !== 'object' ||
+      Array.isArray(policies) ||
+      Object.entries(policies).some(
+        ([slug, policy]) =>
+          !slug ||
+          slug === '.' ||
+          slug === '..' ||
+          /[/\\]/.test(slug) ||
+          !['isolate', 'share-with-warning', 'refuse'].includes(policy),
+      ))
+  )
+    return 'projectParallelWriterPolicies must map Project slugs to isolate, share-with-warning or refuse.';
+  const formatError = templateVariableFormatError(templateVariables);
+  if (formatError) return `templateVariables: ${formatError}`;
+  if (
+    builtinAgentEngineConnectionId !== undefined &&
+    builtinAgentEngineConnectionId !== null &&
+    parseEngineConnectionId(builtinAgentEngineConnectionId) === undefined
+  )
+    return 'builtinAgentEngineConnectionId must be a clean engine connection identity.';
+  return undefined;
 }

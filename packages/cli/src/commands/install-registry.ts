@@ -1,17 +1,15 @@
-import { randomUUID } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { loadConfigFile, writeConfigFileAtomically } from './config.js';
 import { withRequestTimeout } from './core-api.js';
 import { PROJECT_HOME } from './helpers.js';
+import {
+  effectiveAppConfigOffline,
+  lockedSettingOffline,
+  withoutManagedNoOpsOffline,
+} from './managed-settings-guard.js';
 
 interface RegistryManifestPlugin {
   id: string;
@@ -95,38 +93,54 @@ function readJsonStringField(path: string, field: string): string | undefined {
   }
 }
 
-/** Same-directory temp-file-then-rename so a concurrent reader never sees a torn write. */
+/**
+ * Stores `registryUrl` in `config/app.json` through the loader and writer
+ * `station config set --offline` uses, so the two commands cannot diverge
+ * again. The loader refuses a file that is not a JSON object (and says so)
+ * instead of treating it as empty: this write replaces the whole file, so
+ * "empty" would discard every other setting the operator had in it.
+ */
 function persistRegistryUrl(registryUrl: string): void {
-  const configDir = join(PROJECT_HOME, 'config');
-  mkdirSync(configDir, { recursive: true });
-  let config: Record<string, unknown> = {};
-  if (existsSync(APP_CONFIG_PATH)) {
-    try {
-      config = JSON.parse(readFileSync(APP_CONFIG_PATH, 'utf-8'));
-    } catch {}
-  }
+  // #4517: `registryUrl` is a Station setting the managed policy can lock.
+  if (Object.keys(withoutManagedNoOpsOffline({ registryUrl })).length === 0)
+    return;
+  const config = loadConfigFile();
   config.registryUrl = registryUrl;
-  const tempPath = join(
-    configDir,
-    `app.json.${process.pid}.${randomUUID()}.tmp`,
-  );
-  writeFileSync(tempPath, JSON.stringify(config, null, 2), 'utf-8');
+  writeConfigFileAtomically(config);
+}
+
+function readStoredAppConfig(): Record<string, unknown> {
+  if (!existsSync(APP_CONFIG_PATH)) return {};
   try {
-    renameSync(tempPath, APP_CONFIG_PATH);
-  } finally {
-    try {
-      rmSync(tempPath, { force: true });
-    } catch {}
+    const parsed: unknown = JSON.parse(readFileSync(APP_CONFIG_PATH, 'utf-8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
   }
 }
 
+function nonBlank(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
 function readConfiguredRegistryUrl(): string | undefined {
-  let configured = readJsonStringField(APP_CONFIG_PATH, 'registryUrl');
+  const stored = readStoredAppConfig();
+  // #4517: the installed policy's registry. A lock is the registry in
+  // effect, and the stored and legacy values are never consulted; a default
+  // applies only where neither is set. An installed policy that cannot be
+  // used refuses the read (both calls throw) instead of falling back.
+  const effective = effectiveAppConfigOffline(stored);
+  let configured = lockedSettingOffline('registryUrl')
+    ? nonBlank(effective.registryUrl)
+    : nonBlank(stored.registryUrl);
   if (!configured) {
     // Migration: a value set by an older `station registry <url>` (or
     // never moved) still lives at the legacy path. Read it once and copy
     // it forward so `station config get registryUrl` — and every
-    // subsequent read here — agree without the user re-typing it.
+    // subsequent read here — agree without the user re-typing it. Not
+    // reached under a lock, so the copy cannot be refused by one.
     const legacy = readJsonStringField(LEGACY_CONFIG_PATH, 'registryUrl');
     if (legacy) {
       configured = legacy;
@@ -134,15 +148,14 @@ function readConfiguredRegistryUrl(): string | undefined {
         persistRegistryUrl(legacy);
       } catch {
         // Best-effort forward-copy; the legacy value still resolves this
-        // call even if the copy fails (e.g. read-only home directory).
+        // call even if the copy fails (e.g. read-only home directory, or
+        // an `app.json` that cannot be parsed, which the copy refuses to
+        // replace).
       }
     }
   }
-  const ref =
-    typeof configured === 'string' && configured.trim()
-      ? configured
-      : DEFAULT_REGISTRY_REF;
-  return resolveRegistryUrl(ref);
+  configured ??= nonBlank(effective.registryUrl);
+  return resolveRegistryUrl(configured ?? DEFAULT_REGISTRY_REF);
 }
 
 function saveRegistryUrl(registryUrl: string): void {

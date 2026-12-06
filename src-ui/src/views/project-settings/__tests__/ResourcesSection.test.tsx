@@ -189,6 +189,8 @@ describe('ResourcesSection — one arm per state (§3.6)', () => {
     expect(screen.getByText('/Users/dev/code/api')).toBeTruthy();
     expect(container.querySelector('input')).toBeNull();
     expect(container.querySelector('button')).toBeNull();
+    // The section title stands alone, without an eyebrow restating it.
+    expect(container.querySelector('.page-section__eyebrow')).toBeNull();
   });
 
   it('unbound: names the resource and the reason, offers the point-at-a-checkout form, and names NO path', () => {
@@ -474,7 +476,7 @@ describe('the repair action is an explicit operator act', () => {
   it('tells the operator that Station checks before it records', () => {
     renderResource(MISSING);
     expect(
-      screen.getByText(/checks the directory before it records anything/),
+      screen.getByText('Station checks the folder before saving it.'),
     ).toBeTruthy();
     // "never silently re-bind" — the copy must not promise Station will fix it.
     const form = screen
@@ -498,7 +500,8 @@ describe('loading and error states use the canonical primitives', () => {
     expect(
       screen.getByText("Could not read this project's resources"),
     ).toBeTruthy();
-    expect(screen.getByText('the server said no')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText('the server said no')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
@@ -507,7 +510,7 @@ describe('loading and error states use the canonical primitives', () => {
 // ── archive#1502 ────────────────────────────────────────────────
 
 describe('MEDIUM-4 — the refusal path, driven through the real callbacks', () => {
-  it("shows the server's reason VERBATIM under its own title", () => {
+  it('keeps a failed checkout binding visible without exposing raw paths', () => {
     const { container } = renderResource(UNBOUND);
     const input = container.querySelector('input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '/Users/dev/code/api' } });
@@ -518,9 +521,8 @@ describe('MEDIUM-4 — the refusal path, driven through the real callbacks', () 
     act(() => bindOptions?.onError?.(new Error(reason), '/Users/dev/code/api'));
 
     expect(screen.getByText('That checkout was not recorded')).toBeTruthy();
-    // Verbatim: a refusal reason is the whole value of an honest unavailable,
-    // so it is never summarized, retried, or replaced.
-    expect(screen.getByText(reason)).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText(reason)).toBeNull();
   });
 
   // #2708 A-2: the error the REAL bind fetcher throws for the route's
@@ -572,12 +574,13 @@ describe('MEDIUM-4 — the refusal path, driven through the real callbacks', () 
     fireEvent.change(input, { target: { value: '/one' } });
     fireEvent.click(screen.getByRole('button', { name: 'Point at checkout' }));
     act(() => bindOptions?.onError?.(new Error('first refusal'), '/one'));
-    expect(screen.getByText('first refusal')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText('first refusal')).toBeNull();
 
     fireEvent.change(input, { target: { value: '/two' } });
     fireEvent.click(screen.getByRole('button', { name: 'Point at checkout' }));
 
-    expect(screen.queryByText('first refusal')).toBeNull();
+    expect(screen.queryByText('Try again in a moment.')).toBeNull();
     expect(screen.queryByText('That checkout was not recorded')).toBeNull();
   });
 
@@ -651,6 +654,28 @@ describe('HIGH-3 — the `missing` repair is branched on the RECORD', () => {
     expect(screen.getByText('~/code/elsewhere')).toBeTruthy();
   });
 
+  it('embedded working-directory repair selects its Workspace topic through the page navigation owner', () => {
+    queryState = {
+      data: backing([{ ...MISSING, record: 'working-directory' }]),
+    };
+    const onNavigate = vi.fn();
+    render(
+      <ResourcesSection
+        slug="acme"
+        workspaceHref="/projects/acme/edit?section=workspace"
+        onNavigateToWorkspace={onNavigate}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Go to Workspace' });
+    expect(link.getAttribute('href')).toBe(
+      '/projects/acme/edit?section=workspace',
+    );
+    fireEvent.click(link, { metaKey: true });
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
   it('a `binding` record keeps the bind form, pre-filled', () => {
     const { container } = renderResource(MISSING);
 
@@ -687,12 +712,13 @@ describe('LOW-1 — a state transition remounts the repair form', () => {
     const view = render(<ResourcesSection slug="acme" />);
     fireEvent.click(screen.getByRole('button', { name: 'Re-point' }));
     act(() => bindOptions?.onError?.(new Error('stale refusal'), '~/code/api'));
-    expect(screen.getByText('stale refusal')).toBeTruthy();
+    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByText('stale refusal')).toBeNull();
 
     queryState = { data: backing([DRIFTED]) };
     view.rerender(<ResourcesSection slug="acme" />);
 
-    expect(screen.queryByText('stale refusal')).toBeNull();
+    expect(screen.queryByText('Try again in a moment.')).toBeNull();
   });
 });
 

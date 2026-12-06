@@ -41,6 +41,7 @@ import {
   INTERACTIVE_WORKSPACE_TIMING_REQUEST_HEADER,
 } from '../../../src-shared/interactive-workspace-performance-timing.js';
 import { jsonRevalidation } from '../../routes/conditional-get.js';
+import { readBoundedRequestBodyBytes } from '../../security/bounded-request-body.js';
 import {
   clientProtocolApplies,
   evaluateClientProtocol,
@@ -84,6 +85,7 @@ import {
   setBudgetPrincipal,
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../../security/runtime-request-security.js';
+import { createStationOriginPolicy } from '../../security/station-browser-origins.js';
 import {
   readVerifiedNativeVirtualApplicationRequest,
   transferVerifiedNativeVirtualApplicationRequest,
@@ -495,14 +497,14 @@ export function configureRuntimeRouteClassificationGate(
   app: RuntimeApp,
   security: Pick<
     RuntimeHttpSecurityOptions,
-    'allowedOrigins' | 'audit' | 'now'
+    'allowedOrigins' | 'originPolicy' | 'audit' | 'now'
   >,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const allowedOrigins = new Set(security.allowedOrigins ?? []);
+  const admitsOrigin = runtimeOriginAdmission(security);
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin');
-    if (origin && !allowedOrigins.has(origin)) {
+    if (origin && !(await admitsOrigin(origin))) {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
@@ -669,7 +671,7 @@ async function admitTelemetryProducerRequest(call: {
       'telemetry_producer_expired',
     );
   if (
-    !producer.allowRemote &&
+    (!producer.allowRemote || security.localClientsOnly === true) &&
     classifyOperatorCredentialPosition(c) === 'off-host'
   )
     return refused(
@@ -899,6 +901,16 @@ async function admitNativeDeviceProofRequest(
   return c.res;
 }
 
+/** Both HTTP origin gates below read the one Station origin policy. */
+function runtimeOriginAdmission(
+  security: Pick<RuntimeHttpSecurityOptions, 'allowedOrigins' | 'originPolicy'>,
+): (origin: string) => Promise<boolean> {
+  const policy =
+    security.originPolicy ??
+    createStationOriginPolicy({ configured: security.allowedOrigins ?? [] });
+  return (origin) => policy.admits(origin);
+}
+
 /** Exact declared leaves own their Origin, preflight, bearer and budgets after the compiled refusal. */
 function outsideProtocolOwnsAdmission(c: Context): boolean {
   const capability = runtimeRouteCapability(c);
@@ -913,7 +925,7 @@ function configureRuntimeSecurity(
   security: RuntimeHttpSecurityOptions,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const allowedOrigins = new Set(security.allowedOrigins ?? []);
+  const admitsOrigin = runtimeOriginAdmission(security);
   const limiter = new RuntimeAuthFailureLimiter(security);
   const protocolAuditLimiter = new RuntimeAuthFailureLimiter(security);
   const budget = new RuntimeMutationBudget(security);
@@ -923,7 +935,7 @@ function configureRuntimeSecurity(
   app.use('*', async (c, next) => {
     if (outsideProtocolOwnsAdmission(c)) return next();
     const origin = c.req.header('origin');
-    if (origin && !allowedOrigins.has(origin)) {
+    if (origin && !(await admitsOrigin(origin))) {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
@@ -945,7 +957,10 @@ function configureRuntimeSecurity(
         // Last-Event-ID: set by the SDK's fetchSSE reconnect loop and consumed
         // by the orchestration resume cursor — omitting it preflight-blocks
         // every cross-origin SSE reconnect (#169).
-        `Authorization, Content-Type, Last-Event-ID, X-Station-Client-Session, X-Station-Background-Refresh, ${CLIENT_ORIGIN_HEADER}, ${CLIENT_PROTOCOL_HEADER}, ${STATION_PLUGIN_HEADER}, ${KNOWLEDGE_ROOT_IDENTITY_HEADER}, ${APPLICATION_SESSION_HEADER}, ${APPLICATION_SESSION_PROOF_HEADER}${
+        // X-Station-Stream-Epoch: sent beside that cursor once the client knows
+        // the event store's epoch; omitting it blocks the same reconnects.
+        // If-Match carries the revision precondition for account preference saves.
+        `Authorization, Content-Type, If-Match, Last-Event-ID, X-Station-Client-Session, X-Station-Stream-Epoch, X-Station-Background-Refresh, ${CLIENT_ORIGIN_HEADER}, ${CLIENT_PROTOCOL_HEADER}, ${STATION_PLUGIN_HEADER}, ${KNOWLEDGE_ROOT_IDENTITY_HEADER}, ${APPLICATION_SESSION_HEADER}, ${APPLICATION_SESSION_PROOF_HEADER}${
           process.env.STATION_PERFORMANCE_REFERENCE === '1'
             ? `, ${INTERACTIVE_WORKSPACE_TIMING_REQUEST_HEADER}`
             : ''
@@ -1268,9 +1283,11 @@ function configureRuntimeSecurity(
     };
     const inventorySignIn =
       (c.req.method === 'GET' &&
-        ['/api/pairing/devices', '/api/pairing/requests'].includes(
-          c.req.path,
-        )) ||
+        [
+          '/api/pairing/devices',
+          '/api/pairing/requests',
+          '/api/outside-agent/clients',
+        ].includes(c.req.path)) ||
       (c.req.method === 'POST' &&
         /^\/api\/pairing\/requests\/[^/]+\/confirm$/.test(c.req.path)) ||
       isAccountBindingConsentLeaf(c.req.method, c.req.path)
@@ -1441,8 +1458,9 @@ function configureRuntimeSecurity(
         permitted &&
         authority === 'device-credential' &&
         operatorCookiePresent &&
-        c.req.method === 'POST' &&
-        /^\/api\/pairing\/requests\/[^/]+\/confirm$/.test(c.req.path)
+        ((cookieCredential && c.req.path.startsWith('/api/outside-agent/')) ||
+          (c.req.method === 'POST' &&
+            /^\/api\/pairing\/requests\/[^/]+\/confirm$/.test(c.req.path)))
       ) {
         const sessionResponse = await admitOperatorSession(true, true);
         if (sessionResponse) return sessionResponse;
@@ -1826,35 +1844,10 @@ async function readBoundedBody(
   request: Request,
   maxBytes: number,
 ): Promise<BoundedBodyResult> {
-  const stream = request.body;
-  if (!stream) return 'no-stream';
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const result = await reader.read();
-      if (result.done) break;
-      total += result.value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        return 'too-large';
-      }
-      chunks.push(result.value);
-    }
-  } catch {
-    await reader.cancel().catch(() => {});
-    return 'no-stream';
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
+  const result = await readBoundedRequestBodyBytes(request, maxBytes);
+  if (result.status === 'ok') return result.bytes;
+  // A body stream that failed part-way reads as no stream, as it always has.
+  return result.status === 'too-large' ? 'too-large' : 'no-stream';
 }
 
 export function deviceSessionCookieName(

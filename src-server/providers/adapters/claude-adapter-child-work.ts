@@ -8,9 +8,11 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import {
   applyChildWorkDelta,
+  CHILD_WORK_SUMMARY_MAX_CHARS,
   type ChildWorkDelta,
   type ChildWorkEndedBy,
   type ChildWorkItem,
+  type ChildWorkKind,
   type ChildWorkModel,
   type ChildWorkParent,
   type ChildWorkRegistryState,
@@ -61,7 +63,10 @@ import type { ProviderSession } from '../adapter-shape.js';
  *   (captured: `nested-agent`). The contract never revives a settled child,
  *   so a re-run of a settled `task_id` is a child of its own, keyed
  *   `${task_id}:${tool_use_id}`. The FIRST run keeps the bare `task_id`, the
- *   key pre-#2457 history carries. Frames name only the `task_id`, so they
+ *   key pre-#2457 history carries. A backgrounded agent that settled while
+ *   waiting on its own background command is woken again under its ORIGINAL
+ *   `tool_use_id`; a wake whose key is already taken by a settled run gets
+ *   `${task_id}:${tool_use_id}:${n}` (n = 2, 3, …). Frames name only the `task_id`, so they
  *   are routed to that id's current run, and a stop addressed to a re-run's
  *   key reaches the engine as its `task_id` (`resolveClaudeChildStop`).
  *   Accepted limitation: only SEQUENTIAL re-runs are modelled (all the
@@ -102,6 +107,12 @@ export interface ClaudeChildWorkState {
   seenReplyFrames: Set<string>;
   seenReplyTools: Set<string>;
   seenResumeCalls: Set<string>;
+  /**
+   * Top-level `Monitor` tool call ids, bounded. A Monitor's task arrives as a
+   * `local_bash` like any background command; only the launching tool tells
+   * the two apart.
+   */
+  monitorCalls: Set<string>;
 }
 
 /** Bound on pending reply facts and corroborated resumes. */
@@ -140,6 +151,7 @@ function stateOf(record: ClaudeChildWorkRecord): ClaudeChildWorkState {
     seenReplyFrames: new Set(),
     seenReplyTools: new Set(),
     seenResumeCalls: new Set(),
+    monitorCalls: new Set(),
   };
   return record.childWork;
 }
@@ -319,8 +331,20 @@ export function observeClaudeTaskStarted(
   const previous = itemFor(context.record, childId);
   if (previous?.status === 'running') return;
   if (previous) {
-    childId = `${message.task_id}:${message.tool_use_id ?? context.createdAt}`;
-    if (itemFor(context.record, childId)) return;
+    // A backgrounded agent that settled while waiting on its own background
+    // command is woken by that command's notification under its ORIGINAL
+    // `tool_use_id`, so a second wake lands on the key its first re-run
+    // already holds. Each wake is still a new run: dropping it left the
+    // agent working with no running child, and an idle park then stopped
+    // its engine mid-task.
+    const base = `${message.task_id}:${message.tool_use_id ?? context.createdAt}`;
+    childId = base;
+    for (let run = 2; ; run += 1) {
+      const existing = itemFor(context.record, childId);
+      if (!existing) break;
+      if (existing.status === 'running') return;
+      childId = `${base}:${run}`;
+    }
     state.runs.set(message.task_id, childId);
   }
   const parent: ChildWorkParent = {};
@@ -329,6 +353,14 @@ export function observeClaudeTaskStarted(
   const title = nonEmpty(message.description);
   const kindLabel =
     nonEmpty(message.subagent_type) ?? nonEmpty(message.task_type);
+  // A `local_bash` task is a background shell command (a Monitor's included);
+  // every other task type is an agent with a conversation of its own.
+  const workKind: ChildWorkKind =
+    message.task_type === 'local_bash'
+      ? message.tool_use_id && state.monitorCalls.has(message.tool_use_id)
+        ? 'monitor'
+        : 'command'
+      : 'agent';
   const reply = message.tool_use_id
     ? state.pendingReplies.get(message.tool_use_id)
     : undefined;
@@ -359,6 +391,7 @@ export function observeClaudeTaskStarted(
     ...(Object.keys(parent).length > 0 ? { parent } : {}),
     ...(title ? { title } : {}),
     ...(kindLabel ? { kindLabel } : {}),
+    workKind,
     ...reply,
     ...(transcript ? { transcript } : {}),
     ...(typeof message.is_backgrounded === 'boolean'
@@ -417,6 +450,8 @@ export function observeClaudeSubagentReply(
   if (toolUseId === null) {
     if (!Array.isArray(content)) return;
     for (const block of content) {
+      if (block.type === 'tool_use' && block.name === 'Monitor')
+        rememberNewIdentity(state.monitorCalls, block.id);
       if (block.type !== 'tool_use' || block.name !== 'SendMessage') continue;
       if (!rememberNewIdentity(state.seenResumeCalls, block.id)) continue;
       const input = block.input;
@@ -514,6 +549,50 @@ export function observeClaudeSubagentReply(
   emit(context, { kind: 'upsert', item: { ...existing, ...reply } });
 }
 
+/** The Agent/Task tool's structured completed output, without its model-facing trailer. */
+export function observeClaudeAgentReturn(
+  context: ClaudeChildWorkContext,
+  toolCallId: string,
+  output: unknown,
+): void {
+  if (
+    !output ||
+    typeof output !== 'object' ||
+    !('status' in output) ||
+    output.status !== 'completed' ||
+    !('agentId' in output) ||
+    typeof output.agentId !== 'string' ||
+    !('content' in output) ||
+    !Array.isArray(output.content)
+  )
+    return;
+  const childId = childIdFor(context.record, output.agentId);
+  const existing = itemFor(context.record, childId);
+  if (!existing || existing.parent?.toolCallId !== toolCallId) return;
+  let summary = '';
+  for (const block of output.content) {
+    if (
+      !block ||
+      typeof block !== 'object' ||
+      !('type' in block) ||
+      block.type !== 'text' ||
+      !('text' in block) ||
+      typeof block.text !== 'string'
+    )
+      continue;
+    if (summary) summary += '\n';
+    summary += block.text.slice(
+      0,
+      CHILD_WORK_SUMMARY_MAX_CHARS + 1 - summary.length,
+    );
+    if (summary.length > CHILD_WORK_SUMMARY_MAX_CHARS) break;
+  }
+  if (!summary.trim()) return;
+  settle(context, childId, 'completed', {
+    result: { summary, source: 'tool-return' },
+  });
+}
+
 /** `task_progress`: the latest status line and running usage. */
 export function observeClaudeTaskProgress(
   context: ClaudeChildWorkContext,
@@ -566,7 +645,7 @@ export function observeClaudeTaskUpdated(
     // A real terminal is mapped even after the session end (module note).
     settle(context, childId, terminal, {
       ...(terminal === 'failed' && nonEmpty(patch.error)
-        ? { result: { summary: patch.error } }
+        ? { result: { summary: patch.error, source: 'provider-error' } }
         : {}),
     });
     return;
@@ -605,7 +684,7 @@ export function observeClaudeTaskNotification(
   const result: ChildWorkResult | undefined =
     summary || outputFile
       ? {
-          ...(summary ? { summary } : {}),
+          ...(summary ? { summary, source: 'provider-summary' as const } : {}),
           ...(outputFile
             ? { handle: { kind: 'transcript-file' as const, path: outputFile } }
             : {}),
@@ -645,6 +724,7 @@ function settle(
     ...(existing?.parent ? { parent: existing.parent } : {}),
     ...(existing?.title ? { title: existing.title } : {}),
     ...(existing?.kindLabel ? { kindLabel: existing.kindLabel } : {}),
+    ...(existing?.workKind ? { workKind: existing.workKind } : {}),
     ...(existing?.model ? { model: existing.model } : {}),
     ...(existing?.latestTool ? { latestTool: existing.latestTool } : {}),
     ...(existing?.transcript ? { transcript: existing.transcript } : {}),

@@ -7,11 +7,7 @@ import type {
   SearchState,
 } from './terminal-engine';
 
-export type ScrollTarget =
-  | { delta: number }
-  | { row: number }
-  | 'top'
-  | 'bottom';
+type ScrollTarget = { delta: number } | { row: number } | 'top' | 'bottom';
 
 /** Messages from the UI thread to the engine worker. */
 export type EngineRequest =
@@ -21,7 +17,8 @@ export type EngineRequest =
       size: EngineSize;
       theme: EngineTheme;
     }
-  | { type: 'write'; bytes: Uint8Array; mode: 'live' | 'replay' }
+  /** `id` increases per write; the worker answers `written` once parsed. */
+  | { type: 'write'; id: number; bytes: Uint8Array; mode: 'live' | 'replay' }
   | { type: 'resize'; size: EngineSize }
   | { type: 'theme'; theme: EngineTheme }
   /** Hidden terminals parse output but produce no frames. */
@@ -43,6 +40,8 @@ export type EngineRequest =
   | { type: 'select-all' }
   | { type: 'clear-selection' }
   | { type: 'clear' }
+  /** Back to a fresh terminal: the next output replays from the start. */
+  | { type: 'reset' }
   | { type: 'query'; id: number; query: EngineQuery }
   | { type: 'dispose' };
 
@@ -72,4 +71,11 @@ export type EngineEvent =
   | { type: 'bell' }
   | { type: 'title'; title: string }
   | { type: 'result'; id: number; value: unknown }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  /** Every write through `id` is parsed. */
+  | { type: 'written'; id: number }
+  /**
+   * Output queued before the engine started passed its bound and was
+   * dropped, through write `id`: the screen must be rebuilt from replay.
+   */
+  | { type: 'overflow'; id: number };

@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Checked against the connections-crud change, which adds a tracked fixme and keeps the other assertions; no step or screen the walkthrough describes changed.","inputs":["docs/learn/walkthroughs.md","tests/connections-crud.spec.ts"]}
+  ]
+}
