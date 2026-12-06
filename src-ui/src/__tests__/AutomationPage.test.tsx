@@ -1653,6 +1653,66 @@ describe('Run now', () => {
     });
   });
 
+  test('every press carries the id of the job it was made for', () => {
+    state.jobs = [
+      job({
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-id-1' },
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    press();
+    expect(run.mutate.mock.calls[0]![0]).toMatchObject({
+      target: 'digest',
+      jobId: 'job-id-1',
+    });
+  });
+
+  test('a press refused because the name now belongs to another job reads Not run, with no Retry and no second send', async () => {
+    state.jobs = [
+      job({
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-id-1' },
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(
+        new StationHttpError(409, 'That automation was replaced.', {
+          code: 'request_key_job_mismatch',
+          persisted: false,
+        }),
+      ),
+    );
+    press();
+    expect(await screen.findByText('Not run')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(run.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a key too old to be answered ends Couldn’t confirm with nothing sent again', async () => {
+    state.jobs = [
+      job({
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-id-1' },
+      }),
+    ];
+    providers.capabilities = ['request-key-replay'];
+    render(<AutomationPage name="digest" />);
+    run.mutate.mockImplementation((_: unknown, options: Callbacks) =>
+      options.onError(
+        new StationHttpError(409, 'That request key is too old.', {
+          code: 'request_key_expired',
+        }),
+      ),
+    );
+    press();
+    expect(await screen.findByText("Couldn't confirm")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await screen.findByText("Couldn't confirm");
+    // The Check sent the key again once (the Station promised to replay it),
+    // was refused again, and stopped: Run now is still off.
+    expect(run.mutate.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(runNowButton().disabled).toBe(true);
+  });
+
   test('the chip is the header action group’s first item, before Run now, and in no separate line of its own', async () => {
     render(<AutomationPage name="digest" />);
     run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>

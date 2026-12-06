@@ -18,6 +18,7 @@ import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
+  SchedulerRequestKeyExpiredError,
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
@@ -617,119 +618,125 @@ export function createSchedulerRoutes(
     }
   });
 
-  app.post('/jobs', validate(addJobSchema), async (c) => {
-    try {
-      const { proposalId, ...body } = getBody(c) as {
-        proposalId?: string;
-      } & Parameters<SchedulerService['addJob']>[0];
-      const approval =
-        proposalId === undefined
-          ? undefined
-          : options.jobProposals
-            ? options.jobProposals.admit(c, proposalId, body)
-            : ({
-                ok: false,
-                status: 404,
-                code: 'job_proposal_not_found',
-                error: 'Job proposal not found',
-              } as const);
-      if (approval && !approval.ok)
-        return c.json(
-          { success: false, code: approval.code, error: approval.error },
-          approval.status,
-        );
-      if (body.projectId !== undefined && !options.maySetProjectJob) {
-        approval?.revert();
-        return c.json(
-          {
-            success: false,
-            code: 'project_schedule_unavailable',
-            error: "This Station can't run a schedule as a Project Task.",
-          },
-          503,
-        );
-      }
-      if (
-        body.projectId !== undefined &&
-        options.projectJobsPreview?.select({
-          enabled: () => false,
-          disabled: () => true,
-        })
-      ) {
-        approval?.revert();
-        return c.json(
-          {
-            success: false,
-            error:
-              'Enable Project schedules in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: 'project-schedules',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-          },
-          404,
-        );
-      }
-      const admitted = admitTarget(
-        c,
-        options.admitAutomationTarget,
-        body.target,
-      );
-      if ('refused' in admitted) {
-        approval?.revert();
-        return admitted.refused;
-      }
-      let created: Awaited<ReturnType<SchedulerService['createJob']>>;
+  // A create the validator refuses is refused before anything is stored, and
+  // its answer says so (`persisted: false`), so the form may show its words.
+  app.post(
+    '/jobs',
+    validate(addJobSchema, { writeRefusal: true }),
+    async (c) => {
       try {
-        // #2377 slice D: an untargeted job records its owner too.
-        const owner = body.target ? undefined : options.jobOwner?.(c);
-        const projectId = body.projectId?.trim();
+        const { proposalId, ...body } = getBody(c) as {
+          proposalId?: string;
+        } & Parameters<SchedulerService['addJob']>[0];
+        const approval =
+          proposalId === undefined
+            ? undefined
+            : options.jobProposals
+              ? options.jobProposals.admit(c, proposalId, body)
+              : ({
+                  ok: false,
+                  status: 404,
+                  code: 'job_proposal_not_found',
+                  error: 'Job proposal not found',
+                } as const);
+        if (approval && !approval.ok)
+          return c.json(
+            { success: false, code: approval.code, error: approval.error },
+            approval.status,
+          );
+        if (body.projectId !== undefined && !options.maySetProjectJob) {
+          approval?.revert();
+          return c.json(
+            {
+              success: false,
+              code: 'project_schedule_unavailable',
+              error: "This Station can't run a schedule as a Project Task.",
+            },
+            503,
+          );
+        }
         if (
-          projectId !== undefined &&
-          (!owner || !options.maySetProjectJob?.(projectId, owner.userId))
+          body.projectId !== undefined &&
+          options.projectJobsPreview?.select({
+            enabled: () => false,
+            disabled: () => true,
+          })
         ) {
           approval?.revert();
-          return projectJobNotFound(c);
+          return c.json(
+            {
+              success: false,
+              error:
+                'Enable Project schedules in Settings → Advanced → Feature previews.',
+              code: 'feature_preview_disabled',
+              previewId: 'project-schedules',
+              settingsPath:
+                '/settings?view=feature-previews&highlight=feature-previews',
+            },
+            404,
+          );
         }
-        observeSchedulerManagement('create_job');
-        created = await schedulerService.createJob({
-          ...body,
-          ...(projectId === undefined ? {} : { projectId }),
-          ...admitted,
-          ...(owner ? { createdBy: owner } : {}),
+        const admitted = admitTarget(
+          c,
+          options.admitAutomationTarget,
+          body.target,
+        );
+        if ('refused' in admitted) {
+          approval?.revert();
+          return admitted.refused;
+        }
+        let created: Awaited<ReturnType<SchedulerService['createJob']>>;
+        try {
+          // #2377 slice D: an untargeted job records its owner too.
+          const owner = body.target ? undefined : options.jobOwner?.(c);
+          const projectId = body.projectId?.trim();
+          if (
+            projectId !== undefined &&
+            (!owner || !options.maySetProjectJob?.(projectId, owner.userId))
+          ) {
+            approval?.revert();
+            return projectJobNotFound(c);
+          }
+          observeSchedulerManagement('create_job');
+          created = await schedulerService.createJob({
+            ...body,
+            ...(projectId === undefined ? {} : { projectId }),
+            ...admitted,
+            ...(owner ? { createdBy: owner } : {}),
+          });
+        } catch (error) {
+          approval?.revert();
+          throw error;
+        }
+        approval?.commit();
+        // `name` is the slug the job was stored under, which the scheduler may
+        // have picked from the display name.
+        return c.json({
+          success: true,
+          data: {
+            output: created.output,
+            name: created.name,
+            ...(created.replayed ? { replayed: true } : {}),
+          },
         });
-      } catch (error) {
-        approval?.revert();
-        throw error;
+      } catch (error: unknown) {
+        logger.error('Failed to add job', { error });
+        return c.json(
+          {
+            success: false,
+            error: errorMessage(error),
+            // Both refusals are made before anything is stored, and say so.
+            ...(error instanceof SchedulerJobConflictError
+              ? { code: SCHEDULER_JOB_NAME_TAKEN, persisted: false }
+              : error instanceof SchedulerRequestKeyReusedError
+                ? { code: 'request_key_reused', persisted: false }
+                : {}),
+          },
+          schedulerErrorStatus(error),
+        );
       }
-      approval?.commit();
-      // `name` is the slug the job was stored under, which the scheduler may
-      // have picked from the display name.
-      return c.json({
-        success: true,
-        data: {
-          output: created.output,
-          name: created.name,
-          ...(created.replayed ? { replayed: true } : {}),
-        },
-      });
-    } catch (error: unknown) {
-      logger.error('Failed to add job', { error });
-      return c.json(
-        {
-          success: false,
-          error: errorMessage(error),
-          // Both refusals are made before anything is stored, and say so.
-          ...(error instanceof SchedulerJobConflictError
-            ? { code: SCHEDULER_JOB_NAME_TAKEN, persisted: false }
-            : error instanceof SchedulerRequestKeyReusedError
-              ? { code: 'request_key_reused', persisted: false }
-              : {}),
-        },
-        schedulerErrorStatus(error),
-      );
-    }
-  });
+    },
+  );
 
   app.put('/jobs/:target', validate(editJobSchema), async (c) => {
     try {
@@ -848,7 +855,14 @@ export function createSchedulerRoutes(
     } catch (error: unknown) {
       logger.error('Failed to run job', { error });
       return c.json(
-        { success: false, error: errorMessage(error) },
+        {
+          success: false,
+          error: errorMessage(error),
+          // Not marked as stored nothing: the first press may have run.
+          ...(error instanceof SchedulerRequestKeyExpiredError
+            ? { code: 'request_key_expired' }
+            : {}),
+        },
         schedulerErrorStatus(error),
       );
     }
@@ -959,6 +973,7 @@ function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {
   if (error instanceof SchedulerScheduleInvalidError) return 400;
   if (error instanceof SchedulerJobConflictError) return 409;
   if (error instanceof SchedulerRequestKeyReusedError) return 409;
+  if (error instanceof SchedulerRequestKeyExpiredError) return 409;
   if (error instanceof SchedulerJobNotFoundError) return 404;
   return error instanceof SchedulerStorageUnavailableError ? 503 : 500;
 }

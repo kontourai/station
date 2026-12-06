@@ -2844,6 +2844,9 @@ describe('Scheduler Routes', () => {
       body: JSON.stringify({ prompt: 'nameless' }),
     });
     expect(res.status).toBe(400);
+    // A refusal made before anything was stored says so, so the form may
+    // show its words; a 400 without the marker may not be this route's.
+    expect(await json(res)).toMatchObject({ success: false, persisted: false });
     expect(await service.listJobs()).toEqual([]);
   });
 
@@ -3201,13 +3204,37 @@ describe('request keys', () => {
         )
         .run(Date.now() - RUN_REQUEST_KEY_RETENTION_MS - 1000);
       aged.close();
-      const expired = await scheduler.runJob(
+      const { SchedulerRequestKeyExpiredError } = await import(
+        '../scheduling/builtin-scheduler.js'
+      );
+      await expect(
+        scheduler.runJob('retained-run', undefined, 'run-key-oldest-1'),
+      ).rejects.toBeInstanceOf(SchedulerRequestKeyExpiredError);
+      // Refused, never started: the first press may have run.
+      expect(invoke).toHaveBeenCalledTimes(1);
+
+      // Long after, the key is forgotten and is a new run.
+      const forgotten = database(directory);
+      forgotten
+        .prepare(
+          "UPDATE scheduler_request_keys SET created_ms = ? WHERE request_key = 'run-key-oldest-1'",
+        )
+        .run(Date.now() - 3 * RUN_REQUEST_KEY_RETENTION_MS);
+      forgotten.close();
+      const fresh = await scheduler.runJob(
+        'retained-run',
+        undefined,
+        'run-key-oldest-2',
+      );
+      expect(fresh.runId).not.toBe(first.runId);
+      expect(invoke).toHaveBeenCalledTimes(2);
+      const reused = await scheduler.runJob(
         'retained-run',
         undefined,
         'run-key-oldest-1',
       );
-      expect(expired.runId).not.toBe(first.runId);
-      expect(invoke).toHaveBeenCalledTimes(2);
+      expect(reused.runId).not.toBe(first.runId);
+      expect(invoke).toHaveBeenCalledTimes(3);
     } finally {
       await scheduler.stop();
     }

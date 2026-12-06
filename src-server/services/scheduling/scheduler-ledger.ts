@@ -333,6 +333,13 @@ export interface SchedulerRequestKey {
 export const RUN_REQUEST_KEY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
+ * How long a run key that is past the window is still remembered, to be
+ * refused rather than started again: after the window the first run may have
+ * happened, so a fresh run under that key would be a guess. Then it is dropped.
+ */
+export const RUN_REQUEST_KEY_EXPIRED_MS = 2 * RUN_REQUEST_KEY_RETENTION_MS;
+
+/**
  * The fingerprint of a key an earlier version stored inside the job's own
  * data. What it was asked cannot be rebuilt, so it matches any request under
  * that key and answers the job it created.
@@ -343,6 +350,8 @@ export type SchedulerClaimOutcome =
   | { kind: 'claimed'; receipt: SchedulerDispatchReceipt }
   /** The key already started a run: its run, as the ledger now reads it. */
   | { kind: 'replayed'; run: SchedulerLogEntry | undefined }
+  /** The key started a run longer ago than a key is replayed. */
+  | { kind: 'key-expired' }
   | { kind: 'not-found' }
   | { kind: 'busy' }
   | SchedulerUnavailable;
@@ -1767,18 +1776,19 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         if (requestKey) {
           const prior = this.db
             .prepare(
-              `SELECT run_id FROM scheduler_request_keys
-                WHERE kind = 'run' AND scope = ? AND request_key = ?
-                  AND created_ms >= ?`,
+              `SELECT run_id, created_ms FROM scheduler_request_keys
+                WHERE kind = 'run' AND scope = ? AND request_key = ?`,
             )
-            .get(row.job_id, requestKey, now - RUN_REQUEST_KEY_RETENTION_MS) as
-            | { run_id: string }
+            .get(row.job_id, requestKey) as
+            | { run_id: string; created_ms: number }
             | undefined;
           if (prior)
-            return {
-              kind: 'replayed',
-              run: this.starterIntentRun(prior.run_id),
-            };
+            return now - prior.created_ms <= RUN_REQUEST_KEY_RETENTION_MS
+              ? {
+                  kind: 'replayed',
+                  run: this.starterIntentRun(prior.run_id),
+                }
+              : { kind: 'key-expired' };
         }
         // A manual request can recover exactly its own advanced manual retry;
         // it leaves every other dead claim untouched for its executor.
@@ -1794,7 +1804,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             .prepare(
               'DELETE FROM scheduler_request_keys WHERE kind = ? AND job_id = ? AND created_ms < ?',
             )
-            .run('run', row.job_id, now - RUN_REQUEST_KEY_RETENTION_MS);
+            .run('run', row.job_id, now - RUN_REQUEST_KEY_EXPIRED_MS);
           this.db
             .prepare(
               `INSERT OR REPLACE INTO scheduler_request_keys(

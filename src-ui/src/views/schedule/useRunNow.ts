@@ -68,7 +68,13 @@ export function useRunNow(job: SchedulerJob) {
       setRanFailed(null);
       return new Promise<void>((resolve, reject) =>
         runJob.mutate(
-          { target: job.name, requestKey },
+          {
+            target: job.name,
+            requestKey,
+            // The id of the job this press was made for, so a Check cannot
+            // run a different job that has since taken its name.
+            jobId: job.unattendedPrincipal?.jobId,
+          },
           {
             onSuccess: () => resolve(),
             onError: (error: Error) => {
@@ -93,7 +99,13 @@ export function useRunNow(job: SchedulerJob) {
     refusal: (error) =>
       error instanceof SchedulerRunRefusedError
         ? { said: error.message, retryable: true }
-        : undefined,
+        : // A replaced automation is refused before anything ran, and asking
+          // again would only be refused again.
+          error instanceof StationHttpError &&
+            error.persisted === false &&
+            error.code === 'request_key_job_mismatch'
+          ? { said: error.message, retryable: false }
+          : undefined,
   });
   const unsettled =
     write.state.kind === 'unconfirmed' || write.state.kind === 'checking';

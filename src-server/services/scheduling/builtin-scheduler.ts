@@ -95,6 +95,19 @@ export class SchedulerRequestKeyReusedError extends Error {
   }
 }
 
+/**
+ * A run key was sent again after the window in which a key is answered with
+ * its run. The first press may have started a run, so none is started now.
+ */
+export class SchedulerRequestKeyExpiredError extends Error {
+  constructor() {
+    super(
+      'That request key is too old to be answered with its run. Check the automation’s runs.',
+    );
+    this.name = 'SchedulerRequestKeyExpiredError';
+  }
+}
+
 /** One digest per normalized request: key order and undefined never matter. */
 function createRequestFingerprint(request: Record<string, unknown>): string {
   const canonical = (value: unknown): unknown =>
@@ -2526,6 +2539,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
             outcome: 'indeterminate',
             message: `Job '${target}' was already admitted; observe its exact run.`,
           };
+    if (claimed.kind === 'key-expired')
+      throw new SchedulerRequestKeyExpiredError();
     if (claimed.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
     if (claimed.kind === 'busy')
