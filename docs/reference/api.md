@@ -7486,103 +7486,109 @@ and the [wait route](../../src-server/routes/orchestration/session-agent-control
 
 `GET /api/orchestration/milestones?after=&limit=&waitMs=&projectSlug=` is the
 feed behind `station milestones` and the SDK's `readMilestones` and
-`pollMilestones` (#5868). It answers a person's own credential. No agent reads
-it: there is no Station Control tool for it and no stream. It is not offered on
-a hosted Station.
+`pollMilestones` (#5868). It has one reader, the Station's operator. No agent
+reads it: there is no Station Control tool for it and no stream. It is not
+offered on a hosted Station.
 
-The feed is a bounded, in-memory list of the moments a person following
-several chats waits for. It is not a log: nothing is written to disk, a
-restart empties it, and turning its preview off empties it at once. A
-milestone is
-`{kind, sessionId, conversationId?, projectId?, requestId?, pullRequest?: {ref}, runId?, occurredAt}`
+The feed is a bounded, in-memory list of the moments the operator waits for
+across their own chats. It is not a log: nothing is written to disk, a restart
+empties it, and turning its preview off empties it at once. A milestone is
+`{kind, sessionId, conversationId?, projectId?, requestId?, pullRequest?: {ref}, occurredAt}`
 with `kind` one of `turn.finished`, `turn.stopped` (a person stopped the turn,
-or it was interrupted), `turn.failed`, `person.needed`,
-`pull-request.feedback-waiting`, `run.finished` and `run.failed`. It never
-carries message text, a title, a description, tool output, a file path, a
-person's name or a turn id. A turn milestone is published when the turn's
-ending is recorded, not after the short hold notifications wait out.
+or it was interrupted), `turn.failed`, `person.needed` and
+`pull-request.feedback-waiting`. It never carries message text, a title, a
+description, tool output, a file path, a person's name or a turn id. A turn
+milestone is published when the turn's ending is recorded, not after the short
+hold notifications wait out. Scheduled runs publish no milestone.
 
-Every id meets one rule before it is kept: at most 128 characters, a letter or
-digit first, then letters, digits, `.`, `_`, `:` and `-` only. A value that
-fails is left out, and a milestone whose Session id fails is not published.
+Every id meets one rule before it is kept or returned: at most 128 characters,
+a letter or digit first, then letters, digits, `.`, `_`, `:` and `-` only. A
+value that fails is left out, and a milestone whose Session id fails is not
+published.
+
+**One reader.** The route admits a request that has the Station owner's
+standing and resolves to the operator: the operator's own credential, a
+credential minted by home possession, or one of the owner's own devices (tied
+to no person, with a host shell and the right to drive work). The standing is
+read from the pairing owner when the request arrives and again when its
+response is assembled, so a revoke, a rebind or a narrowed grant applies to
+the next check. Station has no credential scope that names Projects: a
+person's reach into Projects follows who they are, and the operator views
+every Project. Every other credential (a device with a narrower grant, a
+device tied to a person, a deployment account, another Station's delegation)
+is answered exactly as a credential without the scope is: `403`
+`insufficient_scope`, in the boundary's own body `{error: {code}}`.
+
+**One buffer.** Only a Session whose recorded owner is the operator is ever
+published. Anyone else's Session never enters the buffer, never wakes a held
+poll and never changes a response. The buffer holds its newest 500
+milestones, about 150 kB. So `missed: behind` only ever reflects milestones
+the reader could have read.
 
 **Order.** A page is in publication order, oldest first. `occurredAt` is the
 wall-clock time the moment was published, for display: it is not a position,
 and a clock that moves cannot reorder a page or make a reader skip a
 milestone.
 
-**Partitions.** The feed is partitioned by the owner a Session's start
-recorded, which is what Station's read rules key on. The operator and the
-approved devices of one account read each other's partitions; a deployment
-account reads its own. Each partition holds its newest 500 milestones. The
-feed holds 64 partitions, about 10 MB at the very most, and never evicts one:
-when all 64 are taken, a new owner gets no partition, none of that owner's
-milestones are kept, and that owner's readers are told `missed: behind`. The
-owners that have a partition are untouched. One owner's activity never
-changes what another owner's reader receives and never makes it miss
-anything.
+**What a milestone names.** The feed keeps the Session id, the kind, a
+request id or a pull request number, and the time. `conversationId` and
+`projectId` are resolved when the response is assembled, from the same records
+that authorize the row: the conversation the Session belongs to now (left out
+unless the reader may read every Session of it) and the Project the Session is
+in now (left out in the global space, or when it cannot be read).
+`projectSlug` narrows the page by that same resolution; a slug that names no
+Project is `404` `project_not_found`.
 
 A page is `{milestones, cursor, missed?}`; pass `cursor` back as `after`.
 `limit` defaults to 100 (1–500). `waitMs` (0–50,000, default 0) holds the
-request open until a milestone the reader may see arrives.
+request open until a milestone arrives.
 
 **Cursors.** A cursor is opaque and always 51 characters. Its content is not
 an interface and two cursors are not comparable. It is good only for the
-person and the `projectSlug` it was returned to, on this Station, until the
-feed starts over. Anything else passed as `after` is answered, not refused: a
-value that is not a cursor, another person's cursor, one issued for another
-`projectSlug`, or one from before a restart reads `missed: restarted` with
-everything still held and a fresh cursor.
+`projectSlug` it was returned for, on this Station, until the feed starts
+over. Anything else passed as `after` is answered, not refused: a value that
+is not a cursor, one issued for another `projectSlug`, or one from before a
+restart reads `missed: restarted` with everything still held and a fresh
+cursor.
 
 `missed` is `{reason: 'restarted' | 'behind'}`. `restarted`: the feed cannot
 continue from the cursor, as above. `behind`: the reader's cursor is older
-than what its partitions hold, or the feed is full and holds nothing for this
-reader's owner; the page is what is still held after the cursor.
-
-**What a reader can still infer.** Inside one partition, a reader that falls
-behind is told `missed: behind` even when every milestone it missed was one it
-could not have read, such as a chat in a Project it may not view. Nothing else
-about such milestones is returned.
-
-**Who may read what.** A person receives a chat's milestones while they own
-the Session and hold its Project's `view` action (the
-[person Session read](#person-session-reads) rule). On top of that:
-
-- a milestone names its conversation only for a reader who may read every
-  Session of the conversation and may view the Project the conversation is in
-  now; one that belongs to the conversation (pull request feedback, a
-  scheduled run) is delivered only to such a reader;
-- a scheduled run is held to the rule `GET /api/runs` applies, against the
-  schedule as it stands now: a run whose schedule was deleted, or deleted and
-  made again under the same name, is not delivered. Its chat is the one the
-  run's own record names (the target captured when the run was claimed; for a
-  Project schedule, the Task chat its stored output names), never the
-  schedule's target when the run settles. A run whose record names no chat
-  publishes nothing, and neither do Automation rule actions.
-
-A milestone the reader may not see is left out with no error or count.
-`projectSlug` narrows the read to one Project; one the person may not view is
-`404` `project_not_found`.
+than what the buffer holds; the page is what is still held.
 
 **When it is decided.** What a request's authority rests on is captured when
 it arrives: the credential and its scope, a paired device's person binding,
 and a deployment account's signed-in session. A response is assembled in one
 step immediately before its body is written, for a poll that answers at once
-and one that held open alike. That step asks all of it again, asks the preview
-again, and decides every milestone. If the authority changed, the response is
-a refusal and never a page: `401` `authentication_required` when the
-credential is no longer accepted or the account signed out or was disabled,
-`403` `authority_changed` when the scope or the device's person changed. Both
-use the boundary's own body, `{error: {code}}`. A revocation does not end a
-poll that is holding open: the poll is refused when it next answers, which is
-when a milestone for its reader arrives or its wait runs out, and it delivers
-nothing in between.
+and one that held open alike. That step asks all of it again, the owner's
+standing included, asks the preview again, and resolves every milestone. If
+the authority changed, the response is a refusal and never a page: `401`
+`authentication_required` when the credential is no longer accepted or an
+account session ended, `403` `authority_changed` when the scope or the
+device's person changed, `403` `insufficient_scope` when the owner's standing
+went, `503` `authentication_unavailable` when the account provider cannot be
+asked. A revocation does not end a poll that is holding open: the poll is
+refused when it next answers, which is when a milestone arrives or its wait
+runs out, and it delivers nothing in between.
+
+Each milestone is still checked as it is resolved (the owner read on its
+Session, and for pull request feedback the read on its whole conversation).
+The operator passes that check for every row, so a row that fails it is a
+defect: it is left out and counted on the server, with no id logged. To the
+client it is as if that milestone had never been published, except that it
+still takes one of the 500 places until it ages out.
+
+**Limits.** A request takes a poll slot the moment it arrives, before
+anything it waits for, and gives it back when its response is decided,
+however that happens. One credential holds four at once and Station sixteen
+in all; past either the answer is an immediate `429`
+`milestone_readers_capacity`. One deadline covers everything a request waits
+for: `waitMs` plus ten seconds. If it passes, the request stops waiting and
+is answered an empty page with the cursor it stands at, or the refusal above
+if it may no longer read.
 
 The leaf inherits `orchestration:read`. It refuses every internal request with
-`403` `person_credential_required`. A person may hold four polls open at once
-and Station 128 in all; past either, `429` `milestone_readers_capacity`. Other
-refusals are `400` `milestone_limit_out_of_range` and
-`milestone_wait_out_of_range`.
+`403` `person_credential_required`. Other refusals are `400`
+`milestone_limit_out_of_range` and `milestone_wait_out_of_range`.
 
 While the `milestone-feed` Feature Preview is off, and always on a hosted
 Station, the leaf answers `404` `feature_preview_disabled` with `previewId`

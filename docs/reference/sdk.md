@@ -2477,8 +2477,8 @@ person and never send a station-control caller.
 ### `readMilestones` and `pollMilestones`
 
 `@kontourai/station-sdk/client` reads the
-[milestone feed](api.md#milestone-feed) (#5868) as a person, the feed behind
-`station milestones`:
+[milestone feed](api.md#milestone-feed) (#5868) as the Station's operator, the
+feed behind `station milestones`:
 
 - `readMilestones(apiBase, { after?, limit?, waitMs?, projectSlug? }, options?)`
   returns one `MilestonePage` (`{ milestones, cursor, missed? }`). `waitMs`
@@ -2489,20 +2489,25 @@ person and never send a station-control caller.
   open by Station and the next continues from the cursor the last returned. It
   yields a page only when the page has milestones or says `missed`. It
   returns after yielding a page that says `missed` (call it again with that
-  page's `cursor` to carry on), it returns when `signal` aborts, and it throws
-  when Station refuses. A poll that fails in transit (the network, a timeout,
-  `429`, a `5xx`) is tried again after a pause; `onRetry` reports it. There is
-  no stream.
+  page's `cursor` to carry on), and it returns when `signal` aborts. It throws
+  when Station refuses, and on every answer about who may read
+  (`authentication_required`, `authority_changed`, `insufficient_scope`, and
+  the `503` `authentication_unavailable`): asking again does not make the
+  caller someone else. A poll that fails in transit (the network, a timeout,
+  `429`, any other `5xx`) is tried again after a pause; `onRetry` reports it.
+  `waitMs` must be more than 0 (a `RangeError` at the call otherwise: use
+  `readMilestones` for one page without waiting). A Station that answers
+  empty at once is asked at most once a second. There is no stream.
 
 Both parse each milestone with `parseMilestone` from
 `@kontourai/station-contracts/milestone-feed`, so a field that contract does
 not name is dropped, as is an id that fails the contract's id rule. A milestone
 has no position and no turn id: a page is in publication order, `occurredAt`
 is a wall-clock time for display, and a cursor is opaque and good only for the
-person and `projectSlug` it was returned to. A route refusal is a
-`StationHttpError` with its status and `code`, plus `previewId` and
-`settingsPath` for `feature_preview_disabled`. A `404` with no code is a
-Station that predates the feed and throws `MilestoneFeedUnsupportedError`.
+`projectSlug` it was returned for. A route refusal is a `StationHttpError`
+with its status and `code`, plus `previewId` and `settingsPath` for
+`feature_preview_disabled`. A `404` with no code is a Station that predates
+the feed and throws `MilestoneFeedUnsupportedError`.
 
 ### `useDelegateOrchestrationTaskMutation(apiBase?, options?)`
 
