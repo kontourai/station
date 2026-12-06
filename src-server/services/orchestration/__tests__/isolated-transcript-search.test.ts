@@ -539,7 +539,7 @@ describe('isolated transcript read owner and existing session policy', () => {
           ? {
               ...actual,
               matches: actual.matches.map(
-                ({ matchedEventId: _event, ...match }) => match,
+                ({ matchedEventId: _event, title: _title, ...match }) => match,
               ),
             }
           : actual,

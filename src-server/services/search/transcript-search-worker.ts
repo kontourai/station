@@ -70,6 +70,7 @@ function readMessages(
           ? `${row.turnAnchorId}:assistant`
           : `${row.eventId}:user`,
       role: row.role,
+      ...(row.title ? { title: row.title } : {}),
       excerpt: messageSearchExcerpt(row.content, request.query),
       ...(row.projectSlug ? { projectSlug: row.projectSlug } : {}),
       ...(row.agentSlug ? { agentSlug: row.agentSlug } : {}),
